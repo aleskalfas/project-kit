@@ -495,17 +495,14 @@ def test_explain_a_deferral_what_it_postpones_and_what_came_after(timeline: Time
         "deferred",
         [before],
     )
-    assert (
-        postponed.clears
-        == "a revalidation that does not keep it (`--keep path:src/cli/**` keeps it)"
-    )
     assert [a.answer for a in postponed.answers] == ["updated", "unchanged"]
+    assert all(a.command.endswith(" --settled 'path:src/cli/**'") for a in postponed.answers)
     assert explanation.report is not None
     assert [(a, p and p.sha) for a, p in explanation.report.deferral_points] == [(CLI, deferred)]
     human = frep.render_explain_human(explanation, now=NOW)
     assert "    postpones, oldest first:" in human and "    changed in, oldest first:" in human
     assert f"deferral      {deferred[:12]}  2026-01-04" in human
-    assert "name each one kept with --keep (path:src/cli/**)" in human
+    assert "name each one that is settled with --settled (path:src/cli/**)" in human
     assert "waiting; since" in human and "97 days ago" in human
 
 

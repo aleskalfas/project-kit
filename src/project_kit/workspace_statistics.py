@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from project_kit import cleanup_words, space_limit
 from project_kit import workspace_cleanup as cleanup
 from project_kit import workspace_usage as usage
 from project_kit import worktree_removal as removal
@@ -20,13 +21,13 @@ from project_kit import worktree_removal as removal
 def usage_lines(reading: usage.Reading, root: Path) -> list[str]:
     """The statistics, largest first (point 1)."""
     now = reading.now
-    limit, written = cleanup.space_limit(root)
+    limit = space_limit.in_working_tree(root)
     total = reading.total()
     out = [
-        f"Total: {usage.human(total)} of {written} (cleanup.space-limit), "
+        f"Total: {usage.human(total)} of {limit.written} (cleanup.space-limit), "
         f"{usage.human(reading.rebuildable())} in folders a tool rebuilds"
     ]
-    if total > limit:
+    if total > limit.size:
         out.append("  past the limit")
     for tree in sorted(reading.worktrees, key=lambda t: -t.size):
         out.append(_tree_line(tree, now))
@@ -83,18 +84,18 @@ def consent_lines(root: Path, common: Path) -> list[str]:
     """For each kind, whether it is on, by an entry or by none, and whether this clone has
     shown the words, armed or stopped it, and when the last unattended run was."""
     consents = cleanup.read_consents(root)
-    mark = cleanup.read_mark(common)
+    mark = cleanup_words.read_mark(common)
     out: list[str] = []
     if consents.problem is not None:
         out.append(f"No standing consent is read: {consents.problem}")
     for kind in cleanup.KINDS:
         on = "consented" if kind in consents.given else "on, no entry turning it off"
         state = "not consented"
-        if kind in consents.kinds and isinstance(mark, cleanup.Mark):
+        if kind in consents.kinds and isinstance(mark, cleanup_words.Mark):
             entry = mark.kinds.get(kind, {})
             if entry.get("refused"):
                 state = f"{on}, stopped in this clone"
-            elif entry.get("words") != cleanup.WORDS_VERSION:
+            elif cleanup_words.to_show(entry, kind, consents.limit):
                 state = f"{on}, its words not yet shown in this clone"
             elif entry.get("commit") == consents.commit:
                 state = f"{on}, waiting for the next landing"
@@ -127,7 +128,7 @@ def usage_document(reading: usage.Reading, root: Path) -> dict[str, Any]:
     """The statistics as a document (ADR-097): each item's name, size, age, keeps and
     branch, and the total against the limit."""
     now = reading.now
-    limit, written = cleanup.space_limit(root)
+    limit = space_limit.in_working_tree(root)
     entries = list(reading.entries)
     for tree in reading.worktrees:
         if tree.keeps:
@@ -136,9 +137,9 @@ def usage_document(reading: usage.Reading, root: Path) -> dict[str, Any]:
         "schema_version": cleanup.USAGE_VERSION,
         "total": reading.total(),
         "rebuildable": reading.rebuildable(),
-        "limit": limit,
-        "limit_written": written,
-        "past_limit": reading.total() > limit,
+        "limit": limit.size,
+        "limit_written": limit.written,
+        "past_limit": reading.total() > limit.size,
         "worktrees": [
             {
                 "item": tree.item,

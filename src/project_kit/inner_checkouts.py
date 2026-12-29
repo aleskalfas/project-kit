@@ -19,6 +19,7 @@ from typing import Protocol, TypeVar
 
 from project_kit import nested_repository
 from project_kit.workspace import WORKSPACE_DIR
+from project_kit.workspace_walk import under
 
 #: How many of the repositories that keep a worktree a listing names.
 REPOSITORIES_NAMED = 20
@@ -82,6 +83,20 @@ def judge_repositories(
         else:
             holding.append(Holding(folder, f"holds another checkout: {why}"))
     return going, holding
+
+
+def apart_from_checkouts(
+    paths: Iterable[tuple[str, int]], rebuilt: Iterable[str], checkouts: Iterable[str]
+) -> list[tuple[str, int]]:
+    """Those of `paths`, each with its size, that may go by themselves: none in a checkout,
+    and none in a folder of `rebuilt` that holds one, which stays whole, since what else it
+    holds may be what has git ignore the checkout."""
+    inner = [Path(checkout) for checkout in checkouts]
+    if not inner:
+        return list(paths)
+    staying = {str(checkout) for checkout in inner}
+    staying |= {folder for folder in rebuilt if any(c.is_relative_to(folder) for c in inner)}
+    return [(path, size) for path, size in paths if not under(path, staying)]
 
 
 def judge_worktrees(

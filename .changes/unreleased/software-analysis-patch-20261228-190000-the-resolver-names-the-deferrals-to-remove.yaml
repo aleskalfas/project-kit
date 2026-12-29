@@ -1,0 +1,11 @@
+component: software-analysis
+kind: patch
+custom:
+  category: Changed
+  requires_backbone: release
+body: >
+  `analysis-resolver` names each deferral it proposes to remove with `--settled`
+  in the command it gives you, since `pkit friction revalidate` now keeps every
+  other one (COR-085, #4219). The `analysis-author` skill says so of the debt
+  listing too. It needs the backbone this release ships, whose
+  command takes `--settled`.

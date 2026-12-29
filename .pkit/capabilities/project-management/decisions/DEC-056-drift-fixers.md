@@ -168,6 +168,7 @@ A run nobody watches cannot ask, so a tool call no rule allows is refused, and t
   - for `unchanged`, the justification, the fixer's draft that the person confirms or rewrites
   - for `updated`, the one sentence on what changed in the artefact
   - the deferrals the fixer proposes keeping
+  - the deferrals the fixer proposes to remove because what they say is mended, where there are any, each other one being kept (refinement per COR-085)
   - its diff's file, in the artefact's folder
   - what the person does before the answer is recorded, in words
 
