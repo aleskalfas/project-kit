@@ -1,0 +1,15 @@
+component: backbone
+kind: patch
+custom:
+  category: Fixed
+body: >
+  `pkit friction check` takes about a third of the processor time it took on a
+  project with many answers, and prints the same (#4293). It parses each answer
+  file once in a run, where it parsed each up to four times: for the working
+  tree, the last commit, the base and their histories. A commit's history is
+  read once where the head, the base or its tip is the same commit. Which
+  answers stand is judged by the same rules, looking up who read what rather
+  than asking every pair of answers. The fast reader of YAML text reads a line
+  that many files write once, and a list item with an apostrophe in a word
+  without the slow loader. The other friction commands gain from the last two.
+  No migration: nothing a project holds changes.
