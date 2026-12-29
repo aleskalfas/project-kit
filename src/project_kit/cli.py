@@ -24,6 +24,7 @@ import click
 # What every start runs in: the root group, how output renders, and where the
 # project is. The modules that run the commands load when a command uses them.
 from project_kit import __version__, cli_render, router
+from project_kit.delegation.commands import delegation
 from project_kit.dispatcher import CapabilityDispatchGroup
 from project_kit.install import (
     InitTargetReason,
@@ -729,6 +730,16 @@ def _stops_on_signal() -> Generator[None]:
     help="The effort level the agent reasons at. Unset: the agent's own, else the harness default.",
 )
 @click.option(
+    "--lock",
+    "lock",
+    type=click.IntRange(min=3),
+    default=None,
+    metavar="DESCRIPTOR",
+    help="The lock of the caller's entry in the register of the clone's runs: the number of an "
+    "open file descriptor this command inherits, on a regular file. The command holds the lock "
+    "until it ends, and passes it to nothing it starts.",
+)
+@click.option(
     "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
 )
 def agents_run(
@@ -748,6 +759,7 @@ def agents_run(
     looks: tuple[str, ...],
     limit_seconds: int,
     effort: str | None,
+    lock: int | None,
     as_json: bool,
 ) -> None:
     """Run AGENT once, which nobody can answer during its run, on the brief read
@@ -784,7 +796,12 @@ def agents_run(
       file. The run has one tool, which opens a file, and a fresh folder that
       holds copies of those files. The agent's definition grants that tool
       alone. The output is empty, and `withheld` says why, where the harness's
-      report does not show that the run did nothing but open them (ADR-126).
+      report does not show that the run did nothing but open them (ADR-130).
+
+    With --lock, in every form, the command holds the lock its caller passes
+    until it ends, so a later command can tell that the run goes on where it
+    cannot see the process (ADR-125 point 1). A lock on no regular file, or one
+    that cannot be held, refuses the run.
 
     \b
     With --json, one line of JSON, keys sorted: `schema_version` (1), `agent`,
@@ -853,6 +870,7 @@ def agents_run(
         local_settings_from=target_root if local_settings else None,
         review=review,
         looks=handed,
+        lock=lock,
     )
     problem = request.problem(target_root)
     if problem is not None:
@@ -1090,6 +1108,9 @@ def config_set(key: str, value: str, yes: bool) -> None:
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
+    refusal = project_config.delegation_refusal(key)
+    if refusal is not None:
+        raise project_config.ConsentRefused(refusal)
     try:
         schema = project_config.load_config_schema(target_root)
     except backbone_schemas.BackboneSchemaMissing as exc:
@@ -1315,6 +1336,9 @@ def _settled_base(
         raise click.ClickException(found.problem or f"the base {found.ref!r} cannot be compared.")
     _warn_settled(settled)
     return found
+
+
+main.add_command(delegation)
 
 
 @main.group("workspace")
@@ -1763,11 +1787,12 @@ def recorded_process() -> None:
     """Whether a process a part of the methodology recorded still runs, read in one
     place (ADR-103).
 
-    Each command reads a JSON request on standard input. `read` answers whether
-    each named process is running, ended, or whether pkit cannot tell, and
-    `compare` whether two names name one process. A name is the one `pkit harness
-    session` gives, stored and passed whole. Reference: `.pkit/cli/README.md`,
-    "Recorded-process commands".
+    `read` and `compare` each read a JSON request on standard input. `read`
+    answers whether each named process is running, ended, or whether pkit cannot
+    tell, and `compare` whether two names name one process. A name is the one
+    `pkit harness session` gives, stored and passed whole. `boot` gives the boot
+    this command runs in, for a record that stays in the clone. Reference:
+    `.pkit/cli/README.md`, "Recorded-process commands".
     """
 
 
@@ -1844,6 +1869,32 @@ def recorded_process_compare(as_json: bool) -> None:
     for pair in document["pairs"]:
         left, right = pair["names"]
         click.echo(f"{pair['answer']}: {left} and {right} ({pair['why']})")
+
+
+@recorded_process.command("boot")
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Write the document as one line of JSON."
+)
+def recorded_process_boot(as_json: bool) -> None:
+    """Give the boot of the system this command runs in.
+
+    Reads the same inside the harness's sandbox and outside it. A record that
+    stays in the clone keeps it whole, and a later command compares it with its
+    own (ADR-125 point 2). It is no part of a process's name, and goes on no
+    tracker. Exit 0 whenever it answered, the document saying why where the boot
+    could not be read.
+    """
+    import json
+
+    from project_kit import recorded_processes, system_boot
+
+    boot = system_boot.read(recorded_processes.this_system())
+    if as_json:
+        click.echo(json.dumps(boot.document(), sort_keys=True))
+    elif boot.value is None:
+        click.echo(f"The boot could not be read: {boot.why}.")
+    else:
+        click.echo(boot.value)
 
 
 @main.group("pull-request")

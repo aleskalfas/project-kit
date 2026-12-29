@@ -19,7 +19,7 @@ function block(name, given) {
   const made = document.importNode(templates.get(name), true).firstElementChild;
   const placeIn = text => {
     const place = text.match(/^\{(\w+)\}$/)?.[1];
-    if (place && !(place in given)) throw new Error(`the block ${name} is given no ${place}`);
+    if (place && given[place] === undefined) throw new Error(`the block ${name} is given no ${place}`);
     return place;
   };
   for (const holder of [made, ...made.querySelectorAll('*')]) {        // listed before anything goes in, so no given word is read as a place

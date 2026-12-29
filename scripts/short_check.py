@@ -3,8 +3,8 @@
 `.github/workflows/checks.yml` runs this decider in its deciding job, before any part
 of the aggregator starts (ADR-078 point 2). It answers `full` or `short`, and that
 job names the form by the answer. The quick checks' job runs in both forms. In the
-full form, the remainder's job runs `scripts/check.sh --rest` beside two slices of
-the suite, `--shard 1/2` and `--shard 2/2`. In the short form, it runs
+full form, the remainder's job runs `scripts/check.sh --rest` beside the slices of
+the suite, `--shard i/N`. In the short form, it runs
 `scripts/check.sh --short`, and no slice starts. The short check is the aggregator
 without its test suite. A run takes it only on a pull request, and only where:
 

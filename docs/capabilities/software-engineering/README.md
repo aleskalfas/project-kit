@@ -36,10 +36,12 @@ pkit:
         - "project-management:DEC-091"
         - "project-management:DEC-106"
         - "project-management:DEC-107"
+        - "project-management:DEC-108"
         - COR-024
         - COR-050
         - COR-064
         - COR-070
+        - COR-072
         - ADR-052
       artefact:
         - ACT-developer
@@ -70,6 +72,7 @@ pkit:
         - .pkit/capabilities/software-engineering/README.md#the-floor-of-checks
         - .pkit/capabilities/software-engineering-python/README.md#what-a-project-needs
         - .pkit/cli/README.md#validate
+        - .pkit/capabilities/project-management/README.md#choosing-what-each-reading-looks-for--reviewagentsfocuses-per-project-managementdec-108-project-sets-the-focuses
         - .pkit/capabilities/project-management/README.md#opting-out-of-a-contributed-reviewer-per-project-managementdec-032-conditional-reviewer-requirements
         - .pkit/capabilities/project-management/README.md#the-answers-a-change-wrote-in-its-pull-request-project-managementdec-055-pr-lists-answers
         - .pkit/capabilities/project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203
@@ -248,6 +251,7 @@ flowchart TD
     - **What each looks for first:** the first run looks at what your task says, and the second looks at what breaks the change. Each reports whatever else it finds.
     - **One verdict:** both runs make it, and a fault either one blocks on blocks the change.
     - **The price:** a project that finds the second run too dear sets the number to one.
+    - **Your own choice:** list what each run looks for in project-management's settings, and your list replaces the two above. A project that compares measurements may keep the check against the task, and have the other run hunt for wrong units and rounding. A project that drops the search for what breaks a change may miss more such faults ([project-management's README, "Choosing what each reading looks for"](../../../.pkit/capabilities/project-management/README.md#choosing-what-each-reading-looks-for--reviewagentsfocuses-per-project-managementdec-108-project-sets-the-focuses)).
   - `security-reviewer`: authentication, secrets on a command line or in a log, shell injection, cryptography, insecure defaults, cross-site attacks and dependencies
   - `docs-reviewer`: whether the documentation keeps up with the code, and the answers the change wrote
 - **When each is required.** In agent review mode, project-management's gate requires all three on a pull request whose diff changes code. It also requires `docs-reviewer` on each pull request whose closing issue has a `type`. The reference says which files count as code ([the reference, "When each reviewer is required"](../../../.pkit/capabilities/software-engineering/README.md#when-each-reviewer-is-required)). In human review mode, their verdicts only advise (project-management DEC-032).
@@ -396,7 +400,9 @@ Decide each in these steps:
 3. **Write each one you accept,** yourself or through an agent you direct. A revalidation is written with `pkit friction revalidate`, as [the second fence above](#what-software-engineering-does-instead) shows. The CLI reference gives the writers of a deferral ([“friction defer”](../../../.pkit/cli/README.md#friction-defer-artefact---anchor-anchor---reason-text---yes----dry-run)) and of a revisit entry ([“friction revisit”](../../../.pkit/cli/README.md#friction-revisit-artefact---target-anchor---outcome-unchangeddeferred---reason-text---yes----dry-run)). A reason for having no anchors goes in the document's own front matter, as the same fence shows.
 4. **Say who decided each.** The `docs-reviewer` checks each such answer against what it answers, and blocks on one that does not hold. It cannot tell who decided one, so it names each in an `[advisory]` finding ([the reference](../../../.pkit/capabilities/software-engineering/README.md#the-reviewer-of-a-changes-answers)). Say in the pull request who decided it.
 
-Your default branch's configuration may name a delegate, `friction.delegate`. That agent then decides in your place each such answer another agent drafted, where a reviewer checks these answers. It may refer any of them to you, and you are told afterwards what it decided (COR-064). Never name the `docs-reviewer`, which checks these answers.
+Your default branch's delegation setting may name a delegate. That agent then decides in your place each such answer another agent drafted, on a document whose level is `answer` or higher. It does so only where a reviewer checks these answers.
+
+It may refer any of them to you, and you are told afterwards what it decided (COR-064, COR-072). Never name the `docs-reviewer`, which checks these answers.
 
 ## Have the change reviewed, and land it
 

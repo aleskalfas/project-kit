@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -43,8 +44,9 @@ from scripts.suite_selection import github
 AGAIN = "again.json"
 MISS = "miss.json"
 
-#: The parts whose reports name the tests that ran, by their jobs' ids.
-TEST_PARTS = ("slice-1", "slice-2", "rest")
+#: The parts whose reports name the tests that ran, by their jobs' ids: each slice,
+#: however many the workflow has (ADR-078 point 5), and the remainder.
+TEST_PART = re.compile(r"slice-[1-9][0-9]*|rest")
 
 
 @dataclass(frozen=True)
@@ -80,17 +82,18 @@ def unjudged_parts(needs: Mapping[str, Any], named: Mapping[str, Sequence[str]])
     """
     return [
         part
-        for part in TEST_PARTS
-        if cast("Mapping[str, Any]", needs.get(part) or {}).get("result") not in ("success", None)
+        for part, job in needs.items()
+        if TEST_PART.fullmatch(part)
+        and cast("Mapping[str, Any]", job or {}).get("result") not in ("success", None)
         and not named.get(part)
     ]
 
 
 def _part_report(given: str) -> tuple[str, Path]:
     part, sep, folder = given.partition("=")
-    if not sep or part not in TEST_PARTS or not folder:
+    if not sep or not TEST_PART.fullmatch(part) or not folder:
         raise argparse.ArgumentTypeError(
-            f"{given!r} is not <part>=<folder>, with a part of {', '.join(TEST_PARTS)}"
+            f"{given!r} is not <part>=<folder>, with a part of slice-<i> or rest"
         )
     return part, Path(folder)
 

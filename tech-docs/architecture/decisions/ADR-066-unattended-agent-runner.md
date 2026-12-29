@@ -24,7 +24,7 @@ A run that builds no Task takes one of these forms:
   - Its rules are denies in the permission model. The harness holds them by allowing only what proposing needs, and refusing the rest without asking.
   - The operating-system sandbox bounds its shell, and no network host is allowed.
   - After the run, the backbone checks the clone, and only then hands back the run's files.
-- **Looking,** for eyes on a stranger's file: one tool, which opens a file, and one folder, which holds the files its command handed over (refinement per [ADR-126](ADR-126-looking-run.md)).
+- **Looking,** for eyes on a stranger's file: one tool, which opens a file, and one folder, which holds the files its command handed over (refinement per [ADR-130](ADR-130-looking-run.md)).
 
 A drift command's run takes the form [project-management:DEC-069-when-fixers-start] decides. Its unconfined run works in a clone the drift command makes at a pinned commit, never in the person's checkout.
 
@@ -72,11 +72,11 @@ The design was worked out in the retired note `2026-10-18-drift-starts-fixer`, a
 
 ## Decision
 
-**A command starts an agent only through the backbone, which starts the runner the project's adapter registers. The review command's runs take the unconfined form, and a drift command's run takes the form DEC-069 decides. A confined run loads only its own settings and a checked agent definition, and the harness refuses whatever those settings do not allow. Its shell writes only its workspace, its rules are denies in the model, and no run is passed a flag that bypasses permissions. A looking run holds one tool, which opens a file, and one folder (refinement per [ADR-126](ADR-126-looking-run.md)).**
+**A command starts an agent only through the backbone, which starts the runner the project's adapter registers. The review command's runs take the unconfined form, and a drift command's run takes the form DEC-069 decides. A confined run loads only its own settings and a checked agent definition, and the harness refuses whatever those settings do not allow. Its shell writes only its workspace, its rules are denies in the model, and no run is passed a flag that bypasses permissions. A looking run holds one tool, which opens a file, and one folder (refinement per [ADR-130](ADR-130-looking-run.md)).**
 
 The points:
 - Points 1 and 2 place the runner, and set what crosses its boundary.
-- Points 3 to 8 confine a run: its settings, the bypasses it never gets, its rules in the model, its sandbox, its clone and check, and the marker every run carries. A third form, the working run that builds a Task, keeps most of them and replaces the workspace with a clone it may edit (refinement per [ADR-073](ADR-073-builder-runs.md) point 4). The looking run, which holds no shell and so needs no sandbox, clone or check, keeps what [ADR-126](ADR-126-looking-run.md) point 2 names (refinement per [ADR-126](ADR-126-looking-run.md)).
+- Points 3 to 8 confine a run: its settings, the bypasses it never gets, its rules in the model, its sandbox, its clone and check, and the marker every run carries. A third form, the working run that builds a Task, keeps most of them and replaces the workspace with a clone it may edit (refinement per [ADR-073](ADR-073-builder-runs.md) point 4). The looking run, which holds no shell and so needs no sandbox, clone or check, keeps what [ADR-130](ADR-130-looking-run.md) point 2 names (refinement per [ADR-130](ADR-130-looking-run.md)).
 - Points 9 and 10 say what the permission layer sees, and what a run in the unconfined form gets.
 - Points 11 to 13 state what stays open, the probe, and the harness requirement.
 
@@ -87,7 +87,7 @@ The points:
 - **Reached through one backbone command.** A capability never calls a harness, and never looks for an adapter. It asks the backbone's run command to run an agent. The run command also has a call that starts no agent, and is no run, so point 2's lists for a run do not bind it, by which a command of a build asks it to find and end what is left of that build's runs, to name what the latest of their records names, and to take a command's word given after the run (refinement per [ADR-100](ADR-100-runs-in-seat-clone.md)).
 - **What the backbone's run command does:**
   - it refuses inside a run (point 8)
-  - it makes, fills and removes a looking run's folder (refinement per [ADR-126](ADR-126-looking-run.md))
+  - it makes, fills and removes a looking run's folder (refinement per [ADR-130](ADR-130-looking-run.md))
   - it makes, checks and removes a confined run's clone (point 7), and makes, checks and keeps a working run's for its caller (refinement per [ADR-073](ADR-073-builder-runs.md) point 1)
   - it makes, records and removes a reviewer's clone, and the folder that holds its run's rules, removing a clone a killed review left only once the process its record names reads as ended, and keeping it where the backbone cannot tell (refinement per [ADR-102](ADR-102-reviews-in-own-clone.md) and [ADR-103](ADR-103-process-liveness-reading.md))
   - it reads the run's rules from the clone, and projects them through the shared decision core (ADR-003). For a working run it reads them, the hook, the model, the definition and the runner itself from the default branch's head the caller names, never from the clone (refinement per [ADR-073](ADR-073-builder-runs.md) point 2)
@@ -111,7 +111,7 @@ The points:
 - the agent, by name, and the brief
 - for a confined run, the commit, the command whose runs the rules name (point 5), and the folder the run's files go to
 - for an unconfined run, the folder it runs in, and whether the person's local settings are carried into it (point 10)
-- for a looking run, the files it may open, each with the name it takes in the run's folder (refinement per [ADR-126](ADR-126-looking-run.md))
+- for a looking run, the files it may open, each with the name it takes in the run's folder (refinement per [ADR-130](ADR-130-looking-run.md))
 - for an unconfined run in a reviewer's clone, in place of the folder it runs in, the commit, the remote and the references the clone fetches, and the seat's clone whose snapshot and settings file give the run's rules (refinement per [ADR-102](ADR-102-reviews-in-own-clone.md))
 - for a working run, the repository, branch and commit its clone is made at, the default branch's head its rules are read from, and the file its progress goes to (refinement per [ADR-073](ADR-073-builder-runs.md) points 1, 2 and 5)
 - for a working run, also the build's name, its Task in the clone the caller runs in, which the backbone keeps in its record of the run, as it keeps the branch and commit the clone is made at, and, before its own hand-back begins, its word that the run ended built, on which the record keeps the commit the run command's own check of the clone saw at the branch's head as the commit the run ended built at, a run that ended built being one whose ending is built by ADR-073 point 6's precedence (exit 0 or 9): its result built, the clone's check and its checks bearing it out, and no call its own denies refused (refinement per [ADR-100](ADR-100-runs-in-seat-clone.md))
@@ -122,7 +122,7 @@ The points:
 **The caller gets back:**
 - how the run ended: finished with the harness's exit, could not start, stopped at its limit, or refused, with the reason
 - the agent's final message, its own text and no tool's result
-- for a looking run, that message only where the harness's report shows that the run did nothing but open its files, or why it is withheld (refinement per [ADR-126](ADR-126-looking-run.md))
+- for a looking run, that message only where the harness's report shows that the run did nothing but open its files, or why it is withheld (refinement per [ADR-130](ADR-130-looking-run.md))
 - the calls the harness refused, where it reports them
 - for a confined run, the run's files as untrusted data, the check's verdict (point 7), and each command the run ran outside the sandbox (point 6)
 - for a working run, its kept clone, the check's verdict, the harness session's id, and its progress in the file the caller named (refinement per [ADR-073](ADR-073-builder-runs.md) points 1, 5 and 7)
@@ -131,7 +131,7 @@ The points:
 **A run is refused before it starts when:**
 - the marker of a run is set (point 8), or no runner is found, or more than one (point 1)
 - the harness's command line or the agent is not found
-- for a looking run, its folder cannot be made, a file handed over is not a regular file, or its agent's definition grants more than the one tool (refinement per [ADR-126](ADR-126-looking-run.md))
+- for a looking run, its folder cannot be made, a file handed over is not a regular file, or its agent's definition grants more than the one tool (refinement per [ADR-130](ADR-130-looking-run.md))
 - for a confined run, the harness cannot confine it:
   - the harness's version lies outside the range the adapter's author tested the confined form on. Only that author widens the range, after the probe passes on a newer harness (COR-047 point 2).
   - the platform offers no sandbox the harness can use, or the harness cannot run with only the run's settings (point 3)
@@ -255,7 +255,7 @@ DEC-056 point 5 makes a fixer start no other agent. A run could start one in two
 ### 9. What the permission layer sees
 
 - **In the session that runs the command,** the hook sees one shell call, the command itself. It judges that call for the session's subject.
-- **Inside a confined or a looking run, the hook sees nothing** (refinement per [ADR-126](ADR-126-looking-run.md)). The run loads no project settings, so the hook is not registered there.
+- **Inside a confined or a looking run, the hook sees nothing** (refinement per [ADR-130](ADR-130-looking-run.md)). The run loads no project settings, so the hook is not registered there.
 - **Inside a working run, the hook runs,** registered by the runner from outside the run's clone, with its code and its model read from the default branch (refinement per [ADR-073](ADR-073-builder-runs.md) point 2).
 - **The runner reads the realised state back** (COR-028 point 2). The harness reports, at start, its mode, its tools, its MCP servers, its plugins, any hook it ran, and whether its sandbox started. Any of these that does not match the run's settings ends the run at once, and its files are set aside.
 - **After the run,** the harness's report of the calls it refused, and the check of point 7, show what the run tried and what it changed.
@@ -329,7 +329,7 @@ Each item says what holds the intent and what is left (COR-028 point 3).
 
 ### 12. The probe, and the trial
 
-A probe of the harness confirms the facts below on a release, before a confined run starts on that release. A looking run starts on a release no probe has tried, and is checked itself instead ([ADR-126](ADR-126-looking-run.md) point 3) (refinement per [ADR-126](ADR-126-looking-run.md)). A live trial of the drift command's confined runs then confirms them end to end. A fact no probe has confirmed rests on the harness's documentation. On Claude Code 2.1.310 the probe failed two facts (Context), so no confined run starts on that release (point 2).
+A probe of the harness confirms the facts below on a release, before a confined run starts on that release. A looking run starts on a release no probe has tried, and is checked itself instead ([ADR-130](ADR-130-looking-run.md) point 3) (refinement per [ADR-130](ADR-130-looking-run.md)). A live trial of the drift command's confined runs then confirms them end to end. A fact no probe has confirmed rests on the harness's documentation. On Claude Code 2.1.310 the probe failed two facts (Context), so no confined run starts on that release (point 2).
 - With only the run's settings and the passed definition, the run's agent starts and the harness signs in.
 - The start report gives the mode, the tools, the MCP servers, the plugins and the hooks, and whether the sandbox started.
 - A call outside the run's settings is refused, with no prompt, and the run goes on.
@@ -365,7 +365,7 @@ DEC-056's Implications name one requirement on the harness ([COR-047](../../../.
 
 - **Observation point:** outside a session, by starting a probe run.
 - **Evidence:** DEC-056 point 5, a design dependency (COR-047 point 9). It is no transient defect, so it names no retirement condition.
-- **What depends on it:** the confined form, which a drift command's run takes wherever it is built and the harness holds it. The unconfined form asks nothing of it, so neither a review nor a fixer's unconfined run does, watched or started by the switch. A looking run asks for a requirement of its own ([ADR-126](ADR-126-looking-run.md) point 4) (refinement per [ADR-126](ADR-126-looking-run.md)).
+- **What depends on it:** the confined form, which a drift command's run takes wherever it is built and the harness holds it. The unconfined form asks nothing of it, so neither a review nor a fixer's unconfined run does, watched or started by the switch. A looking run asks for a requirement of its own ([ADR-130](ADR-130-looking-run.md) point 4) (refinement per [ADR-130](ADR-130-looking-run.md)).
 - **Declared with the drift command.** That change adds it to the requirement set. Each adapter answers it in its support declaration (the adapters README, "Harness requirements"). The Claude Code adapter's answer holds for the tested version range (point 2), the same range that bounds where its runner starts a confined run.
 
 ## Rationale
@@ -394,7 +394,7 @@ DEC-056's Implications name one requirement on the harness ([COR-047](../../../.
 
 **Why the review command stays as it is.** The move is a move. Changing what reviewers may do inside it would hide a decision.
 
-**Why a drift command's run takes the form DEC-069 decides.** The probe found that Claude Code 2.1.310 could not hold the confined form (#2225). When a fixer starts, and in which form, is the drift command's policy, so DEC-069 decides it, and this record serves both forms. The unconfined form already serves the reviewers, so a drift command's run needs no form of its own (refinement per [ADR-126](ADR-126-looking-run.md)).
+**Why a drift command's run takes the form DEC-069 decides.** The probe found that Claude Code 2.1.310 could not hold the confined form (#2225). When a fixer starts, and in which form, is the drift command's policy, so DEC-069 decides it, and this record serves both forms. The unconfined form already serves the reviewers, so a drift command's run needs no form of its own (refinement per [ADR-130](ADR-130-looking-run.md)).
 
 **Why an unconfined run takes its folder's runner.** A drift command's run must take the runner and the agents' definitions at the pinned commit, not the person's checkout's, which may hold unmerged changes (DEC-056 point 3). A runner found in the folder the run works in gives it both, as a confined run takes its clone's. Naming a folder trusts no more than running from it does: the harness started in that folder already loads its settings, hooks and agents, and the runner is code of the same tree.
 

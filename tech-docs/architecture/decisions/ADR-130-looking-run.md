@@ -1,5 +1,5 @@
 ---
-id: ADR-126
+id: ADR-130
 title: A looking run opens the files it is handed, and is checked itself
 status: accepted
 date: 2026-12-26
@@ -68,29 +68,29 @@ So a release that changes how it holds a run, or reports it, gives no answer rat
 - **A person authorises** two departures with this record: a form that runs on releases nobody tested (point 3), and a run without the operational rules (point 4).
 - **Its Task** changes the run command and its request, the runner, `harness-requirements.yaml` (`unattended-looking-run`), the adapter's `harness-support.yaml` (its answer, and the one on loaded rules) and `permission-enforcement.yaml` (a `looking-run` block that says the harness holds the folder, not the operating system). It updates the adapters README, the adapter's README and the CLI reference. Every change adds, so there is no migration.
 - **Tests** hold each refusal of points 1 and 2, and each withheld answer of point 3 against a made stream.
-- **It edits these records,** each a refinement per ADR-126. "Reads" gives the whole new wording of what is quoted before it, and "gains" adds words straight after it.
+- **It edits these records,** each a refinement per ADR-130. "Reads" gives the whole new wording of what is quoted before it, and "gains" adds words straight after it.
 
 - **[ADR-066](ADR-066-unattended-agent-runner.md)**
   - the summary, the forms: "A run takes one of two forms:" reads "A run that builds no Task takes one of these forms:"
   - the summary, the forms, the bullet that ends or reads "- After the run, the backbone checks the clone, and only then hands back the run's files." is followed by:
-    - **Looking,** for eyes on a stranger's file: one tool, which opens a file, and one folder, which holds the files its command handed over (refinement per [ADR-126](ADR-126-looking-run.md)).
-  - the decision's lead: "its rules are denies in the model, and no run is passed a flag that bypasses permissions." gains "A looking run holds one tool, which opens a file, and one folder (refinement per [ADR-126](ADR-126-looking-run.md))."
-  - the list of points: "keeps most of them and replaces the workspace with a clone it may edit (refinement per [ADR-073](ADR-073-builder-runs.md) point 4)." gains "The looking run, which holds no shell and so needs no sandbox, clone or check, keeps what [ADR-126](ADR-126-looking-run.md) point 2 names (refinement per [ADR-126](ADR-126-looking-run.md))."
+    - **Looking,** for eyes on a stranger's file: one tool, which opens a file, and one folder, which holds the files its command handed over (refinement per [ADR-130](ADR-130-looking-run.md)).
+  - the decision's lead: "its rules are denies in the model, and no run is passed a flag that bypasses permissions." gains "A looking run holds one tool, which opens a file, and one folder (refinement per [ADR-130](ADR-130-looking-run.md))."
+  - the list of points: "keeps most of them and replaces the workspace with a clone it may edit (refinement per [ADR-073](ADR-073-builder-runs.md) point 4)." gains "The looking run, which holds no shell and so needs no sandbox, clone or check, keeps what [ADR-130](ADR-130-looking-run.md) point 2 names (refinement per [ADR-130](ADR-130-looking-run.md))."
   - point 1, what the run command does, the bullet that ends or reads "- it refuses inside a run (point 8)" is followed by:
-    - it makes, fills and removes a looking run's folder (refinement per [ADR-126](ADR-126-looking-run.md))
+    - it makes, fills and removes a looking run's folder (refinement per [ADR-130](ADR-130-looking-run.md))
   - point 2, what a caller passes, the bullet that ends or reads "- for an unconfined run, the folder it runs in, and whether the person's local settings are carried into it (point 10)" is followed by:
-    - for a looking run, the files it may open, each with the name it takes in the run's folder (refinement per [ADR-126](ADR-126-looking-run.md))
+    - for a looking run, the files it may open, each with the name it takes in the run's folder (refinement per [ADR-130](ADR-130-looking-run.md))
   - point 2, what it gets back, the bullet that ends or reads "- the agent's final message, its own text and no tool's result" is followed by:
-    - for a looking run, that message only where the harness's report shows that the run did nothing but open its files, or why it is withheld (refinement per [ADR-126](ADR-126-looking-run.md))
+    - for a looking run, that message only where the harness's report shows that the run did nothing but open its files, or why it is withheld (refinement per [ADR-130](ADR-130-looking-run.md))
   - point 2, when a run is refused, the bullet that ends or reads "- the harness's command line or the agent is not found" is followed by:
-    - for a looking run, its folder cannot be made, a file handed over is not a regular file, or its agent's definition grants more than the one tool (refinement per [ADR-126](ADR-126-looking-run.md))
-  - point 9: "- **Inside a confined run, the hook sees nothing.** The run loads no project settings," reads "- **Inside a confined or a looking run, the hook sees nothing** (refinement per [ADR-126](ADR-126-looking-run.md)). The run loads no project settings,"
-  - point 12: "A probe of the harness confirms the facts below on a release, before a confined run starts on that release." gains "A looking run starts on a release no probe has tried, and is checked itself instead ([ADR-126](ADR-126-looking-run.md) point 3) (refinement per [ADR-126](ADR-126-looking-run.md))."
-  - point 13: "so neither a review nor a fixer's unconfined run does, watched or started by the switch." gains "A looking run asks for a requirement of its own ([ADR-126](ADR-126-looking-run.md) point 4) (refinement per [ADR-126](ADR-126-looking-run.md))."
-  - the rationale, "Why a drift command's run takes the form DEC-069 decides": "so the runner keeps two forms, not three." reads "so a drift command's run needs no form of its own (refinement per [ADR-126](ADR-126-looking-run.md))."
+    - for a looking run, its folder cannot be made, a file handed over is not a regular file, or its agent's definition grants more than the one tool (refinement per [ADR-130](ADR-130-looking-run.md))
+  - point 9: "- **Inside a confined run, the hook sees nothing.** The run loads no project settings," reads "- **Inside a confined or a looking run, the hook sees nothing** (refinement per [ADR-130](ADR-130-looking-run.md)). The run loads no project settings,"
+  - point 12: "A probe of the harness confirms the facts below on a release, before a confined run starts on that release." gains "A looking run starts on a release no probe has tried, and is checked itself instead ([ADR-130](ADR-130-looking-run.md) point 3) (refinement per [ADR-130](ADR-130-looking-run.md))."
+  - point 13: "so neither a review nor a fixer's unconfined run does, watched or started by the switch." gains "A looking run asks for a requirement of its own ([ADR-130](ADR-130-looking-run.md) point 4) (refinement per [ADR-130](ADR-130-looking-run.md))."
+  - the rationale, "Why a drift command's run takes the form DEC-069 decides": "so the runner keeps two forms, not three." reads "so a drift command's run needs no form of its own (refinement per [ADR-130](ADR-130-looking-run.md))."
 - **[ADR-120](ADR-120-sign-in-kept-from-commands.md)**
-  - point 1, which runs: "- **Which runs.** A confined run and a working run." gains "A looking run starts no program. Its one route is the tool that opens a file, which is held to the run's folder, with the sign-in files and the folder the platform shows its processes in denied, and whose every call is checked. So it starts with no confirmation of point 3's declaration (refinement per [ADR-126](ADR-126-looking-run.md))."
+  - point 1, which runs: "- **Which runs.** A confined run and a working run." gains "A looking run starts no program. Its one route is the tool that opens a file, which is held to the run's folder, with the sign-in files and the folder the platform shows its processes in denied, and whose every call is checked. So it starts with no confirmation of point 3's declaration (refinement per [ADR-130](ADR-130-looking-run.md))."
 - **[ADR-122](ADR-122-networked-slot-commands.md)**
-  - point 1, the other forms: "and a working run the hosts its build is allowed (ADR-066 point 11)." gains "A looking run starts no process that could read the marker, so none is set (refinement per [ADR-126](ADR-126-looking-run.md))."
+  - point 1, the other forms: "and a working run the hosts its build is allowed (ADR-066 point 11)." gains "A looking run starts no process that could read the marker, so none is set (refinement per [ADR-130](ADR-130-looking-run.md))."
 - **[ADR-123](ADR-123-unattended-run-carries-rules.md)**
-  - point 1, which runs: "- **Which runs:** each confined run, an advising agent's among them, and each working run, a resumed one among them." gains "Never a looking run, which takes no step the rules govern (refinement per [ADR-126](ADR-126-looking-run.md))."
+  - point 1, which runs: "- **Which runs:** each confined run, an advising agent's among them, and each working run, a resumed one among them." gains "Never a looking run, which takes no step the rules govern (refinement per [ADR-130](ADR-130-looking-run.md))."

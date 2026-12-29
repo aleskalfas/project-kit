@@ -1,4 +1,4 @@
-"""A made harness for a looking run, and the stream it reports one in (ADR-126).
+"""A made harness for a looking run, and the stream it reports one in (ADR-130).
 
 The stream's shape is Claude Code 2.1.358's, from runs with a picture in the folder, cut to
 what the runner reads and what lies beside it. `{folder}` in it stands for the run's

@@ -9,7 +9,7 @@ and skipped where that is."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -92,8 +92,31 @@ class Explorer(Shown):
         """Tap the middle of the first thing `what` selects in the sketch that is open large."""
         self.press_in(LARGE, what)
 
+    def press(self, what: str) -> None:
+        """Tap, or click with a mouse, the middle of the first thing `what` selects."""
+        middle = (
+            "what => { const q = document.querySelector(what).getBoundingClientRect(); "
+            "return [q.x + q.width / 2, q.y + q.height / 2]; }"
+        )
+        self._press_once_still(lambda: self.ask(middle, what))
+
     def press_in(self, frame: str, what: str) -> None:
         """Tap, or click with a mouse, the middle of the first thing `what` selects in `frame`."""
+        self._press_once_still(lambda: self._middle(frame, what))
+
+    def _press_once_still(self, where: Callable[[], Sequence[float]]) -> None:
+        """Press where `where` says, once that stands still: a slow computer may still be opening
+        or scrolling to it."""
+        at = where()
+        for _ in range(20):
+            self.wait(0.1)
+            before, at = at, where()
+            if at == before:
+                break
+        (self.tap if self._window.touched else self.click)(*at)
+
+    def _middle(self, frame: str, what: str) -> tuple[float, float]:
+        """Where in the window the middle of the first thing `what` selects in `frame` stands."""
         x, y = self.in_frame(
             frame,
             f"() => {{ const q = document.querySelector({what!r}).getBoundingClientRect(); "
@@ -104,7 +127,7 @@ class Explorer(Shown):
             "return [q.left, q.top]; }",
             frame,
         )
-        (self.tap if self._window.touched else self.click)(x + left, y + top)
+        return x + left, y + top
 
     def click(self, x: float, y: float) -> None:
         for kind in ("mousePressed", "mouseReleased"):
@@ -349,8 +372,14 @@ def picks(explorer: Explorer, frame: str, number: str) -> None:
 
 
 def opens_its_page(explorer: Explorer, frame: str) -> None:
-    """Press the one button the picked part shows, which a finger can hit."""
+    """Press the one button the picked part shows, which a finger can hit, once a slow computer
+    has shown it."""
     shown = explorer.in_frame(frame, PAGE_BUTTONS)
+    for _ in range(20):
+        if shown:
+            break
+        explorer.wait(0.25)
+        shown = explorer.in_frame(frame, PAGE_BUTTONS)
     assert [words for words, _ in shown] == ["Open its page"]
     assert shown[0][1] >= FINGER
     explorer.press_in(frame, PAGE_BUTTON)
@@ -461,6 +490,28 @@ def test_a_part_of_the_element_whose_page_is_shown_leads_to_its_top_and_back(
     assert explorer.ask(IS_LARGE)
     goes_back(explorer)
     assert not explorer.ask(IS_LARGE) and explorer.ask(STANDS) == before
+
+
+def test_a_part_of_the_element_whose_page_is_shown_closes_the_list_over_it(
+    explores: Explores,
+) -> None:
+    explorer = explores(SMALL)
+    explorer.ask("at => { location.hash = at; }", cart.STAND)
+    explorer.wait(0.5)
+    explorer.press(".explorer-list summary")
+    list_is_open = "() => document.querySelector('.explorer-list details').open"
+    assert explorer.ask(list_is_open)
+    explorer.ask("() => { document.querySelector('main details').open = true; }")
+    explorer.ask(
+        "() => document.querySelector('main details .explorer-preview')"
+        ".scrollIntoView({ block: 'center' })"
+    )
+    explorer.press("main details .explorer-preview button")
+    explorer.press_in_large(BUTTON)
+    picks(explorer, LARGE, "el-002")
+    opens_its_page(explorer, LARGE)
+    assert not explorer.ask(IS_LARGE) and explorer.ask(STANDS) == [f"#{cart.STAND}", 0]
+    assert not explorer.ask(list_is_open)
 
 
 def test_a_part_with_no_page_of_its_own_shows_no_button(explores: Explores, here: World) -> None:

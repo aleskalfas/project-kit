@@ -48,7 +48,7 @@ function openLarge(id, from) {
   openedFrom = from;
   keepPlace();
   showLarge(id);
-  window.history.pushState({ y: scrollY, large: id }, '');
+  window.history.pushState({ y: scrolled(), large: id }, '');
 }
 /* every way out of it ends here */
 large.addEventListener('close', () => {

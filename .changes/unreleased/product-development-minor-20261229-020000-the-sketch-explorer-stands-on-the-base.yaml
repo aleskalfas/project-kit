@@ -11,6 +11,10 @@ body: >
   colours shift slightly. On a phone, all a finger taps on it is now 44 pixels
   high and wide: the names of the overviews, the buttons for a view's states,
   the search box, what is folded away and each line of its lists. In a window
-  narrower than 900 pixels, words before and after a change stand one under the
-  other. Sketches and kept drawings show as before. Build the page again to see
-  it so.
+  narrower than 900 pixels, the search box and the list of everything are
+  folded away under one line above the page, "Find by name, or pick from the
+  list", which opens them and closes again once you pick a thing. Words before
+  and after a change stand one under the other there. Sketches and kept
+  drawings show as before. On the pages that only show, a link within the page
+  no longer scrolls smoothly where your system asks for less motion. Build a
+  page again to see it so.

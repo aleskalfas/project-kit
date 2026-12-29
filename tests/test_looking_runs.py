@@ -1,11 +1,12 @@
-"""A looking run through the run command, `pkit agents run --look` (ADR-126).
+"""A looking run through the run command, `pkit agents run --look` (ADR-130).
 
 - the agent looks in a fresh folder of the run root that holds copies of the files handed
   over, each under the name given, and nothing else; the folder is gone once the run ends;
 - the command answers with what the agent saw, or with why that is withheld, and then
   exits 1;
-- a file that is not a regular file, a folder that cannot be made and a definition that
-  grants another tool each refuse the run, and the harness never starts;
+- a file that is not a regular file, a folder that cannot be made, a definition that
+  grants another tool and a caller's lock that another run holds each refuse the run, and
+  the harness never starts;
 - a runner that says nothing of withholding gives no answer;
 - the command's usage errors.
 
@@ -16,6 +17,7 @@ withholds an answer, are `tests/test_claude_code_looking_run.py`'s.
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 from dataclasses import dataclass
@@ -190,7 +192,7 @@ def test_a_file_that_is_not_a_regular_file_refuses_the_run(
 
 
 def test_a_run_folder_that_cannot_be_made_refuses_the_run(project: Project) -> None:
-    """As inside a sandbox, where the run root cannot be written (ADR-126 point 1)."""
+    """As inside a sandbox, where the run root cannot be written (ADR-130 point 1)."""
     project.state.write_text("a file where the state folder would lie", encoding="utf-8")
     answer = _answer(project.look(), 1)
     assert (answer["ending"], answer["refusal_cause"]) == ("refused", "run-folder")
@@ -204,6 +206,25 @@ def test_an_agent_granted_another_tool_refuses_the_run(project: Project, tools: 
     assert answer["ending"] == "refused"
     assert "does not grant exactly one tool" in answer["reason"]
     assert not made.started(project.harness)
+
+
+def test_a_lock_another_run_holds_refuses_the_look(project: Project, tmp_path: Path) -> None:
+    """A look holds its caller's lock as every run does (ADR-125 point 1)."""
+    lock = tmp_path / "entry.lock"
+    lock.touch()
+    other_run, passed = os.open(lock, os.O_RDONLY), os.open(lock, os.O_RDONLY)
+    try:
+        fcntl.flock(other_run, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        os.set_inheritable(passed, True)
+        options = ("--look", f"picture.png={project.picture}", "--lock", str(passed))
+        answer = _answer(project.look(*options), 1)
+    finally:
+        os.close(other_run)
+        os.close(passed)
+    assert answer["ending"] == "refused"
+    assert "another run holds it" in answer["reason"]
+    assert not made.started(project.harness)
+    assert project.left() == []
 
 
 def test_inside_an_agent_run_it_is_refused(

@@ -46,7 +46,7 @@ The rules are written for a session with a person in it. A run nobody can answer
 ### 1. The carried rules end the agent's instructions, in confined and working runs
 
 - **Where:** in the definition the runner passes, after the agent's body as the deploy resolves it.
-- **Which runs:** each confined run, an advising agent's among them, and each working run, a resumed one among them. Never a looking run, which takes no step the rules govern (refinement per [ADR-126](ADR-126-looking-run.md)).
+- **Which runs:** each confined run, an advising agent's among them, and each working run, a resumed one among them. Never a looking run, which takes no step the rules govern (refinement per [ADR-130](ADR-130-looking-run.md)).
 - **What:** the words of point 3, then the text of each loaded file, unchanged, in the order `pkit rule-sets loaded` gives. A line before each names its file and its layer.
 - **Which files:** those that answer lists, and no others. A project that keeps its plain rules file and dropped its include from `CLAUDE.md` still finds the file in the answer, and so in the run.
 - **Never an unconfined run.** The harness loads the files there itself, and the agent would hold them twice. Whether it loads them in a fresh clone too, as for a review in a seat's clone, no probe has observed. This record leaves that open, to an issue of its own (Implications).

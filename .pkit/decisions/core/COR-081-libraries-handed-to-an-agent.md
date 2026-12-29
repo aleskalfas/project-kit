@@ -58,10 +58,11 @@ It fails where it cannot read a package, or a source it reads, such as a registr
 - **Read without a language.** The backbone reads the freed keys by the file's generic format, knowing no language. It reads the declaration at the state the change lands onto and at the change's merge, and frees only what both free (COR-072 points 5 and 7).
 - **Where it counts.** A change is not held for the freed parts only where all of these hold: its files take land or higher; it alters nothing else on the floor; every package it changes comes from a registry the check reads, so vendored code stays on the floor; and the component that merges reads a passing result of the check for the head it merges.
 - **Versions too.** A new version of a library with a line in the table is freed under the same check, and needs no approval of the chooser. Replacing a library is choosing another.
+- **At few and off.** No floor holds a file there, so nothing needs freeing, and COR-082 point 2 says when a change that takes something from outside waits for a person (refinement per COR-082).
 
 ### 6. The person is told, and may overrule
 
-Each library the chooser approves is recorded by its line (point 3), and each merge point 5 lets through as COR-072 point 12 records a merge. The words COR-072 point 11 shows once on each machine name the chooser, its bounds and the parts point 5 frees. The person may overrule a library, which becomes work to replace it, narrow the bounds, or remove the chooser.
+Each library the chooser approves is recorded by its line (point 3), and each merge point 5 lets through as COR-072 point 12 records a merge. The words COR-072 point 11 shows once in each clone (refinement per COR-084) name the chooser, its bounds and the parts point 5 frees. The person may overrule a library, which becomes work to replace it, narrow the bounds, or remove the chooser.
 
 ## Rationale
 

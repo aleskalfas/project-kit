@@ -339,6 +339,16 @@ def test_nothing_runs_off_the_side_and_a_finger_has_room_on_all_that_has_moved(
     assert amiss(shared, pages[name], window, pressed) == []
 
 
+@pytest.mark.parametrize(("asked", "scrolls"), [("no-preference", "smooth"), ("reduce", "auto")])
+def test_a_page_scrolls_smoothly_only_where_the_persons_system_asks_for_no_less_motion(
+    shared: Any, monkeypatch: pytest.MonkeyPatch, asked: str, scrolls: str
+) -> None:
+    monkeypatch.setitem(pd.LIB["browser"].READER, "prefers-reduced-motion", asked)
+    page = shared.open(page_base.shows("Bicycles", [], [], ""))
+    how = "() => getComputedStyle(document.documentElement).scrollBehavior"
+    assert page.ask(how) == scrolls
+
+
 #: Each class on what the page holds, its frames' own pages left out, a list for each piece.
 NAMES = "() => [...document.querySelectorAll('[class]')].map(each => [...each.classList])"
 
@@ -368,3 +378,21 @@ def test_a_word_that_looks_like_a_place_in_a_block_stays_a_word(
         goes(page, EXPLORED[kind])
         assert "{held} <b>{words}</b>" in page.ask("() => document.querySelector('main').innerText")
     assert page.messages == []
+
+
+@pytest.mark.parametrize("given", ["{}", "{ words: undefined }"], ids=["none", "undefined"])
+def test_a_block_whose_place_is_given_nothing_is_an_error(shared: Any, given: str) -> None:
+    asks = f"""
+try {{ block('note', {given}); }} catch (error) {{ document.body.dataset.said = error.message; }}
+"""
+    script = _read(pd.CAPABILITY / "explorer/1-dom.js") + asks
+    page = shared.open(page_base.works("Bicycles", "", script, ""))
+    assert page.ask("() => document.body.dataset.said") == "the block note is given no words"
+
+
+def test_a_page_of_the_explorer_holds_no_empty_paragraph(explored: str, shared: Any) -> None:
+    page = shared.open(explored)
+    empty = "() => [...document.querySelectorAll('main p')].filter(e => !e.textContent).length"
+    for kind, at in EXPLORED.items():
+        goes(page, at)
+        assert page.ask(empty) == 0, kind

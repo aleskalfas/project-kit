@@ -29,7 +29,7 @@ summary{cursor:pointer}
 :focus-visible{outline:2px solid var(--base-accent);outline-offset:2px}
 
 /* The page that only shows. */
-.base-shows{scroll-behavior:smooth}
+@media (prefers-reduced-motion:no-preference){.base-shows{scroll-behavior:smooth}}
 .base-page{max-width:1180px;margin:0 auto;padding:0 16px}
 .base-page-head{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding-top:20px}
 .base-page-main{padding-bottom:60px}

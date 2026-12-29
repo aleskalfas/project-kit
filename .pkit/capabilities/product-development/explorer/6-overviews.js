@@ -1,5 +1,5 @@
 /* ---- the overviews ---- */
-const title = (text, ...lead) => h('div', { class: 'explorer-heading' }, h('h1', { class: 'explorer-title' }, text), h('p', { class: 'explorer-lead' }, lead));
+const title = (text, ...lead) => h('div', { class: 'explorer-heading' }, h('h1', { class: 'explorer-title' }, text), lead.length > 0 && h('p', { class: 'explorer-lead' }, lead));
 const needing = look => thing(look.id, {}, note(capital(look.kind)));
 const looksPage = () => (data.looks.length
   ? [title('What needs a look', said('Each of these rests on something that changed since. They stand in the order `pkit product status` gives.')),

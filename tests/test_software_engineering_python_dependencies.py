@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from tests.adopter_repo import GitRepo
 from tests.in_process import load
 from tests.software_engineering_floor_support import python_environment, site_packages
 
@@ -109,7 +110,10 @@ def test_a_package_of_the_projects_own_repository_is_no_dependency(tmp_path: Pat
         + _uv("attrs")
     )
     member = '[project]\nname = "lib"\ndependencies = ["attrs"]\n'
-    app = '[project]\nname = "app"\ndependencies = ["lib", "httpx"]\n'
+    app = (
+        '[project]\nname = "app"\ndependencies = ["lib", "httpx"]\n'
+        "[tool.uv.sources]\nlib = { workspace = true }\n"
+    )
     files = {"uv.lock": lock, "pyproject.toml": app, "packages/lib/pyproject.toml": member}
     found = _ask(tmp_path, files)
     # The workspace's lock pins what its member declares.
@@ -119,6 +123,257 @@ def test_a_package_of_the_projects_own_repository_is_no_dependency(tmp_path: Pat
         "outside": "path",
         "httpx": "registry",
         "attrs": "registry",
+    }
+
+
+OWN_LIB = (
+    "version = 1\n\n"
+    + _uv("app", source='virtual = "."')
+    + _uv("lib", source='editable = "libs/lib"')
+)
+BY_PATH = '[tool.uv.sources]\nlib = { path = "libs/lib" }\n'
+BY_TWO_SOURCES = """[tool.uv.sources]
+lib = [
+  { path = "libs/lib", marker = "os_name == 'nt'" },
+  { git = "https://example.org/lib", marker = "os_name != 'nt'" },
+]
+"""
+
+#: What a project asks of `lib`, what its file says beside that, and whether each source the file
+#: gives is then the folder the lock holds `lib` in.
+TAKEN = {
+    "path": ("lib", BY_PATH, True),
+    "path-as-written": ("lib", BY_PATH.replace("libs/lib", "./libs/lib/"), True),
+    "workspace": (
+        "lib",
+        '[tool.uv.workspace]\nmembers = ["libs/*"]\n'
+        "[tool.uv.sources]\nLib = { workspace = true }\n",
+        True,
+    ),
+    "overridden-by-name": (
+        "lib",
+        BY_PATH + '[tool.uv]\noverride-dependencies = ["lib>=1"]\n',
+        True,
+    ),
+    "another-overridden": (
+        "lib",
+        BY_PATH + '[tool.uv]\noverride-dependencies = ["httpx>=1"]\n',
+        True,
+    ),
+    "name-alone": ("lib", "", False),
+    "address": ("lib @ https://example.org/lib.whl", "", False),
+    "address-on-disk": ("lib @ file:///${PROJECT_ROOT}/libs/lib", BY_PATH, False),
+    # uv takes the index over the address.
+    "address-on-disk-beside-an-index": (
+        "lib @ file:///${PROJECT_ROOT}/libs/lib",
+        '[tool.uv.sources]\nlib = { index = "other" }\n'
+        '[[tool.uv.index]]\nname = "other"\nurl = "https://index.example/simple"\n',
+        False,
+    ),
+    "wheel": ("lib", BY_PATH.replace("libs/lib", "wheels/lib.whl"), False),
+    "outside": ("lib", BY_PATH.replace("libs/lib", "../libs/lib"), False),
+    "whole-path": ("lib", BY_PATH.replace("libs/lib", "/elsewhere/lib"), False),
+    "marker": ("lib", BY_PATH.replace(" }", ", marker = \"os_name == 'nt'\" }"), False),
+    "malformed-address": ("lib", '[tool.uv.sources]\nlib = { git = "https://[x/lib" }\n', False),
+    "two-sources": ("lib", BY_TWO_SOURCES, False),
+    "no-sources": ("lib", BY_PATH + "[tool.uv]\nno-sources = true\n", False),
+    "no-source-of-it": ("lib", BY_PATH + '[tool.uv]\nno-sources-package = ["Lib"]\n', False),
+    "overridden": (
+        "lib",
+        BY_PATH + '[tool.uv]\noverride-dependencies = ["lib @ https://x/lib.whl"]\n',
+        False,
+    ),
+    "unreadable": ("lib @", BY_PATH, False),
+}
+
+
+@pytest.mark.parametrize(("asked", "beside", "own"), TAKEN.values(), ids=TAKEN)
+def test_a_package_is_the_projects_own_only_where_its_file_takes_it_from_there(
+    tmp_path: Path, asked: str, beside: str, own: bool
+) -> None:
+    files = {
+        "pyproject.toml": f'[project]\nname = "app"\ndependencies = ["{asked}"]\n{beside}',
+        "libs/lib/pyproject.toml": '[project]\nname = "lib"\n',
+        "uv.lock": OWN_LIB,
+    }
+    found = _ask(tmp_path, files)
+    assert _direct(found) == (set() if own else {("lib", "code", None)})
+
+
+GROUP = '[dependency-groups]\ndev = ["lib"]\n'
+EXTRA = '[project.optional-dependencies]\nx = ["lib"]\n'
+APP = '[project]\nname = "app"\n'
+
+
+def _limited_to(limit: str) -> str:
+    return BY_PATH.replace(" }", f", {limit} }}")
+
+
+#: What a file holds beside a source limited to a group or an extra, and whether `lib` is then the
+#: project's own: only where each requirement for it stands in that group or extra alone.
+LIMITED = {
+    "its-group": (APP + GROUP, 'group = "dev"', True),
+    "its-group-spelled-otherwise": (APP + GROUP, 'group = "Dev"', True),
+    "its-extra": (APP + EXTRA, 'extra = "x"', True),
+    "uvs-own-group": (APP + '[tool.uv]\ndev-dependencies = ["lib"]\n', 'group = "dev"', True),
+    "another-group": (APP + GROUP, 'group = "docs"', False),
+    "an-extra-of-its-groups-name": (APP + GROUP, 'extra = "dev"', False),
+    "beside-no-group": (APP + 'dependencies = ["lib"]\n' + GROUP, 'group = "dev"', False),
+    "beside-a-build": (
+        APP + GROUP + '[build-system]\nrequires = ["lib"]\n',
+        'group = "dev"',
+        False,
+    ),
+    # Where the two groups conflict, uv takes what the including one asks for from an index.
+    "group-another-includes": (
+        APP + GROUP + 'all = [{ include-group = "dev" }]\n',
+        'group = "dev"',
+        False,
+    ),
+    "overridden": (
+        APP + GROUP + '[tool.uv]\noverride-dependencies = ["lib>=1"]\n',
+        'group = "dev"',
+        False,
+    ),
+    # uv tells no groups apart in a workspace's root that is no project.
+    "no-project": (GROUP + "[tool.uv.workspace]\nmembers = []\n", 'group = "dev"', False),
+}
+
+
+@pytest.mark.parametrize(("tables", "limit", "own"), LIMITED.values(), ids=LIMITED)
+def test_a_source_limited_to_a_group_or_an_extra_counts_for_that_one_alone(
+    tmp_path: Path, tables: str, limit: str, own: bool
+) -> None:
+    files = {"pyproject.toml": tables + _limited_to(limit), "uv.lock": OWN_LIB}
+    assert {name for name, _, _ in _direct(_ask(tmp_path, files))} == (set() if own else {"lib"})
+
+
+def test_a_marker_in_a_package_a_build_or_a_script_takes_leaves_both_the_projects_own(
+    tmp_path: Path,
+) -> None:
+    script = '# /// script\n# dependencies = ["lib"]\n# [tool.uv.sources]\n'
+    files = {
+        "pyproject.toml": f'{APP}[build-system]\nrequires = ["lib"]\n{BY_PATH}',
+        "tool.py": script + '# lib = { path = "libs/lib" }\n# ///\n',
+        "libs/lib/pyproject.toml": '[project]\nname = "lib"\n'
+        "dependencies = [\"other; sys_platform == 'linux'\"]\n"
+        '[tool.uv.sources]\nother = { path = "../other" }\n',
+        "uv.lock": OWN_LIB + _uv("other", source='directory = "libs/other"'),
+    }
+    assert _ask(tmp_path, files)["direct"] == []
+
+
+def _with_lib_in(file: str) -> str:
+    """What `file`, a lock of Poetry's or PDM's, holds of a `lib` of the project's own."""
+    if file == "pdm.lock":
+        held = 'path = "./libs/lib"\n[metadata]\nlock_version = "4.5.0"\n'
+    else:
+        held = (
+            '[package.source]\ntype = "directory"\nurl = "libs/lib"\n'
+            '[metadata]\nlock-version = "2.1"\n'
+        )
+    return f'[[package]]\nname = "lib"\nversion = "1.0"\n{held}'
+
+
+IN_POETRY = "[tool.poetry.dependencies]\nlib = {given}\n"
+STANDARD = '[project]\ndependencies = ["{asked}"]\n'
+ON_DISK = STANDARD.format(asked="lib @ file:///${PROJECT_ROOT}/libs/lib")
+ELSEWHERE = {
+    "poetry-path": ("poetry.lock", IN_POETRY.format(given='{ path = "libs/lib" }'), True),
+    "poetry-git": ("poetry.lock", IN_POETRY.format(given='{ git = "https://x/lib" }'), False),
+    "poetry-version": ("poetry.lock", IN_POETRY.format(given='"^1.0"'), False),
+    "poetry-two": (
+        "poetry.lock",
+        IN_POETRY.format(given='[{ path = "libs/lib" }, { git = "https://x/lib" }]'),
+        False,
+    ),
+    "poetry-standard": (
+        "poetry.lock",
+        STANDARD.format(asked="lib") + IN_POETRY.format(given='{ path = "libs/lib" }'),
+        True,
+    ),
+    "poetry-standard-address": (
+        "poetry.lock",
+        STANDARD.format(asked="lib @ git+https://x/lib"),
+        False,
+    ),
+    "pdm-path": ("pdm.lock", ON_DISK, True),
+    "pdm-name": ("pdm.lock", STANDARD.format(asked="lib"), False),
+    "pdm-address": ("pdm.lock", STANDARD.format(asked="lib @ git+https://x/lib"), False),
+    "pdm-whole-path": (
+        "pdm.lock",
+        STANDARD.format(asked="lib @ file:///elsewhere/lib"),
+        False,
+    ),
+    "pdm-overridden": (
+        "pdm.lock",
+        ON_DISK + '[tool.pdm.resolution.overrides]\nLib = "https://x/lib.whl"\n',
+        False,
+    ),
+}
+
+
+@pytest.mark.parametrize(("lock", "pyproject", "own"), ELSEWHERE.values(), ids=ELSEWHERE)
+def test_poetrys_and_pdms_files_say_whether_a_package_is_the_projects_own(
+    tmp_path: Path, lock: str, pyproject: str, own: bool
+) -> None:
+    found = _ask(tmp_path, {"pyproject.toml": pyproject, lock: _with_lib_in(lock)})
+    assert {name for name, _, _ in _direct(found)} == (set() if own else {"lib"})
+
+
+def test_a_script_takes_a_package_from_where_its_own_block_says(tmp_path: Path) -> None:
+    script = '# /// script\n# dependencies = ["lib"]\n{source}# ///\n'
+    source = '# [tool.uv.sources]\n# lib = {{ path = "{path}" }}\n'
+    app = '[project]\nname = "app"\ndependencies = ["lib"]\n' + BY_PATH
+    files = {
+        "pyproject.toml": app,
+        "uv.lock": OWN_LIB,
+        "own.py": script.format(source=source.format(path="libs/lib")),
+        "other.py": script.format(source=""),
+    }
+    direct = _ask(tmp_path, files)["direct"]
+    assert [(d["file"], d["package"]) for d in direct] == [("other.py", "lib")]
+
+
+def test_each_declaration_gives_what_the_files_above_it_say(tmp_path: Path) -> None:
+    index = 'index-url = "https://{}/simple"\n'
+    member = '[project]\nname = "lib"\ndependencies = ["attrs"]\n'
+    root = f'[tool.uv]\n{index.format("root")}[tool.uv.workspace]\nmembers = ["libs/*"]\n'
+    files = {
+        "pyproject.toml": root,
+        "uv.toml": index.format("settings"),
+        "libs/lib/pyproject.toml": member,
+        "other/uv.toml": index.format("other"),
+    }
+    (direct,) = _ask(tmp_path, files)["direct"]
+    named = '{{"index-url": "https://{}/simple"}}'
+    said = [
+        f'"{at}": {named.format(host)}'
+        for at, host in (("pyproject.toml", "root"), ("uv.toml", "settings"))
+    ]
+    assert direct["requirement"] == f"attrs, under {{{', '.join(said)}}}"
+
+
+def test_each_declaration_gives_what_its_file_asks_for_and_from_where(tmp_path: Path) -> None:
+    pyproject = """
+[build-system]
+requires = ["hatchling>=1"]
+[project]
+dependencies = ["httpx >=0.27 ; python_version > '3.9'"]
+[tool.uv]
+extra-index-url = ["https://index.example/simple"]
+[tool.uv.sources]
+Hatchling = { git = "https://example.org/h" }
+"""
+    poetry = '[tool.poetry.dependencies]\nrich = { version = "^13", source = "own" }\n'
+    found = _ask(tmp_path, {"pyproject.toml": pyproject, "app/pyproject.toml": poetry})
+    asked = {d["package"]: d.get("requirement") for d in found["direct"]}
+    index = '"extra-index-url": ["https://index.example/simple"]'
+    own = '"sources.Hatchling": {"git": "https://example.org/h"}'
+    assert asked == {
+        "hatchling": f"hatchling>=1, under {{{index}, {own}}}",
+        "httpx": f"httpx >=0.27 ; python_version > '3.9', under {{{index}}}",
+        "rich": 'rich = {"source": "own", "version": "^13"}',
     }
 
 
@@ -302,6 +557,15 @@ def test_a_source_pdms_lock_does_not_name_is_unknown(tmp_path: Path) -> None:
         ("pyproject.toml", '[project]\ndynamic = ["dependencies"]\n'),
         ("pyproject.toml", '[tool.hatch.envs.test]\ndependencies = ["pytest"]\n'),
         ("pyproject.toml", '[tool.pdm.dev-dependencies]\nd = ["-e file:///x#egg=own"]\n'),
+        ("pyproject.toml", '[tool.uv.workspace]\nmembers = "libs/*"\n'),
+        ("app/uv.toml", 'index-url = "https://index.example/simple"\n'),
+        ("uv.toml", '[[index]]\nurl = "https://index.example/simple"\n'),
+        ("uv.toml", 'find-links = ["wheels"]\n'),
+        ("uv.toml", 'override-dependencies = ["six @ https://x/six.whl"]\n'),
+        ("uv.toml", '[pip]\nextra-index-url = ["https://index.example/simple"]\n'),
+        ("uv.toml", "no-sources = true\n"),
+        ("uv.toml", "index-url = \n"),
+        ("uv.toml", 'pip = "x"\n'),
         ("uv.lock", "version = 2\n"),
         ("uv.lock", 'version = 1\n[[package]]\nversion = "1"\n'),
         ("poetry.lock", '[metadata]\nlock-version = "3.0"\n'),
@@ -311,13 +575,18 @@ def test_a_source_pdms_lock_does_not_name_is_unknown(tmp_path: Path) -> None:
 def test_a_file_the_answer_does_not_hold_is_named_with_why(
     tmp_path: Path, file: str, text: str
 ) -> None:
-    (unread,) = _ask(tmp_path, {file: text})["unread"]
-    assert unread["file"] == file
-    assert unread["why"]
+    unread = _ask(tmp_path, {file: text})["unread"]
+    assert [entry["file"] for entry in unread] == [file]
+    assert all(entry["why"] for entry in unread)
 
 
 def test_a_settings_file_that_names_no_package_is_not_named(tmp_path: Path) -> None:
-    files = {"tox.ini": "[pytest]\naddopts = -q\n", "setup.cfg": "[flake8]\n", "setup.py": ""}
+    files = {
+        "tox.ini": "[pytest]\naddopts = -q\n",
+        "setup.cfg": "[flake8]\n",
+        "setup.py": "",
+        "uv.toml": 'cache-dir = ".cache/uv"\n[pip]\nstrict = true\n',
+    }
     assert _ask(tmp_path, files)["unread"] == []
 
 
@@ -337,6 +606,44 @@ def test_the_projects_interpreter_reads_toml_where_the_commands_cannot(
     data["environment"] = str(python_environment(tmp_path / "environment"))
     found = dependencies.answer(data, tools.located(data, tree))["dependencies"]
     assert _direct(found) == {("rich", "code", None)}
+
+
+@pytest.mark.parametrize("checkout", [False, True], ids=["copy", "checkout"])
+def test_an_environment_and_gits_own_folder_are_left_out(tmp_path: Path, checkout: bool) -> None:
+    named = '[project]\ndependencies = ["rich"]\n'
+    files = {
+        "pyproject.toml": named,
+        "held/pyvenv.cfg": "home = /usr/bin\n",
+        "held/lib/python3.13/site-packages/x/pyproject.toml": named,
+    }
+    if checkout:
+        GitRepo.init(tmp_path).commit("an environment", files)
+    # Git neither tracks nor ignores this one, which the commit does not hold.
+    files["env/pyvenv.cfg"] = "home = /usr/bin\n"
+    files["env/lib/requirements.txt"] = "rich\n"
+    files[".git/hooks/pyproject.toml"] = named
+    dependencies, tools, _ = _modules()
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    data = {"tree": str(tmp_path), "checkouts": [str(tmp_path)] if checkout else []}
+    located = tools.located({"environment": None}, tmp_path)
+    found = dependencies.answer(data, located)["dependencies"]
+    assert found["files"] == ["pyproject.toml"]
+    # A commit's files left out on the word of one of them are never left out in silence.
+    markers = ["held/pyvenv.cfg"] if checkout else ["env/pyvenv.cfg", "held/pyvenv.cfg"]
+    assert [u["file"] for u in found["unread"]] == markers
+
+
+def test_a_name_from_elsewhere_is_given_in_the_one_form_pypi_compares(tmp_path: Path) -> None:
+    dependencies, tools, _ = _modules()
+    names = ["Foo__Bar.baz", "rich"]
+    data = {"tree": str(tmp_path), "checkouts": [], "environment": None, "names": names}
+    found = dependencies.answer(data, tools.located(data, tmp_path))["dependencies"]
+    assert found["names"] == [
+        {"name": "Foo__Bar.baz", "package": "foo-bar-baz"},
+        {"name": "rich", "package": "rich"},
+    ]
 
 
 # --- the plugins ----------------------------------------------------------------------------
@@ -414,3 +721,24 @@ def test_with_no_environment_every_packages_plugins_are_unknown(tmp_path: Path) 
     found = _ask(tmp_path, {"uv.lock": "version = 1\n\n" + _uv("a") + _uv("b")})
     assert found["plugins"] == []
     assert [p["package"] for p in found["plugins_unknown"]] == ["a", "b"]
+
+
+def test_with_neither_a_lock_nor_an_environment_the_plugins_are_unknown(tmp_path: Path) -> None:
+    pyproject = (
+        '[build-system]\nrequires = ["hatchling"]\n[project]\ndependencies = ["httpx"]\n'
+        '[dependency-groups]\ndev = ["pytest", "pytest-quick>=1"]\n'
+    )
+    found = _ask(tmp_path, {"pyproject.toml": pyproject})
+    assert (found["locked"], found["plugins"]) == ([], [])
+    unknown = [(p["package"], p["version"]) for p in found["plugins_unknown"]]
+    assert unknown == [("httpx", None), ("pytest", None), ("pytest-quick", None)]
+
+
+@pytest.mark.process(RECORDS)
+def test_a_package_no_lock_pins_is_known_by_the_one_installed(
+    tmp_path: Path, environment: Path
+) -> None:
+    _install(environment, "held", {})
+    pyproject = '[dependency-groups]\ndev = ["held", "absent"]\n'
+    found = _ask(tmp_path / "tree", {"pyproject.toml": pyproject}, environment)
+    assert [p["package"] for p in found["plugins_unknown"]] == ["absent"]

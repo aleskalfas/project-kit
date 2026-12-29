@@ -18,13 +18,16 @@ ADDRESS = "https://pypi.org/pypi"
 #: What a version may hold, so one never leads to another address.
 _VERSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9.!+_-]*")
 
+#: A time as PyPI gives it, in UTC.
+_TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z")
+
 #: A final version's form, less a pre-release's or a development release's (PEP 440).
 _FINAL = re.compile(r"v?(?:\d+!)?\d+(?:\.\d+)*(?:[-_.]?(?:post|rev|r)[-_.]?\d*|-\d+)?", re.I)
 
 
 def package(name: str, version: str | None) -> dict[str, Any]:
     """What the sources hold about the package at `version`, or its versions for none."""
-    found = {"name": name, "version": version}
+    found = {"name": name, "package": normal(name), "version": version}
     if version is None:
         releases = _releases(name)
         return {**found, "exists": releases is not None, "versions": _final(releases or {})}
@@ -45,9 +48,13 @@ def _files(files: list[Mapping[str, Any]]) -> dict[str, Any]:
         why = "PyPI holds no file of the version"
         return {"published": _unavailable(why), "digests": _unavailable(why)}
     return {
-        "published": {"value": max(str(f["upload_time_iso_8601"]) for f in files)},
-        "digests": {"value": sorted(f"sha256:{f['digests']['sha256']}" for f in files)},
+        "published": {"value": _last_added(files)},
+        "digests": {"value": sorted(f"sha256:{web.words(f['digests']['sha256'])}" for f in files)},
     }
+
+
+def _last_added(files: list[Mapping[str, Any]]) -> str:
+    return max(web.words(f["upload_time_iso_8601"], _TIME) for f in files)
 
 
 def _unavailable(why: str) -> dict[str, Any]:
@@ -68,7 +75,7 @@ def _read(name: str, *rest: str) -> Any:
     if document is None:
         return None
     with web.form_of("PyPI"):
-        held = str(document["info"]["name"])
+        held = web.words(document["info"]["name"])
     if normal(held) != normal(name):
         raise web.SourceFailed(f"PyPI answered for {held}, asked for {name}")
     return document
@@ -83,7 +90,7 @@ def _releases(name: str) -> Mapping[str, Any] | None:
     if document is None:
         return None
     with web.form_of("PyPI"):
-        releases: Mapping[str, Any] = document["releases"]
+        releases: Mapping[str, Any] = dict(document["releases"])
     return releases
 
 
@@ -94,6 +101,5 @@ def _final(releases: Mapping[str, Any]) -> list[dict[str, str]]:
         for version, files in releases.items():
             held = [f for f in files if not f["yanked"]]
             if held and _FINAL.fullmatch(version):
-                published = max(str(f["upload_time_iso_8601"]) for f in held)
-                found.append({"version": version, "published": published})
+                found.append({"version": version, "published": _last_added(held)})
     return sorted(found, key=lambda v: v["published"], reverse=True)

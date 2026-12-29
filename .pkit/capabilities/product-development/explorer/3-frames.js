@@ -5,7 +5,12 @@ const watcher = (within, comes) => new IntersectionObserver(seen => {
   for (const each of seen) if (each.isIntersecting === comes) each.target.dispatchEvent(new Event(comes ? 'near' : 'far'));
 }, { rootMargin: within });
 const watchers = [watcher(NEAR, true), watcher(FAR, false)];
-let told = new Map();                                                  // by a frame's window, what hears its messages
+/* By a frame's window, what hears its messages. A closed frame has no origin of its own, and this page,
+   opened from a file, has none either: so no message between them can name who may read it, and each
+   is sent to `'*'`. What holds instead is the window: a message goes only to the frame or to the page
+   around it, is heard only from the window expected, and holds no more than a state's name, an
+   element's number or that Escape was pressed. */
+let told = new Map();
 addEventListener('message', event => told.get(event.source)?.(event.data));
 function forgetFrames() { for (const each of watchers) each.disconnect(); told = new Map(); }
 

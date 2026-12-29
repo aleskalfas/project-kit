@@ -84,15 +84,22 @@ schema_version: 1
 # out. The readings run side by side, each without the others' findings,
 # and make the reviewer's one verdict. Where several rules require one
 # reviewer of a change, the highest number counts. The project's own
-# number, `review.agents.readings` in its pm `project/config.yaml`, wins.
+# number, `review.agents.readings` in its pm `project/config.yaml`, wins,
+# and so does its own list of focuses, `review.agents.focuses`
+# ([project-management:DEC-108-project-sets-the-focuses]).
 #
 # Beside `readings`, a rule may carry `focuses`, a list with one focus for
 # each reading ([project-management:DEC-107-focus-of-each-reading]): what
 # that reading looks for first. Each has a `name` of a few words on one
 # line, which heads the reading's part of the verdict, and a `text`, which
-# is added to that reading's brief and asks for anything else found too.
-# The first reading takes the first focus. A list longer or shorter than
-# `readings`, or a focus without its name or its text, fails the review.
+# is added to that reading's brief and says only what to look for: the
+# review command names what the other readings look for, and asks for
+# anything else found. The first reading takes the first focus. A list
+# longer or shorter than `readings`, a focus without its name or its
+# text, two focuses with one name, or a key no focus has, fails the review.
+#   * Once released, a focus's name stays, since a project's list may name
+#     it; its text may improve. Dropping one breaks that project, so the
+#     release says so and tells it to land a text of its own first.
 #   * Where several rules require one reviewer, the focuses come from the
 #     rule whose number counts, the first of them on a tie. A rule required
 #     by its `match` comes before one required only by its `floor`.
@@ -152,13 +159,9 @@ contributions:
     readings: 2
     focuses:
       - name: what the change promises
-        text: >-
-          Another run of you looks for what breaks the change. Your focus is
-          whether it does what it promises. Report anything else you find too.
+        text: Your focus is whether the change does what it promises.
       - name: what breaks it
-        text: >-
-          Another run of you checks what the change promises. Your focus is
-          breaking it. Report anything else you find too.
+        text: Your focus is breaking the change.
 
   # Diff-property FLOOR on ruled artefacts: require `rule-set-reviewer`
   # whenever the change alters a document an accepted rule binds on, or
