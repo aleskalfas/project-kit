@@ -33,6 +33,7 @@ pkit:
         - src/project_kit/docs_roots.py
         - src/project_kit/write_categories.py
         - src/project_kit/agent_appointments.py
+        - src/project_kit/agent_category_plan.py
         - src/project_kit/install.py
         - .pkit/permissions/decide.py
         - .pkit/adapters/claude-code/merge-claude-md.sh

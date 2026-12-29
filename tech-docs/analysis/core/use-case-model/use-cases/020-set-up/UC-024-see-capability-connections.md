@@ -17,6 +17,7 @@ pkit:
       path:
         - src/project_kit/cli.py
         - src/project_kit/capability_plans.py
+        - src/project_kit/agent_category_plan.py
         - src/project_kit/status.py
         - src/project_kit/capabilities.py
       record:

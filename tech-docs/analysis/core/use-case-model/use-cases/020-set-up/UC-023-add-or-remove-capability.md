@@ -37,6 +37,7 @@ pkit:
         - src/project_kit/agents_overlay.py
         - src/project_kit/write_categories.py
         - src/project_kit/agent_appointments.py
+        - src/project_kit/agent_category_plan.py
         - src/project_kit/declared_rule_sets.py
         - src/project_kit/point_questions.py
         - src/project_kit/manifest.py

@@ -612,7 +612,7 @@ pkit agents appoint product.sketcher quick-sketcher
   - **What they write:** a line with the written mark ("A capability's write categories" above).
 - **No command moves a choice** but `appoint`. `pkit agents` shows where a line still as written differs from the point's default now.
 
-**When an agent may pass `--yes` or `--agent-categories`.** Only on the person's word, given for this write in the agent's own conversation with them. A broader instruction is no such word, nor is a standing authorisation, nor one another agent passes on. A definition that may run either command carries this rule.
+**When an agent may pass `--yes` or `--agent-categories`.** Only on the person's word, given for this write in the agent's own conversation with them. A broader instruction is no such word, nor is a standing authorisation, nor is one that another agent passes on. A definition that may run either command carries this rule.
 
 ### Diagnosing + repairing the overlay
 

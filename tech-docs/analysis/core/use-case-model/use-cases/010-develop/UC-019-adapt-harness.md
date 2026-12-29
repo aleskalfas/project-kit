@@ -32,6 +32,7 @@ pkit:
         - src/project_kit/schemas_validate.py
         - src/project_kit/refs.py
         - src/project_kit/agent_tool_access.py
+        - src/project_kit/agent_start_answers.py
         - .pkit/agents/tool_access.py
         - .pkit/agents/agent_categories.py
         - .pkit/schemas/harness-requirements.yaml
