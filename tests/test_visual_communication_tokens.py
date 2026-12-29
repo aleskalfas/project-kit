@@ -160,6 +160,26 @@ def test_declarations_the_capability_cannot_read_are_refused(
     assert all(f.library == "foundations@1.0.0" for f in raised.value.findings)
 
 
+@pytest.mark.parametrize("name", ["own", "own-scheme"])
+def test_an_axis_of_the_foundations_whose_first_word_is_own_is_refused(
+    tmp_path: Path, name: str
+) -> None:
+    """The prefix `own-` is a brand's, so no shared axis takes it (DEC-057 point 2)."""
+    path = write(tmp_path / "roles.yaml", ROLES_TEXT.replace("colour-scheme:", f"{name}:"))
+    with pytest.raises(tokens.TokenError) as raised:
+        tokens.read_declarations(path)
+    (finding,) = raised.value.findings
+    assert (finding.code, finding.where) == ("axis-shape", f"axes.{name}")
+    assert "a brand's own" in finding.message
+
+
+def test_an_axis_of_the_foundations_may_start_with_own_inside_a_longer_word(
+    tmp_path: Path,
+) -> None:
+    text = ROLES_TEXT.replace("colour-scheme:", "owner:")
+    assert set(tokens.read_declarations(write(tmp_path / "roles.yaml", text)).axes) == {"owner"}
+
+
 def test_a_role_may_default_to_an_older_role_of_its_type(tmp_path: Path) -> None:
     text = ROLES_TEXT.replace("gap: {type: dimension}", "rule: {type: color, default: '{ink}'}")
     declarations = tokens.read_declarations(write(tmp_path / "roles.yaml", text))
@@ -2014,8 +2034,8 @@ def test_a_phone_may_take_its_own_logo_and_each_size_is_judged_apart(
 
 # --- a brand's own axes (DEC-004 points 2, 5 and 6) --------------------------------------------
 
-SEASON = tokens.Axis("season", "value", ("summer", "winter"), "summer", own=True)
-DENSITY = tokens.Axis("density", "size", ("roomy", "compact"), "roomy", own=True)
+SEASON = tokens.Axis("own-season", "value", ("summer", "winter"), "summer", own=True)
+DENSITY = tokens.Axis("own-density", "size", ("roomy", "compact"), "roomy", own=True)
 
 
 def own_resolver(folder: Path) -> Path:
@@ -2027,10 +2047,10 @@ def test_a_brand_with_a_value_axis_of_its_own_varies_colours_on_it(
 ) -> None:
     read = tokens.read_brand(giving_own_axis(brand_copy(tmp_path)), foundations)
     assert read.findings == ()
-    assert read.axes["season"] == SEASON
-    assert {n: a for n, a in read.axes.items() if n != "season"} == brand.axes
+    assert read.axes["own-season"] == SEASON
+    assert {n: a for n, a in read.axes.items() if n != "own-season"} == brand.axes
     assert len(read.combinations()) == 2 * len(brand.combinations())
-    assert read.resolve("accent", {"season": "winter"}) == WINTER_ACCENT
+    assert read.resolve("accent", {"own-season": "winter"}) == WINTER_ACCENT
     for combination in brand.combinations():
         assert read.resolve("accent", combination) == brand.resolve("accent", combination)
 
@@ -2038,11 +2058,13 @@ def test_a_brand_with_a_value_axis_of_its_own_varies_colours_on_it(
 def test_a_brand_with_a_size_axis_of_its_own_varies_sizes_on_it(
     tmp_path: Path, foundations: Any, brand: Any
 ) -> None:
-    read = tokens.read_brand(giving_own_axis(brand_copy(tmp_path), "density", "size"), foundations)
+    read = tokens.read_brand(
+        giving_own_axis(brand_copy(tmp_path), "own-density", "size"), foundations
+    )
     assert read.findings == ()
-    assert read.axes["density"] == DENSITY
+    assert read.axes["own-density"] == DENSITY
     assert read.resolve("space.3", {}) == WIDE
-    assert read.resolve("space.3", {"density": "compact", "colour-scheme": "dark"}) == (
+    assert read.resolve("space.3", {"own-density": "compact", "colour-scheme": "dark"}) == (
         COMPACT_SPACE
     )
 
@@ -2078,8 +2100,33 @@ def test_an_axis_of_a_brands_own_that_takes_a_shared_axiss_name_fails(
         tokens.read_brand(folder, foundations)
     (finding,) = raised.value.findings
     assert finding.code == "own-axis-name"
-    assert finding.where == "modifiers.contrast.$extensions"
-    assert "by the name of a shared axis" in finding.message
+    assert finding.where == "modifiers.contrast"
+    assert "rename it `own-contrast`" in finding.message
+    assert "or leave out its `pkit.visual-communication` to vary the shared axis" in finding.message
+
+
+@pytest.mark.parametrize(
+    ("name", "renamed"),
+    [
+        ("season", "`own-season`"),
+        ("owner", "`own-owner`"),
+        ("season-own", "`own-season-own`"),
+        ("own", "`own-` and a word or more"),
+    ],
+)
+def test_an_axis_of_a_brands_own_without_the_prefix_fails(
+    tmp_path: Path, foundations: Any, name: str, renamed: str
+) -> None:
+    """No shared axis has the name, so the one way out is to rename the axis."""
+    folder = giving_own_axis(brand_copy(tmp_path), name)
+    with pytest.raises(tokens.TokenError) as raised:
+        tokens.read_brand(folder, foundations)
+    (finding,) = raised.value.findings
+    assert finding.code == "own-axis-name"
+    assert finding.where == f"modifiers.{name}"
+    assert f"`{name}`" in finding.message
+    assert f"rename it {renamed}" in finding.message
+    assert "leave out" not in finding.message
 
 
 @pytest.mark.parametrize(
@@ -2100,7 +2147,7 @@ def test_an_axis_of_a_brands_own_names_its_kind_and_two_modes_with_one_its_defau
     kind: str,
     said: str,
 ) -> None:
-    folder = giving_own_axis(brand_copy(tmp_path), "season", kind, contexts, default)
+    folder = giving_own_axis(brand_copy(tmp_path), "own-season", kind, contexts, default)
     with pytest.raises(tokens.TokenError) as raised:
         tokens.read_brand(folder, foundations)
     (finding,) = raised.value.findings
@@ -2115,7 +2162,7 @@ def test_a_modifier_of_no_shared_axis_that_declares_no_kind_fails(
     edit_json(
         folder / RESOLVER,
         setting(
-            "modifiers|season", {"contexts": {"summer": [], "winter": []}, "default": "summer"}
+            "modifiers|own-season", {"contexts": {"summer": [], "winter": []}, "default": "summer"}
         ),
     )
     with pytest.raises(tokens.TokenError) as raised:
@@ -2133,18 +2180,18 @@ def test_a_brand_built_on_one_with_an_axis_of_its_own_keeps_it_and_varies_it_by_
     write(folder / "tokens/winter.tokens.json", json.dumps(winter))
 
     def varying(data: dict[str, Any]) -> None:
-        data["modifiers"]["season"] = {
+        data["modifiers"]["own-season"] = {
             "contexts": {"summer": [], "winter": [{"$ref": "tokens/winter.tokens.json"}]},
             "default": "summer",
         }
-        data["resolutionOrder"].append({"$ref": "#/modifiers/season"})
+        data["resolutionOrder"].append({"$ref": "#/modifiers/own-season"})
 
     edit_json(folder / "test-edition.resolver.json", varying)
     read = tokens.read_brand(folder, foundations, locked={"test-brand": base})
     assert read.findings == ()
     assert read.axes == read.base.axes
-    assert read.axes["season"] == SEASON
-    assert read.resolve("accent", {"season": "winter"}) == ORANGE
+    assert read.axes["own-season"] == SEASON
+    assert read.resolve("accent", {"own-season": "winter"}) == ORANGE
 
 
 def test_a_brand_built_on_another_declares_no_axis_of_its_own(
@@ -2152,7 +2199,7 @@ def test_a_brand_built_on_another_declares_no_axis_of_its_own(
 ) -> None:
     base, folder = chain_copy(tmp_path)
     giving_own_axis(base)
-    giving_own_axis(folder, "weather")
+    giving_own_axis(folder, "own-weather")
     with pytest.raises(tokens.TokenError) as raised:
         tokens.read_brand(folder, foundations, locked={"test-brand": base})
     (finding,) = [f for f in raised.value.findings if f.code == "base-axis"]

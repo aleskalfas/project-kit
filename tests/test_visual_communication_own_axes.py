@@ -55,7 +55,7 @@ LOCK = {"foundations": "1.0.0", "test-brand": "1.0.0"}
 SCHEMES = {"colour-scheme": ["light", "dark"]}
 
 #: The modes of each kind of axis `giving_own_axis` gives by default.
-OWN = {"value": ("season", ["summer", "winter"]), "size": ("density", ["roomy", "compact"])}
+OWN = {"value": ("own-season", ["summer", "winter"]), "size": ("own-density", ["roomy", "compact"])}
 
 
 def brand_folder(root: Path, name: str = "test-brand") -> Path:
@@ -115,28 +115,28 @@ def test_a_piece_names_the_modes_of_an_axis_of_its_brands_own(tmp_path: Path, ki
 
 
 def test_a_size_axis_of_its_own_draws_a_scene_for_each_of_its_modes(tmp_path: Path) -> None:
-    project = own_project(tmp_path, "size", {"density": ["roomy", "compact"], **SCHEMES})
-    assert project.size_keys == ["default", "density.compact"]
+    project = own_project(tmp_path, "size", {"own-density": ["roomy", "compact"], **SCHEMES})
+    assert project.size_keys == ["default", "own-density.compact"]
     results = project.scenes(facts=project.piece.stand_ins)
-    assert [result.scene.size_key for _, result in results] == ["default", "density.compact"]
+    assert [result.scene.size_key for _, result in results] == ["default", "own-density.compact"]
 
 
 def test_a_value_axis_of_its_own_takes_a_scene_for_all_its_modes(tmp_path: Path) -> None:
-    project = own_project(tmp_path, "value", {"season": ["summer", "winter"]})
+    project = own_project(tmp_path, "value", {"own-season": ["summer", "winter"]})
     assert project.size_keys == ["default"]
 
 
 def test_a_mode_its_brand_lacks_fails(tmp_path: Path) -> None:
-    root = drawing_project(tmp_path, picture=False, modes={"season": ["autumn"]})
+    root = drawing_project(tmp_path, picture=False, modes={"own-season": ["autumn"]})
     giving_own_axis(brand_folder(root))
-    with pytest.raises(drawing.pl.Refused, match="`autumn` is not a mode of `season`"):
+    with pytest.raises(drawing.pl.Refused, match="`autumn` is not a mode of `own-season`"):
         project_of(root)
 
 
 def test_an_axis_of_its_own_fails_after_a_switch_to_a_brand_that_lacks_it(tmp_path: Path) -> None:
-    """The piece names `season` of the test brand's own, and its brand is switched to `plain`,
+    """The piece names `own-season` of the test brand's own, and its brand is switched to `plain`,
     a copy of the test brand with no axis of its own."""
-    root = drawing_project(tmp_path, picture=False, modes={"season": ["summer", "winter"]})
+    root = drawing_project(tmp_path, picture=False, modes={"own-season": ["summer", "winter"]})
     giving_own_axis(brand_folder(root))
     project_of(root)
 
@@ -152,11 +152,11 @@ def test_an_axis_of_its_own_fails_after_a_switch_to_a_brand_that_lacks_it(tmp_pa
         root,
         PIECE,
         brand="plain",
-        modes={"season": ["summer", "winter"]},
+        modes={"own-season": ["summer", "winter"]},
         exports=["svg"],
         lock={"foundations": "1.0.0", "plain": "1.0.0", "tests": "1.0.0"},
     )
-    with pytest.raises(drawing.pl.Refused, match="`season` is not an axis"):
+    with pytest.raises(drawing.pl.Refused, match="`own-season` is not an axis"):
         project_of(root)
 
 
@@ -166,15 +166,15 @@ def test_an_axis_of_its_own_fails_after_a_switch_to_a_brand_that_lacks_it(tmp_pa
 def test_the_html_page_gives_a_value_axis_of_its_own_a_file_of_its_own(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """No reader's signal names `season`, so its winter takes a file of its own, where the
+    """No reader's signal names `own-season`, so its winter takes a file of its own, where the
     dark colour scheme shares the light one's (DEC-023 point 1)."""
     importable(monkeypatch, html)
-    project = own_project(tmp_path, "value", {"season": ["summer", "winter"], **SCHEMES})
+    project = own_project(tmp_path, "value", {"own-season": ["summer", "winter"], **SCHEMES})
     results = project.scenes(facts=project.piece.stand_ins)
     held = [group for _, group, _ in pl.drawn(project, results, "html")]
     assert held == [
         ("default", "colour-scheme.dark"),
-        ("season.winter", "colour-scheme.dark+season.winter"),
+        ("own-season.winter", "colour-scheme.dark+own-season.winter"),
     ]
 
 
@@ -182,7 +182,7 @@ def test_the_css_writer_switches_a_value_axis_of_its_own_by_its_attribute(tmp_pa
     folder = giving_own_axis(shutil.copytree(TEST_BRAND, tmp_path / "test-brand" / "1.0.0"))
     brand = tokens.read_brand(folder, released())
     sheet = css_sheet(brand)
-    assert '[data-season="winter"] {\n  --accent: #336699;\n' in sheet
+    assert '[data-own-season="winter"] {\n  --accent: #336699;\n' in sheet
 
 
 def test_the_json_writer_names_each_combination_of_an_axis_of_its_own_by_its_key(
@@ -191,8 +191,8 @@ def test_the_json_writer_names_each_combination_of_an_axis_of_its_own_by_its_key
     folder = giving_own_axis(shutil.copytree(TEST_BRAND, tmp_path / "test-brand" / "1.0.0"))
     brand = tokens.read_brand(folder, released())
     written = json_file(brand)
-    assert "season.winter" in written["keys"]
-    assert written["tokens"]["accent"]["values"]["season.winter"] == WINTER_ACCENT
+    assert "own-season.winter" in written["keys"]
+    assert written["tokens"]["accent"]["values"]["own-season.winter"] == WINTER_ACCENT
 
 
 # --- a key stays the same when a brand adds an axis with a default (DEC-004 point 3) ------------

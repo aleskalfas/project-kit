@@ -4,8 +4,8 @@ custom:
   category: Added
 body: >
   A brand that builds on no other may add axes of its own (#2983). Each is a
-  modifier of its Resolver document whose name no shared axis takes, with its
-  kind in the capability's extension point,
+  modifier of its Resolver document whose name takes the prefix `own-`, as
+  `own-season` does (#3274), with its kind in the capability's extension point,
   `"$extensions": {"pkit.visual-communication": {"kind": "value"}}` or
   `"size"`, two modes or more and a default among them. A brand built on it
   keeps the axis and adds none. A piece names its modes as it names any axis's,
@@ -13,10 +13,18 @@ body: >
   gives each mode of a value axis of its own a file of its own, and the CSS and
   JSON code writers write it as a shared one. Adding an axis with a default
   changes no key that existed. The check fails a modifier that declares an axis
-  without a kind or two modes (`own-axis`), an axis of a brand's own that takes
-  a shared axis's name (`own-axis-name`), and one a brand built on another
+  without a kind or two modes (`own-axis`), an axis of a brand's own whose name
+  does not take the prefix (`own-axis-name`), and one a brand built on another
   declares (`base-axis`). The release comparison reads a brand's own new axis
   with a default as an addition, and one removed, renamed or with its default
-  changed as a break. A new shared axis of the foundations is now a break,
-  since its name may meet a brand's own. It breaks nothing an adopter holds: a
-  brand that declares no axis of its own reads as before.
+  changed as a break. No shared axis's name starts with the word `own`, so a
+  new shared axis of the foundations meets no brand's own, and breaks nothing:
+  the comparison reads it as an addition. A brand made under a release
+  candidate with an axis named without the prefix, such as `season`, now fails.
+  Rename the axis `own-season` in the brand's Resolver document, in each brand
+  built on it that varies the axis, in each piece that names its modes and in
+  code that reads it, then export and write the code again. A version of the
+  brand already released stays as it was: bring its content over as a new
+  version, with the axis renamed. A piece locked to the old one comes over as a
+  draft, or as a copy where it is final. A brand that declares no axis of its
+  own reads as before.

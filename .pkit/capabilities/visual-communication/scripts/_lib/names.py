@@ -69,6 +69,11 @@ ORDER = "order"
 #: no top group of the shared roles takes (DEC-004 point 7, DEC-091 point 2).
 PRIVATE = "private"
 
+#: The first word of the name of each axis a brand adds of its own, with one word or more
+#: after it, as in `own-season`. No shared axis's name starts with it, and no marked name of
+#: the engine does, so none of them meets a brand's own axis (DEC-057 points 1 and 2).
+OWN = "own"
+
 #: Names no library takes: the piece's own word for `use`, the component tokens' group, and
 #: the group of private tokens carried out. The top groups of the shared roles are reserved
 #: too, read from the foundations.
@@ -84,6 +89,12 @@ def is_name(s: object) -> bool:
     """Whether `s` takes the one name shape, and is, taken whole, no word YAML reads as
     another value."""
     return isinstance(s, str) and _NAME.match(s) is not None and s not in YAML_WORDS
+
+
+def starts_with_own(name: str) -> bool:
+    """Whether the first word of `name`, a name, is `own`: it takes the prefix of a brand's
+    own axes, or is `own` alone (DEC-057 point 2)."""
+    return name.split("-")[0] == OWN
 
 
 def yaml_value(name: object) -> str | None:
