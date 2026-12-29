@@ -1,0 +1,19 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  A capability can let a project choose which agent does one job for it
+  (COR-079, ADR-124). A data point that names an `agent-category` in the
+  package metadata is an agent point: its entries are candidate agents, each
+  with the place whose definition it vouches for, the version of the point it
+  targets and its filler's promise. An entry in error or behind the point drops
+  out alone, a name the project suppresses stays out whatever version its file
+  targets, and a project's file that cannot be read blocks every candidate.
+  The new `pkit agents candidates <category>` shows who may be chosen, the one
+  that stands by default, and why each other name is no candidate, with
+  `--json` for a script. `pkit connections resolve --json` gains `agent_point`,
+  null on any other point, and its `outcome` may be
+  `project-file-unreadable`. Nothing changes until a capability declares an
+  agent point, and none that ships does: no grant names a category yet, and no
+  command writes one. No migration.

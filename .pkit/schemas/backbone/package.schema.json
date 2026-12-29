@@ -356,6 +356,10 @@
             }
           }
         },
+        "agent-category": {
+          "description": "That the point's entries are candidate agents (COR-079 point 1; ADR-124 point 1), and the overlay category that holds the one the project chose: the capability's name, a dot, then a word, `[a-z][a-z0-9-]*`. Such an *agent point* is `combination: union` and inert `fallback`, and its `default`, where it has one, is a list of one candidate that takes part `always` (checked in Python). Its fillers write their entries as `value`: a `command` is refused. The point's companion schema gives each entry `id`, the agent's name, which every version of the schema keeps; `place`, whose definition of that name the entry vouches for, `capability:<name>`, a capability's own, or, in the project's file, `project` too; `schema_version`, the version of the point the entry targets; and `promise`, the filler's declaration that the agent keeps the point's promise, in the form the schema gives, never empty. An entry without one of them is no candidate. `description` and the schema state the promise, and a change a kept candidate could break raises the version (COR-079 point 7). One category holds the choice for one point, and is no write category too (checked in Python).",
+          "$ref": "#/$defs/non-empty-string"
+        },
         "question": {
           "description": "The point's question (COR-061): a command of this component's that asks the person about the point and records each answer they give. Must exist in `commands:` and must not declare the query contract, since it writes (checked in Python). The backbone runs it at the end of a capability's install or upgrade and of a transition of the backbone, only where standard input and standard output are both terminals, and prints `pkit <component> <command>` to run later where they are not. Sync never runs it.",
           "$ref": "#/$defs/command-reference"

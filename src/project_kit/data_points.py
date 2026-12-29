@@ -70,6 +70,13 @@ defines, combines the point's fillers into one value by its declaration:
   decision rests on its answer, whose marks let the project's entries name a
   file, cannot be applied either, and does not resolve (ADR-122 points 2, 3
   and 6).
+- **Entries that are candidate agents** (COR-079 point 1). A point that names an
+  agent category is an agent point, whose entries are judged one by one, by the
+  rules `agent_points` holds: an entry in error, or written for another version,
+  is no candidate and leaves its filler's others standing. The project's removal
+  overrides bind whatever version its file targets, and where they cannot be read
+  the point does not resolve. An inert filler's names are read, a command filler
+  is never run, and the point carries the facts (`ResolvedPoint.agents`).
 - **The inert policy** (point 6). A filler meant to answer that cannot — its
   version differs, its command gives no answer, its value does not fit the
   point's schema — is inert.
@@ -121,6 +128,7 @@ from typing import Any, cast
 from jsonschema import Draft202012Validator
 from referencing.exceptions import Unresolvable
 
+from project_kit import agent_points as ap
 from project_kit import backbone_schemas as bs
 from project_kit import connections as cx
 from project_kit import default_branch, run_cache, validators
@@ -200,6 +208,8 @@ class Outcome(Enum):
     SELECTION_NEEDED = "selection-needed"  # `single`, several contribute, none is selected
     SELECTION_UNMATCHED = "selection-unmatched"  # the selection names no contributor
     DEFINER_DEFECT = "definer-defect"  # its definer's declaration cannot be applied
+    # An agent point: the project's file hides what it suppresses (COR-079 point 1).
+    PROJECT_FILE_UNREADABLE = "project-file-unreadable"
 
 
 @dataclass(frozen=True)
@@ -305,6 +315,8 @@ class ResolvedPoint:
     # Its acceptance of commands that read over the network, on a point whose
     # entries name commands; None where it accepts none (ADR-122 points 2 and 6).
     networked: cx.Networked | None = None
+    # What an agent point says beside its value (COR-079 point 1); None on any other.
+    agents: ap.AgentPoint | None = None
 
     @property
     def resolved(self) -> bool:
@@ -723,6 +735,10 @@ class _Point:
                 dataclasses.replace(entry, networked=self._names_networked(entry, self.marks))
                 for entry in ending.get("entries", ())
             )
+        category = self.binding.point.agent_category
+        if category is not None and "agents" not in ending:
+            # Its definer's declaration or schema cannot be applied: no entry is judged.
+            ending["agents"] = ap.AgentPoint(category, self._agent_file()[1])
         return ResolvedPoint(
             address=self.address,
             provider=self.binding.point.provider,
@@ -776,6 +792,9 @@ class _Point:
             )
             return self._unresolved(Outcome.DEFINER_DEFECT, f"its schema cannot be applied: {why}")
         self.validator = active.validator
+        category = self.binding.point.agent_category
+        if category is not None:
+            return self._agents(category)
         marks, defect = sc.read_marks(active.validator.schema)
         if marks is not None and self.policy == cx.SINGLE:
             marks, defect = (
@@ -911,8 +930,7 @@ class _Point:
             return _no_answer(unsound, reported=True)
         if not self.binding.filler_compatible:
             return _no_answer(
-                f"it targets version {file.version}; the point is at version "
-                f"{self.binding.point.version}",
+                _behind(file.version, self.binding.point.version),
                 reported=True,  # the wiring's `[project filler version]` error
             )
         document = cast("Mapping[str, Any]", file.document)
@@ -1025,8 +1043,7 @@ class _Point:
         c = b.counterpart
         if b.status is cx.BindingStatus.INERT_VERSION:
             return _no_answer(
-                f"it targets version {c.version}; the point is at version "
-                f"{self.binding.point.version}",
+                _behind(c.version, self.binding.point.version),
                 reported=self.inert_policy == FALLBACK,  # the wiring's `[point version]` warning
             )
         if VALUE_KEY in entry:
@@ -1392,6 +1409,242 @@ class _Point:
             )
         self.run.add(location, message, validators.Severity.ERROR)
 
+    # --- an agent point: `union`, its entries judged one by one (COR-079 point 1)
+
+    def _agents(self, category: str) -> dict[str, Any]:
+        point = self.binding.point
+        declaration = _declared(self.run.wiring.declarations, point.provider, point.pointer)
+        defect = ap.point_defect(declaration, point.provider)
+        if defect is not None:  # the packages member's error
+            return self._unresolved(
+                Outcome.DEFINER_DEFECT, f"it cannot be an agent point: {defect[1]}"
+            )
+        document, file = self._agent_file()
+        removals = cast("list[Mapping[str, str]]", document.get(REMOVE_KEY) or [])
+        rules = ap.Rules(
+            version=point.version,
+            suppressed=frozenset(r[ID_KEY] for r in removals),
+            name_of=_entry_id,
+            schema_problems=self._schema_problems,
+            ships=ap.definitions_shipped(self.run.root),
+        )
+        judged = [
+            (candidate, ap.judge(given, rules))
+            for candidate, given in self._agent_fillers(document, file)
+        ]
+        for candidate, filler in judged:
+            if filler.inert:
+                candidate.answer = candidate.answer or _no_answer(filler.inert)
+                self._mark_inert(candidate, candidate.answer)
+            else:
+                self.fillers.append(candidate.filler(FillerState.TAKEN))
+            self._report_refused(candidate, filler)
+        self._report_unmatched(removals, [filler for _candidate, filler in judged], file)
+        return self._agent_ending(category, file, judged, removals)
+
+    def _agent_file(self) -> tuple[Mapping[str, Any], ap.ProjectFile]:
+        """The project's file for an agent point and what it says of itself; an empty
+        document where it has none, or where what it suppresses or overrides
+        cannot be read."""
+        path = self.run.filler_path(self.address)
+        file = self.run.fillers.get(self.address)
+        if file is None:
+            return {}, ap.ProjectFile(path)
+        why = self.run.unsound.get(self.address, "")
+        if not why:
+            document = cast("Mapping[str, Any]", file.document)
+            if isinstance(document[VALUE_KEY], list):
+                behind = ""
+                if not self.binding.filler_compatible:
+                    behind = _behind(file.version, self.binding.point.version)
+                return document, ap.ProjectFile(
+                    file.path, present=True, version=file.version, why=behind
+                )
+            why = "its value is no list of entries"
+            self.run.add(
+                _at(file.path, f"/{VALUE_KEY}"),
+                f"the project filler for {self.address!r} gives no list of entries, so what it "
+                f"overrides cannot be read, which blocks every candidate (COR-079 point 1).",
+                validators.Severity.ERROR,
+            )
+        return {}, ap.ProjectFile(file.path, True, False, file.version, why)
+
+    def _agent_fillers(
+        self, document: Mapping[str, Any], file: ap.ProjectFile
+    ) -> list[tuple[_Candidate, ap.Given]]:
+        """Each filler of an agent point with what it wrote, none of it run or judged:
+        its entries are written, never a command's output (COR-079 point 1)."""
+        project, eligible = self._declared_fillers()
+        out: list[tuple[_Candidate, ap.Given]] = []
+        if project is not None:
+            withheld = None
+            if file.why:
+                project.answer = _no_answer(file.why, reported=True)
+                reason = ap.NoCandidate.VERSION if file.readable else ap.NoCandidate.PROJECT_FILE
+                withheld = (reason, f"the project's file: {file.why}")
+            out.append(
+                (project, ap.Given(PROJECT, document.get(VALUE_KEY), None, withheld=withheld))
+            )
+        for b in eligible:
+            candidate = self._contribution(b)
+            entry = _declared(
+                self.run.wiring.declarations, b.counterpart.capability, b.counterpart.pointer
+            )
+            why, reported = self._static_problem(b, entry)
+            if why:
+                candidate.answer = _no_answer(why, reported=reported)
+            out.append(
+                (
+                    candidate,
+                    ap.Given(
+                        candidate.name,
+                        entry.get(VALUE_KEY),
+                        ap.capability_place(candidate.name),
+                        withheld=(ap.NoCandidate.INERT_FILLER, f"its filler is inert: {why}")
+                        if why
+                        else None,
+                    ),
+                )
+            )
+        default = self._default_candidate()
+        if default is not None and self.default is not None:
+            given = ap.Given(default.name, self.default[0], ap.capability_place(default.name))
+            out.append((default, given))
+        return out
+
+    def _static_problem(self, b: cx.Binding, entry: Mapping[str, Any]) -> tuple[str, bool]:
+        """Why a contribution to an agent point is no answer as a whole, empty where it
+        is one, and whether another finding says so already."""
+        c = b.counterpart
+        if b.status is cx.BindingStatus.INERT_VERSION:
+            # The wiring's `[point version]` warning names it.
+            return _behind(c.version, self.binding.point.version), True
+        if VALUE_KEY in entry:
+            return "", False
+        if c.command is None:
+            return "it supplies no data: it declares no `value`", False
+        self.run.add(
+            self.run.package_location(c.capability, f"{c.pointer}/command"),
+            f"the contribution of {c.capability!r} to {self.address!r} names command "
+            f"{c.command!r}, and the point's entries are candidate agents, which are written and "
+            f"never a command's output: give them as `value`. The command is not run (COR-079 "
+            f"point 1).",
+            validators.Severity.ERROR,
+        )
+        return f"it names command {c.command!r}, and an agent point's entries are written", True
+
+    def _report_refused(self, candidate: _Candidate, filler: ap.Judged) -> None:
+        """One finding per entry in error or behind the point: the project's an error,
+        a capability's a warning. A suppressed name is the project's word, and a
+        filler that is no answer as a whole is reported as one."""
+        project = filler.given.project
+        if filler.given.withheld is not None or (filler.inert and not project):
+            return
+        base = f"/{VALUE_KEY}" if candidate.source is not FillerSource.DEFAULT else ""
+        for refused in filler.refused:
+            if refused.reason is ap.NoCandidate.SUPPRESSED and not project:
+                continue
+            label = repr(refused.name) if refused.name is not None else f"at {refused.index}"
+            separator = ":" if project else ""
+            self.run.add(
+                f"{candidate.location}{separator}{base}/{refused.index}",
+                f"entry {label} of {candidate.who} to {self.address!r} is no candidate: "
+                f"{refused.why} (COR-079 point 1).",
+                validators.Severity.ERROR if project else validators.Severity.WARNING,
+            )
+
+    def _report_unmatched(
+        self,
+        removals: list[Mapping[str, str]],
+        judged: list[ap.Judged],
+        file: ap.ProjectFile,
+    ) -> None:
+        """A suppression naming an agent no filler gives, inert ones counted, may be a
+        misspelling (COR-079 point 1)."""
+        given = {name for j in judged if not j.given.project for name in j.names}
+        for index, removal in enumerate(removals):
+            if removal[ID_KEY] not in given:
+                self.run.add(
+                    _at(file.path, f"/{REMOVE_KEY}/{index}"),
+                    f"the project filler for {self.address!r} suppresses {removal[ID_KEY]!r}, "
+                    f"which no filler gives; check the spelling (COR-079 point 1).",
+                    validators.Severity.WARNING,
+                )
+
+    def _agent_ending(
+        self,
+        category: str,
+        file: ap.ProjectFile,
+        judged: list[tuple[_Candidate, ap.Judged]],
+        removals: list[Mapping[str, str]],
+    ) -> dict[str, Any]:
+        """The candidates merged as every `union` is, or why the point has none."""
+        fillers = [filler for _candidate, filler in judged]
+        records = tuple(
+            Removal(
+                r[ID_KEY],
+                r[REASON_KEY],
+                tuple(
+                    candidate.origin
+                    for candidate, filler in judged
+                    if not filler.given.project and not filler.inert and r[ID_KEY] in filler.names
+                ),
+            )
+            for r in removals
+        )
+
+        def facts(
+            entries: Iterable[Entry] = (),
+            blocked: Mapping[str, tuple[ap.NoCandidate, str]] | None = None,
+        ) -> ap.AgentPoint:
+            provider = self.binding.point.provider
+            return ap.agent_point(
+                category,
+                file,
+                fillers,
+                merged={
+                    e.id: (provider if e.origin == DEFAULT else e.origin, e.value) for e in entries
+                },
+                suppressed=[(r[ID_KEY], r[REASON_KEY]) for r in removals],
+                blocked=blocked,
+                default=_entry_id(self.default[0][0]) if self.default is not None else None,
+            )
+
+        standing = {name for f in fillers for _index, name, _entry in f.candidates}
+        if not judged:
+            return self._unresolved(Outcome.UNFILLED, _UNFILLED, agents=facts())
+        if not file.readable:
+            why = f"the project's file cannot be read, which blocks every candidate: {file.why}"
+            hidden = dict.fromkeys(standing, (ap.NoCandidate.PROJECT_FILE, why))
+            return self._unresolved(
+                Outcome.PROJECT_FILE_UNREADABLE, why, agents=facts(blocked=hidden)
+            )
+        if all(f.inert for f in fillers):
+            return self._unresolved(Outcome.NO_ANSWER, _NO_ANSWER, removals=records, agents=facts())
+        entries, collisions = _merged_agents(judged)
+        if collisions:
+            for collision in collisions:
+                self._collision(collision, None)
+            clash = "; ".join(f"{c.id!r} ({c.first}, {c.second})" for c in collisions)
+            why = f"entries collide: {clash}"
+            blocked: dict[str, tuple[ap.NoCandidate, str]] = dict.fromkeys(
+                standing, (ap.NoCandidate.UNRESOLVED, f"the point does not resolve: {why}")
+            )
+            for c in collisions:
+                blocked[c.id] = (
+                    ap.NoCandidate.COLLISION,
+                    f"{c.first} and {c.second} both give it, and the project has not settled it",
+                )
+            return self._unresolved(
+                Outcome.COLLISION, why, removals=records, agents=facts(blocked=blocked)
+            )
+        return self._resolved(
+            value=[e.value for e in entries],
+            entries=tuple(entries),
+            removals=records,
+            agents=facts(entries),
+        )
+
     # --- endings
 
     def _mark_inert(self, candidate: _Candidate, answer: _Answer) -> None:
@@ -1514,6 +1767,32 @@ def _union(
     return [result[entry_id] for entry_id in sorted(result)], collisions
 
 
+def _merged_agents(
+    judged: Iterable[tuple[_Candidate, ap.Judged]],
+) -> tuple[list[Entry], list[_Collision]]:
+    """An agent point's candidates merged as any `union`'s entries are. The project's
+    entry that is no candidate still holds its name, so no other filler's answers
+    in its place."""
+    own: list[tuple[int, str, Any]] = []
+    capabilities: list[tuple[str, list[tuple[str, Any]]]] = []
+    default: list[tuple[str, Any]] = []
+    for candidate, filler in judged:
+        entries: list[tuple[str, Any]] = [(name, entry) for _i, name, entry in filler.candidates]
+        if candidate.source is FillerSource.CONTRIBUTION:
+            capabilities.append((candidate.origin, entries))
+        elif candidate.source is FillerSource.DEFAULT:
+            default = entries
+        else:
+            own.extend(filler.candidates)
+            own.extend(
+                (index, refused.name, _HELD)
+                for index, refused in enumerate(filler.refused)
+                if refused.name is not None
+            )
+    merged, collisions = _union(own, capabilities, default)
+    return [entry for entry in merged if entry.value is not _HELD], collisions
+
+
 def _additive(
     own: list[tuple[int, str, Any]],
     capabilities: list[tuple[str, list[tuple[str, Any]]]],
@@ -1630,6 +1909,11 @@ def _supplies(entry: Mapping[str, Any], counterpart: cx.Counterpart) -> str:
 
 
 # --- wording ----------------------------------------------------------------
+
+
+def _behind(targets: int | None, version: int) -> str:
+    return f"it targets version {targets}; the point is at version {version}"
+
 
 _AMBIGUOUS = "several capabilities contribute and none is selected"
 _STOPPED = "not asked: a filler before it is inert, and the point's inert policy is `fail`"
@@ -1768,7 +2052,9 @@ def point_document(point: ResolvedPoint, *, source: str = FROM_RESOLUTION) -> di
     declares it reads beyond the working tree and was asked, each state and where
     it was read (`FillerRead`): `{state, ref, commit}`, and `shallow` on
     `history`. `set_aside` lists, on a point whose entries name commands, each
-    project's entry its resolution set aside, `{id, reason}` (COR-052 point 8)."""
+    project's entry its resolution set aside, `{id, reason}` (COR-052 point 8).
+    `agent_point` holds, on a point whose entries are candidate agents, what
+    `agent_points.as_document` prints, and None on any other."""
     return {
         "schema_version": DOCUMENT_SCHEMA_VERSION,
         "address": point.address,
@@ -1803,6 +2089,7 @@ def point_document(point: ResolvedPoint, *, source: str = FROM_RESOLUTION) -> di
             for r in point.removals
         ],
         "set_aside": [{"id": a.id, "reason": a.reason} for a in point.set_aside],
+        "agent_point": ap.as_document(point.agents) if point.agents is not None else None,
         "fillers": [
             {
                 "source": f.source.value,
@@ -1864,6 +2151,11 @@ def point_from_document(document: Mapping[str, Any]) -> ResolvedPoint:
         networked=(
             cx.Networked(bool(document["networked"]["person_decision"]))
             if document["networked"] is not None
+            else None
+        ),
+        agents=(
+            ap.from_document(document["agent_point"])
+            if document["agent_point"] is not None
             else None
         ),
     )

@@ -566,6 +566,45 @@ def agents_choose(agent_name: str, capability: str) -> None:
         click.echo("  The next deploy, at `pkit sync`, deploys it.")
 
 
+@agents.command("candidates")
+@click.argument("category", metavar="CATEGORY")
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def agents_candidates(category: str, as_json: bool) -> None:
+    """Show which agents can fill the agent category CATEGORY (`<capability>.<word>`).
+
+    An agent category is the overlay category that holds the one agent a project
+    chose among the candidates of a capability's agent point (COR-079). Shown:
+    the point, each candidate with who gives it, the definition vouched for and
+    its filler's declaration of the point's promise, the one that stands by
+    default, and each name that is no candidate, with why.
+
+    Read-only, and no filler's command runs. It reads the point alone, not which
+    agent the overlay names. Exit 0 with the answer, that no capability declares
+    CATEGORY among them; 1 outside a project; 2 when CATEGORY is not in the form
+    of one. Reference: `.pkit/cli/README.md`, "agents candidates".
+    """
+    import json
+
+    from project_kit import agent_candidates, agent_points
+
+    if agent_points.category_capability(category) is None:
+        raise click.BadParameter(
+            f"{category!r} is no agent category: it is a capability's name, a dot, then a "
+            "lowercase word, such as `docs.reviewer`.",
+            param_hint="CATEGORY",
+        )
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    document = agent_candidates.candidates_document(target_root, category)
+    if as_json:
+        click.echo(json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False))
+    else:
+        click.echo("\n".join(agent_candidates.lines(document)))
+
+
 class _AskedToStop(BaseException):
     """`SIGTERM` or `SIGHUP` reached `agents run`. Raised so the run stops its
     runner as an interrupt would, rather than leaving it behind."""

@@ -1154,6 +1154,7 @@ def test_resolve_prints_the_point_as_the_status_report_resolves_it(repo: Adopter
         ],
         "removals": [{"id": "d1", "reason": "Not ours.", "removed_from": [dp.DEFAULT]}],
         "set_aside": [],
+        "agent_point": None,
         "fillers": [
             {
                 "source": "project filler",
@@ -1340,8 +1341,26 @@ def _schema_that_does_not_load(repo: AdopterRepo) -> None:
     schema.write_text("{not json", encoding="utf-8")
 
 
+def _agent_point_whose_project_file_does_not_parse(repo: AdopterRepo) -> None:
+    point = {
+        "schema_version": 1,
+        "schema": "readers.schema.json",
+        "description": "Who writes the documentation.",
+        "combination": "union",
+        "agent-category": "docs-a.writer",
+    }
+    _stage(repo, "docs-a", {"roles": [DOCS], "extension-points": {"accepts": {READERS: point}}})
+    _filler(repo, "value: [")
+
+
 #: Every way a resolution ends, each staged and resolved for real.
 ENDINGS = [
+    pytest.param(
+        _agent_point_whose_project_file_does_not_parse,
+        READERS,
+        dp.Outcome.PROJECT_FILE_UNREADABLE,
+        id="project-file-unreadable",
+    ),
     pytest.param(_resolved_empty, READERS, dp.Outcome.RESOLVED, id="resolved-empty"),
     pytest.param(_one_inert_among_several, READERS, dp.Outcome.RESOLVED, id="resolved-one-inert"),
     pytest.param(_nothing_defines, READERS, dp.Outcome.UNDEFINED, id="undefined"),

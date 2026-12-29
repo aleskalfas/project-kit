@@ -105,8 +105,8 @@ from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion, Version
 from ruamel.yaml import YAML
 
+from project_kit import agent_points, docs_roots, rule_sets, validators
 from project_kit import backbone_schemas as bs
-from project_kit import docs_roots, rule_sets, validators
 from project_kit.capabilities import is_optional_dependency
 from project_kit.manifest import (
     ComponentRegistryEntry,
@@ -254,6 +254,9 @@ class Point:
     description: str | None = None  # the declaration's prose; read by people, never parsed
     question: str | None = None  # data: the definer's command that asks the person (COR-061)
     networked: Networked | None = None  # data: its acceptance, where it declares one (ADR-122)
+    # data: the overlay category that holds the project's choice, on a point whose
+    # entries are candidate agents (COR-079 point 2).
+    agent_category: str | None = None
 
     @property
     def policy(self) -> str | None:
@@ -1538,6 +1541,9 @@ def _points_of(component: Installed) -> list[Point]:
                     description=_optional_str(raw, "description"),
                     question=_optional_str(raw, "question") if kind is PointKind.DATA else None,
                     networked=_networked(raw) if kind is PointKind.DATA else None,
+                    agent_category=(
+                        agent_points.declared_category(raw) if kind is PointKind.DATA else None
+                    ),
                 )
             )
     return points
