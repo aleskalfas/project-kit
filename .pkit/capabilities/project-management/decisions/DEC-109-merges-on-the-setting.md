@@ -80,6 +80,7 @@ Each compares the tip with the landing state.
 - **A reviewer is gone** (loosens): a reviewer or a reading dropped, a rule that requires one dropped or altered, an opt-out added, or a person's review handed to agents, in the configuration or a component's contribution.
 - **A check is gone** (loosens): a workflow of the host's, its pull-request trigger, a job or a step removed or altered.
 - **A consent changed** (always waits): the fixers' grant list, and the switches that let an unwatched run start a fixer or add a card ([project-management:DEC-069-when-fixers-start] point 4, [project-management:DEC-072-sync-gives-missing-cards] point 3).
+- **The declaration of kinds changed** (always waits): any difference in the project's file for it ([project-management:DEC-055-pr-lists-answers] point 3).
 
 ### 6. What asks, what is marked, and what goes back
 
