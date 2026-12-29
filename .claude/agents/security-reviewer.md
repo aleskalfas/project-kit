@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:software-engineering
-# pkit-digest: sha256:557d70d6eddf275598a524c91121b1f7922fcdb24d99f0daa0852ac736cd3339
+# pkit-digest: sha256:a1fd555b7e8e550c0b865b8850166bbb99b611a45ecad337f62f4d8d6c09c719
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Bash", "Write"]
 # pkit-overlay: {"project-conventions":["tech-docs/coding-conventions.md"]}
 name: security-reviewer
@@ -163,6 +163,8 @@ Reviewer agent (local, security-reviewer): CHANGES_REQUESTED
 ```
 
 Then a bulleted rationale — one bullet per finding, each tagged `[block]`, `[person]` or `[advisory]` (a pre-existing finding you decline to block on is tagged `[advisory] (pre-existing: <reason>)`), citing the concrete code location, the defect class, and the attack it enables. For `APPROVED`, list only `[person]` and advisory findings and anything worth flagging despite passing. For `CHANGES_REQUESTED`, list every vulnerability plus enough context to fix it, and any `[person]` and advisory findings.
+
+**Your brief may ask for more than this form,** such as two lines that answer its questions about the change, or `Could not review: <why>` in place of a verdict on a change you cannot review. Where it does, do as it says, even where this definition has you request changes instead.
 
 End your output with the verdict marker on its own line:
 

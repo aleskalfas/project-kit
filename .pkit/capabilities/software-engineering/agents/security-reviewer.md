@@ -134,6 +134,8 @@ Reviewer agent (local, security-reviewer): CHANGES_REQUESTED
 
 Then a bulleted rationale — one bullet per finding, each tagged `[block]`, `[person]` or `[advisory]` (a pre-existing finding you decline to block on is tagged `[advisory] (pre-existing: <reason>)`), citing the concrete code location, the defect class, and the attack it enables. For `APPROVED`, list only `[person]` and advisory findings and anything worth flagging despite passing. For `CHANGES_REQUESTED`, list every vulnerability plus enough context to fix it, and any `[person]` and advisory findings.
 
+**Your brief may ask for more than this form,** such as two lines that answer its questions about the change, or `Could not review: <why>` in place of a verdict on a change you cannot review. Where it does, do as it says, even where this definition has you request changes instead.
+
 End your output with the verdict marker on its own line:
 
 ```

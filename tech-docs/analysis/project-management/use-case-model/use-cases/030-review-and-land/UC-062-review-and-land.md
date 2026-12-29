@@ -47,6 +47,8 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/settled_readings.py
         - .pkit/capabilities/project-management/scripts/_lib/reviewer_readings.py
         - .pkit/capabilities/project-management/scripts/_lib/joined_verdict.py
+        - .pkit/capabilities/project-management/scripts/_lib/two_answers.py
+        - .pkit/capabilities/project-management/scripts/_lib/delegation_levels.py
         - .pkit/capabilities/project-management/scripts/_lib/review_opt_outs.py
         - .pkit/capabilities/project-management/scripts/_lib/verdict_freshness.py
         - .pkit/capabilities/project-management/scripts/_lib/author_delta.py
@@ -118,6 +120,8 @@ pkit:
         - project-management:DEC-108#2
         - project-management:DEC-108#3
         - project-management:DEC-108#5
+        - project-management:DEC-109#3
+        - project-management:DEC-109#4
         - COR-013
         - COR-017
         - COR-021
@@ -300,6 +304,8 @@ pkit:
   - **On the default branch,** the system runs every other reviewer, and exits `6`. The developer lands the change that mends the list as in 13c, past that one reviewer.
   - **On the default branch, where the lists as a whole cannot be read,** they name no reviewer. The system warns of them, and runs only the reviewers that have no focus from their capability or in the change's own list. Where any reviewer did not run, the system exits `6`. The developer lands the change that mends the lists as in 13c, past the reviewers that did not run.
 - **6m.** The default branch cannot be read, so the system cannot tell what the project sets of its reviewers' readings. It runs no reviewer, says why, and exits `2` ([DEC-108 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-108-project-sets-the-focuses.md#3-the-default-branchs-copy-counts)).
+- **6n.** The project's delegation setting hands merges on. The system also asks each reviewer whether the change weakens a check or lets agents do more, and whether it is of a kind that always waits for a person, such as a release ([DEC-109 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-109-merges-on-the-setting.md#4-two-questions-asked-in-the-brief)). It prints each reviewer's two answers, and the path goes on at step 7. The merge still waits for the merge authoriser.
+- **6o.** A reviewer asked as in 6n says that it could not review the change, and why. It has not refused the change, so the system posts no verdict for it ([DEC-109 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-109-merges-on-the-setting.md#3-who-reviews-and-what-comes-first)). The system prints the reason, starts no merge, and exits `6`. The use case ends.
 - **7a.** A verdict requests changes, and holds a `[block]` finding the builder is to fix: one no [ruling](../../../glossary.md#term-ruling--ruling) for the builder names (7b to 7d). The system prints the first line of each `[block]` finding, and starts no merge ([DEC-028](../../../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)). Where other checks ran beside the review (4d), it also names each that has failed by then. The developer changes the work, and the path rejoins at step 1.
 - **7b.** The builder contests a [judged block](../../../glossary.md#term-judged-block--judged-block) with `pkit pm contest-block <PR>` and its reason ([DEC-091 point 2](../../../../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#2-a-fix-round-carries-it-and-the-builder-may-contest-it)). The system posts the contest on the pull request, naming the finding and the verdict's head ([DEC-091 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#4-the-contest-and-the-ruling-are-kept-on-the-pull-request)).
 - **7c.** No ruling names the contest. The system prints the contest beside the finding, starts no merge and exits `13`, waiting on the merge authoriser's ruling ([DEC-091 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#5-a-ruling-for-the-builder-lands-through-the-landing-command-alone)). At their word, the developer posts the ruling with `pkit pm rule-contest <PR>`, and the path rejoins at step 1. Upheld, the finding stops the run as in 7a.
