@@ -1863,9 +1863,9 @@ A component that merges makes a clean checkout of the tip for each run, and runs
 
 - **What is compared:** the default branch's tip with what git's merge of the change would leave. The places to look are read at both, and what either names is looked at, so a change cannot hide what it does by dropping a place.
 - **What only narrows is no sign:** in the permission files and the harness's, a deny or an ask added, an allow without a scope removed, and a description's text. An allow with a scope also denies outside it, so removing one counts.
-- **A sign that cannot be read** keeps the merge with a person at every step: a file it opens does not parse, a reading it needs gives no answer, `packages` is not stated, or an installed adapter ships no description. So does a change that may reach a watched file under another name:
+- **A sign that cannot be read** keeps the merge with a person at every step: a file it opens does not parse, a reading it needs gives no answer, a record or rule set is the project's own at one state and a copy it receives at the other, `packages` is not stated, or an installed adapter ships no description. So does a change that may reach a watched file under another name:
   - **In another letter case,** such as `.claude/Settings.json`, which some file systems open as `.claude/settings.json`.
-  - **Through a link:** an edit to the file a link at the watched place leads to, or a new link there that leads to no file the change's merge would hold. Only the links to a harness's files are followed.
+  - **Through a link:** an edit to the file a link at the watched place leads to, or a new link there that leads to no file the change's merge would hold. Where the watched place is in any folder, as with `**/.claude/settings.json`, so does each new link out of the repository. Only the links to a harness's files are followed.
 - **What no sign sees:** a check, a reviewer or a rule loosened in code or in words, an ordinary setting, a plain rules file, vendored code, a package named where `packages` does not say, such as in a script's own header, and a consent in a component's own file. The merge's reviewers answer for these.
 
 ### `delegation words [--started-in <dir>] [--json]`

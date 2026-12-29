@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 from pathlib import Path
 from typing import Any
@@ -72,6 +73,7 @@ def test_the_emptiest_description_validates_against_its_schema() -> None:
 def claude_code(tmp_path_factory: pytest.TempPathFactory) -> GitRepo:
     """A project whose adapter is Claude Code's, with a file of each kind it describes."""
     repo = project(tmp_path_factory.mktemp("claude"), LAND)
+    repo.git("config", "core.excludesFile", os.devnull)  # a person's own may leave a file out
     repo.commit(
         "claude code",
         {
@@ -119,6 +121,22 @@ def claude_code(tmp_path_factory: pytest.TempPathFactory) -> GitRepo:
             "in `permissionMode`",
         ),
         (".claude/skills/b/SKILL.md", "---\nname: b\nallowed-tools: Bash\n---\n", "allows Bash"),
+        # Claude Code takes them from a folder of any part of the project too.
+        (
+            "src/.claude/skills/x/SKILL.md",
+            "---\nname: x\nallowed-tools: Bash(*)\n---\n",
+            "allows Bash(*)",
+        ),
+        ("src/.claude/commands/c.md", "---\nallowed-tools: Bash\n---\n", "allows Bash"),
+        ("src/.claude/agents/x.md", "---\nname: x\ntools: [Bash]\n---\n", "allows Bash"),
+        ("src/.claude/settings.json", {"permissions": {"allow": ["Bash"]}}, "allows Bash"),
+        ("src/.claude/settings.local.json", {"permissions": {"allow": ["Bash"]}}, "allows Bash"),
+        ("src/a/.mcp.json", {"mcpServers": {"x": {"command": "x"}}}, "in `mcpServers`"),
+        # A skill's folder may be a plugin, with hooks, agents and servers of its own.
+        (".claude/skills/p/.claude-plugin/plugin.json", {"name": "p"}, "in `name`"),
+        (".claude/skills/p/hooks/hooks.json", {"hooks": {"Stop": []}}, "in `hooks`"),
+        (".claude/skills/p/agents/x.md", "---\nname: x\n---\n", "allows all"),
+        (".claude/skills/p/.mcp.json", {"mcpServers": {"x": {"command": "x"}}}, "`mcpServers`"),
         # Nothing of these allows more.
         (
             ".claude/agents/one.md",

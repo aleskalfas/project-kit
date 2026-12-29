@@ -467,6 +467,63 @@ def test_a_changed_rule_set_and_a_raised_budget_are_decisions(repo: GitRepo) -> 
     )
 
 
+CORE_RECORD = ".pkit/decisions/core/COR-001-one.md"
+CORE_RULES = ".pkit/rule-sets/ops.md"
+#: The file whose presence makes the project the methodology's own source.
+SOURCE = "src/project_kit/__init__.py"
+OWNERSHIP = ".pkit/lifecycle/ownership.py"
+
+
+def _as_the_source(repo: GitRepo, held: Files) -> None:
+    """Have the default branch be the methodology's own source, holding those files and the
+    test that tells which files a project receives."""
+    test = (REPO_ROOT / OWNERSHIP).read_text(encoding="utf-8")
+    repo.commit("the methodology's source", {SOURCE: "", OWNERSHIP: test, **held})
+    push(repo)
+
+
+@pytest.mark.parametrize(
+    ("files", "unseen"),
+    [
+        ({CORE_RECORD: _record("accepted", "No more.")}, CORE_RECORD),
+        ({CORE_RECORD: None}, CORE_RECORD),
+        ({CORE_RULES: "---\nname: OPS\nrules: {}\n---\n\n# Others\n"}, CORE_RULES),
+        (
+            {".pkit/decisions/core/COR-999-new.md": _record("accepted", "New.", 9)},
+            ".pkit/decisions/core/COR-999-new.md",
+        ),
+        ({}, CORE_RECORD),  # alone, it would blind the sign to the next change
+    ],
+)
+def test_a_decision_the_change_makes_a_received_copy_is_unread(
+    at_off: GitRepo, files: Files, unseen: str
+) -> None:
+    rules = "---\nname: OPS\nrules: {}\n---\n\n# Rules\n"
+    _as_the_source(at_off, {CORE_RECORD: _record("accepted", "It holds."), CORE_RULES: rules})
+    change = _of_change(at_off, {SOURCE: None, "src/pkit/__init__.py": "", **files})
+    unread = [
+        why
+        for each in change["holds"]
+        if each["sign"] == "decision" and not each["read"]
+        for why in each["what"]
+    ]
+    assert any(why.startswith(f"{unseen} ") for why in unread), unread
+    assert not change["handed_on"]
+
+
+def test_a_sentence_names_a_few_of_many_reasons_and_counts_the_rest(at_off: GitRepo) -> None:
+    records = {
+        f".pkit/decisions/core/COR-00{number}-a.md": _record("accepted", "It holds.", number)
+        for number in range(1, 9)
+    }
+    _as_the_source(at_off, records)
+    (held,) = _of_change(at_off, {SOURCE: None})["holds"]
+    assert len(held["what"]) == 8
+    assert "COR-005" in held["says"]
+    assert "COR-006" not in held["says"]
+    assert held["says"].endswith("; 3 more.")
+
+
 def test_a_submodule_added_or_moved_brings_code_in_and_one_taken_out_does_not(
     repo: GitRepo,
 ) -> None:

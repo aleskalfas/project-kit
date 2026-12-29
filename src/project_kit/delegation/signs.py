@@ -117,15 +117,20 @@ def _signs(kind: _Kind, look: Look) -> list[Sign]:
         signs.append(Sign(kind.sign, True, says, what))
     if look.unread:
         why = tuple(dict.fromkeys(each.strip().rstrip(".") for each in look.unread))
-        says = f"Whether this change {kind.does} cannot be read: {'; '.join(why)}."
+        says = f"Whether this change {kind.does} cannot be read: {'; '.join(_few(why))}."
         signs.append(Sign(kind.sign, False, says, why))
     return signs
 
 
 def _in_words(what: Sequence[str]) -> str:
-    if len(what) <= _NAMED:
-        return listed(what)
-    return listed([*what[:_NAMED], f"{len(what) - _NAMED} more"])
+    return listed(_few(what))
+
+
+def _few(items: Sequence[str]) -> Sequence[str]:
+    """The items a sentence names, and how many more there are."""
+    if len(items) <= _NAMED:
+        return items
+    return [*items[:_NAMED], f"{len(items) - _NAMED} more"]
 
 
 _LOOSENS = frozenset(kind.sign for kind in _KINDS if kind.loosens)

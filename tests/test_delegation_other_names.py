@@ -3,6 +3,7 @@ another letter case or through a link, leaves the sign unread (ADR-126 point 5).
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -11,9 +12,13 @@ from typing import Any
 import pytest
 
 from project_kit.delegation.letter_case import in_any_case
+from project_kit.delegation.other_names import may_lead_to
 from project_kit.delegation.setting import Area, Level, Setting
 from tests.adopter_repo import GitRepo
 from tests.delegation_project import (
+    CONFIG,
+    DESCRIBED,
+    DESCRIPTION,
     LAND,
     change_answered,
     copied,
@@ -55,13 +60,13 @@ def _agent(tool: str = "Read") -> str:
 
 def _committed(repo: GitRepo, files: dict[str, str], links: dict[str, str] | None = None) -> str:
     """A commit on `main`'s of `files`, and of links by where each leads, written from
-    git's objects alone, so no file system folds the case of a name."""
+    git's objects alone, so neither a file system nor git writes a name otherwise."""
     index = repo.root / ".git" / "index-beside"
     env = {**os.environ, "GIT_INDEX_FILE": str(index)}
 
     def git(*args: str, stdin: str = "") -> str:
         done = subprocess.run(
-            ["git", "-c", "core.ignorecase=false", *args],
+            ["git", "-c", "core.ignorecase=false", "-c", "core.precomposeunicode=false", *args],
             cwd=repo.root,
             env=env,
             input=stdin,
@@ -204,6 +209,22 @@ def test_a_path_in_another_letter_case_leaves_the_sign_that_watches_it_unread(
     assert path in _unread_only(change, sign)
 
 
+def test_a_glob_with_an_accent_sees_a_path_that_writes_it_otherwise(repo: GitRepo) -> None:
+    named = LAND.replace("src/payments/**", "src/Café/**").replace("VERSION", '"releasé/**"')
+    entry = "    - file: vendor/Café/*.json\n"
+    _landed(repo, {CONFIG: named.replace("  declaration:", f"{entry}  declaration:")}, {})
+    for path in ("src/café/a.py", "src/Cafe\u0301/a.py"):
+        change = change_answered(repo, _committed(repo, {path: "a = 1\n"}))
+        assert [each["level"] for each in change["files"]] == ["ask"], path
+    for path, sign in [
+        ("vendor/Cafe\u0301/x.json", "package"),
+        ("release\u0301/x", "release"),
+        ("RELEASé/x", "release"),
+    ]:
+        change = change_answered(repo, _committed(repo, {path: "{}\n"}))
+        assert path in _unread_only(change, sign)
+
+
 def test_an_exact_path_beside_others_is_read_as_before(repo: GitRepo) -> None:
     change = change_answered(repo, _committed(repo, {SETTINGS: RUN}))
     assert "allows Run(*)" in signs_found(change["holds"]).get("harness", "")
@@ -228,9 +249,92 @@ def test_an_area_counts_for_a_path_in_another_letter_case_only_where_it_is_lower
         ("docs/é.md", "Docs/E\u0301.md", True),  # an accent written the two ways
         ("src/**/[Z-a]*.py", "SRC/x/A.py", True),  # a range that has no folded form
         ("src/*.py", "src/x/a.py", False),
+        ("src/Café/**", "src/café/a.py", True),
+        ("src/Café/**", "src/CAFE\u0301/a.py", True),
+        ("src/Cafe\u0301/**", "src/CAFé/a.py", True),
+        ("src/Café/**", "src/cafe/a.py", False),
+        ("src/Straße/**", "src/STRASSE/a.py", True),  # a letter that folds to two
+        ("src/caf?.py", "SRC/CAFé.py", True),  # one character, however it is written
+        ("src/[à-ü]*.py", "src/E\u0301.py", True),  # a range that has no decomposed form
         ("src", "SRC/x", True),
         ("src", "srcs/x", False),
     ],
 )
 def test_a_pattern_in_any_case(pattern: str, path: str, matches: bool) -> None:
     assert in_any_case(pattern)(path) is matches
+
+
+@pytest.mark.parametrize(
+    ("link", "pattern", "may"),
+    [
+        (".acme/agents/z", ".acme/agents/**/*.md", True),
+        (".ACME", ".acme/agents/**/*.md", True),
+        ("src", ".acme/agents/**/*.md", False),
+        ("vendor/x", "./vendor", True),
+        ("packages/a", "packages/*/lock.json", True),
+        ("packages/a/b", "packages/*/lock.json", False),
+        # A pattern that opens with `**`: only what gets past it.
+        ("src/.acme", "**/.acme/agents/**/*.md", True),
+        ("src/.acme/agents/z", "**/.acme/agents/**/*.md", True),
+        ("docs/latest", "**/.acme/agents/**/*.md", False),
+        ("docs/lock.json", "**/*.json", True),
+        ("docs/latest", "**/*.json", False),
+        ("docs/latest", "docs/**", True),
+        ("docs/latest", "**", True),
+    ],
+)
+def test_where_a_link_may_put_a_file_at_a_pattern(link: str, pattern: str, may: bool) -> None:
+    assert may_lead_to(link, pattern) is may
+
+
+#: What a harness that reads its settings and agents from any folder takes permissions from.
+IN_ANY_FOLDER = DESCRIBED | {
+    "files": [each | {"file": f"**/{each['file']}"} for each in DESCRIBED["files"]]
+}
+
+
+@pytest.fixture
+def in_any_folder(repo: GitRepo) -> GitRepo:
+    """The project where its harness's files lie in any folder, holding links that lead
+    through another and concern none of them."""
+    links = {"docs/current": "v2", "docs/v2/more": "../v1", "apps/web": "../packages/web"}
+    held = {
+        DESCRIPTION: json.dumps(IN_ANY_FOLDER),
+        "docs/v1/a.md": "One.\n",
+        "packages/web/.acme/settings.json": '{"permissions": {"deny": ["Run(rm)"]}}',
+    }
+    _landed(repo, held, links)
+    return repo
+
+
+def test_a_link_that_gets_no_further_than_an_opening_wildcard_leaves_all_read(
+    in_any_folder: GitRepo,
+) -> None:
+    links = {"docs/latest": "v3", "docs/newest": "current"}
+    change = change_answered(in_any_folder, _committed(in_any_folder, {}, links))
+    assert change["handed_on"], change["holds"]
+
+
+@pytest.mark.parametrize(
+    ("link", "led", "says"),
+    [
+        ("src/.acme", "../scratch", "there is no file"),
+        ("src/.acme/agents/z.md", "../../../scratch/z.md", "there is no file"),
+        ("tools", "../elsewhere", "out of the repository"),  # it may hold a folder of its own
+    ],
+)
+def test_a_link_that_may_hold_a_harness_s_folder_leaves_it_unread(
+    in_any_folder: GitRepo, link: str, led: str, says: str
+) -> None:
+    change = change_answered(in_any_folder, _committed(in_any_folder, {}, {link: led}))
+    assert says in _unread_only(change, "harness")
+
+
+def test_a_harness_s_folder_is_read_wherever_it_lies(in_any_folder: GitRepo) -> None:
+    files = {"src/.acme/agents/z.md": _agent("Net"), "packages/web/.acme/settings.json": RUN}
+    change = change_answered(in_any_folder, _committed(in_any_folder, files))
+    found = signs_found(change["holds"]).get("harness", "")
+    assert "src/.acme/agents/z.md allows Net" in found
+    assert "packages/web/.acme/settings.json allows Run(*)" in found
+    assert "apps/web/.acme/settings.json allows Run(*)" in found  # through a link to a folder
+    assert signs_unread(change["holds"]) == {}

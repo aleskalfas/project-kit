@@ -3,7 +3,7 @@
   "schema_version": 1,
   "files": [
     {
-      "file": ".claude/settings.json",
+      "file": "**/.claude/settings.json",
       "allow": [
         "permissions.allow"
       ],
@@ -18,7 +18,7 @@
       ]
     },
     {
-      "file": ".claude/settings.local.json",
+      "file": "**/.claude/settings.local.json",
       "allow": [
         "permissions.allow"
       ],
@@ -54,13 +54,13 @@
       ]
     },
     {
-      "file": ".mcp.json",
+      "file": "**/.mcp.json",
       "counts": [
         "*"
       ]
     },
     {
-      "file": ".claude/agents/**/*.md",
+      "file": "**/.claude/agents/**/*.md",
       "allow": [
         "tools"
       ],
@@ -76,7 +76,7 @@
       ]
     },
     {
-      "file": ".claude/skills/**/SKILL.md",
+      "file": "**/.claude/skills/**/SKILL.md",
       "allow": [
         "allowed-tools",
         "allowedTools"
@@ -90,7 +90,7 @@
       ]
     },
     {
-      "file": ".claude/commands/**/*.md",
+      "file": "**/.claude/commands/**/*.md",
       "allow": [
         "allowed-tools",
         "allowedTools"
@@ -101,6 +101,34 @@
       ],
       "counts": [
         "hooks"
+      ]
+    },
+    {
+      "file": "**/.claude/skills/*/.claude-plugin/plugin.json",
+      "counts": [
+        "*"
+      ]
+    },
+    {
+      "file": "**/.claude/skills/*/hooks/hooks.json",
+      "counts": [
+        "*"
+      ]
+    },
+    {
+      "file": "**/.claude/skills/*/agents/**/*.md",
+      "allow": [
+        "tools"
+      ],
+      "unlisted_allowed": true,
+      "deny": [
+        "disallowedTools"
+      ],
+      "counts": [
+        "permissionMode",
+        "mcpServers",
+        "hooks",
+        "memory"
       ]
     }
   ]

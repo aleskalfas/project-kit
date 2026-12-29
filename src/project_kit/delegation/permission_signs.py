@@ -4,6 +4,7 @@ own, and those each installed adapter's harness reads (ADR-126 point 5)."""
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
+from dataclasses import dataclass
 from typing import Any, cast
 
 from project_kit.delegation.compared import ADAPTER, Compared, Look, State, Unread, leads_out
@@ -169,12 +170,34 @@ def _read_by_harness(state: State, pattern: str) -> dict[str, str]:
     leads there, since a harness follows one."""
     matches = pattern_matcher(pattern)
     found = {path: path for path in state.files if matches(path) and path not in state.links}
-    for link, led in state.links.items():
-        if leads_out(led) or not may_lead_to(link, pattern):
-            continue
-        reached = {link + path.removeprefix(led): path for path in beneath(state.files, led)}
-        through = [real for real in reached.values() if real in state.links]
-        if through or any(led.startswith(f"{other}/") for other in state.links):
+    for link, behind in state.once(_behind_links).items():
+        if behind.through_another and may_lead_to(link, pattern):
             raise Unread(f"{link} leads through another link, at {state.name}")
-        found |= {path: real for path, real in reached.items() if matches(path)}
+        found |= {
+            path: real
+            for path, real in behind.files.items()
+            if matches(path) and real not in state.links
+        }
+    return found
+
+
+@dataclass(frozen=True)
+class _Behind:
+    """What a link leads to: each file's name through it, with the file, and whether
+    another link stands on the way."""
+
+    files: Mapping[str, str]
+    through_another: bool
+
+
+def _behind_links(state: State) -> Mapping[str, _Behind]:
+    """What each link that stays in the repository leads to."""
+    found: dict[str, _Behind] = {}
+    for link, led in state.links.items():
+        if leads_out(led):
+            continue
+        files = {link + path.removeprefix(led): path for path in beneath(state.files, led)}
+        on_the_way = any(led.startswith(f"{other}/") for other in state.links)
+        at_the_end = any(real in state.links for real in files.values())
+        found[link] = _Behind(files, on_the_way or at_the_end)
     return found

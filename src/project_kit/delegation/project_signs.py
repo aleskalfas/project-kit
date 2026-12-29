@@ -96,6 +96,11 @@ def decisions(change: Compared, look: Look, head: str) -> None:
     except decisions_landing.NoAnswer as exc:
         look.unread.append(exc.problem)
         return
+    # The check skips what either state counts as received, so it says nothing of these.
+    look.unread += [
+        f"{path} is the project's own at one state, and a copy it receives at the other"
+        for path in landing.disagreements
+    ]
     look.found += [f"{_cited(each.name, each.path)} is accepted" for each in landing.accepted]
     look.found += [f"{_cited(each.name, each.path)} lands proposed" for each in landing.proposals]
     look.found += [

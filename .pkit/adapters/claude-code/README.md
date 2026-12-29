@@ -933,13 +933,13 @@ The per-adapter enforcement-capability declaration (per COR-028): which dimensio
 
 ### The files Claude Code takes permissions from (`harness-permissions.json`)
 
-The adapter's description of its harness's permission files ([the adapters README, "The description of a harness's permissions"](../README.md#the-description-of-a-harnesss-permissions) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->; [ADR-126](../../../tech-docs/architecture/decisions/ADR-126-delegation-setting.md) point 5). `pkit delegation levels` tells from it whether a change makes Claude Code allow more:
+The adapter's description of its harness's permission files ([the adapters README, "The description of a harness's permissions"](../README.md#the-description-of-a-harnesss-permissions) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->; [ADR-126](../../../tech-docs/architecture/decisions/ADR-126-delegation-setting.md) point 5). `pkit delegation levels` tells from it whether a change makes Claude Code allow more. A session may start in any folder, so a `.claude/` folder or an `.mcp.json` counts wherever it lies, such as `src/.claude/skills/`:
 
 - **Its settings:** `.claude/settings.json`, and `.claude/settings.local.json` where a project commits one. Their `permissions` lists allow, ask and deny, and every other part counts, such as `hooks`, `sandbox` or `defaultMode`.
 - **What the merge writes into them:** the adapter's own `settings/core/settings.json` and `settings/project/settings.json`, read alike, and each capability's active overlay, every part of which counts.
 - **Its MCP servers:** `.mcp.json`, every part of it.
 - **The deployed agents,** `.claude/agents/`: `tools` allows and `disallowedTools` denies. An agent that names no `tools` may use every one. `permissionMode`, `mcpServers`, `hooks` and `memory` count too.
-- **Its skills and commands,** `.claude/skills/` and `.claude/commands/`: `allowed-tools` lets a skill use a tool without asking, and `disallowed-tools` denies one. `hooks` counts. A deployed skill is a link to the skill's own file.
+- **Its skills and commands,** `.claude/skills/` and `.claude/commands/`: `allowed-tools` lets a skill use a tool without asking, and `disallowed-tools` denies one. `hooks` counts. A deployed skill is a link to the skill's own file. A skill's folder may also be a plugin, so its `.claude-plugin/plugin.json`, `hooks/hooks.json` and `agents/` are read too.
 
 A new skill's entry in `.claude/settings.json`, which the deploy adds, counts as any other does.
 
