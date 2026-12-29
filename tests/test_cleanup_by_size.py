@@ -329,8 +329,16 @@ def test_a_worktree_that_merged_since_it_was_measured_costs_no_other_its_place(
     reading = _read(clone, now=start - 60)
     cleanup.measure(reading)
     assert merged_heads.record(clone.root, "feat/wt-landed", landed.head()) is None
-    seconds = _slow_clock(monkeypatch, {"wt-old": 31.0, "wt-landed": 31.0})
+    # Judging the first takes the run past its half, so the second is still to be judged.
+    takes = {"wt-old": 31.0}
+    seconds = _slow_clock(monkeypatch, takes)
     run = cleanup.run_unattended(clone.root, now=start, clock=lambda: seconds[0])
     assert _gone(run) == []
     measured = json.loads((common / cleanup.USAGE).read_text())["checkouts"]
     assert sorted(measured) == [".", "wt-landed", "wt-old"]
+    # With no merge recorded, the two pass the limit together, and the older one goes.
+    merged_heads.delete(clone.root, "feat/wt-landed", landed.head())
+    takes.clear()
+    seconds[0] = 0.0
+    run = cleanup.run_unattended(clone.root, now=start + 60, clock=lambda: seconds[0])
+    assert _gone(run) == ["wt-old"]
