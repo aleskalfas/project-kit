@@ -913,7 +913,7 @@ The clones that judge a change may lie in `.pkit-local/guarded/` only on a platf
 python3 .pkit/adapters/claude-code/probe-guarded-folder.py --start-claude
 ```
 
-It starts the real Claude Code about twenty times, in scratch projects under `~/.cache`, and takes about a minute. It needs no account and spends nothing. No model answers: a stand-in on the loopback makes the calls the probe lists. Each session gets a home and a configuration folder of its own. The sandbox must work on the machine: on Linux, install what Claude Code's sandbox needs first, such as `bubblewrap` and `socat`.
+It starts the real Claude Code about twenty times, in scratch projects under `~/.cache`. It needs no account and spends nothing. No model answers: a stand-in on the loopback makes the calls the probe lists. Each session gets a home and a configuration folder of its own. The sandbox must work on the machine: on Linux, install what Claude Code's sandbox needs first, such as `bubblewrap` and `socat`.
 
 It reports each fact as `pass` or `FAIL`, with what it saw beneath:
 

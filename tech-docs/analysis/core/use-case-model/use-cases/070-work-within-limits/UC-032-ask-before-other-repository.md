@@ -22,6 +22,7 @@ pkit:
         - src/project_kit/report.py
         - src/project_kit/workspace_add.py
         - .pkit/permissions/decide.py
+        - .pkit/adapters/claude-code/_guarded_folder.py
         - .pkit/adapters/claude-code/permission-hook.py
         - .pkit/rules/core.md
       record:
