@@ -1382,7 +1382,7 @@ def workspace_usage_command(as_json: bool) -> None:
 
     Each worktree with its branch, the branch's state, its size, its age, whether
     its work merged and what keeps it; each workspace entry; each parked copy; the
-    total against `cleanup.space-limit`; which kinds the project consents to and
+    total against `cleanup.space-limit`; which kinds are on for the project and
     whether this clone armed or stopped them; when the last unattended run was.
     Exit 0.
     """
@@ -1441,7 +1441,7 @@ def _clean_items(tokens: tuple[str, ...]) -> tuple[list[str], dict[str, list[str
     "--unattended",
     is_flag=True,
     default=False,
-    help="Remove what the project's standing consents cover, with no question.",
+    help="Remove what the kinds that are on for the project cover, with no question.",
 )
 @click.option(
     "--delete-branch",
@@ -1460,8 +1460,9 @@ def workspace_clean_command(
     named as the latest listing (within 24 hours) named it, every keep holding
     save those named after it with `--set-aside`; a worktree is parked in git
     first, and its branch is kept unless `--delete-branch` names it. With
-    `--unattended`, take no item and remove what `cleanup.standing-consents`
-    covers, as the default branch on the shared remote holds it; it never fails.
+    `--unattended`, take no item and remove what the kinds that are on cover, by
+    `cleanup.standing-consents` as the default branch on the shared remote holds
+    it: finished and untouched worktrees unless it turns them off. It never fails.
     Exit 0; 1 when a named call is refused or an item is kept; 2 on a usage error.
     """
     import json
