@@ -11,6 +11,7 @@ pkit:
         - .pkit/lifecycle/capability_records.py
         - .pkit/agents/definition_source.py
         - .pkit/agents/overlay_values.py
+        - .pkit/agents/agent_categories.py
         - .pkit/lifecycle/templates/README.md
         - src/project_kit/__init__.py
         - src/project_kit/lifecycle_ownership.py
@@ -156,7 +157,8 @@ The lifecycle keeps a project's state in these places under `.pkit/`:
 ├── agents/
 │   ├── tool_access.py                               ← the reader of an agent's tool access, propagated as ownership.py is (the agents README, "Tool access")
 │   ├── definition_source.py                         ← the picker of which definition of each name is the agent, propagated as ownership.py is (the agents README, "Name-collision precedence")
-│   └── overlay_values.py                            ← the one reader of what the agents overlay gives a category, propagated as ownership.py is (the agents README, "How an overlay entry is read")
+│   ├── overlay_values.py                            ← the one reader of what the agents overlay gives a category, propagated as ownership.py is (the agents README, "How an overlay entry is read")
+│   └── agent_categories.py                          ← the one check of which agent a grant's category stands for, propagated as ownership.py is (the agents README, "A grant that names an agent category")
 ├── lifecycle/
 │   ├── ownership.py                                 ← the ownership predicates (see "Reconciling derivable state")
 │   └── capability_records.py                        ← the reader of the registry, each capability's skips and the agent choices, propagated as ownership.py is (component-registry.md)
@@ -445,7 +447,7 @@ It lives here rather than in the CLI package for the reason for the permission d
 
 **The rule for comparing a path** ([ADR-110](../../tech-docs/architecture/decisions/ADR-110-overlay-statement-deploy.md) point 1). The module holds one more answer every part asks: `repository_path(target_root, raw_path)`, a path as the agents overlay or a configuration value writes it, made a POSIX path relative to the repository's root, `.` for the root, or None where it names no path in the repository. Surrounding whitespace goes, empty and `.` segments are dropped, and a `..` removes the segment before it; a path that `..` or an absolute form places outside the root names none. An absolute path is taken where it lies within the root as the caller gives it or with the root's links followed, the one thing the rule resolves: it follows none of the entry's own links and asks nothing of whether the path exists. A backslash is a character of the path, and a glob is left as written. Every part that compares a path the overlay gives compares by this rule alone, on both sides: the exactly-one-owner check of `pkit refs validate`, the check of write grants below, the documentation roots, the stamping and the numbering of ADRs, visual-communication's check of the designer's grant, and software-engineering's answer that gives its agents the project's conventions. A second rule would let two parts read one entry as two paths.
 
-**The direction between the two modules.** The agents area's reader of overlay values, `.pkit/agents/overlay_values.py`, is the one reader of what the overlay gives a category, and it never loads this module: it compares no value as a path. This module loads that reader lazily, from the agents area of its own tree, only to tell which categories a capability's agent names in `owns` (`capability_agent_categories`), and raises `CategoriesUnread` where it cannot load it. So this module still loads with no other module beside it, and its tier predicates and its rule answer so.
+**The direction between the two modules.** The agents area's reader of overlay values, `.pkit/agents/overlay_values.py`, is the one reader of what the overlay gives a category, and it never loads this module: it compares no value as a path. This module loads that reader lazily, from the agents area of its own tree, only to tell which categories a capability's agent names in `owns` (`capability_agent_categories`), and raises `CategoriesUnread` where it cannot load it. So this module still loads with no other module beside it, and its tier predicates and its rule answer so. The agents area's check of an agent category, `.pkit/agents/agent_categories.py`, loads this module and that reader lazily, for its test of whether a deploy refuses a write grant. Neither loads the check, so no module comes to load itself.
 
 `is_sync_managed`'s first consumer is the agent-overlay write-authority check, the no-shared-files invariant applied at the agent surface ([ADR-088](../../tech-docs/architecture/decisions/ADR-088-capability-default-write-paths.md) point 7). A grant in a category it binds may not reach sync-managed content, nor a registered externally-sourced capability's folder outside its `project/` tier. The module holds the test (`sync_managed_offences`) and the categories it binds (`bound_categories`): core's write-carrying set, `WRITE_CARRYING_CATEGORIES`, and each category a capability's agent owns. Re-deriving either per adapter would fork the ownership rule and silently skip the check on the next harness, so a test fails any adapter script that carries a copy.
 

@@ -17,11 +17,13 @@ pkit:
         - .pkit/agents/tool_access.py
         - .pkit/agents/definition_source.py
         - .pkit/agents/overlay_values.py
+        - .pkit/agents/agent_categories.py
         - .pkit/lifecycle/ownership.py
         - src/project_kit/agent_policy.py
         - src/project_kit/agent_runs.py
         - src/project_kit/agent_tool_access.py
         - src/project_kit/agent_overlay_values.py
+        - src/project_kit/agents_pkit.py
         - src/project_kit/capabilities.py
         - src/project_kit/carried_rules.py
         - src/project_kit/cli.py
@@ -58,6 +60,8 @@ pkit:
         - "ADR-095#3"
         - "project-management:DEC-084#1"
         - COR-075
+        - "COR-079#4"
+        - "COR-079#5"
         - "COR-079#6"
         - "ADR-110#7"
         - "ADR-118#2"
@@ -65,6 +69,9 @@ pkit:
         - ADR-123
         - "ADR-125#1"
         - "ADR-125#2"
+        - "ADR-124#1"
+        - "ADR-124#2"
+        - "ADR-124#4"
         - ADR-130
       artefact:
         - .pkit/adapters/claude-code/README.md
@@ -154,6 +161,11 @@ The scripts:
   - **Settings first,** since a skill may rely on the settings being in place.
   - **What each deploys:** what the tree ships. Each drops what it deployed from a source that is gone.
   - **Which definition of a name the agents' deploy writes:** the one the agents area's picker, `.pkit/agents/definition_source.py`, names as the agent ([COR-013](../decisions/core/COR-013-agent-architecture.md) point 8). The deploy removes each copy it marked that is not the agent's, and puts no other definition in a refused agent's place. A name the picker cannot tell is left as it is ([the agents reference, "Name-collision precedence"](../agents/README.md#name-collision-precedence) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
+  - **What the agents' deploy may refuse a definition for:** the causes the agents area's one test of a deploy's refusal names, and no other. The test is `deploy_refusal` in `.pkit/agents/agent_categories.py`. So every part that asks it, such as validation, gets the deploy's answer. This binds every adapter that deploys agents, one the project wrote included.
+    - **For another cause,** the test gains that cause first. A project cannot edit the test, which sync overwrites, so it proposes the cause where the methodology is kept.
+  - **What the backbone hands the agents' deploy:** its own environment and nothing more, unless a definition's grant names an agent category. That is the overlay category that holds the one agent a project chose for a connection point ([COR-079](../decisions/core/COR-079-agent-grant-from-point.md)). Then the deploy must ask `pkit agents candidates` which agents may be chosen, and reach the backbone that started it. One of two things says how:
+    - **A `pkit` first on `PATH`,** in a folder named `pkit-agents-deploy-…`, that answers as that backbone. The deploy runs a bare `pkit`, from the project's root. The folder goes once the deploy ends.
+    - **`PKIT_NO_CANDIDATES=1`,** where the backbone could make no such `pkit`, or could not tell whether a definition names an agent category. The deploy then runs no `pkit`, even one on the path, and writes no entry for the category. It still deploys the definition. The backbone warns, and nothing stops.
   - **Each is optional.** A harness that loads skills from their own paths needs no `deploy-skills.sh`.
   - **How a skill is deployed** is [the skills reference's](../skills/README.md#deployment) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->. How an agent definition is deployed, with the project's paths and the agent's grants, is [the agents reference's](../agents/README.md#deploy-mechanics) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
 - **Undeploy primitive:** `undeploy-capability.sh <capability-name>`, run when a capability is unregistered and its folder stays. That is an incubated capability's uninstall, and any capability's uninstall in the methodology's source repository.
@@ -184,21 +196,29 @@ An agent's definition names its tool access in the methodology's terms. What a h
 
 Its fields:
 
-- `schema_version`: the version of the shape. The reader refuses a version it does not read, naming its own, and a key it does not know.
+- `schema_version`: the version of the shape, `1` or `2`. The reader refuses a version it does not read, naming its own, and a key it does not know. Version 2 adds `agent_starting_tools`, which it requires. An adapter at version 1 stays readable, and owes no move.
 - `harness`: the harness's name, as a refusal says it.
 - `keys`: the harness's key for each form, the one the deploy writes a grant (`tools`) or a withheld list (`withheld`) under.
 - `name_forms`: the forms a tool's name may take. An entry whose name takes none of them is refused. So is an entry narrowed by an argument, where its form takes none.
 - `known_tools`: the harness's built-in tools, by name. A withheld name outside them is refused, since it would withhold nothing.
 - `withheld_admits`: the withheld entries the harness was measured to withhold, which may be none. A withheld entry outside them is refused.
+- `agent_starting_tools`, in version 2: the harness's tools that start an agent ([COR-079](../decisions/core/COR-079-agent-grant-from-point.md) point 5). A tool is named once its harness was measured for it, whatever the measurement found, and never before. Each is one of `known_tools`, in a form that takes an argument, and gives these keys:
+  - `tool`: its name.
+  - `one_name_narrows`: whether an argument that names one agent was measured to narrow the tool to that agent. `false` always means measured, and does not hold.
+  - `several_names_narrow`: the same for an argument that names several.
+  - `several_names_separators`: each text measured to stand between two names of one argument, such as `, `, the one a deploy writes first. None where several names do not narrow the tool.
 
 How the fields are read:
 
 - **Each form and each admitted entry** is a shape of three keys. A `pattern` is a regular expression in Python's dialect that matches a whole name. `argument` says whether an argument in parentheses may narrow the tool. A `description` is what a refusal names.
 - **A name the reader cannot read as an entry** is refused before any declaration is read, so no pattern widens the reader's grammar.
 - **A harness's own key beside its form:** a definition is refused that holds the harness's own key beside the form that translates to it, such as Claude Code's `disallowedTools` beside `withheld`.
+- **A grant that names agents,** such as `Agent(product-researcher)`, stands where the declaration does not name the tool, as under version 1. Where it does, the harness must have been measured to narrow the tool to as many agents as the entry names, in that form. Otherwise the definition is refused, since the harness would let its agent start any.
+- **An entry whose whole argument is a category's placeholder,** such as `Agent(<product.sketcher>)`, names an agent category where the declaration names the tool. It never refuses its definition. The agents area's check says which agent it stands for, or why none ([the agents reference, "A grant that names an agent category"](../agents/README.md#a-grant-that-names-an-agent-category) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). A withheld list that names one is refused.
+- **The reader's names for the two versions.** `adapter_declaration` reads both, and `access_refusal` judges by them. `read_declaration` and `harness_refusal`, the names from before version 2, read and judge version 1 alone and refuse version 2 as unreadable. So a deploy or a runner that calls them keeps working at version 1. An adapter that moves to version 2 has them call the new names in the same change.
 - **A new adapter starts from `.pkit/schemas/tool-access.yaml`,** which admits no withheld entry. It admits one only once its harness was measured to withhold it.
 
-**Who reads it.** The adapter's deploy and its runner give the reader their own adapter's declaration. `pkit refs validate`, and `pkit validate` in its `refs` member, give it the declaration of every registered adapter that deploys agents. Each fails a definition any of them refuses, naming the adapter and the cause.
+**Who reads it.** The adapter's deploy and its runner give the reader their own adapter's declaration. `pkit refs validate`, and `pkit validate` in its `refs` member, give it the declaration of every registered adapter that deploys agents. Each fails a definition any of them refuses for its tool access, naming the adapter and the cause. The answer is the one test's that binds the deploy ("Primitives the lifecycle calls" above).
 
 - **What follows:** a definition passes only where every such adapter takes it. So registering a second harness's adapter can fail definitions that passed before.
 - **What validation also fails:**
@@ -265,6 +285,9 @@ A command that starts an agent nobody can answer during its run never calls a ha
 - **Where it runs:** from the project's root. A confined run's runner, and a run's in a reviewer's clone, is the one its clone registers, run from the clone's root. Where an unconfined run's folder is a project's root, its runner is the one that project registers, run from that folder. So a run in a clone at a commit gets the runner that commit registers.
 - **Without the lock of the run command's caller.** The command that asks for a run may pass the backbone's run command a lock. The run command holds the lock until the command ends ([the CLI reference, "Agent runs"](../cli/README.md#agent-runs) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). No key of the request names the lock, and the runner does not inherit it. So a runner or a harness that outlives the run command holds no lock.
   - **Until the register of a clone's runs is built,** no `pkit` command passes a lock or keeps the boot that `pkit recorded-process boot` gives.
+- **What it is handed where its agent's grant names an agent category:** the same as the agents' deploy, for as long as the run ("Primitives the lifecycle calls" above). The run command asks this of the definition the run would start, in the tree the run reads. Every form of a run takes it alike, a looking one included. Any other run starts with the caller's environment as it is.
+  - **The folder of the `pkit`** is named `pkit-agents-run-…`, and lies in the project the command runs in, never in a run's clone.
+  - **A warning** stands in the run's `diagnostics`, and the run goes on.
 - **One runner for a project.** Where no registered adapter registers one, the run is refused, and the command that asked starts no agent and says why. Where more than one does, the run is refused too, until a record says how a project names its harness.
 
 **The request** is one JSON document on standard input: `schema_version` (`1`), `agent`, `brief`, `limit_seconds` and `effort`, a level or `null`. A runner refuses a request with any other key, rather than run it without that key. So a runner that does not know the confined form refuses it.
@@ -366,6 +389,9 @@ A start report that does not match the run's settings ends the run at once, as `
   - **The backbone's margin:** thirty seconds past the limit, for the runner to end the harness and answer. Then the backbone asks the runner to stop with `SIGTERM`, and kills it two seconds later.
   - **Asked to stop,** a runner ends the harness the same way.
 - **The environment.** It does not pass on the backbone's own variables for its run of the runner, save `PKIT_OFFLINE` for a confined run (below).
+- **The `pkit` that answers which agents may be chosen stays with the runner.** This binds an adapter whose declaration names a tool that starts an agent. In every form, its runner takes each folder named `pkit-agents-run-…` off the harness's path, and `PKIT_NO_CANDIDATES` out of its environment.
+  - **Why:** a sandbox may forbid running files in that folder, and every `pkit` of the session would then fail.
+  - **A runner that builds its harness's environment apart,** as for a confined or a looking run, does so already.
 - **The marker.** It refuses when `PKIT_AGENT_RUN` is in its own environment, even empty. It sets `PKIT_AGENT_RUN=1` in the harness's environment, in every form. So no route around the backbone's run command starts an agent from a run.
 - **For a confined run,** each of these, as its adapter's README states:
   - the harness's version within the range its author tested the confined form on, and the platform's sandbox, or a refusal
