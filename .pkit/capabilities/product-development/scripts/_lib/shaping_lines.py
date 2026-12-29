@@ -8,7 +8,7 @@ to print."""
 
 from __future__ import annotations
 
-from _lib import confirmation, element_lines, ids, layout, looks, shaping
+from _lib import confirmation, element_lines, ids, layout, record_looks, shaping
 from _lib.model import Holdings, Record
 from _lib.phrasing import count as _count
 from _lib.phrasing import line as _line
@@ -117,7 +117,7 @@ def point_lines(held: Holdings, point_id: str, record: Record) -> list[str]:
         qualities = shaping.qualities_of(state.entry)
         if state.name == shaping.SETTLED and qualities:
             lines.append(f"      answers the qualities {', '.join(qualities)}")
-    for look in looks.of(held, ids.SHAPING_POINT_NAMESPACE, data):
+    for look in record_looks.of(held, ids.SHAPING_POINT_NAMESPACE, data):
         lines.append(f"  needs a look: {look.said()}")
     confirmed = confirmation.of(data)
     if confirmed is not None:
