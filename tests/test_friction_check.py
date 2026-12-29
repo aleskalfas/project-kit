@@ -1507,6 +1507,7 @@ def test_json_document_shape(repo: AdopterRepo) -> None:
         "check",
         "counts",
         "dormant",
+        "dropped",
         "failed",
         "findings",
         "head",

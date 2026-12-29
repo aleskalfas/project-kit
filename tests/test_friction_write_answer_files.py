@@ -211,7 +211,7 @@ def test_a_file_the_move_wrote_is_never_the_writers_own(repo: AdopterRepo) -> No
 # --- what an answer reads, keeps and refuses ------------------------------------------------
 
 
-def test_a_revalidation_keeps_named_deferrals_and_drops_the_rest(repo: AdopterRepo) -> None:
+def test_a_revalidation_keeps_every_live_deferral_but_the_settled(repo: AdopterRepo) -> None:
     repo.write(
         {
             answer_path("a0"): answers(
@@ -223,16 +223,18 @@ def test_a_revalidation_keeps_named_deferrals_and_drops_the_rest(repo: AdopterRe
         }
     )
     repo.commit("answers", files=None)
-    plan = fw.plan_revalidate(repo.root, "guide", outcome="updated", keep=["src/core/**"], now=NOW)
+    plan = fw.plan_revalidate(
+        repo.root, "guide", outcome="updated", settled=["src/cli/**"], now=NOW
+    )
     assert "keeps deferral path:src/core/**   (#12 rewrites it)" in plan.items
-    assert "drops deferral path:src/cli/**   (#13 renames it)" in plan.items
+    assert "leaves out the settled deferral path:src/cli/**   (#13 renames it)" in plan.items
     (written,) = _entries(plan.after)
     assert written["read"] == ["a0.yaml", "a1.yaml"]
     assert written["revalidated"]["deferred"] == [
         {"anchor": {"kind": "path", "value": "src/core/**"}, "reason": "#12 rewrites it"}
     ]
     with pytest.raises(fw.FrictionWriteError, match="no live deferral of 'src/web/\\*\\*'"):
-        fw.plan_revalidate(repo.root, "guide", outcome="updated", keep=["src/web/**"], now=NOW)
+        fw.plan_revalidate(repo.root, "guide", outcome="updated", settled=["src/web/**"], now=NOW)
 
 
 def test_a_justification_one_read_revalidation_gives_is_refused(repo: AdopterRepo) -> None:
@@ -284,6 +286,108 @@ def test_a_deferral_beside_the_changes_revalidation_keeps_what_its_read_gains(
         "src/cli/**",
         "src/core/**",
     ]
+
+
+CLI = Anchor("path", "src/cli/**")
+
+
+def _reasons(plan: fw.Plan) -> dict[str, str]:
+    """By anchor value, the reasons of the deferrals the plan's one entry holds."""
+    (written,) = _entries(plan.after)
+    deferred = written["revalidated"].get("deferred", [])
+    return {d["anchor"]["value"]: d["reason"] for d in deferred}
+
+
+def _apart(repo: AdopterRepo, *, own: dict[str, Any] | None = None) -> None:
+    """The guide's CLI deferred in two committed answer files, neither naming the other,
+    the second landed beside the change's own uncommitted answer `own`, where given."""
+    repo.commit(
+        "one", {answer_path("a0"): answers(entry(deferred=((CLI, "misses export until #12"),)))}
+    )
+    if own is not None:
+        repo.write({answer_path("20261004T000000Z-aaaaaaaa"): answers(own)})
+    other = answer_path("a1")
+    repo.write({other: answers(entry(deferred=((CLI, "misses import until #15"),)))})
+    repo.git("add", "--", other)
+    repo.git("commit", "-q", "-m", "two", "--", other)
+
+
+def test_two_deferrals_of_one_anchor_made_apart_are_kept_in_one_entry(repo: AdopterRepo) -> None:
+    _apart(repo)
+    plan = fw.plan_revalidate(repo.root, "guide", outcome="updated", now=NOW)
+    assert _reasons(plan) == {
+        "src/cli/**": "misses export until #12 — also: misses import until #15"
+    }
+    fw.write(plan)
+    assert _errors(repo) == []
+
+
+@pytest.mark.parametrize("revalidated", [False, True], ids=["deferring", "revalidating"])
+@pytest.mark.parametrize("command", ["defer", "revisit"])
+def test_an_answer_beside_a_deferral_the_entry_holds_keeps_the_one_its_read_gains(
+    repo: AdopterRepo, monkeypatch: pytest.MonkeyPatch, command: str, revalidated: bool
+) -> None:
+    """The change deferred the CLI before another line's deferral of it landed. The entry
+    written into then reads that file, so it would replace the deferral there."""
+    own = entry(
+        at=T1 if revalidated else None,
+        read=("a0",),
+        deferred=((CLI, "misses export until #12"),),
+    )
+    _apart(repo, own=own)
+    if command == "defer":
+        plan = fw.plan_defer(repo.root, "guide", anchor="src/core/**", reason="#9")
+    else:
+        core = Anchor("path", "src/core/**")
+        monkeypatch.setattr(fw, "link_targets", lambda _artefact, _link: [core])
+        source, discovery = fw._source(repo.root, "guide")
+        plan = fw._own_file(repo.root, source, discovery).revisit(
+            core, "unchanged", "it stands", now=NOW
+        )
+    assert _reasons(plan)["src/cli/**"] == (
+        "misses export until #12 — also: misses import until #15"
+    )
+
+
+def test_a_deferral_takes_the_words_it_is_given_for_its_own_anchor(repo: AdopterRepo) -> None:
+    _apart(repo)
+    plan = fw.plan_defer(repo.root, "guide", anchor="src/cli/**", reason="rewritten in #20")
+    assert _reasons(plan) == {"src/cli/**": "rewritten in #20"}
+
+
+def test_a_deferral_history_voids_the_replacing_of_is_kept(repo: AdopterRepo) -> None:
+    """`a1` names `a0` in a commit before the one that added `a0`, so history voids the
+    name and `a0`'s deferral stays live (COR-062 point 5). The change check reads it live,
+    and so does the writer."""
+    repo.commit("base", files=None)
+    repo.commit("a1", {answer_path("a1"): answers(entry(at=T1, read=("a0",)))})
+    repo.commit("a0", {answer_path("a0"): answers(entry(deferred=((CLI, "until #12"),)))})
+    plan = fw.plan_revalidate(repo.root, "guide", outcome="updated", now=NOW)
+    assert _reasons(plan) == {"src/cli/**": "until #12"}
+
+
+def test_a_deferral_older_than_its_artefact_is_not_brought_back(repo: AdopterRepo) -> None:
+    """A guide removed and added back is another artefact: what the earlier one deferred is
+    not live, so there is nothing of it to keep (COR-062 point 6)."""
+    repo.write({answer_path("a0"): answers(entry(deferred=((CLI, "until #12"),)))})
+    repo.commit("base", files=None)
+    repo.commit("remove the guide", {GUIDE: None})
+    repo.commit("a new guide", {GUIDE: bare_guide()})
+    plan = fw.plan_revalidate(repo.root, "guide", outcome="updated", now=NOW)
+    assert _reasons(plan) == {}
+
+
+def test_naming_a_deferral_kept_and_settled_is_refused(repo: AdopterRepo) -> None:
+    repo.commit("base", {answer_path("a0"): answers(entry(deferred=((CLI, "until #12"),)))})
+    with pytest.raises(fw.FrictionWriteError, match=r"both kept .* and settled"):
+        fw.plan_revalidate(
+            repo.root,
+            "guide",
+            outcome="updated",
+            keep=["src/cli/**"],
+            settled=["path:src/cli/**"],
+            now=NOW,
+        )
 
 
 # --- a moved artefact ---------------------------------------------------------------------
@@ -341,7 +445,7 @@ def test_an_answer_on_a_moved_artefact_reads_the_answers_at_its_old_path(
 def test_a_revalidation_of_a_moved_artefact_judges_the_answers_at_its_old_path(
     repo: AdopterRepo,
 ) -> None:
-    """The answers at the old path are live for the moved artefact: a deferral there can be
+    """The answers at the old path are live for the moved artefact: a deferral there is
     kept, and its revalidation's justification cannot be given again (COR-050 points 3
     and 4, COR-062 point 5)."""
     _moved(repo, committed=False)
@@ -349,7 +453,7 @@ def test_a_revalidation_of_a_moved_artefact_judges_the_answers_at_its_old_path(
         fw.plan_revalidate(
             repo.root, "guide", outcome="unchanged", because="the CLI still holds", now=NOW
         )
-    plan = fw.plan_revalidate(repo.root, "guide", outcome="updated", keep=["src/core/**"], now=NOW)
+    plan = fw.plan_revalidate(repo.root, "guide", outcome="updated", now=NOW)
     assert "keeps deferral path:src/core/**   (#12)" in plan.items
     (written,) = _entries(plan.after)
     assert written["revalidated"]["deferred"] == [

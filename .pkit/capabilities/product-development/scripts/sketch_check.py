@@ -33,6 +33,7 @@ from pathlib import Path
 from _lib import (
     acting,
     record_lines,
+    running,
     sketch_folder,
     sketch_handed,
     sketch_opened_lines,
@@ -40,6 +41,7 @@ from _lib import (
     sketch_whole_check,
 )
 from _lib.acting import Context
+from _lib.phrasing import count
 from _lib.sketch_opening import Opened
 from _lib.writes import Refused
 
@@ -80,9 +82,9 @@ def run(args: argparse.Namespace, ctx: Context) -> int:
     wrong = checked.findings
     for each in wrong:
         ctx.say(each.text())
-    count = record_lines.count(len(wrong), "thing", "things")
+    things = count(len(wrong), "thing", "things")
     ctx.say(
-        f"{count} to mend in `{folder.rel}/` before it could be saved for `{request.id}`."
+        f"{things} to mend in `{folder.rel}/` before it could be saved for `{request.id}`."
         if wrong
         else f"Nothing wrong was found in `{folder.page_rel}`, held to `{request.id}`."
     )
@@ -98,7 +100,7 @@ def run(args: argparse.Namespace, ctx: Context) -> int:
 def _of_the_pictures(opened: Opened, pictures: str) -> Iterator[str]:
     """What to say of the pictures written into `pictures`."""
     if opened.pictures:
-        many = record_lines.count(len(opened.pictures), "picture", "pictures")
+        many = count(len(opened.pictures), "picture", "pictures")
         yield (
             f"{many} to look at in `{pictures}/`: each state, and each new view beside those it "
             f"followed."
@@ -112,7 +114,7 @@ def _of_the_pictures(opened: Opened, pictures: str) -> Iterator[str]:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

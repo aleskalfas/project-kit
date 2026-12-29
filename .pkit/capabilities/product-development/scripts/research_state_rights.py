@@ -34,7 +34,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any
 
-from _lib import acting, field_pictures, picture_acts, picture_rights
+from _lib import acting, field_pictures, picture_acts, picture_rights, running
 from _lib.acting import Context
 from _lib.picture_acts import Acted, quoted
 from _lib.plain_text import plain
@@ -131,7 +131,7 @@ def _pages(acted: Acted, codes: list[str]) -> str:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

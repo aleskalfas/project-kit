@@ -1,10 +1,10 @@
 """The base each page a command builds for a person stands on (ADR-128): the outer page, in two
-kinds, and the plain blocks, such as a list or a fold, whose look is `pages/base.css`. It knows no
+kinds, and the plain blocks, such as a list or a fold, whose look is `base.css`. It knows no
 product.
 
 Each page is one file that loads nothing, and the policy here holds it to that. Every shared look is
 in each page, used or not, so that no page can forget one: the base's first, then that of each
-subject block, which is a file in `pages/blocks/` named as the module that writes the block.
+subject block, which is a file in `blocks/` named as the module that writes the block.
 
 What a block is given to hold is markup, every word of it already written as text (`page_text`), and
 an address is given as it is. A block sets no space around itself: what holds it does. Words may be
@@ -20,8 +20,11 @@ from collections.abc import Iterable, Sequence
 from html import escape
 from pathlib import Path
 
-_CAPABILITY = Path(__file__).resolve().parents[2]
-_BLOCKS = _CAPABILITY / "pages" / "blocks"
+_STYLE = Path(__file__).resolve().parents[2] / "pages" / "base.css"
+
+#: The subject blocks' styles, each read though no block is named here, so that no page forgets one
+#: (ADR-129 point 4). The test of the folders' order sees only what a module uses, and so not this.
+_BLOCKS = Path(__file__).resolve().parents[2] / "pages" / "blocks"
 
 #: What the browser holds a page that only shows to: it runs no script, and a picture on it is there
 #: as data (DEC-010 point 6; DEC-012 point 6).
@@ -69,11 +72,6 @@ def works(title: str, body: str, script: str, style: str) -> str:
     return _page(title, WORKS, f"{body}\n{_templates()}\n{ran}", style)
 
 
-def look(name: str) -> str:
-    """The style the capability's file `name` holds."""
-    return (_CAPABILITY / name).read_text(encoding="utf-8")
-
-
 def _page(title: str, policy: str, body: str, style: str, kind: str = "") -> str:
     return (
         f'<!DOCTYPE html>\n<html lang="en"{kind}>\n<head>\n'
@@ -86,8 +84,8 @@ def _page(title: str, policy: str, body: str, style: str, kind: str = "") -> str
 
 
 def _shared_looks() -> str:
-    blocks = sorted(_BLOCKS.glob("*.css"))
-    return look("pages/base.css") + "".join(each.read_text(encoding="utf-8") for each in blocks)
+    looks = [_STYLE, *sorted(_BLOCKS.glob("*.css"))]
+    return "".join(each.read_text(encoding="utf-8") for each in looks)
 
 
 # --- the plain blocks -------------------------------------------------------------------------

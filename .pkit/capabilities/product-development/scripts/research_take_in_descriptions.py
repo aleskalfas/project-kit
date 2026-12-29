@@ -12,7 +12,7 @@ the report's page (DEC-013 point 3). Each takes the old one's place, whole, in t
 of its pictures, in the report and in its Markdown copy, with who said yes and the day.
 
 A picture the person turns down, by `--leave-out`, keeps its old description, and the new one is
-dropped. So is one that may no longer be taken in, each named with why (`_lib/second_looks.py`): its
+dropped. So is one that may no longer be taken in, each named with why (`second_looks`): its
 picture was removed or changed since, say, or a sketch request names it by now.
 
 Refused, writing nothing: a report the location does not hold or that keeps no picture that was
@@ -37,8 +37,10 @@ from _lib import (
     field_pictures,
     ids,
     kept_pictures,
+    notes,
     picture_acts,
     report_pictures,
+    running,
     second_looks,
     waiting_descriptions,
 )
@@ -93,7 +95,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         changed = {
             code: {
                 **field_pictures.looked_at(acted.pictures[code], description),
-                field_pictures.SECOND_LOOK: yes,
+                notes.SECOND_LOOK: yes,
             }
             for code, description in found.going.items()
         }
@@ -171,7 +173,7 @@ def _staying(found: Sorted) -> str:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

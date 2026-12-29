@@ -14,6 +14,7 @@ from pathlib import Path
 
 from _lib import config, ids, kinds, listing, looks, model, notes, risk, support, uses
 from _lib import location as locations
+from _lib.phrasing import count
 from _lib.reading import as_mapping
 from _lib.writes import Refused
 
@@ -66,11 +67,6 @@ def apart(found: Sequence[support.Verdict]) -> list[str]:
     if earlier:
         said.append(f"{count(len(earlier), 'verdict', 'verdicts')} given on an earlier version")
     return said
-
-
-def count(number: int, one: str, many: str) -> str:
-    """`number` things, named `one` or `many` as it needs."""
-    return f"{number} {one if number == 1 else many}"
 
 
 def listed(of: str, record_id: str, record: model.Record, held: model.Holdings) -> str:

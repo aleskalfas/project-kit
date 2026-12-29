@@ -1,6 +1,6 @@
 """Why a record needs a look, as every command says it (DEC-002 points 7 and 10): the record it
 rests on that asks for the look, what became of that, and where the fingerprint kept of it lies.
-What asks for one is worked out by `looks`, and for a sketch by `sketch_looks`."""
+What asks for one is worked out by `record_looks`, and for a drawing by `sketch_looks`."""
 
 from __future__ import annotations
 

@@ -54,6 +54,7 @@ from _lib import (
     picture_models,
     project_picture_lines,
     project_pictures,
+    running,
     uncommitted,
 )
 from _lib.acting import Context
@@ -290,7 +291,7 @@ def _waiting(
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

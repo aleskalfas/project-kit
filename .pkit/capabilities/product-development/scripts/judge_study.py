@@ -20,7 +20,7 @@ import sys
 from datetime import date
 from typing import Any
 
-from _lib import acting, fingerprint, ids, layout, model, recording, support, writes
+from _lib import acting, fingerprint, ids, layout, model, recording, running, support, writes
 from _lib.acting import Context
 from _lib.reading import as_list, as_mapping
 from _lib.writes import Refused
@@ -109,7 +109,7 @@ def _same_standing(earlier: dict[str, Any], entry: dict[str, Any]) -> bool:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

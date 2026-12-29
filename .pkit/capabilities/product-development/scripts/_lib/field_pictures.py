@@ -49,8 +49,6 @@ TOLD = "told"
 IN_PROJECT = "in-project"
 #: Who removed the picture and the day, where the person did.
 REMOVED = "removed"
-#: Who said yes to a description of a second look, and the day (DEC-013 point 3).
-SECOND_LOOK = "second-look"
 
 #: Where an owner or a licence came from: the fields of the picture's file, the page's text, as the
 #: researcher's fetching tool gave it, or the person, who opened the page.

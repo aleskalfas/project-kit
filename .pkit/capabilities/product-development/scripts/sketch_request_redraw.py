@@ -44,6 +44,7 @@ from _lib import (
     kept_views,
     kinds,
     recording,
+    running,
     sketch_anew_writes,
     sketch_field_pictures,
     sketch_redraw_writes,
@@ -243,7 +244,7 @@ def _style(data: Mapping[str, Any], *, restyled: bool) -> Iterator[str]:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

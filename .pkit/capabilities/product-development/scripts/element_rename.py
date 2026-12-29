@@ -23,7 +23,17 @@ import sys
 from datetime import date, datetime
 from pathlib import PurePosixPath
 
-from _lib import acting, element_writes, elements, ids, kept_views, kinds, layout, view_writes
+from _lib import (
+    acting,
+    element_writes,
+    elements,
+    ids,
+    kept_views,
+    kinds,
+    layout,
+    running,
+    view_writes,
+)
 from _lib.acting import Context
 from _lib.recording import Acted
 from _lib.references import retargeted
@@ -114,7 +124,7 @@ def _renamed(
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

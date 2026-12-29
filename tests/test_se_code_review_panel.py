@@ -464,6 +464,44 @@ def test_the_docs_reviewer_blocks_on_each_answer_that_does_not_hold(lead, says):
 _NOT_OWED_LEAD = "- **An answer no change owes is decided by someone else, and you check it.**"
 
 
+def test_the_docs_reviewer_checks_the_list_of_dropped_deferrals_the_check_prints():
+    """A deferral the change drops and did not settle blocks the merge (COR-085 point 3).
+    The reviewer is sent to the list where the change check prints it, in either form."""
+    from project_kit import friction_check as fc
+    from project_kit.friction_discovery import Anchor
+    from project_kit.friction_dropped import DroppedDeferral, Gone
+
+    dropped = DroppedDeferral(
+        "guide", "docs/guide.md", Anchor("path", "src/**"), "misses export", Gone.LEFT_OUT
+    )
+    check = fc.ChangeCheck(
+        mode="enforcing",
+        mode_as_written="enforcing",
+        dormant=False,
+        places=1,
+        artefacts=1,
+        carrying=1,
+        base=None,
+        head=None,
+        findings=(),
+        dropped=(dropped,),
+    )
+    heading = "Deferrals dropped in this change"
+    assert heading in fc.render_human(check) and '"dropped"' in fc.render_json(check)
+    (read,) = [line for line in _answers_check() if line.startswith("- **Read the answers")]
+    assert f'"{heading}"' in read
+    items = _sub_items(_answers_check(), "- **A deferral the change drops must be settled**")
+    (lead,) = [
+        line
+        for line in _answers_check()
+        if line.startswith("- **A deferral the change drops must be settled**")
+    ]
+    assert f'"{heading}"' in lead and "`--json` gives the same as `dropped`" in lead
+    assert "whether or not the change was asked" in lead
+    assert "is a `[block]`" in items["Not settled"]
+    assert "[block]" not in items["Settled:"]
+
+
 def test_an_answer_no_change_owes_is_checked_and_named():
     """An answer on an artefact the change was not asked about, or a reason for having
     no anchors, is decided by a person or by the delegate a person named, and a reviewer

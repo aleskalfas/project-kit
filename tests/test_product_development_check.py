@@ -4,10 +4,12 @@ cannot see, each as an error, and a write that would add such an error is refuse
 
 from __future__ import annotations
 
+import io
 import json
 import shutil
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 from click.testing import CliRunner
@@ -17,8 +19,10 @@ from tests.adopter_repo import MakeAdopterRepo
 from tests.in_process import load, run_main
 from tests.product_development_world import (
     CONFIG,
+    DAY,
     LIB,
     PRINCIPLES,
+    SCRIPT,
     WORDS,
     World,
     read,
@@ -169,10 +173,58 @@ def test_a_write_the_data_validation_would_fail_is_refused_and_writes_nothing(he
         out=None,
         err=None,
         whom=lambda: None,
+        check=LIB["running"].whole_check,
     )
     with pytest.raises(writes.Refused, match="the write would add 4 errors"):
         acting.content(ctx, files, "never said")
     assert not (here.root / f"{PRINCIPLES}/habits-lab--pri-002.yaml").exists()
+
+
+def test_a_write_without_the_check_is_refused(here: World) -> None:
+    """What a command runs with holds the check, and no default stands in for it, so one that lacks
+    it stops before anything is written, though the write is sound."""
+    here.first_principle()
+    acting, writes = LIB["acting"], LIB["writes"]
+    second = f"{PRINCIPLES}/habits-lab--pri-002.yaml"
+    files = writes.Files(here.root, writes.for_writing(here.root))
+    files.put(second, {**read(here.root, FIRST_FILE), "id": "habits-lab--pri-002"})
+    runs_with = {
+        "root": here.root,
+        "on": DAY,
+        "terminal": False,
+        "ask": lambda _: False,
+        "out": io.StringIO(),
+        "err": io.StringIO(),
+        "whom": lambda: None,
+    }
+    with pytest.raises(TypeError, match="check"):
+        acting.content(acting.Context(**runs_with), files, "never said")
+    assert not (here.root / second).exists()
+    whole = acting.Context(**runs_with, check=LIB["running"].whole_check)
+    acting.content(whole, files, "said")
+    assert (here.root / second).is_file()
+
+
+def test_a_command_holds_its_write_to_the_whole_check_from_its_start(
+    here: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    here.first_principle()
+    checks, finding = LIB["checks"], LIB["findings"].Finding
+    second = f"{PRINCIPLES}/habits-lab--pri-002.yaml"
+    whole = checks.check
+
+    def finds_the_second_broken(root: Path) -> Any:
+        report = whole(root)
+        if (root / second).is_file():
+            report.findings.append(finding("error", second, "a second principle", "second"))
+        return report
+
+    monkeypatch.setattr(checks, "check", finds_the_second_broken)
+    done = run_main(SCRIPT["new_principle"], *WORDS, cwd=here.root)
+    assert done.returncode == 1, done.stderr
+    assert "the write would add 1 error" in done.stderr
+    assert "a second principle" in done.stderr
+    assert not (here.root / second).exists()
 
 
 @pytest.mark.process(

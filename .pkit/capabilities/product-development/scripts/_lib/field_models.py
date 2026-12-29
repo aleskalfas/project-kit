@@ -172,23 +172,32 @@ class FieldModels:
         return None
 
     @cached_property
+    def standing_ties(self) -> tuple[tuple[Model, Tie, Model], ...]:
+        """Each tie not set aside, in the list's order, between the two models in use that its ends
+        are read as. One whose ends are read as one model ties nothing, and is none of them."""
+        read = (
+            (self.read_as(each.id), tie, self.read_as(tie.to))
+            for each in self.models
+            for tie in each.ties
+            if tie.set_aside is None
+        )
+        return tuple(
+            (one, tie, other)
+            for one, tie, other in read
+            if one is not None and other is not None and one.id != other.id
+        )
+
+    @cached_property
     def shown_at(self) -> Mapping[str, Mapping[str, Related]]:
         """For each model in use, by its id, the other models whose facts are shown at it, by
         theirs, across one tie (DEC-014 point 1): the one it is one of, those that are one of it,
         and each device built into it."""
         shown: dict[str, dict[str, Related]] = {each.id: {} for each in self.in_use}
-        for each in self.models:
-            here = self.read_as(each.id)
-            for tie in each.ties:
-                there = self.read_as(tie.to)
-                if tie.set_aside is not None or here is None or there is None:
-                    continue
-                if here.id == there.id:
-                    continue
-                one_of = tie.tie == IS_ONE_OF
-                shown[there.id][here.id] = Related(here, ONE_OF_THESE if one_of else BUILT_IN)
-                if one_of:
-                    shown[here.id][there.id] = Related(there, IN_GENERAL)
+        for here, tie, there in self.standing_ties:
+            one_of = tie.tie == IS_ONE_OF
+            shown[there.id][here.id] = Related(here, ONE_OF_THESE if one_of else BUILT_IN)
+            if one_of:
+                shown[here.id][there.id] = Related(there, IN_GENERAL)
         return shown
 
     def mention(self, model_id: str) -> Mention:

@@ -24,7 +24,6 @@ from _lib import (
     ids,
     layout,
     model,
-    notes,
     picture_things,
     project_pictures,
 )
@@ -213,7 +212,7 @@ class _Checking:
             if not self.held.notes:
                 message = f"{says}, and the location holds no {ids.spoken(ids.NOTE_NAMESPACE)}"
                 yield self._found(at, message, "refers")
-            elif note is not None and not notes.reports_to(self.held, note, self.product):
+            elif note is not None and not model.reports_to(self.held, note, self.product):
                 message = f"{says}, no report of an exploration of the product `{self.product}`"
                 yield self._found(at, message, "product")
 

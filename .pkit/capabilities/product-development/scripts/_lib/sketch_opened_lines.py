@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from _lib import record_lines
+from _lib.phrasing import count
 from _lib.sketch_opening import Opened
 
 
@@ -19,7 +19,7 @@ def lines(opened: Opened) -> Iterator[str]:
             f"not looked for."
         )
         return
-    states = record_lines.count(opened.states, "state", "states")
+    states = count(opened.states, "state", "states")
     yield (
         f"The page was opened in {opened.by} and read in {states}, each from a load of its own, "
         f"never two at once."

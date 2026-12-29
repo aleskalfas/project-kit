@@ -16,8 +16,8 @@ Where the product has models, each statement and each mark says which it is of, 
 *not asked yet* (DEC-014 point 2). A used thing may name the pieces it was made of, how they worked
 together and its other names, and what it and a piece seem to say alike is pointed out (point 3).
 
-The draft is one YAML document that names its parts as a place's file does (`_lib/
-field_place_document.py` gives its form), so a whole place, or a change to several of its parts, is
+The draft is one YAML document that names its parts as a place's file does (`field_place_document`
+gives its form), so a whole place, or a change to several of its parts, is
 handed over in one go. It writes nothing of the product: the draft waits in the agent workspace,
 `.agent-workspace/product-development/places/`, one for each place, a new one taking an earlier
 one's place.
@@ -52,6 +52,7 @@ from _lib import (
     ids,
     numbering,
     recording,
+    running,
     writes,
 )
 from _lib.acting import Context
@@ -170,7 +171,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             field_place_drafts.remove(ctx.root, target)
             ctx.say(f"The field place `{target}` says that already: there is nothing to write.")
             return
-        acting.without_errors(files)
+        acting.without_errors(ctx, files)
         shown = field_place_draft_lines.lines(planned)
         field_place_drafts.keep(ctx.root, planned.after.id, handed, shown)
     for line in shown:
@@ -202,7 +203,7 @@ def _slug_fits(slug: str | None, *, is_place: bool) -> None:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

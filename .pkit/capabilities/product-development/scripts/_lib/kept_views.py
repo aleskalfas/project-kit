@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from _lib import ids, shaping, sketch_folder, sketches
+from _lib import fingerprint, ids, shaping, sketch_folder, sketches
 from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping, as_text
 from _lib.references import Reference, under
@@ -20,13 +20,13 @@ from _lib.references import Reference, under
 #: The keys a kept view's data file keeps its parts under, beside those a sketch's shares.
 CAME_FROM = shaping.CAME_FROM
 LINE = "line"
-DRAWING = "drawing"
+DRAWING = fingerprint.VIEW_DRAWING
 CORRECTIONS = "corrections"
 SHORT = "name"
 
 #: Its states. One is in its element's collection unless its latest is `RETIRED`.
 KEPT = "kept"
-RETIRED = "retired"
+RETIRED = fingerprint.VIEW_RETIRED
 TAKEN_UP = sketches.TAKEN_UP
 
 
@@ -161,19 +161,6 @@ def as_of(data: Mapping[str, Any], moment: datetime) -> dict[str, Any]:
         if (at := shaping.moment(as_mapping(entry).get(shaping.AT))) is not None and at < moment
     ]
     return {**data, shaping.STATES: states}
-
-
-def covered(data: Mapping[str, Any]) -> dict[str, Any]:
-    """What the fingerprint of the kept view `data` covers: its drawing, by its digest, and its
-    latest retirement, by how many there were and why, so that one retired again differs though the
-    reason is the same (DEC-002 point 7; DEC-008 point 7)."""
-    retirements = [each for each in shaping.states(data) if each.name == RETIRED]
-    latest = (
-        {"times": len(retirements), shaping.WHY: retirements[-1].entry.get(shaping.WHY)}
-        if retirements
-        else {}
-    )
-    return {DRAWING: data.get(DRAWING), RETIRED: latest}
 
 
 def references(data: Mapping[str, Any]) -> list[Reference]:

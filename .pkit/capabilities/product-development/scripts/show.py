@@ -46,7 +46,6 @@ from collections.abc import Sequence
 from datetime import date
 
 from _lib import (
-    acting,
     confirmation,
     element_lines,
     field_comparison,
@@ -66,6 +65,7 @@ from _lib import (
     notes,
     project_picture_lines,
     record_lines,
+    running,
     shaping_lines,
     sketch_lines,
     sketch_request_lines,
@@ -102,12 +102,15 @@ _WORDS = {
 
 
 def _element_lines(held: Holdings, element_id: str, record: Record) -> list[str]:
-    """What is said about the element `record`, then its kept views and the sketches that show
-    it."""
-    said = element_lines.element_lines(held, element_id, record)
+    """What is said about the element `record`, then the sketch requests that name it, its kept
+    views and the sketches that show it."""
     current = str(record.data["id"])
-    views = kept_view_lines.of_element(held, current, "  ")
-    return [*said, *views, *sketch_lines.showing_lines(held, current, "  ")]
+    return [
+        *element_lines.element_lines(held, element_id, record),
+        *sketch_request_lines.naming_lines(held, current),
+        *kept_view_lines.of_element(held, current, "  "),
+        *sketch_lines.showing_lines(held, current, "  "),
+    ]
 
 
 #: How each kind of a product's shaping, an element, a sketch request, a sketch and a kept view
@@ -489,7 +492,7 @@ def _indented(text: str, indent: str) -> str:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

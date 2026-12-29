@@ -15,6 +15,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
+from ruamel.yaml import YAML
+from ruamel.yaml.error import YAMLError
+
 from project_kit.delegation.reading import said, unfilled_in
 from project_kit.delegation.setting import (
     BLOCK,
@@ -30,7 +33,7 @@ from project_kit.friction_discovery import read_mapping_at
 from project_kit.friction_write import without_key
 from project_kit.project_config import PROJECT_CONFIG_RELPATH
 from project_kit.working_tree import working_tree
-from project_kit.yaml_splice import SpliceRefused, splice
+from project_kit.yaml_splice import SpliceRefused, plain, splice
 
 #: The version of the plan's document (ADR-097 point 4).
 SCHEMA_VERSION = 1
@@ -99,11 +102,12 @@ def _of(root: Path, raw: bytes, config: Mapping[str, Any], old: Any) -> Plan:
             return _by_hand(old, f"{old!r} is not an agent's name")
     written = raw.decode("utf-8")
     try:
-        edited = _without_old_key(splice(written, moved) if named is None else written)
+        edited = _without_old_key(splice(written, moved) if named is None else written, moved)
     except SpliceRefused as exc:
         return _by_hand(old, str(exc))
     if edited is None:
-        return _by_hand(old, "the file is laid out in a way no exact edit fits")
+        why = "the file is laid out in a way no exact edit fits"
+        return _by_hand(old, why) if named is None else _removed_by_hand(old, why)
     digest = hashlib.sha256(raw).hexdigest()
     if named is not None:
         says = (f"`{_OLD}` is removed: the setting names {old!r} already.",)
@@ -120,23 +124,49 @@ def _by_hand(old: Any, why: str) -> Plan:
         (
             f"{_CONFIG} was left as it is: {why}.",
             f"Move {old!r} by hand from `{_OLD}` to `{_NEW}`, with `{BLOCK}.level: answer` where "
-            f"the file holds no `{BLOCK}` block. Until then nobody decides as the delegate.",
+            f"the file holds no `{BLOCK}` block, and keep what else `{FRICTION_KEY}` holds. "
+            "Until then nobody decides as the delegate.",
         ),
     )
 
 
-def _without_old_key(text: str) -> str | None:
-    """`text` without `friction.delegate`, and without `friction` where that was all it
-    held, every other byte kept; `None` where the line holds more, such as a comment."""
+def _removed_by_hand(old: Any, why: str) -> Plan:
+    return Plan(
+        BY_HAND,
+        (
+            f"{_CONFIG} was left as it is: {why}.",
+            f"Remove `{_OLD}` by hand, and keep what else `{FRICTION_KEY}` holds: the setting "
+            f"names {old!r} already.",
+        ),
+    )
+
+
+def _without_old_key(text: str, held: Mapping[str, Any]) -> str | None:
+    """`text`, which holds `held`, without `friction.delegate`, and without `friction` where
+    that was all it held, every other byte kept; `None` where the line holds more, such as a
+    comment, or where the edit would change another setting, such as one an alias shares."""
     if "\r" in text:
         return None
-    after = without_key(text, (FRICTION_KEY,), DELEGATE_KEY)
-    if after is None:
+    wanted = dict(held)
+    friction = {key: value for key, value in held[FRICTION_KEY].items() if key != DELEGATE_KEY}
+    if friction:
+        wanted[FRICTION_KEY] = friction
+        after = without_key(text, (FRICTION_KEY,), DELEGATE_KEY)
+    else:
+        del wanted[FRICTION_KEY]
         after = without_key(text, (), FRICTION_KEY)
-    if after is None:
+    if after is None or "#" in _cut(text, after) or not _holds(after, wanted):
         return None
-    gone = _cut(text, after)
-    return None if "#" in gone else after
+    return after
+
+
+def _holds(text: str, wanted: Mapping[str, Any]) -> bool:
+    """Whether `text` reads back as exactly `wanted`."""
+    loader: Any = YAML(typ="safe", pure=True)  # ruamel's loader is untyped
+    try:
+        return plain(loader.load(text)) == plain(wanted)
+    except YAMLError:
+        return False
 
 
 def _cut(text: str, after: str) -> str:

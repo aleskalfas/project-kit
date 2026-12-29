@@ -14,8 +14,8 @@ from _lib import field_models, field_places, page_base, place_pictures, statemen
 from _lib.field_comparison import Control, Spread, ThingCompared
 from _lib.field_places import Shown, Statement
 from _lib.page_text import line
+from _lib.phrasing import count
 from _lib.place_pictures import Placed
-from _lib.record_lines import count
 from _lib.statement_markup import bare, entry, which
 
 T = TypeVar("T")

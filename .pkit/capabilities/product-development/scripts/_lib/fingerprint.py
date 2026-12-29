@@ -25,7 +25,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from _lib import elements, ids, kept_views, shaping
+from _lib import elements, ids, shaping
 from _lib.canonical import CanonicalError, utf8
 
 #: The form this version takes fingerprints with, and every form it can check one under.
@@ -44,7 +44,25 @@ ON = "on"
 CONFIRMED = "confirmed"
 BESIDE = (RESTS_ON, BY, ON, CONFIRMED)
 
+#: The key a kept view keeps the digest of its drawing under, and its state that retires it, which
+#: its fingerprint covers.
+VIEW_DRAWING = "drawing"
+VIEW_RETIRED = "retired"
+
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
+
+
+def _covered_view(data: Mapping[str, Any]) -> dict[str, Any]:
+    """What the fingerprint of the kept view `data` covers: its drawing, by its digest, and its
+    latest retirement, by how many there were and why, so that one retired again differs though the
+    reason is the same (DEC-002 point 7; DEC-008 point 7)."""
+    retirements = [each for each in shaping.states(data) if each.name == VIEW_RETIRED]
+    latest = (
+        {"times": len(retirements), shaping.WHY: retirements[-1].entry.get(shaping.WHY)}
+        if retirements
+        else {}
+    )
+    return {VIEW_DRAWING: data.get(VIEW_DRAWING), VIEW_RETIRED: latest}
 
 
 #: What a fingerprint covers that is not a whole record's: a shaping point's, that of a shaping
@@ -55,7 +73,7 @@ _COVERED: Mapping[str, Callable[[Mapping[str, Any]], dict[str, Any]]] = {
     **dict.fromkeys(shaping.SERVED_OF.values(), shaping.covered_as_served),
     elements.WORDS_OF: elements.covered_words,
     elements.PLACE_OF: elements.covered_place,
-    ids.VIEW_NAMESPACE: kept_views.covered,
+    ids.VIEW_NAMESPACE: _covered_view,
 }
 
 

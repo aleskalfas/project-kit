@@ -45,7 +45,7 @@ Three things stand in the way:
 
 ### 3. A component reads the size in a switch or a `when`
 
-- **A marked name.** A component reads an axis by its name after `:`, as `:device`, as it reads `:width`. So it never meets an option, and nothing has to give it. No axis takes a name the engine holds.
+- **A marked name.** A component reads an axis by its name after `:`, as `:device`, as it reads `:width`. So it never meets an option, and nothing has to give it. No axis takes a name the engine holds, and no marked name the engine holds starts with the word `own` (refinement per [visual-communication:DEC-057-own-axis-prefix]).
 - **What it reads.** The mode the scene's key holds, else the axis's default. So a piece that names no size draws the default's shape.
 - **A switch** chooses by it wherever a switch chooses by an option: `{by: ":device", desktop: "=@space.3", phone: "=@space.1"}`.
 - **A `when` by a size** is such a switch. Each branch says yes, no, or what a `when` says already: `{by: ":device", desktop: head, phone: false}`.
@@ -89,10 +89,10 @@ A component reads the size the piece is drawn at, whatever room its placer gives
 
 ### 9. The axis lands after the foundations' first release
 
-- **A new shared axis is an addition while no brand can hold an axis of its own,** since its name can meet none until then.
+- **A new shared axis is an addition,** since each axis of a brand's own takes the prefix `own-` and no shared axis does (refinement per [visual-communication:DEC-057-own-axis-prefix]).
 - **So the first release does not wait.** The axis goes into the version being built after it.
 - **The axis stays unreleased until it is proved.** Its version waits for the Task of the first web page, which draws one at two sizes. Whoever maintains the capability holds that.
-- **Point 3's form lands with its proof.** The next release of the capability fixes the form (DEC-003 point 3). So the change that builds it tests it on a page alone at two sizes.
+- **Point 3's form lands with its proof.** The next final release of the capability fixes the form (DEC-003 point 3) (refinement per [visual-communication:DEC-057-own-axis-prefix]). So the change that builds it tests it on a page alone at two sizes.
 
 ## Rationale
 
@@ -108,7 +108,7 @@ A component reads the size the piece is drawn at, whatever room its placer gives
 
 **Why fail first.** A hidden end and a size a brand lacks both fail. Turning a failure into a fact later refuses nothing, and the reverse would. So two parts that do not hold apart fail too, while that check can still be added.
 
-**Why the axis does not hold the first release.** That first release would wait for this record and a release of the capability, and fix `device` before any web page is drawn. The clash the record of brands guards against needs a brand's own axis, which format 1 refuses. Holding the axis has a cost. A library has one version being built, so no fix to the foundations is released meanwhile. That wait ends at the first web page.
+**Why the axis does not hold the first release.** That first release would wait for this record and a release of the capability, and fix `device` before any web page is drawn. No brand's own axis can meet the name `device`, since each takes the prefix `own-`, which no shared axis's name takes (refinement per [visual-communication:DEC-057-own-axis-prefix]). Holding the axis has a cost. A library has one version being built, so no fix to the foundations is released meanwhile. That wait ends at the first web page.
 
 ### Alternatives considered
 
@@ -155,6 +155,6 @@ A component reads the size the piece is drawn at, whatever room its placer gives
 - **[project-kit#2738](https://github.com/aleskalfas/project-kit/issues/2738) is edited before it starts,** to weigh that a file at one size needs that size's values, where the CSS writer writes the default's.
 - **The capability's pages** change with these Tasks.
 - **Left open:**
-  - **A brand's own axes** wait for a later change, which makes a new shared axis breaking again. A mode a brand adds to a shared size axis waits with them, since it could meet a later shared mode.
+  - **A mode a brand adds to a shared size axis** waits for a later change, since it could meet a later shared mode (refinement per [visual-communication:DEC-057-own-axis-prefix]).
   - **A brand's drawing at each key** is decided by [visual-communication:DEC-034-brand-drawings] point 6. Its fit rests on a found end.
   - **A font profile** is a size axis too (DEC-004 point 2), but a piece's `modes` do not name one (DEC-005 point 6). So one scene for each key serves a profile only once a renderer's profile joins the keys.

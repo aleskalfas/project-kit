@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from _lib import elements, ids, kinds, notes, shaping
+from _lib import elements, ids, kinds, model, shaping
 from _lib.findings import ERROR, Finding
 from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping
@@ -74,7 +74,7 @@ def _named(held: Holdings, point_id: str, record: Record) -> list[Finding]:
         if kind == ids.NOTE_NAMESPACE:
             if not held.notes:
                 found.append(_none_held(point_id, token, kind, place))
-            elif named_id in held.notes and not notes.reports_to(
+            elif named_id in held.notes and not model.reports_to(
                 held, held.notes[named_id], product
             ):
                 message = (

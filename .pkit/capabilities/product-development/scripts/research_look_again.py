@@ -13,14 +13,14 @@ cost at most, and says that each picture goes to the model's provider again.
 
 Each picture is looked at as the first look was, with the same caption and the same words for what
 was looked for, in a run of its own by the capability's picture viewer, as many at once as one call
-may ask for (`_lib/looking_again.py`). What the call's time leaves no room for is named, with the
+may ask for (`looking_again`). What the call's time leaves no room for is named, with the
 command to run again: the one yes covers all it names. A look that failed leaves its picture as it
 was.
 
-The new descriptions wait on this computer (`_lib/waiting_descriptions.py`), and nothing of the
+The new descriptions wait on this computer (`waiting_descriptions`), and nothing of the
 project changes: `take-in-descriptions` takes them in, on the person's second yes.
 
-A picture is refused, with why, and the others are looked at (`_lib/second_looks.py`): one that was
+A picture is refused, with why, and the others are looked at (`second_looks`): one that was
 removed or changed, or has no file in this checkout, whose words address whoever looks, whose
 description says already where its things are or is a second look's, or that a sketch request names.
 Neither the counts of a part's looks nor that its report is saved holds here.
@@ -52,13 +52,14 @@ from _lib import (
     picture_limits,
     picture_viewer,
     project_pictures,
-    record_lines,
     recording,
+    running,
     second_looks,
     waiting_descriptions,
     writes,
 )
 from _lib.acting import Context
+from _lib.phrasing import count
 from _lib.picture_limits import LookLimits
 from _lib.picture_viewer import NotLooked, ToLookAt
 from _lib.plain_text import one_line
@@ -142,8 +143,8 @@ def _sorted(root: Path, asked: Sequence[str]) -> Sorted:
 def _question(found: Sorted, limits: LookLimits) -> str:
     """The question that takes the person's yes, with what it may cost at most."""
     many = len(found.looking)
-    pictures = record_lines.count(many, "picture", "pictures")
-    looks = record_lines.count(many, "look", "looks")
+    pictures = count(many, "picture", "pictures")
+    looks = count(many, "look", "looks")
     dollars = many * limits.cents / 100
     refused = f" Not looked at: {_told(found.refused)}." if found.refused else ""
     return (
@@ -204,7 +205,7 @@ def _told(why: Mapping[str, str]) -> str:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

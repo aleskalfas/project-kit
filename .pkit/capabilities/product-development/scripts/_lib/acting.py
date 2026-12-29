@@ -6,9 +6,9 @@ the question is printed. A judgement records who made it, git's `user.name`, and
 command's script reads where it starts and hands in, so no module here reads the clock; a command
 that sets a state of a shaping point or a variation hands in the moment too, so the states of a
 product's shaping keep their order (product-development DEC-006 point 2). Each write
-is built, held to the check and the data validation, and written; then it says what it did, the
-location or origin it recorded, the warnings it adds, and each error already in the files, which it
-left."""
+is built, held to the check, which the command is started with (`running`), and to the data
+validation, and written; then it says what it did, the location or origin it recorded, the warnings
+it adds, and each error already in the files, which it left."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from _lib import config, fingerprint, holding, writes
-from _lib.holding import Held
+from _lib.holding import Check, Held
 from _lib.root import CONFIG, project_root
 from _lib.writes import Files, Refused
 
@@ -58,9 +58,9 @@ def _standard_input() -> str:
 @dataclass
 class Context:
     """What a command runs with: the project, the day it acts on, whether a person sits at the
-    terminal and how they are asked, where it prints, who acts, and, for a command that sets a
-    state, the moment it acts at; and how a command that takes long words on standard input reads
-    them."""
+    terminal and how they are asked, where it prints, who acts, and the check each write is held
+    to, which has no default, so that no write skips it; and, for a command that sets a state, the
+    moment it acts at, and how a command that takes long words on standard input reads them."""
 
     root: Path
     on: date
@@ -69,6 +69,7 @@ class Context:
     out: TextIO
     err: TextIO
     whom: Callable[[], str | None]
+    check: Check
     at: datetime | None = None
     given: Callable[[], str] = _standard_input
     _who: str | None = field(default=None, init=False)
@@ -125,9 +126,10 @@ def _at_terminal(stream: TextIO | None) -> bool:
         return False
 
 
-def real_context(on: date, at: datetime | None = None) -> Context:
+def real_context(on: date, at: datetime | None, check: Check) -> Context:
     """The context a command runs in: the project it is installed in, the day `on`, and the moment
-    `at` where it sets a state, that its script read where it started, and git's user."""
+    `at` where it sets a state, that its script read where it started, git's user, and the `check`
+    its writes are held to."""
     root = project_root()
     return Context(
         root=root,
@@ -137,6 +139,7 @@ def real_context(on: date, at: datetime | None = None) -> Context:
         out=sys.stdout,
         err=sys.stderr,
         whom=lambda: git_user(root),
+        check=check,
         at=at,
     )
 
@@ -163,12 +166,6 @@ def invoke(parser: argparse.ArgumentParser, run: Run, argv: Sequence[str], ctx: 
         print(f"{parser.prog}: refused: {exc}", file=ctx.err)
         return REFUSED
     return DONE if code is None else code
-
-
-def main(parser: argparse.ArgumentParser, run: Run, on: date, at: datetime | None = None) -> int:
-    """A command's entry, as `pkit` starts it, acting on the day `on`, at the moment `at` where it
-    sets a state."""
-    return invoke(parser, run, sys.argv[1:], real_context(on, at))
 
 
 def person_decided(parser: argparse.ArgumentParser) -> None:
@@ -201,7 +198,7 @@ def judged(ctx: Context, data: Mapping[str, Any]) -> dict[str, Any]:
 
 def content(ctx: Context, files: Files, done: str) -> None:
     """Write content: held, then written, with no question. `done` says what was written."""
-    held = without_errors(files)
+    held = without_errors(ctx, files)
     writes.commit(ctx.root, files.written(), files.gone, files.folders, files.images)
     report(ctx, files, held, done)
 
@@ -209,15 +206,16 @@ def content(ctx: Context, files: Files, done: str) -> None:
 def act(ctx: Context, files: Files, done: str, *, question: str, decided: bool) -> None:
     """Record a judgement of the person's: held, asked, then written. `done` says what was
     recorded."""
-    held = without_errors(files)
+    held = without_errors(ctx, files)
     consent(ctx, question, decided)
     writes.commit(ctx.root, files.written(), files.gone, files.folders, files.images)
     report(ctx, files, held, done)
 
 
-def without_errors(files: Files) -> Held:
-    """Hold the write `files`. Raises Refused where it would add an error, naming each."""
-    held = holding.hold(files)
+def without_errors(ctx: Context, files: Files) -> Held:
+    """Hold the write `files` to the check `ctx` runs with. Raises Refused where it would add an
+    error, naming each."""
+    held = holding.hold(files, ctx.check)
     if held.added:
         count = len(held.added)
         named = "\n".join(finding.text() for finding in held.added)

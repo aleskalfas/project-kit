@@ -1,5 +1,6 @@
 """The files the sketch explorer's page is made of, which the capability ships in its `explorer/`
-folder: read here alone, by their names."""
+folder: read here alone, by their names, but the script that stands beside a view, which
+`explorer_frames` reads."""
 
 from __future__ import annotations
 

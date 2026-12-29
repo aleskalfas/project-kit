@@ -36,6 +36,7 @@ from _lib import (
     ids,
     kept_pictures,
     recording,
+    running,
     sketch_anew_writes,
     sketch_drawable,
     sketch_request_asking,
@@ -123,7 +124,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

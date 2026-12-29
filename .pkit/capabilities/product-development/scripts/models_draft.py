@@ -13,8 +13,8 @@ and its page, and for a change what stood there before; and each model or tie se
 what takes its place, and every field place, picture and tie that still names it. `pkit product
 models write` then writes exactly what was shown, on the person's yes.
 
-The draft is one YAML document that names its parts as the list's file does (`_lib/
-field_model_document.py` gives its form), so many models are handed over in one go. It writes
+The draft is one YAML document that names its parts as the list's file does (`field_model_document`
+gives its form), so many models are handed over in one go. It writes
 nothing of the product: the draft waits in the agent workspace,
 `.agent-workspace/product-development/models/`, one for each product, a new one taking an earlier
 one's place.
@@ -46,6 +46,7 @@ from _lib import (
     field_model_writes,
     numbering,
     recording,
+    running,
     writes,
 )
 from _lib.acting import Context
@@ -118,7 +119,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             drafts.remove(ctx.root, rel)
             ctx.say(f"The models of `{product}` say that already: there is nothing to write.")
             return
-        acting.without_errors(files)
+        acting.without_errors(ctx, files)
         shown = field_model_draft_lines.lines(planned)
         drafts.keep(ctx.root, rel, handed, shown)
     for line in shown:
@@ -131,7 +132,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

@@ -21,19 +21,17 @@ import signal
 import subprocess
 import time
 from dataclasses import dataclass
-from pathlib import Path
 from types import TracebackType
 from typing import Any
 
+from _lib import REDRAW
 from _lib.in_time import OUT_OF_TIME, RAN_OUT
 from _lib.picture_limits import Limits
 
-PROGRAM = Path(__file__).resolve().parents[2] / "pictures" / "redraw.py"
-
 #: The command that puts the pinned library on this computer, asking the network for it.
-INSTALL = ("uv", "sync", "--script", str(PROGRAM))
+INSTALL = ("uv", "sync", "--script", str(REDRAW))
 
-_START = ("uv", "run", "--quiet", "--offline", "--script", str(PROGRAM))
+_START = ("uv", "run", "--quiet", "--offline", "--script", str(REDRAW))
 
 #: What of the command's environment the process is given: where `uv` keeps the library, and the
 #: language. Whatever else the command holds, such as a credential, stays with it.

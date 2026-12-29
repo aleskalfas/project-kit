@@ -53,6 +53,9 @@ pkit:
         - COR-064#1
         - COR-062#10
         - COR-062#11
+        - COR-085#1
+        - COR-085#2
+        - COR-085#3
         - ADR-034#1
         - ADR-068#6
       artefact:
@@ -126,7 +129,7 @@ pkit:
 - **5b.** The artefact still describes what is wanted, and the change broke what it describes. A defect is reported, and the artefact is revalidated `unchanged`, its reason naming the defect.
 - **5c.** An artefact the change was not asked about needs an [answer](../../../glossary.md#term-answer--answer) too. That answer is a person's decision, or the decision of the [delegate](../../../glossary.md#term-delegate--delegate) a person named ([COR-064 point 1](../../../../../../.pkit/decisions/core/COR-064-answer-delegate.md#1-the-answers-a-delegate-decides)). The agent making the change writes it only once the person has seen every word and accepted it, or the delegate decided it. Where it can ask neither, it names the answer and its command in its hand-off, and runs none ([COR-050 point 3](../../../../../../.pkit/decisions/core/COR-050-anchors-and-friction.md#3-the-revalidation) and [RS-OPS-020](../../../../../../.pkit/rule-sets/ops.md#rs-ops-020--a-reviewer-checks-the-answers-a-change-owes)).
 - **5d.** `--because` repeats the justification already written, or still holds text left to be filled, such as `<why it still holds>`. The [system](../../../glossary.md#term-system--system) refuses it and writes nothing. The path rejoins at step 5.
-- **5e.** The artefact carries [deferrals](../../../glossary.md#term-deferral--deferral). The [revalidation answer](../../../glossary.md#term-revalidation-answer--revalidation-answer) re-states only those `--keep` names, or those a prompt at a terminal keeps. It reads the rest and replaces them ([COR-062 point 5](../../../../../../.pkit/decisions/core/COR-062-answers-in-own-files.md#5-what-an-answer-replaces)). The revalidation answer itself then answers what each replaced deferral had put off ([COR-050 point 4](../../../../../../.pkit/decisions/core/COR-050-anchors-and-friction.md#4-deferrals)).
+- **5e.** The artefact carries [deferrals](../../../glossary.md#term-deferral--deferral). The [revalidation answer](../../../glossary.md#term-revalidation-answer--revalidation-answer) keeps each one in the same words, with nothing for the developer to do ([COR-085 point 1](../../../../../../.pkit/decisions/core/COR-085-deferrals-kept-by-default.md#1-the-command-keeps-what-it-is-not-told-is-settled)). What one says may be out of date no longer. Then the developer names its anchor with `--settled`, and the answer leaves that deferral out.
 
 - **6a.** The run has no terminal, and neither `--yes` nor `--dry-run` is given. The system refuses and writes nothing. It names the command to run with `--dry-run`, and the path rejoins at step 5.
 - **6b.** The artefact's own block still holds answers, which [validation](../../../glossary.md#term-validation--validation) fails ([COR-062 point 10](../../../../../../.pkit/decisions/core/COR-062-answers-in-own-files.md#10-whose-file-moved-artefacts-and-what-each-finding-is)). The system refuses and writes nothing. It names the move, which takes those answers out into an [answer file](../../../glossary.md#term-answer-file--answer-file) ([COR-062 point 11](../../../../../../.pkit/decisions/core/COR-062-answers-in-own-files.md#11-the-move-once-and-what-it-costs)). The developer runs the move, and the path rejoins at step 5.
@@ -140,12 +143,14 @@ pkit:
   The developer mends the answer files, and the path rejoins at step 7.
 - **7c.** The change moved answers word for word out of the artefacts' blocks into answer files. The check lists them apart, under "Answers moved in this change", and nobody is asked to accept them ([COR-062 point 3](../../../../../../.pkit/decisions/core/COR-062-answers-in-own-files.md#3-a-change-adds-answer-files-and-rewrites-none-its-base-holds)).
 - **7d.** An artefact the change revalidates in an answer file has a live revalidation answer on the base's tip that the change's answer did not read. The check reports that revalidation answer as `answered-apart`, and never fails on it. Once merged, the two are [debt](../../../glossary.md#term-debt--debt) until a revalidation answer reads both ([COR-062 point 7](../../../../../../.pkit/decisions/core/COR-062-answers-in-own-files.md#7-answers-made-apart-are-debt-not-a-conflict)).
+- **7e.** The change drops a deferral: one live at the base, whose words no live deferral of that anchor holds at the head. The check lists it under "Deferrals dropped in this change", with its words and how it went, and fails nothing on it ([COR-085 point 2](../../../../../../.pkit/decisions/core/COR-085-deferrals-kept-by-default.md#2-the-change-check-lists-each-deferral-the-change-drops)). The [reviewer](../../../glossary.md#term-reviewer--reviewer) checks at step 10 that it is settled.
 - **9a.** The project's friction mode is `warning`. The [change check](../../../glossary.md#term-change-check--change-check) reports what it finds and passes, so nothing holds the merge on it.
 - **9b.** The [pull request](../../../glossary.md#term-pull-request--pull-request)'s target moved on, and merging the target into the branch conflicts inside a `revalidated` block. Only a line of work open at the move still brings such a conflict ([COR-062 point 11](../../../../../../.pkit/decisions/core/COR-062-answers-in-own-files.md#11-the-move-once-and-what-it-costs)). The developer resolves the block's text by hand, and runs the move again, which takes the answer out into an answer file. The path rejoins at step 5.
 
-- **10a.** The [reviewer](../../../glossary.md#term-reviewer--reviewer) finds a passage that does not hold:
+- **10a.** The reviewer finds a passage that does not hold:
   - a reason that does not hold against the change
   - a deferral that names no open follow-up
+  - a dropped deferral, where the artefact is still out of date as the deferral said and no other deferral there says so ([COR-085 point 3](../../../../../../.pkit/decisions/core/COR-085-deferrals-kept-by-default.md#3-the-reviewer-checks-that-each-is-settled))
   - an `updated` artefact with no sentence, or one that does not match the diff
 
   The reviewer blocks the merge, and the path rejoins at step 4.

@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from _lib import config, field_pictures, ids, layout, notes, numbering, recording, writes
+from _lib import config, copies, field_pictures, ids, layout, notes, numbering, recording, writes
 from _lib import project_pictures as standing
 from _lib.model import Holdings, Record
 from _lib.part_pictures import PartPictures
@@ -72,7 +72,7 @@ class Acted:
         if note is not None:
             self.files.put(report.rel, note)
             report = replace(report, data=note)
-        recording.put_copies(self.files, self.held, report)
+        copies.put(self.files, self.held, report)
 
     @property
     def copied(self) -> str:

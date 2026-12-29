@@ -35,6 +35,7 @@ from _lib import (
     field_models,
     ids,
     recording,
+    running,
 )
 from _lib.acting import Context
 from _lib.field_models import FieldModels
@@ -136,7 +137,7 @@ def _named(models: FieldModels, model_ids: Iterable[str]) -> str:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

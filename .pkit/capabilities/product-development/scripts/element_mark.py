@@ -25,7 +25,7 @@ from collections.abc import Mapping
 from datetime import date, datetime
 from typing import Any
 
-from _lib import acting, element_writes, elements, kinds, sketch_lines
+from _lib import acting, element_writes, elements, kinds, running, sketch_lines
 from _lib.acting import Context
 from _lib.reading import as_mapping
 from _lib.shaping_writes import quoted
@@ -95,7 +95,7 @@ def _standing(before: Mapping[str, Any], stood: Mapping[str, Any] | None) -> str
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

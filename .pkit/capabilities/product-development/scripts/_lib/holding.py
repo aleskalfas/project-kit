@@ -1,27 +1,30 @@
 """Holding a write before anything is written (DEC-002 points 2 and 11): the location copied twice,
 as it stands and as the write would leave it, the configuration the write leaves under both, and
-each copy held to the capability's check and to the backbone's data validation, `pkit data
-validate`, which holds each file to its schema and resolves the references and ids between them
-(COR-023, COR-029). A write that adds an error is refused; an error already in the files is named
-and refuses nothing, so a file broken by hand never freezes the commands on it; a warning the write
-adds is named."""
+each copy held to the capability's check, which whoever writes hands in, and to the backbone's data
+validation, `pkit data validate`, which holds each file to its schema and resolves the references
+and ids between them (COR-023, COR-029). A write that adds an error is refused; an error already in
+the files is named and refuses nothing, so a file broken by hand never freezes the commands on it; a
+warning the write adds is named."""
 
 from __future__ import annotations
 
 import shutil
 import tempfile
 from collections import Counter
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from _lib import backbone, checks, layout, listing
+from _lib import backbone, layout, listing
 from _lib.findings import ERROR, WARNING, Finding, ordered
 from _lib.root import CONFIG
 from _lib.writes import Files, Refused
 
 #: The label the findings of the backbone's data validation carry.
 DATA = "data"
+
+#: The capability's check: every finding of the project at a root.
+Check = Callable[[Path], Sequence[Finding]]
 
 
 # --- held -------------------------------------------------------------------------------------
@@ -37,18 +40,18 @@ class Held:
     warnings: tuple[Finding, ...]
 
 
-def hold(files: Files) -> Held:
-    """Hold the write `files` to the check and to the backbone's data validation, as the files stand
-    and as the write would leave them. Raises Refused where either cannot be run."""
+def hold(files: Files, check: Check) -> Held:
+    """Hold the write `files` to the `check` and to the backbone's data validation, as the files
+    stand and as the write would leave them. Raises Refused where the validation cannot be run."""
     written = files.written()
     renamed = {layout.name_of(rel): layout.name_of(to) for rel, to in files.moved.items()}
     under_both = {CONFIG: written[CONFIG]} if CONFIG in written else {}
     staging = Path(tempfile.mkdtemp(prefix="product-development-"))
     try:
-        found = _found(files, _staged(files, staging / "before", under_both))
+        found = _found(files, _staged(files, staging / "before", under_both), check)
         before = [_as_renamed(finding, renamed) for finding in found]
         laid = {**files.images, **written}
-        after = _found(files, _staged(files, staging / "after", laid, files.gone))
+        after = _found(files, _staged(files, staging / "after", laid, files.gone), check)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
     errors_after = [f for f in after if f.severity == ERROR]
@@ -109,9 +112,9 @@ def _place(path: Path, data: bytes) -> None:
     path.write_bytes(data)
 
 
-def _found(files: Files, staged: Path) -> list[Finding]:
-    """What the check and the backbone's data validation find in the copy `staged`."""
-    return [*checks.check(staged).findings, *data_validation(files.root, staged, files.location)]
+def _found(files: Files, staged: Path, check: Check) -> list[Finding]:
+    """What the `check` and the backbone's data validation find in the copy `staged`."""
+    return [*check(staged), *data_validation(files.root, staged, files.location)]
 
 
 def data_validation(root: Path, staged: Path, location: str) -> list[Finding]:

@@ -20,7 +20,7 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import acting, editing, ids, kinds
+from _lib import editing, ids, kinds, running
 from _lib.acting import Context
 
 
@@ -33,7 +33,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

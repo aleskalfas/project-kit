@@ -35,6 +35,7 @@ from _lib import (
     picture_yes,
     recording,
     redrawing,
+    running,
 )
 from _lib.acting import Context
 from _lib.model import Holdings
@@ -130,7 +131,7 @@ def _named(parts: list[str]) -> str:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

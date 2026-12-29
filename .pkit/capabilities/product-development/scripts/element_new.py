@@ -25,7 +25,7 @@ from collections.abc import Mapping
 from datetime import date, datetime
 from typing import Any
 
-from _lib import acting, element_writes, elements, kinds
+from _lib import acting, element_writes, elements, kinds, running
 from _lib.acting import Context
 from _lib.model import Holdings
 
@@ -78,7 +78,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

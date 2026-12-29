@@ -42,6 +42,7 @@ from _lib import (
     kinds,
     numbering,
     recording,
+    running,
     sketch_anew_writes,
     sketch_field_pictures,
     sketch_request_asking,
@@ -146,7 +147,7 @@ def _question(ctx: Context, held: Holdings, product: str, data: Mapping[str, Any
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

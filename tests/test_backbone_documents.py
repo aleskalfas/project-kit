@@ -50,6 +50,7 @@ from project_kit import rule_set_reading as reading
 from project_kit import slot_commands as sc
 from project_kit.cli import main
 from project_kit.config_at_commit import KeyAtCommit
+from project_kit.friction_dropped import DroppedDeferral, Gone
 from project_kit.validators import Finding, Severity
 from tests import test_agent_points as agent_point_tests
 from tests import test_answer_files as answer_tests
@@ -1774,6 +1775,18 @@ FRICTION_CHECK = Contract(
                 "marks[].before{}[]": "str",
                 "marks[].fails": "list",
                 "marks[].fails[]": "str",
+                "dropped": "list",
+                "dropped[]": "object",
+                "dropped[].artefact": "str",
+                "dropped[].location": "str",
+                "dropped[].anchor": "object",
+                "dropped[].anchor.kind": "str",
+                "dropped[].anchor.value": "str",
+                "dropped[].reason": "str|null",
+                "dropped[].how": "str",
+                "dropped[].now": "list",
+                "dropped[].now[]": "str",
+                "dropped[].moved_to": "str|null",
             }
         ),
         "refusal": Form(
@@ -1806,6 +1819,9 @@ FRICTION_CHECK = Contract(
         "written:outcome": frozenset({"updated", "unchanged", "deferred"}),
         "refused.kind": frozenset({"resolver-elsewhere"}),
         "marks[].change": frozenset({"added", "removed", "changed", "unchanged"}),
+        "dropped[].how": frozenset(
+            {"left-out", "reworded", "anchor-gone", "artefact-gone", "answer-removed"}
+        ),
     },
     data=frozenset({"marks[].anchors", "marks[].before"}),
 )
@@ -1833,7 +1849,8 @@ def _written(answer: str, status: fc.AnswerStatus, **revisit: Any) -> fc.Written
 def _change_check() -> dict[str, Any]:
     """A change check holding every key: a finding of each kind, each kind of answer the
     change writes in each status, an answer moved, revalidations answered apart at the
-    base's tip, a history cut, and a mark listed in each change."""
+    base's tip, a history cut, a mark listed in each change, and a deferral dropped in
+    each way."""
     anchor = fd.Anchor("path", "src/**")
     written = [
         _written(answer, status)
@@ -1905,6 +1922,11 @@ def _change_check() -> dict[str, Any]:
                     af.LiveRevalidation(None, None, None, None, None),
                 ),
             ),
+        ),
+        dropped=tuple(
+            DroppedDeferral("guide", "docs/guide.md", anchor, None, how, ("other",), moved_to)
+            for how in Gone
+            for moved_to in (None, "docs/b.md#guide")
         ),
     )
     return json.loads(fc.render_json(result))

@@ -2,16 +2,16 @@
 (product-development DEC-006 point 8): where it was split from, where it was; its skeleton; each
 variation tried, with its whole skeleton marked; the shaping points and the variations set aside;
 and the variations folded in or split off, each with its latest state and why. It says that it is
-generated and never edited, as a report's copy does, and reuses its writer's lines
-(DEC-005 point 2). The commands that write a product's shaping points and variations write it, and
-the check rebuilds it and warns of one that differs, so both build it here, from the location's
-files and nothing else. It is no record: no command reads it."""
+generated and never edited, as a report's copy does (DEC-005 point 2). The commands that write a
+product's shaping points and variations write it, and the check rebuilds it and warns of one that
+differs, so both build it here, from the location's files and nothing else. It is no record: no
+command reads it."""
 
 from __future__ import annotations
 
 from _lib import ids, layout, shaping, shaping_lines
-from _lib.copies import block, generated_from, line
 from _lib.model import Holdings, Record
+from _lib.phrasing import block, generated_from, line
 from _lib.reading import as_text
 from _lib.shaping import State
 
