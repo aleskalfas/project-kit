@@ -1,0 +1,10 @@
+component: claude-code
+kind: minor
+custom:
+  category: Added
+requires_backbone: release
+body: >
+  The adapter answers the new harness requirement `command-tells-its-session`
+  at a cost, for Claude Code 2.1.358, the version the probe of the session
+  passed on, on macOS and Linux: a command names its session's process only
+  outside the harness's sandbox. The README's "Harness support" says so.
