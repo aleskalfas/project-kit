@@ -317,14 +317,21 @@ newest.
   the adopter templates, stay until the run ends.
 - **A failing run** keeps the `tmp_path` of each test that failed, in its
   setting-up or its own call, and what its wider fixtures made, but no adopter
-  template. A test that fails only in its tearing-down loses its folder. pytest
-  keeps the last three such runs (`pyproject.toml`).
+  template. A test that was skipped or failed as expected keeps nothing, and one
+  that fails only in its tearing-down loses its folder. pytest keeps the last three
+  failing runs (`pyproject.toml`), and the last two once a later run passed, whose
+  own number counts as the third.
 - **To keep every test's files,** as to look into one that passed, run
   `uv run pytest -o tmp_path_retention_policy=all tests/test_<module>.py`. Under
   `--basetemp DIR` the run's files lie in DIR, and what is left there stays.
-- **A killed run's folder** is removed as the next run ends, with each `garbage-…`
-  folder a removal cut short left (`tests/leftovers.py`). A run holds a lock on its
-  folder while any of its processes runs, so no other run removes it.
+- **A run stopped by Ctrl-C or killed** leaves its folder, whatever failed in it,
+  and the next run removes it as it ends itself, with each `garbage-…` folder a
+  removal cut short left (`tests/leftovers.py`). A run holds a lock on its folder
+  while any of its processes runs, so no other run removes it. A run given
+  `--basetemp` clears nothing.
+- **A folder without that lock's file,** such as another project's or one made
+  before #4249, waits for pytest. pytest keeps the three newest folders, and a
+  killed run's folder for at least three days.
 
 **To clear them by hand,** once no test runs on the computer, make every folder
 writable and remove the lot. A plain `rm` stops at a folder a killed test left
