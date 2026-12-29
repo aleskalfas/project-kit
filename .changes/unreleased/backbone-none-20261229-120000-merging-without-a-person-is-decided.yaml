@@ -1,0 +1,6 @@
+component: backbone
+kind: none
+body: >
+  Decides, and builds nothing yet: COR-083, when an approval or a refusal
+  carries over to a later version of a change, with the edits it names to the
+  records on delegation and on reviews (#4212).

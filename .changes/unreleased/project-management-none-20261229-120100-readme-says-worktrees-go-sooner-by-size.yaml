@@ -1,0 +1,6 @@
+component: project-management
+kind: none
+body: >
+  The README says that a landing's cleanup takes idle worktrees sooner where
+  the clone passes its size limit, as the backbone's change of the same
+  release has it (#4202). The landing commands are unchanged.

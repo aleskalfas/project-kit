@@ -494,6 +494,14 @@ def run_upgrade(
     click.echo()
     click.echo("Upgrade complete.")
 
+    # What an entry the project leaves out now means, in the upgrade that brings the
+    # cleanup's new default (COR-084 point 5).
+    from project_kit import standing_consents
+
+    for line in standing_consents.upgrade_note(target_root):
+        click.echo()
+        click.echo(line)
+
     # What the harness leaves unmet, from the files the transition left: a warning,
     # never a failure, before the questions (COR-047 point 8). A dry run left the
     # project's files at the release it leaves, so it reads none.

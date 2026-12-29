@@ -20,8 +20,7 @@ from project_kit import capabilities as caps
 from project_kit import capability_plans as plans
 from project_kit import cli as cli_mod
 from project_kit import connections as cx
-from project_kit import install
-from project_kit import status as status_mod
+from project_kit import install, status_reading
 from project_kit.cli import main
 from project_kit.manifest import (
     ComponentRegistryEntry,
@@ -69,7 +68,7 @@ def kit_source(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.Mon
     )
     stage_picker(source)
     monkeypatch.setattr(cli_mod, "find_source_kit", lambda: source)
-    monkeypatch.setattr(status_mod, "find_source_kit", lambda: source)
+    monkeypatch.setattr(status_reading, "find_source_kit", lambda: source)
     return source
 
 

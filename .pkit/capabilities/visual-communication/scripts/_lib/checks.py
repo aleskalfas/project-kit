@@ -217,6 +217,7 @@ from _lib import (
     series,
     series_pins,
     signs,
+    stated_width,
     text_size,
     tokens,
 )
@@ -3166,10 +3167,11 @@ def found_in(
     not at another is stated at the key that hides it (`_hidden`). The checks of boxes read
     each scene's siblings, edges that nearly line up by the brand's smallest step of space at
     its key, and boxes that overlap (`_of_boxes`, DEC-046 point 3). A size at which the top is
-    as wide as at the default asks for attention (`_widths`). What the piece states of the
-    forms its brand's chain draws its tops in holds at every key (`_brand_forms`). The checks
-    of signs read every scene: a concept left to its colour, in each scene that draws it so,
-    and concepts of one sign, in each language (`signs`, DEC-036 point 8).
+    as wide as at the default, unstated by the brand, asks for attention (`_widths`). What
+    the piece states of the forms its brand's chain draws its tops in holds at every key
+    (`_brand_forms`). The checks of signs read every scene: a concept left to its colour, in
+    each scene that draws it so, and concepts of one sign, in each language (`signs`, DEC-036
+    point 8).
 
     Where `stops` is given, an error the checks' code raises on a scene is kept there, by the
     scene's language and key over the size axes, with what it said, and the scene gives no
@@ -3488,8 +3490,8 @@ def _releaser_of(held: Held, version: str) -> str:
     return releaser_of(version, shipped=source == SHIPPED_SOURCE, said=held.said(name))
 
 
-#: The finding on a piece drawn at a size at which its top is as wide as at the default
-#: (DEC-022 points 3 and 8).
+#: The finding on a piece drawn at a size at which its top is as wide as at the default,
+#: and its brand does not state that width (DEC-022 points 3 and 8).
 SIZE_WIDTH = "size-width"
 
 
@@ -3497,11 +3499,11 @@ def _widths(
     project: pl.Project, results: Sequence[tuple[str, SceneResult]]
 ) -> list[tuple[str, Finding]]:
     """A call for attention for each key over the size axes, other than the default, at
-    which the piece's top is as wide as at the default, with that key: its shape follows the
-    size, and its width does not (DEC-022 point 3). It lies at the piece and names the brand,
-    which gives the widths, and no component (DEC-022 point 8). The top's width at a key is
-    its scene's, and at the default, where no scene was computed there, the width its top
-    gets."""
+    which the piece's top is as wide as at the default and the brand does not state that
+    width (`stated_width.states`), with that key: its shape follows the size, and its width
+    does not (DEC-022 point 3). It lies at the piece and names the brand, which gives the
+    widths, and no component (DEC-022 point 8). The top's width at a key is its scene's, and
+    at the default, where no scene was computed there, the width its top gets."""
     widths: dict[str, float] = {}
     for _, result in results:
         top = result.scene.children[:1]
@@ -3523,19 +3525,26 @@ def _widths(
                 SIZE_WIDTH,
                 ATTENTION,
                 f"`{key}`: the top is {default:g} px wide, as at the default size: the brand "
-                f"{brand} gives its width no other value at this size, so its shape follows "
+                f"{brand} gives its width no value of its own at this size, so its shape follows "
                 "the size and its width does not",
                 file=pl.PIECE_FILE,
                 where="brand",
-                fix="draw the piece in a brand that gives the top's width at each size it "
-                "names, or ask the brand's releaser to; where the piece means one width at every "
-                "size, leave it",
+                fix="draw the piece in a brand that gives the top's width a value at each size "
+                "the piece names, the default's own where that width is meant, or ask the brand's "
+                "releaser to; where the piece means one width at every size, leave it",
                 who="the piece's author",
             ),
         )
         for key in sized
-        if abs(widths[key] - default) <= layout.TOLERANCE
+        if abs(widths[key] - default) <= layout.TOLERANCE and not _states_width(project, key)
     ]
+
+
+def _states_width(project: pl.Project, size_key: str) -> bool:
+    """Whether the piece's brand states its top's width at the key over the size axes
+    `size_key` (`stated_width.states`)."""
+    top = _top_at(project, size_key)
+    return top is not None and stated_width.states(project.brand, top, size_key)
 
 
 #: The call for attention on a piece whose top a brand holds, drawn under a brand that is
@@ -3647,6 +3656,16 @@ def other_brand_parts(project: pl.Project) -> list[Finding]:
 def _top_width(project: pl.Project, size_key: str) -> float | None:
     """The width the piece's top gets at the key over the size axes `size_key`, in its
     source language; None where it cannot be computed, whose finding a scene reports."""
+    top = _top_at(project, size_key)
+    if top is None:
+        return None
+    width: float | None = top.ctx.attempt(lambda: top.get("size", "width"), None)
+    return width
+
+
+def _top_at(project: pl.Project, size_key: str) -> layout.Instance | None:
+    """The piece's top placed at the key over the size axes `size_key`, in its source
+    language; None where it cannot be, whose finding a scene reports."""
     language = project.piece.languages[0]
     sizes = pl.sizes_at(project.scope.axes, size_key)
     ctx = layout.Context(
@@ -3656,11 +3675,7 @@ def _top_width(project: pl.Project, size_key: str) -> float | None:
         sizes,
         cases=project.piece.cases,
     )
-    top = layout.place_top(ctx, project.piece.top, project.piece.contents[language])
-    if top is None:
-        return None
-    width: float | None = ctx.attempt(lambda: top.get("size", "width"), None)
-    return width
+    return layout.place_top(ctx, project.piece.top, project.piece.contents[language])
 
 
 #: What stands for a page's trace where two findings on two pages are read alike.

@@ -187,6 +187,7 @@ def regenerate_derivable_state(ctx: install.InstallContext) -> None:
     - pkit's region of the local exclude file, from the footprint, where the project
       is private (ADR-009 point 3)
     - the agent workspace and its line in the local exclude file (#1043)
+    - `.pkit-local/`, which holds the working trees pkit makes (ADR-127 point 4)
     - each registered query command's environment, resolved once, online (#1092)
     """
     install.render_rules_index(ctx)
@@ -194,6 +195,7 @@ def regenerate_derivable_state(ctx: install.InstallContext) -> None:
     install._render_runtime_ignore(ctx)
     install.refresh_private_region(ctx)
     install.ensure_agent_workspace(ctx)
+    install.ensure_local_folder(ctx)
     install.provision_query_commands(ctx)
 
 

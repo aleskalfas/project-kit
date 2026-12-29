@@ -12,10 +12,17 @@ import pytest
 from click.testing import CliRunner
 from packaging.version import Version
 
-from project_kit import agent_overlay_values, install, router, upgrade
+from project_kit import (
+    agent_overlay_values,
+    install,
+    router,
+    status_backbone,
+    status_deployed,
+    status_reading,
+    upgrade,
+)
 from project_kit import agents_overlay as ao
 from project_kit import data_points as dp
-from project_kit import status as status_module
 from project_kit.acting_account import OFFLINE_VARIABLE
 from project_kit.cli import main, status
 from project_kit.manifest import (
@@ -27,7 +34,10 @@ from project_kit.manifest import (
     read_backbone_manifest,
     write_backbone_manifest,
 )
-from project_kit.status import _data_point_lines, _skill_owner
+from project_kit.status import _data_point_lines
+from project_kit.status_backbone import Standing
+from project_kit.status_deployed import skill_owner
+from project_kit.status_part import Part
 from tests.adopter_repo import MakeAdopterRepo
 from tests.shipped_rule_sets import shipped_rules
 
@@ -39,18 +49,18 @@ def personal_skills(
     """Claude Code's personal skills folder as status reads it: the test's own, missing
     until the test makes it, whatever personal skills the machine running the suite holds."""
     folder = tmp_path_factory.mktemp("home") / ".claude" / "skills"
-    monkeypatch.setattr(status_module, "_personal_skills_folder", lambda: folder)
+    monkeypatch.setattr(status_deployed, "personal_skills_folder", lambda: folder)
     return folder
 
 
 # Status's own lookup of the latest release, kept before the guard below stands in for it.
-_STATUS_LOOKUP = status_module._latest_release
+_STATUS_LOOKUP = status_backbone.latest_release
 
 
 @pytest.fixture(autouse=True)
 def no_release_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
     """Status looks up the latest release for no project but a pinned one that matches
-    its pin, and reaches the release source through its `_latest_release` alone. A test
+    its pin, and reaches the release source through `status_backbone.latest_release` alone. A test
     of that line answers the lookup itself (`_latest_release` below); in every other
     test a lookup fails the test, so none reaches the network. The offline marker is
     removed, so a run of the suite that carries it tests the same lines."""
@@ -58,7 +68,7 @@ def no_release_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
     def lookup() -> Version | None:
         raise AssertionError("status looked up the latest release")
 
-    monkeypatch.setattr(status_module, "_latest_release", lookup)
+    monkeypatch.setattr(status_backbone, "latest_release", lookup)
     monkeypatch.delenv(OFFLINE_VARIABLE, raising=False)
 
 
@@ -317,7 +327,7 @@ def test_status_lists_the_project_namespace_last_and_a_copy_nothing_ships_apart(
     ],
 )
 def test_a_skill_belongs_to_where_its_link_leads(link: str, owner: str | None) -> None:
-    assert _skill_owner(link) == owner
+    assert skill_owner(link) == owner
 
 
 # --- a personal skill that hides a deployed one (#3033) ----------------------------
@@ -563,7 +573,7 @@ def test_status_shows_no_optional_line_on_a_fresh_install(installed_target: Path
 def test_status_says_it_cannot_tell_of_an_overlay_that_does_not_read(
     installed_target: Path,
 ) -> None:
-    """Status survives an overlay that does not read, and says on the line that it cannot
+    """Status survives an overlay that does not read, and says on the line that it could not
     tell, naming why (ADR-110 point 1), never reading it as naming nothing."""
     _read_optionally(installed_target, "producer")
     _overlay_gains(installed_target, "not: [closed\n")
@@ -573,20 +583,20 @@ def test_status_says_it_cannot_tell_of_an_overlay_that_does_not_read(
     result = CliRunner().invoke(status, [])
     assert result.exit_code == 0, result.output
     (line,) = _after_the_counts(result.output)
-    assert "cannot tell" in line and "does not parse" in line
+    assert "could not tell" in line and "does not parse" in line
 
 
 def test_status_says_it_cannot_tell_the_adr_folder_of_an_overlay_that_does_not_read(
     installed_target: Path,
 ) -> None:
-    """The Decisions section's ADR line says it cannot tell, naming why, where the overlay
-    does not read (ADR-110 point 1), rather than leaving the line out as for no folder."""
+    """The Decisions section says it could not tell the ADR folder, naming why, where the
+    overlay does not read (ADR-110 point 1), rather than leaving it out as for no folder."""
     _overlay_gains(installed_target, "not: [closed\n")
 
     result = CliRunner().invoke(status, [])
     assert result.exit_code == 0, result.output
-    (line,) = [line for line in _section(result.output, "Decisions").splitlines() if "adr" in line]
-    assert line.split()[:3] == ["adr", "cannot", "tell:"]
+    (line,) = [line for line in _section(result.output, "Decisions").splitlines() if "ADR" in line]
+    assert line.split()[:3] == ["could", "not", "tell"]
     assert "does not parse" in line
 
 
@@ -700,7 +710,7 @@ def test_status_says_it_cannot_tell_whether_a_copy_is_out_of_date_where_the_over
     result = CliRunner().invoke(status, [])
     assert result.exit_code == 0, result.output
     (line,) = [line for line in _deployed(result.output) if "out of date" in line]
-    assert "cannot be told" in line and "does not parse" in line
+    assert "could not tell" in line and "does not parse" in line
     assert not any(line.split()[:1] == ["paths"] for line in _after_the_counts(result.output))
 
 
@@ -872,7 +882,7 @@ def _latest_release(monkeypatch: pytest.MonkeyPatch, version: str | None) -> Non
     """Answer status's lookup of the latest release with *version*, or with none, as a
     lookup that fails answers."""
     found = Version(version) if version is not None else None
-    monkeypatch.setattr(status_module, "_latest_release", lambda: found)
+    monkeypatch.setattr(status_backbone, "latest_release", lambda: found)
 
 
 def test_status_looks_the_latest_release_up_as_upgrade_does(
@@ -995,9 +1005,11 @@ def test_status_says_a_pin_that_names_no_version_names_none_and_looks_up_no_rele
 def test_a_record_that_is_its_pins_own_text_is_not_said_to_differ_from_it() -> None:
     """A pin and a record that hold the same text, which names no version: the line
     says that the pin names none, never that the two differ."""
-    gloss = status_module._pinned_gloss("main", "main")
+    standing, untold = status_backbone._standing(
+        "main", Part("main"), Part("main"), incomplete=False
+    )
 
-    assert gloss == f"its pin, main, names no version — {PREVIEW}"
+    assert (standing, untold) == (Standing.PIN_NAMES_NONE, ())
 
 
 def test_status_prints_a_pins_unprintable_characters_as_their_escapes(
@@ -1114,7 +1126,7 @@ def test_status_names_the_source_kit_beside_the_marks(
     marked there too, since it is a copy wherever it is registered (COR-041)."""
     own = installed_target / ".pkit"
     if source:
-        monkeypatch.setattr(status_module, "find_source_kit", lambda: own)
+        monkeypatch.setattr(status_reading, "find_source_kit", lambda: own)
     _register_capabilities(installed_target, ORIGINS)
     result = CliRunner().invoke(status, [])
     assert result.exit_code == 0, result.output

@@ -653,8 +653,11 @@ def _explained(
         )
         answers = revalidate
     elif kind is _Kind.DEFERRED and anchor is not None:
-        clears = f"a revalidation that does not keep it (`--keep {_label(anchor)}` keeps it)"
-        answers = revalidate
+        clears = "a revalidation told it is settled, once what it says is mended"
+        answers = tuple(
+            Answer(a.answer, f"{a.command} {command_line('--settled', _label(anchor))}")
+            for a in revalidate
+        )
     elif kind is _Kind.LEFT_OUT and anchor is not None:
         clears = (
             "nothing is owed; a revalidation reads the anchor under HEAD's `friction.exclude`, "
@@ -992,7 +995,8 @@ def _finding_lines(explanation: Explanation, now: datetime) -> list[str]:
             [
                 "",
                 f"  A revalidation answers every stale anchor at once and re-states the "
-                f"deferrals: name each one kept with --keep ({listed}); the rest are removed.",
+                f"deferrals: name each one that is settled with --settled ({listed}); the rest "
+                f"are kept.",
             ]
         )
     return lines

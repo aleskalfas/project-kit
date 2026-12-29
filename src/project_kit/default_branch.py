@@ -321,6 +321,32 @@ def resolve(target_root: Path, *, standing: bool = False) -> DefaultBranch:
     return _default_branch(target_root, declaration, refs, standing=standing)
 
 
+@dataclass(frozen=True)
+class Shared:
+    """A branch as a remote holds it: the remote, the branch's name there, and the full
+    remote-tracking reference this clone keeps of it."""
+
+    remote: str
+    branch: str
+    tracking: str
+
+
+def shared(target_root: Path, name: str) -> Shared | None:
+    """Where the shared branch that `name` resolves to is fetched from, in the order
+    `resolve` reads it: the local branch's upstream, else `origin`'s branch of that name.
+    None where no remote holds one, so there is nothing to fetch."""
+    form = "%(upstream)%09%(upstream:remotename)%09%(upstream:remoteref)"
+    listed = _git(target_root, "for-each-ref", f"--format={form}", f"refs/heads/{name}")
+    lines = listed.stdout.splitlines() if listed is not None and listed.returncode == 0 else []
+    for line in lines:
+        tracking, remote, ref = [*line.split("\t"), "", ""][:3]
+        if tracking.startswith("refs/remotes/") and remote and ref.startswith("refs/heads/"):
+            return Shared(remote, ref.removeprefix("refs/heads/"), tracking)
+    if _has_remote(target_root, REMOTE):
+        return Shared(REMOTE, name, f"refs/remotes/{REMOTE}/{name}")
+    return None
+
+
 def _default_branch(
     target_root: Path,
     declaration: tuple[str, str, str | None],

@@ -1,0 +1,15 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit status` says "could not tell", with the reason, for each part it could
+  not read. Such a part often printed as empty, or as a default: with a
+  manifest that does not parse, the command failed, and with none it said that
+  nothing is installed. With `--json` it prints the state of pkit as one
+  document: the version the project records, each installed capability with its
+  version and purpose, those one could still install, what status found wrong
+  with the commands that mend it, and what it could not tell. With
+  `--check-release` it also looks up the latest release, and says "not
+  checked" where the look failed. The text of a project whose files all read
+  is as before.

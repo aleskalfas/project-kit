@@ -7,9 +7,8 @@ commands, each naming what it writes and writing only with consent (point 13):
 - `revalidate` writes a revalidation: a fresh `at`, the outcome, and — for
   `unchanged` — an `unchanged-because` that must differ from that of each
   revalidation it reads (point 3), and that holds no placeholder left unfilled.
-  It re-states the deferrals the person keeps: each kept one is named on the
-  command line (`--keep`) or confirmed at the prompt; every other live one is
-  dropped (point 4).
+  It re-states every live deferral but those it is told are settled, each named on
+  the command line (`--settled`; point 4, COR-085 point 1).
 - `defer` writes one deferral — added, or a live one's reason reworded — and
   never touches `at`: a deferral is not a revalidation (point 4). An anchor the
   artefact does not carry is refused, and so is a reason that holds a placeholder
@@ -31,8 +30,10 @@ of the checkout holds and the move did not write, else a new one named for its U
 time and eight random hexadecimal digits. Its entry for the artefact names, in
 `read`, every other answer file present that answers the artefact, under any path
 its file had, a move not yet committed included, as the change check reads it. Two such
-uncommitted files that each answer the artefact refuse the write, naming both. A
-revalidation re-states the deferrals it keeps in its own entry. An artefact whose
+uncommitted files that each answer the artefact refuse the write, naming both. Whichever
+answer it writes, the entry re-states each live deferral its `read` would replace, two of
+one anchor made apart in one entry, and the command names each it cannot keep, whose
+anchor the artefact no longer declares (COR-085 point 1). An artefact whose
 own block still holds an answer is refused, naming the move: validation fails such
 a block (points 10 and 11), and no writer writes an answer in a block.
 `record-status` writes the block: `last-check` is status, not an answer. An
@@ -77,7 +78,7 @@ import re
 import shlex
 import stat
 import tempfile
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
@@ -92,6 +93,7 @@ from project_kit import answer_files as af
 from project_kit import backbone_schemas as bs
 from project_kit import cli_render
 from project_kit import friction_repository as fr
+from project_kit.deferral_reasons import joined
 from project_kit.document_parts import split_front_matter
 from project_kit.friction_check import REVISIT_OUTCOMES, anchors_of
 from project_kit.friction_discovery import (
@@ -115,6 +117,7 @@ from project_kit.friction_discovery import (
 from project_kit.friction_validate import Severity, block_findings
 from project_kit.line_breaks import universal_newlines
 from project_kit.project_config import stdin_is_tty
+from project_kit.working_answers import working_answers
 
 # The keys of the block this module writes (COR-050 points 3, 4 and 10).
 REVALIDATED = "revalidated"
@@ -362,6 +365,11 @@ def _sort_key(entry: Any) -> tuple[str, str]:
     return (str(anchor.get("kind", "")), str(anchor.get("value", "")))
 
 
+def _deferral(anchor: Anchor, reason: str) -> dict[str, Any]:
+    """A deferral entry of an answer file (COR-050 point 4)."""
+    return {"anchor": {"kind": anchor.kind, "value": anchor.value}, "reason": reason}
+
+
 def _entry_anchor(entry: Any) -> Anchor | None:
     """The anchor a deferral entry names, when it is written as texts `kind` and `value`."""
     anchor = entry.get("anchor") if isinstance(entry, Mapping) else None
@@ -438,7 +446,7 @@ def plan_revalidate(
     outcome: str,
     because: str | None = None,
     keep: Sequence[str] = (),
-    confirm_keep: Callable[[Anchor, str], bool] | None = None,
+    settled: Sequence[str] = (),
     now: datetime | None = None,
 ) -> Plan:
     """The write of `pkit friction revalidate` (COR-050 points 3 and 4).
@@ -446,12 +454,13 @@ def plan_revalidate(
     The revalidation is written whole in an answer file of the change's own
     (`_OwnFile.revalidate`): `at` from `now` (a second later while that would
     equal an `at` it reads, since `at` changes on every revalidation), the
-    outcome, the justification for `unchanged`, and the kept deferrals. A
-    deferral is kept when `keep` names it or `confirm_keep` says so; the rest
-    are dropped. Refused: an unknown outcome, `unchanged` without a
-    justification, with one a revalidation it reads gives or with a placeholder
-    left unfilled (`PLACEHOLDER`), a justification with `updated`, keeping a
-    deferral that is not live, and an artefact whose block still holds an answer.
+    outcome, the justification for `unchanged`, and every live deferral but
+    those `settled` names (COR-085 point 1). `keep` names some it keeps anyway.
+    Refused: an unknown outcome, `unchanged` without a justification, with one a
+    revalidation it reads gives or with a placeholder left unfilled
+    (`PLACEHOLDER`), a justification with `updated`, naming a deferral that is not
+    live, or one both kept and settled, and an artefact whose block still holds an
+    answer.
     """
     if outcome not in OUTCOMES:
         raise FrictionWriteError(f"the outcome is `updated` or `unchanged`, not {outcome!r}.")
@@ -478,7 +487,7 @@ def plan_revalidate(
         outcome=outcome,
         justification=justification,
         keep=keep,
-        confirm_keep=confirm_keep,
+        settled=settled,
         now=now or datetime.now(UTC),
     )
 
@@ -789,8 +798,8 @@ def _own_file(target_root: Path, source: _Source, discovery: Discovery) -> _OwnF
     """Where the artefact's answers are written: the answer file of the change's own, and
     every other answer file present that answers the artefact, which the answer reads. An
     answer file answers it where an entry names it under any path its file had, as the
-    change check follows a move, committed or not (`af.working_locations`; COR-062 points
-    4 and 10).
+    change check follows a move, committed or not (`working_answers`; COR-062 points 4
+    and 10).
 
     The change's own file is one the working tree holds and no commit of `_NOT_OWN`
     holds: the one of them that answers the artefact already, else the newest by the
@@ -814,15 +823,9 @@ def _own_file(target_root: Path, source: _Source, discovery: Discovery) -> _OwnF
     present = af.working_tree_files(target_root)
     at_head = af.head_names(target_root)
     held = at_head.union(*(af.head_names(target_root, ref) for ref in _NOT_OWN[1:]))
-    # Every location an answer may name the artefact by: under each path its file had, a
-    # move not yet committed included, as the change check reads them (COR-062 point 10).
-    # No answer file present, nothing names it, and no history is read.
-    locations = af.working_locations(target_root)(artefact) if present else (artefact.location,)
-
-    def names_it(entry: af.Entry) -> bool:
-        return entry.location in locations
-
-    answering = sorted(n for n, f in present.items() if any(names_it(e) for e in f.entries))
+    with working_answers(target_root, present) as state:
+        judged = state.liveness(artefact, discovery)
+    answering = sorted({e.file for e in judged.entries})
     candidates = {n for n in present if n not in held and not n.startswith(af.MOVED_PREFIX)}
     own = [n for n in answering if n in candidates]
     if len(own) > 1:
@@ -839,15 +842,9 @@ def _own_file(target_root: Path, source: _Source, discovery: Discovery) -> _OwnF
     entries: list[dict[str, Any]] = []
     index: int | None = None
     if name is not None:
-        before, entries, index = _own_entries(target_root, present[name], artefact, names_it)
-    state = af.StateAnswers(
-        present,
-        # An uncommitted entry honours a name of a file HEAD holds (COR-062 point 5). A
-        # name a committed entry carries is read as honoured too: telling it needs the
-        # history the checks read, and a writer only offers what it may keep with it.
-        lambda _reader, named: named in at_head,
-        lambda a: locations if a.location == artefact.location else (a.location,),
-    )
+        before, entries, index = _own_entries(
+            target_root, present[name], artefact, [e for e in judged.entries if e.file == name]
+        )
     return _OwnFile(
         target_root=target_root,
         source=source,
@@ -857,7 +854,7 @@ def _own_file(target_root: Path, source: _Source, discovery: Discovery) -> _OwnF
         index=index,
         before=before,
         read=tuple(n for n in answering if n != name),
-        judged=state.liveness(artefact, discovery),
+        judged=judged,
     )
 
 
@@ -873,11 +870,12 @@ def _own_entries(
     target_root: Path,
     answer_file: af.AnswerFile,
     artefact: Artefact,
-    names_it: Callable[[af.Entry], bool],
+    naming: Sequence[af.Entry],
 ) -> tuple[str, list[dict[str, Any]], int | None]:
     """The change's own answer file as written: its text, its entries, and the position of
-    the one naming the artefact. Refused where it does not read, departs from the answer
-    files' schema, or names the artefact twice: `pkit validate` reports each."""
+    the one naming the artefact, `naming` its entries that do. Refused where it does not
+    read, departs from the answer files' schema, or names the artefact twice: `pkit
+    validate` reports each."""
     rel = af.path_of(answer_file.name)
     path = target_root / rel
     if path.is_symlink() or answer_file.document is None:
@@ -898,14 +896,13 @@ def _own_entries(
         )
     document = cast(Mapping[str, Any], answer_file.document)
     entries = [dict(cast(Mapping[str, Any], e)) for e in document[af.ANSWERS_KEY]]
-    positions = [e.index for e in answer_file.entries if names_it(e)]
-    if len(positions) > 1:
+    if len(naming) > 1:
         raise FrictionWriteError(
-            f"{rel} answers {artefact.location} in {len(positions)} entries; a file holds one "
+            f"{rel} answers {artefact.location} in {len(naming)} entries; a file holds one "
             f"entry per artefact — mend it first (`pkit validate` reports it). Nothing was "
             f"written."
         )
-    return before, entries, positions[0] if positions else None
+    return before, entries, naming[0].index if naming else None
 
 
 @dataclass(frozen=True)
@@ -946,13 +943,13 @@ class _OwnFile:
         outcome: str,
         justification: str | None,
         keep: Sequence[str],
-        confirm_keep: Callable[[Anchor, str], bool] | None,
+        settled: Sequence[str],
         now: datetime,
     ) -> Plan:
         """The revalidation in the change's own entry (COR-050 point 3, COR-062 point 5):
-        a fresh `at`, the outcome and its justification, and the deferrals it keeps,
-        re-stated. It replaces every revalidation it reads, and each deferral it reads
-        that it does not re-state."""
+        a fresh `at`, the outcome and its justification, and every live deferral but
+        those `settled` names, re-stated. It replaces every revalidation it reads, and
+        each deferral it reads that it does not re-state."""
         read = [e.revalidation for e in self.judged.entries if e.revalidation is not None]
         if outcome == UNCHANGED and any(_fold(justification) == r.because for r in read):
             raise FrictionWriteError(
@@ -965,7 +962,7 @@ class _OwnFile:
         while any(r.at == stamp for r in read):
             stamp += timedelta(seconds=1)
         at = stamp.strftime(_AT_FORMAT)
-        kept, items = self._kept(keep, confirm_keep)
+        kept, items = self._kept(keep, settled)
         revalidated: dict[str, Any] = {AT: at, OUTCOME: outcome}
         if outcome == UNCHANGED:
             revalidated[BECAUSE] = justification
@@ -996,10 +993,8 @@ class _OwnFile:
             for e in cast(list[Any], revalidated.get(DEFERRED) or [])
             if _entry_anchor(e) != anchor
         ]
-        new_entry = {"anchor": {"kind": anchor.kind, "value": anchor.value}, "reason": reason}
-        revalidated[DEFERRED] = sorted(
-            [*others, *self._newly_read(revalidated, {anchor}), new_entry], key=_sort_key
-        )
+        restated, unkept = self._restated({**revalidated, DEFERRED: others}, written=anchor)
+        revalidated[DEFERRED] = sorted([*restated, _deferral(anchor, reason)], key=_sort_key)
         if live:
             item = (
                 f"rewords the deferral of {label}: {reason}   (it replaces the deferral it "
@@ -1007,7 +1002,7 @@ class _OwnFile:
             )
         else:
             item = f"adds deferral {label}: {reason}"
-        items = (item, "at: not changed — a deferral is not a revalidation")
+        items = (item, *unkept, "at: not changed — a deferral is not a revalidation")
         entry = self._entry(ordered_revalidation(revalidated), self.own.get(REVISITED_KEY))
         return self._plan("defer", f"{REVALIDATED}.{DEFERRED}", entry, items, now)
 
@@ -1035,15 +1030,17 @@ class _OwnFile:
             "reason": reason,
         }
         revalidated: Any = self.own.get(REVALIDATED)
-        if isinstance(revalidated, Mapping) and AT in revalidated:
+        unkept: list[str] = []
+        if isinstance(revalidated, Mapping):
             held = cast(Mapping[str, Any], revalidated)
-            restated = self._newly_read(held, set())
+            restated, unkept = self._restated(held)
             if restated:
-                kept = [*cast(list[Any], held.get(DEFERRED) or []), *restated]
-                revalidated = ordered_revalidation({**held, DEFERRED: sorted(kept, key=_sort_key)})
+                restated.sort(key=_sort_key)
+                revalidated = ordered_revalidation({**held, DEFERRED: restated})
         verb = "rewrites the revisit entry of" if live else "adds revisit entry"
         items = (
             f"{verb} {label}: {outcome} — {reason}",
+            *unkept,
             "at: not changed — an entry is no revalidation of the source",
         )
         entry = self._entry(revalidated, sorted([*others, new_entry], key=_sort_key))
@@ -1052,43 +1049,68 @@ class _OwnFile:
     # --- what the answers keep -----------------------------------------------------
 
     def _kept(
-        self, keep: Sequence[str], confirm_keep: Callable[[Anchor, str], bool] | None
+        self, keep: Sequence[str], settled: Sequence[str]
     ) -> tuple[list[dict[str, Any]], list[str]]:
-        """The live deferrals a revalidation re-states, sorted, and a line for each kept or
-        dropped (COR-050 point 4, COR-062 point 5)."""
+        """The live deferrals a revalidation re-states, sorted, and a line for each it keeps,
+        each it was told is settled and each it cannot keep (COR-085 point 1)."""
         reasons = self._live_reasons()
-        named: set[Anchor] = set()
-        for text in keep:
-            anchor = _named_anchor(text, list(reasons), "deferral")
-            if anchor is None:
-                raise FrictionWriteError(
-                    f"{self.artefact.location} has no live deferral of {text!r} to keep (its "
-                    f"deferrals: {_anchor_list(list(reasons))}); a deferral of an anchor it no "
-                    f"longer declares answers nothing (COR-062 point 5). Nothing was written."
-                )
-            named.add(anchor)
+        done = self._named_live(settled, reasons, "settle")
+        both = [a for a in self._named_live(keep, reasons, "keep") if a in done]
+        if both:
+            raise FrictionWriteError(
+                f"{_anchor_list(both)} is named both kept (`--keep`) and settled "
+                f"(`--settled`): give one of them. Nothing was written."
+            )
         kept: list[dict[str, Any]] = []
         items: list[str] = []
         for anchor in sorted(reasons, key=lambda a: (a.kind, a.value)):
-            reason = reasons[anchor]
-            label = f"{anchor.kind}:{anchor.value}"
-            if anchor in named or (confirm_keep is not None and confirm_keep(anchor, reason)):
-                kept.append(
-                    {"anchor": {"kind": anchor.kind, "value": anchor.value}, "reason": reason}
-                )
-                items.append(f"keeps deferral {label}   ({reason})")
+            said = f"deferral {anchor.kind}:{anchor.value}   ({reasons[anchor]})"
+            if anchor in done:
+                items.append(f"leaves out the settled {said}")
             else:
-                items.append(f"drops deferral {label}   ({reason})")
-        return kept, items
+                kept.append(_deferral(anchor, reasons[anchor]))
+                items.append(f"keeps {said}")
+        return kept, [*items, *self._unkept()]
+
+    def _named_live(
+        self, texts: Sequence[str], live: Mapping[Anchor, str], verb: str
+    ) -> list[Anchor]:
+        """The anchors of the live deferrals `texts` name; one that names none is refused."""
+        found: list[Anchor] = []
+        for text in texts:
+            anchor = _named_anchor(text, list(live), "deferral")
+            if anchor is None:
+                raise FrictionWriteError(
+                    f"{self.artefact.location} has no live deferral of {text!r} to {verb} (its "
+                    f"deferrals: {_anchor_list(list(live))}); a deferral of an anchor it no "
+                    f"longer declares answers nothing (COR-062 point 5). Nothing was written."
+                )
+            found.append(anchor)
+        return found
 
     def _live_reasons(self, files: Collection[str] | None = None) -> dict[Anchor, str]:
         """Each live deferral's anchor, with its reason as written — of `files` only, where
-        given. Of two deferrals of one anchor made apart, the newer file's reason."""
-        found: dict[Anchor, str] = {}
+        given. Of deferrals of one anchor made apart, one reason that holds each."""
+        found: dict[Anchor, list[str]] = {}
         for entry, deferral in sorted(self.judged.deferrals, key=lambda p: (p[0].file, p[1].index)):
             if files is None or entry.file in files:
-                found[deferral.anchor] = self._reason(entry, deferral)
-        return found
+                found.setdefault(deferral.anchor, []).append(self._reason(entry, deferral))
+        return {anchor: joined(reasons) for anchor, reasons in found.items()}
+
+    def _unkept(self, files: Collection[str] | None = None) -> list[str]:
+        """A line for each deferral no answer replaced that the write cannot keep, its anchor
+        gone from the artefact (COR-085 point 1) — of `files` only, where given."""
+        declared = set(anchors_of(self.artefact))
+        return [
+            f"cannot keep deferral {deferral.anchor.kind}:{deferral.anchor.value}   "
+            f"({self._reason(entry, deferral)}): {self.artefact.location} no longer declares "
+            f"that anchor, so defer again on one it declares, or see that what it said is mended"
+            for entry in self.judged.entries
+            for deferral in entry.deferrals
+            if (files is None or entry.file in files)
+            and deferral.anchor not in declared
+            and not self.judged.replacers(entry, deferral=deferral)
+        ]
 
     def _reason(self, entry: af.Entry, deferral: af.Deferment) -> str:
         """A deferral's reason as its answer file writes it, its words folded where that
@@ -1101,24 +1123,32 @@ class _OwnFile:
             reason = None
         return reason if isinstance(reason, str) else deferral.reason or ""
 
-    def _newly_read(
-        self, revalidated: Mapping[str, Any], written: Collection[Anchor]
-    ) -> list[dict[str, Any]]:
-        """Where the change's own entry holds a revalidation, the live deferrals of the
-        files its `read` gains, re-stated unless it keeps their anchor already or
-        `written` names it: a deferral or a revisit entry is no revalidation, so writing
-        one never lets the revalidation drop a deferral it never read (COR-062 point 5)."""
-        if AT not in revalidated:
-            return []
+    def _restated(
+        self, revalidated: Mapping[str, Any], written: Anchor | None = None
+    ) -> tuple[list[Any], list[str]]:
+        """The deferrals the change's own entry holds once its `read` gains the files it did
+        not name before, and a line for each of theirs it cannot keep. A deferral or a
+        revisit entry is no revalidation, so writing one drops no deferral of those files
+        (COR-085 point 1): one of an anchor the entry defers joins it, and any other is
+        added where the entry holds a revalidation, which would replace it (COR-062 point
+        5). `written`, the anchor being deferred, takes the words it is given."""
+        held = cast(list[Any], revalidated.get(DEFERRED) or [])
         gained = set(self.read) - set(cast(list[str], self.own.get(af.READ_KEY) or []))
         if not gained:
-            return []
-        held = {_entry_anchor(e) for e in cast(list[Any], revalidated.get(DEFERRED) or [])}
-        return [
-            {"anchor": {"kind": anchor.kind, "value": anchor.value}, "reason": reason}
-            for anchor, reason in self._live_reasons(gained).items()
-            if anchor not in held and anchor not in written
-        ]
+            return held, []
+        brought = self._live_reasons(gained)
+        restated: list[Any] = []
+        for entry in held:
+            anchor = _entry_anchor(entry)
+            theirs = None if anchor is None else brought.pop(anchor, None)
+            if anchor is None or theirs is None:
+                restated.append(entry)
+            else:
+                restated.append(_deferral(anchor, joined([str(entry["reason"]), theirs])))
+        if AT not in revalidated:
+            return restated, []
+        restated.extend(_deferral(a, reason) for a, reason in brought.items() if a != written)
+        return restated, self._unkept(gained)
 
     # --- the file ------------------------------------------------------------------
 
@@ -1673,14 +1703,6 @@ def interactive() -> bool:
     return stdin_is_tty()
 
 
-def ask_keep(anchor: Anchor, reason: str) -> bool:
-    """The prompt for a deferral a revalidation was not told to keep; removing is the default."""
-    shown = f" — {reason}" if reason else ""
-    return click.confirm(
-        f"Keep the deferral of {anchor.kind}:{anchor.value}{shown}?", default=False
-    )
-
-
 def _filled(text: str, flag: str) -> None:
     """Refuse `text` while it still holds a placeholder: the words are the person's."""
     found = PLACEHOLDER.search(text)
@@ -1842,7 +1864,6 @@ __all__ = [
     "Plan",
     "answer_file_text",
     "apply",
-    "ask_keep",
     "carrier_keys",
     "command_line",
     "create_file",
