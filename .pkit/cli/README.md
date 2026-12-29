@@ -36,6 +36,12 @@ pkit:
         - src/project_kit/visibility.py
         - src/project_kit/versioning.py
         - src/project_kit/status.py
+        - src/project_kit/status_backbone.py
+        - src/project_kit/status_deployed.py
+        - src/project_kit/status_document.py
+        - src/project_kit/status_findings.py
+        - src/project_kit/status_part.py
+        - src/project_kit/status_reading.py
         - src/project_kit/agents_overlay.py
         - src/project_kit/agent_overlay_values.py
         - .pkit/agents/overlay_values.py

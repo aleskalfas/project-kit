@@ -157,11 +157,10 @@ def test_a_folder_that_cannot_be_read_is_never_counted_as_empty(
     (repo.root / folder).mkdir(parents=True, exist_ok=True)
     unreadable(repo.root / folder)
 
-    (line,) = [line for line in _section(_text(), heading).splitlines() if TELL in line]
-    assert "Permission denied" in line
+    lines = [line for line in _section(_text(), heading).splitlines() if TELL in line]
+    assert ["Permission denied" in line for line in lines] == [True]
 
-    (told,) = _told_of(_document(), part)
-    assert "Permission denied" in told
+    assert ["Permission denied" in told for told in _told_of(_document(), part)] == [True]
 
 
 def test_a_broken_manifest_leaves_the_version_and_the_capabilities_untold(

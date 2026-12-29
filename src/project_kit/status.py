@@ -167,8 +167,10 @@ def _standing_gloss(backbone: Backbone, latest: LatestRelease | None) -> str:
             return f"differs from its pin, {pin} — {_UPGRADE_PREVIEW}"
         case Standing.MATCHES_PIN:
             return _pinned_gloss(backbone, latest)
-        case _:
+        case Standing.CURRENT:
             return "up to date"
+        case _:  # the caller has said the others
+            return _COULD_NOT_TELL
 
 
 def _pinned_gloss(backbone: Backbone, latest: LatestRelease | None) -> str:
