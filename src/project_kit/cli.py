@@ -82,7 +82,6 @@ if TYPE_CHECKING:
         friction_since,
         friction_write,
         pull_request_landing,
-        recorded_processes,
         release_candidate,
         scratchpads,
         session_guard,
@@ -92,6 +91,7 @@ if TYPE_CHECKING:
         workspace_usage,
         worktree_parking,
     )
+    from project_kit import recorded_processes as recorded_processes_mod
     from project_kit import refs as refs_mod
     from project_kit import write_categories as write_categories_mod
     from project_kit.agents import stamp_new_agent
@@ -1762,7 +1762,7 @@ def recorded_process() -> None:
     """
 
 
-def _process_reader() -> tuple[recorded_processes.Reader, recorded_processes.System]:
+def _process_reader() -> tuple[recorded_processes_mod.Reader, recorded_processes_mod.System]:
     """This command as one that names and reads processes, and the system it runs on."""
     from project_kit import harness_session, recorded_processes
 
