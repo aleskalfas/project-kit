@@ -52,6 +52,7 @@ pkit:
         - ADR-086#4
         - ADR-086#6
         - ADR-087#4
+        - "ADR-124#4"
       artefact:
         - ACT-component-author
         - ACT-ai-agent
