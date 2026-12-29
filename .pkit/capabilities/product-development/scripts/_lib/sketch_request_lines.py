@@ -3,12 +3,13 @@
 what it asks for and whether a sketcher was started on it; and one request, with what it serves, its
 question, the version it redraws and what changes of it, the elements it names and those they bring,
 its field pictures, its annotations and behaviour notes, those a sketch drawn again brings among
-them, its states and each start of a sketcher. Each is worked out from the files and never stored,
-and returned as lines for the command to print."""
+them, its states and each start of a sketcher; and the requests that name one element, each with its
+behaviour notes that do. Each is worked out from the files and never stored, and returned as lines
+for the command to print."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Any
 
 from _lib import element_lines, ids, kinds, layout, shaping, sketch_versions, sketches
@@ -86,6 +87,33 @@ def request_lines(held: Holdings, request_id: str, record: Record) -> list[str]:
             f"of {kept} as they stood{_offered(start)}"
         )
     return lines
+
+
+def naming_lines(held: Holdings, element_id: str) -> list[str]:
+    """The lines that list the sketch requests that name the element `element_id`, each with its
+    state, its question and each of its behaviour notes that names the element."""
+    found = requests.naming(held, element_id)
+    lines = ["  sketch requests naming it:" if found else "  sketch requests naming it: none"]
+    for request_id, record in found.items():
+        state = shaping.called(requests.state(record.data))
+        purpose = sketch_versions.purpose(held, record.data)
+        question = _line(as_text(purpose.get(requests.QUESTION)) or "")
+        aside = _set_aside(held, record)
+        lines.append(f"    {request_id}  {state}: {question}")
+        for note in requests.notes_naming(record.data, element_id):
+            words = _line(as_text(note.get(requests.WORDS)) or "")
+            number = note.get(requests.NUMBER, "")
+            gone = ", set aside" if number in aside else ""
+            lines.append(f"      behaviour note {number}{gone}: {words}")
+    return lines
+
+
+def _set_aside(held: Holdings, request: Record) -> Collection[int]:
+    """The numbers of the notes set aside of the sketch `request` made a version of, if any."""
+    state = shaping.latest(request.data)
+    made = requests.MADE_IN.ids(state.entry) if state is not None else []
+    sketch = held.of_kind(ids.SKETCH_NAMESPACE).get(made[0]) if made else None
+    return sketch_versions.aside(sketch.data) if sketch is not None else ()
 
 
 def _picture(entry: Mapping[str, Any]) -> str:
