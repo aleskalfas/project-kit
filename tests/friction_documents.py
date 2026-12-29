@@ -613,8 +613,8 @@ def _settle_one(
     )
     judged = af.liveness(
         others,
-        set(present) - set(own),
-        lambda _reader, _named: True,
+        frozenset(present) - set(own),
+        lambda _reader, names: names,
         declared=declared,
         targets=targets,
     )
