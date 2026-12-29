@@ -32,6 +32,7 @@ Three reviewer agents, each emitting the standard [project-management:DEC-028] v
 - **What it blocks on.** Each of these withholds `APPROVED`:
   - on an artefact the change check asked about, an `unchanged` reason that does not hold against the change
   - on such an artefact, a deferral the change writes or rewords whose reason does not hold, or that names no open follow-up
+  - a deferral the change removes or rewords, where the artefact is still out of date in what it said and no other live deferral there says so (refinement per COR-085)
   - any `updated` artefact with no sentence from the change's author on what changed, or with one that does not match the diff
   - for a target that owes an answer, an entry the change writes with a new reason that does not hold against the change, or a `deferred` one that names no open follow-up
   - a target the change revisited by changing it, where the target contradicts what the trigger fields the change modified now say
