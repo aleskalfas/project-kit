@@ -293,9 +293,8 @@ The pages the commands build for you are a report's pictures, a product's field 
 | Firefox | 121 |
 | Safari | 15.5 |
 
-- **Where the versions come from.** From each of them on, the browser has everything the pages cannot do without, as MDN's tables of what browsers support say. The project's tests open the pages in Chrome's engine alone, so nobody has tried the others here.
-- **What a supported browser may lack** is asked for where a page uses it, never by the browser's name. Say you open a sketch in Safari 16, which cannot tell a page whether a part has faded from sight. The sketch works as it does elsewhere, but its outline frames such a part too.
-- **The sketch check opens a page in a browser of its own choosing,** as "The page, opened" below says, whichever you read the pages in.
+- **Where the versions come from.** From each of them on, the browser has everything the pages cannot do without, as MDN's tables of what browsers support say. The capability's makers try the pages in Chrome's engine alone, so what the table says of Firefox and Safari has not been tried.
+- **What a supported browser may lack** is asked for where a page uses it, never by the browser's name. Say you open a sketch in a browser that cannot tell a page whether a part has faded from sight. The sketch works as it does elsewhere, but its outline frames such a part too.
 
 ## Research
 
