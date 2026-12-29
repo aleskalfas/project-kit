@@ -12,7 +12,14 @@ of any language, so each block that holds some lets them run their own way.
 
 A page that works fills its blocks in the browser. So it holds each block its scripts ask for once
 more, empty and unseen, as a template the same function here writes: a script copies it and never
-writes a block itself."""
+writes a block itself.
+
+Every page for a person, a saved sketch's too, supports Chrome, Edge and others on Chrome's engine
+from version 105, Firefox from 121 and Safari from 15.5. By MDN's compatibility data, read in
+December 2026, those are the first with both `:has()` and `inert`, which came last of what the pages
+cannot do without. What a later version brought, such as `checkVisibility`, is checked for where it
+is used, never by the browser's name. A page that needs more raises the versions here and in the
+capability's README."""
 
 from __future__ import annotations
 

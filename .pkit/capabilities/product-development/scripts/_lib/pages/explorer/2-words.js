@@ -62,10 +62,6 @@ const one = id => id && briefly([id]);
 const kindLine = id => note(kindOf(id));
 const serving = id => id && (id === product ? 'the product as a whole' : items([thing(id, {}, kindLine(id))]));
 
-/* a moment as its file writes it, to the minute, in the place it was written */
-const day = at => (at || '').slice(0, 10);
-const when = at => [day(at), (at || '').slice(11, 16)].filter(Boolean).join(' ');
-
 /* who decided a thing and when, and then why */
 const decided = ({ by, at, why }) => [note([when(at), by && `by ${by}`].filter(Boolean).join(' · ')), why && note(`Why: ${why}`)];
 
