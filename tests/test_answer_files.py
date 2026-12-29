@@ -33,7 +33,7 @@ from project_kit.friction_discovery import (
     discover_artefacts,
 )
 from project_kit.friction_git import BlobReader
-from tests.adopter_repo import AdopterRepo, GitRepo, MakeAdopterRepo
+from tests.adopter_repo import AdopterRepo, GitRepo
 from tests.friction_documents import (
     CONFIG,
     T1,
@@ -452,34 +452,7 @@ def test_an_answer_follows_the_renames_of_its_artefacts_file(timeline: Timeline)
     assert answered in _points(result)
 
 
-def test_the_working_tree_follows_a_move_committed_or_not(timeline: Timeline) -> None:
-    """An answer in the working tree may name an artefact under every path its file had: the
-    renames HEAD's history holds, and one the working tree makes and has not committed, as
-    the change check reads a working tree (COR-062 point 10; #2108)."""
-    root = timeline.adopter.root
-    timeline.start({"docs/old.md": bare_guide(), "docs/a.md": _collection("n1")})
-    timeline.rename("docs/old.md", "docs/mid.md")
-    (root / "docs" / "area").mkdir()
-    timeline.adopter.git("mv", "docs/mid.md", GUIDE)
-    timeline.adopter.git("mv", "docs/a.md", "docs/area/a.md")
-    assert af.working_renames(root) == {GUIDE: "docs/mid.md", "docs/area/a.md": "docs/a.md"}
-    found = {a.location: a for a in discover_artefacts(root).artefacts}
-    locations = af.working_locations(root)
-    assert locations(found[GUIDE]) == (GUIDE, "docs/mid.md", "docs/old.md")
-    assert locations(found["docs/area/a.md#n1"]) == ("docs/area/a.md#n1", "docs/a.md#n1")
-
-
-def test_before_the_first_commit_an_artefact_has_its_own_location_alone(
-    make_adopter_repo: MakeAdopterRepo,
-) -> None:
-    adopter = make_adopter_repo()
-    adopter.write({CONFIG: friction_config(), GUIDE: bare_guide()})
-    (guide,) = [a for a in discover_artefacts(adopter.root).artefacts if a.location == GUIDE]
-    assert af.working_renames(adopter.root) == {}
-    assert af.working_locations(adopter.root)(guide) == (GUIDE,)
-
-
-def _collection(*ids: str) -> str:
+def collection(*ids: str) -> str:
     """A collection file whose entries, each anchored to the CLI, are `ids`."""
     entries = {
         entry_id: {"title": entry_id, "pkit": {"friction": {"anchors": {"path": ["src/cli/**"]}}}}
@@ -490,11 +463,11 @@ def _collection(*ids: str) -> str:
 
 
 def test_an_entry_moved_between_collection_files_is_not_followed(timeline: Timeline) -> None:
-    timeline.start({"docs/a.md": _collection("n1", "n2"), "docs/b.md": _collection("m1")})
+    timeline.start({"docs/a.md": collection("n1", "n2"), "docs/b.md": collection("m1")})
     timeline.commit("answer", {answer_path("one"): answers(entry("docs/a.md#n1", at=T1))})
     timeline.commit(
         "move the entry",
-        {"docs/a.md": _collection("n2"), "docs/b.md": _collection("m1", "n1")},
+        {"docs/a.md": collection("n2"), "docs/b.md": collection("m1", "n1")},
     )
     result = _check(timeline)
     report = _report(result, "docs/b.md#n1")
@@ -507,14 +480,14 @@ def test_an_entry_removed_and_added_back_starts_its_answers_again(timeline: Time
     COR-062 point 6): the answer file that answered it before its removal answers it no more.
     It has no live answer, its point is where it was added back, and a change to its anchor
     after that is asked of it from there."""
-    timeline.start({"docs/a.md": _collection("n1", "n2")})
+    timeline.start({"docs/a.md": collection("n1", "n2")})
     timeline.commit(
         "answer",
         {answer_path("one"): answers(entry("docs/a.md#n1", at=T1, deferred=((CLI, "until #12"),)))},
     )
     timeline.commit("change the CLI", {"src/cli/main.py": "print('v2')\n"})
-    timeline.commit("remove the entry", {"docs/a.md": _collection("n2")})
-    added = timeline.commit("add it back", {"docs/a.md": _collection("n1", "n2")})
+    timeline.commit("remove the entry", {"docs/a.md": collection("n2")})
+    added = timeline.commit("add it back", {"docs/a.md": collection("n1", "n2")})
     result = _check(timeline)
     report = _report(result, "docs/a.md#n1")
     assert report.answers is not None
@@ -537,18 +510,18 @@ def test_an_entry_its_file_kept_keeps_its_answers(timeline: Timeline) -> None:
     its answer and its point, whatever else the file lost and got back, and so does one a
     line of work removed where the merge kept it."""
     repo = timeline.adopter
-    timeline.start({"docs/a.md": _collection("n1", "n2")})
+    timeline.start({"docs/a.md": collection("n1", "n2")})
     answered = timeline.commit(
         "answer", {answer_path("one"): answers(entry("docs/a.md#n1", at=T1))}
     )
-    timeline.commit("remove the other entry", {"docs/a.md": _collection("n1")})
-    timeline.commit("add the other back", {"docs/a.md": _collection("n1", "n2")})
+    timeline.commit("remove the other entry", {"docs/a.md": collection("n1")})
+    timeline.commit("add the other back", {"docs/a.md": collection("n1", "n2")})
     repo.checkout("side", create=True)
-    timeline.commit("side: remove the entry", {"docs/a.md": _collection("n2")})
+    timeline.commit("side: remove the entry", {"docs/a.md": collection("n2")})
     repo.checkout("main")
     merging = repo.git("merge", "-q", "--no-ff", "--no-commit", "side", check=False)
     assert merging.returncode == 0, merging.stdout + merging.stderr
-    timeline.commit("merge side, keeping the entry", {"docs/a.md": _collection("n1", "n2")})
+    timeline.commit("merge side, keeping the entry", {"docs/a.md": collection("n1", "n2")})
     result = _check(timeline)
     report = _report(result, "docs/a.md#n1")
     assert report.answers is not None
@@ -942,7 +915,7 @@ def test_a_deferrals_first_carrying_is_walked_once_for_the_run(
 def test_two_entries_of_one_file_deferring_alike_keep_each_its_own_first_carrying(
     timeline: Timeline,
 ) -> None:
-    timeline.start({"docs/a.md": _collection("n1", "n2")})
+    timeline.start({"docs/a.md": collection("n1", "n2")})
     first = timeline.commit("defer n1", {answer_path("one"): _deferring("docs/a.md#n1")})
     second = timeline.commit("defer n2", {answer_path("two"): _deferring("docs/a.md#n2")})
     root = timeline.adopter.root

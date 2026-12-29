@@ -63,6 +63,7 @@ pkit:
         - "COR-081#1"
         - "COR-081#4"
         - "COR-077#2"
+        - "COR-085#3"
         - ADR-013
         - ADR-052
         - "project-management:DEC-015"
@@ -97,7 +98,7 @@ pkit:
         - .pkit/cli/README.md#capabilities--two-ways-in
         - .pkit/cli/README.md#sync
         - .pkit/cli/README.md#friction-check---base-ref---head-rev---json
-        - .pkit/cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---yes----dry-run
+        - .pkit/cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---settled-anchor---yes----dry-run
         - .pkit/cli/README.md#friction-defer-artefact---anchor-anchor---reason-text---yes----dry-run
         - .pkit/cli/README.md#friction-revisit-artefact---target-anchor---outcome-unchangeddeferred---reason-text---yes----dry-run
         - .pkit/cli/README.md#rule-sets-generate
@@ -343,7 +344,7 @@ The copy leaves some files out ([What a copy of a commit holds](#what-a-copy-of-
 
 The agent writes the answers the change check asks of its change, without asking first (COR-050 point 3). They are owed where the change makes an anchored artefact owe an answer.
 
-- **The writers.** `pkit friction revalidate`, `pkit friction defer` and `pkit friction revisit`, each with `--yes` off a terminal ([the CLI reference](../../cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---yes----dry-run)). It commits what they write with the change, a new answer file among it (COR-062 point 1).
+- **The writers.** `pkit friction revalidate`, `pkit friction defer` and `pkit friction revisit`, each with `--yes` off a terminal ([the CLI reference](../../cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---settled-anchor---yes----dry-run)). It commits what they write with the change, a new answer file among it (COR-062 point 1).
 - **Answers made apart.** Where the check flags one of its revalidations as replacing revalidations answered apart, the revalidation's reason judges their combined state (COR-062 point 7).
 - **What each needs.** Each deferral, and each `deferred` revisit entry, names an open follow-up issue. Each artefact revalidated as `updated` gets one sentence on what changed, in the pull request's description ([project-management's README](../project-management/README.md#the-answers-a-change-wrote-in-its-pull-request-project-managementdec-055-pr-lists-answers)).
 - **On a direct commit** to the default branch, it tells each sentence to the person it works for before the commit. It has the reviewer, where the project chose one, check before it commits. `docs-reviewer` cannot do that yet ("Where no reviewer's check holds the merge" below).
@@ -507,7 +508,7 @@ A reviewer other than their writer checks the answers a change wrote, and `docs-
 
 - **Who checks them.** The agent making the change writes them without asking first, and a reviewer other than that agent checks them (COR-050 point 3, [project-management:DEC-055] point 3). Which reviewer is the project's choice.
 - **`docs-reviewer`** checks them wherever it reviews a pull request, as its docs-match-behaviour lens applied to the change's claims about its documents ([software-engineering:DEC-002-code-review-panel] point 1).
-- **What it reads.** The change check's own list, the section "Answers written in this change" of `pkit friction check`, never an account the author wrote.
+- **What it reads.** The lists `pkit friction check` prints under "Answers written in this change" and "Deferrals dropped in this change", never an account the author wrote.
 
 **Revisits.** An installed component may declare a link on the place that holds a document (COR-050 point 16).
 
@@ -520,6 +521,7 @@ A reviewer other than their writer checks the answers a change wrote, and `docs-
 - **An `unchanged` reason** that does not hold against the change.
 - **A revalidation that replaces revalidations answered apart,** but does not hold against what changed since each of them (COR-062 point 7). That holds for its `unchanged` reason, and for an `updated` document.
 - **A deferral** the change writes or rewords, whose reason does not hold, or that names no open follow-up issue.
+- **A deferral the change drops,** where the document is still out of date in what the deferral said. Another deferral there that says so settles it ([COR-085](../../decisions/core/COR-085-deferrals-kept-by-default.md) point 3).
 - **An `updated` document** with no sentence on what changed, or with one that does not match the diff. The sentence lies under the description's `## What changed in each updated document`.
 - **A revisit entry.** For a target that owes an answer, a revisit entry blocks in this case:
   - an entry the change writes with a new reason that does not hold against the change, or a `deferred` one that names no open follow-up
