@@ -59,6 +59,36 @@ ANSWERED = {GUIDE: bare_guide(), answer_path("a0"): answers(entry(at=T1))}
 CLI_CHANGE = {"src/cli/main.py": "print('cli v2')\n"}
 
 
+def test_a_run_parses_each_answer_file_once(
+    repo: AdopterRepo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The working tree, its last commit, the base, the base's tip and their histories hold
+    the same answer files, most of them alike: each content is parsed once for all of them
+    (project-kit#4293)."""
+    _start(repo, ANSWERED)
+    repo.commit(
+        "change the CLI; the guide holds",
+        {**CLI_CHANGE, answer_path("x"): answers(entry(at=T2, because="a refactor", read=("a0",)))},
+    )
+    repo.checkout("main")
+    repo.commit(
+        "answer on the tip", {answer_path("t"): answers(entry(at=T3, because="b", read=("a0",)))}
+    )
+    repo.checkout("feature")
+    repo.write({answer_path("y"): answers(entry(at=T3, because="c", read=("a0", "x")))})
+    parsed: list[bytes | None] = []
+    read = af.read_answer_file
+
+    def reading(name: str, raw: bytes | None) -> af.AnswerFile:
+        parsed.append(raw)
+        return read(name, raw)
+
+    monkeypatch.setattr(af, "read_answer_file", reading)
+    result = _run(repo)
+    assert ("answered-apart", GUIDE, None) in _kinds(result)  # the tip's answers were read
+    assert len(parsed) == len(set(parsed)) == 4
+
+
 # --- the three answers, read from answer files -----------------------------------------
 
 

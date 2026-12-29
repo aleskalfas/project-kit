@@ -22,7 +22,8 @@ everything about them:
   revisit entries (`revisited`), with the keys COR-050 names (ADR-068 point 2).
   Read forgivingly: what the reading cannot use is left out, and the schema
   (`friction-answers`, bound by its location, ADR-056 point 2) says why, through
-  validation.
+  validation. A run that reads several states and histories parses each content once
+  for all of them (`ParsedFiles`).
 - **A state's files** (`working_tree_files`, `commit_files`): the answer files of
   the working tree's one listing, or of a commit's tree.
 - **Names history agrees with** (`HistoryNames`, `WorkingNames`; COR-062 point 5).
@@ -101,7 +102,7 @@ from __future__ import annotations
 import functools
 import hashlib
 import secrets
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, fields
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -141,6 +142,7 @@ from project_kit.friction_git import (
     FrictionCheckError,
     TreeEntry,
     TreeReader,
+    blob_id,
     parse_name_status,
     run_git,
 )
@@ -421,6 +423,11 @@ class Entry:
             )
         )
 
+    @functools.cached_property
+    def names(self) -> frozenset[str]:
+        """The other answer files it names in `read`."""
+        return frozenset(self.read) - {self.file}
+
     @property
     def deferred_anchors(self) -> frozenset[Anchor]:
         return frozenset(d.anchor for d in self.deferrals)
@@ -544,6 +551,55 @@ def _folded(value: Any) -> str | None:
     return " ".join(value.split()) if isinstance(value, str) else None
 
 
+def _renamed(found: AnswerFile, name: str) -> AnswerFile:
+    """A file read once under another name — the same bytes in two files — under `name`."""
+    entries = tuple(
+        Entry(name, e.index, e.location, e.read, e.revalidation, e.deferrals, e.revisits)
+        for e in found.entries
+    )
+    return AnswerFile(name, found.document, entries, found.problem)
+
+
+class ParsedFiles:
+    """The answer files of one run, each content parsed once, however many states and
+    histories of the run hold it (project-kit#4293). A caller shares what it is given
+    with every other, and changes none of it."""
+
+    def __init__(self, blobs: BlobReader) -> None:
+        self._blobs = blobs
+        self._by_object: dict[str, AnswerFile] = {}
+        self._by_content: dict[bytes, AnswerFile] = {}
+
+    def version(self, state: TreeEntry, name: str) -> AnswerFile:
+        """The version of the answer file `name` whose tree entry is `state`, read from
+        git once. A link cannot be read, and is kept under no object: the text it holds
+        may be a file's too."""
+        mode, obj = state
+        if mode == LINK_MODE:
+            return read_answer_file(name, None)
+        found = self._by_object.get(obj)
+        if found is None:
+            found = self._by_object[obj] = self._read(name, self._blobs.read_object(obj))
+        return found if found.name == name else _renamed(found, name)
+
+    def content(self, name: str, raw: bytes | None) -> AnswerFile:
+        """The answer file `name` from its bytes, as a working tree holds it. The blob of the
+        same bytes is then not read from git (`blob_id`)."""
+        found = self._read(name, raw)
+        if raw is not None:
+            self._by_object.setdefault(blob_id(raw), found)
+        return found
+
+    def _read(self, name: str, raw: bytes | None) -> AnswerFile:
+        """`read_answer_file`, each content read once."""
+        if raw is None:
+            return read_answer_file(name, None)
+        found = self._by_content.get(raw)
+        if found is None:
+            found = self._by_content[raw] = read_answer_file(name, raw)
+        return found if found.name == name else _renamed(found, name)
+
+
 def load_schema(target_root: Path) -> tuple[dict[str, Any] | None, str | None]:
     """The tree's answer-file schema, or why it cannot be read: the tree's copy, never the
     binary's (ADR-056 point 1)."""
@@ -566,8 +622,12 @@ def shape_findings(answer_file: AnswerFile, schema: Mapping[str, Any]) -> list[t
 # --- a state's files ----------------------------------------------------------------
 
 
-def working_tree_files(target_root: Path) -> dict[str, AnswerFile]:
-    """The answer files of the working tree's one listing (`working_tree`), by name."""
+def working_tree_files(
+    target_root: Path, parsed: ParsedFiles | None = None
+) -> dict[str, AnswerFile]:
+    """The answer files of the working tree's one listing (`working_tree`), by name; with
+    `parsed`, each read through the run's own."""
+    read = read_answer_file if parsed is None else parsed.content
     found: dict[str, AnswerFile] = {}
     for rel in working_tree(target_root).files():
         if not is_answer_file(rel):
@@ -580,27 +640,33 @@ def working_tree_files(target_root: Path) -> dict[str, AnswerFile]:
             raw: bytes | None = path.read_bytes()
         except OSError:
             raw = None
-        found[name_of(rel)] = read_answer_file(name_of(rel), raw)
+        found[name_of(rel)] = read(name_of(rel), raw)
     return found
 
 
-def commit_files(tree: CommitTree) -> dict[str, AnswerFile]:
+def commit_files(tree: CommitTree, parsed: ParsedFiles) -> dict[str, AnswerFile]:
     """The answer files a commit's tree holds, by name, read from git objects."""
-    rels = [rel for rel in tree.files() if is_answer_file(rel)]
-    if not rels:
-        return {}
-    read = tree.read_bytes(rels)
     found: dict[str, AnswerFile] = {}
-    for rel in rels:
-        entry = tree.entry(rel)
-        if entry is not None and entry[0] == LINK_MODE:
-            found[name_of(rel)] = AnswerFile(name_of(rel), None, (), "is a link")
+    for rel in tree.files():
+        if not is_answer_file(rel):
+            continue
+        name, entry = name_of(rel), tree.entry(rel)
+        if entry is None:
+            found[name] = read_answer_file(name, None)
+        elif entry[0] == LINK_MODE:
+            found[name] = AnswerFile(name, None, (), "is a link")
         else:
-            found[name_of(rel)] = read_answer_file(name_of(rel), read.get(rel))
+            found[name] = parsed.version(entry, name)
     return found
 
 
 # --- names history agrees with ------------------------------------------------------
+
+
+def _among(names: frozenset[str], others: frozenset[str]) -> frozenset[str]:
+    """Of `names`, those in `others`: `names` itself where all are, as most often, so a run
+    that asks for every entry builds few sets."""
+    return names if names <= others else names & others
 
 
 class HistoryNames:
@@ -608,26 +674,24 @@ class HistoryNames:
     history read from the state's commit: the named file was added in a commit that
     first carried the name, or in an ancestor of one.
 
-    `read` reads one version of an answer file, its tree entry and its name, as
-    `read_answer_file` does. A caller that reads the same versions passes its own,
-    so each is parsed once for both (`AnswerHistory`)."""
+    `parsed` reads each version of an answer file. A caller that reads the same versions
+    passes its own, so each is parsed once for both."""
 
     def __init__(
         self,
         history: History,
         blobs: BlobReader,
-        read: Callable[[TreeEntry, str], AnswerFile] | None = None,
+        parsed: ParsedFiles | None = None,
     ) -> None:
         self.history = history
-        self._blobs = blobs
-        self._read = self._read_version if read is None else read
+        self._parsed = ParsedFiles(blobs) if parsed is None else parsed
         self._reads: dict[str, frozenset[str]] = {}
         self._adds: dict[str, tuple[int, ...]] = {}
         self._honoured: dict[str, frozenset[str]] = {}
 
-    def honoured(self, reader: str, named: str) -> bool:
-        """Whether the name of `named` in the answer file `reader` is honoured."""
-        return named in self._honoured_in(reader)
+    def honoured(self, reader: str, names: frozenset[str]) -> frozenset[str]:
+        """Of `names`, those honoured in the answer file `reader`."""
+        return _among(names, self._honoured_in(reader))
 
     def _honoured_in(self, reader: str) -> frozenset[str]:
         """Every name the answer file `reader` carries in `read` that is honoured: read
@@ -635,12 +699,11 @@ class HistoryNames:
         files (project-kit#4000)."""
         found = self._honoured.get(reader)
         if found is None:
-            ancestors = self.history.ancestors
-            found = self._honoured[reader] = frozenset(
-                named
-                for named, firsts in self._first_carried(reader).items()
-                if any(add in ancestors(first) for first in firsts for add in self.adds(named))
-            )
+            agreed: set[str] = set()
+            for first, names in self._first_carried(reader).items():
+                reached = self.history.ancestors(first)
+                agreed.update(n for n in names if not reached.isdisjoint(self.adds(n)))
+            found = self._honoured[reader] = frozenset(agreed)
         return found
 
     def adds(self, name: str) -> tuple[int, ...]:
@@ -658,45 +721,39 @@ class HistoryNames:
             self._adds[name] = found
         return found
 
-    def _first_carried(self, reader: str) -> dict[str, tuple[int, ...]]:
-        """By each name the answer file `reader` carries in `read`, the commits where it
-        first carried it: carrying it where no parent did, and no other such commit an
+    def _first_carried(self, reader: str) -> dict[int, frozenset[str]]:
+        """By each commit where the answer file `reader` first carried names in `read`, those
+        names: it carries them where no parent did, and no other such commit is an
         ancestor."""
         path = path_of(reader)
-        writes: dict[str, list[int]] = {}
+        writes: dict[int, frozenset[str]] = {}
         for index in self.history.touched(path):
             entry = self.history.entry(index, path)
             if entry is None or entry.status == "D" or entry.after is None:
                 continue
             added = entry.status == "A" or entry.status == "R"
             parents = () if added else entry.before
-            carried = self.reads(entry.after, reader).difference(
+            writes[index] = self.reads(entry.after, reader).difference(
                 *(self.reads(state, reader) for state in parents if state is not None)
             )
-            for named in carried:
-                writes.setdefault(named, []).append(index)
+        if len(writes) < 2:
+            return writes
         ancestors = self.history.ancestors
         return {
-            named: tuple(
-                w
-                for w in each
-                if len(each) == 1 or not any(o != w and o in ancestors(w) for o in each)
+            index: names.difference(
+                *(writes[other] for other in writes if other != index and other in ancestors(index))
             )
-            for named, each in writes.items()
+            for index, names in writes.items()
         }
 
     def reads(self, state: TreeEntry, name: str = "") -> frozenset[str]:
         """Every name the version `state` of the answer file `name` reads, any entry's."""
         found = self._reads.get(state[1])
         if found is None:
-            parsed = self._read(state, name)
+            parsed = self._parsed.version(state, name)
             found = frozenset(read for entry in parsed.entries for read in entry.read)
             self._reads[state[1]] = found
         return found
-
-    def _read_version(self, state: TreeEntry, name: str) -> AnswerFile:
-        raw = None if state[0] == LINK_MODE else self._blobs.read_object(state[1])
-        return read_answer_file(name, raw)
 
 
 class Starts:
@@ -718,7 +775,7 @@ class Starts:
         if start is None:
             return False
         since = self._walker.history.descendants(start)
-        return not any(index in since for index in adds)
+        return since.isdisjoint(adds)
 
 
 class WorkingNames:
@@ -732,14 +789,23 @@ class WorkingNames:
         history: HistoryNames | None,
     ) -> None:
         self._head = head
+        self._held = frozenset(head)
         self._history = history
+        self._carried: dict[str, frozenset[str]] = {}
 
-    def honoured(self, reader: str, named: str) -> bool:
+    def honoured(self, reader: str, names: frozenset[str]) -> frozenset[str]:
+        """Of `names`, those honoured in the answer file `reader`."""
         at_head = self._head.get(reader)
-        carried = at_head is not None and any(named in e.read for e in at_head.entries)
-        if carried and self._history is not None:
-            return self._history.honoured(reader, named)
-        return named in self._head
+        if at_head is None or self._history is None:
+            return _among(names, self._held)
+        carried = self._carried.get(reader)
+        if carried is None:
+            carried = frozenset(named for entry in at_head.entries for named in entry.names)
+            self._carried[reader] = carried
+        if names <= carried:
+            return self._history.honoured(reader, names)
+        agreed = self._history.honoured(reader, names & carried)
+        return agreed | ((names - carried) & self._held)
 
 
 # --- which answers are live ---------------------------------------------------------
@@ -767,30 +833,42 @@ class Liveness:
     kept: frozenset[tuple[Entry, Deferment]]
     apart: tuple[tuple[Entry, Entry], ...]
 
+    @functools.cached_property
+    def _readers(self) -> Mapping[str, tuple[Entry, ...]]:
+        """By answer file naming the artefact, the entries that read it, in the order of
+        `entries`."""
+        files = frozenset(e.file for e in self.entries)
+        found: dict[str, list[Entry]] = {file: [] for file in files}
+        for entry in self.entries:
+            for named in self.reads[entry] & files:
+                found[named].append(entry)
+        return {named: tuple(each) for named, each in found.items()}
+
     def replacers(self, entry: Entry, *, deferral: Deferment | None = None) -> tuple[Entry, ...]:
         """The present entries that replace an answer of `entry`: its revalidation, or with
         `deferral`, that deferral (COR-062 point 5)."""
-        found: list[Entry] = []
-        for other in self.entries:
-            if other.file == entry.file or entry.file not in self.reads[other]:
-                continue
+        return tuple(self._replacing(entry, deferral))
+
+    def replaced(self, entry: Entry, *, deferral: Deferment | None = None) -> bool:
+        """Whether a present entry replaces that answer of `entry` (`replacers`)."""
+        return any(True for _ in self._replacing(entry, deferral))
+
+    def _replacing(self, entry: Entry, deferral: Deferment | None) -> Iterator[Entry]:
+        for other in self._readers.get(entry.file, ()):
             # A revalidation replaces the revalidations and the deferrals it read; a
             # deferral only the deferral of its own anchor.
             if other.revalidation is not None or (
                 deferral is not None and deferral.anchor in other.deferred_anchors
             ):
-                found.append(other)
-        return tuple(found)
+                yield other
 
     def revisit_replacers(self, entry: Entry, revisit: RevisitAnswer) -> tuple[Entry, ...]:
         """The present entries that replace the revisit entry `revisit` of `entry`: those that
         read its file and revisit its target (COR-062 point 5)."""
         return tuple(
             other
-            for other in self.entries
-            if other.file != entry.file
-            and entry.file in self.reads[other]
-            and revisit.anchor in other.revisited_anchors
+            for other in self._readers.get(entry.file, ())
+            if revisit.anchor in other.revisited_anchors
         )
 
     def inherited(self, entry: Entry, deferral: Deferment) -> tuple[tuple[Entry, Deferment], ...]:
@@ -841,8 +919,8 @@ class Liveness:
 
 def liveness(
     entries: Sequence[Entry],
-    present: Collection[str],
-    honoured: Callable[[str, str], bool],
+    present: frozenset[str],
+    honoured: Callable[[str, frozenset[str]], frozenset[str]],
     *,
     declared: Collection[Anchor] | None = None,
     targets: Collection[Anchor] | None = None,
@@ -850,47 +928,37 @@ def liveness(
     """Judge one artefact's `entries` — every entry naming it in the state's answer files,
     whose names are `present` — by COR-062 points 4, 5 and 7.
 
-    `honoured(reader, named)` says whether history agrees with a name. `declared`, where
-    given, are the anchors the artefact declares: a deferral of another answers nothing.
-    `targets`, where given, are the targets its links take: a revisit entry for another
-    answers nothing.
+    `honoured(reader, names)` gives, of the names the file `reader` carries, those history
+    agrees with. `declared`, where given, are the anchors the artefact declares: a deferral
+    of another answers nothing. `targets`, where given, are the targets its links take: a
+    revisit entry for another answers nothing.
     """
     ordered = tuple(sorted(entries, key=lambda e: (e.file, e.index)))
-    raw = {e: frozenset(e.read) - {e.file} for e in ordered}
-    by_file: dict[str, list[Entry]] = {}
+    named_in: dict[str, frozenset[str]] = {}  # by file, what its entries here name
     for entry in ordered:
-        by_file.setdefault(entry.file, []).append(entry)
-
-    def names_back(entry: Entry, named: str) -> bool:
-        return any(entry.file in raw[other] for other in by_file.get(named, ()))
-
-    reads = {
-        e: frozenset(
-            named
-            for named in raw[e]
-            if named in present and not names_back(e, named) and honoured(e.file, named)
-        )
-        for e in ordered
-    }
+        earlier = named_in.get(entry.file)
+        named_in[entry.file] = entry.names if earlier is None else earlier | entry.names
+    files = frozenset(named_in)
+    reads: dict[Entry, frozenset[str]] = {}
+    for entry in ordered:
+        read = honoured(entry.file, _among(entry.names, present))
+        naming_back = [f for f in entry.names & files if entry.file in named_in[f]]
+        reads[entry] = read.difference(naming_back) if naming_back else read
     holder = Liveness(ordered, reads, (), (), (), frozenset(), ())
     revalidations = tuple(
-        e for e in ordered if e.revalidation is not None and not holder.replacers(e)
+        e for e in ordered if e.revalidation is not None and not holder.replaced(e)
     )
     deferrals = tuple(
         (e, d)
         for e in ordered
         for d in e.deferrals
-        if (declared is None or d.anchor in declared) and not holder.replacers(e, deferral=d)
+        if (declared is None or d.anchor in declared) and not holder.replaced(e, deferral=d)
     )
     revisits = tuple(
         (e, r)
         for e in ordered
         for r in e.revisits
-        if (targets is None or r.anchor in targets)
-        and not any(
-            other.file != e.file and e.file in reads[other] and r.anchor in other.revisited_anchors
-            for other in ordered
-        )
+        if (targets is None or r.anchor in targets) and not holder.revisit_replacers(e, r)
     )
     live_files = {e.file for e in revalidations}
     kept = frozenset(
@@ -1030,12 +1098,12 @@ def block_answers(artefact: Artefact) -> Answers:
 class StateAnswers:
     """The answer files of one state, and each artefact's answers there.
 
-    `files` are the state's answer files by name; `honoured` says whether history
-    agrees with a name (`HistoryNames`, `WorkingNames`); `locations(artefact)` gives
-    every location an answer may name the artefact by — its location under each
-    name its file had, so an answer follows the renames of its file (COR-062 point
-    10). An entry moved between collection files starts again where it lands, so its
-    old location is none of these. `predates(artefact, name)`, where given, says an
+    `files` are the state's answer files by name; `honoured` gives, of the names a file
+    carries, those history agrees with (`HistoryNames`, `WorkingNames`);
+    `locations(artefact)` gives every location an answer may name the artefact by — its
+    location under each name its file had, so an answer follows the renames of its file
+    (COR-062 point 10). An entry moved between collection files starts again where it
+    lands, so its old location is none of these. `predates(artefact, name)`, where given, says an
     answer file is older than where the artefact was last added (`Starts`): an entry
     removed and added back starts again there too, so no entry of such a file names
     it. `history` marks a state of history, such as a change's base, which reads a
@@ -1045,7 +1113,7 @@ class StateAnswers:
     def __init__(
         self,
         files: Mapping[str, AnswerFile],
-        honoured: Callable[[str, str], bool],
+        honoured: Callable[[str, frozenset[str]], frozenset[str]],
         locations: Callable[[Artefact], Collection[str]],
         *,
         history: bool = False,
@@ -1053,6 +1121,7 @@ class StateAnswers:
     ) -> None:
         self.files = dict(files)
         self.history = history
+        self._names = frozenset(self.files)
         self._honoured = honoured
         self._locations = locations
         self._predates = predates
@@ -1088,7 +1157,7 @@ class StateAnswers:
         found = self._liveness.get(key)
         if found is None and not self.entries(artefact):
             # No entry names it: nothing to judge, and no link of it to read.
-            found = self._liveness[key] = liveness((), self.files, self._honoured)
+            found = self._liveness[key] = liveness((), self._names, self._honoured)
         if found is None:
             declared = frozenset(
                 Anchor(kind, value) for kind, values in artefact.anchors.items() for value in values
@@ -1102,7 +1171,7 @@ class StateAnswers:
                 )
             found = liveness(
                 self.entries(artefact),
-                self.files,
+                self._names,
                 self._honoured,
                 declared=declared,
                 targets=targets,
@@ -1588,13 +1657,19 @@ class AnswerHistory:
     artefact's block, exactly as before.
     """
 
-    def __init__(self, history: History, walker: Walker, blobs: BlobReader) -> None:
+    def __init__(
+        self,
+        history: History,
+        walker: Walker,
+        blobs: BlobReader,
+        parsed: ParsedFiles | None = None,
+    ) -> None:
         self.history = history
         self.walker = walker
         self.blobs = blobs
         self.trees = TreeReader(blobs)
-        self._parsed: dict[str, AnswerFile] = {}
-        self.names = HistoryNames(history, blobs, self.parsed)
+        self._parsed = ParsedFiles(blobs) if parsed is None else parsed
+        self.names = HistoryNames(history, blobs, self._parsed)
         self.starts = Starts(self.names, walker)
         self.paths = tuple(p for p in history.paths if is_answer_file(p))
         self._entries: Mapping[str, tuple[tuple[int, Entry], ...]] | None = None
@@ -1612,13 +1687,6 @@ class AnswerHistory:
         return not self.paths
 
     # --- reading -------------------------------------------------------------------
-
-    def parsed(self, state: TreeEntry, name: str) -> AnswerFile:
-        found = self._parsed.get(state[1])
-        if found is None:
-            raw = None if state[0] == LINK_MODE else self.blobs.read_object(state[1])
-            found = self._parsed[state[1]] = read_answer_file(name, raw)
-        return found if found.name == name else _renamed(found, name)
 
     def versions(self, path: str) -> list[tuple[int, TreeEntry]]:
         """Each commit that left the answer file at `path` with content, and that content."""
@@ -1664,7 +1732,10 @@ class AnswerHistory:
 
     def head(self, head_sha: str, *, history: bool = False) -> StateAnswers:
         """HEAD's answer files, judged with this history."""
-        files = {name: self.parsed(entry, name) for name, entry in self.files_at(head_sha).items()}
+        files = {
+            name: self._parsed.version(entry, name)
+            for name, entry in self.files_at(head_sha).items()
+        }
         return self.state(files, history=history)
 
     # --- whether a commit's answers carry something --------------------------------
@@ -1685,7 +1756,7 @@ class AnswerHistory:
             for path in self.paths:
                 name = name_of(path)
                 for index, state in self.versions(path):
-                    for entry in self.parsed(state, name).entries:
+                    for entry in self._parsed.version(state, name).entries:
                         found.setdefault(entry.location, []).append((index, entry))
             self._entries = {location: tuple(each) for location, each in found.items()}
         return self._entries
@@ -1730,7 +1801,7 @@ class AnswerHistory:
         if found is None:
             entries: dict[str, list[Entry]] = {}
             for name, state in self.files_at(sha).items():
-                for entry in self.parsed(state, name).entries:
+                for entry in self._parsed.version(state, name).entries:
                     entries.setdefault(entry.location, []).append(entry)
             found = self._located_at[sha] = {loc: tuple(each) for loc, each in entries.items()}
         return found
@@ -1908,7 +1979,7 @@ class AnswerHistory:
                 state = by_path[path_of(name)].after
                 if state is None:
                     continue
-                for entry in self.parsed(state, name).entries:
+                for entry in self._parsed.version(state, name).entries:
                     entries.setdefault(entry.location, []).append(entry)
             found = self._written[index] = {loc: tuple(each) for loc, each in entries.items()}
         return found
@@ -2084,15 +2155,6 @@ class AnswerHistory:
         return max(firsts) if firsts else None
 
 
-def _renamed(found: AnswerFile, name: str) -> AnswerFile:
-    """A file read once under another name — the same bytes in two files — under `name`."""
-    entries = tuple(
-        Entry(name, e.index, e.location, e.read, e.revalidation, e.deferrals, e.revisits)
-        for e in found.entries
-    )
-    return AnswerFile(name, found.document, entries, found.problem)
-
-
 __all__ = [
     "ANSWERS_KEY",
     "ARTEFACT_KEY",
@@ -2120,6 +2182,7 @@ __all__ = [
     "LiveRevisit",
     "Liveness",
     "Moved",
+    "ParsedFiles",
     "Pruning",
     "Revalidation",
     "RevisitAnswer",
