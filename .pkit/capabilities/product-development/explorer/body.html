@@ -1,18 +1,22 @@
-<a class="skip" href="#" data-skip>Skip to the page</a>
-<header class="top">
-  <a class="home" href="#">Sketch explorer</a>
-  <nav class="overviews" aria-label="Overviews"></nav>
+<div class="explorer">
+<a class="explorer-skip" href="#" data-skip>Skip to the page</a>
+<header class="explorer-top">
+  <a class="explorer-home" href="#">Sketch explorer</a>
+  <nav class="explorer-overviews" aria-label="Overviews"></nav>
 </header>
-<div class="columns">
-  <nav class="list" aria-label="Everything, by name">
-    <label for="find">Find by name</label>
-    <input id="find" type="search" autocomplete="off" spellcheck="false">
-    <p class="found" role="status"></p>
-    <div class="groups"></div>
+<div class="explorer-columns">
+  <nav class="explorer-list" aria-label="Everything, by name">
+    <div class="explorer-list-held">
+      <label class="explorer-find"><span class="explorer-find-says">Find by name</span>
+        <input class="explorer-find-words" type="search" autocomplete="off" spellcheck="false"></label>
+      <div class="explorer-found" role="status"></div>
+      <div class="explorer-groups"></div>
+    </div>
   </nav>
-  <main tabindex="-1"></main>
+  <main class="explorer-main" tabindex="-1"></main>
 </div>
-<dialog class="large" aria-labelledby="large-name">
-  <header><h2 id="large-name"></h2><button type="button" class="act">Close</button></header>
+<dialog class="explorer-large" aria-labelledby="explorer-large-name">
+  <header class="explorer-large-bar"><h2 class="explorer-large-name" id="explorer-large-name"></h2><button type="button" class="explorer-act">Close</button></header>
 </dialog>
+</div>
 <noscript><p>This page needs its own script to run, and loads nothing from anywhere else.</p></noscript>

@@ -8,7 +8,11 @@ subject block, which is a file in `pages/blocks/` named as the module that write
 
 What a block is given to hold is markup, every word of it already written as text (`page_text`), and
 an address is given as it is. A block sets no space around itself: what holds it does. Words may be
-of any language, so each block that holds some lets them run their own way."""
+of any language, so each block that holds some lets them run their own way.
+
+A page that works fills its blocks in the browser. So it holds each block its scripts ask for once
+more, empty and unseen, as a template the same function here writes: a script copies it and never
+writes a block itself."""
 
 from __future__ import annotations
 
@@ -33,8 +37,9 @@ WORKS = (
     "font-src data:; form-action 'none'; base-uri 'none'"
 )
 
-#: The looks of a list: a dot before each entry, a line between two, or room alone.
-DOTS, LINES, ROOM = "base-list-dots", "base-list-lines", "base-list-room"
+#: The looks of a list: a dot before each entry, a line between two, room alone, or a line between
+#: two that bring their own room, as those that answer a finger as a whole do.
+DOTS, LINES, ROOM, CLOSE = "base-list-dots", "base-list-lines", "base-list-room", "base-list-close"
 
 #: The looks of a notice, by how much it matters: something to know, a doubt, or a warning.
 KNOW, DOUBT, WARN = "base-notice-know", "base-notice-doubt", "base-notice-warn"
@@ -59,9 +64,9 @@ def shows(title: str, header: Sequence[str], main: Sequence[str], style: str) ->
 
 def works(title: str, body: str, script: str, style: str) -> str:
     """The page named `title` that works: the markup of its `body`, the `script` of the capability's
-    own that runs over it, and the `style` that is its own."""
+    own that runs over it and finds the templates there, and the `style` that is its own."""
     ran = f"<script>\n(() => {{\n'use strict';\n{script}}})();\n</script>"
-    return _page(title, WORKS, f"{body}\n{ran}", style)
+    return _page(title, WORKS, f"{body}\n{_templates()}\n{ran}", style)
 
 
 def look(name: str) -> str:
@@ -113,29 +118,41 @@ def way(address: str, words: str, *, as_held: bool = False) -> str:
 
 def listed(entries: Iterable[str], look: str) -> str:
     """The `entries` one under another, by one of the looks of a list."""
-    held = "".join(f'<li class="base-list-entry" dir="auto">{each}</li>' for each in entries)
-    return f'<ul class="base-list {look}">{held}</ul>'
+    return _list("".join(map(_entry, entries)), look)
 
 
-def fold(says: str, held: str, *, quiet: bool = False) -> str:
+def _list(entries: str, look: str) -> str:
+    return f'<ul class="base-list {look}">{entries}</ul>'
+
+
+def _entry(held: str) -> str:
+    return f'<li class="base-list-entry" dir="auto">{held}</li>'
+
+
+def fold(says: str, held: str, *, quiet: bool = False, wide: bool = False) -> str:
     """What is `held` folded away under the line that `says` what it is, until the person opens
-    it. A `quiet` one draws less notice."""
-    look = "base-fold base-fold-quiet" if quiet else "base-fold"
+    it. A `quiet` one draws less notice, and a `wide` one gives what it holds all the width there
+    is, where that is more than words to read."""
+    look = "base-fold" + " base-fold-quiet" * quiet + " base-fold-wide" * wide
     return (
         f'<details class="{look}"><summary class="base-fold-says">{says}</summary>'
         f'<div class="base-fold-held">{held}</div></details>'
     )
 
 
-def box(held: str, tag: str = "div", anchor: str = "") -> str:
-    """What is `held` in a box of its own, which a link to `anchor` leads to and lights."""
+def box(held: str, tag: str = "div", anchor: str = "", *, marked: bool = False) -> str:
+    """What is `held` in a box of its own, which a link to `anchor` leads to and lights. One that
+    is `marked` by its edge asks for notice."""
     named = f' id="{escape(anchor)}"' if anchor else ""
-    return f'<{tag} class="base-box"{named}>{held}</{tag}>'
+    look = "base-box base-box-marked" if marked else "base-box"
+    return f'<{tag} class="{look}"{named}>{held}</{tag}>'
 
 
-def facts(rows: Iterable[str]) -> str:
-    """The `rows` that `fact` gives, one under another."""
-    return f'<dl class="base-facts">{"".join(rows)}</dl>'
+def facts(rows: Iterable[str], *, beside: bool = False) -> str:
+    """The `rows` that `fact` gives, one under another with, in a wide window, each name `beside`
+    what it names, where that is asked."""
+    look = "base-facts base-facts-beside" if beside else "base-facts"
+    return f'<dl class="{look}">{"".join(rows)}</dl>'
 
 
 def fact(name: str, held: str, *, short: bool = False) -> str:
@@ -144,4 +161,30 @@ def fact(name: str, held: str, *, short: bool = False) -> str:
     return (
         f'<div class="{look}"><dt class="base-fact-name">{name}</dt>'
         f'<dd class="base-fact-held" dir="auto">{held}</dd></div>'
+    )
+
+
+# --- the blocks a script fills ----------------------------------------------------------------
+
+
+def _templates() -> str:
+    """Each block a script may ask for, by the name it asks with: empty, with a place in curly
+    brackets, such as `{words}`, for all that goes in. What repeats in a block, such as a row, is a
+    template of its own."""
+    empty = {
+        "note": note("{words}"),
+        "warning-in-line": warning("{words}", "span"),
+        "way": way("{address}", "{words}"),
+        "way-as-held": way("{address}", "{words}", as_held=True),
+        "list-lines": _list("{entries}", LINES),
+        "list-close": _list("{entries}", CLOSE),
+        "list-entry": _entry("{held}"),
+        "fold-wide": fold("{says}", "{held}", wide=True),
+        "box": box("{held}"),
+        "box-marked": box("{held}", marked=True),
+        "facts-beside": facts(["{rows}"], beside=True),
+        "fact": fact("{name}", "{held}"),
+    }
+    return "\n".join(
+        f'<template data-block="{name}">{markup}</template>' for name, markup in empty.items()
     )

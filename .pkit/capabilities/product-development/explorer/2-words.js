@@ -32,33 +32,34 @@ function kindOf(id) {
 }
 const has = id => [elements, sketches, requests, views, others].some(kind => held(kind, id)) || versions.has(id) || id === product;
 
-const code = id => h('small', { class: 'id' }, short(id));
-const tag = (text, cls = '', title = null) => h('span', { class: `tag ${cls}`, title }, text);
+const code = id => h('small', { class: 'explorer-id' }, short(id));
+const tag = (text, title = null) => h('span', { class: title ? 'explorer-tag explorer-tag-look' : 'explorer-tag', title }, text);
 const whyLook = id => lookOf.get(id).reasons.join('\n').replaceAll('`', '');
 const standing = id => held(views, id) && views[id].kept && tag(views[id].kept.retired ? 'retired' : 'kept');
-const tags = id => [held(elements, id) && elements[id].retired && tag('retired'), held(requests, id) && requests[id].state !== 'fulfilled' && tag(plain(requests[id].state)), held(sketches, id) && sketches[id].set_aside && tag('set aside'), standing(id), lookOf.has(id) && tag('needs a look', 'look', whyLook(id))].filter(Boolean).flatMap(each => [' ', each]);
+const tags = id => [held(elements, id) && elements[id].retired && tag('retired'), held(requests, id) && requests[id].state !== 'fulfilled' && tag(plain(requests[id].state)), held(sketches, id) && sketches[id].set_aside && tag('set aside'), standing(id), lookOf.has(id) && tag('needs a look', whyLook(id))].filter(Boolean).flatMap(each => [' ', each]);
 
+const notHeld = words => block('warning-in-line', { words: [words, ' (not held)'] });
 /* a link to a thing, with its number and what to know of it; or, plainly, that the files lack it */
-function link(named, text) {
+function link(named, text, look = 'explorer-link-way') {
   const id = named && keyOf(named);
-  if (!id || !has(id)) return h('span', { class: 'missing' }, id ? short(id) : 'one', ' (not held)');
-  if (id === product) return h('a', { href: '#' }, text || label(id));
-  return h('span', { class: 'link' }, h('a', { href: `#${id}` }, text || label(id)), ' ', code(id), ...tags(id));
+  if (!id || !has(id)) return notHeld(id ? short(id) : 'one');
+  const way = h('a', { class: look, href: id === product ? '#' : `#${id}` }, text || label(id));
+  return id === product ? way : h('span', {}, way, ' ', code(id), ...tags(id));
 }
 
 /* what a list says of a thing below its name, where that says more than the name does */
 const wordsOf = id => (held(elements, id) ? elements[id].purpose : held(views, id) ? views[id].shows : held(sketches, id) ? sketches[id].question : held(requests, id) ? requests[id].again?.asks || requests[id].question : null);
 const about = id => { const words = wordsOf(id); return words?.toLowerCase() !== views[id]?.name?.toLowerCase() && cut(words); };
-/* a thing in a list, by its short name or the one `given`, over `lines` of what more to know */
-function thing(named, given = {}, ...lines) {
+/* a thing in a list, by its short name or the one `given`, over `more` to know, a line for each */
+function thing(named, given = {}, ...more) {
   const id = named && keyOf(named);
-  if (!id || !has(id)) return item({ name: given.name && capital(given.name), before: given.before, marks: h('span', { class: 'missing' }, ' ', id ? short(id) : !given.name && 'One', ' (not held)') }, ...lines);
-  return item({ to: id === product ? '' : id, code: code(id), marks: tags(id), ...given, name: capital(given.name || label(id)) }, ...lines);
+  if (!id || !has(id)) return item({ name: given.name && capital(given.name), before: given.before, marks: [' ', notHeld(id ? short(id) : !given.name && 'One')] }, ...more);
+  return item({ to: id === product ? '' : id, code: code(id), marks: tags(id), ...given, name: capital(given.name || label(id)) }, ...more);
 }
 const viewNamed = id => capital(views[id].name || 'no words for what it shows');
 const briefly = ids => ids.length > 0 && items(ids.map(id => thing(id)));
 const one = id => id && briefly([id]);
-const kindLine = id => line(kindOf(id));
+const kindLine = id => note(kindOf(id));
 const serving = id => id && (id === product ? 'the product as a whole' : items([thing(id, {}, kindLine(id))]));
 
 /* a moment as its file writes it, to the minute, in the place it was written */
@@ -66,8 +67,8 @@ const day = at => (at || '').slice(0, 10);
 const when = at => [day(at), (at || '').slice(11, 16)].filter(Boolean).join(' ');
 
 /* who decided a thing and when, and then why */
-const decided = ({ by, at, why }) => [line([when(at), by && `by ${by}`].filter(Boolean).join(' · ')), why && line(`Why: ${why}`)];
+const decided = ({ by, at, why }) => [note([when(at), by && `by ${by}`].filter(Boolean).join(' · ')), why && note(`Why: ${why}`)];
 
 /* words a command says, each id between backticks a link where the page holds it */
 const said = words => words.split('`').map((each, at) => (at % 2 ? (has(keyOf(each)) ? link(each) : h('code', {}, each)) : each));
-const reasons = id => h('ul', { class: 'reasons' }, lookOf.get(id).reasons.map(each => h('li', {}, said(each))));
+const reasons = id => lines(lookOf.get(id).reasons.map(said));

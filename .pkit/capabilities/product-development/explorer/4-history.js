@@ -31,15 +31,15 @@ function changed({ field, was, now }) {
   return field === 'name' ? compared(plain(was), plain(now)) : compared(was || '', now || '');
 }
 /* each change apart, under what it changed where there are several */
-const changes = all => all.map(each => [all.length > 1 && h('h4', {}, capital(fields[each.field] || plain(each.field))), changed(each)]);
-const shownOf = event => [event.changes && changes(event.changes), event.what === 'drawn' && isAgain(event) && h('details', {}, h('summary', {}, 'The version before, beside this one'), beside(event.version))];
+const changes = all => all.map(each => [all.length > 1 && h('h4', { class: 'explorer-changed' }, capital(fields[each.field] || plain(each.field))), changed(each)]);
+const shownOf = event => [event.changes && changes(event.changes), event.what === 'drawn' && isAgain(event) && block('fold-wide', { says: 'The version before, beside this one', held: beside(event.version) })];
 /* a sketch is asked for and drawn to answer its question, or again to change something, and all else is done for the reason given */
 const purposes = { asked: 'to answer', drawn: 'to answer', 'asked-again': 'to change' };
-const whyOf = event => event.why && h('p', { class: 'line why' }, `${capital(purposes[event.what] || 'why')}: ${event.why}`);
-const whoOf = event => line([event.at?.slice(11, 16), event.by && `by ${event.by}`].filter(Boolean).join(' · '));
+const whyOf = event => event.why && h('div', { class: 'explorer-why' }, note(`${capital(purposes[event.what] || 'why')}: ${event.why}`));
+const whoOf = event => note([event.at?.slice(11, 16), event.by && `by ${event.by}`].filter(Boolean).join(' · '));
 function entry(event) {
   const [happens, to] = sayingOf(event);
-  return h('li', {}, thing(to, { before: `${happens}: ` }, event.words && line(`“${event.words}”`), whoOf(event), whyOf(event)), shownOf(event));
+  return h('li', { class: 'explorer-event' }, thing(to, { before: `${happens}: ` }, event.words && note(`“${event.words}”`), whoOf(event), whyOf(event)), shownOf(event));
 }
 
 /* elements written one after another in a day, by one hand, are told as one entry */
@@ -50,7 +50,7 @@ function entries(all) {
     if (last?.what === 'written' && event.what === 'written' && last.by === event.by) runs.at(-1).push(event); else runs.push([event]);
   }
   return runs.map(run => (run.length === 1 ? entry(run[0])
-    : h('li', {}, item({ name: `${run.length} elements written` }, whoOf(run[0])), briefly(run.map(each => each.about)))));
+    : h('li', { class: 'explorer-event' }, item({ name: `${run.length} elements written` }, whoOf(run[0])), briefly(run.map(each => each.about)))));
 }
 function timeline(all) {
   const days = [];
@@ -58,6 +58,6 @@ function timeline(all) {
     if (days.at(-1)?.day !== day(event.at)) days.push({ day: day(event.at), events: [] });
     days.at(-1).events.push(event);
   }
-  return h('div', { class: 'timeline' }, days.map(each => [h('h3', {}, each.day || 'No day given'), h('ol', {}, entries(each.events))]));
+  return h('div', {}, days.map(each => [h('h3', { class: 'explorer-day' }, each.day || 'No day given'), h('ol', { class: 'explorer-events' }, entries(each.events))]));
 }
 const history = id => section('History', timeline(events.filter(event => event.concerns.includes(id))));
