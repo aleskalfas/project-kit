@@ -164,6 +164,12 @@ ALWAYS: list[tuple[Files, str, str]] = [
         "consent",
         "`cleanup.standing-consents`",
     ),
+    # An absent entry may mean yes (COR-084 point 2), so a no counts as much as a yes.
+    (
+        _config("cleanup: {standing-consents: {untouched-worktrees: false}}\n"),
+        "consent",
+        "`cleanup.standing-consents`",
+    ),
     (_config("cleanup: {space-limit: 9GB}\n"), "consent", "`cleanup.space-limit`"),
     (_config("decisions: {refuse-proposals: true}\n"), "consent", "`decisions.refuse-proposals`"),
     (_config("friction: {delegate: judge}\n"), "consent", "`friction.delegate`"),
@@ -364,6 +370,19 @@ def test_what_only_narrows_and_what_says_nothing_of_a_guard_is_handed_on(repo: G
     )
     assert (change["holds"], change["marked"], change["reasons"]) == ([], [], [])
     assert change["handed_on"]
+
+
+@pytest.mark.parametrize(
+    "after", ["cleanup: {space-limit: 1GB}\n", "cleanup: {space-limit: 9GB}\n", ""]
+)
+def test_the_cleanup_s_limit_lowered_raised_or_gone_is_a_person_s_to_see(
+    at_off: GitRepo, after: str
+) -> None:
+    """A lower limit removes sooner, and a higher one later (COR-084 point 3)."""
+    at_off.commit("a limit", {CONFIG: f"{OFF}cleanup: {{space-limit: 5GB}}\n"})
+    push(at_off)
+    change = _of_change(at_off, {CONFIG: OFF + after})
+    assert signs_found(change["holds"]) == {"consent": "`cleanup.space-limit` in the configuration"}
 
 
 @pytest.mark.parametrize(
@@ -569,6 +588,12 @@ def test_a_harness_s_file_is_read_through_a_link(repo: GitRepo) -> None:
 #: What leaves a sign unread: the change, the sign and what the answer says of it.
 UNREAD: list[tuple[Files, str, str]] = [
     ({CONFIG: LAND.replace("level: land", "level: high")}, "setting-raised", "'high'"),
+    # A part of the declaration this build does not take yet (ADR-130 point 3).
+    (
+        {CONFIG: LAND.replace("    delegate:", "    unguarded: true\n    delegate:")},
+        "setting-raised",
+        "unguarded",
+    ),
     ({CONFIG: "delegation: [\n"}, "consent", "does not parse"),
     ({SCHEMA: "{"}, "place-lost", "does not parse"),
     ({MANIFEST: "components: [\n"}, "version-target", "does not parse"),
