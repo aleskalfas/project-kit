@@ -60,6 +60,8 @@ LIBRARY = "library"
 LIBRARY_PAGE = f"{GENERAL}.{LIBRARY}"
 FRONTEND = "web-frontend"
 FRONTEND_PAGE = f"{GENERAL}.{FRONTEND}"
+SERVICE = "web-service"
+SERVICE_PAGE = f"{GENERAL}.{SERVICE}"
 
 
 @pytest.fixture
@@ -233,6 +235,27 @@ def test_a_web_frontend_s_page_binds_on_the_frontend_s_files_alone(adopter: Adop
     }
     shipped = {page["id"]: page["page"] for page in document["pages"]}
     assert shipped[FRONTEND_PAGE] == (SE_REL / "good-practice" / "web-frontend.md").as_posix()
+
+
+def test_a_web_app_s_backend_and_pages_are_each_bound_by_their_own_kind_s_page(
+    adopter: AdopterRepo,
+) -> None:
+    """A web app that keeps its service beside its pages, and declares both kinds: the
+    service's page reaches the service's files, whatever their format, and none of the
+    frontend's, nor a script of no declared kind."""
+    _declare(adopter, {FRONTEND: {"covers": ["web/**"]}, SERVICE: {"covers": ["api/**"]}})
+    document = answer(
+        adopter, "--commit", "HEAD", "api/orders.py", "api/openapi.yaml", "web/x.ts", "tools/x.py"
+    )
+    assert ids(document) == [GENERAL, FRONTEND_PAGE, SERVICE_PAGE]
+    assert binding(document) == {
+        "api/orders.py": [(SERVICE_PAGE, 2), (GENERAL, 3)],
+        "api/openapi.yaml": [(SERVICE_PAGE, 2), (GENERAL, 3)],
+        "web/x.ts": [(FRONTEND_PAGE, 2), (GENERAL, 3)],
+        "tools/x.py": [(GENERAL, 3)],
+    }
+    shipped = {page["id"]: page["page"] for page in document["pages"]}
+    assert shipped[SERVICE_PAGE] == (SE_REL / "good-practice" / "web-service.md").as_posix()
 
 
 def test_a_language_s_page_written_ahead_of_covers_binds_on_every_file_and_is_reported(
