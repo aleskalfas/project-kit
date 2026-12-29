@@ -15,7 +15,7 @@ from _lib.field_comparison import Comparison
 from _lib.field_places import FieldPlace
 from _lib.kept_pictures import Kept
 from _lib.page_text import line, text
-from _lib.record_lines import count
+from _lib.phrasing import count
 
 #: What the page is called, for any product, and what it says of itself.
 _TITLE = "How it worked in real life"

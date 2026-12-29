@@ -14,8 +14,8 @@ from _lib.field_model_names import AtPlace, NamedBy
 from _lib.field_model_writes import Planned
 from _lib.field_models import FieldModels, Model, Tie
 from _lib.field_place_lines import DATA, cited_line
+from _lib.phrasing import count
 from _lib.plain_text import one_line
-from _lib.record_lines import count
 
 #: What the person's yes says, and what it does not (DEC-012 point 3).
 YES_SAYS = (

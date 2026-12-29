@@ -13,10 +13,10 @@ from typing import Any
 
 from _lib import element_lines, ids, kinds, layout, shaping, sketch_versions, sketches
 from _lib import sketch_requests as requests
-from _lib.copies import line as _line
 from _lib.model import Holdings, Record
+from _lib.phrasing import count as _count
+from _lib.phrasing import line as _line
 from _lib.reading import as_list, as_mapping, as_text
-from _lib.record_lines import count as _count
 
 
 def open_lines(held: Holdings, product: str, indent: str) -> list[str]:

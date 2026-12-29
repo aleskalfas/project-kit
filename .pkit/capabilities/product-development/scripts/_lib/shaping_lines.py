@@ -9,10 +9,10 @@ to print."""
 from __future__ import annotations
 
 from _lib import confirmation, element_lines, ids, layout, looks, shaping
-from _lib.copies import line as _line
 from _lib.model import Holdings, Record
+from _lib.phrasing import count as _count
+from _lib.phrasing import line as _line
 from _lib.reading import as_text
-from _lib.record_lines import count as _count
 from _lib.shaping import Placed, State
 
 #: How a whole skeleton marks each shaping point (DEC-006 point 4).

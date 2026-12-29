@@ -11,8 +11,8 @@ from _lib import compared_models, field_places, known_at_model, page_base, place
 from _lib.compared_models import Compared, named
 from _lib.field_comparison import Control, Missing, ThingCompared
 from _lib.page_text import line
+from _lib.phrasing import count
 from _lib.place_pictures import Placed
-from _lib.record_lines import count
 
 _PURPOSE = field_places.PURPOSE
 _NONE_OF_IT = "No picture is said to show this in this model."

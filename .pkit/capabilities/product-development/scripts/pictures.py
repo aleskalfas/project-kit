@@ -48,6 +48,7 @@ from _lib import (
     workspace,
 )
 from _lib.acting import Context
+from _lib.phrasing import count
 from _lib.sketch_faults import STOPS
 from _lib.sketch_opening import Opened
 from _lib.writes import Refused
@@ -129,7 +130,7 @@ def _page(root: Path, hit: model.Found) -> str:
 
 
 def _said(drawing_id: str, folder: str, opened: Opened) -> Iterator[str]:
-    many = record_lines.count(len(opened.pictures), "picture", "pictures")
+    many = count(len(opened.pictures), "picture", "pictures")
     yield f"{many} of `{drawing_id}` in `{folder}/`:"
     yield from (f"  {folder}/{each.name}" for each in opened.pictures)
     yield from sketch_opened_lines.lines(opened)

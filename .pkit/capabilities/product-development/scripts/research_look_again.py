@@ -52,7 +52,6 @@ from _lib import (
     picture_limits,
     picture_viewer,
     project_pictures,
-    record_lines,
     recording,
     running,
     second_looks,
@@ -60,6 +59,7 @@ from _lib import (
     writes,
 )
 from _lib.acting import Context
+from _lib.phrasing import count
 from _lib.picture_limits import LookLimits
 from _lib.picture_viewer import NotLooked, ToLookAt
 from _lib.plain_text import one_line
@@ -143,8 +143,8 @@ def _sorted(root: Path, asked: Sequence[str]) -> Sorted:
 def _question(found: Sorted, limits: LookLimits) -> str:
     """The question that takes the person's yes, with what it may cost at most."""
     many = len(found.looking)
-    pictures = record_lines.count(many, "picture", "pictures")
-    looks = record_lines.count(many, "look", "looks")
+    pictures = count(many, "picture", "pictures")
+    looks = count(many, "look", "looks")
     dollars = many * limits.cents / 100
     refused = f" Not looked at: {_told(found.refused)}." if found.refused else ""
     return (

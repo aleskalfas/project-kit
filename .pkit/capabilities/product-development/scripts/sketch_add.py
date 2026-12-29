@@ -51,7 +51,6 @@ from typing import Any
 from _lib import (
     acting,
     numbering,
-    record_lines,
     recording,
     running,
     shaping,
@@ -68,6 +67,7 @@ from _lib import (
 from _lib import sketch_requests as requests
 from _lib.acting import Context
 from _lib.model import Holdings, Record
+from _lib.phrasing import count
 from _lib.plain_text import plain
 from _lib.reading import as_list, as_mapping
 from _lib.sketch_folder import Folder
@@ -125,8 +125,8 @@ def _save(ctx: Context, files: Files, held: Holdings, handed: Handed) -> None:
     for line in sketch_opened_lines.lines(checked.opened):
         ctx.say(line)
     if checked.findings:
-        count = record_lines.count(len(checked.findings), "thing", "things")
-        raise Refused(f"{count} to mend in `{folder.rel}/` first, listed above: nothing was saved")
+        things = count(len(checked.findings), "thing", "things")
+        raise Refused(f"{things} to mend in `{folder.rel}/` first, listed above: nothing was saved")
     at = shaping.written(ctx.moment)
     made = sketch_saving.put(files, held, handed, checked.opened, at)
     said = (

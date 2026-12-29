@@ -14,8 +14,8 @@ from _lib.field_comparison import Comparison, Control, Missing, PartAt, ThingCom
 from _lib.field_models import FieldModels, Model, Related, Tie
 from _lib.field_place_lines import aside, called, cited_line, given
 from _lib.field_places import FieldPlace
+from _lib.phrasing import count
 from _lib.plain_text import one_line
-from _lib.record_lines import count
 
 
 def product_lines(models: FieldModels, indent: str) -> list[str]:

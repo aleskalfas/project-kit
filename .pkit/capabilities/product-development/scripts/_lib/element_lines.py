@@ -12,10 +12,10 @@ from collections.abc import Collection, Mapping
 from typing import Any
 
 from _lib import elements, ids, kinds, shaping, sketch_requests, sketch_versions
-from _lib.copies import line as _line
 from _lib.model import Holdings, Record
+from _lib.phrasing import count as _count
+from _lib.phrasing import line as _line
 from _lib.reading import as_list, as_mapping, as_text
-from _lib.record_lines import count as _count
 
 #: How the history names what changed, by the key it changed.
 _CHANGED = {
