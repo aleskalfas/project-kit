@@ -1,7 +1,7 @@
 ---
 id: DEC-057
 title: A brand's own axes carry the prefix `own-`, so every new shared axis is an addition
-status: proposed
+status: accepted
 date: 2026-11-15
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 nothing-to-carry-out:
