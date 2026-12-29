@@ -1444,6 +1444,15 @@ class StepGiven:
     version: str
 
 
+@dataclass(frozen=True)
+class GivenIn:
+    """A token a role's value rests on in one combination: its path, and the brand version
+    whose files give it there (`version`, its label)."""
+
+    version: str
+    path: str
+
+
 class _Problem(Exception):
     """A token that cannot be resolved; `shown` is its file as findings name it."""
 
@@ -1636,6 +1645,23 @@ class Brand:
         except _Problem:
             return None
         return StepGiven(token.owner, word, number.shown, field, number.owner)
+
+    def behind(self, token_path: str, combination: Mapping[str, str]) -> tuple[GivenIn, ...]:
+        """The tokens the value of the role at `token_path` rests on in `combination` (an axis
+        left out takes its default), as the merge leaves them there: the role's own, then each
+        its value aliases in turn. A default no brand writes is followed and left out. Empty
+        where the role has no value there. Raises keys.BadKey for a combination the axes do
+        not hold."""
+        view = self._views[keys.key_of(combination, self.axes)]
+        token = view.roles.get(token_path)
+        found: list[GivenIn] = []
+        seen: set[tuple[str, str]] = set()
+        while token is not None:
+            if token.owner:
+                found.append(GivenIn(token.owner, token.path))
+            aliases = _alias_of(token.value) is not None
+            token = _followed(self.scope, token, view, seen) if aliases else None
+        return tuple(found)
 
     def picture_of(self, given: GivenPicture, named: str = "") -> pictures.Judged:
         """The file `given` names, read from the `pictures/` of the brand version that holds
