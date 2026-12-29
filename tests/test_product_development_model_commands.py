@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 
 from tests import product_development_world as pd
+from tests.adopter_repo import GitRepo
 from tests.in_process import route_pkit
 from tests.product_development_field_place import BAR, EVIDENCE, PLACE, with_a_report
 from tests.product_development_models import (
@@ -405,6 +406,7 @@ _PAVONI = ("La Pavoni", "la-pavoni", "type")
         ({"id": GAGGIA, "ties": [{"number": 1} | aside("Wrong", 3)]}, "none of that number"),
         ({"id": GAGGIA, "ties": [tie("is-one-of", LEVERS, "lever-manual")]}, "say the same"),
         ({"id": FAEMA, "kind": "single"}, "which is one single thing"),
+        ({"id": LEVERS, "ties": [tie("is-one-of", FAEMA, "e61-manual")]}, "a group of types, is"),
     ],
 )
 def test_a_draft_is_refused_with_nothing_written_or_kept(
@@ -432,6 +434,28 @@ def test_what_is_no_draft_of_models_is_refused(bare: World, given: str, why: str
     done = bare.run("models_draft", PRODUCT, given=given)
     assert done.code == 1
     assert why in done.err, done.err
+
+
+def test_models_that_would_each_be_one_of_the_other_are_refused(here: World) -> None:
+    stood = location(here)
+    pavoni = new(*_PAVONI, tie("is-one-of", FAEMA, "e61-manual"))
+    back = {"id": FAEMA, "ties": [tie("is-one-of", "La Pavoni", "e61-manual")]}
+    assert f"which is itself one of `{FAEMA}`" in drafted(here, pavoni, back).err
+    later = new("Faema E61 Legend", "legend", "type", tie("is-one-of", "La Pavoni", "e61-manual"))
+    round_three = {"id": FAEMA, "ties": [tie("is-one-of", "Faema E61 Legend", "e61-manual")]}
+    done = drafted(here, pavoni, later, round_three)
+    assert f"which is itself one of `{FAEMA}`" in done.err, "the third of three closes the ring"
+    assert location(here) == stood
+    assert drafted(here, pavoni, later).code == 0, "one of one of it is no ring"
+
+
+def test_two_models_found_to_be_one_are_joined_where_a_part_marks_one_and_speaks_of_the_other(
+    here: World,
+) -> None:
+    double = {"id": GAGGIA} | aside("They are one", FAEMA)
+    assert "The till: 5 marks" in shown(here, double)
+    ok(here, "models_write", PRODUCT, DECIDED)
+    assert errors(here) == []
 
 
 def test_a_merge_that_would_join_a_model_to_itself_is_refused_until_the_tie_goes_too(
@@ -673,7 +697,27 @@ def test_a_picture_that_names_a_model_of_a_list_that_waits_waits_with_it(here: W
     waits = f"Not to commit yet: {WAITS}, nor `{LIST_FILE}`, which names what it found, nor "
     say = ("research_state_models", other)
     assert f"{waits}`{record}`" in ok(here, *say, "--shows", "pic-003", FAEMA, "page", DECIDED)
-    assert "Not to commit yet" not in ok(here, *say, "--not-said", "pic-003", DECIDED)
+    assert f"{waits}`{record}`" in ok(here, *say, "--not-said", "pic-003", DECIDED)
+    every = ("--not-said", *pictures(here))
+    assert "Not to commit yet" not in ok(here, *say, *every, DECIDED)
+
+
+def test_a_picture_that_names_a_model_not_committed_says_that_its_record_waits(
+    here: World,
+) -> None:
+    repo = GitRepo.init(here.root)
+    waits = (
+        f"Not to commit yet, or only together with `{LIST_FILE}`: `{PICTURES_FILE}`, which names "
+        f"what no commit holds yet: Faema E61; Pump switch."
+    )
+    assert waits in lines(ok(here, *ANSWER, DECIDED))
+    not_said = ("research_state_models", REPORT, "--not-said", "pic-003")
+    still = waits.replace("; Pump switch", "")
+    assert still in lines(ok(here, *not_said, DECIDED))
+    assert still in lines(ok(here, *not_said))
+    repo.git("add", LIST_FILE)
+    repo.git("commit", "-q", "-m", "the models")
+    assert "no commit holds yet" not in ok(here, *ANSWER, DECIDED)
 
 
 def test_a_list_written_by_the_commands_is_laid_out_in_the_order_it_reads(bare: World) -> None:
