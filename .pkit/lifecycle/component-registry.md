@@ -136,11 +136,13 @@ agent_choices:
 
 **The defaults its write categories declare.** Before the deploy, install writes each default the capability's write categories declare into the agents overlay. Register and install in the methodology's source write them too. What it writes, and when it asks, is in [the agents README, "A capability's write categories"](../agents/README.md#a-capabilitys-write-categories) <!-- unanchored: points the reader on to the page that says how a default is written, a pointer and no statement of it -->.
 
-**The questions its points declare.** Install ends, after the deploy, with the questions of the points the capability defines and of the points its contributions reach ([COR-061](../decisions/core/COR-061-point-questions.md)). They are asked where a person can answer, and printed otherwise ([`manifest.md`, "A data point's question"](manifest.md#a-data-points-question)).
+**The questions its points declare.** After the deploy, install goes on to the questions of the points the capability defines and of the points its contributions reach ([COR-061](../decisions/core/COR-061-point-questions.md)). They are asked where a person can answer, and printed otherwise ([`manifest.md`, "A data point's question"](manifest.md#a-data-points-question)).
 
 - `--dry-run` names them.
 - Register ends with them too, where it registers the capability.
 - A capability already registered, or adopted in place, is asked nothing.
+
+**What would answer the capability.** Last, install names each capability on hand and not installed that would answer an unmet need of the one it installed. It is the suggestion `pkit status` makes ([COR-053](../decisions/core/COR-053-connection-points.md) point 8), and installs and fetches nothing. `--dry-run` and register make none.
 
 **In the methodology's source repository, run by its own code,** the capability's subtree lies in the tree that the running code installs from. The source is the destination, so install places none of the capability's files.
 

@@ -47,7 +47,9 @@ are left out of the difference.
 
 `suggestions` is the one computation of the suggestions: the status report
 reads it, and so does any other view of the wiring that shows them — the
-graph among them — rather than suggesting on its own.
+graph and the end of an install among them — rather than suggesting on its
+own. Each suggestion says whose need it answers, so an install shows only the
+installed capability's (`suggestions_after_install`, ADR-131).
 """
 
 from __future__ import annotations
@@ -786,6 +788,7 @@ class Suggestion:
     """A capability of the local catalogue that would answer an unmet need. Text only."""
 
     need: str  # the point address, the role, or the upstream capability
+    needed_by: tuple[str, ...]  # the installed components whose need it is, sorted
     reason: str  # unfilled point | role without a provider | upstream not installed
     capability: str
     origin: str
@@ -816,36 +819,42 @@ def suggestions(wiring: cx.Wiring, candidates: Iterable[Candidate]) -> tuple[Sug
             ):
                 how = f"contributes to it at version {p.version}"
                 out.append(
-                    Suggestion(p.address, "unfilled point", candidate.name, candidate.origin, how)
+                    Suggestion(
+                        p.address,
+                        (p.provider,),
+                        "unfilled point",
+                        candidate.name,
+                        candidate.origin,
+                        how,
+                    )
                 )
     for role in wiring.roles:
-        targeted = any(b.counterpart.role == role.role for b in wiring.bindings)
-        if role.providers or not targeted:
+        targeted_by = _declarers(b for b in wiring.bindings if b.counterpart.role == role.role)
+        if role.providers or not targeted_by:
             continue
         for candidate in available:
             if role.role in declared[candidate.name].roles_of(candidate.name):
                 out.append(
                     Suggestion(
                         role.role,
+                        targeted_by,
                         "role without a provider",
                         candidate.name,
                         candidate.origin,
                         "provides the role",
                     )
                 )
-    missing = sorted(
-        {
-            b.counterpart.target.partition(POINT_SEPARATOR)[0]
-            for b in wiring.bindings
-            if b.status is cx.BindingStatus.NOT_INSTALLED
-        }
-    )
-    for upstream in missing:
+    missing: dict[str, list[cx.Binding]] = {}
+    for b in wiring.bindings:
+        if b.status is cx.BindingStatus.NOT_INSTALLED:
+            missing.setdefault(b.counterpart.target.partition(POINT_SEPARATOR)[0], []).append(b)
+    for upstream, unanswered in sorted(missing.items()):
         for candidate in available:
             if candidate.name == upstream:
                 out.append(
                     Suggestion(
                         upstream,
+                        _declarers(unanswered),
                         "upstream not installed",
                         candidate.name,
                         candidate.origin,
@@ -853,6 +862,11 @@ def suggestions(wiring: cx.Wiring, candidates: Iterable[Candidate]) -> tuple[Sug
                     )
                 )
     return tuple(out)
+
+
+def _declarers(bindings: Iterable[cx.Binding]) -> tuple[str, ...]:
+    """The components declaring the counterparts of `bindings`, each once, sorted."""
+    return tuple(sorted({b.counterpart.capability for b in bindings}))
 
 
 def suggest(target_root: Path, source_kit: Path) -> tuple[Suggestion, ...]:
@@ -867,6 +881,19 @@ def suggestion_line(suggestion: Suggestion) -> str:
         f"({suggestion.origin}) {suggestion.how} — see `pkit capabilities show "
         f"{suggestion.capability}`"
     )
+
+
+def suggestions_after_install(target_root: Path, source_kit: Path, name: str) -> str:
+    """The text the install of `name` ends with: each suggestion that would answer
+    `name`, set apart from the lines before, or nothing (ADR-131). The needs of the
+    other installed capabilities are the status report's to show. Read it after the
+    install's questions, since an answer recorded there may have met a need."""
+    lines = [
+        f"  {'suggested':<12} {suggestion_line(s)}\n"
+        for s in suggest(target_root, source_kit)
+        if name in s.needed_by
+    ]
+    return "".join(["\n", *lines]) if lines else ""
 
 
 def _as_read(candidate: Candidate) -> cx.Installed:
