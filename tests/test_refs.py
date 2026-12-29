@@ -1243,6 +1243,28 @@ def test_cli_refs_lookup_json_answers_every_id_in_one_document(kit_target: Path)
     assert json.loads(one.output)["lookups"] == json.loads(result.output)["lookups"][:1]
 
 
+def test_a_lookup_of_many_adrs_finds_their_folder_once(
+    kit_target: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Finding the folder starts git, so a lookup of hundreds of ADRs finds it once for
+    them all (#4287)."""
+    folder = name_adr_folder(kit_target)
+    ids = [f"ADR-{n:03}" for n in range(1, 6)]
+    for adr in ids:
+        (folder / f"{adr}-thing.md").write_text(f"---\nid: {adr}\n---\n", encoding="utf-8")
+    found = refs.decisions.adr_records_dir_or_none
+    asked: list[Path] = []
+
+    def counted(target_root: Path) -> Path | None:
+        asked.append(target_root)
+        return found(target_root)
+
+    monkeypatch.setattr(refs.decisions, "adr_records_dir_or_none", counted)
+    looked_up = refs.lookup_citations(kit_target, ids)
+    assert [f.path for f in looked_up] == [f"{FOLDER}/{adr}-thing.md" for adr in ids]
+    assert asked == [kit_target]
+
+
 def test_cli_refs_lookup_takes_several_ids_only_with_json(kit_target: Path) -> None:
     """Without `--json` it prints one id's paths, so several ids are refused rather
     than printed with nothing to tell whose line is whose."""
