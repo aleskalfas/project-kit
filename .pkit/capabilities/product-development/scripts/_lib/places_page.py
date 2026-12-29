@@ -38,11 +38,6 @@ _ABOUT = (
 )
 
 
-def pictures_of(places: Sequence[FieldPlace]) -> list[str]:
-    """The id of each field picture the page of `places` shows."""
-    return place_pictures.named(_in_use(places))
-
-
 def of(
     product: str,
     places: Sequence[FieldPlace],

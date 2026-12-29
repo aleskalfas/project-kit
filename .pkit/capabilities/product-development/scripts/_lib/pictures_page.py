@@ -13,16 +13,7 @@ from collections.abc import Mapping, Sequence
 from html import escape
 from typing import Any
 
-from _lib import (
-    ids,
-    kept_pictures,
-    notes,
-    page_base,
-    picture_card,
-    picture_numbers,
-    sentences,
-    web_address,
-)
+from _lib import ids, kept_pictures, notes, page_base, picture_card, picture_numbers
 from _lib.kept_pictures import Kept
 from _lib.page_text import link, text
 from _lib.reading import as_list
@@ -85,7 +76,7 @@ def of(
                 picture_card.card(
                     each,
                     folder,
-                    _told(note, each, pages),
+                    kept_pictures.cited_for(each, note, pages),
                     shown[each.code],
                     unnumbered.get(named[each.code], ""),
                 )
@@ -140,22 +131,6 @@ def _awaiting(kept: Sequence[Kept]) -> list[str]:
             page_base.KNOW,
         )
     ]
-
-
-def _told(note: Mapping[str, Any], picture: Kept, pages: Mapping[str, str]) -> list[str]:
-    """The sentences of the report's findings that cite the page of `picture`, by whatever record
-    of it."""
-    page = _spelled(picture.page.address or "")
-    studies = {slug for slug, address in pages.items() if page and _spelled(address) == page}
-    return sentences.citing(str(note.get("findings") or ""), studies)
-
-
-def _spelled(address: str) -> str | None:
-    """The one spelling of a page's `address`, None where it is none of the web."""
-    try:
-        return str(web_address.read(address))
-    except web_address.Unfit:
-        return None
 
 
 def _listed(head: str, lines: Sequence[str]) -> list[str]:

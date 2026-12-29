@@ -5,7 +5,7 @@ it."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from itertools import groupby
 
 from _lib import (
@@ -19,7 +19,7 @@ from _lib import (
 )
 from _lib.compared_models import Compared
 from _lib.field_comparison import Comparison, Control, Missing, ThingCompared, Through
-from _lib.field_models import FieldModels, Model, Tie
+from _lib.field_models import FieldModels, Model
 from _lib.page_text import line
 from _lib.place_pictures import Placed
 
@@ -57,21 +57,12 @@ def _ties(models: FieldModels, model: Model) -> str:
             f"<bdi>{line(other.name)}</bdi>.</p>",
             tie.sources,
         )
-        for one, tie, other in _every_tie(models)
-        if model.id in (one.id, other.id) and one.id != other.id
+        for one, tie, other in models.standing_ties
+        if model.id in (one.id, other.id)
     ]
     if not said:
         return ""
     return f"{comparison_board.head('How it belongs with others')}{statement_markup.listed(said)}"
-
-
-def _every_tie(models: FieldModels) -> Iterator[tuple[Model, Tie, Model]]:
-    """Each tie that stands, between the models its two ends are read as."""
-    for each in models.models:
-        for tie in each.ties:
-            one, other = models.read_as(each.id), models.read_as(tie.to)
-            if tie.set_aside is None and one is not None and other is not None:
-                yield one, tie, other
 
 
 def _control(control: Control, each: Compared, pictures: Mapping[str, Placed]) -> str:

@@ -3,7 +3,8 @@ each with all that is said of it, after whose word it is; how it shows what was 
 they are ordered; why the guide waits for the person's word before it opens it; and its file, where
 this checkout holds it as the look kept it, on this computer or in the project. One the person
 removed has none. One whose new description, by a second look, waits for the person's yes is told by
-that one (`with_waiting`). It writes nothing."""
+that one (`with_waiting`). And what the report's findings say of the page each is from. It writes
+nothing."""
 
 from __future__ import annotations
 
@@ -20,6 +21,8 @@ from _lib import (
     picture_models,
     picture_things,
     project_pictures,
+    sentences,
+    web_address,
 )
 from _lib import picture_description as form
 from _lib.field_models import FieldModels, Of
@@ -186,6 +189,15 @@ def linked(note: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     return [each for each in notes.picture_entries(note) if CODE not in each]
 
 
+def cited_for(picture: Kept, note: Mapping[str, Any], pages: Mapping[str, str]) -> list[str]:
+    """The sentences of the findings of the report `note` that cite the page of `picture`, by
+    whatever record of it, `pages` giving the address of each page by the slug a report names it
+    by."""
+    page = _spelled(picture.page.address or "")
+    studies = {slug for slug, address in pages.items() if page and _spelled(address) == page}
+    return sentences.citing(str(note.get("findings") or ""), studies)
+
+
 def without_a_record(note: Mapping[str, Any], kept: Sequence[Kept]) -> list[Mapping[str, Any]]:
     """The pictures the report `note` names by their codes that are not among the `kept`, since its
     record of them does not hold them."""
@@ -211,6 +223,14 @@ def not_looked_at(held: Holdings, exploration_id: str) -> dict[str, list[str]]:
         if codes:
             found[report_id] = codes
     return found
+
+
+def _spelled(address: str) -> str | None:
+    """The one spelling of a page's `address`, None where it is none of the web."""
+    try:
+        return str(web_address.read(address))
+    except web_address.Unfit:
+        return None
 
 
 def _kept(
