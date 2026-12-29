@@ -23,12 +23,41 @@ pkit:
         - scripts/release_pr.py
         - .pkit/capabilities/visual-communication/scripts/release.py
         - .pkit/capabilities/visual-communication/scripts/_lib/shipped.py
-      record: [COR-010, COR-030, COR-041, "COR-054#2", PRJ-002, PRJ-004, PRJ-016, ADR-040, "ADR-059#3", "ADR-061#5", "ADR-061#8", "ADR-089#1", "ADR-089#2", "ADR-089#3", "ADR-089#9", "ADR-092#2", "ADR-092#3", "ADR-092#5", "ADR-092#6", "ADR-092#8", "ADR-092#9", "ADR-092#10", "ADR-092#4", "ADR-092#7", "ADR-089#8", "ADR-063#1"]
+      record:
+        - COR-010
+        - COR-030
+        - COR-041
+        - "COR-054#2"
+        - PRJ-002
+        - PRJ-004
+        - PRJ-016
+        - ADR-040
+        - "ADR-059#3"
+        - "ADR-061#5"
+        - "ADR-061#8"
+        - "ADR-089#1"
+        - "ADR-089#2"
+        - "ADR-089#3"
+        - "ADR-089#9"
+        - "ADR-092#2"
+        - "ADR-092#3"
+        - "ADR-092#5"
+        - "ADR-092#6"
+        - "ADR-092#8"
+        - "ADR-092#9"
+        - "ADR-092#10"
+        - "ADR-092#4"
+        - "ADR-092#7"
+        - "ADR-089#8"
+        - "ADR-063#1"
+        - "ADR-121#9"
       artefact:
         - .pkit/lifecycle/manifest.md#backbone-manifest-projectpkitmanifestyaml
         - .pkit/lifecycle/upgrade-flow.md#the-replay-a-missing-completion
         - .pkit/lifecycle/migrations.md#which-version-a-migration-targets
-      source: [common-changelog, keep-a-changelog]
+      source:
+        - common-changelog
+        - keep-a-changelog
 ---
 
 # Release flow — changesets + the release step
@@ -327,11 +356,11 @@ two entries for it.
 
 ### Authoring a changeset
 
-Contributors use **changie** — a dev-only tool provisioned through `mise`
-(`[tools]` in `mise.toml`) and wrapped by `mise run changeset`:
+A contributor writes a changeset by hand, or with **changie**, a dev-only tool
+installed however they choose:
 
 ```
-mise run changeset        # or: changie new
+changie new
 ```
 
 changie's native `component` / `kind` / `body` fields are exactly the schema
@@ -339,8 +368,8 @@ above, and its `fragmentFileFormat` (`.changie.yaml`) names files
 `<component>-<kind>-<timestamp>-<random>.yaml` — the random suffix makes
 **parallel PRs collision-free**. Its `custom:` prompts write the optional
 `category`, `pr` and `requires_backbone` fields (the last a free string —
-`release` or a shipped `X.Y.Z` — which the lint checks). A changeset is equally
-hand-writable: drop a YAML file with the three keys into `.changes/unreleased/`.
+`release` or a shipped `X.Y.Z` — which the lint checks). To write one by hand,
+drop a YAML file with the three keys into `.changes/unreleased/`.
 
 ### changie is adopter-invisible
 
@@ -527,7 +556,7 @@ PR** a human merges — it is *not* auto-run on every merge.
 |---|---|---|
 | `pkit release plan` | no | Preview the computed release (which tiers move, to what, and the notes). Refuses a release `apply` would refuse. With `--pre`, the release candidate a cut at HEAD would write, with its number and base (below). |
 | `pkit release apply` | yes | Consume changesets → compute each tier from current `main` → write versions → broaden `requires_backbone` → raise declared floors, on the backbone and on capabilities → widen declared upper bounds on capabilities → update `CHANGELOG.md` → delete consumed changesets. Confirms first (`--yes` for CI). Prints, last, the trailer line naming the commit its plan read, for the release commit and the PR's body (below). Tagging is a separate step after the merge (below), and `--tag` without `--pre` is refused before anything is written. With `--pre`, it cuts a release candidate from HEAD instead, committed on no branch, and `--tag` tags it (below). |
-| `pkit release merge <pr>` | yes (merges) | Merge a release PR (the sanctioned path — below). Guarded to `release/*` heads; merges only an open, mergeable, green PR that lands only what `apply` wrote and the answer files it adds, onto the commit its plan read, and in project-kit's own source records no pre-release version, as one squash commit whose subject is the PR title — through the base's merge queue where it has one — and deletes the head branch once GitHub reports the PR merged. Does not tag. `--dry-run` reports without merging; `--no-wait` / `--wait-minutes` set how long it waits for a queue. Runs the cross-repository guard first; `--allow-foreign-repo` confirms a merge in another repository than the session's anchor's. |
+| `pkit release merge <pr>` | yes (merges) | Merge a release PR (the sanctioned path — below). Guarded to `release/*` heads in this repository, never a fork's; merges only an open, mergeable, green PR that lands only what `apply` wrote and the answer files it adds, onto the commit its plan read, and in project-kit's own source records no pre-release version, as one squash commit whose subject is the PR title — through the base's merge queue where it has one — and deletes the head branch once GitHub reports the PR merged. Does not tag. `--dry-run` reports without merging; `--no-wait` / `--wait-minutes` set how long it waits for a queue. Runs the cross-repository guard first; `--allow-foreign-repo` confirms a merge in another repository than the session's anchor's. |
 | `pkit release publish-notes <version>` | no (publishes) | Publish a **notes-only** GitHub Release for tag `v<version>`, body = that version's `CHANGELOG.md` section, or short notes pointing to it when it is longer than a Release keeps (below). Idempotent (updates if it exists); **no artifact**. `--dry-run` prints the notes, and which of the two forms they take, without calling `gh`. Runs the cross-repository guard first; `--allow-foreign-repo` confirms publishing in another repository than the session's anchor's. |
 | `pkit release check` | no | The CI guard (below). |
 | `pkit release check-queue` | no | The queue's check: fails where a release a squashing merge queue's merge holds would not land what `apply` wrote and the answer files it adds, onto the commit its plan read (below). |
@@ -591,10 +620,10 @@ a lower bound; that moves only on declaration (the floor raise, below):
   backbone (`.pkit/VERSION`) — the version the author is releasing under and
   tested against. Releasing a capability under backbone X asserts compatibility
   with X, so its declared range comes to include X. This is #494's author-side
-  auto-broaden, closing the gap [COR-041](../decisions/core/COR-041-external-source-distribution.md)
-  and [ADR-040](../../tech-docs/architecture/decisions/ADR-040-external-source-write-path.md)
-  flagged: the author owns an externally-sourced capability's compatibility
-  claim, and this keeps it current on release rather than by hand.
+  auto-broaden, the follow-up [COR-041](../decisions/core/COR-041-external-source-distribution.md)
+  names and [ADR-040](../../tech-docs/architecture/decisions/ADR-040-external-source-write-path.md)
+  point 5 relies on: the author owns an externally-sourced capability's
+  compatibility claim, and this keeps it current on release rather than by hand.
 
 The broaden is **keyed on "a component moved under backbone X"**, not on being
 project-kit — so it fires the same way in an adopter's own repo releasing its
@@ -934,6 +963,12 @@ into it (COR-014). Instead the release flow owns its own merge verb, beside the
   `release/*` **and** its title is a `chore(release):` one — a PR on another
   head branch is refused with a pointer to `pkit pull-request land`. It is not a
   general issue-PR-gate bypass.
+- **Refuses a release PR from a fork.** A fork's author chooses its branch's
+  name and its PR's title, so a fork can open a PR that looks like a release
+  PR. Release PRs come only from this repository, so it refuses a PR whose head
+  is in another repository, before anything is merged or deleted — and one
+  `gh pr view` does not say where its head is, since an unknown answer never
+  permits a release.
 - **Checks preconditions.** The PR must be open, mergeable, and have all
   required checks green; a conflicting, red, or still-running PR is refused with
   a clear reason.
@@ -1001,6 +1036,7 @@ into it (COR-014). Instead the release flow owns its own merge verb, beside the
     as a caller of the command decodes it, never from an exit code or the
     landing's in-memory end; an end that does not decode ends the run,
     exit 1, nothing deleted; every word of the report is release's own.
+- **Ends with the clone's cleanup** (ADR-121 point 9). Once the PR has merged, its local clean-up pulls the base with `git pull --ff-only --prune`. It then runs `pkit workspace clean --unattended` in its own process, waiting for it up to 5 minutes, printing its line, and its warning where the clone passes its size limit. Each is a warning on failure and changes no exit code. `--dry-run` runs neither.
 - **Exits by how the landing ended.**
   - `0` — merged, after the clean-up; or closed, nothing to merge. Exit 0
     does not mean merged.
@@ -1109,8 +1145,19 @@ into it (COR-014). Instead the release flow owns its own merge verb, beside the
   - **dropped** by the queue — its checks failed on the merge it was about
     to make, or it no longer merged cleanly — exit 3, with what the queue
     reported; nothing is deleted. Fix it and run again;
-  - **head moved** after the checks were read — the PR is taken out of the
-    queue, so commits nobody checked do not merge; exit 3, nothing deleted.
+  - **head moved** after the checks were read, while the run waits — the PR
+    is taken out of the queue; exit 3, nothing deleted. Taking it out races
+    the queue, so commits nobody checked may merge, and which way it goes
+    turns on timing. Where taking it out finds the PR merged, the run says
+    at which head and exits 3, and a re-run deletes the head branch; where
+    it cannot tell whether the PR is out, it says how to take it out by
+    hand. Where the run's first reading at the new head already shows the
+    PR merged, that is a merge as above, exit 0, warned about as "Merges"
+    above says. Once a run has exited 4, nothing takes the PR out on a
+    push, and the queue may merge the later head. A release merged at a
+    later head is tagged as any other ("Does not tag" below), though the
+    run read only the earlier head's checks. Whether such a release is
+    tagged before a person has looked at it is open (#3357).
 
   Without a queue the merge is direct, pinned to the checked head; if GitHub
   then reports the PR queued rather than merged (a queue switched on
@@ -1134,9 +1181,7 @@ into it (COR-014). Instead the release flow owns its own merge verb, beside the
   its view answered with something that is not JSON among it — or how its
   base merges, before it asks anything says that this run asked nothing; so
   does one whose view names the head in another form than a full commit id,
-  which the landing refuses before it reads. When the head moved while the PR was queued and the queue merged
-  it before it could be taken out, the run says it merged, and at which head,
-  exit 3, nothing deleted; a re-run deletes the head branch.
+  which the landing refuses before it reads.
 - **Does not tag.** `release-tag.yml` cuts the backbone tag on the resulting
   push to `main` (VERSION-driven, PRJ-004); the merge and the tag stay split.
 - **Is idempotent**: on a closed PR it reports there is nothing to merge, and
@@ -1145,6 +1190,7 @@ into it (COR-014). Instead the release flow owns its own merge verb, beside the
   project-neutral.
 
 It stays **human-gated**: a human decides to run it; nothing auto-merges.
+One exception is the queue's merge of a later head ("head moved" above).
 
 ### The queue's check — `pkit release check-queue`
 

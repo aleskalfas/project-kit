@@ -49,7 +49,9 @@ from tests.visual_communication_project import (
     bound,
     copy_library,
     importable,
+    place,
     project,
+    reports_held,
     taken,
     write,
     write_list,
@@ -184,7 +186,7 @@ def test_a_role_that_names_no_picture_role_is_a_finding_in_the_component(
 #: The piece, and the libraries its lock names.
 PIECE = "masthead"
 PIECE_FOLDER = f"visual/pieces/{PIECE}"
-BRAND_FOLDER = f"visual/libraries/{logo.NAME}/{logo.VERSION}"
+BRAND_FOLDER = f"visual/libraries/{place(logo.NAME)}/{logo.VERSION}"
 LOCK = {"foundations": "1.0.0", logo.NAME: logo.VERSION, "tests": "1.0.0"}
 OUTPUT = "square"
 #: Where the piece's exports and previews lie, local to the clone.
@@ -251,7 +253,7 @@ def list_libraries(root: Path, **more: str) -> None:
                 "source": {"kind": kind},
                 "versions": {
                     folder.name: {"released": False}
-                    for folder in sorted((root / "visual" / "libraries" / name).iterdir())
+                    for folder in sorted((root / "visual" / "libraries" / place(name)).iterdir())
                 },
             }
             for name, kind in sources.items()
@@ -334,6 +336,14 @@ def plugins(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     producer.register(seam)
     yield
     seam.unregister(producer.NAME)
+
+
+@pytest.fixture(autouse=True)
+def reports_hold_their_schema(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Each report a look of the test writes holds to the report's schema."""
+    refused = reports_held(monkeypatch, viewing)
+    yield
+    assert refused == []
 
 
 def project_of(root: Path) -> Any:
@@ -566,7 +576,7 @@ def test_under_a_brand_that_gives_no_logo_the_part_is_not_drawn_and_no_piece_tak
 
 #: The edition the tests build on the brand `test-logo`.
 EDITION = "test-logo-edition"
-EDITION_FOLDER = f"visual/libraries/{EDITION}/1.0.0"
+EDITION_FOLDER = f"visual/libraries/{place(EDITION)}/1.0.0"
 
 
 def edition_of(root: Path, *, opened: bool) -> Path:

@@ -109,6 +109,8 @@ def _before_after(root: Path, args: argparse.Namespace) -> int:
         raise pl.Refused(f"the project holds no visual work, so no piece `{args.piece}`")
     piece = pl.read_piece(root, found.path, args.piece)
     held = libraries.Held(root, found.path)
+    for line in libraries.unplaced_said(held):
+        print(line)
     if args.back:
         look = looks.back(piece, held, args.base)
     else:

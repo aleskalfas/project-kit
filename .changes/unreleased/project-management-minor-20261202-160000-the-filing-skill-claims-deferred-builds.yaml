@@ -1,0 +1,19 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+  requires_backbone: release
+body: >
+  The pm skill's filing walkthrough files the claims on a record's deferred
+  builds (project-management DEC-087). For a record that names deferred
+  builds, it reads them with `pkit decisions deferred-builds`, and for each
+  start finds an open watch issue or files one: a Task with no parent, its `##
+  Deferred builds` section giving the start in a `Watches:` line, declared to
+  wait for nothing, left in Todo until a person closes it as completed on the
+  evidence that the start holds. For each point it then finds an open issue
+  that claims it, adds a `Builds:` line to an open issue that will build the
+  part, or files one, with a wait on the issue whose change proposes the
+  record and a wait on the watch issue, and names each claim when the record
+  is put to a person to accept. The issue templates list the `## Deferred
+  builds` section among their optional sections, and `body-format.yaml`
+  recommends it for every issue type. The README says so.

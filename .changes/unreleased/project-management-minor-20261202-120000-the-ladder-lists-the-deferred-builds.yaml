@@ -1,0 +1,18 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  `show-ladder` lists the project's deferred builds after its steps and before
+  its legend, whichever EPICs it shows (project-management DEC-087 point 6):
+  each deferred build owed that no open issue claims, with each closed issue
+  that claimed it and how it closed; each claimed by an issue closed as
+  completed and not shown built, with that issue and each open issue that
+  still claims it; each open issue's `Builds:` line that names no deferred
+  build the default branch owes, unless the issue has an open wait on an issue
+  other than a watch issue; and each open watch issue, with each open claim
+  that waits on it. It reads the default branch through the backbone, and
+  lists a build whose mark the backbone does not answer as untold, never as
+  built; where the backbone does not say which builds are owed, it lists none
+  and says why. Such reads are said above the ladder as `[partial]`. The
+  README says so.

@@ -1,0 +1,7 @@
+component: claude-code
+kind: none
+body: >
+  Internal. The lines of the adapter's scripts that load a module by its file
+  path or add a folder to the import path carry an exception of ruff's
+  banned-api rule with its reason, since project-kit's own lint now refuses
+  such a load elsewhere (#3736). Nothing you run changes.

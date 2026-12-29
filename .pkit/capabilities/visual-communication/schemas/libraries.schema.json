@@ -33,6 +33,11 @@
         ],
         "additionalProperties": false,
         "properties": {
+          "place": {
+            "description": "Where the library lies in a project's library folder: its owners, then its kind word, joined by `/`, such as `standard/brand` (DEC-084 points 1 and 2). Only the record of releases of a library the capability ships names it, once; a location's list names none, since the folders give a library's place there (point 5), and the check refuses it in one.",
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*/)+(foundations|brand|notation|parts)$"
+          },
           "source": {
             "type": "object",
             "required": [

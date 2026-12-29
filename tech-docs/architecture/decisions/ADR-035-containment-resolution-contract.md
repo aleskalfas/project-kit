@@ -64,10 +64,11 @@ applied to a third substrate).
 determinacy, one write constructor per substrate.** Four parts, structural only
 together: (i) **every containment consumer resolves the edge only by asking the
 seam** — `show-tree`, the [project-management:DEC-034](../../../.pkit/capabilities/project-management/decisions/DEC-034-cascade-slot-binding.md)
-closure-fold child-walk, and `close-issue`'s open-children walk all route through
-`resolve_children` for a parent's children, and the forward cascade, the closure
-cascade's eligibility report, the fold's per-candidate step and `show-tree` route
-through `resolve_parent` for an issue's parent; none re-parses body parent-refs
+closure-fold child-walk, `close-issue`'s open-children walk and the waits seam all
+route through `resolve_children` for a parent's children, and the forward cascade,
+the closure cascade's eligibility report, the fold's per-candidate step, `show-tree`
+and the waits seam route through `resolve_parent` for an issue's parent (refinement
+per [ADR-109](ADR-109-issue-waits-read-write.md)); none re-parses body parent-refs
 directly or compares a native parent with a first line itself, so there is one
 place containment is resolved and one place native-wins is enforced; (ii) **the
 seam unions the two substrates with native-wins dedup** — a child present under
@@ -381,7 +382,8 @@ parent and says so, a consumer that writes on the parent waits until they agree.
 
 "What are this parent's children, and via which substrate?" is answered by a
 **single read seam** (`resolve_children`), not re-derived per consumer. `show-tree`,
-the DEC-034 closure-fold child-walk, and `close-issue`'s open-children walk all
+the DEC-034 closure-fold child-walk, `close-issue`'s open-children walk and the
+waits seam (refinement per [ADR-109](ADR-109-issue-waits-read-write.md)) all
 resolve through it; none re-parses body parent-refs directly. The seam takes a
 parent number, and either acquires the corpus itself or accepts one the caller
 supplies *with* its completeness claim (point 5); it returns the resolved child set
@@ -411,8 +413,9 @@ is the one the first line names. *Unread* is the record that could not be read:
 the native parent is then not known, the first line is taken from the body the
 caller holds, and the result names the parent that line names and says the two
 were not compared. The forward cascade, the closure cascade's eligibility
-report, the fold's per-candidate step and the tree renderer resolve a parent only
-through it — the renderer through the comparison alone, with each issue's native
+report, the fold's per-candidate step, the tree renderer and the waits seam
+(refinement per [ADR-109](ADR-109-issue-waits-read-write.md)) resolve a parent
+only through it — the renderer through the comparison alone, with each issue's native
 parent taken from the native child sets it has already resolved, so it reads
 nothing upward. None compares a first line with a native parent itself.
 
@@ -422,10 +425,13 @@ names it in a form the issue's type allows, is read in one place
 the issue a line names is the same for `resolve_parent`, for the textual side of
 `resolve_children`, and for every consumer. A line reading `<Label>: #<N>` names
 issue N whatever its label, the spacing after the colon, or what follows the
-number; a milestone ref, in either of its forms, names none. Two things that match such a
+number; a milestone ref, in either of its forms, names none. Three things that match such a
 line are not readings of an issue's parent and sit outside the rule: the check of
-a body's shape before it is written (filing and editing), and the Milestone
-axis's count of milestone refs toward a Milestone's children. Likewise the
+a body's shape before it is written (filing and editing), the Milestone
+axis's count of milestone refs toward a Milestone's children, and the
+capability's one section reader, which reads a typed line such as
+`Blocked by: #<N>` inside a section of a body and never a first line
+(refinement per [ADR-109](ADR-109-issue-waits-read-write.md)). Likewise the
 scripts that write the native link read where the child sits natively before
 they write — the idempotency of point 3, not a resolution of the parent. A guard
 (`tests/test_pm_parent_reading_guard.py`) holds both halves: outside those named
@@ -827,9 +833,16 @@ The contract therefore carries a determinacy channel:
   it; where a lone first line is not in an allowed form, the forms the type
   allows. A first line in a form the type does not allow, under a native parent
   naming the same issue, is followed, with a note. A consumer that only *reads* —
-  the closure cascade's eligibility report, the fold, the tree renderer — follows
-  the native parent, counts the parent the first line names as well, and labels
-  the disagreement. The report checks every parent in this repository the fold
+  the closure cascade's eligibility report, the fold, the tree renderer, and the
+  waits seam, which reads an issue's ancestors for the waits they record and to
+  refuse a wait on one of them — follows the native parent, counts the parent the
+  first line names as well, and labels the disagreement. Where a record could not
+  be read, or a parent lies in another repository, the waits seam's answer on the
+  ancestors is not whole, since a parent whose waits it did not read may carry
+  the wait that holds the issue. Where a record could not be read, its writer
+  refuses the wait; a parent in another repository ends its writer's ancestor
+  check there, as it ends every upward walk of this seam (refinement per
+  [ADR-109](ADR-109-issue-waits-read-write.md)). The report checks every parent in this repository the fold
   counts the issue under, so the report and the gate cannot name different
   parents; a native parent in another repository it names and does not check —
   whether that parent may close is its own repository's question, the rule above
@@ -1163,8 +1176,9 @@ for the predicate to be right about.
 ## Implications
 
 - **One containment read seam** (`resolve_children` in `_lib/containment.py`) that
-  `show-tree`, the DEC-034 closure-fold child-walk, and `close-issue` resolve
-  through; no consumer re-parses body parent-refs directly. The *resolution* half is
+  `show-tree`, the DEC-034 closure-fold child-walk, `close-issue` and the waits seam
+  (refinement per [ADR-109](ADR-109-issue-waits-read-write.md)) resolve through; no
+  consumer re-parses body parent-refs directly. The *resolution* half is
   realized by the merged **#345**, the *acquisition + determinacy* half by **#865**,
   the *attributed unsupported verdict* by **#869**, and the last two consumers'
   convergence onto seam acquisition by **#863** (Context).
@@ -1174,12 +1188,15 @@ for the predicate to be right about.
   sets already resolved): the native parent is the parent wherever one was read,
   and how the two records stand — agreeing, native alone, first line alone,
   disagreeing, none, unread — comes back beside it. The forward cascade, the
-  closure cascade's eligibility report, the fold's per-candidate step and
-  `show-tree` resolve a parent only through it, and the first line is read in one
-  place (`_lib/body_parent_ref`) for both directions. A grep/AST guard
-  (`tests/test_pm_parent_reading_guard.py`) holds both halves: no script but the
-  reader matches a parent-ref line — the body-shape checks of `validate-issue` and
-  `edit-issue` and the Milestone axis's reader (`_lib/milestone`) excepted — and
+  closure cascade's eligibility report, the fold's per-candidate step,
+  `show-tree` and the waits seam resolve a parent only through it, and the first
+  line is read in one place (`_lib/body_parent_ref`) for both directions. A
+  grep/AST guard (`tests/test_pm_parent_reading_guard.py`) holds both halves: no
+  script but the reader matches a parent-ref line — the body-shape checks of
+  `validate-issue` and `edit-issue`, the Milestone axis's reader
+  (`_lib/milestone`) and the capability's one section reader, which reads a typed
+  line inside a section of a body, excepted (refinement per
+  [ADR-109](ADR-109-issue-waits-read-write.md)) — and
   none but the seam compares a native parent — `link-parent` and `set-field`,
   which read where a child sits natively before they write the link, excepted. One
   parametrised suite (`tests/test_pm_parent_resolution_parity.py`) drives every
@@ -1226,8 +1243,10 @@ for the predicate to be right about.
   where a first line in a form the issue's type allows is the only record, and
   otherwise writes nothing on the parent in doubt or above it and says what
   settles it; a consumer that only reads (the closure cascade's report, the fold,
-  `show-tree`) follows the native parent, counts the first line's parent as well,
-  and labels the disagreement. The closure cascade reports on exactly the parents
+  `show-tree`, the waits seam) follows the native parent, counts the first line's
+  parent as well, and labels the disagreement (refinement per
+  [ADR-109](ADR-109-issue-waits-read-write.md)). The closure cascade reports on
+  exactly the parents
   in this repository the fold counts the issue under.
 - **Across a repository boundary a consumer reads and never writes** — a native
   child in another repository that the container's sub-issue list names holds a

@@ -1,0 +1,32 @@
+answers:
+  - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/020-build-libraries/UC-107-use-brand-in-code.md
+    read:
+      - 20261105T140327Z-3a08d07c.yaml
+      - 20261105T210032Z-f3d993fd.yaml
+      - 20261106T002156Z-812bc5cd.yaml
+      - 20261107T124642Z-7a8e773a.yaml
+      - 20261107T134944Z-8d8d3cca.yaml
+      - 20261107T150704Z-dc1b19d8.yaml
+      - 20261108T214150Z-676eef59.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261109T201506Z-00d0d16c.yaml
+      - 20261109T222216Z-7e079af4.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261110T222245Z-de38af02.yaml
+      - 20261110T222753Z-50414ce4.yaml
+      - 20261111T090717Z-79117d13.yaml
+      - 20261111T115332Z-fe0ee923.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261124T120638Z-4e69866a.yaml
+      - 20261128T132319Z-37ac5a2e.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261203T232441Z-19f7b087.yaml
+      - 20261204T154804Z-540b92b2.yaml
+      - 20261210T092952Z-9b36cce3.yaml
+    revalidated:
+      at: 2026-12-11T16:07:39Z
+      outcome: unchanged
+      unchanged-because: DEC-001 point 9 still lets a live view read a brand's values written out as code, which is all this use case walks; the refinement adds only that, where the capability designs a live view, its code builds its components to the capability's pictures, a catalogue this use case neither offers nor needs.

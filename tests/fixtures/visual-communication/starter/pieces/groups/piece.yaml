@@ -2,10 +2,13 @@ pkit_schema: visual-communication:piece
 schema_version: 1
 
 # The groups' reference renders (DEC-007 point 3): groups side by side, in their default
-# family and tinted by the concepts they name, and the component field `group` naming the
-# block for every group, in English and in German, whose compound words and diacritics
-# stress its text. It has no option and no field of runs. Pinned with the test brand, the
-# starter and the test notation, so only a person moves what they draw.
+# family with no word for `hue`, so `plain`, and tinted by the concepts they name, the
+# component field `group` naming the block for every group; and with `hue: places`, five
+# groups, the first four each in its place's family but the one that names a concept, and
+# the fifth, past those the pattern names, in the group block's own. In English and in
+# German, whose compound words and diacritics stress its text. It has no field of runs.
+# Pinned with the test brand, the starter and the test notation, so only a person moves
+# what they draw.
 top: foundations/deck
 brand: test-brand
 notations: [test-notation]

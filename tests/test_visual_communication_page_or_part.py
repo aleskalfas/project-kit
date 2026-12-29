@@ -297,5 +297,9 @@ def test_the_brand_checked_alone_judges_its_drawings_reading_of_as(tmp_path: Pat
     no_default = {"by": ":as", "part": "author"}
     root = deck(tmp_path / "no-default", drawing=cover(parts__author__when=no_default))
     assert judged(root, layout.AS_SWITCH) == [
-        ("fails", "visual/libraries/test-brand/1.1.0/components/cover.yaml", "parts.author.when")
+        (
+            "fails",
+            "visual/libraries/test-brand/brand/1.1.0/components/cover.yaml",
+            "parts.author.when",
+        )
     ]

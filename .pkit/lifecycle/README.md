@@ -10,6 +10,7 @@ pkit:
         - .pkit/agents/tool_access.py
         - .pkit/lifecycle/capability_records.py
         - .pkit/agents/definition_source.py
+        - .pkit/agents/overlay_values.py
         - .pkit/lifecycle/templates/README.md
         - src/project_kit/__init__.py
         - src/project_kit/lifecycle_ownership.py
@@ -18,6 +19,7 @@ pkit:
         - src/project_kit/sync.py
         - src/project_kit/install.py
         - src/project_kit/upgrade.py
+        - src/project_kit/cli.py
         - src/project_kit/capabilities.py
         - src/project_kit/visibility.py
         - src/project_kit/loaded_rules.py
@@ -35,12 +37,49 @@ pkit:
         - src/project_kit/package_validate.py
         - hatch_build.py
         - .pkit/capabilities/project-management/scripts/_lib/merge_queue.py
+        - .pkit/capabilities/software-engineering/scripts/_lib/conventions.py
         - .pkit/migrations/backbone/2.0.0/002-move-answers-to-files.sh
         - .pkit/schemas/backbone/package.schema.json
         - .pkit/schemas/backbone/config.schema.json
         - .pkit/schemas/backbone/filler.schema.json
         - .pkit/schemas/backbone/rule-set.schema.json
-      record: [COR-001, COR-004, COR-005, COR-010, COR-017, COR-027, COR-030, COR-031, COR-041, "COR-050#1", "COR-052#5", COR-053, "COR-059#2", "COR-059#3", COR-061, "COR-062#9", "COR-062#11", "ADR-057#2", "COR-052#6", "COR-051#5", COR-019, "COR-059#9", "ADR-065#9", "ADR-065#10", "living-docs:DEC-001", ADR-003, ADR-051, "ADR-055#3", ADR-059, "ADR-065#1", "ADR-086#1", "ADR-087#1", "ADR-087#2", "ADR-088#7"]
+      record:
+        - COR-001
+        - COR-004
+        - COR-005
+        - COR-010
+        - COR-017
+        - COR-027
+        - COR-030
+        - COR-031
+        - COR-041
+        - "COR-050#1"
+        - "COR-052#5"
+        - COR-053
+        - "COR-059#2"
+        - "COR-059#3"
+        - COR-061
+        - "COR-062#9"
+        - "COR-062#11"
+        - "ADR-057#2"
+        - "COR-052#6"
+        - "COR-051#5"
+        - COR-019
+        - "COR-059#9"
+        - "ADR-065#9"
+        - "ADR-065#10"
+        - "living-docs:DEC-001"
+        - ADR-003
+        - ADR-051
+        - "ADR-055#3"
+        - ADR-059
+        - "ADR-065#1"
+        - "ADR-086#1"
+        - "ADR-087#1"
+        - "ADR-087#2"
+        - "ADR-088#7"
+        - ADR-040
+        - "ADR-110#1"
       artefact:
         - .pkit/lifecycle/manifest.md
         - .pkit/lifecycle/component-registry.md
@@ -116,7 +155,8 @@ The lifecycle keeps a project's state in these places under `.pkit/`:
 ├── manifest.yaml                                    ← backbone manifest (recorded version + component registry + the project's agent choices)
 ├── agents/
 │   ├── tool_access.py                               ← the reader of an agent's tool access, propagated as ownership.py is (the agents README, "Tool access")
-│   └── definition_source.py                         ← the picker of which definition of each name is the agent, propagated as ownership.py is (the agents README, "Name-collision precedence")
+│   ├── definition_source.py                         ← the picker of which definition of each name is the agent, propagated as ownership.py is (the agents README, "Name-collision precedence")
+│   └── overlay_values.py                            ← the one reader of what the agents overlay gives a category, propagated as ownership.py is (the agents README, "How an overlay entry is read")
 ├── lifecycle/
 │   ├── ownership.py                                 ← the ownership predicates (see "Reconciling derivable state")
 │   └── capability_records.py                        ← the reader of the registry, each capability's skips and the agent choices, propagated as ownership.py is (component-registry.md)
@@ -350,9 +390,10 @@ Either way, the kit-side spec at the recorded version is the source of truth for
 
 ### What sync writes
 
-`pkit sync` reconciles a project at the release it records, and moves no version (COR-059 point 2). Among the project's files it writes three kinds of thing, and no other:
+`pkit sync` reconciles a project at the release it records, and moves no version (COR-059 point 2). Among the project's files it writes four kinds of thing, and no other:
 
 - **The methodology's content** at the recorded release: its trees, adapters included, and each installed capability the running pkit ships at the version the project records ("The downgrade guard on capability refresh", below). A project-owned path is never overwritten.
+- **Each externally-sourced capability's copy, at its pin:** the content of the source and ref its manifest records, outside its `project/` tier ("The externally-sourced origin: match the pin", below).
 - **Derivable state:** the capabilities' rules index, the deployed skills and agents, `.pkit/.gitignore` <!-- unanchored: names the file the step reads or writes, not its content -->, pkit's region of the clone's local exclude file where the project is private, the agent workspace and its line in that file, and the query commands' environments.
 - **The project's own paths, through merge delivery only,** in its tier that asks nothing. For Claude Code it merges `.claude/settings.json` <!-- unanchored: names the file the step reads or writes, not its content --> and `CLAUDE.md`, adding the methodology's entries and never removing one the project wrote. A tier that asks never runs in sync. Merge delivery may create its own target file where it is missing, such as `CLAUDE.md`, as merge, not as seeding.
 
@@ -365,6 +406,19 @@ The reconciliation above assumes a kit-side spec to reconcile against — true f
 The skip is scoped to *reconciliation against the kit source only*. Everything else is unchanged: deploy primitives still run (the capability's skills/agents re-materialise in the harness), dependency gating still counts the capability as installed, and structural self-consistency validation still applies against the adopter's own tree (which is its spec). Origin governs source-reconciliation, not participation or self-validation.
 
 One boundary case (COR-031): if a same-named capability *now* also ships from kit source — graduation arriving before graduation is specified — `sync` surfaces the collision rather than silently shadowing either tree, so the adopter can decide. The default skip applies only while no kit capability of that name exists.
+
+### The externally-sourced origin: match the pin
+
+An `externally-sourced` capability is authored in another git repository and installed at a pin, a tag or a commit's full id, which its per-component manifest records with the source and the commit the ref named at install (COR-041; [`manifest.md`, "Per-component manifest"](manifest.md#per-component-manifest-one-per-installed-component)). Its kit-side spec is the pin's content, never the running pkit's bundle. So `sync` never reads it as shipped, and propagation for it is matching the pin (COR-059 point 2):
+
+- **Each run fetches the pin again,** whole, with the person's own git credentials and none of pkit's.
+- **The copy is brought to that content.** A file the pin holds is restored, one it does not hold is removed, and the artefacts the project skipped stay out. The `project/` tier is left as it is, and the copy writes no folder whose name is `project` in another case, which a filesystem that ignores case takes for it.
+- **The pin never moves.** Sync writes no manifest, so the recorded pin and version stay. A transition that moves a pin is not built yet, and `pkit upgrade` leaves the capability as it is.
+- **It degrades loudly.** Where the source cannot be reached, holds no such ref, refuses the credential, or holds no capability of the name, the copy is kept as it is, a `⚠ WARNING` line names why, and the rest of sync runs. So does a pin whose tag now names another commit than the pin records, or, where the pin records none, holds another version than the project records: only a person takes the tag's new content, by uninstalling the capability and installing it again. So does content whose `requires_backbone` excludes the backbone the project records, since sync gates what it lands as install does.
+- **`--dry-run` fetches nothing,** and reports `would match`.
+- **A capability of the same name in the running pkit's bundle** is named in the report, and never copied over it.
+
+In the methodology's own source repository, sync's self-host path matches no pin, as it copies nothing, and install from another repository is refused there.
 
 <a id="the-downgrade-guard-on-capability-refresh-issue-524"></a>
 ### The downgrade guard on capability refresh
@@ -384,6 +438,10 @@ The tier map above — which trees the kit owns, which are the project's, and ho
 It answers a **second, narrower** question beside it: `is_adopter_owned_by_tier(rel_posix)` — *does this `.pkit/`-relative path sit on the project side of the no-shared-files split, by tier alone?* The two are not interchangeable, and picking the wrong one is a real error. `is_sync_managed` additionally consults a capability's **registration** (an unregistered or `incubated-in-repo` capability is not sync-managed whatever its tier) and reads everything *outside* `.pkit/` as unmanaged — so `src/`, which legitimately ships, answers False. A caller asking "may this be distributed?" needs the tier predicate; a caller asking "is this the kit's to manage, so an agent may not claim write authority over it?" needs `is_sync_managed`. Note what that second question is **not**: `pkit sync` does not call it. Sync decides what it writes through the copy path's own ownership handling, so a wrong answer here cannot overwrite an adopter's file — it can only misplace write authority. The name invites the other reading. Pass **`is_adopter_owned_by_tier`** a file path: its depth-free `project/` case reads every part except the last, so a directory path naming the tier itself (`agents/project`) answers False — though its other cases do match on a final component, so this is a rule about that case rather than about the whole predicate. `is_sync_managed` is deliberately the other way: it matches the declared tier positions by *prefix*, so the tier directory itself answers "the adopter's" — its consumer passes overlay entries, which are usually directories. "Is this *directory* the adopter's tier?" is a different question, and the packaging hook declares its own answer rather than asking this predicate.
 
 It lives here rather than in the CLI package for the reason for the permission decision core: an adapter's deploy primitive runs **in the adopter's tree**, where the globally-installed `pkit` runtime is not importable. Propagated in-tree code is the only home both the CLI and a propagated adapter script can reach, so the area is propagated and the module ships with it. Dependency direction is inward — the CLI imports it, each adapter imports it, and it imports neither.
+
+**The rule for comparing a path** ([ADR-110](../../tech-docs/architecture/decisions/ADR-110-overlay-statement-deploy.md) point 1). The module holds one more answer every part asks: `repository_path(target_root, raw_path)`, a path as the agents overlay or a configuration value writes it, made a POSIX path relative to the repository's root, `.` for the root, or None where it names no path in the repository. Surrounding whitespace goes, empty and `.` segments are dropped, and a `..` removes the segment before it; a path that `..` or an absolute form places outside the root names none. An absolute path is taken where it lies within the root as the caller gives it or with the root's links followed, the one thing the rule resolves: it follows none of the entry's own links and asks nothing of whether the path exists. A backslash is a character of the path, and a glob is left as written. Every part that compares a path the overlay gives compares by this rule alone, on both sides: the exactly-one-owner check of `pkit refs validate`, the check of write grants below, the documentation roots, the stamping and the numbering of ADRs, visual-communication's check of the designer's grant, and software-engineering's answer that gives its agents the project's conventions. A second rule would let two parts read one entry as two paths.
+
+**The direction between the two modules.** The agents area's reader of overlay values, `.pkit/agents/overlay_values.py`, is the one reader of what the overlay gives a category, and it never loads this module: it compares no value as a path. This module loads that reader lazily, from the agents area of its own tree, only to tell which categories a capability's agent names in `owns` (`capability_agent_categories`), and raises `CategoriesUnread` where it cannot load it. So this module still loads with no other module beside it, and its tier predicates and its rule answer so.
 
 `is_sync_managed`'s first consumer is the agent-overlay write-authority check, the no-shared-files invariant applied at the agent surface ([ADR-088](../../tech-docs/architecture/decisions/ADR-088-capability-default-write-paths.md) point 7). A grant in a category it binds may not reach sync-managed content, nor a registered externally-sourced capability's folder outside its `project/` tier. The module holds the test (`sync_managed_offences`) and the categories it binds (`bound_categories`): core's write-carrying set, `WRITE_CARRYING_CATEGORIES`, and each category a capability's agent owns. Re-deriving either per adapter would fork the ownership rule and silently skip the check on the next harness, so a test fails any adapter script that carries a copy.
 

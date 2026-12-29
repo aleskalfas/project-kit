@@ -11,7 +11,17 @@ pkit:
         - src/project_kit/install.py
         - src/project_kit/refs.py
         - src/project_kit/scaffolds.py
-      record: [COR-001, COR-003, COR-005, COR-006, COR-007, COR-013, COR-015, COR-017, COR-020, COR-068]
+      record:
+        - COR-001
+        - COR-003
+        - COR-005
+        - COR-006
+        - COR-007
+        - COR-013
+        - COR-015
+        - COR-017
+        - COR-020
+        - COR-068
       artefact:
         - ACT-developer
         - ACT-ai-agent
@@ -38,7 +48,9 @@ pkit:
         - .pkit/cli/README.md#validate
         - .pkit/cli/README.md#authoring-commands
         - .pkit/cli/README.md#new-decision-namespace-slug---yes
-      source: [claude-code-skills, claude-code-plugins]
+      source:
+        - claude-code-skills
+        - claude-code-plugins
 ---
 
 # Skills

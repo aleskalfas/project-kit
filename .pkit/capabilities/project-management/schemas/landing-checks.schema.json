@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://project-kit/capabilities/project-management/landing-checks.schema.json",
+  "title": "The checks at the landing — the value of pkit::work-tracking:landing-checks, version 1",
+  "description": "The data point's companion schema (COR-052 point 5; project-management:DEC-089 point 1). The value is the checks the landing command runs on the change it lands, each a check a capability or the project asks it to run. The point is `additive`, keyed by the check's id, so a check leaves only through the project's removal override with its reason. Beside the entry, under `$defs`, the schema gives what the landing command and a check's command rely on in each other: the document the command takes on standard input (`input`), what it prints (`answer`) and the form of a finding (`finding`). The point's version covers them all, and rises on a change that breaks any of them (COR-053 point 5).",
+  "type": "array",
+  "items": { "$ref": "#/$defs/check" },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1 },
+    "path": {
+      "description": "A path relative to the repository's root, with forward slashes.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*\\\\)"
+    },
+    "commit": {
+      "description": "A commit's full id.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+    },
+    "check": {
+      "description": "One check at the landing (DEC-089 point 1). A capability's check names a command its capability registers in `command`; a project's check, whose id starts with `project.`, names a file of the project's own in `file`, and carries the declaration of the query contract in `query-contract` itself (COR-052 point 8).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "bound"],
+      "properties": {
+        "id": {
+          "description": "The check's id, its key in the point, and the key under which this capability's project configuration may lengthen its bound (`landing_checks.bounds`). A project's starts with `project.`, a prefix no capability's check uses.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)*$"
+        },
+        "name": {
+          "description": "The check, in words a person reads, such as `the floor of checks`: the warning names the check by it.",
+          "$ref": "#/$defs/text"
+        },
+        "description": { "$ref": "#/$defs/text" },
+        "command": {
+          "description": "A capability's check: the command its capability registers, a reference into its `commands:` tree whose leaf declares `query-contract: true`.",
+          "$ref": "#/$defs/text"
+        },
+        "file": {
+          "description": "A project's check: the file of the project's own that runs it, relative to the repository's root (COR-052 point 8).",
+          "$ref": "#/$defs/path"
+        },
+        "query-contract": {
+          "description": "A project's check: its declaration that its file keeps the query contract.",
+          "type": "boolean"
+        },
+        "bound": {
+          "description": "How long one run of the check's command may run, in seconds, all it runs inside it included (DEC-089 point 3). The project may set a longer one under `landing_checks.bounds` in this capability's project configuration; the backbone's means applies the longer.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 7200
+        }
+      },
+      "oneOf": [
+        { "required": ["command"] },
+        { "required": ["file", "query-contract"] }
+      ],
+      "x-pkit-entry-command": {
+        "command": "command",
+        "file": "file",
+        "declaration": "query-contract",
+        "bound": "bound",
+        "project-files": true,
+        "project-id-prefix": "project."
+      }
+    },
+    "input": {
+      "description": "The document a check's command takes on standard input: the change, as two commits, and nothing of the tracker (DEC-089 point 2). Neither commit is checked out, and the command runs from the root of another tree, so it reads both from git objects. What it compares the head with, and how it finds where the head left the base, is the check's own.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base", "head"],
+      "properties": {
+        "base": {
+          "description": "The tip of the branch the pull request targets, as the landing run read it.",
+          "$ref": "#/$defs/commit"
+        },
+        "head": {
+          "description": "The pull request's head the landing run pinned.",
+          "$ref": "#/$defs/commit"
+        }
+      }
+    },
+    "answer": {
+      "description": "What a check's command prints on standard output, one JSON document, and nothing else. A command that ran its check exits zero whatever it found; its findings say whether it failed (DEC-089 point 2). Any other ending, and anything else printed, is no answer, which slows the merge as a failing finding does (DEC-089 point 8).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["findings"],
+      "properties": {
+        "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } }
+      }
+    },
+    "finding": {
+      "description": "One finding, in the form of software-engineering's floor of checks, field for field, with the file optional (DEC-089 point 2). Its standing is `new`, which fails the check, `held`, which the base already had, or `reported`, a fact the check states and never fails on. A finding on a limit also gives its measure, the limit, the measured value and the item it measures.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule", "message", "standing"],
+      "properties": {
+        "part": {
+          "description": "The part of the check that found it, such as the floor's bundle; null for the check's own.",
+          "type": ["string", "null"],
+          "minLength": 1
+        },
+        "tool": {
+          "description": "The tool that found it; null for a finding of the check's own.",
+          "type": ["string", "null"],
+          "minLength": 1
+        },
+        "rule": { "$ref": "#/$defs/text" },
+        "file": {
+          "description": "The file, relative to the repository's root; absent or null for a finding on the whole change.",
+          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/path" }]
+        },
+        "line": {
+          "description": "The line, from 1, where the finding has one.",
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "message": { "$ref": "#/$defs/text" },
+        "standing": { "enum": ["new", "held", "reported"] },
+        "measure": { "type": "string" },
+        "limit": { "type": "number" },
+        "value": { "type": "number" },
+        "item": { "type": "string" }
+      }
+    }
+  }
+}

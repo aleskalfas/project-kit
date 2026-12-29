@@ -10,7 +10,20 @@ pkit:
         - .pkit/schemas/_defs/process.schema.json
       artefact:
         - .pkit/process/engine.md#the-operations
-      record: [COR-032, COR-033, COR-034, COR-035, COR-036, COR-037, COR-038, COR-040, COR-042, COR-053, "ADR-023#1", ADR-036, ADR-062]
+      record:
+        - COR-032
+        - COR-033
+        - COR-034
+        - COR-035
+        - COR-036
+        - COR-037
+        - COR-038
+        - COR-040
+        - COR-042
+        - COR-053
+        - "ADR-023#1"
+        - ADR-036
+        - ADR-062
 ---
 
 # The shape

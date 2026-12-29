@@ -1,0 +1,6 @@
+component: backbone
+kind: none
+body: >
+  Internal. project-kit registers product-development in its own manifest,
+  lists its README among its pages, and retires the exploration note that
+  produced its first record. Nothing you run changes.

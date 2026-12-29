@@ -79,8 +79,8 @@ class MoveIssueInProcess:
 
     `run` takes the child's command and runs move-issue's `main()` here on its
     arguments, against `issue` as its fetch returns it at move time. Its
-    membership, session and bootstrap gates pass, no board carries state, and
-    its hooks are silent; its engine read meets whatever answers
+    membership, session and bootstrap gates pass, the checks of waits are off,
+    no board carries state, and its hooks are silent; its engine read meets whatever answers
     `subprocess.run` (a `FakeEngine`). It makes no write: a move that gets as
     far as a `gh` call or a label write fails the test. `runs` holds each
     command."""
@@ -99,6 +99,8 @@ class MoveIssueInProcess:
         monkeypatch.setattr(mi, "gh_run", _no_write)
         monkeypatch.setattr(mi, "_gh_apply_state_label", _no_write)
         monkeypatch.setattr(mi, "fire_hooks", lambda *_a, **_kw: None)
+        off = mi.wait_gates.waits_key.Key(mi.wait_gates.waits_key.OFF, "`waits_checks` is off")
+        monkeypatch.setattr(mi.wait_gates, "gate_key", lambda *_a, **_kw: off)
         self.module = mi
         self.runs: list[list[str]] = []
 

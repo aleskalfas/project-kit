@@ -1,0 +1,80 @@
+answers:
+  - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/040-work-in-parallel/UC-083-plan-across-scopes.md
+    read:
+      - 20261101T152616Z-c96602dc.yaml
+      - 20261102T131450Z-cd4d7951.yaml
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261103T031815Z-f06744e6.yaml
+      - 20261103T065853Z-f03fd970.yaml
+      - 20261104T173413Z-2852fd21.yaml
+      - 20261105T111306Z-d2872d86.yaml
+      - 20261105T125441Z-87b370f0.yaml
+      - 20261105T213812Z-344be429.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T082938Z-b6b1d9a3.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261111T213910Z-c5b6d5a4.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261112T131241Z-2fe9141e.yaml
+      - 20261112T135407Z-115865f2.yaml
+      - 20261112T235648Z-31cd7a21.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261113T104927Z-f6afe126.yaml
+      - 20261113T222453Z-06dececb.yaml
+      - 20261114T135441Z-fd5c2dc0.yaml
+      - 20261114T140804Z-6f794478.yaml
+      - 20261114T212806Z-aa41ed9e.yaml
+      - 20261115T090812Z-225d76fb.yaml
+      - 20261115T101625Z-39c9fced.yaml
+      - 20261115T162304Z-326cf373.yaml
+      - 20261115T180458Z-4e13664f.yaml
+      - 20261115T202513Z-2d70bae9.yaml
+      - 20261115T215333Z-1b18b920.yaml
+      - 20261115T224755Z-89ab25f5.yaml
+      - 20261116T072033Z-1fa3401d.yaml
+      - 20261116T095840Z-547638af.yaml
+      - 20261116T103723Z-5450c4f7.yaml
+      - 20261117T010941Z-d7ea213a.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T110156Z-9a08eba0.yaml
+      - 20261118T162554Z-507129b2.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261119T000044Z-b8eeff55.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261126T220933Z-3e415435.yaml
+      - 20261126T221238Z-1f395312.yaml
+      - 20261127T082720Z-4df0b388.yaml
+      - 20261127T183743Z-856333ab.yaml
+      - 20261128T052535Z-1edaaa88.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261129T030251Z-a3215f8e.yaml
+      - 20261129T162049Z-9414effd.yaml
+    revalidated:
+      at: 2026-11-29T18:00:03Z
+      outcome: unchanged
+      unchanged-because: Three changes touched what it rests on, and none alters what it states. COR-013's refinements by COR-075 change how the deploy opens each agent's instructions with its overlay's values, which no step here reads. seats still lists the seats, their scopes and pools, and only counts the Tasks a seat owns outside its pools from the owner summary where one is kept. create-issue and edit-issue gain flags and reports for a Task's waits; a Task that needs another scope's Task still names it in its Dependencies section, batch-plan.md is unchanged, and with the waits checks off, as project-kit keeps them, that section is how next-task reads it.
+      deferred:
+        - anchor:
+            kind: record
+            value: project-management:DEC-005
+          reason: "DEC-005's top line, from DEC-085, has 'blocked by' between issues be the tracker's own link, or a typed line where the project selects it, read through one reader. Step 5, the postconditions and the minimal guarantee, where a Task's ## Dependencies section names the Tasks it waits on, change with DEC-085's build, project-kit#3553, which brings the writer of waits and the pm skill's filing steps, as DEC-085's Implications say."
+        - anchor:
+            kind: record
+            value: project-management:DEC-025
+          reason: DEC-025, refined by DEC-085, says that DEC-085 decides how an issue's waits are recorded and read, and that only lanes wait for lived evidence. The open question's 'Typed Blocked by lines, and the Tasks ready to start that those lines give, are DEC-025's. That record names them, to be built once lived evidence answers its open questions' changes with DEC-085's build, project-kit#3553.
+        - anchor:
+            kind: record
+            value: project-management:DEC-059#7
+          reason: "DEC-085's refinement of DEC-059 point 7 has a ready Task in Backlog declare its waits and have none open, its ancestors' among them, read in full, and keeps the reading of the ## Dependencies section until a project turns DEC-085's checks on. The worker and lead agents' line, where each Task names in that section the Tasks it waits on, and step 8, where the filed issues join the ready Tasks, change with DEC-085's build, project-kit#3553. DEC-081's refinement of DEC-059 point 7 lets a worker's directing seat name the ready Task the worker takes next. next-task --task, which takes such a Task only where the clone could take it of its own choosing, is built. Step 8, where each seat's agent takes its Tasks as UC-084 describes, gains the directing seat's message once the loop that sends and takes it is built, project-kit#3523."
+        - anchor:
+            kind: record
+            value: project-management:DEC-066#1
+          reason: "DEC-066 point 1, refined by DEC-085, has the later of two Tasks that share a file name the earlier among its dependencies, waits as DEC-085 point 1 defines them, and say in its ## Dependencies section that they share a file. The minimal guarantee that this section names the earlier Task reads the section as the only place a dependency is named, and changes with DEC-085's build, project-kit#3553."

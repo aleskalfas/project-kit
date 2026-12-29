@@ -4,6 +4,11 @@
 # of its version folder), so the check reads from the files alone whether a version
 # still holds what was released.
 #
+# A library the capability ships keeps its released versions in a record of the same
+# format, which also names, once, the place the library lies at in a project's library
+# folder, `place: standard/<kind word>` (DEC-084 point 2). A location's list names no
+# place: the folders give a library's place there (point 5), and the check refuses one.
+#
 # The body below is the reference instance.
 
 pkit_schema: visual-communication:libraries

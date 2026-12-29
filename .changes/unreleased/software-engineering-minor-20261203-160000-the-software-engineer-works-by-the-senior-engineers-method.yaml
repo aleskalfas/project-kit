@@ -1,0 +1,15 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Changed
+body: >
+  The software-engineer's definition carries the senior engineer's method
+  DEC-008 decides: it reads the code a piece touches and searches for what it
+  can reuse before writing, frames the structure in its short design, weighs
+  what a change can break, names each judgement call and restructuring, and
+  checks its diff against the conventions, the pages and its short design. It
+  drops its step on cheap upfront robustness, which moves to the general page,
+  and no longer expects the critic to pressure-test its approach: its change's
+  reviewers, and the architect where it touches the big picture, judge its
+  design. The code-reviewer leaves the general page's Security section to the
+  security-reviewer, so one defect draws one block.

@@ -1,0 +1,7 @@
+component: software-engineering
+kind: none
+body: >
+  Internal. DEC-005 point 5 says that the backbone's means runs a bundle's
+  command under the longer of the bound its entry declares and the one the
+  project sets, which the floor's check passes it. The floor's check is not
+  built yet, so nothing you run changes.

@@ -1,0 +1,17 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  The reader of an issue's waits (DEC-085, ADR-109, #3619). `scripts/_lib/waits`
+  gives one issue's waits, read from GitHub's blocked-by links and the typed
+  `Blocked by: #N` lines of its Dependencies section alike, its own and its
+  ancestors', with a verdict on each saying whether it is whole and findings
+  with no severity; read over a listing, whose rows carry each issue's links,
+  it gives a Task the same answer. A failed read of links is attributed by
+  asking the tracker's schema whether its issues have them. The substrate map
+  takes `waits: native | textual` and, beside `waits: textual`,
+  `no-blocked-by-links: true`, which pre-check reports where it counts for
+  nothing. The capability's configuration takes `waits_checks: true`, read only
+  as the default branch holds it. Nothing holds or refuses a Task by its waits
+  yet: next-task reads the Dependencies section as before.

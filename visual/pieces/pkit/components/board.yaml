@@ -1,0 +1,88 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# The issue workflow on the page of how a capability uses a process, as the task board a
+# developer knows: its states as columns in their order, left to right, each headed by the
+# move that brings work there. Under one state stands a piece of work, and under another
+# the answer the engine gives when the work tries to move there, an arrow running from the
+# one to the other along the row. The answer is set by its weight alone: the brand and the
+# notation hold no sign for a refusal, as on the permissions page.
+status: experimental
+about: >-
+  A row of states, each drawn by the piece's state, an arrow in the lane between two. Under
+  the state `at` names stands a card, a piece of work; under the state `to` names stands
+  the answer to its move there, in the strong type over a line in the secondary text; an
+  arrow runs from the card to the answer.
+
+options:
+  at: {item: states}
+  to: {item: states}
+
+fields:
+  type: object
+  required: [states, work, answer]
+  properties:
+    states:
+      type: array
+      minItems: 2
+      description: The states, in their order, each with the fields of the state.
+      items: {type: object}
+    work:
+      type: string
+      description: The piece of work, its name a strong run and what it needs a plain run.
+      x-pkit-prose: true
+      x-pkit-runs: [plain, strong]
+    answer:
+      type: string
+      description: The engine's answer to the move, its word a strong run and its reason a plain run.
+      x-pkit-prose: true
+      x-pkit-runs: [plain, strong]
+
+values:
+  lane: "=@space.4 + @space.3"
+
+parts:
+  states:
+    repeat: states
+    draw: piece/state
+    width: "=:width"
+    row: {gap: "=lane", sizes: equal, align-items: stretch}
+  # The piece of work, under its state, as a card of the page's own ground edged in the
+  # line, so it reads as a thing on the board rather than a column of it.
+  card:
+    box: {fill: background, stroke: line, stroke-width: "=@starter.edge", rx: "=@starter.corner"}
+    x: "={at}.x"
+    y: "=states.bottom + @space.3"
+    width: "={at}.width"
+    height: "=work.height + 2 * @space.2"
+  work:
+    lies-over: [card]
+    text:
+      content: work
+      style: {by: work, plain: type.body, strong: type.strong}
+      fill: {by: work, plain: text-secondary, strong: text-primary}
+    x: "={at}.x + @starter.inset"
+    y: "=card.y + @space.2"
+    width: "={at}.width - 2 * @starter.inset"
+  # The engine's answer, under the state the move tries to reach, its first line level
+  # with the card's.
+  answer:
+    text:
+      content: answer
+      style: {by: answer, plain: type.body, strong: type.strong}
+      fill: {by: answer, plain: text-secondary, strong: text-primary}
+    x: "={to}.x + @starter.inset"
+    y: "=card.y + @space.2"
+    width: "={to}.width - 2 * @starter.inset"
+  move:
+    line:
+      stroke: text-primary
+      stroke-width: "=@starter.connector"
+      marker-end: arrow
+    x1: "=card.right + @space.2"
+    y1: "=card.y + @space.2 + @space.3"
+    x2: "=answer.x - @space.2"
+    y2: "=card.y + @space.2 + @space.3"
+
+preferred:
+  height: "=max(card.bottom, answer.bottom)"

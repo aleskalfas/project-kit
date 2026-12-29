@@ -1,0 +1,18 @@
+component: project-management
+kind: minor
+body: >
+  The person lands a seat's pull request from any clone, and a project that runs
+  no checks on its pull requests lands without waiting for them (DEC-093). The
+  ownership guard no longer refuses `land-work`, nor `done-work`'s merge and the
+  moves after it, on a Task another instance owns: where another instance owned
+  it, the merge posts one comment naming that owner and the seat the landing
+  clone holds, or that it holds none. `done-work` on its own still refuses, on
+  such a Task, a run that posts a bypass's audit comment and its move of a Task
+  still In Progress to Review ahead of the merge. `move-issue` takes
+  `--for-merge <PR>`, which `done-work` passes on each move it makes to land a
+  PR outside the guard. A new key in the capability's project configuration,
+  `pull_request_checks: false`, read as the default branch holds it, declares
+  that the project runs no checks on pull requests: `land-work` then confirms
+  it, from the head's workflows, the checks the base requires and one read of
+  the head's checks, and goes on at once where all three hold, warning and
+  waiting as before where one fails. Without the key nothing changes.

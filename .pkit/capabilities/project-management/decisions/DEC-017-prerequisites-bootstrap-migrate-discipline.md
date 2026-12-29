@@ -28,14 +28,14 @@ The capability ships **three programmatic scripts** under `scripts/`, each with 
 
 **Discipline.** Read-only. Compares the adopter's GitHub state and project-side configuration against the capability's schemas and reports gaps. Exits non-zero on any failure; zero when no check fails — every check passed, was legitimately skipped, or reported a non-blocking warning.
 
-**Hard-gate role.** The pm composite skill's dispatcher makes "Step 0: run pre-check" the first step of every operation. The operation refuses to proceed on any failure. The gate is **programmatic**, not the agent's interpretation of the output — the script's exit code is the contract.
+**Hard-gate role.** The pm composite skill's dispatcher makes "Step 0: run pre-check" the first step of every operation. The operation refuses to proceed on any failure. The gate is **programmatic**, not the agent's interpretation of the output — the script's exit code is the contract. Where no check fails, the first step shows the person each warning pre-check reports, and the operation goes on; a caller that reads one check's outcome reads it by the check's key in the machine-readable report (refinement per [project-management:DEC-074-board-check-warns]).
 
 **Checks at v0.2.0** (the version this DEC lands in):
 
 1. `git` and `gh` are invocable; versions captured for diagnostics.
 2. `gh auth status` returns valid for the target host.
 3. The repository (`gh repo view`) is accessible and matches the expected owner/name.
-4. Projects v2 board (conditional on adopter config declaring one): `gh project view` resolves the declared board id.
+4. Projects v2 board (conditional on adopter config declaring one): `gh project view` resolves the declared board id. Where the board does not answer, the check warns and fails nothing; a configuration that declares a board and gives no value its schema admits as a board number fails (refinement per [project-management:DEC-074-board-check-warns]).
 5. Required labels exist: every value in [project-management:DEC-012-classification-axes]'s `type` axis as a `type:<value>` label. In label-fallback mode (no board): also `priority:<value>` and `workstream:<value>` per the configured value sets.
 6. Default branch (`gh api repos/:owner/:repo`) matches the project's declared default branch — the backbone's, declared once for every reader; the capability keeps no setting of its own for it (refinement per COR-054).
 7. The project-side adopter config file is present, parses, and declares every required field.
@@ -54,7 +54,7 @@ The check list is data-driven from the capability's schemas plus the adopter con
 - In label-fallback mode (no Projects v2 board configured): create `priority:<value>` and `workstream:<value>` labels from the relevant schema entries and adopter config. Skip existing.
 - Optional `--with-starter-epic` flag files a starter EPIC titled `[EPIC] Methodology adoption — initial hierarchy` so subsequent Task filings have a default parent. The flag is the user's PM-authorisation gesture per [project-management:DEC-008-pm-and-implementer-roles] (EPICs are PM-authority filing; the flag opts in explicitly).
 
-Adding a new bootstrap operation (e.g., creating board fields if a board configures one) is the same-PR-as-methodology-change discipline.
+Adding a new bootstrap operation (e.g., creating board fields if a board configures one) is the same-PR-as-methodology-change discipline. Bootstrap also creates project-management's own contributed label, or asks the person at a terminal which name to give it, or none, and records the answer in project-management's configuration. A re-run asks only while no answer counts, and creates nothing where a marked label stands under the name that counts (refinement per [project-management:DEC-100-escalation-label-name] point 2).
 
 ### `scripts/migrate.py` — adopter-state reconciliation
 
@@ -76,7 +76,7 @@ More primitives land as actual migrations need them, per COR-007's pattern-extra
 
 ### Same-PR-as-surface-change discipline (all three scripts)
 
-When a methodology change in this capability adds, drops, or rewords a prerequisite (pre-check), an initial-state requirement (bootstrap), or an adopter-observable state shape (migrate), the corresponding script — or `migrations/<version>.yaml` entry, for migrate — is updated in the **same PR** as the methodology change. The script is part of the capability's surface; modifying it bumps the capability's `version:` per the per-component bump policy.
+When a methodology change in this capability adds, drops, or rewords a prerequisite (pre-check), an initial-state requirement (bootstrap), or an adopter-observable state shape (migrate), the corresponding script — or `migrations/<version>.yaml` entry, for migrate — is updated in the **same PR** as the methodology change. The script is part of the capability's surface; modifying it bumps the capability's `version:` per the per-component bump policy. A change that adds a machine-read note, whose readers read every earlier note as before and which leaves no existing state stale, owes no manifest entry (refinement per [project-management:DEC-101-machine-notes-one-mechanism] point 3).
 
 This mirrors COR-010's mandate at the file-system level — *for adopter state, not just adopter files*. A capability that mutates external state without a corresponding adopter-state migration on surface change leaves adopters in a stale-and-broken position next time they `pkit capabilities upgrade`.
 
@@ -98,7 +98,7 @@ The scripts cite local capability DECs and schema entries in their output messag
 
 **Why explicit invocation of migrate (not auto-chained from upgrade).** `pkit capabilities upgrade project-management` swaps the file-system state of the capability. `migrate` mutates external GitHub state. The two are different surfaces with different blast radius. Auto-chaining means an `upgrade` could rename labels and re-tag issues without the adopter reading the migration plan; that's the opposite of the user's "honest sync with hard gates" requirement.
 
-**Why migrate refuses on pre-check failure.** Drift in basic prerequisites — missing labels, wrong default branch, board configuration mismatch — breaks the assumptions migrate's plan computation relies on. A migration that "renames `type:maintenance` to `type:chore`" assumes `type:maintenance` exists and behaves like a `type:*` axis label; if the adopter is in a state where `type:maintenance` was manually deleted (and several issues are mislabelled), the migration is dangerous to attempt. Pre-check passing is the precondition for migrate's safety.
+**Why migrate refuses on pre-check failure.** Drift in basic prerequisites, missing labels among it, breaks the assumptions migrate's plan computation relies on. A migration that "renames `type:maintenance` to `type:chore`" assumes `type:maintenance` exists and behaves like a `type:*` axis label; if the adopter is in a state where `type:maintenance` was manually deleted (and several issues are mislabelled), the migration is dangerous to attempt. Pre-check passing is the precondition for migrate's safety.
 
 **Why label-only primitives at v0.2.0.** No actual migration has happened yet — v0.2.0 is the *first* version shipping the framework. Adding board-field, marker-format, or body-shape primitives speculatively violates COR-007's pattern-extraction discipline. Primitives crystallise when real migrations need them.
 

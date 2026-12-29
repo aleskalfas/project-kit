@@ -1,0 +1,10 @@
+component: visual-communication
+kind: none
+body: >
+  Design-ahead: DEC-085 decides that a number in a series belongs to the piece
+  whose mark of final lands first on the default branch, and that a command
+  comparing a change with the default branch fails a change that brings a
+  second piece's entry to that number or takes a pinned entry out of its
+  series. DEC-017 points 2 and 5 and DEC-002 point 7 are refined to match. It
+  is record text only, and nothing you run changes. The build for #3909
+  carries the real changeset.

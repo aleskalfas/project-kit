@@ -32,6 +32,7 @@ from tests.visual_communication_project import (
     WINTER_ACCENT,
     giving_own_axis,
     importable,
+    place,
     write_piece,
 )
 
@@ -58,7 +59,7 @@ OWN = {"value": ("season", ["summer", "winter"]), "size": ("density", ["roomy", 
 
 
 def brand_folder(root: Path, name: str = "test-brand") -> Path:
-    return root / "visual" / "libraries" / name / "1.0.0"
+    return root / "visual" / "libraries" / place(name) / "1.0.0"
 
 
 def own_project(tmp_path: Path, kind: str, modes: Mapping[str, list[str]]) -> Any:

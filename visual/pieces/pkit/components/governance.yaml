@@ -1,0 +1,167 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# How pkit fits together, for the fits page, as a stepped pyramid: the levels centred one
+# on another, each a step narrower than the one under it, so the few at the top rest on
+# the many at the foot, and each shaded by its place in the order. The starter's layers
+# draws such steps, but it stands its notes in boxed columns beside the stack, each a share
+# of the stack's height, so it can draw neither a flow down the pyramid nor one back up
+# it, nor stand a note by the arrow it explains: this piece draws its own.
+#
+# Where ideas start stands centred above the top level, its name in the levels' head type
+# and its words in the regular lead type, the entry to the pyramid, and an arrow runs down from it toward the top level alone,
+# stopping a gap short of it. The two flows run along the pyramid's sides, each parallel
+# to the line its steps' sides make: down the left, from the top level to the foot, and
+# back up the right, from the foot to the top level. Each flow's note stands beside its
+# own arrow, the two starting on one line, the taller centred on the pyramid's middle, so
+# their heads stand level and the one on what runs down, on the left, is read first.
+status: experimental
+about: >-
+  Levels stacked as a stepped pyramid, the top first, each a step narrower than the one
+  under it and centred on it, the last the widest, each shaded by its place in the order
+  unless the content asks for none. A note centred above the first level, its strong run
+  in the levels' head type and its plain run in the regular lead type, leads toward it by an arrow that stops short of it. An arrow runs down the
+  pyramid's left side, from the first level to the last, and one back up its right side,
+  each beside the levels' sides, with its note beside it at the pyramid's middle.
+
+options:
+  # Each level shaded by its place in the order, a step between the order's two ends, or
+  # none, so each level takes its own component's family (visual-communication DEC-032
+  # point 3). The steps are the default, since the pyramid's point is an order.
+  shade: [steps, plain]
+
+fields:
+  type: object
+  required: [levels, start, down, up]
+  properties:
+    levels:
+      type: array
+      minItems: 3
+      description: The levels, the top first, each with the fields of the tier.
+      items: {type: object}
+    start:
+      type: string
+      description: Where what the top level holds comes from, above it, as runs plain or strong.
+      x-pkit-prose: true
+      x-pkit-runs: [plain, strong]
+    down:
+      type: string
+      description: What runs down from the top level to the last, beside the arrow down, as runs plain or strong.
+      x-pkit-prose: true
+      x-pkit-runs: [plain, strong]
+    up:
+      type: string
+      description: What runs back up from the last level to the top, beside the arrow up, as runs plain or strong.
+      x-pkit-prose: true
+      x-pkit-runs: [plain, strong]
+
+values:
+  # The foot level spans a little over three fifths of the width, and each level above it is narrower by
+  # a step on the two sides together, a twentieth of the width, deep enough that each step
+  # reads as a step and the five levels as a pyramid, the top spanning two fifths. The
+  # second level, the widest name, still holds it on one line in each language, and the
+  # room the foot leaves goes to the notes beside the pyramid's middle.
+  base: "=:width * 61 / 100"
+  step: "=:width / 20"
+  # How far each flow's arrow stands out from the middle of each level's side: the steps'
+  # corners reach toward it by less than half a step, so it clears each by a space.
+  lane: "=@space.4"
+  # Where each note stands from its arrow, measured at the pyramid's middle, where the note
+  # is centred: a space.4 and a space.3 (48 px), so each note is nearer its arrow than anything
+  # else and reads as that arrow's.
+  aside: "=@space.4 + @space.3"
+  # One measure for both notes, the length of their lines: the room between the arrow at
+  # the pyramid's middle and the page's edge, the same on both sides of the pyramid, so the
+  # two notes stand in columns of one width.
+  measure: "=(levels:first.x + levels:last.x) / 2 - lane - aside"
+  # Where both notes start, so their heads stand on one line: the taller note centred on
+  # the pyramid's middle, and the shorter hanging from the same line.
+  notes-top: "=levels.middle - max(down.height, up.height) / 2"
+
+parts:
+  # Where ideas start, first in the order of explanation and the pyramid's entry: centred
+  # above the top level, across the whole width, and led toward the top level by an arrow
+  # down. Its strong run, the note's name, takes the levels' head type, and its plain run
+  # the regular lead type, so both are larger than the flows' notes, and it ranks above
+  # them and reads as the step the pyramid starts from. The two runs differ by weight as
+  # well as by paint, so the name still stands apart where colour is lost.
+  start:
+    text:
+      content: start
+      style: {by: start, plain: type.lead, strong: starter.type.head}
+      fill: {by: start, plain: text-secondary, strong: text-primary}
+      text-anchor: middle
+    width: "=:width"
+  # Its arrow, in the primary text, as the note's head is, so it differs from the arrow up
+  # in the secondary text and from the arrow down in the accent: three flows, three paints.
+  # It stops a small space above the top level, so it points at the level and does not
+  # touch it.
+  start-tie:
+    line:
+      stroke: text-primary
+      stroke-width: "=@starter.connector"
+      marker-end: arrow
+    x1: "=:width / 2"
+    y1: "=start.bottom + @space.2"
+    x2: "=:width / 2"
+    y2: "=levels:first.y - @space.2"
+  # The levels, centred, the foot as wide as `base` and each above it a step narrower, with
+  # a narrow gap between, so they read as one form. Their place and their width tell the
+  # order, and their shade tells it again.
+  levels:
+    repeat: levels
+    draw: piece/tier
+    colour: {by: shade, steps: ":steps", plain: null}
+    x: "=(:width - base) / 2"
+    y: "=start.bottom + @space.4"
+    width: "=base"
+    column:
+      gap: "=@space.2"
+      align-items: center
+      cross-size: "=base - (:places - :place) * step"
+  # The flow down, along the left side, from the top level's middle to the foot level's,
+  # in the accent the top level stands on, since it carries that level's decisions down.
+  # It runs on the left so that its note, level with the other's, is read first.
+  down-arrow:
+    line:
+      stroke: accent
+      stroke-width: "=@starter.connector"
+      marker-end: arrow
+    x1: "=levels:first.x - lane"
+    y1: "=levels:first.middle"
+    x2: "=levels:last.x - lane"
+    y2: "=levels:last.middle"
+  # Its note, left of the arrow, its head level with the other note's, the pair centred on
+  # the pyramid's middle, where the arrow passes halfway along its run, its words set to
+  # end toward the pyramid.
+  down:
+    text:
+      content: down
+      style: {by: down, plain: type.body, strong: type.strong}
+      fill: {by: down, plain: text-secondary, strong: text-primary}
+      text-anchor: end
+    x: "=(levels:first.x + levels:last.x) / 2 - lane - aside - measure"
+    y: "=notes-top"
+    width: "=measure"
+  # The flow back up, along the right side, from the foot level's middle to the top level's.
+  up-arrow:
+    line:
+      stroke: text-secondary
+      stroke-width: "=@starter.connector"
+      marker-end: arrow
+    x1: "=levels:last.right + lane"
+    y1: "=levels:last.middle"
+    x2: "=levels:first.right + lane"
+    y2: "=levels:first.middle"
+  # Its note, right of the arrow, its head level with the other note's.
+  up:
+    text:
+      content: up
+      style: {by: up, plain: type.body, strong: type.strong}
+      fill: {by: up, plain: text-secondary, strong: text-primary}
+    x: "=(levels:first.right + levels:last.right) / 2 + lane + aside"
+    y: "=notes-top"
+    width: "=measure"
+
+preferred:
+  height: "=max(levels.bottom, down.bottom, up.bottom)"

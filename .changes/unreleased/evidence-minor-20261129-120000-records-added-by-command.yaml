@@ -1,0 +1,19 @@
+component: evidence
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit evidence add` adds evidence records to the `evidence.yaml` of the
+  scope a directory lies in, or starts one there where no scope holds it
+  (DEC-004). It reads a record's excerpt from standard input, exactly as it
+  arrives, and its other fields from options; with `--records` it reads
+  several whole records as one YAML or JSON list and writes all of them or
+  none. It adds each record at the end of the list and leaves the rest of the
+  file as it stood, and writes nothing unless what it would write reads back
+  with each new record as given and every earlier one unchanged. It refuses,
+  writing nothing, a slug the scope holds for a different record, a record
+  the schema rejects, an empty excerpt and a file it cannot parse, and counts
+  a record already held unchanged as written. Runs at once on one file each
+  keep their record, under an exclusive `flock` on the scope's directory; a
+  caller that holds it passes `--lock-held`. The README, the skill's add
+  operation and the CLI reference say so.

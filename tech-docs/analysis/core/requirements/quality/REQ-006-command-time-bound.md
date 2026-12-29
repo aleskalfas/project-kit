@@ -4,8 +4,8 @@ title: The backbone stops a command it runs for an anchor, a data point, validat
 status: active
 statement: The backbone never waits past a fixed time bound on the commands it runs for anchors, data points, validation, capabilities' defaults or processes.
 measure: Thirty seconds after such a command starts, the backbone kills it and reads it as giving no result. A command started inside another such run has at most the time that run has left.
-applies-to: "Every command the backbone runs to resolve an anchor, fill a data point, join validation or give the default paths of a capability. It also covers every command a process's definition declares. An agent run, `pkit agents run`, is outside it: its bound is the limit its caller sets, and thirty seconds more."
-obligation: v1:sha256:476c33e7f336d75a7eae44bc37f533d00cd431507aab3a302c90b3a2f676b5fb
+applies-to: "Every command the backbone runs to resolve an anchor, fill a data point, join validation or give the default paths of a capability. It also covers every command a process's definition declares. An agent run, `pkit agents run`, is outside it: its bound is the limit its caller sets, and thirty seconds more. So is a command a data point's entry names, whose bound is the longer of its entry's and the one the point's provider passes."
+obligation: v1:sha256:0b70b87e9848d155197a78dc6061954ed66fd25f50dfaeb894f6f467527261b2
 actors:
   - ACT-ci-pipeline
 refines: []
@@ -19,9 +19,11 @@ pkit:
         - tests/test_data_points.py
         - tests/test_validators.py
         - tests/test_write_categories.py
+        - tests/test_slot_commands.py
       record:
         - COR-050#2
         - COR-052#6
+        - COR-052#8
         - ADR-057#3
         - ADR-057#5
         - COR-055#3
@@ -40,6 +42,8 @@ pkit:
 - where the command started a program of its own, that program is stopped too
 - a run's own bound is thirty seconds
 - a run inside another has no more than the time its caller has left
+
+A command an entry of a [data point](../../glossary.md#term-data-point--data-point) names has the bound of its entry, or the longer one the data point's [provider](../../glossary.md#term-provider--provider) passes. The tests in `tests/test_slot_commands.py` find the run of such a command stopped at that bound, with the program it started.
 
 No test covers a program the command starts outside the command's own group, which the kill does not reach.
 

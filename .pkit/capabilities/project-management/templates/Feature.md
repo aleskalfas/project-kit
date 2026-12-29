@@ -34,6 +34,8 @@ Optional sections you may add:
   ## Why            — motivation, user-visible benefit
   ## Out of scope   — what this Feature explicitly does NOT cover
   ## Related        — links to design docs, prior art
+  ## Deferred builds — `Builds: PRJ-NNN#4`, one line for each deferred build of a record this Feature builds
+                      (per [project-management:DEC-087-deferred-builds-claimed])
 
 Forbidden in this body (per [project-management:DEC-010-issue-body-minimum-structure]):
   - file:line references

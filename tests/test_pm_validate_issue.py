@@ -11,8 +11,11 @@ from __future__ import annotations
 import importlib.util
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
+
+from tests.pm_board_graphql import GraphBoard, flag_value, is_seam_read, query_of
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_PATH = (
@@ -935,6 +938,29 @@ def test_missing_parent_ref_first_line_is_hard_reject(
         config=label_fallback_config,
     )
     assert "body.parent-ref" in _labels(findings)
+
+
+def test_a_watch_issue_needs_no_parent_ref_first_line(
+    vi, issue_types, titles, body_format, label_fallback_config
+) -> None:
+    """A watch issue, whose `## Deferred builds` section states a build's start,
+    sits under no parent (DEC-087 point 2), so none is required of it."""
+    issue = _make_issue(
+        title="[Task] Install the Claude Code CLI inside the sandbox",
+        body=(
+            "## What\nx\n## Acceptance criteria\n- [ ] x\n## Doc impact\nnone.\n\n"
+            "## Deferred builds\n\nWatches: once the reads repeat\n"
+        ),
+        labels=["type:feature", "priority:Medium", "workstream:cli"],
+    )
+    findings = vi._validate_issue(
+        issue=issue,
+        issue_types=issue_types,
+        titles=titles,
+        body_format=body_format,
+        config=label_fallback_config,
+    )
+    assert "body.parent-ref" not in _labels(findings)
 
 
 def test_parent_ref_found_beneath_dec013_integration_marker(
@@ -2017,7 +2043,7 @@ def test_gate_agreement_across_all_type_bindings(
     assert vi.axis_labels.axis_is_label_bound("type", brownfield_type_label_map) is True
 
 
-# --- board membership: unverified is not missing, and not satisfied (#740) ---
+# --- board membership: read through the seam, three outcomes (#740, ADR-096) ---
 
 
 _MANDATORY_STATE_BOARD = {
@@ -2026,131 +2052,135 @@ _MANDATORY_STATE_BOARD = {
     }
 }
 
+_UNANSWERED = (
+    "board #42 of acme did not answer: missing required scopes [read:project] "
+    "(a credential the board answers, or a later try)"
+)
 
-def _membership_labels(
-    vi, issue_types, titles, body_format, board_config, project_items, *, present=True
-):
-    """Validator output for a board-configured adopter with a given
-    `projectItems` payload; returns the finding labels.
 
-    `present=False` omits the key entirely — the shape returned when the field
-    could not be resolved at all, distinct from an explicit null. Both are
-    undeterminable and neither may be silent.
-    """
+def _membership_issue(state: str | None = "OPEN") -> dict:
+    """Issue 7 as its read gives it, in ``state``; None leaves the state out."""
     issue = _make_issue(
         title="[Task] Wire the sandbox allowlist",
         body=("Feature: #1\n\n## What\nx\n## Acceptance criteria\n- [ ] x\n## Doc impact\nnone."),
         labels=["type:feature"],
     )
-    if present:
-        issue["projectItems"] = project_items
-    return _labels(
-        vi._validate_issue(
-            issue=issue,
-            issue_types=issue_types,
-            titles=titles,
-            body_format=body_format,
-            config=board_config,
-            mandatory_state=_MANDATORY_STATE_BOARD,
-        )
-    )
+    issue.update(id="I_7", number=7, url="https://github.com/acme/repo/issues/7")
+    if state is not None:
+        issue["state"] = state
+    return issue
 
 
-def test_board_membership_null_is_unverified_not_silent(
-    vi, issue_types, titles, body_format, board_config
-) -> None:
-    """A null `projectItems` means membership could not be DETERMINED. The old
-    condition (`is not None and isinstance(list) and len==0`) skipped the branch,
-    so an unreadable board was indistinguishable from a satisfied check — a gate
-    that passes on a value it could not read is indistinguishable from a gate
-    that does not exist."""
-    labels = _membership_labels(vi, issue_types, titles, body_format, board_config, None)
-    assert "board_membership.unverified" in labels
-    # ...and it must NOT accuse the adopter of an off-board issue.
-    assert "board_membership.missing" not in labels
-
-
-def test_board_membership_absent_key_is_unverified(
-    vi, issue_types, titles, body_format, board_config
-) -> None:
-    """The key omitted entirely (field unresolvable) is the same undeterminable
-    state as an explicit null — not satisfied, not missing."""
-    labels = _membership_labels(
-        vi, issue_types, titles, body_format, board_config, None, present=False
-    )
-    assert "board_membership.unverified" in labels
-    assert "board_membership.missing" not in labels
-
-
-def test_board_membership_non_list_is_unverified(
-    vi, issue_types, titles, body_format, board_config
-) -> None:
-    """A malformed (non-list) payload is undeterminable, never a definite empty."""
-    labels = _membership_labels(
-        vi, issue_types, titles, body_format, board_config, {"unexpected": "shape"}
-    )
-    assert "board_membership.unverified" in labels
-    assert "board_membership.missing" not in labels
-
-
-def test_board_membership_definite_empty_still_reports_missing(
-    vi, issue_types, titles, body_format, board_config
-) -> None:
-    """The determinate case is UNCHANGED: an empty list is a definite answer —
-    the issue is not on the board — and keeps reporting `.missing`."""
-    labels = _membership_labels(vi, issue_types, titles, body_format, board_config, [])
-    assert "board_membership.missing" in labels
-    assert "board_membership.unverified" not in labels
-
-
-def test_board_membership_populated_is_clean(
-    vi, issue_types, titles, body_format, board_config
-) -> None:
-    """A populated list satisfies the check — no membership finding either way."""
-    labels = _membership_labels(
-        vi, issue_types, titles, body_format, board_config, [{"title": "Board 42"}]
-    )
-    assert "board_membership.missing" not in labels
-    assert "board_membership.unverified" not in labels
-
-
-def test_board_membership_unverified_is_dec019_severity(
-    vi, issue_types, titles, body_format, board_config
-) -> None:
-    """Reported at DEC-019's OWN drift_severity (warning) — this fix adds no
-    severity, no verdict token, no exit-code change. A hard-reject here would
-    contradict DEC-019's explicit rationale for warning (historical issues
-    predate adoption; blocking them mid-flight is the wrong trade)."""
-    issue = _make_issue(
-        title="[Task] Wire the sandbox allowlist",
-        body=("Feature: #1\n\n## What\nx\n## Acceptance criteria\n- [ ] x\n## Doc impact\nnone."),
-        labels=["type:feature"],
-    )
-    issue["projectItems"] = None
-    findings = vi._validate_issue(
-        issue=issue,
+def _membership_findings(vi, issue_types, titles, body_format, config, lookup, *, issue=None):
+    """Validator output for an adopter whose membership reader answers ``lookup``,
+    on ``issue``, else on open issue 7."""
+    return vi._validate_issue(
+        issue=issue if issue is not None else _membership_issue(),
         issue_types=issue_types,
         titles=titles,
         body_format=body_format,
-        config=board_config,
+        config=config,
         mandatory_state=_MANDATORY_STATE_BOARD,
+        membership=lambda config, issue: lookup,
     )
+
+
+def test_board_membership_unanswered_is_unverified_not_missing(
+    vi, issue_types, titles, body_format, board_config
+) -> None:
+    """A board that did not answer is reported as that, in the seam's words, and
+    never as an issue off the board ([pkit:ADR-096] point 5). A check that passed
+    on a value it could not read would be indistinguishable from no check."""
+    lookup = vi.board_fields.ItemLookup(ok=False, error=_UNANSWERED)
+    findings = _membership_findings(vi, issue_types, titles, body_format, board_config, lookup)
     unverified = [f for f in findings if f.label == "board_membership.unverified"]
     assert len(unverified) == 1
-    assert unverified[0].severity == vi.SEVERITY_WARNING
+    assert _UNANSWERED in unverified[0].detail
+    assert "NOT a report that the issue is off the board" in unverified[0].detail
+    assert "board_membership.missing" not in _labels(findings)
 
 
-def test_label_only_adopter_gets_no_membership_finding(
+def test_board_membership_unanswered_is_dec019_drift_severity(
+    vi, issue_types, titles, body_format, board_config
+) -> None:
+    """Reported at DEC-019's OWN drift_severity (warning), which lets the issue
+    through, so the check exits as it does: a fault of the check's credential is
+    none of the issue's ([pkit:ADR-096] point 5)."""
+    lookup = vi.board_fields.ItemLookup(ok=False, error=_UNANSWERED)
+    findings = _membership_findings(vi, issue_types, titles, body_format, board_config, lookup)
+    unverified = [f for f in findings if f.label == "board_membership.unverified"]
+    assert [f.severity for f in unverified] == [vi.SEVERITY_WARNING]
+
+
+def test_board_membership_answered_with_no_card_is_missing(
+    vi, issue_types, titles, body_format, board_config
+) -> None:
+    """The board answered, a witness showing it, and the issue has no card: the
+    drift DEC-019 names, with the sync run for the issue as what adds its card
+    (DEC-072 point 4)."""
+    lookup = vi.board_fields.ItemLookup(ok=True, item_id=None)
+    findings = _membership_findings(vi, issue_types, titles, body_format, board_config, lookup)
+    labels = _labels(findings)
+    assert "board_membership.missing" in labels
+    assert "board_membership.unverified" not in labels
+    missing = next(f for f in findings if f.label == "board_membership.missing")
+    assert missing.detail.endswith(" `pkit pm sync-board 7` adds its card.")
+
+
+@pytest.mark.parametrize(
+    "state", [pytest.param("CLOSED", id="closed"), pytest.param(None, id="state-not-read")]
+)
+def test_board_membership_missing_names_no_sync_unless_the_issue_is_open(
+    vi, issue_types, titles, body_format, board_config, state
+) -> None:
+    """The sync gives a closed issue no card, so a closed issue's missing card
+    names no sync; nor does a read that does not show the issue open (DEC-072
+    point 4)."""
+    lookup = vi.board_fields.ItemLookup(ok=True, item_id=None)
+    findings = _membership_findings(
+        vi, issue_types, titles, body_format, board_config, lookup, issue=_membership_issue(state)
+    )
+    missing = next(f for f in findings if f.label == "board_membership.missing")
+    assert missing.detail == (
+        "issue is not on the configured Projects v2 board. Mandatory per DEC-019."
+    )
+
+
+def test_the_issues_read_asks_its_number_and_state(vi, monkeypatch) -> None:
+    """The issue's read asks its number and state, by which a missing card's
+    finding names the sync, run for the issue, and only for an open one (DEC-072
+    point 4)."""
+    asked: list[str] = []
+    monkeypatch.setattr(vi, "gh_get_issue", lambda n, config, *, fields: asked.append(fields))
+    vi._gh_get_issue(7, {})
+    assert asked and {"number", "state"} <= set(asked[0].split(","))
+
+
+def test_board_membership_with_a_card_is_clean(
+    vi, issue_types, titles, body_format, board_config
+) -> None:
+    lookup = vi.board_fields.ItemLookup(ok=True, item_id="PVTI_7")
+    labels = _labels(
+        _membership_findings(vi, issue_types, titles, body_format, board_config, lookup)
+    )
+    assert "board_membership.missing" not in labels
+    assert "board_membership.unverified" not in labels
+
+
+def test_label_only_adopter_makes_no_membership_call(
     vi, issue_types, titles, body_format, label_fallback_config
 ) -> None:
     """No board configured ⇒ the branch never runs: label-only adopters see no
-    new finding, no new call, no new scope requirement."""
+    new finding and no call ([pkit:ADR-096] point 5; ADR-053 point 3)."""
+
+    def no_call(config, issue):
+        raise AssertionError("a project with no board makes no membership call")
+
     issue = _make_issue(
         title="[Task] Wire the sandbox allowlist",
         body=("Feature: #1\n\n## What\nx\n## Acceptance criteria\n- [ ] x\n## Doc impact\nnone."),
         labels=["type:feature", "priority:Medium", "workstream:cli"],
     )
-    issue["projectItems"] = None
     labels = _labels(
         vi._validate_issue(
             issue=issue,
@@ -2159,10 +2189,158 @@ def test_label_only_adopter_gets_no_membership_finding(
             body_format=body_format,
             config=label_fallback_config,
             mandatory_state=_MANDATORY_STATE_BOARD,
+            membership=no_call,
         )
     )
     assert "board_membership.unverified" not in labels
     assert "board_membership.missing" not in labels
+
+
+def test_a_state_issue_with_no_card_is_left_out_of_the_membership_check(
+    vi, issue_types, titles, body_format, board_config
+) -> None:
+    """A state issue holds no work and takes no card, so the check reports no
+    card missing on one, and reads none ([project-management:DEC-058-state-issues]
+    point 3)."""
+
+    def no_call(config, issue):
+        raise AssertionError("a state issue's card is not read")
+
+    issue = _membership_issue()
+    issue["body"] = "<!-- pkit:state-issue v=1 kind=seat key=builder-1 -->\n\nThe seat's holder."
+    labels = _labels(
+        vi._validate_issue(
+            issue=issue,
+            issue_types=issue_types,
+            titles=titles,
+            body_format=body_format,
+            config=board_config,
+            mandatory_state=_MANDATORY_STATE_BOARD,
+            membership=no_call,
+        )
+    )
+    assert "board_membership.missing" not in labels
+    assert "board_membership.unverified" not in labels
+
+
+def test_the_issues_read_asks_no_list_of_its_cards(vi, monkeypatch) -> None:
+    """The issue's own list of cards names no board, so the membership check
+    never reads it ([pkit:ADR-096] point 5): the issue's read asks its node id
+    and url instead, by which the seam reads its card."""
+    asked: list[str] = []
+    monkeypatch.setattr(vi, "gh_get_issue", lambda n, config, *, fields: asked.append(fields))
+    vi._gh_get_issue(7, {})
+    assert asked and "projectItems" not in asked[0]
+    assert {"id", "url"} <= set(asked[0].split(","))
+
+
+class _MembershipBoard(GraphBoard):
+    """Board #42 of acme, holding the cards a test gives it; issue `I_<n>` lies
+    in repository `R_repo`, and the page lists every issue given, newest first."""
+
+    def __init__(self, cards: dict[str, bool], *, archived: tuple[str, ...] = ()) -> None:
+        super().__init__(node="PVT_42", number=42, owner="acme")
+        self.cards = cards
+        self.archived = set(archived)
+
+    def own_cards(self, issue_id, value_field):
+        if issue_id not in self.cards:
+            return None
+        return (
+            [{"id": f"PVTI_{issue_id}", "project": {"id": self.node}}]
+            if self.cards[issue_id]
+            else []
+        )
+
+    def repository_of(self, issue_id):
+        return "R_repo" if issue_id in self.cards else None
+
+    def recent_issues(self, repository_id, order):
+        return sorted(self.cards, reverse=True) if repository_id == "R_repo" else []
+
+
+def _read_membership(vi, monkeypatch, board: GraphBoard, config: dict, issue_id: str = "I_7"):
+    calls: list[list[str]] = []
+
+    def gh(argv, config, **kwargs):
+        calls.append(list(argv))
+        assert is_seam_read(argv), argv
+        return board.reply(argv)
+
+    monkeypatch.setattr(vi.board_fields, "gh_run", gh)
+    issue = {"id": issue_id, "url": "https://github.com/acme/repo/issues/7"}
+    return vi._read_membership(config, issue), calls
+
+
+def test_membership_reads_an_archived_card_as_on_the_board(vi, monkeypatch, board_config) -> None:
+    board = _MembershipBoard({"I_7": True}, archived=("I_7",))
+    lookup, calls = _read_membership(vi, monkeypatch, board, board_config)
+    assert lookup.ok and lookup.item_id == "PVTI_I_7"
+    assert len(calls) == 1 and "includeArchived: true" in query_of(calls[0])
+
+
+def test_membership_tells_no_card_only_with_a_witness(vi, monkeypatch, board_config) -> None:
+    """The issue has no card, and another issue of its repository on the page
+    shows one: the board answered, and the issue is off it."""
+    board = _MembershipBoard({"I_7": False, "I_9": True})
+    lookup, _calls = _read_membership(vi, monkeypatch, board, board_config)
+    assert lookup.ok and lookup.item_id is None
+
+
+def test_membership_with_no_witness_is_a_board_that_did_not_answer(
+    vi, monkeypatch, board_config
+) -> None:
+    """No issue the read saw shows a card: an issue with no card cannot be told
+    from one this credential cannot see, so the board did not answer, and the
+    message names both causes ([pkit:ADR-096] point 1)."""
+    board = _MembershipBoard({"I_7": False, "I_8": False})
+    lookup, _calls = _read_membership(vi, monkeypatch, board, board_config)
+    assert not lookup.ok
+    assert "add it to the board" in (lookup.error or "")
+    assert "a credential whose reads see the board's cards" in (lookup.error or "")
+
+
+@pytest.mark.parametrize(
+    ("setup", "says"),
+    [
+        ("fails", "missing required scopes [read:project]"),
+        ("another-board", "Could not resolve to a node with the global id of 'PVT_stale'"),
+        ("another-number", "the answer names board #42, not #43"),
+        ("cards-error", "Resource not accessible by integration"),
+    ],
+)
+def test_membership_where_the_board_did_not_answer_reports_why(
+    vi, monkeypatch, board_config, setup, says
+) -> None:
+    """The board's own read failed, a stored node names no board the credential
+    reads, or an error lies on the issue's cards: each is a board that did not
+    answer, never an issue off the board."""
+    board = _MembershipBoard({"I_7": True})
+    config: dict[str, Any] = dict(board_config, gh={"default_owner": "acme"})
+    if setup == "fails":
+        board.failing["cards"] = "missing required scopes [read:project]"
+    elif setup == "another-board":
+        config["projects_v2_node_id"] = "PVT_stale"
+    elif setup == "another-number":
+        # A stored node of a board other than the configured number: the
+        # answer names that board, so it is not the configured board's.
+        config.update(projects_v2_board_id=43, projects_v2_node_id="PVT_42")
+    else:
+        board.placed["cards"] = "Resource not accessible by integration"
+    lookup, _calls = _read_membership(vi, monkeypatch, board, config)
+    assert not lookup.ok
+    assert says in (lookup.error or "")
+
+
+def test_membership_reads_the_board_under_the_repositorys_owner(
+    vi, monkeypatch, board_config
+) -> None:
+    """With no `gh.default_owner`, the board is the repository's owner's, which
+    the issue's url names, never the board of whoever runs `gh`."""
+    board = _MembershipBoard({"I_7": True})
+    lookup, calls = _read_membership(vi, monkeypatch, board, board_config)
+    assert lookup.ok
+    assert flag_value(calls[0], "owner") == "acme"
 
 
 # --- no-board adopter with label-bound priority/workstream (#742) -----------
@@ -2544,3 +2722,425 @@ def test_board_with_an_unsupported_axis_demands_nothing(
     assert "classification.priority.unverified" not in found
     assert "classification.workstream.missing" not in found
     assert "classification.workstream.unverified" not in found
+
+
+# --- an existing issue under a parent its type may not sit under (#1313) --------
+# validate-issue reports it — the issue is never rewritten. The parent judged is
+# the one the containment seam resolves from the issue's record (the native
+# parent wherever one was read, else the one the first line asserts), its type
+# read with one more record read; both reads go through the real seam, answered
+# here at `containment.read_issue_record`. A refused parent is a hard-reject at
+# either phase, since `move-issue` refuses to move such an issue (the
+# maintainer's decision on #1313), and the finding names the re-parent.
+
+
+def _answer_records(vi, monkeypatch, records: dict) -> list[int]:
+    """Answer the seam's record read from ``records`` — number → (title, native
+    parent number or None, labels[, body]), or None for a read that fails;
+    return the numbers read. An issue the table lacks reads as an untyped one."""
+    asked: list[int] = []
+    seam = vi.containment_graph.containment
+
+    def fake(config, *, issue_number):
+        number = int(issue_number)
+        asked.append(number)
+        answer = records.get(number, ("an untyped issue", None, ()))
+        if answer is None:
+            return seam.UnreadIssue("gh exited 1")
+        title, native, labels, *body = answer
+        issue = {
+            "title": title,
+            "body": body[0] if body else "",
+            "labels": [{"name": n} for n in labels],
+        }
+        parent = seam.NativeParent(native) if native is not None else None
+        return seam.IssueRecord(issue=issue, parent=parent)
+
+    monkeypatch.setattr(seam, "read_issue_record", fake)
+    return asked
+
+
+def _validate_containment(vi, issue, *, issue_types, titles, body_format, config, **kw):
+    return vi._validate_issue(
+        issue=issue,
+        issue_types=issue_types,
+        titles=titles,
+        body_format=body_format,
+        config=config,
+        issue_number=42,
+        **kw,
+    )
+
+
+_VALID_TASK_BODY = "## What\nx\n## Acceptance criteria\n- [ ] x\n## Doc impact\nnone."
+
+
+def _task(first_line: str) -> dict:
+    return _make_issue(
+        title="[Task] Install the Claude Code CLI inside the sandbox",
+        body=f"{first_line}\n\n{_VALID_TASK_BODY}",
+        labels=["type:feature", "priority:Medium", "workstream:cli"],
+    )
+
+
+def _containment(findings) -> list:
+    return [f for f in findings if f.label == "body.parent-ref.containment"]
+
+
+def _record_of(issue: dict, native: int | None = None) -> tuple:
+    """Issue #42's own record, as the seam reads it: its title, its native parent,
+    no labels, and the body the test validates."""
+    return (issue["title"], native, (), issue["body"])
+
+
+def test_an_issue_under_a_parent_its_type_may_not_sit_under_is_reported(
+    vi, monkeypatch, issue_types, titles, body_format, label_fallback_config
+) -> None:
+    issue = _task("Feature: #7")
+    asked = _answer_records(
+        vi, monkeypatch, {42: _record_of(issue), 7: ("[Task] another", None, ())}
+    )
+    findings = _validate_containment(
+        vi,
+        issue,
+        issue_types=issue_types,
+        titles=titles,
+        body_format=body_format,
+        config=label_fallback_config,
+        phase="create",
+    )
+
+    assert asked == [42, 7], "the issue's record, then the parent's"
+    found = _containment(findings)
+    assert [f.severity for f in found] == [vi.SEVERITY_HARD_REJECT]
+    assert found[0].detail.startswith(
+        "the first line names #7 as the parent, and a task may not sit under #7, which is a task"
+    )
+    assert "body.parent-ref" not in _labels(findings), "the line's form is fine"
+
+
+@pytest.mark.parametrize("phase", ["create", "transition"])
+@pytest.mark.parametrize("hierarchy", ["gated", "advisory"])
+def test_the_violation_is_hard_at_filing_and_at_a_transition(
+    vi,
+    monkeypatch,
+    issue_types,
+    titles,
+    body_format,
+    label_fallback_config,
+    phase,
+    hierarchy,
+) -> None:
+    """The graph carries no knob: `hierarchy: advisory` softens only whether a
+    parent is required (DEC-036 D4). A violation already made is a hard-reject at
+    a transition too, since `move-issue` refuses the move, and the finding names
+    the re-parent that mends it."""
+    issue = _make_issue(
+        title="[Feature] A capability under a capability",
+        body="EPIC: #7\n\n## What\nx\n",
+        labels=["type:feature", "priority:Medium", "workstream:cli"],
+    )
+    _answer_records(
+        vi, monkeypatch, {42: _record_of(issue), 7: ("[Feature] a capability", None, ())}
+    )
+    findings = _validate_containment(
+        vi,
+        issue,
+        issue_types=issue_types,
+        titles=titles,
+        body_format=body_format,
+        config=label_fallback_config,
+        phase=phase,
+        hierarchy=hierarchy,
+    )
+    found = _containment(findings)
+    assert [f.severity for f in found] == ["hard-reject"]
+    assert found[0].detail.endswith(
+        "Move #42 under an epic first: `pkit pm set-field 42 --parent <number>`."
+    )
+
+
+def test_a_native_parent_of_a_forbidden_type_is_reported_with_no_first_line(
+    vi, monkeypatch, issue_types, titles, body_format, label_fallback_config
+) -> None:
+    issue = _task("## Context")
+    _answer_records(
+        vi, monkeypatch, {42: _record_of(issue, native=7), 7: ("[Task] another", None, ())}
+    )
+    findings = _validate_containment(
+        vi,
+        issue,
+        issue_types=issue_types,
+        titles=titles,
+        body_format=body_format,
+        config=label_fallback_config,
+        phase="create",
+    )
+    found = _containment(findings)
+    assert [f.severity for f in found] == [vi.SEVERITY_HARD_REJECT]
+    assert found[0].detail.startswith("#42's native parent is #7, and a task may not sit")
+
+
+def test_a_stale_first_line_under_an_allowed_native_parent_draws_no_containment_finding(
+    vi, monkeypatch, issue_types, titles, body_format, label_fallback_config
+) -> None:
+    """The first line names a Task, the native parent is a Feature: the native
+    parent is judged alone, and the stale line is the seam's to settle."""
+    issue = _task("Feature: #7")
+    asked = _answer_records(
+        vi,
+        monkeypatch,
+        {
+            42: _record_of(issue, native=8),
+            7: ("[Task] another", None, ()),
+            8: ("[Feature] f", None, ()),
+        },
+    )
+    findings = _validate_containment(
+        vi,
+        issue,
+        issue_types=issue_types,
+        titles=titles,
+        body_format=body_format,
+        config=label_fallback_config,
+        phase="create",
+    )
+    assert asked == [42, 8]
+    assert not [f for f in findings if f.label.startswith("body.parent-ref.containment")]
+
+
+def test_where_the_issues_record_cannot_be_read_the_first_line_parent_is_judged(
+    vi, monkeypatch, issue_types, titles, body_format, label_fallback_config
+) -> None:
+    _answer_records(vi, monkeypatch, {42: None, 7: ("[Task] another", None, ())})
+    findings = _validate_containment(
+        vi,
+        _task("Feature: #7"),
+        issue_types=issue_types,
+        titles=titles,
+        body_format=body_format,
+        config=label_fallback_config,
+        phase="create",
+    )
+    found = _containment(findings)
+    assert [f.severity for f in found] == [vi.SEVERITY_HARD_REJECT]
+    assert "#42's record could not be read" in found[0].detail
+
+
+def test_a_parent_that_cannot_be_read_is_reported_unchecked_not_violated(
+    vi, monkeypatch, issue_types, titles, body_format, label_fallback_config
+) -> None:
+    issue = _task("Umbrella: #7")
+    _answer_records(vi, monkeypatch, {42: _record_of(issue), 7: None})
+    findings = _validate_containment(
+        vi,
+        issue,
+        issue_types=issue_types,
+        titles=titles,
+        body_format=body_format,
+        config=label_fallback_config,
+    )
+
+    assert _containment(findings) == []
+    unchecked = [f for f in findings if f.label == "body.parent-ref.containment-unchecked"]
+    assert [f.severity for f in unchecked] == [vi.SEVERITY_WARNING]
+    assert unchecked[0].detail == (
+        "the first line names #7 as the parent, but #7 could not be read (gh exited 1), "
+        "so whether a task may sit under it cannot be checked."
+    )
+
+
+@pytest.mark.parametrize(
+    "parent",
+    [("[Feature] a capability", None, ()), ("an untyped issue", None, ())],
+    ids=["allowed", "untyped"],
+)
+def test_an_allowed_or_untyped_parent_draws_no_containment_finding(
+    vi, monkeypatch, issue_types, titles, body_format, label_fallback_config, parent
+) -> None:
+    issue = _task("Feature: #7")
+    asked = _answer_records(vi, monkeypatch, {42: _record_of(issue), 7: parent})
+    findings = _validate_containment(
+        vi,
+        issue,
+        issue_types=issue_types,
+        titles=titles,
+        body_format=body_format,
+        config=label_fallback_config,
+    )
+    assert asked == [42, 7]
+    assert not [f for f in findings if f.label.startswith("body.parent-ref.containment")]
+
+
+@pytest.mark.parametrize(
+    "first_line",
+    [
+        "Milestone: [#5](../milestone/5)",
+        "Milestone: #5",
+        "Feature: #42",
+        "## What",
+        "Related: #7",
+    ],
+    ids=["milestone", "old-milestone", "names-itself", "no-parent", "related"],
+)
+def test_no_parent_is_read_where_none_is_asserted(
+    vi, monkeypatch, issue_types, titles, body_format, label_fallback_config, first_line
+) -> None:
+    issue = _task(first_line)
+    asked = _answer_records(vi, monkeypatch, {42: _record_of(issue)})
+    _validate_containment(
+        vi,
+        issue,
+        issue_types=issue_types,
+        titles=titles,
+        body_format=body_format,
+        config=label_fallback_config,
+    )
+    assert asked == [42], "the issue's own record only"
+
+
+_STORY = {"type": {"title-prefix": {"remap": {"feature": "[Story]", "task": "[Task]"}}}}
+_TYPE_BY_LABEL = {"type": {"label": {"remap": {"bug": "kind/bug"}}}}
+
+
+@pytest.mark.parametrize(
+    ("axes", "child_title", "first_line", "parent", "reported"),
+    [
+        (_STORY, "[Story] A capability under a story", "EPIC: #9", "[Story] a story", True),
+        (_STORY, "[Task] A task under a story here", "Feature: #9", "[Story] a story", False),
+        (_STORY, "[Task] A task under a task here", "Feature: #9", "[Task] a task", True),
+        (_TYPE_BY_LABEL, "[Task] A task under a bug report", "Feature: #9", "[Bug] Login", False),
+    ],
+    ids=["story-under-story", "task-under-story", "task-under-task", "type-by-label"],
+)
+def test_under_a_map_both_types_are_told_by_its_title_prefixes(
+    vi,
+    monkeypatch,
+    issue_types,
+    titles,
+    body_format,
+    label_fallback_config,
+    axes,
+    child_title,
+    first_line,
+    parent,
+    reported,
+) -> None:
+    """The pair a writer refuses is the pair reported: under a map typing a
+    Feature `[Story]`, a `[Story]` under a `[Story]` is a Feature under a Feature;
+    where the map does not carry `type` in titles, no type is told and nothing
+    is reported."""
+    issue = _make_issue(title=child_title, body=f"{first_line}\n\n## What\nx\n", labels=[])
+    _answer_records(vi, monkeypatch, {42: _record_of(issue), 9: (parent, None, ())})
+    findings = _validate_containment(
+        vi,
+        issue,
+        issue_types=issue_types,
+        titles=titles,
+        body_format=body_format,
+        config=label_fallback_config,
+        phase="create",
+        substrate_map=vi.axis_labels.SubstrateMap(axes=axes),
+    )
+    assert bool(_containment(findings)) is reported
+    assert not [f for f in findings if f.label == "body.parent-ref.containment-unchecked"]
+
+
+def test_without_the_issue_number_the_tracker_is_not_read(
+    vi, monkeypatch, issue_types, titles, body_format, label_fallback_config
+) -> None:
+    asked = _answer_records(vi, monkeypatch, {})
+    vi._validate_issue(
+        issue=_task("Feature: #7"),
+        issue_types=issue_types,
+        titles=titles,
+        body_format=body_format,
+        config=label_fallback_config,
+    )
+    assert asked == []
+
+
+def _stage_main(vi, tmp_path, monkeypatch, *, map_text: str | None = None) -> None:
+    import shutil
+    from types import SimpleNamespace
+
+    root = tmp_path / ".pkit" / "capabilities" / "project-management"
+    shutil.copytree(
+        REPO_ROOT / ".pkit" / "capabilities" / "project-management" / "schemas",
+        root / "schemas",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    (root / "project").mkdir(parents=True)
+    (root / "project" / "config.yaml").write_text(
+        "schema_version: 1\ndefault_branch: main\nworkstreams: [cli]\n", encoding="utf-8"
+    )
+    if map_text is not None:
+        (root / "project" / "substrate-map.yaml").write_text(
+            f"schema_version: 1\n{map_text}", encoding="utf-8"
+        )
+    monkeypatch.setattr(vi, "resolve_capability_root", lambda _explicit: root)
+    monkeypatch.setattr(vi.bootstrap_gate, "enforce", lambda *a, **k: True)
+    monkeypatch.setattr(vi, "check_membership", lambda *a: SimpleNamespace(allowed=True))
+    # A Task's hints of a wait read the default branch through `pkit`; this check
+    # reads none of them.
+    monkeypatch.setattr(vi, "_wait_hints", lambda *a, **k: lambda _body, _number: [])
+
+
+@pytest.mark.parametrize("phase", ["create", "transition"])
+def test_main_reports_an_existing_violation_at_either_phase(
+    vi, tmp_path, monkeypatch, capsys, phase
+) -> None:
+    """Through main(): the hard-reject makes the exit 1 at `--phase create` and at
+    `--phase transition` alike."""
+    import json
+
+    _stage_main(vi, tmp_path, monkeypatch)
+    issue = _task("Feature: #7")
+    monkeypatch.setattr(vi, "_gh_get_issue", lambda _n, _config: issue)
+    asked = _answer_records(
+        vi,
+        monkeypatch,
+        {42: _record_of(issue), 7: ("[Bug] a kind-prefixed task", None, ())},
+    )
+    monkeypatch.setattr(sys, "argv", ["validate-issue", "42", "--json", "--phase", phase])
+
+    code = vi.main()
+
+    out = json.loads(capsys.readouterr().out)
+    found = [f for f in out["findings"] if f["label"] == "body.parent-ref.containment"]
+    assert asked == [42, 7]
+    assert [f["severity"] for f in found] == ["hard-reject"]
+    others = [f for f in out["findings"] if f["label"] != "body.parent-ref.containment"]
+    assert not [f for f in others if f["severity"] != "warning"], "nothing else blocks"
+    assert code == 1
+
+
+# --- the hints of a wait on a Task (DEC-085 point 7) ---------------------------------
+
+
+def test_the_hints_of_a_wait_are_read_for_a_task_alone(
+    vi, issue_types, titles, body_format, label_fallback_config
+) -> None:
+    body = (
+        "Feature: #1\n\n## What\nOnce #9 lands.\n"
+        "## Acceptance criteria\n- [ ] x\n## Doc impact\nnone."
+    )
+    asked: list[tuple[str, int | None]] = []
+
+    def hints(text: str, number: int | None) -> list[tuple[str, str, str]]:
+        asked.append((text, number))
+        return [("warning", "body.waits.hint", "the body places the Task after #9")]
+
+    for title, read in (("[Task] Do it", True), ("[Feature] A feature", False)):
+        asked.clear()
+        issue = {**_make_issue(title=title, body=body, labels=["type:feature"]), "number": 42}
+        findings = vi._validate_issue(
+            issue=issue,
+            issue_types=issue_types,
+            titles=titles,
+            body_format=body_format,
+            config=label_fallback_config,
+            wait_hints=hints,
+        )
+        assert (asked == [(body, 42)]) is read
+        assert ("body.waits.hint" in _labels(findings)) is read

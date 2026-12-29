@@ -1,0 +1,13 @@
+component: visual-communication
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The starter's version being built draws a row's rule inside its cells' room
+  under their text, flush with their bottom, as the header draws its foot rule
+  (#3610). Before, the rule lay under the cells, an edge's width below their
+  bottom, so a brand whose edge is 1.5 px or more drew a near-alignment finding
+  between a row's cells and its rule, at each row of a table. A row is now as
+  tall as its cells, and its rule covers none of their text. The near-alignment
+  check is unchanged. A project's copy of that version draws so once `pkit
+  visual add starter --being-built` brings it up to date.

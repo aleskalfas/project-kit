@@ -1,0 +1,21 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  Starting new work now waits while a pull request of your own sits idle
+  (DEC-094). `start-work`, and `next-task`, which starts a Task through it,
+  refuse before anything is written while the account that runs them has an
+  open pull request of its own, a draft among them, that had no commit, review
+  or mark as ready for `idle_change_days`, is held by no live change ahead of
+  it and waits on no person. Where the project runs seats, only the pull
+  requests that close a Task the running clone's seat owns count. The refusal
+  lists each with how long it has been idle and how to deal with it: finish
+  it, close it, or, on the person's word, start anyway with
+  `--bypass-idle "<reason>"` for `--bypass-idle-for <days>` (one by default,
+  at most seven). The bypass posts its audit on the Task being started, naming
+  each pull request it passes over and when it ends, and later starts by the
+  same account pass those over until then. `next-task` exits 7 when the gate
+  refuses, and hands a bypass to the `start-work` it runs. `idle_change_days:
+  0` turns the gate off. The first start after an upgrade may be refused for
+  an old pull request of your own.

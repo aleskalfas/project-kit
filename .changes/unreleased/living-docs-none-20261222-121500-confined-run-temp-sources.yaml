@@ -1,0 +1,7 @@
+component: living-docs
+kind: none
+body: >
+  The Claude Code adapter's README captures Claude Code's page on its
+  environment variables, and the sign-in probe's finding on a temp folder's
+  length on Linux (#3934), as sources in living-docs' project tier. The
+  project tier is this repository's own and never ships, so no surface moves.

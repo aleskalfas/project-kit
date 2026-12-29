@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "brand-brief.schema.json",
+  "title": "A brand's brief — visual-communication capability",
+  "description": "Formal shape of a brand's brief, `brand-brief.yaml` in a brand's version folder (DEC-086 points 2 and 5): the person's intent for one brand, in their words, and their choice among its variants. Its three parts of intent are required, each the person's words or `declined:` with their words, so a part never asked differs from one declined; the choice is optional. It holds no other key, at its top or within a part, and no value. It takes any words and judges none. Document-shaped schema. Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "audience",
+    "feel",
+    "references"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023; DEC-002 point 3): `visual-communication:brand-brief`.",
+      "const": "visual-communication:brand-brief"
+    },
+    "schema_version": {
+      "description": "The format number, shared by every schema of the capability (DEC-003 point 1).",
+      "type": "integer",
+      "const": 1
+    },
+    "audience": {
+      "description": "Who the pieces the brand dresses are for, in the person's words, or `declined:` with their words.",
+      "$ref": "#/$defs/words-or-declined"
+    },
+    "feel": {
+      "description": "A few words for how the brand should feel, in the person's words, or `declined:` with their words.",
+      "$ref": "#/$defs/words-or-declined"
+    },
+    "references": {
+      "description": "The brands the person admires and dislikes, or the whole part `declined:` with their words.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "admired",
+            "disliked"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "admired": {
+              "description": "The brands the person admires, empty where they named none.",
+              "$ref": "#/$defs/references"
+            },
+            "disliked": {
+              "description": "The brands the person dislikes, empty where they named none.",
+              "$ref": "#/$defs/references"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/declined"
+        }
+      ]
+    },
+    "choice": {
+      "description": "The person's choice among the brand's variants, written once they choose, and absent where they skipped the variants (DEC-086 point 3).",
+      "type": "object",
+      "required": [
+        "words",
+        "label"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "words": {
+          "description": "The person's word that chose among the variants, quoted.",
+          "$ref": "defs.schema.json#/$defs/text"
+        },
+        "label": {
+          "description": "The label of the character of the variant the person chose, as the designer named it at the hand-over: the designer's words, not the person's.",
+          "$ref": "defs.schema.json#/$defs/text"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "words-or-declined": {
+      "description": "A part of intent: the person's words, or `declined:` with their words.",
+      "oneOf": [
+        {
+          "$ref": "defs.schema.json#/$defs/text"
+        },
+        {
+          "$ref": "#/$defs/declined"
+        }
+      ]
+    },
+    "declined": {
+      "description": "A part the person declined, with the words they declined it in.",
+      "type": "object",
+      "required": [
+        "declined"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "declined": {
+          "$ref": "defs.schema.json#/$defs/text"
+        }
+      }
+    },
+    "references": {
+      "description": "Brands the person named, each by its name and, where they say it, why.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The brand's name, as the person said it.",
+            "$ref": "defs.schema.json#/$defs/text"
+          },
+          "why": {
+            "description": "Why the person admires or dislikes it, in their words.",
+            "$ref": "defs.schema.json#/$defs/text"
+          }
+        }
+      }
+    }
+  }
+}

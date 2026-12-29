@@ -44,6 +44,12 @@ _DEFAULTS = {H1: "hard-reject", FILE_LINE: "warning", RECIPE: "warning"}
 
 _SEVERITY = re.compile(r"\[validation-severity:([a-z-]+)\]")
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+#: A list item's marker, a bullet or a number, ending the line or before a space.
+_LIST_MARKER = re.compile(r"^ {0,3}(?:[-+*]|\d{1,9}[.)])(?= |$)")
+#: A thematic break, such as `* * *`, which opens no list item.
+_THEMATIC_BREAK = re.compile(r"^ {0,3}([-*_])(?: *\1){2,} *$")
+#: The columns a tab advances to the next multiple of, as CommonMark reads it.
+_TAB_STOP = 4
 _H1 = re.compile(r"^# [^#]")
 #: A match starts where no character of a path does, so a long run of them with
 #: no `:digits` after it is read once rather than from each of its characters.
@@ -146,23 +152,79 @@ def lines_outside_fences(body: str) -> Iterator[str]:
     The lines of a fence never closed are read, so a fence this reader takes
     wrongly, such as one opened in a list item, hides no heading.
     """
+    for _index, line in numbered_lines_outside_fences(body):
+        yield line
+
+
+def numbered_lines_outside_fences(
+    body: str, *, in_list_items: bool = False
+) -> Iterator[tuple[int, str]]:
+    """The lines :func:`lines_outside_fences` gives, each with its index among
+    ``body.splitlines()``, in the same order: the lines of a fence never closed
+    come last.
+
+    With ``in_list_items``, a fence nested in a list item, as CommonMark nests it,
+    is left out too: one indented at most three columns past the start of the
+    item's text, a tab advancing to the next fourth column. It closes on a line
+    indented as far, and ends unclosed, its lines read where they stand, at the
+    first line that is not blank and starts left of the item's text, where the
+    item ends. A fence on the marker's own line, ``- ```yaml``, is one too. A line
+    that only continues a paragraph lazily, left of its item's text, is read as
+    ending the item.
+    """
     fence = ""
-    held: list[str] = []
-    for line in body.splitlines():
-        match = _FENCE.match(line)
+    base = 0
+    items: list[int] = []
+    held: list[tuple[int, str]] = []
+    for index, line in enumerate(body.splitlines()):
+        spread = line.expandtabs(_TAB_STOP)
+        indent = len(spread) - len(spread.lstrip(" "))
+        if fence and in_list_items and spread.strip() and indent < base:
+            fence = ""
+            yield from held
+            held = []
         if fence:
+            rest = spread[base:]
+            match = _FENCE.match(rest)
             if (
                 match
                 and match.group(1)[0] == fence[0]
                 and len(match.group(1)) >= len(fence)
-                and not line[match.end() :].strip()
+                and not rest[match.end() :].strip()
             ):
                 fence, held = "", []
             else:
-                held.append(line)
+                held.append((index, line))
             continue
-        if match and not (match.group(1)[0] == "`" and "`" in line[match.end() :]):
+        base, rest = _in_list_items(spread, indent, items) if in_list_items else (0, spread)
+        match = _FENCE.match(rest)
+        if match and not (match.group(1)[0] == "`" and "`" in rest[match.end() :]):
             fence = match.group(1)
             continue
-        yield line
+        yield index, line
     yield from held
+
+
+def _in_list_items(spread: str, indent: int, items: list[int]) -> tuple[int, str]:
+    """The column the text of the innermost list item ``spread`` lies in starts at,
+    0 outside every item, and ``spread`` from that column on. ``spread`` is a line
+    with its tabs expanded and ``indent`` leading spaces; ``items`` holds the column
+    of each list item open before it, the innermost last, and is brought up to the
+    line: a line that is not blank closes each item whose text starts right of it,
+    and each marker it opens with opens an item. A blank line closes none, and
+    gives no text."""
+    if not spread.strip():
+        return 0, ""
+    while items and items[-1] > indent:
+        items.pop()
+    base = items[-1] if items else 0
+    rest = spread[base:]
+    while not _THEMATIC_BREAK.match(rest) and (marker := _LIST_MARKER.match(rest)):
+        after = rest[marker.end() :]
+        spaces = len(after) - len(after.lstrip(" "))
+        # Text five or more spaces past the marker is code that starts one column after it.
+        width = marker.end() + (spaces if after.strip() and spaces <= 4 else 1)
+        base += width
+        items.append(base)
+        rest = rest[width:]
+    return base, rest

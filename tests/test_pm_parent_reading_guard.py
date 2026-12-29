@@ -14,7 +14,9 @@ and show-tree another — so this guard makes the single reading structural:
   parent — on the first line `body_parent_ref.first_line` gives them, so which
   line is checked is the reader's. So is `_lib/milestone`, which counts a
   body's milestone refs toward a Milestone's children: the Milestone axis, not
-  an issue's parent.
+  an issue's parent. So is `_lib/body_sections`, the capability's one section
+  reader, which reads a typed line such as `Blocked by: #<N>` inside a section
+  and never a first line (ADR-109 point 7).
 - no script outside the containment seam compares a native parent itself
   (`NativeParent.is_issue`, or a raw `parent_issue_url`). `link-parent` and
   `set-field` are allow-listed: they write the native link, and check where the
@@ -41,13 +43,20 @@ SCRIPTS = REPO_ROOT / ".pkit" / "capabilities" / "project-management" / "scripts
 READER = "_lib/body_parent_ref.py"
 SEAM = "_lib/containment.py"
 
-# Scripts that check a body's first-line shape before it is written, and the
+# Scripts that check a body's first-line shape before it is written, the
 # Milestone axis's reader, which counts a body's `Milestone: [#<N>](…)` refs on
 # any line toward a Milestone's children — a milestone's membership, not an
-# issue's parent. Each with the number of parent-ref patterns it carries: the
-# two form checks' three forms (milestone link, old milestone, `<Label>: #<N>`),
-# and the Milestone axis's one link form.
-PATTERN_ALLOWED = {"validate-issue.py": 3, "edit-issue.py": 3, "_lib/milestone.py": 1}
+# issue's parent — and the section reader, which reads a typed line inside a
+# section, never a first line (ADR-109 point 7). Each with the number of
+# parent-ref patterns it carries: the two form checks' three forms (milestone
+# link, old milestone, `<Label>: #<N>`), the Milestone axis's one link form, and
+# the section reader's one typed line.
+PATTERN_ALLOWED = {
+    "validate-issue.py": 3,
+    "edit-issue.py": 3,
+    "_lib/milestone.py": 1,
+    "_lib/body_sections.py": 1,
+}
 # Scripts that write the native link and check where the child sits first, each
 # with the one comparison it makes.
 NATIVE_COMPARE_ALLOWED = {"link-parent.py": 1, "set-field.py": 1}

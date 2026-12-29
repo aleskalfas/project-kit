@@ -9,7 +9,13 @@ pkit:
         - .pkit/capabilities/demo-recording/schemas/**
         - .pkit/capabilities/demo-recording/skills/**
         - .pkit/capabilities/demo-recording/decisions/**
-      record: [COR-007, COR-016, COR-017, COR-020, COR-021, COR-023]
+      record:
+        - COR-007
+        - COR-016
+        - COR-017
+        - COR-020
+        - COR-021
+        - COR-023
 ---
 
 # demo-recording capability
@@ -25,7 +31,7 @@ When an adopter runs `pkit capabilities install demo-recording`, they receive:
 - **Decisions** (`decisions/DEC-NNN-*.md`) — the four design choices the capability rests on:
   - `DEC-001-storyboard-as-executable-format` — the markdown document IS the executable form (vs a data-file + generator).
   - `DEC-002-three-layer-plugin-architecture` — parser / plugin interface / recording plugin, with the core knowing nothing domain-specific.
-  - `DEC-003-single-capability-deferred-split` — ship one capability now; split the format from recording only when a second non-recording backend recurs (COR-007).
+  - `DEC-003-single-capability-deferred-split` — ship one capability, the format and the recording together (COR-007).
   - `DEC-004-platform-coupling-and-gate-placement` — assume macOS for v1; gate at the recording-plugin boundary; defer the portability abstraction.
 - **Schema** (`schemas/record-config.{yaml,schema.json}`) — the `record.yaml` shape (per-bundle recording configuration). Adopter `record.yaml` files bind to it (per COR-023).
 - **Scripts** (`scripts/`) — the recording engine:
@@ -207,9 +213,9 @@ The split is clean and load-bearing (per `DEC-001`):
 
 A Linux port would be a second recording backend behind the plugin seam — deferred until a Linux consumer recurs (per `DEC-004`).
 
-## When the single capability splits
+## One capability
 
-Today this is one capability: the generic format and the recording plugin ship together, with the internal three-layer seam (`DEC-002`) preserved but the package unified (`DEC-003`). The split into a standalone `executable-storyboards` format capability plus a `recording` capability is **deferred** until a second, independent, *non-recording* execution backend actually recurs — a discipline that wants the same step-plus-fenced-directive document with its own directive vocabulary, ships its own plugin against the Layer-2 interface, and would depend on the format. Absent that consumer, splitting would be the speculative extraction COR-007 forbids. The clean layering keeps the split cheap to do later, along the seam that already exists.
+This is one capability: the generic format and the recording plugin ship together, with the internal three-layer seam (`DEC-002`) preserved but the package unified (`DEC-003`).
 
 ## Citing this capability's decisions
 

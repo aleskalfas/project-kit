@@ -13,14 +13,19 @@ pkit:
         - .pkit/schemas/tool-access.yaml
         - .pkit/schemas/tool-access.schema.json
         - .pkit/adapters/claude-code/permission-enforcement.yaml
+        - .pkit/adapters/claude-code/session.yaml
         - .pkit/agents/tool_access.py
         - .pkit/agents/definition_source.py
+        - .pkit/agents/overlay_values.py
         - .pkit/lifecycle/ownership.py
         - src/project_kit/agent_policy.py
         - src/project_kit/agent_runs.py
         - src/project_kit/agent_tool_access.py
+        - src/project_kit/agent_overlay_values.py
         - src/project_kit/capabilities.py
+        - src/project_kit/carried_rules.py
         - src/project_kit/cli.py
+        - src/project_kit/harness_session.py
         - src/project_kit/harness_support.py
         - src/project_kit/install.py
         - src/project_kit/loaded_rules.py
@@ -28,7 +33,38 @@ pkit:
         - src/project_kit/schemas_validate.py
         - src/project_kit/sync.py
         - src/project_kit/upgrade.py
-      record: [COR-001, COR-002, COR-005, COR-006, "COR-013#1", "COR-013#7", "COR-013#8", COR-028, COR-047, COR-070, ADR-066, ADR-073, ADR-076, ADR-083, ADR-085, ADR-086, ADR-087]
+      record:
+        - COR-001
+        - COR-002
+        - COR-005
+        - COR-006
+        - "COR-013#1"
+        - "COR-013#7"
+        - "COR-013#8"
+        - COR-028
+        - COR-047
+        - COR-070
+        - ADR-066
+        - ADR-073
+        - ADR-076
+        - ADR-083
+        - ADR-085
+        - ADR-086
+        - ADR-087
+        - "ADR-100#9"
+        - "ADR-103#4"
+        - "ADR-103#5"
+        - ADR-102
+        - "ADR-095#3"
+        - "project-management:DEC-084#1"
+        - COR-075
+        - "COR-079#6"
+        - "ADR-110#7"
+        - "ADR-118#2"
+        - "ADR-122#1"
+        - ADR-123
+        - "ADR-125#1"
+        - "ADR-125#2"
       artefact:
         - .pkit/adapters/claude-code/README.md
         - .pkit/adapters/claude-code/README.md#what-this-adapter-ships
@@ -109,7 +145,7 @@ The scripts:
 | `merge-settings.sh` | none | merges the adapter's settings baseline and the project's additions into its harness's settings file ([COR-002](../decisions/core/COR-002-merge-delivery.md)) | first of the deploy primitives | skipped silently |
 | `merge-claude-md.sh` | none | keeps core's include and the index's line in its harness's instruction file, whatever that file is called ("How a capability's rules reach a session" below) | second | skipped silently |
 | `deploy-skills.sh` | none | deploys the skills where its harness reads them | third | skipped silently |
-| `deploy-agents.sh` | none | deploys, for each agent's name, the definition that is the agent, where its harness reads it | fourth | skipped silently |
+| `deploy-agents.sh` | none | deploys, for each agent's name, the definition that is the agent, where its harness reads it. The instructions open with what the overlay names for it ([COR-075](../decisions/core/COR-075-agent-told-overlay.md)) | fourth | skipped silently |
 | `undeploy-capability.sh` | the capability's name | removes the skills the adapter deployed for that one capability | when a capability is unregistered but its folder stays | **reported** in a `warning` line naming the adapter |
 
 - **Deploy primitives:** the first four, run in that order whenever the harness's side needs deploying again.
@@ -134,6 +170,7 @@ Beside its scripts, an adapter states what its harness does in declarations, fil
   - **Its form:** no schema shapes it, so it follows the Claude Code adapter's file. Under `dimensions`, each dimension names its `layer` and its `enforcement`, which is `native`, `runtime` or `none`.
   - **Who reads it:** `pkit permissions diff` reads the declaration of each adapter the backbone manifest registers, in that adapter's folder, and names each dimension one declares enforced `none`. Where more than one adapter is registered, it names each such dimension under its adapter's name. It names a registered adapter that has no declaration, or one that declares no dimension, as declaring nothing, never as enforcing every dimension.
 - **Its declaration of tool access,** `tool-access.json`: its harness's terms for an agent's tool access. An adapter that deploys agents declares it ("The declaration of tool access" below).
+- **Its declaration of a session,** `session.yaml`: how a command finds its session, with that session's process and address ("The declaration of a session" below).
 - **How its harness reaches a capability's rules:** `loaded_rules:`, a key of its `package.yaml` ("How a capability's rules reach a session" below).
 - **Its agent runner:** the command its `package.yaml` registers as `run-agent` ("The agent runner" below).
 
@@ -169,6 +206,32 @@ How the fields are read:
 
 What the Claude Code adapter declares, and what it refuses, are in [its README](claude-code/README.md), "Tool access" under `deploy-agents.sh`.
 
+### The declaration of a session
+
+A command of a capability learns from the backbone the harness session whose shell runs it, so the command names no harness. An adapter whose harness gives a command its session declares how in `session.yaml`. The backbone reads it as data, and runs none of it.
+
+Its keys:
+
+- `schema_version`: `1`. The backbone refuses a version it does not read, and a key it does not know.
+- `process.variable`: the environment variable that holds the id of the session's process, in a command the session's shell runs. That process ends when the session ends. A command whose environment does not set the variable runs in no session.
+- `messaging`, left out where the harness gives no messaging between sessions:
+  - `variable`: the environment variable that holds the session's messaging address. The harness delivers messages to the session at that address.
+  - `reply_prefix`: what a message's reply address carries before that address. So the backbone brings both into one form.
+  - `names_process`: a pattern in Python's dialect that matches a whole address. Its group `pid` names the process the harness names the address after.
+  - **No user in an address.** The backbone gives no address of any other form. A part that records a session may put its address where every reader of the tracker sees it. So the pattern admits only a form that names no user.
+- `id_alone_platforms`: each platform where a null signal was measured to tell a running process id from a free one, as Python names it (`darwin`, `linux`). The backbone may read a process by its id alone there. The list names a platform only once that was measured there, and never makes a command read by less than it can.
+
+How it is read:
+
+- **One declaration.** The backbone reads the one registered adapter's that ships one. No command finds its session in these cases:
+  - no registered adapter ships one
+  - more than one does
+  - the declaration cannot be read
+- **What a command gets from it.** `pkit harness session` gives the session's process and its address, each only where its checks pass ([the CLI reference](../cli/README.md#harness-session---reply-address---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
+- **A guard, not a boundary.** The declaration lies in the checkout, which a sandboxed command can write. Rewritten, it could name another process as the session's, or a platform never measured. So it loosens a guard.
+
+What the Claude Code adapter declares, and what it was measured on, are in [its README](claude-code/README.md#the-declaration-of-a-session-sessionyaml).
+
 ## How a capability's rules reach a session
 
 A capability may ship operational rules of its own, as a loaded file at `.pkit/capabilities/<name>/rules.md` ([COR-070](../decisions/core/COR-070-capability-loaded-rules.md)). Each adapter delivers every installed capability's loaded file to the sessions its harness starts. It takes the route that carries core's rules, where the harness offers one, so every session that loads core's rules loads them too.
@@ -198,7 +261,9 @@ A command that starts an agent nobody can answer during its run never calls a ha
 
 - **A registered command.** The adapter registers it in its package's `commands:` tree, under the one reference `run-agent`. The backbone finds it through its one lookup of that tree ([the lifecycle reference's manifest schema, "How a registered command is run"](../lifecycle/manifest.md#how-a-registered-command-is-run)). A capability's command of that name is no runner.
 - **Run once for each run.** Each call starts one agent, so a runner is not idempotent. The backbone runs it under the agent-run policy that the manifest schema states, with no arguments and the request on standard input.
-- **Where it runs:** from the project's root. A confined run's runner is the one its clone registers, run from the clone's root. Where an unconfined run's folder is a project's root, its runner is the one that project registers, run from that folder. So a run in a clone at a commit gets the runner that commit registers.
+- **Where it runs:** from the project's root. A confined run's runner, and a run's in a reviewer's clone, is the one its clone registers, run from the clone's root. Where an unconfined run's folder is a project's root, its runner is the one that project registers, run from that folder. So a run in a clone at a commit gets the runner that commit registers.
+- **Without the lock of the run command's caller.** The command that asks for a run may pass the backbone's run command a lock. The run command holds the lock until the command ends ([the CLI reference, "Agent runs"](../cli/README.md#agent-runs) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). No key of the request names the lock, and the runner does not inherit it. So a runner or a harness that outlives the run command holds no lock.
+  - **Until the register of a clone's runs is built,** no `pkit` command passes a lock or keeps the boot that `pkit recorded-process boot` gives.
 - **One runner for a project.** Where no registered adapter registers one, the run is refused, and the command that asked starts no agent and says why. Where more than one does, the run is refused too, until a record says how a project names its harness.
 
 **The request** is one JSON document on standard input: `schema_version` (`1`), `agent`, `brief`, `limit_seconds` and `effort`, a level or `null`. A runner refuses a request with any other key, rather than run it without that key. So a runner that does not know the confined form refuses it.
@@ -208,11 +273,16 @@ A command that starts an agent nobody can answer during its run never calls a ha
 The request then takes one of two forms:
 
 - **Unconfined,** the form of the review command's runs, and of a drift command's fixers where the confined form does not hold them. It holds `folder`, an absolute path, where the run runs under the person's and the project's settings.
-- **Confined,** the form every fixer's run takes where that form is built and the harness holds it. It has no `folder` and no `local_settings_from`, and holds `confined`, an object the backbone fills in once it has made the run's clone.
+- **Confined,** the form every fixer's run takes where that form is built and the harness holds it. It has no `folder` and no `local_settings_from`. It holds `confined`, an object the backbone fills in once it has made the run's clone, and `carried_rules`, the text the agent's instructions end with.
 
 An unconfined request may also hold this key:
 
 - `local_settings_from`: the absolute path of the person's checkout. The runner then copies the file its harness keeps for one checkout, out of git, from there into `folder` before the harness starts. It copies nothing where `folder` already holds that file, and refuses the run where a link lies on the way. Only the runner knows which file it is, so no capability names a harness's file.
+- `seat_permissions`: for a run in a reviewer's clone, an object of two absolute folders.
+  - `seat_clone`: the seat's clone, the checkout the review command runs in.
+  - `settings_folder`: a folder beside the reviewer's clone that the run does not work in. The runner writes the run's settings there, and refuses the run where it is a link or lies in or around `folder`.
+  - The runner passes as the run's settings only the allow, ask and deny rules of the settings file the seat's clone keeps in git. A seat's clone with no such file gives no rules, and a file the runner cannot read refuses the run. [The Claude Code adapter's README, "The unconfined form"](claude-code/README.md#the-unconfined-form) says in full what that adapter's runner reads, writes and passes, and when it refuses.
+  - Where a snapshot of a realized model binds the seat's clone, the runner also registers the hook from the copy. The runner names that snapshot as the hook's bound. Realizing keeps no snapshot yet, so none binds. The runner names none, and the reviewer is held as it would be in the seat's clone.
 
 When the drift command starts a fixer, and in which form, is project-management's ([its README, "Starting the fixers"](../capabilities/project-management/README.md#starting-the-fixers--fix-drift)).
 
@@ -222,9 +292,17 @@ A confined request's `confined` holds these keys:
 - `workspace`: the one folder below the clone that the run writes, where the harness starts.
 - `temp`: the shell's temp folder, inside the workspace.
 - `pkit_folder`: the folder that holds the run's `pkit`, to put first on the run's path.
+- `backbone_folders`: the folders the run's `pkit` reads the backbone's code from, resolved: its interpreter's, the one it imports the backbone from, and its methodology tree. A runner whose harness blocks the shell's reads outside its working folder lets the shell read these. The backbone has already refused a run where one would open the person's files. Such a folder is the file system's root, holds their home folder, or holds, is or lies in their checkout.
 - `project_root`: the person's checkout, whose settings files the run leaves out.
 - `rules`: the run's rules, projected through the shared decision core. `allow` is the whole allow list, and `deny` holds the denies to keep as native rules.
 - `excluded`: each allowed command the platform requires outside the sandbox, as its words. It is empty off macOS.
+
+`carried_rules` holds the project's operational rules, each loaded rules file that binds, whole. Fixed words before them say how they bind in a run nobody can answer. The backbone composes it at the pinned commit, from the files `pkit rule-sets loaded` lists there. It refuses the run, naming the file and the cause, where the text could not hold every layer's rules whole:
+
+- the backbone's manifest cannot be read
+- a loaded file that binds is missing, is a link or is not UTF-8 text. A project with no rules file of its own lacks nothing
+- a rule-set file of the backbone's, a registered capability's or the project's own cannot be read or is a link
+- the project's plain rules file holds, outside code, a token that opens with the import form the runner's adapter declares in `loaded_rules:`
 
 What else a runner takes from a confined request:
 
@@ -233,6 +311,7 @@ What else a runner takes from a confined request:
   - `{"tool": T, "folder": F}`: the tool on `F` and everything below it.
   - `{"command": [...]}`: a shell command whose words start with these.
 - **The agent's definition:** the runner reads it from the working copy, as the deploy resolves it, and refuses a definition that fails its check. It passes the agent's tool access in its harness's keys. It refuses a definition whose tool access the agents area's reader, or its adapter's declaration, refuses.
+- **The operational rules:** the runner adds `carried_rules` after the agent's instructions, unchanged, and reads no rules file itself. It refuses a request without them, and a definition its harness's command line could not carry with them.
 - **The brief's markers:** by the time the runner reads the brief, the backbone has put each folder's path in place of its marker. The markers are `{{pkit:working-copy}}`, `{{pkit:workspace}}`, `{{pkit:temp}}` and `{{pkit:commit}}`.
 
 **The answer** is one JSON document on standard output, with exit 0: `schema_version` (`1`), `ending`, `exit_code`, `output`, `diagnostics` and `reason`. The endings:
@@ -244,12 +323,13 @@ What else a runner takes from a confined request:
 | `timed-out` | the harness was ended at the limit, as "The limit" below says | `null` |
 | `refused` | the run was refused, with the reason, as the list below says | `null` |
 
-A run is `refused` for one of these reasons. The first four refuse it before it starts:
+A run is `refused` for one of these reasons. The first five refuse it before it starts:
 
 - the harness or the agent is not found
 - the request is one the runner does not run
 - the marker of a run is set
 - the harness cannot confine a confined run
+- in a reviewer's clone, the runner cannot read the seat's settings file (`seat_permissions` above)
 - the harness's start report did not match the run's settings
 
 What the answer's three texts hold, in either form of request unless an item names one:
@@ -277,13 +357,14 @@ A start report that does not match the run's settings ends the run at once, as `
   - **What it misses:** a process that left that tree before the limit, as a daemon does. The adapter's README says so.
   - **The backbone's margin:** thirty seconds past the limit, for the runner to end the harness and answer. Then the backbone asks the runner to stop with `SIGTERM`, and kills it two seconds later.
   - **Asked to stop,** a runner ends the harness the same way.
-- **The environment.** It does not pass on the backbone's own variables for its run of the runner.
+- **The environment.** It does not pass on the backbone's own variables for its run of the runner, save `PKIT_OFFLINE` for a confined run (below).
 - **The marker.** It refuses when `PKIT_AGENT_RUN` is in its own environment, even empty. It sets `PKIT_AGENT_RUN=1` in the harness's environment, in both forms. So no route around the backbone's run command starts an agent from a run.
 - **For a confined run,** each of these, as its adapter's README states:
   - the harness's version within the range its author tested the confined form on, and the platform's sandbox, or a refusal
   - only its own settings, and a checked definition
   - no flag, setting, definition field or variable that bypasses the run's rules
   - the run's rules as native rules, which fail closed
+  - the part of the offline marker a command reads, `PKIT_OFFLINE`, kept in the harness's environment where the backbone set it. So the run is held offline.
   - the shell writing only the workspace, and reaching no host
 
 What the backbone does around a confined run, and the command itself, are [the CLI reference's, "Agent runs"](../cli/README.md#agent-runs) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->. The Claude Code adapter's runner is `run-agent.py` ([its README, "The agent runner"](claude-code/README.md#the-agent-runner-run-agentpy)).
@@ -331,20 +412,27 @@ The methodology depends on properties of the harness that hosts it, which it can
 - **No `satisfied` yet:** the report gives none until a pass can read what the harness does. That needs an adapter to give the pass a way to observe it, which none does yet.
 - **Its exit and its JSON** are [the CLI reference's, "`harness report`"](../cli/README.md#harness-report---adapter-name---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
 
-**What the layer does not do.** It detects, and never alters the harness's configuration or copies a value the harness owns into the methodology's state. It runs when asked, never on each operation.
+**When the report runs.** It runs when asked, and where an adopter already reads output (COR-047 point 8). `pkit init`, and a `pkit upgrade` that moves the project, print what the harness leaves unmet once they are done. That is a warning, which fails neither. It never runs on each operation.
+
+**What the layer does not do.** It detects, and never alters the harness's configuration or copies a value the harness owns into the methodology's state.
 
 **What validation checks.** `pkit validate` checks each declaration against its schema. Validation also warns of an answer to a requirement the core does not declare: one retired, or one newer than the backbone.
 
 **The permission dimensions stay apart.** Where an adapter's harness enforces each dimension of the permission model is its enforcement declaration's, the permission domain's case of COR-047's rule (COR-028 point 3). The support declaration does not repeat it ([the Claude Code adapter's README, "`permission-enforcement.yaml`"](claude-code/README.md#permission-enforcementyaml)).
 
-**Status.** The core declares seven requirements:
+**Status.** The core declares twelve requirements:
 
 - `delegated-result-complete`: a delegated helper's full result reaches the agent that delegated to it.
 - `unattended-confined-run`: a process can start an agent unattended, confined for that one run. A drift command's confined run depends on it.
 - `unattended-working-run`: a process can start an agent unattended that edits and builds in a folder the process names. The build command depends on it.
-- `session-loads-rules`: every session holds every layer's loaded rules from its start to its end ([COR-070](../decisions/core/COR-070-capability-loaded-rules.md) point 6). An answer names apart each kind of session the adapter's own way of starting one leaves without the files.
+- `session-loads-rules`: every session holds every layer's loaded rules from its start to its end ([COR-070](../decisions/core/COR-070-capability-loaded-rules.md) point 6). A confined run holds them in its agent's instructions, where the runner passes them ("The agent runner" above). An answer names apart each kind of session the adapter's own way of starting one leaves without the files.
 - `session-agent-withheld-tools`: a whole session's agent withheld named tools has none of them, and keeps every other tool its session holds. It is observed from outside a session.
 - `helper-withheld-tools`: a helper withheld named tools has none of them. It is observed only inside a session.
 - `ask-reaches-person`: an ask the harness puts to a person reaches a person who can answer it. It is observed only inside a session, where the answer arrives, and only where the harness tells the session who gave the answer. Until it does, even a pass there would resolve the requirement `indeterminate` (COR-047 point 4).
+- `session-messaging-address`: a session reads its own messaging address, which its messages carry as the address to reply to. No other session holds it while the session's process runs. project-management's check of a message between seats depends on it. It is observed inside a session.
+- `agent-holds-instructions`: a running agent holds the whole of its deployed instructions from its start, however its harness starts it from a deployed definition. The statement of what the overlay names for the agent reaches it only so ([COR-075](../decisions/core/COR-075-agent-told-overlay.md) point 3). It is observed from outside a session, in what the harness records of the instructions it gave a run.
+- `session-agent-start-narrowed`: a whole session's agent granted the tool that starts an agent, narrowed to named agents, starts no agent outside those names. A grant reaches the agent a project chose among a connection point's candidates only where the harness enforces that narrowing ([COR-079](../decisions/core/COR-079-agent-grant-from-point.md) point 6). It is observed from outside a session.
+- `helper-start-narrowed`: a helper granted that tool so narrowed starts no agent outside those names, or starts none at all. It is observed only inside a session.
+- `started-agent-is-deployed`: an agent started by a name runs the copy the deploy wrote under that name. It runs no other text the harness holds of that name. That holds too for the agents a started agent starts in turn. It is observed after a run, in what the harness records of the instructions it gave that run.
 
-The Claude Code adapter answers the first five and the seventh. It leaves `helper-withheld-tools` unanswered until Claude Code is measured against that requirement, so the report resolves the requirement `indeterminate`. The report surfaces at no lifecycle boundary yet, such as install or upgrade (COR-047 point 8), and runs only when asked.
+The Claude Code adapter answers the first five, the seventh, the eighth and the ninth. It leaves `helper-withheld-tools` and the last three unanswered until Claude Code is measured against them, so the report resolves each `indeterminate`.

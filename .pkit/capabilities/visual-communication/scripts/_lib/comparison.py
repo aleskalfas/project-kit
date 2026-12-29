@@ -24,8 +24,10 @@ and the record that sets it), the segment, and whether the later number allows i
 - *any library:* its kind, and the major of each library it builds on (DEC-003 point 6);
 - *components,* a component library's or a brand's: each component the earlier version
   marks stable or deprecated, its fields, options, states, exposed parts, ends, lists and
-  layouts with their slots, whether a top asks for a height, and a top's physical size
-  (DEC-003 points 6 and 7, DEC-009 to DEC-012, DEC-022 point 8, DEC-034 point 3). An
+  layouts with their slots, its fields of runs and of paths, whether a top asks for a
+  height, a top's physical size, and whether a top declares that its pieces' current copies
+  carry their position (DEC-003 points 6 and 7, DEC-009 to DEC-012, DEC-022 point 8,
+  DEC-034 point 3, DEC-056 point 6, DEC-085 point 3). An
   experimental component may change in any release, so only its arrival is named, as for
   any new component. A drawing carries no status, so it is passed over, its look and its
   parts, and so are a drawing new and one removed, a base's that begins to serve a top
@@ -35,7 +37,7 @@ and the record that sets it), the segment, and whether the later number allows i
   deprecated, as its component promises them (DEC-035 point 6): a token removed, of
   another type, or whose chain of defaults no longer ends at a shared role where it did,
   breaks; a new one is an addition, whatever its chain ends at. A brand's own components'
-  tokens are read from their files, since no scope reads them (DEC-035 point 7);
+  tokens are read as the brand's resolution reads them, from the scope (DEC-044 point 1);
 - *a library's own roles:* those its stable and deprecated components read, directly or
   through a default, a token's default among them, and a new one such a component reads
   (DEC-008 point 7, DEC-035 point 4);
@@ -63,7 +65,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from _lib import formula as fm
-from _lib import layout, names, tokens
+from _lib import layout, names, places, tokens
 from _lib.full_read import FullRead
 from _lib.libraries import FOUNDATIONS, Library, Version
 
@@ -97,13 +99,15 @@ class Change:
 @dataclass(frozen=True)
 class Comparison:
     """What the comparison of `earlier` with `later`, two versions of the library `name`,
-    found: each break and each addition, in the order of what they lie in."""
+    found: each break and each addition, in the order of what they lie in. `place` is the
+    library's place, by which its words name it beside its name (DEC-084 point 4)."""
 
     name: str
     earlier: Version
     later: Version
     breaks: tuple[Change, ...] = ()
     additions: tuple[Change, ...] = ()
+    place: places.Place | None = None
 
     @property
     def segment(self) -> str:
@@ -122,7 +126,8 @@ class Comparison:
         later number keeps the major its breaks need raised, then each break and each
         addition, a line each."""
         needs = "a major" if self.breaks else f"at least a {self.segment}"
-        head = f"{self.name} {self.earlier} to {self.later}: the number needs {needs}"
+        named = places.said(self.name, self.place)
+        head = f"{named} {self.earlier} to {self.later}: the number needs {needs}"
         if not self.allowed:
             head += f", and {self.later} keeps major {self.earlier.major}"
         return [
@@ -151,12 +156,14 @@ def compare(earlier: FullRead, later: FullRead) -> Comparison:
     where a brand could not be read, or where the later version cannot read a component the
     earlier one promises."""
     if earlier.name != later.name:
-        raise ComparisonError(f"{earlier.label} and {later.label} are versions of two libraries")
+        raise ComparisonError(f"{earlier.said} and {later.said} are versions of two libraries")
     kind, now = _library(earlier).kind, _library(later).kind
     found = _Found()
     if kind != now:
         found.broken(
-            f"`{earlier.name}`", f"is of kind `{now}`, where it was `{kind}`", "DEC-003 point 6"
+            earlier.said_library(earlier.name),
+            f"is of kind `{now}`, where it was `{kind}`",
+            "DEC-003 point 6",
         )
     else:
         _builds_on(earlier, later, found)
@@ -171,7 +178,12 @@ def compare(earlier: FullRead, later: FullRead) -> Comparison:
             _components(earlier, later, found)
             _brand(earlier, later, found)
     return Comparison(
-        earlier.name, earlier.version, later.version, tuple(found.breaks), tuple(found.additions)
+        earlier.name,
+        earlier.version,
+        later.version,
+        tuple(found.breaks),
+        tuple(found.additions),
+        later.placed.get(later.name),
     )
 
 
@@ -180,7 +192,7 @@ def _library(read: FullRead) -> Library:
     not be read with its bases."""
     if read.library is None or read.scope is None:
         why = "; ".join(finding.message for finding in read.findings) or "it could not be read"
-        raise ComparisonError(f"{read.label} cannot be compared: {why}")
+        raise ComparisonError(f"{read.said} cannot be compared: {why}")
     return read.library
 
 
@@ -192,7 +204,8 @@ def _builds_on(earlier: FullRead, later: FullRead, found: _Found) -> None:
         major = majors.get(need.name)
         if major is not None and major != need.major:
             found.broken(
-                f"`{earlier.name}`, builds on `{need.name}`",
+                f"{earlier.said_library(earlier.name)}, builds on "
+                f"{earlier.said_library(need.name)}",
                 f"major {major}, where it built on major {need.major}",
                 "DEC-003 point 6",
             )
@@ -223,7 +236,7 @@ def _components(earlier: FullRead, later: FullRead, found: _Found) -> None:
         use = f"{earlier.name}/{name}"
         if name in later.unread:
             raise ComparisonError(
-                f"`{use}` cannot be read in {later.label}, so it cannot be compared"
+                f"`{use}` cannot be read in {later.said}, so it cannot be compared"
             )
         if name not in later.components:
             record = "DEC-003 points 6 and 7" if status == "stable" else "DEC-003 point 7"
@@ -270,6 +283,7 @@ def _component(
         where, "field", earlier.fields, later.fields, _required(data_e), _required(data_l), found
     )
     _runs(where, "field", earlier.runs, later.runs, earlier.fields, later.fields, found)
+    _paths(where, "field", earlier.paths, later.paths, earlier.fields, found)
     _options(where, earlier.options, later.options, found)
     _named(
         where, "state", earlier.states, later.states, "DEC-003 point 6", "DEC-003 point 1", found
@@ -288,16 +302,15 @@ def _component(
     _lists(where, earlier.list_fields, later.list_fields, earlier.fields, later.fields, found)
     if earlier.top:
         _layouts(where, earlier, later, data_e, data_l, found)
+    if earlier.top and later.top:
+        _carries_position(where, data_e, data_l, found)
 
 
 def _tokens_of(read: FullRead, component: str) -> dict[str, tokens.ComponentToken]:
-    """The component tokens the component `component` of the version declares, by path: as
-    the scope reads them, or, in a brand, whose own components' tokens no scope reads
-    (DEC-035 point 7), as its file declares them."""
-    assert read.scope is not None and read.library is not None
-    if read.library.kind == "brand":
-        declared, _ = tokens.read_component_tokens(read.library.folder, name=read.name)
-        return {path: token for path, token in declared.items() if token.component == component}
+    """The component tokens the component `component` of the version declares, by path, as
+    the scope reads them, a brand's own components' as its resolution reads them (DEC-044
+    point 1)."""
+    assert read.scope is not None
     return {
         path: token
         for path, token in read.scope.tokens.items()
@@ -324,7 +337,7 @@ def _tokens(where: str, name: str, earlier: FullRead, later: FullRead, found: _F
                 f"is of type `{now.type}`, where it was `{token.type}`",
                 "DEC-003 point 6, DEC-035 point 6",
             )
-        if _token_ends_shared(earlier.scope, token) and not _token_ends_shared(later.scope, now):
+        if _ends_shared(earlier.scope, path) and not _ends_shared(later.scope, path):
             found.broken(
                 at, "no longer ends its chain of defaults at a shared role", "DEC-035 point 6"
             )
@@ -480,6 +493,23 @@ def _runs(
     for name in later:
         if name in fields_e and name not in earlier:
             found.added(f"{where}, {noun} `{name}`", "comes to take runs", "DEC-012 point 6")
+
+
+def _paths(
+    where: str,
+    noun: str,
+    earlier: frozenset[str],
+    later: frozenset[str],
+    fields_e: Mapping[str, Any],
+    found: _Found,
+) -> None:
+    """The fields of paths (DEC-056 point 6): a field the earlier version held that comes to
+    hold paths breaks, since content written for it may then fail the check of a path. One
+    that ceases to hold paths refuses no content, and is neither a break nor an addition; a
+    new field of paths is named as a new field."""
+    for name in sorted(later - earlier):
+        if name in fields_e:
+            found.broken(f"{where}, {noun} `{name}`", "comes to hold paths", "DEC-056 point 6")
 
 
 def _options(
@@ -681,6 +711,8 @@ def _layouts(
                 runs_e = {slot: words for slot, words in drawing_e.runs.items() if slot in slots_e}
                 runs_l = {slot: words for slot, words in drawing_l.runs.items() if slot in slots_l}
                 _runs(at, "slot", runs_e, runs_l, slots_e, slots_l, found)
+                paths_e = layout.paths_of(slots_e)
+                _paths(at, "slot", paths_e, layout.paths_of(slots_l), slots_e, found)
                 _lists(at, drawing_e.list_fields, drawing_l.list_fields, slots_e, slots_l, found)
         else:
             slots_e, slots_l = layouts_e[name], layouts_l[name]
@@ -742,6 +774,24 @@ def _proportions(size: tuple[float, float]) -> tuple[float, float]:
 def _mm(size: tuple[float, float]) -> str:
     """A physical size, as a message names it."""
     return f"{size[0]} by {size[1]} mm"
+
+
+def _carries_position(
+    where: str, data_e: Mapping[str, Any], data_l: Mapping[str, Any], found: _Found
+) -> None:
+    """Whether a top declares that its pieces' current copies carry their position
+    (DEC-085 point 3), read as an export reads it (`layout.carries_position`): one that
+    comes to declare it, or ceases to, breaks, since each page that links a copy of its
+    pieces would lose it at their next export. A top that declares nothing gives no
+    position, as one that declares `false` does, so a move between the two is no change."""
+    carries_e, carries_l = layout.carries_position(data_e), layout.carries_position(data_l)
+    if carries_e != carries_l:
+        what = "comes to declare" if carries_l else "ceases to declare"
+        found.broken(
+            where,
+            f"{what} that its pieces' current copies carry their position",
+            "DEC-085 point 3",
+        )
 
 
 def _layouts_of(data: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
@@ -814,13 +864,6 @@ def _ends_shared(scope: tokens.Scope, path: str) -> bool:
         seen.add(step)
         step = scope.default_of(step)
     return False
-
-
-def _token_ends_shared(scope: tokens.Scope, token: tokens.ComponentToken) -> bool:
-    """Whether a component token's chain of defaults ends at a shared role: followed from
-    the token where the scope holds it, and else, as for a brand's own component, from the
-    role its default aliases."""
-    return _ends_shared(scope, token.path if token.path in scope.roles else token.default)
 
 
 def _own_roles(earlier: FullRead, later: FullRead, found: _Found) -> None:
@@ -1024,7 +1067,7 @@ def _brand(earlier: FullRead, later: FullRead, found: _Found) -> None:
     for read, brand in ((earlier, brand_e), (later, brand_l)):
         if brand is None:
             why = "; ".join(finding.message for finding in read.findings) or "it could not be read"
-            raise ComparisonError(f"{read.label} cannot be compared as a brand: {why}")
+            raise ComparisonError(f"{read.said} cannot be compared as a brand: {why}")
     assert brand_e is not None and brand_l is not None
     for path in brand_e.roles:
         at = f"exported token `{path}`"

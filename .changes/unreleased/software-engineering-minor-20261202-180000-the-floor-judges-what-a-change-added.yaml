@@ -1,0 +1,26 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit software-engineering check` now fails only on what a change added
+  against its base (DEC-005 point 7, #3634). It runs each bundle at the head and
+  at the base, the base measured under the head's environment, and traces each
+  line to its origin there, so code moved, renamed or split keeps its findings
+  and sizes and code copied does not. A finding the base had is `held`; a new
+  one, a new item over its limit, or an item over its limit that grew fails.
+  The floor's project file, `.pkit/capabilities/software-engineering/project/floor.yaml`
+  (schema `schemas/floor.schema.json`), holds the project's exclusions, the
+  reasons for its loosenings and any longer bound for a bundle; the check
+  reports each with its reason, and each exception a checked file holds, and
+  fails on one with no reason where the change made it so. The check reads
+  the file through a new query, `pkit software-engineering read-floor`, which
+  answers its YAML as JSON; it and the validator now run in an environment uv
+  makes, so they need `uv` on PATH. A configuration that
+  does not extend a bundle's settings still fails with the line to add; a rule
+  of the bundle's turned off is now a loosening that needs its reason. The
+  slot's companion schema adds a tool's `format-rule`, and a bundle's
+  `measures`, `numbers` and `exceptions` in its answer and `extends` in its
+  settings; the check's document adds `bundles[].base_files` and, on a finding
+  on a limit, `measure`, `limit`, `value` and `item`. The validator also warns
+  of an entry of the floor's project file with no reason.

@@ -27,7 +27,28 @@ pkit:
         - .pkit/rules/core.md
         - .pkit/skills/core/capability-author.md
         - .pkit/.gitignore
-      record: [COR-007, COR-019, COR-028, PRJ-006, ADR-002, ADR-003, ADR-004, ADR-005, ADR-009, ADR-032, ADR-014, ADR-016, ADR-021, ADR-025, ADR-060, ADR-066]
+      record:
+        - COR-007
+        - COR-019
+        - COR-028
+        - PRJ-006
+        - ADR-002
+        - ADR-003
+        - ADR-004
+        - ADR-005
+        - ADR-009
+        - ADR-032
+        - ADR-014
+        - ADR-016
+        - ADR-021
+        - ADR-025
+        - ADR-060
+        - ADR-066
+        - ADR-095
+        - ADR-099
+        - "ADR-122#1"
+        - COR-078
+        - ADR-121
       artefact:
         - .pkit/cli/README.md#surface
         - .pkit/cli/README.md#agents-rules-capabilitycommand---agent-agent---json
@@ -35,7 +56,7 @@ pkit:
         - .pkit/cli/README.md#init
         - .pkit/cli/README.md#sync
         - .pkit/cli/README.md#workspace-remove-path---dry-run
-        - .pkit/cli/README.md#agents-run-agent---folder-dir----commit-sha---rules-of-capabilitycommand---files-to-dir---limit-seconds---effort-level---json
+        - .pkit/cli/README.md#agents-run-agent---folder-dir---local-settings----clone-at-sha---clone-remote-name---clone-url-url---clone-default-branch---clone-branch-branch---clone-head-ref-ref---clone-head-sha----commit-sha---rules-of-capabilitycommand---files-to-dir---limit-seconds---effort-level---lock-descriptor---json
         - .pkit/cli/README.md#schemas-validate-path
         - .pkit/cli/README.md#standard-flags
         - .pkit/adapters/claude-code/README.md#live-permission-enforcement-permission-hookpy
@@ -69,7 +90,7 @@ The permission model decides each tool call an agent makes, from grants of privi
 
 ## Grants and verdicts
 
-The model grants privileges to subjects, and the decision core gives each tool call one verdict from those grants (COR-028 point 1).
+The model grants privileges to subjects, and the decision core gives each tool call one verdict from those grants (COR-028 point 1). The locked commands below add a verdict that rests on no grant.
 
 - **A subject** is `all`, `operator` or `agent:<name>`. `all` is every agent and the operator, and `operator` is the person who drives the session. "Default-agent subject resolution" below says which subject a call is decided for.
 - **A grant** holds these keys, in the shape `.pkit/schemas/permission-grants.schema.json` gives:
@@ -87,11 +108,18 @@ The model grants privileges to subjects, and the decision core gives each tool c
   - **`allow`:** an allow grant of the subject covers the call within its scope, and no grant denies it. The harness runs the call with no prompt. For a Bash command, "Compound commands" below says when a grant covers it.
   - **`deny`:** a deny grant of the subject covers the call, or an allow grant covers it outside the grant's scope ("Scope enforcement" below). A deny wins over every allow, whatever the order of the grants. The harness refuses the call, and asks nobody.
   - **`abstain`:** no grant decides the call. The harness's own rules decide it: the allows and denies in its settings. The adapter writes them from its baseline and the model (COR-028 point 2). A call they neither allow nor deny goes to the harness's permission mode, which may ask the operator.
+  - **`ask`:** the call runs a command the catalog's `locks` name, which changes what judges later calls ("The locked commands" below). The core gives it with no model, and the hook puts the call to the operator in every mode.
 - **The posture** decides a call no grant covers. Under `lenient`, the default, the core abstains. Under `strict`, it denies. The posture is in `.pkit/permissions/project/config.yaml`.
-- **A fault** while the hook decides gives an abstain, never a deny, so the hook fails open. The harness's native denies of the guardrails still refuse the forms of the guardrails' commands they name. That is the double lock ([the Claude Code adapter's README, "Live permission enforcement"](../adapters/claude-code/README.md#live-permission-enforcement-permission-hookpy)).
+- **The locked commands** are judged with no model, beside the grants. [The Claude Code adapter's README, "Live permission enforcement"](../adapters/claude-code/README.md#live-permission-enforcement-permission-hookpy) says how the hook gives them.
+  - **What they are.** The catalog's `locks` name the commands that change what judges every later call. Among them are realizing the model, turning the hook on or off, and widening the sandbox. The backbone's upgrade and the installer's commands that write a guarded folder are among them too.
+  - **Their verdicts.** On a shell call the core's `own_verdict()` reads as one of them, it gives the interlock's `ask`, which the hook gives in every mode. On a call it reads as naming a folder where the hook puts no ask, it gives a `deny`.
+  - **A mention meets none.** The reading errs away from a mention, so a commit message that names such a command meets nothing. Where the reading is in doubt, it gives no verdict of its own.
+  - **The tools they judge.** They judge the calls of the shell tool, the PowerShell tool and the monitor tool alike. The grants and the guardrails judge the shell tool's calls alone.
+  - **Apart from `decide()`.** They change no verdict of `decide()`, so `pkit permissions probe` does not report them. Only the backbone's catalog declares a lock ("Capability-contributed privilege *definitions*" below).
+- **A fault** while the hook decides drops only the judgement that rests on it, and never denies, so the hook fails open. Where the model will not load, the hook judges by the guardrails alone, beside the core's own verdicts. The harness's native rules still refuse the forms of the guardrails' commands they name, ask before the locked commands' plain forms and deny naming folders. That is the double lock ([the Claude Code adapter's README, "Live permission enforcement"](../adapters/claude-code/README.md#live-permission-enforcement-permission-hookpy)).
 - **What the harness cannot enforce** is reported, never dropped (COR-028 point 3). The adapter declares what its harness enforces, and `pkit permissions diff` names the model's intent beyond it, such as network egress in Claude Code.
 - **One loader, one core.** The hook and the `pkit permissions` commands build the model through the same loader. `pkit permissions probe` decides through the same core as the hook.
-- **Only while the hook is registered.** With the hook off, only the harness's native rules hold. A grant only the hook realizes, such as of `text-filter`, `uv-run` or `workspace`, then allows nothing. An adapter's hook may also ask the operator where the core abstains, as Claude Code's does in two cases ([its README, "Live permission enforcement"](../adapters/claude-code/README.md#live-permission-enforcement-permission-hookpy)).
+- **Only while the hook is registered.** With the hook off, only the harness's native rules hold. A grant only the hook realizes, such as of `text-filter`, `uv-run` or `workspace`, then allows nothing. An adapter's hook may also ask the operator where the core abstains, as Claude Code's does in several cases ([its README, "Live permission enforcement"](../adapters/claude-code/README.md#live-permission-enforcement-permission-hookpy)).
 
 ### Profiles
 
@@ -143,6 +171,8 @@ The hook resolves the subject for every PreToolUse call, in this order:
 ## Compound commands (segment splitting + leading-`cd` strip)
 
 The decision core splits a compound Bash command into segments, and decides on what each segment matches. The command reaches the core as one string. The core splits it on `&&`, `||`, `|`, `;`, a background `&` and a newline, with a dumb regex splitter, which is no shell parser.
+
+This split serves the grants and the guardrails. The locked commands are read apart, by a scan that tracks quotes ("Grants and verdicts" above).
 
 Within each segment the core reads the words as the shell does. It splits them at spaces and tabs, and removes quotes and backslashes by the standard library's POSIX quoting rules. So a grant or a deny matches `"--force"` as `--force`, and matches `git commit -m "fix: x"` as the command the shell runs.
 
@@ -253,7 +283,7 @@ Each form counts only where these hold:
 
 A segment left with redirections and assignments alone, or behind only a word such as `{` or `do`, keeps the command untrusted.
 
-A lookalike stays untrusted, such as `2>&1t`, `{fd}>/dev/null` or `>&word`. So does every other redirection, such as `> out.txt`, `< in.txt`, `>|`, `<>`, a here-string or a heredoc.
+A lookalike stays untrusted, such as `2>&1t`, `{fd}>/dev/null` or `>&word`. So does every other redirection, such as `> out.txt`, `< in.txt`, `>|`, `<>`, a here-string or a heredoc. The locked commands' reading takes a heredoc's body as data instead, save one fed to a shell that reads its script from it.
 
 ### Denies, and what an abstain says
 
@@ -379,7 +409,12 @@ Every checkout of a project has one agent workspace: `.agent-workspace/` at its 
   - **A repository or worktree nested inside the folder is not the folder.** When any directory from the folder down to the target holds a `.git` entry, the target is another checkout's.
   - **An existing file with more than one link is not inside either.**
 - **No shell command is the workspace's.** A redirect, a here-document or an `rm` into the folder is judged like any other shell write, the leading-`cd` strip included ("Compound commands" above). A remainder with a redirect into the folder still abstains. Write intermediate files with the file tools.
-- **Files leave through `pkit workspace remove`, never through `rm`.** The command tests each path after the shell expanded it, and removes nothing unless every path lies inside the folder ([the CLI README, `workspace remove`](../cli/README.md#workspace-remove-path---dry-run)). The permission model decides it as it decides any `pkit` command, so the workspace privilege does not cover it. Agents remove only what they wrote.
+- **Files leave through `pkit workspace remove`, never through `rm`.** The command tests each path after the shell expanded it, and removes nothing unless every path lies inside the folder ([the CLI README, `workspace remove`](../cli/README.md#workspace-remove-path---dry-run)). The permission model decides it as it decides any `pkit` command, so the workspace privilege does not cover it. Agents remove what they wrote through it, and what others wrote only through `pkit workspace clean`.
+  - Through `pkit workspace clean`, agents remove only the items the operator names at the time, or what an unattended run on the project's standing consent removes.
+  - That command also removes finished worktrees, worktrees untouched for 14 days and entries untouched for 14 days. It parks a worktree's uncommitted changes, and the runtime files its components declare to park, first, which `pkit workspace restore` brings back. What else it removes is gone for good. It is no security boundary ([the CLI README, "Workspace commands"](../cli/README.md#workspace-commands)).
+  - A folder entry with `.pkit-keep` at its top is never removed for its age unless the operator's word sets its marker aside by name.
+- **Removing without asking:** under the rule on destructive operations in `.pkit/rules/core.md`, removing what an agent made itself needs no confirmation, where a check shows nothing is lost. One such removal is of the agent's own intermediate file, by its path. Another is of the worktree of a branch whose tip a merge into the default branch took. That worktree holds its own workspace, so the agent removes the worktree without asking only once the workspace holds nothing others wrote.
+  - An unattended run of `pkit workspace clean` on a standing consent the default branch holds needs no confirmation either (COR-078). That holds for the kinds it consents to, and for nothing a caller names. A run on the operator's word removes only the items that word names.
 - **A capability's lasting state lies under its own name.** The folder is shared by every agent working in the checkout. A capability keeps state that must last under a direct child named after itself, as project-management keeps its drift queue. The removal command refuses any path at or under such a child.
 - **Realized by the hook, never as a session-wide rule.** The projection reports a `workspace` grant as `runtime`, never as a native allow. An adapter whose harness does not already approve the folder emits the narrowest path-scoped rule its harness offers, and one whose harness does emits nothing.
 - **In Claude Code:** [the Claude Code adapter's README, "The agent workspace"](../adapters/claude-code/README.md#the-agent-workspace), says which of the two Claude Code does. It also says that the adapter's enforcement declaration names the dimension `path-scoped-allow`.
@@ -421,7 +456,7 @@ A capability may define privileges of its own, beside the denies it ships ("Wher
 
 - **One shape.** The fragment reuses the document shape of `.pkit/schemas/privilege-catalog.yaml`, with no new schema.
 - **Installed capabilities only.** As for grants, only a capability the manifest registers contributes, and an orphan folder contributes nothing.
-- **The merge rule:** additive only, rejecting collisions, and forbidding guardrails. Each fragment id is rewritten to a capability-scoped key, `<cap>:<name>`. So a fragment can extend the recognized vocabulary in its own namespace, but can never overwrite a backbone or peer privilege. A `guardrail: true` fragment entry is rejected.
+- **The merge rule:** additive only, rejecting collisions, and forbidding guardrails and locks. Each fragment id is rewritten to a capability-scoped key, `<cap>:<name>`. So a fragment can extend the recognized vocabulary in its own namespace, but can never overwrite a backbone or peer privilege. A `guardrail: true` fragment entry is rejected, and so is each of a fragment's `locks`.
 - **Referencing one.** A grant references a scoped privilege with the COR-019 token whose id half carries the scope, `[privilege-catalog:<cap>:<name>]`, per COR-019's id-scope clarification.
 - **Inert until granted.** A fragment privilege is inert until a grant references it. What narrows an agent's reach is the deny grant the capability also ships. A tool-call deny is a speed bump that shapes behaviour, not a security boundary.
 - **Visible.** `pkit permissions overview` attributes each merged privilege to its contributing capability, and shows any rejected fragment.
@@ -452,7 +487,7 @@ A command that starts agents nobody can answer during their runs may confine eac
 **The run's privileges take the catalog's entry shape, with three forms of their own,** which only a run fills in. They live in the run's file and never in the session catalog:
 
 - `args`: the words a command starts with after its `cmd`, where `{working-copy}` and `{workspace}` stand for the run's folders, as in `git -C {working-copy} log`. A path-scoped privilege names those folders too.
-- `kit`: `reading`, the backbone's reading commands, or `queries`, each command another installed component declares a query, as `pkit <component or alias> <command>`. The backbone fills in both from the commit.
+- `kit`: `reading`, the backbone's reading commands, or `queries`. `queries` gives each command another installed component declares a query with `query-contract: true`, as `pkit <component or alias> <command>`. The backbone fills in both from the commit. `reading` leaves out `pkit connections run`, so it starts no command that reads over the network.
 - `except`: a call the rest of the recognizer matches, or every call where it has no other key, that none of the named privileges recognizes.
 
 **How the projection holds each deny.** The first deny becomes an allowlist: each privilege it leaves open, in a native rule's form. The other denies are the run's floor, and the session model's denies for every agent or for the run's agent. Each is held in one of two ways:

@@ -1,0 +1,43 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# Two views side by side on the page of permissions on day one: the first as wide as it
+# asks, a file's lines that are never broken, and the second taking the rest of the row,
+# so the two share the slide's edges; under them, across the width, the component the
+# content places there. The starter's panels share their row by fixed spans, which leave
+# one of the two blocks narrower than its longest line.
+status: experimental
+about: >-
+  Two components side by side, the first as wide as it asks and the second the rest of
+  the row, the starter's gap between them; and under them, across the width, the component
+  the content places there.
+
+fields:
+  type: object
+  required: [left, right]
+  properties:
+    left:
+      type: object
+      description: The first view, as the component the content places.
+    right:
+      type: object
+      description: The second view, as the component the content places.
+    under:
+      type: object
+      description: What stands under the two, across the width, as the component the content places.
+
+parts:
+  left:
+    slot: left
+  right:
+    slot: right
+    x: "=left.width + @starter.gap"
+    width: "=:width - left.width - @starter.gap"
+  under:
+    when: under
+    slot: under
+    y: "=max(left.bottom, right.bottom) + min(under.height, @starter.gap)"
+    width: "=:width"
+
+preferred:
+  height: "=max(left.bottom, right.bottom, under.bottom)"

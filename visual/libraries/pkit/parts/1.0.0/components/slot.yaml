@@ -1,0 +1,75 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# A slot the capability that plays a role opens, as a box of its own on the role's bay:
+# what it asks for in plain words, opened by the word for a slot, then its name as pkit
+# prints it, ending on the box's right, where a fill comes in. A thin branch runs from its
+# left side, the large step long, to the spine that drops from the capability that opens
+# it, so it reads as that capability's child. Tinted, as the slot that proves the page's
+# lead is, the box takes its concept's colour family, and its concept's sign opens its
+# name, as it opens the slot's line in what pkit prints.
+status: experimental
+about: >-
+  A slot as a box of its own: its words, then its name in the code's type ending on the
+  box's right, on the page's ground inside an outline, or, tinted, on its colour family's
+  fill inside the family's line; a thin branch leaves its left side toward the capability
+  that opens it.
+
+fields:
+  type: object
+  required: [name, text]
+  properties:
+    name:
+      type: string
+      description: The slot's name, as pkit prints it.
+    text:
+      type: string
+      description: What the slot asks for, in plain words, opened by the word for a slot, `kind`.
+      x-pkit-prose: true
+      x-pkit-runs: [plain, kind]
+
+options:
+  fill: [plain, tint]
+
+values:
+  name-room: "=@space.4 * 4 + @space.3 + @space.2 + @space.2"
+
+parts:
+  branch:
+    line: {stroke: text-secondary, stroke-width: "=@stroke.thin"}
+    x1: "=-@space.4"
+    y1: "=:height / 2"
+    x2: "=0 * @space.1"
+    y2: "=:height / 2"
+  box:
+    box:
+      fill: {by: fill, plain: background, tint: ":colour.fill"}
+      stroke: {by: fill, plain: text-secondary, tint: ":colour.line"}
+      stroke-width: "=@stroke.thick"
+      rx: "=@space.1"
+    width: "=:width"
+    height: "=:height"
+  text:
+    text:
+      content: text
+      style: {by: text, plain: type.body, kind: type.body}
+      fill: {by: text, plain: text-primary, kind: text-secondary}
+    x: "=@space.3"
+    y: "=@space.1"
+    width: "=:width - name-room - 2 * @space.3"
+  name:
+    text:
+      content: name
+      style: type.code
+      fill: {by: fill, plain: text-primary, tint: ":colour.text"}
+    x: "=:width - @space.3 - name.width"
+    y: "=(:height - name.height) / 2"
+  sign:
+    sign: {fill: ":colour.text"}
+    x: "=name.x - @space.2 - sign.width"
+    y: "=name.y + (name.height - sign.height) / 2"
+    width: "=@space.3 + @space.2"
+    height: "=@space.3 + @space.2"
+
+preferred:
+  height: "=max(text.bottom, @space.1 + name.height) + @space.1"

@@ -172,6 +172,69 @@ def test_a_line_no_closed_fence_holds_is_still_read(shipped, body) -> None:
     assert _labels(body_rules.universal(body, shipped)) == ["body.h1"]
 
 
+# ---- a fence nested in a list item ----------------------------------
+
+
+def _read(body: str, *, in_list_items: bool = True) -> list[str]:
+    return [
+        line
+        for _index, line in body_rules.numbered_lines_outside_fences(
+            body, in_list_items=in_list_items
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param("1. Step:\n\n     ```yaml\n     x\n     ```\nAfter.\n", id="five-spaces"),
+        pytest.param("- a\n  1. b\n\n     ~~~\n     x\n     ~~~\nAfter.\n", id="two-deep"),
+        pytest.param("- ```\n  x\n  ```\nAfter.\n", id="on-the-markers-line"),
+        pytest.param("1)  Step\n\n\t```\n\tx\n\t```\nAfter.\n", id="a-tab"),
+        pytest.param("- a\n\n     ```\n  x\n\n  ```\nAfter.\n", id="closing-to-the-left"),
+    ],
+)
+def test_a_fence_nested_in_a_list_item_is_left_out(body) -> None:
+    assert "x" not in [line.strip() for line in _read(body)]
+    assert _read(body)[-1] == "After."
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param("```\nx\n```\nAfter.\n", id="left-margin"),
+        pytest.param("   ~~~~\nx\n~~~~\nAfter.\n", id="indented-three"),
+        pytest.param("- a\n\n```\nx\n```\nAfter.\n", id="after-a-list"),
+    ],
+)
+def test_a_fence_at_the_left_margin_is_left_out_as_before(body) -> None:
+    assert _read(body) == _read(body, in_list_items=False)
+    assert "x" not in _read(body)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param("- a\n\n      ```\n      x\n      ```\n", id="code-in-the-item"),
+        pytest.param("Text\n    ```\n    x\n    ```\n", id="four-spaces-at-the-margin"),
+        pytest.param("* * *\n    ```\n    x\n    ```\n", id="after-a-thematic-break"),
+        pytest.param("-a\n    ```\n    x\n    ```\n", id="no-space-after-the-marker"),
+    ],
+)
+def test_a_fence_mark_too_far_right_opens_no_fence(body) -> None:
+    assert "x" in [line.strip() for line in _read(body)]
+
+
+def test_a_fence_its_list_item_ends_is_read_where_it_stands() -> None:
+    """The item ends at a line left of its text, and the fence with it, unclosed:
+    its lines are read, so a fence the reader takes wrongly hides nothing."""
+    assert _read("- a\n  ```\n  x\nAfter.\n- b\n") == ["- a", "  x", "After.", "- b"]
+
+
+def test_without_list_items_a_deeper_fence_is_read_as_before() -> None:
+    assert "     x" in _read("1. Step:\n\n     ```\n     x\n     ```\n", in_list_items=False)
+
+
 def test_the_file_line_check_stays_linear_on_a_long_body(shipped) -> None:
     """A long run with no `:digits` after it is read in linear time: a body file
     has no length limit before `create-issue` checks it."""

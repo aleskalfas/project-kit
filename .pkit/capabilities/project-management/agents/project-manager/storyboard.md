@@ -13,6 +13,8 @@ This storyboard covers the **autonomous batch-planning flow** the `project-manag
 
 Scenarios 12 and 13 walk one round of each loop a seat's role runs, a planner's and a worker's, through the pm skill's `work-loop` sub-procedure ([project-management:DEC-059-topology-of-seats] point 8). There the seat's role sets the direction, in place of inference from the request. Scenario 14 walks a worker's later round: a pull request that conflicts with the default branch, a fix round, and a pull request that a released seat left in Review. Scenario 15 walks a plan whose Tasks share a file, planned as one Task ([project-management:DEC-066-fold-tasks-that-share-a-file]).
 
+Where software-engineering is installed, every plan at the gate carries one line, "Design brief: yes" or "Design brief: no, because …" ([software-engineering:DEC-020-design-brief] point 1). Scenario 12 walks a plan with a brief. The other scenarios run in a project without that capability, so their plans carry no such line.
+
 The flow operates on:
 
 - **Input state**: the user's fuzzy intent expressed in natural language; reference artifacts the user points the agent at (scratchpad notes under `.pkit/scratchpad/`, handoff documents, related issues, decision records); the capability's eight schemas at runtime (issue-types, workflow, body-format, titles, classification, git-conventions, validation-severity, time-containers); the adopter's `project/config.yaml` and `project/workstreams.yaml`; and, while the use-case point is not off, the use cases settled on the default branch (`UC-NNN`), read through `pkit connections resolve pkit::work-tracking:use-cases --json`, per [project-management:DEC-054-use-case-validation]; over an empty set, the answer kept in this checkout when the Task to author them was declined, read through `pkit pm decline-use-case-task --show --json`.
@@ -183,7 +185,7 @@ Batch planning reads the use-case point and it holds entries, every filler that 
 ### Preconditions
 
 - The request has been recognised as batch planning, and the intent and reference material are clear (otherwise Scenario 2 comes first).
-- `pkit connections resolve pkit::work-tracking:use-cases --json` gives `outcome: resolved`, no filler whose `state` is `inert`, and a `value` with entries.
+- `pkit connections resolve pkit::work-tracking:use-cases --json` gives `outcome: resolved`, its `fillers` listed with each one's `state` `taken` or `passed over`, and a `value` with entries.
 - An active use case describes every behaviour the intent involves, and the plan leaves out none the intent touches (otherwise Scenario 6).
 
 ### Walkthrough
@@ -246,11 +248,11 @@ The walk finds a gap of either kind: a use case the intent touches that no plann
 
 ### Trigger
 
-The point resolved, and a filler that was meant to answer did not: the document's `outcome` is `resolved`, and one of its fillers has `state: inert`.
+The point resolved, and a filler that was meant to answer may not have: the document's `outcome` is `resolved`, and one of its fillers has a `state` other than `taken` and `passed over` — `inert`, or a state the procedure does not know — or the document has no `fillers`.
 
 ### Preconditions
 
-- More than one filler is declared for the point — the project's own filler file beside a capability's, say — and one gave no answer while another answered.
+- Here a filler is `inert`: more than one filler is declared for the point — the project's own filler file beside a capability's, say — and one gave no answer while another answered.
 
 ### Walkthrough
 
@@ -261,7 +263,7 @@ The point resolved, and a filler that was meant to answer did not: the document'
 ### Behind the scenes
 
 - Walk the entries the point holds, as in Scenario 5.
-- The plan says the set may be incomplete, and names the filler that did not answer, with its `reason`.
+- The plan says the set may be incomplete, and why: it names each filler that did not answer, or is in a state the procedure does not know, with its `reason`, or says that the document has no `fillers`.
 - Behaviour no held use case describes is a *possible* gap: what the missing filler would have supplied is unknown, not absent.
 - An empty `value` in this state is not an empty set, and never leads to Scenario 9's prerequisite Task.
 - On filing, `edit-issue` names a cited id the held set lacks as not checked, never as unknown. That notice is about the check, not against the body: pass it on to the user and go on.
@@ -296,7 +298,7 @@ The point is defined and filled, and its resolution gave no set: an `outcome` ot
 
 ### Trigger
 
-The point resolved in full and holds nothing: `outcome: resolved`, no inert filler, an empty `value`.
+The point resolved in full and holds nothing: `outcome: resolved`, its `fillers` listed with each one's `state` `taken` or `passed over`, and an empty `value`.
 
 ### Preconditions
 
@@ -440,6 +442,7 @@ A session starts in a clone for the planner's seat of the project's topology, an
 
 - The default branch holds a topology of three seats: `planner`, the organizer seat, and two worker seats with no scope, `worker-a` and `worker-b`. No clone holds the planner's seat, and this clone holds none.
 - The work's Tasks would share two choices that nothing settles yet: the web framework, and the layout of the report modules. No open foundation lists either.
+- software-engineering is installed, and the project deploys the `architect` agent. No design brief stands.
 - The handoff note schedules the work in Milestone 3, which is open.
 - The use-case point is off, as in Scenario 1.
 
@@ -449,25 +452,26 @@ A session starts in a clone for the planner's seat of the project's topology, an
 >
 > **project-manager:** *Listing the seats…* *Taking the seat planner…* I hold seat 1, the planner's, and both worker seats are free. *Reading the handoff note…*
 >
-> **project-manager:** *Naming the shared choices…* The slices would share two choices that nothing settles yet: the web framework, and the layout of the report modules. So this first plan files the foundation only. T1 records the framework choice for you to accept, and T2 builds a walking skeleton on it, which settles the layout. *Invoking critic on the plan…* Show me the full plan?
+> **project-manager:** *Naming the shared choices…* The slices would share two choices that nothing settles yet: the web framework, and the layout of the report modules. So this first plan files the foundation only. The framework is a main choice of the system, so T1 is a design brief: the architect writes how the service works, on which framework and why, for you to accept. T2 then builds a walking skeleton on it, which settles the layout. *Invoking critic on the plan…* Show me the full plan?
 >
 > **User:** Yes.
 >
-> **project-manager:** *Renders the slicing table, with each shared choice and its judgement.* On approval, T1 and T2 go to Backlog under Milestone 3, where a worker may take T1 at once. The four slices wait in the EPIC's outline for a second plan, once you close the foundation's Feature. Approve, revise, or cancel?
+> **project-manager:** *Renders the slicing table, with each shared choice and its judgement.* Design brief: yes. On approval, T1 and T2 go to Backlog under Milestone 3, where a worker may take T1 at once. The four slices wait in the EPIC's outline for a second plan, once you close the foundation's Feature. Approve, revise, or cancel?
 >
 > **User:** Approve.
 >
-> **project-manager:** Filed #301 (EPIC), #302 (the foundation's Feature), #303 (T1) and #304 (T2, after #303), each with no owner. #303 and #304 are in Backlog at High priority, so a worker can take #303 now. I'll plan the slices once you close #302.
+> **project-manager:** Filed #301 (EPIC), #302 (the foundation's Feature), #303 (T1) and #304 (T2, after #303), each with no owner. #303 and #304 are in Backlog at High priority, so a worker can take #303, the design brief, now. I'll plan the slices once you close #302, which waits on your acceptance of the brief and on T2's merge.
 
 ### Behind the scenes
 
 - `pkit pm seats` lists the seats, none marked as this clone's. The person named the seat, so the session was started for one: `pkit pm take-seat planner --agent project-manager`. Its `role:` line reads `planner`: the planner's loop, in PM direction.
-- Batch planning reads the seats, then names the shared choices before it slices. Both are open: the framework is settled by T1's record, and the layout by T2's skeleton.
+- Batch planning reads the seats, then names the shared choices before it slices. Both are open: the framework is settled by T1's design brief, and the layout by T2's skeleton. The framework is a main choice, so the plan says "Design brief: yes". Had the slices shared the layout alone, it would say "Design brief: no, because the one open choice is a convention, which the skeleton settles".
 - The gate shows each choice's judgement, which the person may overrule, and which Tasks go to Backlog on approval. No `gh` mutation happens before the approval.
-- On approval, the EPIC, the Feature, T1 and T2 are filed in that order. From a planner's seat, `create-issue` writes no owner. T2's `## Dependencies` names #303, and the Feature's `## Shared choices` lists the two choices. The EPIC's body holds the intent, and `edit-issue` then names #302 in its `## Outline of the slices`.
+- On approval, the EPIC, the Feature, T1 and T2 are filed in that order. From a planner's seat, `create-issue` writes no owner. T2's `## Dependencies` names #303, and the Feature's `## Shared choices` lists the two choices. One of T1's acceptance criteria is that the person accepts the brief, never a delegate. The EPIC's body holds the intent and the line "Design brief: yes", and `edit-issue` then names #302 in its `## Outline of the slices`.
 - `pkit pm promote-issue 303 --milestone 3 --reason "<the person's approval of the plan>"`, and the same for #304, puts both in Backlog, where workers take them. The person's approval at the gate is the authorisation those moves need.
 - The planner takes no Task, and closes a container only on the person's authorisation. Closing #302 is the person's to authorise.
-- A later round, once #302 has closed, plans the slices: the planner reads #301's body, and slices against T1's accepted record and T2's merged skeleton, through a gate of their own. The outline then names each slice by number.
+- A later round, once #302 has closed, plans the slices: the planner reads #301's body, and slices against T1's accepted brief and T2's merged skeleton, through a gate of their own. That plan says "Design brief: no, because the accepted brief settles the main choices". The outline then names each slice by number.
+- Once the last slice has closed, the agent posts the work's summary on #301 before it asks the person to close it: what was decided without them, each library added, and what changed in the brief ([software-engineering:DEC-020-design-brief] point 7).
 
 ## Scenario 13: A worker's round
 
@@ -519,7 +523,7 @@ A new session starts in the clone of Scenario 13, which holds seat 2, `worker-a`
 >
 > **project-manager:** *Listing the seats…* *Taking up seat 2, `worker-a`…* *Reading my pull requests in Review…* PR #330 conflicts with `main`, and on PR #332 the code reviewer asks for changes. I'll mend both before I take a Task.
 >
-> **project-manager:** *Merging `main` into #320's branch…* I resolved one conflict in the report module, the checks pass, and it's pushed. *Fixing PR #332's blocking finding…* Fixed and pushed, and I answered its advisory finding in the body. Both wait for your landing again.
+> **project-manager:** *Merging `main` into #320's branch…* I resolved one conflict in the report module, the checks pass, it's pushed, and I asked for its review again. *Fixing PR #332's blocking finding…* Fixed and pushed, and I answered its advisory finding in the body. Both wait for your landing again.
 >
 > **project-manager:** *Taking the next ready Task…* No Task is ready for this clone, so I'm ending the loop and keeping the seat.
 >
@@ -531,7 +535,7 @@ A new session starts in the clone of Scenario 13, which holds seat 2, `worker-a`
 
 - `pkit pm seats` marks seat 2 as this clone's, so `pkit pm take-seat`, with no name, takes it up. Its `role:` line reads `worker`.
 - The clone's Task branches are `feat/320-export-csv` and `feat/322-csv-headers`, and `pkit pm show-issue` reads both Tasks in Review. `pkit pm show-pr feat/320-export-csv` reads `mergeable: CONFLICTING`. `pkit pm show-pr feat/322-csv-headers` reads a `CHANGES_REQUESTED` that is not marked stale.
-- The conflict comes first. `git fetch origin`, then `git merge origin/main` on #320's branch, the conflict resolved, the checks run, and `git push` once `pkit pm seats` still marks the seat. Never a rebase or a force-push, since either rewrites the head the reviewers judged. The resolved conflict is an edit, so the person's landing reviews the new head, and they authorise it afresh.
+- The conflict comes first. `git fetch origin`, then `git merge origin/main` on #320's branch, the conflict resolved, the checks run, and `git push` once `pkit pm seats` still marks the seat, then `pkit pm review-work 320` again, the command last run for it, so its review goes on without the person. Never a rebase or a force-push, since either rewrites the head the reviewers judged. The resolved conflict is an edit, so the person's landing reviews the new head, and they authorise it afresh.
 - The fix round follows. `pkit pm show-pr feat/322-csv-headers --field review` gives the findings, and only the `[block]` one is fixed, on #322's branch. `pkit pm edit-pr 332 --body-file <file>` answers the `[advisory]` one in the body.
 - `pkit pm next-task --yes` exits 5. It never offers #325, which is in Review, outside the pool (DEC-059 point 7). A released seat's pull request in Review is the person's to land or hand over, so the worker waits for the person to tell it.
 - The person hands #325 over. `git fetch origin`, then `git checkout -B feat/325-csv-footer origin/feat/325-csv-footer`. From the next round on, step 1 of the loop reads PR #340 with the clone's own. `handoff-issue` does not move a claim between clones yet, so #325 keeps no owner.

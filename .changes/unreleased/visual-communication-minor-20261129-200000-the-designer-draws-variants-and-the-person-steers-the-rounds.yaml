@@ -1,0 +1,24 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Changed
+body: >
+  Where a choice of a piece's form or of a brand is open, `graphic-designer`
+  now draws two or three variants, each another form, hierarchy or brand
+  character, and you choose among them (visual-communication DEC-083, #3638).
+  It does so by default for a brand it builds or changes as a whole, the form
+  of a new presentation, a piece redesigned whole and a page you ask to have
+  drawn again, and elsewhere where you ask. It says how each pair differs,
+  recommends none until you have answered once, and keeps what it drew of each
+  in the agent workspace, under `visual-communication/variants/`, committing
+  nothing of a variant you set aside. You may skip the variants of one choice,
+  or standing for a kind of work or a batch of pieces. `graphic-sketcher` now
+  draws two or three sketches of a new presentation, and you choose one before
+  the designer rebuilds it. The one round gives way to rounds you steer until
+  your ship call: each mends what you name and what the review steers, and
+  between two of your words the designer runs up to two rounds of its own,
+  which mend only what needs no taste to judge. Where a mend you name would
+  bring in a break the review steers, the designer says so first, draws it on
+  your word and records your word in the brief, save a break of a rule that
+  binds on the file. `graphic-design-reviewer` reads the report of the reading
+  before on every reading that follows a mend.

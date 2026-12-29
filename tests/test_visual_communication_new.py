@@ -1,8 +1,9 @@
 """`pkit visual new <piece>` (visual-communication DEC-002 points 3 and 5, DEC-029 point 4): a
 new piece's first files, stamped from what a person chooses. A deck, a figure and a site
 stamped by it hold their schemas, and their first render writes the lock and passes the check;
-its `piece.yaml` is the text `piece.md` shows; each refusal writes nothing, nor does a write
-that fails. Run in this process, the SVG renderer standing in for the import a render makes."""
+its `piece.yaml` is the text `piece.md` shows; each refusal writes nothing, a series' name
+and a reserved entry's among them (DEC-085 point 1), nor does a write that fails. Run in this
+process, the SVG renderer standing in for the import a render makes."""
 
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ from tests.visual_communication_project import (
     project,
     taken,
     write,
+    write_series,
 )
 from tests.visual_communication_writes import FULL, failing
 
@@ -240,6 +242,34 @@ def test_it_refuses_a_name_taken_and_writes_over_nothing(tmp_path: Path) -> None
     assert f"{FOLDER} lies in the location already, so the name `{PIECE}` is taken" in said
 
 
+def test_it_refuses_a_series_name_naming_another_name_or_renaming_the_series(
+    tmp_path: Path,
+) -> None:
+    root = _with_libraries(tmp_path)
+    write_series(root, PIECE, "opening")
+    said = _refused(root, PIECE, "--top", "foundations/deck", *CHOSEN)
+    assert f"the series `{PIECE}` takes the name `{PIECE}`" in said
+    assert "give the new piece another name, or give the series another name" in said
+
+
+def test_it_refuses_the_name_of_an_entry_a_removed_final_piece_left_reserved(
+    tmp_path: Path,
+) -> None:
+    root = _with_libraries(tmp_path)
+    write_series(root, "talks", "opening", {"piece": PIECE, "pin": 2})
+    said = _refused(root, PIECE, "--top", "foundations/deck", *CHOSEN)
+    assert f"the series `talks` keeps the entry `{PIECE}` pinned at 2" in said
+    assert "give the new piece another name" in said
+
+
+def test_it_takes_a_name_no_series_holds(tmp_path: Path) -> None:
+    root = _with_libraries(tmp_path)
+    write_series(root, "talks", "opening", {"piece": "closing", "pin": 2})
+    stamped = _new(root, PIECE, "--top", "foundations/deck", *CHOSEN)
+    assert stamped.returncode == 0, stamped.stderr
+    assert (root / FOLDER / "piece.yaml").is_file()
+
+
 @pytest.mark.parametrize("name", ["First-Talk", "first_talk", "yes", "1st"])
 def test_it_refuses_a_name_not_of_a_piece_s_shape(tmp_path: Path, name: str) -> None:
     root = _with_libraries(tmp_path)
@@ -273,7 +303,7 @@ def test_it_refuses_a_top_its_library_lacks(tmp_path: Path) -> None:
     root = _with_libraries(tmp_path)
     said = _refused(root, PIECE, "--top", "foundations/poster", *CHOSEN)
     added = taken("foundations").version
-    assert f"foundations@{added} holds no component `poster`" in said
+    assert f"`foundations@{added}` (at `standard/foundations`) holds no component `poster`" in said
 
 
 def test_it_refuses_a_choice_the_piece_s_schema_refuses(tmp_path: Path) -> None:

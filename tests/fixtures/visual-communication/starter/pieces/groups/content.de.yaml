@@ -44,3 +44,32 @@ slides:
           items:
             - {id: findings, text: Das Verzeichnis der Befunde.}
             - {id: exports, text: Das Verzeichnis der Exporte.}
+
+  - id: places
+    layout: slide
+    title: Jede Gruppe im Farbton ihres Platzes, eine fünfte danach in ihrer eigenen Familie
+    visual:
+      use: starter/groups
+      hue: places
+      groups:
+        - id: docs
+          head: Dokumente
+          items:
+            - {id: guides, text: Eine Anleitung für jede Leserschaft.}
+        - id: people
+          concept: test-notation/person
+          head: Menschen
+          items:
+            - {id: owners, text: Wer welche Aufgabe verantwortet.}
+        - id: code
+          head: Quellcode
+          items:
+            - {id: sources, text: Die Arbeit selbst.}
+        - id: tests
+          head: Prüfungen
+          items:
+            - {id: suite, text: Bei jeder Änderung ausgeführt.}
+        - id: records
+          head: Entscheidungen
+          items:
+            - {id: reasons, text: Warum es so ist.}

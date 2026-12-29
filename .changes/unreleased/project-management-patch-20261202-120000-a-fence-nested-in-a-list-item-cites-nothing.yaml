@@ -1,0 +1,11 @@
+component: project-management
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The check of what a change rests on reads a fenced code block nested in a
+  list item, as CommonMark nests it, as it reads one at the left margin, so a
+  record an example in it names is no record the change cites. A skill's step
+  that shows an example body in a fence indented under its list item no longer
+  draws a refusal from `review-work`, `merge-pr` or `done-work` for citing a
+  record the default branch does not hold (#3703).

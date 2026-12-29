@@ -1,0 +1,7 @@
+component: visual-communication
+kind: none
+body: >
+  Internal. A decision record, DEC-084, decides that a location keeps its
+  libraries by owner and kind, with nested owners and a nested brand building
+  on its parent's, and refines the records it reaches. Nothing is built yet:
+  every command, file and library works as before until the build lands.

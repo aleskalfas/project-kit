@@ -1,0 +1,18 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  A new command, `pkit pm list-issues`, lists the open issues, each signed by
+  its owner: `mine`, `other instance`, naming it and its seat, or `unclaimed`,
+  folded from the issue's whole comment log, and `unread` where its owner could
+  not be read (DEC-035 point 7). `--mine` narrows it to this instance's own
+  issues. A clone that takes part in no instance ownership lists the issues
+  unsigned. `handoff-issue` takes `--to-instance <N>` to hand an issue to
+  another of your instances, in a project with a topology the seat numbered N,
+  and `--to-instance self` to reclaim it for this clone, keeping the assignee.
+  `--recursive` does the same for each open issue under it (DEC-035 point 4).
+  The ownership marker moves through the ownership seam: in `comment` mode a
+  `handoff` event, whose stamp now carries the reason, and in `label` mode the
+  `instance:N` label after a comment that records the reason. Older clones read
+  the new field as any field they do not know. The README says so.

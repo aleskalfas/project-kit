@@ -1,0 +1,70 @@
+pkit_schema: visual-communication:notation
+schema_version: 1
+
+# What project-kit's pieces tell apart by colour, and by a sign beside it, so no concept is
+# told by its colour alone (visual-communication DEC-036 point 1). A concept that shares a
+# family with another never meets it on one page, as `capability` and `yours` do not, nor
+# `decision` and `proof`, save `info`, below, and no two concepts share a sign. The layers of how pkit fits
+# together name no concept: they are places in an order, not kinds, so each takes its
+# place's step of the order instead (visual-communication DEC-032).
+concepts:
+  # Whose a thing is: pkit's own files and commands, which each upgrade replaces, a full
+  # circle; what belongs to you, a ring, the circle left open; and an optional part of pkit
+  # a project installs.
+  core: {colour: purple, shape: circle}
+  yours:
+    colour: blue
+    icon:
+      d: M 2 12 A 10 10 0 1 1 22 12 A 10 10 0 1 1 2 12 Z M 7 12 A 5 5 0 1 0 17 12 A 5 5 0 1 0 7 12 Z
+      fill-rule: evenodd
+      square: 24
+  # A capability, in the blue family, which keeps the same cool side as the brand's indigo
+  # beside it, so a page of capabilities reads as one scheme rather than a warm block
+  # against a cool page. Its hexagon tells it apart where the colours are the reader's.
+  capability: {colour: blue, shape: hexagon}
+  # Three of pkit's kinds of thing, for a page that tells them apart: the choices you
+  # accepted, the working rules, schemas and processes that say exactly what to do, and the
+  # skills, agents and permissions that say how agents act.
+  decision: {colour: green, shape: diamond}
+  rule: {colour: orange, shape: square}
+  skill: {colour: red, shape: star}
+  # What proves a page's lead: the one part of the drawing a reader checks the claim
+  # against, and the same words where pkit prints them. Its sign is a tick, the mark of a
+  # thing checked, drawn in the drawing's part and before the words pkit prints, so the two
+  # stay joined where the colours are the reader's. It shares green with `decision`, which
+  # no page that marks proof shows.
+  proof:
+    colour: green
+    icon:
+      d: M 9.5 19.5 L 2.5 12.5 L 5.3 9.7 L 9.5 13.9 L 18.7 4.7 L 21.5 7.5 Z
+      fill-rule: nonzero
+      square: 24
+  # The kinds of a note set beside a page's point, as Markdown's callouts tell them apart,
+  # each with a sign of its own, so the kind reads without its colour: something to know, a
+  # disc with an i cut out of it; a way to do better, a light bulb; and a caution, a
+  # triangle with an exclamation mark cut out of it. Something to know takes the blue
+  # Markdown gives it, the colour a reader knows for a note. It shares the blue family with
+  # `capability` and `yours`, and is the one exception to keeping concepts of one family off
+  # one page: it meets a capability on the connect page, where the two read apart by more
+  # than their sign. A capability's block is a solid shape in the family's deep text
+  # colour; a note is a pale tint of the family's fill with a brighter bar of its line.
+  # A way to do better shares green with `decision` and `proof`, and a caution orange with
+  # `rule`, never on one page.
+  info:
+    colour: blue
+    icon:
+      d: M 2 12 A 10 10 0 1 1 22 12 A 10 10 0 1 1 2 12 Z M 10.5 7 A 1.5 1.5 0 1 1 13.5 7 A 1.5 1.5 0 1 1 10.5 7 Z M 10.75 10 H 13.25 V 17.5 H 10.75 Z
+      fill-rule: evenodd
+      square: 24
+  tip:
+    colour: green
+    icon:
+      d: M 12 1.5 C 7.6 1.5 4.5 4.7 4.5 8.7 C 4.5 11.4 5.9 13.2 7.4 14.5 C 8.2 15.2 8.5 15.9 8.5 16.7 V 17.5 H 15.5 V 16.7 C 15.5 15.9 15.8 15.2 16.6 14.5 C 18.1 13.2 19.5 11.4 19.5 8.7 C 19.5 4.7 16.4 1.5 12 1.5 Z M 8.5 18.75 H 15.5 V 20.25 H 8.5 Z M 10 21.25 H 14 C 14 22 13.2 22.5 12 22.5 C 10.8 22.5 10 22 10 21.25 Z
+      fill-rule: nonzero
+      square: 24
+  warning:
+    colour: orange
+    icon:
+      d: M 12 2 L 22.5 21 H 1.5 Z M 10.9 8.5 H 13.1 V 14.5 H 10.9 Z M 10.75 17.25 A 1.25 1.25 0 1 1 13.25 17.25 A 1.25 1.25 0 1 1 10.75 17.25 Z
+      fill-rule: evenodd
+      square: 24

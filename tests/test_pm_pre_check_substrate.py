@@ -117,6 +117,41 @@ def test_present_map_loads_containment_from_file(axis_labels, tmp_path: Path) ->
     assert sm2.containment == "native"  # absent key ⇒ native default
 
 
+@pytest.mark.parametrize(
+    ("extra", "form", "no_links", "ignored"),
+    [
+        pytest.param("", "native", False, False, id="no-key"),
+        pytest.param("waits: textual\n", "textual", False, False, id="textual"),
+        pytest.param(
+            "waits: textual\nno-blocked-by-links: true\n", "textual", True, False, id="declared"
+        ),
+        pytest.param("no-blocked-by-links: true\n", "native", False, True, id="under-native"),
+        pytest.param("waits: links\n", "native", False, False, id="unknown-value"),
+    ],
+)
+def test_the_map_parses_the_waits_selector_and_the_no_links_declaration(
+    pc, axis_labels, tmp_path: Path, extra: str, form: str, no_links: bool, ignored: bool
+) -> None:
+    """The `waits:` selector and the no-links declaration beside it are read by the
+    map's one parse (ADR-109 point 2). Under `waits: native` the declaration counts
+    for nothing, and pre-check reports it."""
+    cap_root = tmp_path / "cap"
+    _write_map(cap_root, AUJ_BODY + extra)
+    sm = axis_labels.load_substrate_map(cap_root)
+    assert sm is not None
+    selection = axis_labels.waits_selection(sm)
+    assert (selection.form, selection.no_links) == (form, no_links)
+    assert axis_labels.waits_selection(cap_root) == selection
+    warned = pc._check_waits_selection(sm)
+    assert [result.status for result in warned] == (["warn"] if ignored else [])
+    if ignored:
+        assert "counts for nothing under `waits: native`" in warned[0].detail
+
+
+def test_no_map_selects_native_waits(axis_labels, tmp_path: Path) -> None:
+    assert axis_labels.waits_selection(tmp_path / "cap") == axis_labels.WaitsSelection()
+
+
 def test_unparseable_map_fails_closed_to_degrade_all(axis_labels, tmp_path: Path) -> None:
     """A present-but-broken map degrades every axis — it never re-enters
     greenfield (fail closed)."""

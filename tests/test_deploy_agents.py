@@ -9,6 +9,7 @@ inline metadata, exactly as it does for adopters.
 from __future__ import annotations
 
 import ast
+import json
 import os
 import re
 import shutil
@@ -24,6 +25,7 @@ TOOL_ACCESS_DECLARATION = SOURCE_REPO / ".pkit" / "adapters" / "claude-code" / "
 OWNERSHIP_MODULE = SOURCE_REPO / ".pkit" / "lifecycle" / "ownership.py"
 TOOL_ACCESS_READER = SOURCE_REPO / ".pkit" / "agents" / "tool_access.py"
 PICKER = SOURCE_REPO / ".pkit" / "agents" / "definition_source.py"
+OVERLAY_VALUES = SOURCE_REPO / ".pkit" / "agents" / "overlay_values.py"
 RECORDS_READER = SOURCE_REPO / ".pkit" / "lifecycle" / "capability_records.py"
 
 # The one write-carrying overlay category shipped today (ADR-051). Read from the
@@ -62,6 +64,7 @@ def mock_kit(tmp_path: Path) -> Path:
     (tmp_path / ".pkit" / "agents" / "project").mkdir(parents=True)
     shutil.copy2(TOOL_ACCESS_READER, tmp_path / ".pkit" / "agents" / "tool_access.py")
     shutil.copy2(PICKER, tmp_path / ".pkit" / "agents" / "definition_source.py")
+    shutil.copy2(OVERLAY_VALUES, tmp_path / ".pkit" / "agents" / "overlay_values.py")
 
     return tmp_path
 
@@ -1100,6 +1103,7 @@ def test_the_deploy_and_the_resolver_hold_one_mark_and_one_set_of_statuses() -> 
     for name in (
         "MARKER",
         "MARK_DEFINITION",
+        "NOT_KEPT",
         "REFUSED",
         "TOOL_ACCESS_REFUSED",
         "KEEP_EARLIER",
@@ -1594,3 +1598,201 @@ def test_cores_copy_does_not_stand_in_for_a_refused_capability_definition(
 
     assert result.returncode == 0, result.stderr
     assert not (mock_kit / ".claude" / "agents" / "shared.md").exists()
+
+
+# --- the statement of the overlay's values (COR-075, ADR-110) -----------------------
+
+
+def _resolver_constant(name: str) -> str:
+    text = RESOLVE_SCRIPT.read_text(encoding="utf-8")
+    found = re.search(rf"^{name} = (\(.*?\n\)|\"[^\n]*\")$", text, re.MULTILINE | re.DOTALL)
+    assert found is not None, name
+    return str(ast.literal_eval(found[1]))
+
+
+def _stated(deployed: Path) -> tuple[str, dict, str]:
+    """The deployed copy's mark payload, the mapping its statement shows, and its body
+    after the front matter."""
+    text = deployed.read_text(encoding="utf-8")
+    _, front, body = text.split("---\n", 2)
+    payload = next(
+        line[len("# pkit-overlay: ") :]
+        for line in front.splitlines()
+        if line.startswith("# pkit-overlay: ")
+    )
+    block = re.search(r"\n(`{3,})json\n(.*?)\n\1\n", body, re.DOTALL)
+    assert block is not None, body
+    return payload, json.loads(block[2]), body
+
+
+def _named_agent(root: Path, name: str, front: str, body: str = "# Body\n") -> Path:
+    _write_agent(root, "core", name, f"---\nname: {name}\n{front}---\n\n{body}")
+    return root / ".claude" / "agents" / f"{name}.md"
+
+
+def test_the_body_opens_with_the_statement_of_each_category_named(mock_kit: Path) -> None:
+    deployed = _named_agent(
+        mock_kit,
+        "teller",
+        "description: Reads <in-description>.\n"
+        f"owns:\n  - <{WRITE_CARRYING_CATEGORY}>\n"
+        "reads:\n  paths:\n    - <folder>\n  records:\n    - <records>\n"
+        "  patterns:\n    - <glob>\n    - <unset>\n",
+    )
+    _overlay(
+        mock_kit,
+        f"{WRITE_CARRYING_CATEGORY}: []\nfolder: docs/\nrecords: [ADR-1]\n"
+        "glob: ['**/*.md']\noverrides:\n  teller:\n    folder: [own/]\n",
+    )
+
+    result = _run_deploy(mock_kit)
+
+    assert result.returncode == 0, result.stderr
+    payload, shown, body = _stated(deployed)
+    expected = {
+        WRITE_CARRYING_CATEGORY: [],
+        "folder": ["own/"],
+        "records": ["ADR-1"],
+        "glob": ["**/*.md"],
+        "unset": None,
+    }
+    assert shown == expected
+    assert json.loads(payload) == expected
+    assert body.lstrip("\n").startswith(_resolver_constant("STATEMENT_OPENING"))
+    assert _resolver_constant("STATEMENT_REQUEST") in body
+    assert ".agent-workspace/" in body
+    assert "Reads <in-description>." in _front_matter(deployed)
+
+
+def test_a_body_naming_no_category_has_no_statement(mock_kit: Path) -> None:
+    deployed = _named_agent(mock_kit, "plain", "description: Test.\n")
+    assert _run_deploy(mock_kit).returncode == 0
+    text = deployed.read_text(encoding="utf-8")
+    assert _resolver_constant("STATEMENT_OPENING") not in text
+    assert "# pkit-overlay: {}" in text
+
+
+def test_no_value_closes_the_statements_fence(mock_kit: Path) -> None:
+    deployed = _named_agent(mock_kit, "fenced", "reads:\n  paths:\n    - <odd>\n")
+    _overlay(mock_kit, "odd: ['a````b', 'c‮d', 'e​f']\n")
+    assert _run_deploy(mock_kit).returncode == 0
+    _payload, shown, body = _stated(deployed)
+    assert shown == {"odd": ["a````b", "c‮d", "e​f"]}
+    assert "`````json" in body
+    assert "‮" not in body and "​" not in body
+
+
+def test_an_entry_written_as_a_list_is_warned_of_and_deployed(mock_kit: Path) -> None:
+    deployed = _named_agent(mock_kit, "listed", "reads:\n  paths:\n    - <cat>\n")
+    _overlay(mock_kit, "cat:\n  - [a, b]\n  - ~\n  - docs/\n")
+    result = _run_deploy(mock_kit)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.count("overlay value cat") == 2  # the list, and the null
+    _payload, shown, _body = _stated(deployed)
+    assert shown == {"cat": ['["a","b"]', "docs/"]}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "cat: [a]\ncat: [b]\n",
+        "cat: [a\n",
+        "- a\n",
+        "overrides: [a]\n",
+        "overrides:\n  someone-else: [a]\n",
+    ],
+    ids=["key-twice", "no-parse", "top-list", "overrides-list", "other-agents-override"],
+)
+def test_an_overlay_that_does_not_read_changes_no_copy(mock_kit: Path, text: str) -> None:
+    """Every copy is left as it is, the error named for each name, the last case for
+    every agent and not only the one overridden (ADR-110 point 1)."""
+    first = _named_agent(mock_kit, "first", "reads:\n  paths:\n    - <cat>\n")
+    second = _named_agent(mock_kit, "second", "description: Test.\n")
+    _overlay(mock_kit, "cat: [docs/]\n")
+    assert _run_deploy(mock_kit).returncode == 0
+    before = (first.read_bytes(), second.read_bytes())
+    _overlay(mock_kit, text)
+
+    result = _run_deploy(mock_kit)
+
+    assert result.returncode == 0, result.stderr
+    assert (first.read_bytes(), second.read_bytes()) == before
+    assert result.stdout.count("error") >= 2
+    assert "its deployed copy is left as it is" in result.stdout
+
+
+# --- the kept copy (ADR-110 point 5) ------------------------------------------------
+
+
+def _refuse_text(root: Path, name: str, front: str) -> None:
+    """Rewrite *name*'s definition so an undefined required category refuses it."""
+    _named_agent(root, name, f"{front}needs:\n  - <undefined-category>\n")
+
+
+def test_a_copy_whose_mapping_is_the_overlays_is_kept(mock_kit: Path) -> None:
+    front = "reads:\n  paths:\n    - <cat>\n"
+    deployed = _named_agent(mock_kit, "keeper", front)
+    _overlay(mock_kit, "cat: [docs/]\n")
+    assert _run_deploy(mock_kit).returncode == 0
+    _refuse_text(mock_kit, "keeper", front)
+
+    result = _run_deploy(mock_kit)
+
+    assert result.returncode == 0, result.stderr
+    assert "kept       .claude/agents/keeper.md" in result.stdout
+    assert deployed.is_file()
+
+
+@pytest.mark.parametrize(
+    "now",
+    ["cat: [other/]\n", "cat: [docs]\n", "cat:\n", ""],
+    ids=["another-value", "docs-not-docs-slash", "bare", "absent"],
+)
+def test_a_copy_whose_mapping_differs_is_removed_naming_why(mock_kit: Path, now: str) -> None:
+    front = "reads:\n  paths:\n    - <cat>\n"
+    deployed = _named_agent(mock_kit, "stale", front)
+    _overlay(mock_kit, "cat: [docs/]\n")
+    assert _run_deploy(mock_kit).returncode == 0
+    _overlay(mock_kit, now)
+    _refuse_text(mock_kit, "stale", front)
+
+    result = _run_deploy(mock_kit)
+
+    assert result.returncode == 0, result.stderr
+    assert not deployed.exists()
+    assert "the overlay now gives <cat> otherwise than it states" in result.stdout
+    assert "not kept: " not in result.stdout
+
+
+def test_a_copy_deployed_before_the_statement_is_removed_on_a_refusal(mock_kit: Path) -> None:
+    deployed = _named_agent(mock_kit, "older", "description: Test.\n")
+    assert _run_deploy(mock_kit).returncode == 0
+    text = deployed.read_text(encoding="utf-8")
+    deployed.write_text(re.sub(r"(?m)^# pkit-overlay: .*\n", "", text), encoding="utf-8")
+    _refuse_text(mock_kit, "older", "description: Test.\n")
+
+    result = _run_deploy(mock_kit)
+
+    assert result.returncode == 0, result.stderr
+    assert not deployed.exists()
+    assert "as a copy deployed before the statement" in result.stdout
+
+
+def test_a_copy_recording_a_grant_sync_overwrites_is_removed(mock_kit: Path) -> None:
+    """Refused for its name, before the check of write grants is met, the earlier copy
+    whose recorded write grant reaches what sync overwrites is not kept."""
+    front = f"owns:\n  - <{WRITE_CARRYING_CATEGORY}>\n"
+    deployed = _named_agent(mock_kit, "granted", front)
+    _overlay(mock_kit, f"{WRITE_CARRYING_CATEGORY}: [src/]\n")
+    assert _run_deploy(mock_kit).returncode == 0
+    reaching = ".pkit/agents/core/"
+    text = deployed.read_text(encoding="utf-8").replace('["src/"]', f'["{reaching}"]')
+    deployed.write_text(text, encoding="utf-8")
+    _overlay(mock_kit, f"{WRITE_CARRYING_CATEGORY}: [{reaching}]\n")
+    _write_agent(mock_kit, "core", "granted", f"---\nname: someone-else\n{front}---\n\n# B\n")
+
+    result = _run_deploy(mock_kit)
+
+    assert result.returncode == 0, result.stderr
+    assert not deployed.exists()
+    assert "reaches what sync overwrites" in result.stdout

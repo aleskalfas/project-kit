@@ -1,0 +1,13 @@
+component: visual-communication
+kind: minor
+body: >
+  `pkit visual stage-font` stages an openly licensed font into a brand of the
+  project's own, not yet released, for the person to commit: a family of the
+  Google Fonts repository, read through GitHub's API at its default branch's
+  head, or a font the project already commits in a library, its licence
+  checked by what a machine reads and its faces static, written unchanged
+  with its licence and printed with its provenance. The graphic designer
+  stages a brand's fonts this way, so its round on a brand with no base
+  starts before a person adds them. `pkit visual release` now refuses a
+  version of the project's own library that holds a font file not committed,
+  naming each (visual-communication DEC-088; #3611).

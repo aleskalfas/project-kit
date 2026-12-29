@@ -1,0 +1,19 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+  requires_backbone: release
+body: >
+  A change into the default branch that makes a deferred build owed is
+  refused while no open issue claims it (project-management DEC-087 point
+  4): `review-work` before any pull request is opened or made ready, and
+  `merge-pr` and `done-work`, so `land-work` too, before the merge, as a hard
+  reject that neither `--force` nor a bypass clears, and with no key. Each
+  asks the backbone which deferred builds the change's head owes that its
+  base does not, by accepting a record, adding a name to one or bringing one
+  back into force, leaves out each an artefact marks at the head, and reads
+  the open issues' `Builds:` lines once. An issue the change closes counts
+  only for a name the change adds to a record the base holds accepted. The
+  refusal names each unclaimed build with its record and its start. A state
+  the backbone gives no answer of, and open issues that cannot be read in
+  full, refuse the change too. The README says so.

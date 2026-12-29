@@ -1,0 +1,13 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  A release's comparison names a stable or deprecated top that comes to
+  declare, or ceases to declare, that its pieces' current copies carry their
+  position in a series as a break, so such a top changes it only in a major
+  release of its library (DEC-085 point 3, #3860). `pkit visual release`
+  refuses the change in a version that keeps the previous release's major,
+  and the capability's own checks fail it in a library it ships. A top that
+  declares nothing and one that declares `false` compare as equal, and an
+  experimental top may change it in any release.

@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "resolver.schema.json",
+  "title": "A DTCG 2025.10 Resolver document, as the capability's tests read it",
+  "description": "The rules of the Design Tokens Resolver Module 2025.10 (https://www.designtokens.org/tr/2025.10/resolver/) that a Resolver document is held to, for the parts it takes here: its `version`, its sets each with its sources, its modifiers each with a context for each of its modes and its default, and its resolution order, each entry a reference to one of its sets or modifiers. Hermetic: the tests read it, and nothing fetches the specification.",
+  "type": "object",
+  "required": [
+    "version",
+    "resolutionOrder"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": "2025.10"
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "sets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "sources"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "$ref"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "$ref": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "description": {
+            "type": "string"
+          },
+          "$extensions": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "modifiers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "contexts"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "contexts": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "$ref"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "$ref": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "$extensions": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "resolutionOrder": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "$ref"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "$ref": {
+            "type": "string",
+            "pattern": "^#/(sets|modifiers)/[^/]+$"
+          }
+        }
+      }
+    }
+  }
+}

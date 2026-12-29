@@ -1,0 +1,21 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  Owner summaries (DEC-086, ADR-108, #3577). `create-seats --owner-summaries`
+  tries to create each seat's label, records `settings.owner_summary` in the
+  topology, `seat-label` or `description`, and writes or clears the summary of
+  every open issue of work. Where it is recorded, every change of owner writes
+  the summary in place of the owner line: a claim, a withdrawal, a release,
+  and a fold that finds the summary stale. A write that fails is listed in the
+  clone's runtime folder and retried by its next command. A seat's release
+  clears its summaries, its next take clears any left, and the clone takes no
+  work while a take's clear stays listed. Each take proves on the seat's state
+  issue that it can write a summary, and is released and refused where it
+  cannot. `next-task` and `seats` read the summaries, and the seats' regions,
+  from the one listing of issues; every command that allows or refuses a write
+  on one issue still folds its whole comment log. A withdrawal and each
+  release name the seat, its number and the clone's key of the claim they end.
+  A topology that records the setting is one older code cannot read in full,
+  so it takes no work from it. With no setting recorded, nothing changes.

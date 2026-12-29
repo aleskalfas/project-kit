@@ -1,0 +1,104 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# One stop of a piece of work on the page of who sees it: who sees the work there, in the
+# strong type, what they do with it, and, at the box's foot, what they may do, the role's
+# limit, in the secondary text, so the limits of every stop end on one line across the
+# row. A stop that names a concept, as yours does, stands on its family's fill
+# with a bar down its left edge and its sign at the end of its head's row, as your step
+# stands on the page of a decision found later. Where it has a stop before it, an arrow in
+# the lane before it says the work comes from there.
+status: experimental
+about: >-
+  A stop as a box with rounded corners: its head in the strong type, what it does in the
+  body type, and at its foot its limit in the secondary text; on the
+  surface, or, where it names a concept, on its family's fill, with a bar of the family's
+  line down its left edge and the concept's sign at the end of its head's row, its words in
+  the family's text; and, where the content says it follows another, an arrow in the lane
+  before it.
+
+options:
+  after: [first, next]
+  fill: [plain, tint]
+  bar: [none, left]
+
+fields:
+  type: object
+  required: [head, text]
+  properties:
+    head:
+      type: string
+      description: Who sees the work at this stop.
+      x-pkit-prose: true
+    text:
+      type: string
+      description: What they do with it.
+      x-pkit-prose: true
+    limit:
+      type: string
+      description: What they may do, the role's limit, in a few words.
+      x-pkit-prose: true
+
+colour: neutral
+
+values:
+  lane: "=@space.4"
+  inset: "=@space.2 + @space.1"
+  # Where the box starts: at the left edge, or, with a bar, the bar's width in from it, so
+  # the piece's bar shows down the edge; what the stop holds starts the inset in from the
+  # box, as a card's does from its bar.
+  edge: {by: bar, none: "=0 * @starter.bar", left: "=@starter.bar"}
+  left: "=edge + inset"
+
+parts:
+  arrow:
+    when: {after: [next]}
+    line:
+      stroke: text-secondary
+      stroke-width: "=@starter.connector"
+      marker-end: arrow
+    x1: "=@space.1 - lane"
+    y1: "=head.middle"
+    x2: "=@space.1 - @space.2"
+    y2: "=head.middle"
+  # The bar, drawn by project-kit's component library's bar under the box, so it lies on
+  # the stop's edge and follows its corners from top to bottom, as every side bar of the
+  # deck does.
+  bar:
+    when: {bar: [left]}
+    use: pkit-parts/bar
+    width: "=:width"
+    height: "=:height"
+  box:
+    box: {fill: {by: fill, plain: surface, tint: ":colour.fill"}, rx: "=@starter.corner"}
+    x: "=edge"
+    width: "=:width - edge"
+    height: "=:height"
+  sign:
+    sign: {fill: ":colour.text"}
+    x: "=:width - inset - sign.width"
+    y: "=head.y + (head.height - sign.height) / 2"
+    width: "=@starter.sign"
+    height: "=@starter.sign"
+  head:
+    lies-over: [bar, box]
+    text: {content: head, style: type.strong, fill: {by: fill, plain: text-primary, tint: ":colour.text"}}
+    x: "=left"
+    y: "=inset"
+    width: "=:width - left - inset - sign.width - min(sign.width, @space.2)"
+  text:
+    lies-over: [bar, box]
+    text: {content: text, style: type.body, fill: {by: fill, plain: text-primary, tint: ":colour.text"}}
+    x: "=left"
+    y: "=head.bottom + @space.1"
+    width: "=:width - left - inset"
+  limit:
+    when: limit
+    lies-over: [bar, box]
+    text: {content: limit, style: type.body, fill: text-secondary}
+    x: "=left"
+    y: "=:height - inset - limit.height"
+    width: "=:width - left - inset"
+
+preferred:
+  height: "=text.bottom + min(limit.height, @space.1) / @space.1 * (@space.3 + @space.2) + limit.height + inset"

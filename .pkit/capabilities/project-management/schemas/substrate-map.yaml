@@ -89,6 +89,21 @@
 #              map; no resolved value is written back (one-consumer contract,
 #              ADR-035).
 #
+# A separate top-level `waits:` key (also NOT under `axes:`) selects the form
+# in which the capability writes an issue's waits (DEC-085 point 2, contract
+# ADR-109). A MANUAL operator selector, like `containment:`:
+#   native   (default / greenfield, also the value when the key is ABSENT)
+#            — each wait is the tracker's own blocked-by link.
+#   textual  — each wait is a typed `Blocked by: #N` line in the issue's
+#              `## Dependencies` section: for a tracker with no such links, or
+#              a project that keeps its waits in the body.
+# The reader reads both forms whichever is selected. Beside `waits: textual`,
+# `no-blocked-by-links: true` declares that the tracker has no blocked-by
+# links: the reader still reads links, and falls back on the declaration only
+# where a failed read of links cannot be attributed to a tracker without them
+# (ADR-109 point 2). Under `waits: native` the declaration counts for nothing,
+# and pre-check reports it.
+#
 # The body below is the AUJ-shaped reference instance — a valid example
 # that doubles as this schema's self-test (validated by
 # `pkit schemas validate`) and as a copy-paste starting point. A real
@@ -114,6 +129,12 @@ hierarchy: advisory
 # and skips the native sub-issue link (DEC-039 D2). The textual ref is the
 # universal spine, written in both modes (DEC-039 D3).
 containment: textual
+
+# AUJ's instance has no blocked-by links either, so each wait is a typed
+# `Blocked by: #N` line, and the map declares the links absent (ADR-109
+# point 2).
+waits: textual
+no-blocked-by-links: true
 
 axes:
   # Priority: native P0/P1/P2 labels already exist on the tracker.

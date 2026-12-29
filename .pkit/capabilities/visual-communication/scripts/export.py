@@ -19,14 +19,18 @@ point 1), `pdf`, one file that holds every page in order, and `html`, one page f
 holds every page in order and each combination that shares it: those at one key over the
 size axes that differ only in modes a reader's signal names (DEC-023 point 1). The run
 takes the piece's next number, past every version its `exports.yaml` records and every file
-of its exports folder, and every file it makes carries it:
+of the piece in any folder of the exports folder, and every file it makes carries it:
 `<piece>.v<N>.<language>.<key>.<format>`, a page file or a switching file under the first
 key it serves, a switching file's extension `svg`, and for an SVG file of a piece of more
 than one page `<piece>.v<N>.<language>.<key>.<n>.svg`, its page's number from 1, in
 `.pkit/capabilities/visual-communication/project/local/exports/<piece>/`, local to the
-clone and never committed. It then records the version in `exports.yaml`: the fingerprint
-of every file its scenes were computed from, each file's hash, and when, in which state,
-by which release and renderers it was made.
+clone and never committed. A piece in a series puts its position before each name, such as
+`01-<piece>.v<N>.<language>.<key>.<format>`, and writes into `exports/<series>/`, which the
+series' pieces share; the run refuses while a series that lists the piece fails the check,
+and names each finding (DEC-085 point 3). It then records the version in `exports.yaml`:
+the fingerprint of every file its scenes were computed from, each file's hash, and when, in
+which state, by which release and renderers it was made, with the series and the position
+of a piece in a series.
 
 Where a component shows a version's number or its date, every file of the version shows
 the number and the date of the time its record keeps (DEC-016 point 5). The run measures
@@ -162,8 +166,11 @@ def _export(
             f"the piece `{name}` is final ({piece.why_final}), and a final piece takes no export: "
             f"run {copies.take_up_command(name)} to take it up again as a new draft"
         )
-    _refuse_a_lock_that_differs(piece)
-    project = rendering.exportable(piece, libraries.Held(root, where.path))
+    held = libraries.Held(root, where.path)
+    _refuse_a_lock_that_differs(piece, held)
+    for line in libraries.unplaced_said(held):
+        print(line)
+    project = rendering.exportable(piece, held)
     planned = exports.plan(
         project,
         use_stale=use_stale,
@@ -180,11 +187,12 @@ def _export(
     return 0
 
 
-def _refuse_a_lock_that_differs(piece: pl.Piece) -> None:
+def _refuse_a_lock_that_differs(piece: pl.Piece, held: libraries.Held) -> None:
     """Raise Refused where the piece is published and its lock differs from the lock of the
-    version that wrote its current copy, or that lock cannot be read (DEC-017 point 5). It
-    reads the record, not the files, and compares nothing where the record holds no current
-    copy of the piece's own."""
+    version that wrote its current copy, or that lock cannot be read (DEC-017 point 5),
+    naming each version of that lock by its place too, where `held` holds it. It reads the
+    record, not the files, and compares nothing where the record holds no current copy of
+    the piece's own."""
     if not current_copy.keeps(piece):
         return
     record = exports.recorded(piece)
@@ -201,7 +209,7 @@ def _refuse_a_lock_that_differs(piece: pl.Piece) -> None:
             f"next export"
         ) from exc
     if lock != piece.lock:
-        said = ", ".join(f"{library}@{version}" for library, version in sorted(lock.items()))
+        said = held.lock_said(lock)
         raise pl.Refused(
             f"the lock of {piece.file(pl.PIECE_FILE)} differs from the lock of {wrote}: {said}. "
             f"Run `pkit visual upgrade {piece.name}` to propose a move of the lock, or write "

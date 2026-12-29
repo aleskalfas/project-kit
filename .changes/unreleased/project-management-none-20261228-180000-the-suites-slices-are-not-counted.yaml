@@ -1,0 +1,6 @@
+component: project-management
+kind: none
+body: >
+  Internal. A comment in project-kit's own configuration no longer says
+  how many slices its CI cuts the test suite into. Nothing the capability
+  ships changes.

@@ -1,0 +1,16 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit decisions deferred-builds [--at <rev>] [--json]` lists the deferred
+  builds the project's own records name in `deferred-builds`, at the working
+  tree or at a commit, each with its record, point and start, the record's
+  status, and whether it is owed there or which records that stand end it,
+  by replacing its record, overturning it or its record, or taking it up
+  (COR-076 point 4, ADR-112 point 4). A name ends a build only while its
+  record stands, read through any chain of replacements, and the tracking
+  key is not read. A record file that does not read, gives no id, or has a
+  field standing reads out of shape is named under `unread`, and makes the
+  answer not whole. A component that reads the issue tracker reads which
+  builds are owed from this document rather than from the records.

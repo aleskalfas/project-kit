@@ -17,10 +17,13 @@ importlib; `main()` is driven against a staged minimal capability tree with
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
 import pytest
+
+from tests import pm_assignee_lookup
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_PATH = (
@@ -33,6 +36,13 @@ _TARGET_REFUSAL = (
     "Error: the maintainer side (inbox/link/unlink) runs only inside the "
     "report target repo (acme/target-repo). Cd into it and retry."
 )
+
+
+@pytest.fixture(autouse=True)
+def _assignees_are_users(monkeypatch):
+    """GitHub answers every bare login these tests assign as a user's account;
+    a test of the lookup gives its own answers (DEC-079 point 1)."""
+    return pm_assignee_lookup.answer(monkeypatch)
 
 
 @pytest.fixture(scope="module")
@@ -124,7 +134,10 @@ def _stage_capability_tree(tmp_path: Path) -> Path:
 def _dispatcher(create_url: str, *, pkit_rc: int = 0, pkit_stderr: str = ""):
     """A fake subprocess.run answering the gh calls main() makes AND recording
     every argv — including a `pkit report link` invocation, whose outcome is
-    configurable. Returns (fake_run, calls) where `calls` is every argv seen.
+    configurable. `--parent 1` is read — through the containment seam's record
+    read — as a Feature, which a Task may sit under (create-issue holds a parent
+    to the containment graph, and refuses one it cannot read). Returns
+    (fake_run, calls) where `calls` is every argv seen.
     """
     calls: list[list[str]] = []
 
@@ -144,6 +157,11 @@ def _dispatcher(create_url: str, *, pkit_rc: int = 0, pkit_stderr: str = ""):
             return proc
         if "issue" in cmd and "create" in cmd:
             proc.stdout = create_url + "\n"
+        elif cmd[:2] == ["gh", "api"] and str(cmd[-1]).startswith("repos/{owner}/{repo}/issues/"):
+            number = int(str(cmd[-1]).rsplit("/", 1)[1])
+            proc.stdout = json.dumps(
+                {"number": number, "title": "[Feature] the parent", "labels": []}
+            )
         elif "repo" in cmd and "view" in cmd:
             proc.stdout = "acme/repo"
         elif "api" in cmd and "user" in joined:
@@ -153,8 +171,18 @@ def _dispatcher(create_url: str, *, pkit_rc: int = 0, pkit_stderr: str = ""):
     return fake_run, calls
 
 
+def _report_call(argv: list[str]) -> bool:
+    """Whether ``argv`` runs the backbone's report verbs. A filing reads other things
+    of the backbone too, such as the default branch the key of waits is read at."""
+    return argv[:2] == ["pkit", "report"]
+
+
 def _run_main(ci, root: Path, monkeypatch, *, extra_argv: list[str]) -> int:
-    monkeypatch.setenv("PM_INVOKER_LOGIN", "filer-login")
+    from _lib.membership import Identity
+
+    # GitHub answers that the credential acts as the filer, a user's account.
+    filer = Identity(github_login="filer-login", email=None, kind="user")
+    monkeypatch.setattr(ci, "resolve_invoker_identity", lambda **_k: filer)
     monkeypatch.setattr(ci, "link_sub_issue", lambda *a, **k: _FakeLink("ok", ok=True))
     monkeypatch.setattr(
         ci.sys,
@@ -192,7 +220,7 @@ def test_from_report_invokes_pkit_report_link_after_create(ci, tmp_path, monkeyp
     rc = _run_main(ci, root, monkeypatch, extra_argv=["--from-report", "77"])
 
     assert rc == 0
-    pkit_calls = [c for c in calls if c and c[0] == "pkit"]
+    pkit_calls = [c for c in calls if _report_call(c)]
     assert pkit_calls == [["pkit", "report", "link", "77", "55"]]
 
 
@@ -206,7 +234,7 @@ def test_from_report_link_runs_after_the_create_call(ci, tmp_path, monkeypatch) 
     _run_main(ci, root, monkeypatch, extra_argv=["--from-report", "77"])
 
     create_idx = next(i for i, c in enumerate(calls) if "issue" in c and "create" in c)
-    pkit_idx = next(i for i, c in enumerate(calls) if c and c[0] == "pkit")
+    pkit_idx = next(i for i, c in enumerate(calls) if _report_call(c))
     assert create_idx < pkit_idx
 
 
@@ -267,7 +295,7 @@ def test_without_flag_no_pkit_invocation_and_exit_0(ci, tmp_path, monkeypatch) -
     rc = _run_main(ci, root, monkeypatch, extra_argv=[])
 
     assert rc == 0
-    assert not any(c and c[0] == "pkit" for c in calls)
+    assert not any(_report_call(c) for c in calls)
 
 
 # --- _link_from_report unit edges -------------------------------------------

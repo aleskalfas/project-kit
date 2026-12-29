@@ -1,0 +1,227 @@
+{
+  "private": {
+    "test-brand": {
+      "palette": {
+        "black": {
+          "$type": "color",
+          "$value": {"alpha":1,"colorSpace":"srgb","components":[0,0,0]},
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        },
+        "blue": {
+          "100": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.6471,0.8392,1]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "400": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.2667,0.5765,0.9725]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "50": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.8667,0.9569,1]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "600": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.0353,0.4118,0.8549]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "800": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.0118,0.2392,0.5451]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "900": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.0471,0.1765,0.4196]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          }
+        },
+        "green": {
+          "100": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.4941,0.9059,0.5294]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "400": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.1804,0.6275,0.2627]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "50": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.8549,0.9843,0.8824]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "600": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.102,0.498,0.2157]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "800": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.0157,0.3098,0.1176]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "900": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.0118,0.2275,0.0863]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          }
+        },
+        "grey": {
+          "200": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.8157,0.8431,0.8706]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "50": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.9647,0.9725,0.9804]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "600": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.3412,0.3765,0.4157]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "900": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.1216,0.1373,0.1569]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          }
+        },
+        "night": {
+          "400": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.5529,0.5882,0.6275]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "50": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.902,0.9294,0.9529]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "700": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.1882,0.2118,0.2392]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "800": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.0863,0.1059,0.1333]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "900": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.051,0.0667,0.0902]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          }
+        },
+        "orange": {
+          "100": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[1,0.7765,0.502]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "400": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.8588,0.4275,0.1569]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "50": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[1,0.9451,0.898]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "600": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.7373,0.298,0]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "800": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.4627,0.1725,0]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "900": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.3529,0.1176,0.0078]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          }
+        },
+        "purple": {
+          "100": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.8863,0.7725,1]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "400": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.6392,0.4431,0.9686]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "50": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.9843,0.9373,1]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "600": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.5098,0.3137,0.8745]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "800": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.3176,0.1647,0.5922]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "900": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.2353,0.1176,0.4392]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          }
+        },
+        "red": {
+          "100": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[1,0.7569,0.7294]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "400": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.9725,0.3176,0.2863]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "50": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[1,0.9216,0.9137]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "600": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.8118,0.1333,0.1804]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "800": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.5098,0.0275,0.1176]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "900": {
+            "$type": "color",
+            "$value": {"alpha":1,"colorSpace":"srgb","components":[0.4039,0.0235,0.0471]},
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          }
+        },
+        "white": {
+          "$type": "color",
+          "$value": {"alpha":1,"colorSpace":"srgb","components":[1,1,1]},
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        }
+      }
+    }
+  }
+}

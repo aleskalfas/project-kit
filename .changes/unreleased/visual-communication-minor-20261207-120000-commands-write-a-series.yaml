@@ -1,0 +1,21 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit visual series` orders pieces into a series without writing a number
+  (DEC-085, #3857). `make` writes a series listing its first pieces in order,
+  `add` puts a piece into it, last or `--after` or `--before` one it lists,
+  `move` moves a piece within it, `take-out` takes one out, and `rename`
+  follows a piece's rename, a pinned entry keeping its pin. Each prints the
+  file it wrote and the series' pieces with their positions, and rewrites
+  `pieces` alone, keeping the file's other bytes. It refuses a piece the
+  location lacks or a series lists already, a final piece put into a series,
+  a final or pinned piece moved or taken out, a series named as a piece
+  outside it, and an order that leaves a piece no free number before a later
+  pin, naming where the piece may go instead; on a series already short of
+  numbers it takes an order that leaves fewer pieces short, so they are moved
+  one at a time. `pkit visual status` now groups
+  the pieces by series, in reading order with their positions, then lists
+  the pieces in no series; and each series finding's fix names the command
+  that mends it.

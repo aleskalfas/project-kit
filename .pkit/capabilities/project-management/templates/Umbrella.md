@@ -24,6 +24,8 @@ If you find yourself writing one, you probably mean a Feature, not an Umbrella.
 Optional sections you may add:
   ## Out of scope
   ## Related
+  ## Deferred builds — `Builds: PRJ-NNN#4`, one line for each deferred build of a record this Umbrella's Tasks build
+                      (per [project-management:DEC-087-deferred-builds-claimed])
 
 Forbidden in this body (per [project-management:DEC-010-issue-body-minimum-structure]):
   - file:line references

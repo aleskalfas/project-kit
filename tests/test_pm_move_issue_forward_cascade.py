@@ -388,15 +388,21 @@ def test_an_umbrella_cycle_ends_the_walk(world: World, capsys: pytest.CaptureFix
 def test_a_task_named_as_a_parent_stops_the_walk(
     world: World, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """A Feature above the moved Task sits under a Task. The Task's own parent
+    is one it may sit under, so it moves (#1313 refuses only the move of an
+    issue under a parent its own type may not sit under), and the walk stops
+    at the Task above the Feature."""
     epic = _container(world, "[EPIC] An epic")
     other = _task(world, epic, "EPIC")
-    task = _task(world, other)
+    feature = _container(world, "[Feature] A feature", other, "EPIC")
+    task = _task(world, feature)
     capsys.readouterr()
 
     assert world.promote(task) == 0
 
     err = capsys.readouterr().err
-    assert f"#{other}, named as #{task}'s parent, is a task, not a container" in err
+    assert f"#{other}, named as #{feature}'s parent, is a task, not a container" in err
+    assert world.moves(feature) == [("todo", "backlog", "promote-issue")]
     assert world.moves(other) == []
     assert world.moves(epic) == []
     assert world.views(other) == ("todo", "todo")
@@ -652,9 +658,9 @@ def test_a_moved_issue_whose_record_cannot_be_read_walks_nowhere(
     assert world.moves(feature) == world.moves(epic) == []
 
 
-def test_the_moved_issues_record_is_read_once_and_only_where_a_cascade_runs(
-    world: World,
-) -> None:
+def test_the_moved_issues_record_is_read_once_in_a_move(world: World) -> None:
+    """The containment check reads the record on every move (#1313), and the
+    forward cascade's plan takes that read rather than make its own."""
     epic, feature, task = _epic_feature_task(world, task="backlog")
     world.tracker.calls.clear()
 
@@ -663,10 +669,10 @@ def test_the_moved_issues_record_is_read_once_and_only_where_a_cascade_runs(
         return sum(1 for argv in world.tracker.calls if argv[1] == "api" and argv[-1] == record)
 
     assert world.move(task, "in-progress", "--no-cascade") == 0
-    assert record_reads() == 0
+    assert record_reads() == 1
 
     assert world.move(task, "review") == 0
-    assert record_reads() == 1
+    assert record_reads() == 2
     assert world.moves(feature) == world.moves(epic) == TODO_TO_IN_PROGRESS
 
 

@@ -1,0 +1,10 @@
+component: backbone
+kind: minor
+custom:
+  category: Changed
+body: >
+  On macOS, `pkit permissions setup autonomy` and a confined agent run leave
+  `uv` 0.13.12 or later inside the sandbox, the release ADR-027 point 8
+  records as fixed, and no longer exclude it. A later `setup autonomy` run
+  removes the `uv` exclusion it applied before, and says so. A `uv` below
+  0.13.12 keeps the exclusion, as before.

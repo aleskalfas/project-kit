@@ -32,6 +32,7 @@ The starter is planned to cover the jobs visuals commonly do, not only those one
 - **The order of building.** A job the evidence shows comes first. The other common jobs follow, built ahead of need, so the starter grows wide in steps.
 - **Recurrence is a reason, not a condition.** A local component that recurs is a reason to add a component to the starter. Its owner judges, and no count decides.
 - **No privilege.** The engine knows none of the starter's components by name, as the founding record says ([visual-communication:DEC-001-visual-communication-discipline] point 4). So a project may ignore the starter, or publish a library of its own beside it.
+- **Where it lies.** In a project's library folder the starter lies at `standard/parts`, under its name `starter` (refinement per [visual-communication:DEC-084-libraries-by-owner-and-kind] point 2).
 
 ### 2. Organised by the job a visual, or a part of a page, does
 

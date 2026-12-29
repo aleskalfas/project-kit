@@ -50,7 +50,7 @@ from pathlib import Path
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 
-from _lib import code
+from _lib import code, libraries
 from _lib import location as loc
 from _lib.files import WriteFailed
 from _lib.root import project_root
@@ -71,6 +71,8 @@ def main() -> int:
                 f"there is no visual work here, so no declaration `{args.name}`: the location "
                 f"holds the declarations, `{loc.DEFAULT}/{code.FOLDER}/<name>.yaml` by default"
             )
+        for line in libraries.unplaced_said(libraries.Held(root, found.path)):
+            print(line)
         written = code.write(root, found.path, args.name)
     except (code.CodeRefused, loc.LocationRefused, loc.GitFailed, WriteFailed) as exc:
         print(f"error: {exc}", file=sys.stderr)

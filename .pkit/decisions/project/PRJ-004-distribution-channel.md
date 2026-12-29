@@ -45,14 +45,6 @@ An install of any commit that no release tag and no candidate tag names, such as
 
 **No registry today.** No PyPI, no private artifact registry, no Homebrew tap, no `curl | bash` installer. Direct git URL is the *only* sanctioned install path until the audience grows past what URL-sharing can handle.
 
-**Revisit threshold.** Convert to a registry-based distribution when *any* of the following hold:
-
-- Adoption grows to where PyPI's discoverability + cross-ecosystem version resolution earn their keep — the kit is already public open-source, so PyPI is the natural next channel when scale demands it.
-- Adopter count crosses ~25–50 projects, where manually communicating the URL and managing which tag each adopter installs becomes operational overhead.
-- Discoverability becomes a real need (the kit gets cited externally; new adopters can't be onboarded by direct contact).
-
-The transition to a registry is itself a future PRJ; this record fixes the channel for the pre-1.0 phase.
-
 ## Rationale
 
 **Why git URL beats every registry option for our current scale.** Registries solve discoverability, version resolution across an ecosystem, and download metrics — none of which we need at single-digit adopter count. They cost: provisioning, credential management, tag-publish ceremony, and ecosystem-conventions to learn. For a tool installed by people who already have GitHub auth and already know where the repo is, those costs are pure overhead.
@@ -82,7 +74,7 @@ An install by `uv tool install` fetches the ref afresh, so the clone's cost does
 
 **Why a candidate is a tag, and no branch.** A project records a candidate's version as it records a release's, so that version must name one content too (ADR-065 point 12). A tag that never moves gives that, where a branch can move under one version.
 
-**Why we set a revisit threshold rather than picking a registry now.** Pre-1.0, the kit's surface and adopter set are both small enough that the simpler distribution wins. The cost of swapping channels later is real but bounded — adopters re-run a one-line install command; tags carry the same versions; `uv tool` handles the swap cleanly. Locking in a registry today commits us to its conventions before we've seen what's painful.
+**Why the simpler channel, rather than a registry now.** Pre-1.0, the kit's surface and adopter set are both small enough that the simpler distribution wins. The cost of swapping channels later is real but bounded — adopters re-run a one-line install command; tags carry the same versions; `uv tool` handles the swap cleanly. Locking in a registry today commits us to its conventions before we've seen what's painful.
 
 ### Alternatives considered
 

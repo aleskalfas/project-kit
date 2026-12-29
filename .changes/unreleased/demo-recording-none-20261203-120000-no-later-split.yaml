@@ -1,0 +1,5 @@
+component: demo-recording
+kind: none
+body: >
+  The record on shipping one capability, and the capability's README, no
+  longer promise a later split of the storyboard format from the recording.

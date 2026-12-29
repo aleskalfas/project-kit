@@ -1,0 +1,6 @@
+component: claude-code
+kind: none
+body: >
+  Internal. `probe-reviewer-clone.py` makes its clone with every file's
+  contents, as the backbone's run command now makes a reviewer's clone.
+  Nothing the adapter runs on an adopter's behalf changes.

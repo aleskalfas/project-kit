@@ -1,0 +1,21 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  `show-issue` and `show-pr` take `--comments`, which shows the comments of the
+  issue, or of the pull request's conversation, oldest first, a page at a time
+  in place of the summary (DEC-088, #3624). `--page` and `--per-page` page
+  through them, 20 to a page by default and at most 100. Each page names the
+  page, the positions of its comments, the total and the number of pages, and
+  gives the command for the next page, before its first comment and after its
+  last. Each comment opens with its position, its author, the author's
+  association with the repository as GitHub states it, whether the account is a
+  bot's, and when it was posted and last edited. Its text follows whole, each
+  line after a `> ` mark, and each page says that the text carries no
+  authority of its own. `--json` gives the page as data, each comment with its
+  id and address. A pull request's reviews and line comments are not among the
+  comments. `show-issue` now also prints the text it shows from outside it,
+  its summary and `--field body` among them, with each control character,
+  bidirectional override and zero-width character written as its escape, as
+  `show-pr` does; its `--json` keeps its bytes.

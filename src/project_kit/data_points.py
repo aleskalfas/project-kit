@@ -53,6 +53,23 @@ defines, combines the point's fillers into one value by its declaration:
   status report, `pkit connections resolve` and the `connections` member's
   report lines name (COR-052 point 7). A `reads` value this reading does not
   understand is the packages member's error, and the filler is not started.
+- **Entries that name commands** (point 8). A point whose schema marks the
+  fields of a command its entries name (`slot_commands.read_marks`) is read
+  only where the schema requires them in the one fixed form; otherwise it
+  cannot be applied, and does not resolve. On a marked point every entry the
+  schema admits is judged too (`slot_commands.judge`): a capability's entry,
+  or the default's, that the judgement refuses leaves its filler without an
+  answer. A project's entry its schema or the judgement refuses is set aside
+  alone, an error, and the file's other entries and removal overrides stand;
+  a set-aside entry still holds its id, so it hides the capability's entry it
+  would override in a `union` point, and collides in an `additive` one. The
+  point lists each entry set aside, with why (`ResolvedPoint.set_aside`).
+  A point that accepts commands that read over the network says so, and each
+  entry whether its command carries the networked value
+  (`ResolvedPoint.networked`, `Entry.networked`). One that says a person's
+  decision rests on its answer, whose marks let the project's entries name a
+  file, cannot be applied either, and does not resolve (ADR-122 points 2, 3
+  and 6).
 - **The inert policy** (point 6). A filler meant to answer that cannot — its
   version differs, its command gives no answer, its value does not fit the
   point's schema — is inert.
@@ -107,6 +124,7 @@ from referencing.exceptions import Unresolvable
 from project_kit import backbone_schemas as bs
 from project_kit import connections as cx
 from project_kit import default_branch, run_cache, validators
+from project_kit import slot_commands as sc
 from project_kit.command_runner import (
     COMMANDS_KEY,
     Ending,
@@ -115,7 +133,7 @@ from project_kit.command_runner import (
     resolve_command,
     run_command,
 )
-from project_kit.package_validate import role_of
+from project_kit.package_validate import PERSON_DECISION_KEY, role_of
 
 # How a point's default takes part (COR-052 point 2), and its inert policy (point 6).
 ALWAYS = "always"
@@ -243,6 +261,9 @@ class Entry:
     value: Any
     origin: str  # `PROJECT`, a capability, or `DEFAULT`
     replaces: tuple[str, ...] = ()  # union: the origins whose entry of this id it replaced
+    # On a point whose entries name commands: whether the command it names carries
+    # the declaration's networked value (ADR-122 point 6). None on any other point.
+    networked: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -252,6 +273,16 @@ class Removal:
     id: str
     reason: str
     removed_from: tuple[str, ...]  # empty when it matched nothing
+
+
+@dataclass(frozen=True)
+class SetAside:
+    """A project's entry the point's schema or the judgement of its command refused,
+    set aside alone (COR-052 point 8). `id` is None where it has none, so it holds
+    none."""
+
+    id: str | None
+    reason: str
 
 
 @dataclass(frozen=True)
@@ -270,6 +301,10 @@ class ResolvedPoint:
     entries: tuple[Entry, ...] = ()  # `union` / `additive`: the value's entries
     removals: tuple[Removal, ...] = ()
     why: str = ""  # why it is unresolved, for people; the outcome is the contract
+    set_aside: tuple[SetAside, ...] = ()  # the project's entries set aside, on a marked point
+    # Its acceptance of commands that read over the network, on a point whose
+    # entries name commands; None where it accepts none (ADR-122 points 2 and 6).
+    networked: cx.Networked | None = None
 
     @property
     def resolved(self) -> bool:
@@ -460,6 +495,7 @@ class _Answer:
     inert: str | None = None
     removals: tuple[tuple[str, str, int], ...] = ()  # the project's: (id, reason, index)
     reported: bool = False  # an inert answer another finding already names
+    aside: frozenset[int] = frozenset()  # the project's: the indices of its entries set aside
 
     @property
     def answered(self) -> bool:
@@ -663,6 +699,10 @@ class _Point:
     # gave no answer for want of the time its asker had left (`CommandRun.clipped`).
     bound: float | None = None
     clipped: bool = False
+    # A point whose schema marks the fields of a command its entries name, and the
+    # project's entries its resolution set aside (COR-052 point 8).
+    marks: sc.Marks | None = None
+    set_aside: tuple[SetAside, ...] = ()
     address: str = field(init=False)
     policy: str = field(init=False)
     inert_policy: str = field(init=False)
@@ -677,14 +717,45 @@ class _Point:
         self.default = _default(declaration.get(DEFAULT_KEY))
 
     def resolve(self) -> ResolvedPoint:
+        ending = self._ending()
+        if self.marks is not None:
+            ending["entries"] = tuple(
+                dataclasses.replace(entry, networked=self._names_networked(entry, self.marks))
+                for entry in ending.get("entries", ())
+            )
         return ResolvedPoint(
             address=self.address,
             provider=self.binding.point.provider,
             policy=self.policy,
             inert_policy=self.inert_policy,
             participation=self.default[1] if self.default is not None else None,
-            **self._ending(),
+            **ending,
+            set_aside=self.set_aside,
+            networked=self.accepts if self.marks is not None else None,
         )
+
+    @property
+    def accepts(self) -> cx.Networked | None:
+        """The point's acceptance of commands that read over the network, as its
+        definer declares it (ADR-122 point 2)."""
+        return self.binding.point.networked
+
+    def _names_networked(self, entry: Entry, marks: sc.Marks) -> bool:
+        """Whether an entry of the point's value names a command that carries the
+        declaration's networked value, wherever the entry comes from."""
+        named: object = entry.value
+        if not isinstance(named, Mapping):
+            return False
+        capability = None if entry.origin == PROJECT else entry.origin
+        if entry.origin == DEFAULT:
+            capability = self.binding.point.provider
+        commands: sc.Commands = (
+            sc.capability_commands(self.run.wiring.declarations, capability)
+            if capability is not None
+            else {}
+        )
+        value = cast("Mapping[str, Any]", named)
+        return sc.declares_networked(marks, value, capability=capability, commands=commands)
 
     def _ending(self) -> dict[str, Any]:
         """How the point resolves: its fillers, its outcome, and its value or why not."""
@@ -705,6 +776,46 @@ class _Point:
             )
             return self._unresolved(Outcome.DEFINER_DEFECT, f"its schema cannot be applied: {why}")
         self.validator = active.validator
+        marks, defect = sc.read_marks(active.validator.schema)
+        if marks is not None and self.policy == cx.SINGLE:
+            marks, defect = (
+                None,
+                (
+                    f"`{sc.MARKS_KEY}` marks a `single` point, which has no entries to name "
+                    f"commands; such a point is `union` or `additive`"
+                ),
+            )
+        if (
+            defect is None
+            and marks is not None
+            and marks.project_files
+            and self.accepts is not None
+            and self.accepts.person_decision
+        ):
+            marks, defect = (
+                None,
+                (
+                    f"the point says a person's decision rests on its answer "
+                    f"(`{PERSON_DECISION_KEY}: true`), and `{sc.PROJECT_FILES_MARK}: true` lets "
+                    f"the project's entries name a file, which such a point admits none of "
+                    f"(ADR-122 point 2)"
+                ),
+            )
+        if defect is not None:
+            point = self.binding.point
+            self.run.add(
+                self.run.package_location(point.provider, f"{point.pointer}/schema"),
+                f"the schema of data point {self.address!r} marks the fields of a command its "
+                f"entries name without requiring them in the one form the backbone reads "
+                f"(COR-052 point 8): {defect}; the point does not resolve until it does.",
+                validators.Severity.WARNING,
+            )
+            return self._unresolved(
+                Outcome.DEFINER_DEFECT,
+                f"its schema marks the fields of a command its entries name without requiring "
+                f"them: {defect}",
+            )
+        self.marks = marks
         return self._single() if self.policy == cx.SINGLE else self._merged()
 
     # --- the candidates
@@ -781,7 +892,7 @@ class _Point:
             FillerSource.DEFAULT,
             point.provider,
             participation,
-            lambda: self._value_answer(value),
+            lambda: self._value_answer(value, point.provider),
             location=self.run.package_location(
                 point.provider, f"{point.pointer}/{DEFAULT_KEY}/{VALUE_KEY}"
             ),
@@ -805,7 +916,25 @@ class _Point:
                 reported=True,  # the wiring's `[project filler version]` error
             )
         document = cast("Mapping[str, Any]", file.document)
-        problems = [(f"/{VALUE_KEY}{p}", m) for p, m in self._value_problems(document[VALUE_KEY])]
+        value = document[VALUE_KEY]
+        aside: list[SetAside] = []
+        indices: set[int] = set()
+        if self.marks is not None:
+            found, set_aside = self._marked_problems(value, self.marks)
+            for index, entry in set_aside:
+                indices.add(index)
+                aside.append(entry)
+                label = repr(entry.id) if entry.id is not None else f"at /{VALUE_KEY}/{index}"
+                self.run.add(
+                    _at(file.path, f"/{VALUE_KEY}/{index}"),
+                    f"entry {label} of the project filler for {self.address!r} is set aside: "
+                    f"{entry.reason}; the file's other entries and its removal overrides stand "
+                    f"(COR-052 point 8).",
+                    validators.Severity.ERROR,
+                )
+        else:
+            found = self._value_problems(value)
+        problems = [(f"/{VALUE_KEY}{p}", m) for p, m in found]
         removals = cast("list[Mapping[str, str]]", document.get(REMOVE_KEY) or [])
         if removals and self.policy == cx.SINGLE:
             problems.append(
@@ -823,10 +952,72 @@ class _Point:
             )
         if problems:
             return _no_answer("its value does not fit the point", reported=True)
+        self.set_aside = tuple(aside)
         return _Answer(
-            document[VALUE_KEY],
+            value,
             removals=tuple((r[ID_KEY], r[REASON_KEY], i) for i, r in enumerate(removals)),
+            aside=frozenset(indices),
         )
+
+    def _marked_problems(
+        self, value: Any, marks: sc.Marks
+    ) -> tuple[list[tuple[str, str]], list[tuple[int, SetAside]]]:
+        """A project's value on a marked point: the problems that leave the file
+        without an answer whole — the value's own, not one entry's, and its ids —
+        or, with none, each entry its schema or the judgement refuses, with its
+        index, to set aside alone (COR-052 point 8). Each entry is validated with
+        the offline literal in its declaration field, and judged by the value it
+        gives (ADR-122 point 3)."""
+        found = self._schema_problems(
+            [sc.with_offline_declaration(marks, entry) for entry in cast("list[Any]", value)]
+            if isinstance(value, list)
+            else value
+        )
+        if isinstance(found, str):
+            return [("", found)], []
+        whole: list[tuple[str, str]] = []
+        refused: dict[int, list[str]] = {}
+        for path, message in found:
+            if path and path[0].isdigit():
+                inner = _pointer(path[1:])
+                refused.setdefault(int(path[0]), []).append(
+                    f"{inner}: {message}" if inner else message
+                )
+            else:
+                whole.append((_pointer(path), message))
+        if not whole:
+            # An entry the schema refused is set aside without an id as with one;
+            # an id that repeats is the file's, whichever entry the schema refused,
+            # as on any other point.
+            entries = cast("list[Any]", value)
+            whole = [
+                (pointer, message)
+                for pointer, message in _entry_problems(value)
+                if not _set_aside_without_id(pointer, entries, refused)
+            ]
+        if whole:
+            return whole, []
+        entries = cast("list[Any]", value)
+        judged = {
+            index: sc.judge(
+                self.run.root,
+                marks,
+                entry,
+                capability=None,
+                commands={},
+                accepts_networked=self.accepts is not None,
+            )
+            for index, entry in enumerate(entries)
+            if index not in refused
+        }
+        reasons = {
+            **{index: "; ".join(messages) for index, messages in refused.items()},
+            **{index: fault for index, fault in judged.items() if isinstance(fault, str)},
+        }
+        return [], [
+            (index, SetAside(_entry_id(entries[index]), reasons[index]))
+            for index in sorted(reasons)
+        ]
 
     def _contribution_answer(
         self, b: cx.Binding, entry: Mapping[str, Any], command: RegisteredCommand | None
@@ -839,12 +1030,14 @@ class _Point:
                 reported=self.inert_policy == FALLBACK,  # the wiring's `[point version]` warning
             )
         if VALUE_KEY in entry:
-            return self._value_answer(entry[VALUE_KEY])
+            return self._value_answer(entry[VALUE_KEY], c.capability)
         if c.command is not None:
-            return self._command_answer(c.command, command)
+            return self._command_answer(c.capability, c.command, command)
         return _no_answer("it supplies no data: it declares neither `value` nor `command`")
 
-    def _command_answer(self, reference: str, command: RegisteredCommand | None) -> _Answer:
+    def _command_answer(
+        self, capability: str, reference: str, command: RegisteredCommand | None
+    ) -> _Answer:
         """Run a command filler under the query policy and read its envelope
         (COR-052 point 6; the lifecycle README, "How a registered command is
         run"). It takes no parameter: `--json` alone, and no base named for the
@@ -855,6 +1048,12 @@ class _Point:
         if command is None:
             return _no_answer(
                 f"its command {reference!r} is not declared in `commands:`", reported=True
+            )
+        if validators.query_contract(command.entry) is validators.Contract.NETWORKED:
+            return _no_answer(
+                f"its command {reference!r} {validators.NETWORKED_DECLARED}; a filler needs "
+                f"no network, so it is not run",
+                reported=True,
             )
         if command.entry.get(validators.QUERY_CONTRACT_KEY) is not True:
             return _no_answer(
@@ -889,7 +1088,7 @@ class _Point:
         if run.ending is not Ending.ANSWERED:
             self.clipped = self.clipped or run.clipped
             return _no_answer(validators.why_no_answer(run, reference).rstrip("."))
-        return self._envelope_answer(reference, run.document)
+        return self._envelope_answer(capability, reference, run.document)
 
     def _unreadable_settled(self, reference: str) -> _Answer | None:
         """The refusal of a filler that reads settled state while the default branch
@@ -908,7 +1107,7 @@ class _Point:
             f"a base named for the run does not reach a filler"
         )
 
-    def _envelope_answer(self, reference: str, document: Any) -> _Answer:
+    def _envelope_answer(self, capability: str, reference: str, document: Any) -> _Answer:
         """A command filler's answer: exactly the envelope — `schema_version` at the
         point's version and `value` — with a value that fits the point."""
         problems = (
@@ -936,10 +1135,16 @@ class _Point:
                 f"command {reference!r} answered for version {version}; the point is at "
                 f"version {self.binding.point.version}"
             )
-        return self._value_answer(envelope[VALUE_KEY])
+        return self._value_answer(envelope[VALUE_KEY], capability)
 
-    def _value_answer(self, value: Any) -> _Answer:
+    def _value_answer(self, value: Any, capability: str) -> _Answer:
+        """A capability's value, or the default's — `capability` the one it comes
+        from, the provider for the default. On a marked point an entry the
+        judgement refuses leaves the whole value without an answer (COR-052
+        point 8)."""
         problems = self._value_problems(value)
+        if not problems and self.marks is not None:
+            return self._judged_answer(value, capability, self.marks)
         if not problems:
             return _Answer(value)
         pointer, message = problems[0]
@@ -947,24 +1152,50 @@ class _Point:
         more = f" (and {len(problems) - 1} more)" if len(problems) > 1 else ""
         return _no_answer(f"its value does not fit the point{where}: {message}{more}")
 
+    def _judged_answer(self, value: Any, capability: str, marks: sc.Marks) -> _Answer:
+        commands = sc.capability_commands(self.run.wiring.declarations, capability)
+        faults = [
+            f"entry {entry_id!r} {fault}"
+            for entry_id, entry in _identified(value)
+            for fault in [
+                sc.judge(
+                    self.run.root,
+                    marks,
+                    entry,
+                    capability=capability,
+                    commands=commands,
+                    accepts_networked=self.accepts is not None,
+                )
+            ]
+            if isinstance(fault, str)
+        ]
+        if not faults:
+            return _Answer(value)
+        more = f" (and {len(faults) - 1} more)" if len(faults) > 1 else ""
+        return _no_answer(f"{faults[0]}{more}")
+
     def _value_problems(self, value: Any) -> list[tuple[str, str]]:
         """`(pointer, message)` per way `value` does not fit the point: its schema,
         then — for `union` and `additive` — the entries' ids."""
+        found = self._schema_problems(value)
+        if isinstance(found, str):
+            return [("", found)]
+        problems = [(_pointer(path), message) for path, message in found]
+        if not problems and self.policy != cx.SINGLE:
+            problems = _entry_problems(value)
+        return problems
+
+    def _schema_problems(self, value: Any) -> list[tuple[tuple[str, ...], str]] | str:
+        """`(path, message)` per way `value` breaks the point's schema, in path
+        order, or why the schema could not be applied to it."""
         validator = cast(Draft202012Validator, self.validator)
         try:
             errors = sorted(
                 validator.iter_errors(value), key=lambda e: [str(p) for p in e.absolute_path]
             )
         except Unresolvable as exc:
-            return [("", f"the point's schema does not resolve `$ref` {exc.ref!r}")]
-        problems = [
-            ("".join(f"/{_token(p)}" for p in path), message)
-            for error in errors
-            for path, message in bs.expand_schema_error(error)
-        ]
-        if not problems and self.policy != cx.SINGLE:
-            problems = _entry_problems(value)
-        return problems
+            return f"the point's schema does not resolve `$ref` {exc.ref!r}"
+        return [problem for error in errors for problem in bs.expand_schema_error(error)]
 
     # --- `single`: the first filler in precedence order answers alone
 
@@ -1092,7 +1323,7 @@ class _Point:
         The project's removal overrides first drop their ids from every other filler."""
         project = next((c for c in taken if c.source is FillerSource.PROJECT), None)
         project_answer = project.answer if project is not None else None
-        own = _identified(project_answer.value) if project_answer is not None else []
+        own = _own_entries(project_answer) if project_answer is not None else []
         removals = project_answer.removals if project_answer is not None else ()
         removed = {rid for rid, _reason, _index in removals}
         dropped: dict[str, list[str]] = {}
@@ -1128,6 +1359,7 @@ class _Point:
             return self._unresolved(
                 Outcome.COLLISION, f"entries collide: {clash}", removals=records
             )
+        entries = [e for e in entries if e.value is not _HELD]
         return self._resolved(
             value=[e.value for e in entries], entries=tuple(entries), removals=records
         )
@@ -1234,8 +1466,26 @@ class _Collision:
     index: int | None = None
 
 
+# What a project's entry set aside merges as (COR-052 point 8): it still holds its
+# id, so it replaces a capability's entry of that id in a `union` point and
+# collides with one in an `additive` point, and it leaves the value afterwards.
+_HELD = object()
+
+
+def _own_entries(answer: _Answer) -> list[tuple[int, str, Any]]:
+    """The project's entries as the merge reads them, `(index, id, entry)`: each
+    entry set aside that has an id stands as `_HELD`, and one without an id holds
+    none, so it is left out."""
+    own: list[tuple[int, str, Any]] = []
+    for index, entry in enumerate(cast("list[Any]", answer.value)):
+        entry_id = _entry_id(entry)
+        if entry_id is not None:
+            own.append((index, entry_id, _HELD if index in answer.aside else entry))
+    return own
+
+
 def _union(
-    own: list[tuple[str, Any]],
+    own: list[tuple[int, str, Any]],
     capabilities: list[tuple[str, list[tuple[str, Any]]]],
     default: list[tuple[str, Any]],
 ) -> tuple[list[Entry], list[_Collision]]:
@@ -1250,12 +1500,12 @@ def _union(
             if len(owners[entry_id]) == 1:
                 replaced = (DEFAULT,) if entry_id in result else ()
                 result[entry_id] = Entry(entry_id, value, origin, replaced)
-    for entry_id, value in own:
+    for _index, entry_id, value in own:
         replaced = tuple(owners.get(entry_id, ())) or (
             (result[entry_id].origin,) if entry_id in result else ()
         )
         result[entry_id] = Entry(entry_id, value, PROJECT, replaced)
-    own_ids = {entry_id for entry_id, _value in own}
+    own_ids = {entry_id for _index, entry_id, _value in own}
     collisions = [
         _Collision(entry_id, names[0], names[1])
         for entry_id, names in sorted(owners.items())
@@ -1265,15 +1515,15 @@ def _union(
 
 
 def _additive(
-    own: list[tuple[str, Any]],
+    own: list[tuple[int, str, Any]],
     capabilities: list[tuple[str, list[tuple[str, Any]]]],
     default: list[tuple[str, Any]],
 ) -> tuple[list[Entry], list[_Collision]]:
     """Entries in precedence order — the project's, each capability's, the
     default's; any id supplied twice collides, the project's included."""
-    entries = [Entry(entry_id, value, PROJECT) for entry_id, value in own]
-    seen = {entry_id: PROJECT for entry_id, _value in own}
-    own_index = {entry_id: index for index, (entry_id, _value) in enumerate(own)}
+    entries = [Entry(entry_id, value, PROJECT) for _index, entry_id, value in own]
+    seen = {entry_id: PROJECT for _index, entry_id, _value in own}
+    own_index = {entry_id: index for index, entry_id, _value in own}
     collisions: list[_Collision] = []
     for origin, supplied in [*capabilities, (DEFAULT, default)]:
         for entry_id, value in supplied:
@@ -1309,6 +1559,14 @@ def _entry_problems(value: Any) -> list[tuple[str, str]]:
         else:
             seen.add(entry_id)
     return problems
+
+
+def _set_aside_without_id(pointer: str, entries: list[Any], refused: Mapping[int, Any]) -> bool:
+    """Whether a problem `_entry_problems` found at `pointer` is only that an entry
+    the schema refused has no id, which setting the entry aside answers: an id
+    that appears twice is never such a problem, whichever entry carries it."""
+    index = pointer.removeprefix("/")
+    return index.isdigit() and int(index) in refused and _entry_id(entries[int(index)]) is None
 
 
 def _entry_id(entry: Any) -> str | None:
@@ -1390,6 +1648,10 @@ def _owner(origin: str) -> str:
 
 def _at(path: str, pointer: str) -> str:
     return f"{path}:{pointer}" if pointer else path
+
+
+def _pointer(path: Iterable[Any]) -> str:
+    return "".join(f"/{_token(segment)}" for segment in path)
 
 
 def _token(segment: Any) -> str:
@@ -1486,9 +1748,11 @@ FROM_RUN_CACHE = "run-cache"
 
 #: The version of the document `point_document` and `undefined_document` return,
 #: under the rule every reading document follows (the CLI README, "Friction
-#: checks"): raised when a key a reader relies on changes its meaning or goes, or a
-#: value of `outcome` does; never for a key added, nor for a value of `outcome`
-#: added, which a reader already reads as "could not tell".
+#: checks"). It rises only when one of the document's own keys, or a value of one of
+#: its sets such as `outcome`, goes, a break the changeset declares at `major`; never
+#: for a key or a value added, which a reader reads as "could not tell". No key or
+#: value comes to mean anything else, in place or by coming back (ADR-097 points 3
+#: to 5).
 DOCUMENT_SCHEMA_VERSION = 1
 
 
@@ -1503,7 +1767,8 @@ def point_document(point: ResolvedPoint, *, source: str = FROM_RESOLUTION) -> di
     run's resolution. Each filler's `reads` names, for a command filler that
     declares it reads beyond the working tree and was asked, each state and where
     it was read (`FillerRead`): `{state, ref, commit}`, and `shallow` on
-    `history`."""
+    `history`. `set_aside` lists, on a point whose entries name commands, each
+    project's entry its resolution set aside, `{id, reason}` (COR-052 point 8)."""
     return {
         "schema_version": DOCUMENT_SCHEMA_VERSION,
         "address": point.address,
@@ -1518,14 +1783,26 @@ def point_document(point: ResolvedPoint, *, source: str = FROM_RESOLUTION) -> di
         "why": point.why,
         "value": point.value if point.resolved else None,
         "origin": point.origin,
+        "networked": (
+            {"person_decision": point.networked.person_decision}
+            if point.networked is not None
+            else None
+        ),
         "entries": [
-            {"id": e.id, "origin": e.origin, "replaces": list(e.replaces), "value": e.value}
+            {
+                "id": e.id,
+                "origin": e.origin,
+                "replaces": list(e.replaces),
+                "value": e.value,
+                "networked": e.networked,
+            }
             for e in point.entries
         ],
         "removals": [
             {"id": r.id, "reason": r.reason, "removed_from": list(r.removed_from)}
             for r in point.removals
         ],
+        "set_aside": [{"id": a.id, "reason": a.reason} for a in point.set_aside],
         "fillers": [
             {
                 "source": f.source.value,
@@ -1576,13 +1853,19 @@ def point_from_document(document: Mapping[str, Any]) -> ResolvedPoint:
         value=document["value"],
         origin=document["origin"],
         entries=tuple(
-            Entry(e["id"], e["value"], e["origin"], tuple(e["replaces"]))
+            Entry(e["id"], e["value"], e["origin"], tuple(e["replaces"]), e["networked"])
             for e in document["entries"]
         ),
         removals=tuple(
             Removal(r["id"], r["reason"], tuple(r["removed_from"])) for r in document["removals"]
         ),
         why=document["why"],
+        set_aside=tuple(SetAside(a["id"], a["reason"]) for a in document["set_aside"]),
+        networked=(
+            cx.Networked(bool(document["networked"]["person_decision"]))
+            if document["networked"] is not None
+            else None
+        ),
     )
 
 

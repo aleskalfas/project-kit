@@ -1,0 +1,71 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# One state of the issue workflow on the page of how a capability uses a process: a column
+# of a task board, its name at its head and, under it, the move that brings work there and
+# who makes it, a move you make marked by your concept's sign. An arrow in the lane before
+# it, the gap its row leaves between two states, says the work comes from the state before.
+status: experimental
+about: >-
+  A state of a workflow as a column's head: a box on its colour family's fill holding the
+  state's name in the starter's head type and, under it, the move that brings work there, a run
+  that names a concept drawn in its family's text after its sign; and, where it has a
+  move, an arrow in the lane before it.
+
+fields:
+  type: object
+  required: [head]
+  properties:
+    head:
+      type: string
+      description: The state's name.
+      x-pkit-prose: true
+    move:
+      type: string
+      description: The move that brings work into the state, a run naming a concept where you make it.
+      x-pkit-prose: true
+      x-pkit-runs: [plain, named]
+
+colour: neutral
+
+values:
+  # The lane the arrow runs in: the gap the board leaves between two states.
+  lane: "=@space.4 + @space.3"
+
+parts:
+  arrow:
+    when: move
+    line:
+      stroke: text-secondary
+      stroke-width: "=@starter.connector"
+      marker-end: arrow
+    x1: "=@space.1 - lane"
+    y1: "=head.middle"
+    x2: "=@space.1 - @space.2"
+    y2: "=head.middle"
+  box:
+    box:
+      fill: ":colour.fill"
+      rx: "=@starter.corner"
+    width: "=:width"
+    height: "=:height"
+  head:
+    lies-over: [box]
+    text: {content: head, style: starter.type.head, fill: ":colour.text"}
+    x: "=@starter.inset"
+    y: "=@space.2"
+    width: "=:width - 2 * @starter.inset"
+  move:
+    when: move
+    lies-over: [box]
+    text:
+      content: move
+      style: type.body
+      fill: {by: move, plain: text-secondary, named: ":colour.text"}
+      sign: {by: move, plain: false, named: true}
+    x: "=@starter.inset"
+    y: "=head.bottom + @space.1"
+    width: "=:width - 2 * @starter.inset"
+
+preferred:
+  height: "=max(head.bottom, move.bottom) + @space.2"

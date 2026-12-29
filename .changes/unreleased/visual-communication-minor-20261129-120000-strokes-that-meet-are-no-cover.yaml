@@ -1,0 +1,18 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Changed
+body: >
+  The look no longer names a line of a tree or a table drawn in text as covered
+  where its strokes only meet the next line's (#3264, DEC-081). Through either
+  renderer, a pixel of a span's hidden ink that the span's characters drawn to
+  join and the next line's both draw, each as dark as its line's letters, where
+  the next line's ink still shows, counts as shown when the read weighs a loss
+  by its size, by the threshold or the sliver and in `share`. Islands are read
+  on the page as it is, so an isolated character hidden whole at meets is still
+  named with `island`. The characters drawn to join are the set the check of
+  letters across lines leaves out. Any other loss counts as before: a letter's
+  foot under a stroke, a stroke under a letter or a box, and the strokes of two
+  texts. An entry of `dropped` whose span also loses ink at meets gives a
+  smaller `share`, of the ink that stays hidden. The report gains no key and no
+  cause.

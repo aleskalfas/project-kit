@@ -214,7 +214,7 @@ def _records_reader() -> ModuleType:
     module's area, writing no bytecode into the tree."""
     if not RECORDS_READER.is_file():
         raise RecordsUnreachable(f"{RECORDS_READER} is not there")
-    spec = importlib.util.spec_from_file_location(
+    spec = importlib.util.spec_from_file_location(  # noqa: TID251  # the lifecycle's reader lies in the .pkit tree, no installed package
         "pkit_lifecycle_capability_records", RECORDS_READER
     )
     if spec is None or spec.loader is None:

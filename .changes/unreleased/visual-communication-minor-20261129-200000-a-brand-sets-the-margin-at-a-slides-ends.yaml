@@ -1,0 +1,15 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  The foundations' deck, in their version being built, 1.2.0, declares a token,
+  `end-margin-step`, the step the margin at a page's top and foot is two of. It
+  defaults to the largest step of space, so under a brand that gives it no value
+  every page is drawn as before (#3212). The neutral brand's version being built,
+  1.1.0, gives it its second-largest step on a projector alone: the margin at a
+  slide's top and foot goes from 64 px to 32, so a slide's picture gets 64 px more
+  height there and keeps its width, while the side margin, the spaces between a
+  slide's groups and every text's size stay as they are. A picture that asks for
+  more than a slide gives is still reported. Their released versions are
+  unchanged.

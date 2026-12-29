@@ -105,10 +105,14 @@ def _capability(
     *,
     definitions: dict[str, list[dict[str, Any]]] | None = None,
     offers: dict[str, int] | None = None,
+    accepts: dict[str, int] | None = None,
+    contributes: dict[str, int] | None = None,
 ) -> Path:
     """A capability subtree under `base`: its process definitions, the processes it
-    offers under the documentation role (address → interface version), and its
-    generated `depends-on` list, produced by the refresh from the definitions."""
+    offers under the documentation role (address → interface version), the data
+    points it accepts under that role (address → version), its mandatory
+    contributions (address → version), and its generated `depends-on` list,
+    produced by the refresh from the definitions."""
     cap_dir = base / name
     (cap_dir / "schemas").mkdir(parents=True, exist_ok=True)
     (cap_dir / "README.md").write_text(f"# {name}\n", encoding="utf-8")
@@ -118,20 +122,41 @@ def _capability(
         "description": f"Synthetic {name}.",
         "requires_backbone": ">=0.0.0",
     }
+    points: dict[str, Any] = {}
     if offers:
-        package["connections"] = {
-            "roles": [DOCS],
-            "extension-points": {
-                "offers": {
-                    address: {
-                        "kind": "process",
-                        "schema_version": interface,
-                        "process": address.rsplit(":", 1)[1],
-                        "description": "An offered process.",
-                    }
-                    for address, interface in offers.items()
+        points["offers"] = {
+            address: {
+                "kind": "process",
+                "schema_version": interface,
+                "process": address.rsplit(":", 1)[1],
+                "description": "An offered process.",
+            }
+            for address, interface in offers.items()
+        }
+    if accepts:
+        points["accepts"] = {
+            address: {
+                "schema_version": version,
+                "schema": "slot.schema.json",
+                "description": "An accepted data point.",
+                "combination": "additive",
+            }
+            for address, version in accepts.items()
+        }
+        (cap_dir / "schemas" / "slot.schema.json").write_text('{"type": "array"}', "utf-8")
+    if points:
+        package["connections"] = {"roles": [DOCS], "extension-points": points}
+    if contributes:
+        package.setdefault("connections", {})["extensions"] = {
+            "contributes": [
+                {
+                    "point": address,
+                    "schema_version": version,
+                    "value": [],
+                    "mandatory": {"reason": REASON},
                 }
-            },
+                for address, version in contributes.items()
+            ]
         }
     yaml = YAML()
     with (cap_dir / "package.yaml").open("w", encoding="utf-8") as handle:
@@ -168,9 +193,7 @@ def test_install_refuses_a_mandatory_upstream_whose_capability_is_missing(
 
     refused = _cli("capabilities", "install", "flow")
     assert refused.exit_code != 0
-    assert "capability 'flow' v0.1.0 has 1 unmet mandatory process connection(s):" in (
-        refused.output
-    )
+    assert "capability 'flow' v0.1.0 has 1 unmet mandatory connection(s):" in (refused.output)
     assert (
         f"- '{ISSUES}': its capability 'tracker' is not installed (mandatory: {REASON})"
         in refused.output
@@ -241,9 +264,7 @@ def test_upgrade_refuses_a_new_version_that_adds_an_unmet_mark(
     _source(kit_source, "flow", "0.2.0", definitions={"flow": [_coupling(ISSUES)]})
     refused = _cli("capabilities", "upgrade", "flow", "--force")
     assert refused.exit_code != 0  # `--force` is the target's override, never the carrier's
-    assert "capability 'flow' v0.2.0 has 1 unmet mandatory process connection(s):" in (
-        refused.output
-    )
+    assert "capability 'flow' v0.2.0 has 1 unmet mandatory connection(s):" in (refused.output)
     assert caps.get_installed_capability_version(repo.root, "flow") == "0.1.0"
 
 
@@ -266,7 +287,7 @@ def test_uninstall_warns_and_refuses_then_proceeds_under_force(
     refused = _cli("capabilities", "uninstall", "tracker")
     assert refused.exit_code != 0
     assert (
-        "Warning: uninstalling 'tracker' would leave 1 mandatory process connection(s) unmet:"
+        "Warning: uninstalling 'tracker' would leave 1 mandatory connection(s) unmet:"
     ) in refused.output
     assert (
         f"- 'flow' depends on '{ISSUES}': its capability 'tracker' is not installed "
@@ -277,7 +298,9 @@ def test_uninstall_warns_and_refuses_then_proceeds_under_force(
 
     forced = _cli("capabilities", "uninstall", "tracker", "--force")
     assert forced.exit_code == 0, forced.output
-    assert "Warning (--force): uninstalling 'tracker' leaves 1 mandatory process" in forced.output
+    assert (
+        "Warning (--force): uninstalling 'tracker' leaves 1 mandatory connection" in forced.output
+    )
     assert not caps.is_installed(repo.root, "tracker")
 
 
@@ -294,7 +317,7 @@ def test_upgrade_of_the_target_warns_and_proceeds_only_under_force(
     refused = _cli("capabilities", "upgrade", "docs-a")
     assert refused.exit_code != 0
     assert (
-        "Warning: upgrading 'docs-a' to v0.2.0 would leave 1 mandatory process connection(s) unmet:"
+        "Warning: upgrading 'docs-a' to v0.2.0 would leave 1 mandatory connection(s) unmet:"
     ) in refused.output
     assert (
         f"- 'flow' depends on '{REVIEW}': 'docs-a' offers it at interface version 2, and the "
@@ -330,7 +353,7 @@ def test_a_mark_already_unmet_is_not_the_operations_to_warn_about(
     write_backbone_manifest(repo.root, backbone)
 
     broken = caps.mandatory_counterparts_left_unmet(repo.root, "tracker")
-    assert [(b.capability, b.process) for b in broken] == [("flow", ISSUES)]
+    assert [(b.capability, b.target) for b in broken] == [("flow", ISSUES)]
 
 
 # --- a transition of the backbone, over the set it would leave (ADR-065 point 6) ---
@@ -380,7 +403,7 @@ def test_a_transition_warns_for_a_capability_that_does_not_move_and_proceeds_und
 
     out = capsys.readouterr().out
     assert (
-        "Warning: 1 mandatory process connection(s) of a capability this upgrade does not "
+        "Warning: 1 mandatory connection(s) of a capability this upgrade does not "
         "move would be left unmet (COR-053 point 6):"
     ) in out
     assert (
@@ -408,3 +431,60 @@ def test_a_transition_refuses_a_moving_carrier_whose_mark_was_already_unmet(
     assert f"- capability 'flow': '{ISSUES}': its capability 'tracker' is not installed" in (
         excinfo.value.message
     )
+
+
+# --- a mandatory contribution to a data point (software-engineering DEC-005 point 4) ---
+
+SLOT = f"{DOCS}:slot"
+
+
+def test_install_refuses_a_mandatory_contribution_whose_point_nobody_defines(
+    repo: AdopterRepo, kit_source: Path
+) -> None:
+    _source(kit_source, "bundle", contributes={SLOT: 1})
+    refused = _cli("capabilities", "install", "bundle")
+    assert refused.exit_code != 0
+    assert "capability 'bundle' v0.1.0 has 1 unmet mandatory connection(s):" in refused.output
+    assert (
+        f"- '{SLOT}': no installed capability provides role '{DOCS}' (mandatory: {REASON})"
+    ) in refused.output
+    assert not caps.is_installed(repo.root, "bundle")
+
+    _source(kit_source, "docs-a", accepts={SLOT: 1})
+    _install(repo, kit_source, "docs-a")
+    installed = _cli("capabilities", "install", "bundle")
+    assert installed.exit_code == 0, installed.output
+
+
+def test_install_refuses_a_mandatory_contribution_at_another_version(
+    repo: AdopterRepo, kit_source: Path
+) -> None:
+    _source(kit_source, "docs-a", accepts={SLOT: 2})
+    _install(repo, kit_source, "docs-a")
+    _source(kit_source, "bundle", contributes={SLOT: 1})
+    refused = _cli("capabilities", "install", "bundle")
+    assert refused.exit_code != 0
+    assert (
+        f"- '{SLOT}': 'docs-a' defines it at version 2, and the contribution targets "
+        f"version 1 (mandatory: {REASON})"
+    ) in refused.output
+
+
+def test_uninstalling_the_points_provider_warns_of_a_mandatory_contribution(
+    repo: AdopterRepo, kit_source: Path
+) -> None:
+    _source(kit_source, "docs-a", accepts={SLOT: 1})
+    _source(kit_source, "bundle", contributes={SLOT: 1})
+    _install(repo, kit_source, "docs-a")
+    _install(repo, kit_source, "bundle")
+
+    refused = _cli("capabilities", "uninstall", "docs-a")
+    assert refused.exit_code != 0
+    assert (
+        f"- 'bundle' contributes to '{SLOT}': no installed capability provides role "
+        f"'{DOCS}' (mandatory: {REASON})"
+    ) in refused.output
+    assert caps.is_installed(repo.root, "docs-a")
+
+    forced = _cli("capabilities", "uninstall", "docs-a", "--force")
+    assert forced.exit_code == 0, forced.output

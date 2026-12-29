@@ -1,0 +1,12 @@
+component: visual-communication
+kind: patch
+custom:
+  category: Fixed
+body: >
+  `pkit visual new` and `pkit visual take-up` now refuse a name a series in
+  the location holds, before they write anything (#3893). Where a series
+  `pkit` exists, a new piece `pkit` is refused, naming another name for the
+  piece or renaming the series, since the series' pieces export into one
+  folder named by it. The name of an entry a removed final piece left
+  reserved in a series is refused too, naming another name for the piece,
+  since a new piece under it would stand in that entry and lose its pin.

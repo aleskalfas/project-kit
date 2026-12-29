@@ -34,6 +34,8 @@ places:
   .pkit/capabilities/demo-recording/README.md: user
   .pkit/capabilities/doc-examples/README.md: user
   .pkit/capabilities/evidence/README.md: user
+  .pkit/capabilities/lean-business/README.md: user
+  .pkit/capabilities/product-development/README.md: user
   .pkit/capabilities/living-docs/README.md: user
   .pkit/capabilities/living-docs/pages.md: user
   .pkit/capabilities/living-docs/spaces.md: user
@@ -42,6 +44,7 @@ places:
   .pkit/capabilities/project-management/README.md: user
   .pkit/capabilities/software-analysis/README.md: user
   .pkit/capabilities/software-engineering/README.md: user
+  .pkit/capabilities/software-engineering-python/README.md: user
   .pkit/capabilities/visual-communication/README.md: user
   .pkit/capabilities/visual-communication/files.md: user
   .pkit/capabilities/visual-communication/components.md: user

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+import shlex
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -1016,6 +1019,66 @@ def test_cli_install_override_replaces_the_projects_skill(
     )
     assert manifest is not None
     assert "skipped" not in manifest.backend_state
+
+
+# More than any pipe holds before its writer blocks: 64 KiB on Linux and macOS.
+_MORE_THAN_A_PIPE_HOLDS = 128 * 1024
+
+
+def _bash_ignoring_sigpipe(tmp_path: Path, monkeypatch) -> None:
+    """Put first on PATH a `bash` that runs the real one with SIGPIPE ignored, as a
+    version manager's shim may leave it, so a write to a closed pipe prints an error
+    rather than ending the writer in silence (#3804). The real one runs on the PATH
+    from before, so where it is itself a shim, it never finds this one."""
+    path = os.environ["PATH"]
+    real = shutil.which("bash", path=path)
+    assert real is not None
+    shim = tmp_path / "shim"
+    shim.mkdir()
+    (shim / "bash").write_text(
+        f"#!/bin/sh\ntrap '' PIPE\nPATH={shlex.quote(path)} exec {shlex.quote(real)} \"$@\"\n",
+        encoding="utf-8",
+    )
+    (shim / "bash").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{shim}{os.pathsep}{path}")
+
+
+def _register_capabilities_with_skills(root: Path, count: int) -> None:
+    """Register `count` capabilities in the backbone manifest, each with a skills folder."""
+    backbone = read_backbone_manifest(root)
+    assert backbone is not None
+    for n in range(count):
+        name = f"installed-before-{n:05d}"
+        (root / ".pkit" / "capabilities" / name / "skills").mkdir(parents=True)
+        backbone.components.append(
+            ComponentRegistryEntry(
+                kind="capability", name=name, manifest=f".pkit/capabilities/{name}/manifest.yaml"
+            )
+        )
+    write_backbone_manifest(root, backbone)
+
+
+@pytest.mark.usefixtures("at_a_terminal")
+def test_cli_install_deploys_skills_without_a_broken_pipe_error(
+    kit_target: Path, kit_source: Path, tmp_path: Path, monkeypatch, capfd
+) -> None:
+    """Installing prints no broken-pipe error, however many capabilities are registered
+    and whatever SIGPIPE's disposition (#3804). The folders skills ship from name more
+    than a pipe holds, and each core skill is found in the second of them."""
+    folder = kit_target / ".pkit" / "capabilities" / "installed-before-00000" / "skills"
+    _register_capabilities_with_skills(kit_target, _MORE_THAN_A_PIPE_HOLDS // len(str(folder)) + 1)
+    _stage_capability_in_source(kit_source, "evidence", with_skills=("gather",))
+    _deploy_skills_for_real(monkeypatch)
+    _bash_ignoring_sigpipe(tmp_path, monkeypatch)
+
+    result = _install(kit_source, monkeypatch, "evidence", "")
+
+    assert result.exit_code == 0, result.output
+    # A list, not `not in` on the text: pytest's diff of a failing `not in` takes
+    # minutes over the thousands of lines the fault prints.
+    broken = [line for line in capfd.readouterr().err.splitlines() if "Broken pipe" in line]
+    assert not broken, broken[:3]
+    assert _deployed_skill(kit_target, "gather") == ".pkit/capabilities/evidence/skills/gather.md"
 
 
 @pytest.mark.usefixtures("at_a_terminal")

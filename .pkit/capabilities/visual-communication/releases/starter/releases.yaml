@@ -6,6 +6,7 @@ pkit_schema: visual-communication:libraries
 schema_version: 1
 libraries:
   starter:
+    place: standard/parts
     source:
       kind: shipped
     versions:

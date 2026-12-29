@@ -9,7 +9,10 @@ pkit:
         - .pkit/capabilities/living-docs/scripts/validate.py
         - .pkit/capabilities/living-docs/agents/living-docs/living-docs.md
         - .pkit/capabilities/living-docs/skills/docs-author/docs-author.md
-      record: [living-docs:DEC-001, COR-050, COR-057]
+      record:
+        - living-docs:DEC-001
+        - COR-050
+        - COR-057
       artefact:
         - ACT-adopter
         - ACT-developer

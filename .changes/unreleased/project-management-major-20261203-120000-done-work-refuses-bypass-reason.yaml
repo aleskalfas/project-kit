@@ -1,0 +1,12 @@
+component: project-management
+kind: major
+custom:
+  category: Removed
+body: >
+  `done-work` no longer takes `--bypass-reason`, the deprecated spelling of
+  `--bypass-reviewer-reason` it accepted since project-management 0.54.0
+  (#3749, DEC-050 point 1). A call that passes it, with or without a value,
+  is refused with exit 1 before anything is read, posted or merged, and the
+  refusal names `--bypass-reviewer-reason`. Pass the reason for
+  `--bypass-reviewer` as `--bypass-reviewer-reason`. `move-issue`'s
+  `--bypass-reason`, the reason for its whole-gate `--bypass`, is unchanged.

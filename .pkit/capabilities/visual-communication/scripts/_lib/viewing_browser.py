@@ -1,6 +1,6 @@
 """The viewing step's browser: a page file as images, and what the browser dropped
 (visual-communication DEC-020 points 6 to 9, DEC-023 point 6, DEC-031 point 5, DEC-015 point 2,
-DEC-024 points 1 and 4, DEC-027 points 2 to 4, DEC-037, DEC-039 point 5).
+DEC-024 points 1 and 4, DEC-027 points 2 to 4, DEC-037, DEC-039 point 5, DEC-054, DEC-081).
 
 This module alone calls the browser. It reads the HTML renderer's page files. It stands on the
 standard library and on the marks the renderer's declaration holds, so every other format
@@ -20,6 +20,8 @@ pays nothing for it. What it asks of a page it asks in JavaScript, which the bro
 - **Regions.** A page the caller hands with regions of its height, its bands, is drawn as an
   image of each, as wide as the page, in order (DEC-022 point 7). The reads read the whole
   page, once.
+- **The first screen.** A page the caller hands with the regions of its first screen is drawn
+  too as an image of each, after its own, as its bands are (DEC-080 point 4).
 - **Each mode in that one start.** The caller names the reader's signals the file reads, each
   with the values it may take, and the signals of each mode to draw, each a set of CSS media
   features such as `prefers-color-scheme: dark`. The module knows no axis. It opens the file
@@ -34,19 +36,28 @@ pays nothing for it. What it asks of a page it asks in JavaScript, which the bro
   family it names has one at its weight, since the engine may have measured it in any of
   them. A span drawn, even in part, in a font of the machine is named with that font.
   *Requests:* each but the page file's own and a `data:` address is refused, and named.
-- **What the page shows of a span** (DEC-037). The ink read gives each page room past each
-  of its edges, enough for every span's box widened by its em, and keeps each page's size. A
-  span is *off the page* where its box lies wholly past its page, and is named so alone. Its
+- **What the page shows of a span** (DEC-037, DEC-054). The ink read gives each page room past
+  each of its edges, enough for every span's box widened by its em, and keeps each page's size.
+  A span is *off the page* where its box lies wholly past its page, and is named so alone. Its
   *strong ink* is measured where its letters alone are drawn, in `CanvasText` on `Canvas`,
   with no other text and no text's ground: a pixel is strong where the two draws differ by
-  more than half those two colours do. What the page shows of it is what changes in the page
-  drawn whole when its letters alone change between those two colours. Strong ink past the
-  page's edge is *cut*, and strong ink on the page that the page drawn whole does not show is
-  *covered*. Each is named, with the share of the span's strong ink it loses, where it is at
-  least `SLIVER` of the span's em², in device px. The *pre-filter* passes over a span whose
+  more than half those two colours do. Its *counted ink* is its pixels at `islands.FAINT` or
+  darker, each pixel's darkness the share of those two colours' difference its letters alone
+  change it by. What the page shows of it is what changes in the page drawn whole when its
+  letters alone change between those two colours. Counted ink past the page's edge is *cut*,
+  and counted ink on the page that the page drawn whole does not show is *covered*. Each cause
+  is named where its loss of strong ink is at least `SLIVER` of the span's em², in device px,
+  or where it takes an island of the counted ink (`islands`), the one measure resvg's read
+  takes: with the share of the span's strong ink it loses, or of its counted ink where it holds
+  none, and whether it took an island. The *pre-filter* passes over a span whose
   box, widened by its em, stays inside its page and meets no other text's and no box of a
   part painted after it, by z-index and then by the document's order. Spans whose widened
   boxes do not meet are drawn alone, and their colours changed, at once.
+- **Strokes that meet** (DEC-081). Where a span's hidden ink lies where its characters drawn
+  to join and the next line's both draw, and the next line's shows, it counts as shown for the
+  sliver and the share, and as hidden for islands (`meets`). Each line's strokes are drawn
+  alone, every other character hidden a cluster at a time, as the ink read hides a span
+  (`STROKES`), and the document is then as the file stands again (`UNSTROKE`).
 - **What it is not asked.** A text in the colour of what lies under it, or that reads poorly
   through a translucent fill, shows, and stays the reviewer's.
 - **The first read.** Each start first reads a file of its own in the renderer's form,
@@ -54,11 +65,13 @@ pays nothing for it. What it asks of a page it asks in JavaScript, which the bro
   (DEC-037 point 5). A read that names anything else stops the start, so a fault there shows
   as a stop, never as a clean report. Its first page carries no z-index; a page of its own
   holds the text a part covers by z-index, so each start meets the pre-filter on both kinds of
-  page. The edge control and the háček plant are set in device pixels, from the start's
-  device scale and the page's drawn width, so each holds the same share of its em in every
-  start. The first page also holds a mode for each signal the file reads, a box of its own,
-  and the start stops where setting the signal does not repaint that box, since the keys that
-  signal parts would read as one.
+  page. The edge control, the háček plant and the *dot plant*, a full stop of its own under a
+  later box, are set in device pixels, from the start's device scale and the page's drawn
+  width, so each holds the same share of its em in every start. The start stops too where the
+  read names the dot plant without `island`, or the háček plant for a loss under the sliver
+  (DEC-054 point 4). The first page also holds a mode for each signal the file reads, a box of
+  its own, and the start stops where setting the signal does not repaint that box, since the
+  keys that signal parts would read as one.
 - **Under forced colours.** `draw_forced` draws a file in each of the browser's forced
   palettes (`PALETTES`), in a start of its own: the browser's flag forces its colours
   (`FORCING`), and every emulation sets `forced-colors: active` with the palette's signals.
@@ -93,6 +106,7 @@ from __future__ import annotations
 
 import base64
 import contextlib
+import itertools
 import json
 import math
 import os
@@ -110,6 +124,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn
 
+from _lib import islands, meets
 from _lib.plugins import html_declaration
 
 #: The marks of the file, as the renderer that writes them declares them.
@@ -220,8 +235,9 @@ COVERED = "covered"
 #: The order of the causes among a span's entries.
 CAUSES = (OFF_THE_PAGE, NO_INK, CUT, COVERED)
 
-#: The least a cut or a cover must lose of a span's strong ink to be named, in the span's em²
-#: (DEC-037 point 1). Each cause is judged alone.
+#: The least a cut or a cover must lose of a span's strong ink to be named by its size, in the
+#: span's em² (DEC-037 point 1). A cause that takes an island of the span's counted ink is named
+#: whatever it loses (DEC-054 point 1). Each cause is judged alone.
 SLIVER = 0.01
 
 #: The colours a span's letters take where its strength is measured, and between which they
@@ -330,6 +346,7 @@ GROUND = """(marks, ground, alone) => {
     [${marks.layer}], [${marks.ground}], [${marks.sign}], [${marks.span}]:not([${alone}]) {
       visibility: hidden !important}
     [${marks.span}] {background: none !important}
+    [${marks.span}]::before {display: none !important}
     html, body, [${marks.page}] {background: ${ground} !important}`;
   document.head.append(style);
 }"""
@@ -373,8 +390,19 @@ MEASURED_MARK = "data-pkit-measured"
 #: is strong where its letters alone change it by more than half the two colours'
 #: difference. One on the page counts as hidden where the page drawn whole does not change
 #: as the letters change. Each span is read within its box, widened by its em, which meets
-#: no other's.
-TALLY = """async (images, clip, spans) => {
+#: no other's (DEC-037 point 3). Each pixel is placed on the page where the picture took it,
+#: `scale` device pixels to a px: a picture of a clip starts at the device pixel nearest the
+#: clip's start, a half rounding up, and each of its pixels is the next device pixel, as
+#: Chrome's pictures were measured to (project-kit#3262). So a pixel lies past the page's edge
+#: where its centre does.
+#: Where some pixel of a span's counted ink, at `faint` or darker, lies past its page's edge or
+#: is hidden, it gives each such pixel too, for the measure of islands: its row and its column,
+#: its darkness, and how much of its ink the page drawn whole shows, `null` past the edge
+#: (DEC-054 points 1 and 2). Its darkness is `islands.ALL` less the share of the two colours'
+#: difference its letters alone change it by, in 255ths rounded down, and what shows is the
+#: share the page drawn whole changes it by, so rounded. So a pixel is strong ink exactly
+#: where its darkness is `islands.STRONG` or darker, the difference being at most 255.
+TALLY = """async (images, clip, spans, faint, scale) => {
   const decode = async (data) => {
     const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
     const bitmap = await createImageBitmap(new Blob([bytes], {type: 'image/png'}), {
@@ -395,34 +423,42 @@ TALLY = """async (images, clip, spans) => {
   const behind = channels(getComputedStyle(probe).backgroundColor);
   probe.remove();
   const apart = Math.max(...text.map((value, index) => Math.abs(value - behind[index])));
-  const wide = strong.width, across = strong.width / clip.width, down = strong.height / clip.height;
+  const wide = strong.width, high = strong.height;
+  const firstColumn = Math.floor(clip.x * scale + 0.5);
+  const firstRow = Math.floor(clip.y * scale + 0.5);
+  const most = (one, other, at) => Math.max(
+    Math.abs(one.data[at] - other.data[at]),
+    Math.abs(one.data[at + 1] - other.data[at + 1]),
+    Math.abs(one.data[at + 2] - other.data[at + 2]),
+  );
   return spans.map(({box, page}) => {
-    const left = Math.max(0, Math.floor((box.x - clip.x) * across));
-    const right = Math.min(wide, Math.ceil((box.x + box.width - clip.x) * across));
-    const top = Math.max(0, Math.floor((box.y - clip.y) * down));
-    const bottom = Math.min(strong.height, Math.ceil((box.y + box.height - clip.y) * down));
-    let found = 0, past = 0, hidden = 0;
+    const left = Math.max(0, Math.floor(box.x * scale) - firstColumn);
+    const right = Math.min(wide, Math.ceil((box.x + box.width) * scale) - firstColumn);
+    const top = Math.max(0, Math.floor(box.y * scale) - firstRow);
+    const bottom = Math.min(high, Math.ceil((box.y + box.height) * scale) - firstRow);
+    let found = 0, past = 0, hidden = 0, lost = false;
+    const pixels = [];
     for (let row = top; row < bottom; row++) {
-      const y = clip.y + (row + 0.5) / down;
+      const y = (firstRow + row + 0.5) / scale;
       const outside = y < page.y || y >= page.y + page.height;
       for (let column = left; column < right; column++) {
         const at = (row * wide + column) * 4;
-        let most = 0;
-        for (let channel = 0; channel < 3; channel++) {
-          most = Math.max(most, Math.abs(strong.data[at + channel] - ground.data[at + channel]));
-        }
-        if (2 * most <= apart) continue;
+        const alone = most(strong, ground, at);
+        const dark = 255 - Math.floor((255 * alone) / apart);
+        if (dark > faint) continue;
+        const x = (firstColumn + column + 0.5) / scale;
+        const beyond = outside || x < page.x || x >= page.x + page.width;
+        const whole = beyond ? 0 : most(shown, unshown, at);
+        const gone = beyond || whole === 0;
+        lost = lost || gone;
+        pixels.push([row, column, dark, beyond ? null : Math.floor((255 * whole) / apart)]);
+        if (2 * alone <= apart) continue;
         found++;
-        const x = clip.x + (column + 0.5) / across;
-        if (outside || x < page.x || x >= page.x + page.width) past++;
-        else if (
-          shown.data[at] === unshown.data[at] &&
-          shown.data[at + 1] === unshown.data[at + 1] &&
-          shown.data[at + 2] === unshown.data[at + 2]
-        ) hidden++;
+        if (beyond) past++;
+        else if (gone) hidden++;
       }
     }
-    return {strong: found, past, hidden};
+    return {strong: found, past, hidden, pixels: lost ? pixels : null};
   });
 }"""
 
@@ -436,6 +472,129 @@ UNGROUND = """(ids, marks) => {
   for (const mark of marks) {
     document.querySelectorAll(`[${mark}]`).forEach((each) => each.removeAttribute(mark));
   }
+}"""
+
+#: The attribute that marks, within a span, a run of its clusters that are not drawn to join:
+#: a draw of the span's strokes alone hides each, as the ink read hides a span (DEC-081 point
+#: 2).
+LETTERS_MARK = "data-pkit-letters"
+
+#: The spans of `indices`, by their places among the document's spans, each text of theirs
+#: split in its clusters, as the browser segments them, a run of those not drawn to join, whose
+#: characters are not all of the ranges `joining`, each set apart in an element of its own
+#: that carries `mark`. Each character keeps its place on its line, in its run's face and size.
+#: A text inside a run's sign is left as it is.
+STROKES = """(span, mark, indices, joining) => {
+  const joins = (cluster) => [...cluster].every((character) => {
+    const point = character.codePointAt(0);
+    return joining.some(([low, high]) => low <= point && point <= high);
+  });
+  const clusters = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
+  const spans = document.querySelectorAll(`[${span}]`);
+  for (const index of indices) {
+    const found = document.createTreeWalker(spans[index], NodeFilter.SHOW_TEXT);
+    const texts = [];
+    while (found.nextNode()) texts.push(found.currentNode);
+    for (const text of texts) {
+      if (text.parentElement.closest('svg')) continue;
+      const parts = document.createDocumentFragment();
+      let strokes = '', letters = '';
+      const flush = () => {
+        if (strokes) parts.append(document.createTextNode(strokes));
+        if (letters) {
+          const held = document.createElement('span');
+          held.setAttribute(mark, '');
+          held.textContent = letters;
+          parts.append(held);
+        }
+        strokes = '';
+        letters = '';
+      };
+      for (const {segment} of clusters.segment(text.data)) {
+        if (joins(segment)) {
+          if (letters) flush();
+          strokes += segment;
+        } else {
+          if (strokes) flush();
+          letters += segment;
+        }
+      }
+      flush();
+      text.replaceWith(parts);
+    }
+  }
+}"""
+
+#: Each span's text as `STROKES` found it: each element that carries `mark` its text again, and
+#: the texts of its span joined.
+UNSTROKE = """(mark) => {
+  const spans = new Set();
+  document.querySelectorAll(`[${mark}]`).forEach((held) => {
+    spans.add(held.parentNode);
+    held.replaceWith(document.createTextNode(held.textContent));
+  });
+  spans.forEach((span) => span.normalize());
+}"""
+
+#: The counted ink of four pairs of images of one clip, each a draw alone in the two colours of
+#: `STRENGTH`, within `box`: the span's letters, its strokes, the line after's letters and the
+#: line after's strokes; and, from a fifth pair, the page drawn whole with the line after's
+#: letters in each, how much of the line after's ink shows at each pixel of `hidden`. Each
+#: pixel is placed as `TALLY` places it, its darkness and what shows so measured (DEC-081 point
+#: 2).
+COUNTED = """async (images, clip, box, hidden, faint, scale) => {
+  const decode = async (data) => {
+    const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], {type: 'image/png'}), {
+      colorSpaceConversion: 'none',
+      premultiplyAlpha: 'none',
+    });
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext('2d', {willReadFrequently: true});
+    context.drawImage(bitmap, 0, 0);
+    return context.getImageData(0, 0, bitmap.width, bitmap.height);
+  };
+  const decoded = await Promise.all(images.map(decode));
+  const probe = document.createElement('div');
+  probe.style.cssText = 'color:CanvasText;background-color:Canvas';
+  document.body.append(probe);
+  const channels = (colour) => (colour.match(/[\\d.]+/g) || []).slice(0, 3).map(Number);
+  const text = channels(getComputedStyle(probe).color);
+  const behind = channels(getComputedStyle(probe).backgroundColor);
+  probe.remove();
+  const apart = Math.max(...text.map((value, index) => Math.abs(value - behind[index])));
+  const wide = decoded[0].width, high = decoded[0].height;
+  const firstColumn = Math.floor(clip.x * scale + 0.5);
+  const firstRow = Math.floor(clip.y * scale + 0.5);
+  const most = (one, other, at) => Math.max(
+    Math.abs(one.data[at] - other.data[at]),
+    Math.abs(one.data[at + 1] - other.data[at + 1]),
+    Math.abs(one.data[at + 2] - other.data[at + 2]),
+  );
+  const left = Math.max(0, Math.floor(box.x * scale) - firstColumn);
+  const right = Math.min(wide, Math.ceil((box.x + box.width) * scale) - firstColumn);
+  const top = Math.max(0, Math.floor(box.y * scale) - firstRow);
+  const bottom = Math.min(high, Math.ceil((box.y + box.height) * scale) - firstRow);
+  const counted = (strong, ground) => {
+    const pixels = [];
+    for (let row = top; row < bottom; row++) {
+      for (let column = left; column < right; column++) {
+        const alone = most(strong, ground, (row * wide + column) * 4);
+        const dark = 255 - Math.floor((255 * alone) / apart);
+        if (dark <= faint) pixels.push([row, column, dark]);
+      }
+    }
+    return pixels;
+  };
+  const [shown, unshown] = decoded.slice(8, 10);
+  return {
+    drawn: [0, 2, 4, 6].map((at) => counted(decoded[at], decoded[at + 1])),
+    shows: hidden.map(([row, column]) => [
+      row,
+      column,
+      Math.floor((255 * most(shown, unshown, (row * wide + column) * 4)) / apart),
+    ]),
+  };
 }"""
 
 #: What `UNGROUND` takes out: every style and every mark of the reads.
@@ -486,26 +645,31 @@ class Text:
 
 @dataclass(frozen=True)
 class Page:
-    """A page wanted of the file: its trace id, its size in px, its texts, and the regions of
-    its height to draw, each a top and a height in its px, none where it is drawn whole."""
+    """A page wanted of the file: its trace id, its size in px, its texts, the regions of its
+    height to draw, each a top and a height in its px, none where it is drawn whole, and the
+    regions of its first screen to draw, none where it takes no image of its own (DEC-080
+    point 4)."""
 
     id: str
     width: float
     height: float
     texts: tuple[Text, ...]
     regions: tuple[tuple[float, float], ...] = ()
+    screen: tuple[tuple[float, float], ...] = ()
 
 
 @dataclass(frozen=True)
 class Image:
-    """A page drawn: its trace id, the PNG file's bytes, its size in pixels, and the number of
-    the region it shows, from 1, or 0 where it shows the page whole."""
+    """A page drawn: its trace id, the PNG file's bytes, its size in pixels, the number of the
+    region it shows, from 1, or 0 where it shows the page whole, or its first screen whole,
+    and whether it shows the page's first screen, the region numbered among that screen's."""
 
     page: str
     image: bytes
     width: int
     height: int
     band: int = 0
+    screen: bool = False
 
 
 @dataclass(frozen=True)
@@ -523,13 +687,18 @@ class Differs:
 class Dropped:
     """A span the page does not show in full, and why: `NO_INK`, `OFF_THE_PAGE`, `CUT` or
     `COVERED`, one cause an entry. A cut or covered entry gives the share of the span's strong
-    ink its cause loses, from 0 to 1 (DEC-037 point 2)."""
+    ink its cause loses, from 0 to 1, or of its counted ink where it holds no strong ink; whether
+    its cause takes an island of the span's counted ink, `island`; and whether its loss passes
+    the sliver, so that its size alone names it, `by_size` (DEC-037 point 2, DEC-054 points 1
+    and 3). The first read holds the háček plant to its size (DEC-054 point 4)."""
 
     page: str
     element: str
     text: str
     why: str
     share: float | None = None
+    island: bool = False
+    by_size: bool = False
 
 
 @dataclass(frozen=True)
@@ -762,21 +931,34 @@ def _found(started: _Started, pages: Sequence[Page]) -> list[Mapping[str, Any]]:
 
 def _images(started: _Started, page: Page, held: Mapping[str, Any]) -> Iterator[Image]:
     """The images of `page`, which the document holds as `held`: one of the whole page, or one
-    of each of its regions, each as wide as the page (DEC-022 point 7)."""
+    of each of its regions, each as wide as the page (DEC-022 point 7); then one of each region
+    of its first screen, numbered among them where they are more than one (DEC-080 point 4)."""
     if not page.regions:
         yield _image(started, held, {side: held[side] for side in ("x", "y", "width", "height")})
-        return
     for number, (top, height) in enumerate(page.regions, 1):
-        clip = {"x": held["x"], "y": held["y"] + top, "width": held["width"], "height": height}
-        yield _image(started, held, clip, number)
+        yield _image(started, held, _strip(held, top, height), number)
+    many = len(page.screen) > 1
+    for number, (top, height) in enumerate(page.screen, 1):
+        yield _image(started, held, _strip(held, top, height), number if many else 0, screen=True)
+
+
+def _strip(held: Mapping[str, Any], top: float, height: float) -> dict[str, float]:
+    """The clip of a strip of the page the document holds as `held`, from `top` down `height`
+    px, as wide as the page."""
+    return {"x": held["x"], "y": held["y"] + top, "width": held["width"], "height": height}
 
 
 def _image(
-    started: _Started, held: Mapping[str, Any], clip: Mapping[str, float], band: int = 0
+    started: _Started,
+    held: Mapping[str, Any],
+    clip: Mapping[str, float],
+    band: int = 0,
+    *,
+    screen: bool = False,
 ) -> Image:
     picture = started.picture(clip)
     width, height = struct.unpack(">II", picture[PNG_SIZE])
-    return Image(held["id"], picture, width, height, band)
+    return Image(held["id"], picture, width, height, band, screen)
 
 
 def _read(started: _Started, pages: Sequence[Page], found: Sequence[Mapping[str, Any]]) -> Read:
@@ -834,11 +1016,11 @@ def _machine_fonts(started: _Started, found: Sequence[Mapping[str, Any]]) -> Ite
 
 def _dropped(started: _Started, found: Sequence[Mapping[str, Any]]) -> Iterator[Dropped]:
     """Each span the page does not show in full, one cause an entry, in the document's order
-    (DEC-020 point 6, DEC-037 points 1 to 3). Each page is read with room past its edges, as
-    the document holds it then. A span wholly off its page is named so alone. Each other is
-    read for ink in its own paint, alone, on one ground and then on another, since what one
-    shows the next need not; and, where the pre-filter does not pass over it, for its strong
-    ink past its page's edge and hidden on its page."""
+    (DEC-020 point 6, DEC-037 points 1 to 3, DEC-054 points 1 to 3). Each page is read with
+    room past its edges, as the document holds it then. A span wholly off its page is named so
+    alone. Each other is read for ink in its own paint, alone, on one ground and then on
+    another, since what one shows the next need not; and, where the pre-filter does not pass
+    over it, for its ink past its page's edge and hidden on its page."""
     room = _room(found)
     started.ask(STYLE, ROOM_STYLE, _room_sheet(found, room))
     held = {page["id"]: page for page in started.ask(READ, MARKS)}
@@ -853,8 +1035,8 @@ def _dropped(started: _Started, found: Sequence[Mapping[str, Any]]) -> Iterator[
         else:
             waiting.append((page, element, span))
     named += [
-        _entry(page, element, span, why, share)
-        for page, element, span, why, share in _lost(started, laid, waiting, room)
+        _entry(page, element, span, why, lost)
+        for page, element, span, why, lost in _lost(started, laid, waiting, room)
     ]
     started.ask(STYLE, DRAW_STYLE, "")
     started.ask(MARKED, MARKS["span"], MEASURED_MARK, [])
@@ -874,11 +1056,16 @@ def _entry(
     element: str,
     span: Mapping[str, Any],
     why: str,
-    share: float | None = None,
+    lost: Lost | None = None,
 ) -> tuple[int, int, Dropped]:
     """An entry of `dropped`, with the span's place in the document and its cause's, which
-    order the entries."""
-    dropped = Dropped(page["id"], element, span["text"], why, share)
+    order the entries. A cut or covered entry takes what its cause `lost`."""
+    if lost is None:
+        dropped = Dropped(page["id"], element, span["text"], why)
+    else:
+        dropped = Dropped(
+            page["id"], element, span["text"], why, lost.share, lost.island, lost.by_size
+        )
     return span["index"], CAUSES.index(why), dropped
 
 
@@ -988,6 +1175,7 @@ def _strength_draws() -> tuple[str, ...]:
         f"{page} *{{visibility:hidden!important}}{marked}{{visibility:visible!important}}"
         f"{marked} [{MARKS['sign']}]{{visibility:hidden!important}}"
         f"[{MARKS['span']}]{{background:none!important}}"
+        f"[{MARKS['span']}]::before{{display:none!important}}"
         f"html,body,{page}{{background:{STRENGTH[1]}!important}}"
     )
     return tuple(
@@ -1016,12 +1204,14 @@ def _lost(
     found: Sequence[Mapping[str, Any]],
     waiting: Sequence[tuple[Mapping[str, Any], str, Mapping[str, Any]]],
     room: int,
-) -> Iterator[tuple[Mapping[str, Any], str, Mapping[str, Any], str, float]]:
-    """Each span of `waiting` whose strong ink past its page's edge, or hidden on its page,
-    passes the sliver, with its cause and its share of the span's strong ink (DEC-037 points
-    1 and 3). The pre-filter passes over a span that can lose none, and the others are drawn
-    in batches."""
+) -> Iterator[tuple[Mapping[str, Any], str, Mapping[str, Any], str, Lost]]:
+    """Each span of `waiting` that a cause, cut past its page's edge or covered on its page,
+    names, with the cause and what it lost (`_causes`, DEC-037 points 1 and 3, DEC-054 points
+    1 to 3). The pre-filter passes over a span that can lose none, and the others are drawn in
+    batches. Where a span's strokes meet those of the line after, the meets are read once its
+    batch is (`_meets`, DEC-081)."""
     on = {page["id"]: [span for _, _, span in _spans([page])] for page in found}
+    after = _lines_after(found)
     measured = [each for each in waiting if not _passed_over(each[0], each[2], on[each[0]["id"]])]
     draws = _strength_draws()
     for batch in _batches(measured):
@@ -1047,13 +1237,141 @@ def _lost(
                 }
                 for page, _, span in spans
             ]
-            counted = started.ask(TALLY, images[held], clips[held], asked)
+            counted = started.ask(
+                TALLY, images[held], clips[held], asked, islands.FAINT, started.scale
+            )
             for (page, element, span), count in zip(spans, counted, strict=True):
                 least = SLIVER * (span["em"] * started.scale) ** 2
-                strong = count["strong"]
-                for why, lost in ((CUT, count["past"]), (COVERED, count["hidden"])):
-                    if strong and lost >= least:
-                        yield page, element, span, why, lost / strong
+                met = _meets(
+                    started, span, after.get(span["index"], ()), clips[held], images[held], count
+                )
+                for why, lost in _causes(count, least, met):
+                    yield page, element, span, why, lost
+
+
+def _lines_after(found: Sequence[Mapping[str, Any]]) -> dict[int, Sequence[Mapping[str, Any]]]:
+    """The spans of the line after each span's own in its text, across its paragraphs, by the
+    span's place in the document (DEC-081)."""
+    after: dict[int, Sequence[Mapping[str, Any]]] = {}
+    for page in found:
+        for text in page["texts"]:
+            for line, below in itertools.pairwise(text["lines"]):
+                for span in line:
+                    after[span["index"]] = below
+    return after
+
+
+def _meets(
+    started: _Started,
+    span: Mapping[str, Any],
+    after: Sequence[Mapping[str, Any]],
+    clip: Mapping[str, int],
+    images: Sequence[str],
+    count: Mapping[str, Any],
+) -> frozenset[islands.Pixel]:
+    """The pixels of `span`'s counted ink, hidden on the page, where its strokes meet those of
+    the line `after` (`meets.met`, DEC-081 point 2), each placed in `clip` as the tally `count`
+    places it. `images` are its batch's draws, the span's letters alone first. Drawn in the
+    same clip: the line after's letters alone and the page drawn whole with them in each
+    colour; then, each character not drawn to join hidden a cluster at a time (`STROKES`), the
+    span's strokes alone and the line after's, each in the two colours. None are drawn where
+    nothing is hidden, where the span holds no character drawn to join, or where the line after
+    holds none."""
+    hidden = [[row, column] for row, column, _, shown in count.get("pixels") or () if shown == 0]
+    if (
+        not hidden
+        or not meets.holds_one(span["text"])
+        or not any(meets.holds_one(each["text"]) for each in after)
+    ):
+        return frozenset()
+    below = [each["index"] for each in after]
+    letters = _strength_draws()
+    strokes = tuple(
+        f"{draw}[{LETTERS_MARK}]{{visibility:hidden!important}}" for draw in letters[:2]
+    )
+    drawn: list[str] = [*images[:2]]
+
+    def draw(styles: Sequence[str], indices: Sequence[int]) -> list[str]:
+        started.ask(MARKED, MARKS["span"], MEASURED_MARK, list(indices))
+        pictures = []
+        for style in styles:
+            started.ask(STYLE, DRAW_STYLE, style)
+            started.ask(SETTLE)
+            pictures.append(base64.b64encode(started.picture(clip)).decode("ascii"))
+        return pictures
+
+    below_letters = draw(letters, below)
+    started.ask(STROKES, MARKS["span"], LETTERS_MARK, [span["index"], *below], meets.JOINING)
+    try:
+        drawn += draw(strokes, [span["index"]])
+        drawn += below_letters[:2]
+        drawn += draw(strokes, below)
+    finally:
+        started.ask(UNSTROKE, LETTERS_MARK)
+    drawn += below_letters[2:]
+    read = started.ask(
+        COUNTED,
+        drawn,
+        clip,
+        _widened(span, span["em"]),
+        hidden,
+        islands.FAINT,
+        started.scale,
+    )
+    own, own_letters, below_ink, below_strokes = (
+        {(row, column): dark for row, column, dark in pixels}
+        for pixels in (read["drawn"][1], read["drawn"][0], read["drawn"][2], read["drawn"][3])
+    )
+    return meets.met(
+        [(row, column) for row, column in hidden],
+        own=own,
+        own_letters=own_letters,
+        after=below_strokes,
+        after_letters=below_ink,
+        after_shows={(row, column): shown for row, column, shown in read["shows"]},
+    )
+
+
+@dataclass(frozen=True)
+class Lost:
+    """What a cut or a cover of a span lost: the share of the span's strong ink, or of its
+    counted ink where it holds no strong ink; whether it takes an island of the span's counted
+    ink; and whether its loss of strong ink passes the sliver (DEC-054 points 1 and 3)."""
+
+    share: float
+    island: bool
+    by_size: bool
+
+
+def _causes(
+    count: Mapping[str, Any], least: float, met: Collection[islands.Pixel] = frozenset()
+) -> Iterator[tuple[str, Lost]]:
+    """Each cause, `CUT` then `COVERED`, that the tally `count` of one span names, with what it
+    lost: a cause whose loss of the span's strong ink is at least `least`, the sliver in device
+    pixels, or that takes an island of its counted ink, however few its pixels (DEC-054 point
+    1). Its counted ink past the page's edge is cut, and a cut takes an island only by cutting
+    all of it. Its counted ink on the page that the page drawn whole hides is covered, and a
+    cover takes an island where it leaves none of it showing at the island's level
+    (`islands.takes_an_island`). A hidden pixel of `met`, where the span's strokes meet the
+    line after's, counts as shown for the sliver and the share, and as hidden for the island
+    (DEC-081 point 1). Each cause is judged alone."""
+    pixels = count.get("pixels") or ()
+    ink = {(row, column): dark for row, column, dark, _ in pixels}
+    shows = {(row, column): shown for row, column, _, shown in pixels if shown is not None}
+    beyond = [pixel for pixel in ink if pixel not in shows]
+    hidden = [pixel for pixel, shown in shows.items() if not shown]
+    kept = [pixel for pixel in hidden if pixel not in met]
+    shown_at_meets = sum(ink[pixel] <= islands.STRONG for pixel in hidden if pixel in met)
+    strong = count["strong"]
+    for why, lost, gone, counts, showing in (
+        (CUT, count["past"], beyond, beyond, None),
+        (COVERED, count["hidden"] - shown_at_meets, hidden, kept, shows),
+    ):
+        by_size = bool(strong) and lost >= least
+        island = bool(gone) and islands.takes_an_island(ink, gone, showing)
+        if by_size or island:
+            share = lost / strong if strong else len(counts) / len(ink)
+            yield why, Lost(share, island, by_size)
 
 
 def _outside(span: Mapping[str, Any], page: Mapping[str, Any]) -> bool:
@@ -1366,6 +1684,9 @@ STRUT = 32
 TEXT_WIDTH = 464
 SIZE = 14
 
+#: The custom property that holds a run's ground on its span, as the renderer's (DEC-039 point 3).
+RUN_GROUND = "--_ground"
+
 #: The rules of the planted file, which a test holds to the renderer's.
 PLANTED_SHEET = "".join(
     (
@@ -1375,11 +1696,14 @@ PLANTED_SHEET = "".join(
         f"{{margin-top:{html_declaration.DECLARATION['pages']['gap']}px}}",
         f"[{MARKS['layer']}]{{position:absolute;left:0;top:0;width:100%;height:100%;"
         "pointer-events:none}",
-        f"[{MARKS['text']}]{{position:absolute}}",
+        f"[{MARKS['text']}]{{position:absolute;top:0;isolation:isolate}}",
         f"[{MARKS['line']}]{{position:absolute;left:0;width:100%;font-size:0;line-height:0;"
         "white-space:pre}",
         f"[{MARKS['strut']}]{{display:inline-block;width:0}}",
-        f"[{MARKS['ground']}]{{position:absolute;display:none;pointer-events:none}}",
+        f"[{MARKS['span']}]{{position:relative}}",
+        f"[{MARKS['span']}]::before{{content:'';position:absolute;inset:0;z-index:-1;"
+        f"border-radius:inherit;background:var({RUN_GROUND})}}",
+        f"[{MARKS['ground']}]{{position:absolute;top:0;display:none;pointer-events:none}}",
         "[data-inset]{display:none}",
     )
 )
@@ -1397,6 +1721,7 @@ PLANTED_FORCED_SHEET = "".join(
         f"[{MARKS['ground']}]{{display:block;background:{FORCED_COLOURS['grounds']['colour']}}}",
         f"[{MARKS['line']}]{{forced-color-adjust:none}}",
         f"[{MARKS['span']}]{{forced-color-adjust:auto;background:none!important}}",
+        f"[{MARKS['span']}]::before{{display:none}}",
         f"[data-inset]{{display:inline;fill:{FORCED_COLOURS['opaque-fills']}}}",
     )
 )
@@ -1418,10 +1743,15 @@ DESCENT = 0.273
 FOOT = 0.224
 UNDER_THE_HACEK = 0.53
 
-#: The edge control's em, and the command's text floor, which the háček plant's em takes, in
-#: device pixels (DEC-037 point 5, DEC-015 point 5). The outputs page states the first, and a
-#: test holds the second to the viewing step's.
-CONTROL_EM = 40
+#: The edge control's em, and the command's text floor, which the ems of the háček plant and
+#: the dot plant take, in device pixels (DEC-037 point 5, DEC-015 point 5, DEC-054 point 4).
+#: The outputs page states the first, and a test holds the second to the viewing step's. At
+#: the control's em, the last device row of its descenders holds less strong ink than the
+#: sliver in every key and forced palette, as Chrome draws it on macOS and on Linux, so a box
+#: that hides that row whole leaves the control unnamed, wherever its edge falls. Chrome on
+#: Linux fills that row with more strong ink than the sliver below an em of 42.69, and Chrome
+#: on macOS, in its dark palettes, from 43 (project-kit#3279).
+CONTROL_EM = 42.8
 TEXT_FLOOR = 10
 
 #: The fill of the planted file's boxes, opaque in every key, and of its translucent one.
@@ -1459,7 +1789,8 @@ class _Planted:
 #: unnamed by where they lie: a text whose document lacks a span of the scene's, one cut past
 #: its page's top edge, one under a later box, one wholly under another text, whose run's
 #: ground covers it, with a part between them, one under a translucent fill, the háček plant,
-#: the edge control, and the text a part covers by z-index (DEC-037 point 5).
+#: the dot plant, the edge control, and the text a part covers by z-index (DEC-037 point 5,
+#: DEC-054 point 4).
 UNPAINTED = "transparent"
 SPAN_TAKEN_OUT = "span-taken-out"
 CUT_PAST_THE_TOP = "cut-past-the-top"
@@ -1468,6 +1799,7 @@ UNDER_ANOTHER = "under-another-text"
 OVER_ANOTHER = "over-another-text"
 UNDER_A_TRANSLUCENT_FILL = "under-a-translucent-fill"
 HACEK = "hacek-under-a-box"
+DOT = "dot-under-a-box"
 EDGE_CONTROL = "edge-control"
 RAISED = "covered-by-z-index"
 
@@ -1500,12 +1832,16 @@ PLANTED_TEXTS: Mapping[str, tuple[tuple[_Planted, ...], ...]] = {
     OVER_ANOTHER: ((_Planted("beneath", grounded=True),),),
     UNDER_A_TRANSLUCENT_FILL: ((_Planted("faint"),),),
     HACEK: ((_Planted("ž"),),),
+    # A full stop, a run of its own, so its ink is all of its span's.
+    DOT: ((_Planted("."),),),
     EDGE_CONTROL: ((_Planted("jogging"),),),
 }
 
 #: The texts set in rows, in order. The text over another lies in the row of the one under it.
 ROWED = tuple(
-    element for element in PLANTED_TEXTS if element not in (CUT_PAST_THE_TOP, HACEK, EDGE_CONTROL)
+    element
+    for element in PLANTED_TEXTS
+    if element not in (CUT_PAST_THE_TOP, HACEK, DOT, EDGE_CONTROL)
 )
 
 #: Where the texts not set in rows lie, by their first baselines in px of the page, and how far
@@ -1513,6 +1849,7 @@ ROWED = tuple(
 #: sets it. Each place leaves room for the plants set in device pixels at any device scale
 #: down to 0.4.
 CUT_BASELINE = 6
+DOT_BASELINE = 486
 HACEK_BASELINE = 520
 CONTROL_BASELINE = 640
 FORCED_BASELINE = 720
@@ -1591,7 +1928,9 @@ NO_FONT_HOLDS = (
 
 #: What the four reads must name of the planted file, in `_named`'s form, and nothing else.
 #: The edge control, the text under a translucent fill, the text over another and the text in
-#: the colour of its ground are left unnamed (DEC-037 point 5).
+#: the colour of its ground are left unnamed (DEC-037 point 5). The dot plant must be named
+#: with `island`, and the háček plant by its size (`DOT_FINDING`, `HACEK_FINDING`, DEC-054
+#: point 4).
 PLANTED_FINDINGS = frozenset(
     {
         (WORDS, "run-swallowed"),
@@ -1605,6 +1944,7 @@ PLANTED_FINDINGS = frozenset(
         (COVERED, UNDER_A_BOX, "covered"),
         (COVERED, UNDER_ANOTHER, "beneath"),
         (COVERED, HACEK, "ž"),
+        (COVERED, DOT, "."),
         (COVERED, RAISED, "raised"),
         (NO_FACE, "face-left-out", LEFT_OUT, "400"),
         (NO_FACE, "face-broken", BROKEN, "400"),
@@ -1616,6 +1956,12 @@ PLANTED_FINDINGS = frozenset(
         (REFUSED, BESIDE),
     }
 )
+
+
+#: The dot plant's finding, which the first read must name with `island`, and the háček
+#: plant's, which it must name for a loss that passes the sliver (DEC-054 point 4).
+DOT_FINDING = (COVERED, DOT, ".")
+HACEK_FINDING = (COVERED, HACEK, "ž")
 
 
 def _first_read(
@@ -1639,7 +1985,9 @@ def _first_read(
     found = _opened(started, file, pages)
     _repaints(started, found[0], signals, FORCED if forced else {})
     if not forced:
-        _names_the_plants(started, _named(_read(started, pages, found)))
+        read = _read(started, pages, found)
+        _names_the_plants(started, _named(read))
+        _holds_the_measure(started, read.dropped)
         return
     for palette in PALETTES:
         _forced_read(started, pages, found, palette)
@@ -1663,7 +2011,8 @@ def _forced_read(
             f"{colours['ground']}, not {than} than its text of {colours['text']}, so its "
             f"images would show what their name denies"
         )
-    named = _named(_read(started, pages, found))
+    read = _read(started, pages, found)
+    named = _named(read)
     if named & FORCED_FINDINGS:
         raise started.stop(
             f"the first read set {where}, and a span with no paint, left to forcing, left no "
@@ -1676,6 +2025,7 @@ def _forced_read(
             f"left to forcing, so a ground or a backplate covers its lines"
         )
     _names_the_plants(started, named, f" in {where}")
+    _holds_the_measure(started, read.dropped, f" in {where}")
     started.ask(UNGROUND, READ_STYLES, READ_MARKS)
 
 
@@ -1690,6 +2040,25 @@ def _names_the_plants(started: _Started, named: set[tuple[str, ...]], where: str
         raise started.stop(
             f"the first read{where} {' and '.join(each for each in said if each)}{why}"
         )
+
+
+def _holds_the_measure(started: _Started, dropped: Sequence[Dropped], where: str = "") -> None:
+    """Raise Stopped where the read, of the planted file `where`, named the dot plant without
+    `island`, so its measure of islands did not take a mark the plant's box hides whole, or
+    named the háček plant for a loss under the sliver, so the sliver no longer lies below a
+    háček's loss (DEC-054 point 4)."""
+    for each in dropped:
+        finding = (each.why, each.element, each.text)
+        if finding == DOT_FINDING and not each.island:
+            raise started.stop(
+                f"the first read{where} named the dot plant without `island`, so its measure of "
+                "islands did not take the full stop its box hides whole"
+            )
+        if finding == HACEK_FINDING and not each.by_size:
+            raise started.stop(
+                f"the first read{where} named the háček plant for an island alone, its loss "
+                "under the sliver, so the sliver no longer lies below a háček's loss"
+            )
 
 
 #: The colours a forced palette gives the planted file: the ground of the box it forces, and
@@ -1892,21 +2261,23 @@ def _first_page(device: float, forced: bool) -> list[_Laid | _Layer]:
             # A part between the two texts, which meets neither, so they lie in two runs.
             drawn.append(_Layer(((PLANTED_WIDTH - 40, baseline - SIZE, 16, 6, BOX),)))
         row += len(lines) - 1
-    hacek, control = TEXT_FLOOR / device, CONTROL_EM / device
-    over_the_hacek = HACEK_BASELINE - ASCENT * hacek
+    floor, control = TEXT_FLOOR / device, CONTROL_EM / device
+    over_the_hacek = HACEK_BASELINE - ASCENT * floor
     drawn += [
-        _Laid(HACEK, PLANTED_TEXTS[HACEK], HACEK_BASELINE, hacek),
+        _Laid(HACEK, PLANTED_TEXTS[HACEK], HACEK_BASELINE, floor),
         _Layer(
             (
                 (
                     0.0,
                     over_the_hacek,
                     float(PLANTED_WIDTH),
-                    HACEK_BASELINE - UNDER_THE_HACEK * hacek - over_the_hacek,
+                    HACEK_BASELINE - UNDER_THE_HACEK * floor - over_the_hacek,
                     BOX,
                 ),
             )
         ),
+        _Laid(DOT, PLANTED_TEXTS[DOT], DOT_BASELINE, floor),
+        _Layer((_over(DOT_BASELINE, floor),)),
         _Laid(EDGE_CONTROL, PLANTED_TEXTS[EDGE_CONTROL], CONTROL_BASELINE, control),
         _Layer(((0.0, CONTROL_BASELINE + FOOT * control, float(PLANTED_WIDTH), control / 2, BOX),)),
     ]
@@ -1976,9 +2347,10 @@ def _planted_page(
 
 
 def _planted_text(laid: _Laid, forced: bool) -> str:
-    """A text of the planted file at its place, each line opened by its strut."""
-    left, top = _share(laid.lines[0][0].left), _share(laid.baseline - ROW)
-    place = f"left:{left};top:{top};width:{_share(TEXT_WIDTH)}"
+    """A text of the planted file at its place, as the renderer lays a frame on its page, each
+    line opened by its strut."""
+    left, top = _percent(laid.lines[0][0].left), _percent(laid.baseline - ROW)
+    place = f"left:{left};margin-top:{top};width:{_percent(TEXT_WIDTH)}"
     drawn = "".join(
         _planted_line(line, index * laid.step, laid.size, forced)
         for index, line in enumerate(laid.lines)
@@ -1997,9 +2369,9 @@ def _planted_grounds(laid: _Laid) -> str:
         if any(span.marked for span in line):
             high = min(high, baseline - SIZE)
         place = (
-            f"left:{_share(line[0].left - MARGIN)};top:{_share(high)};"
-            f"width:{_share(TEXT_WIDTH + 2 * MARGIN)};"
-            f"height:{_share(baseline + DESCENT * laid.size - high)}"
+            f"left:{_percent(line[0].left - MARGIN)};margin-top:{_percent(high)};"
+            f"width:{_percent(TEXT_WIDTH + 2 * MARGIN)};"
+            f"padding-top:{_percent(baseline + DESCENT * laid.size - high)}"
         )
         grounds.append(f'<div {MARKS["ground"]}="{laid.element}" style="{place}"></div>')
     return "".join(grounds)
@@ -2010,6 +2382,13 @@ def _share(length: float) -> str:
     return f"{length / PLANTED_WIDTH * 100:.5f}cqw"
 
 
+def _percent(length: float, whole: float = PLANTED_WIDTH) -> str:
+    """A length in px of the planted file's pages, as a percentage of `whole`, the width of
+    the box it lies in: a page's for a text's frame and a line's ground, as the renderer
+    writes them."""
+    return f"{length / whole * 100:.5f}%"
+
+
 def _planted_line(spans: Sequence[_Planted], top: float, size: float, forced: bool = False) -> str:
     """A line `top` below its text's first line, opened by its strut, its spans at `size`.
     Where `forced`, a span with no paint is kept out of forcing, but for one left to it."""
@@ -2017,7 +2396,7 @@ def _planted_line(spans: Sequence[_Planted], top: float, size: float, forced: bo
     def style(span: _Planted) -> str:
         kept = forced and span.colour == UNPAINTED and not span.forced
         ground = (
-            f";background:#000000;padding:0 {_share(2)}" if span.marked or span.grounded else ""
+            f";{RUN_GROUND}:#000000;padding:0 {_share(2)}" if span.marked or span.grounded else ""
         )
         return (
             f"font-family:{span.family};font-size:{_share(size)};font-weight:{span.weight};"
@@ -2039,7 +2418,7 @@ def _planted_line(spans: Sequence[_Planted], top: float, size: float, forced: bo
         for span in spans
     )
     place = f"top:{_share(top + ROW - STRUT)}"
-    strut = f'<span {MARKS["strut"]} style="height:{_share(STRUT)}"></span>'
+    strut = f'<span {MARKS["strut"]} style="padding-top:{_percent(STRUT, TEXT_WIDTH)}"></span>'
     return f'<div {MARKS["line"]} style="{place}">{strut}{drawn}</div>'
 
 

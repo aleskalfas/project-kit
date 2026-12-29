@@ -1,0 +1,12 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Changed
+body: >
+  The `software-engineer` builds each piece of work by the development process
+  (DEC-006), and its hand-off reports the piece's short design, how each test
+  ended at the change's base and at its head, or the reason for none, and what
+  the piece taught. The `code-reviewer` reads a change's tests against the
+  criteria of the work it closes, and blocks where DEC-006 point 8 says. The
+  README, the user guide and the package's description describe the process
+  and the rule `RS-SWE-002`.

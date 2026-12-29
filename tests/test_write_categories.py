@@ -13,12 +13,20 @@ from pathlib import Path
 import click
 import pytest
 
+from project_kit import agent_overlay_values
 from project_kit import agents_overlay as ao
 from project_kit import write_categories as wcat
 from tests.agent_definitions_support import stage_picker
 
 REPO = Path(__file__).resolve().parents[1]
 OWNERSHIP = REPO / ".pkit" / "lifecycle" / "ownership.py"
+# The reader of overlay values a document asks, this checkout's (ADR-110 point 1).
+READER = agent_overlay_values.load(REPO)
+
+
+def _document(text: str) -> wcat.OverlayDocument:
+    return wcat.OverlayDocument(text, READER)
+
 
 # The query's runner as the module ships it, taken before the autouse fixture replaces it.
 _ASK = wcat.ask
@@ -107,7 +115,7 @@ def in_process(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) 
 
 
 def test_a_write_appends_the_line_with_its_mark_and_a_comment() -> None:
-    document = wcat.OverlayDocument("workflow-docs:\n  - README.md\n")
+    document = _document("workflow-docs:\n  - README.md\n")
     document.write(CATEGORY, ["visual/"])
     assert document.text == (
         "workflow-docs:\n  - README.md\n\n"
@@ -119,7 +127,7 @@ def test_a_write_appends_the_line_with_its_mark_and_a_comment() -> None:
 
 
 def test_a_bare_key_is_filled_and_a_commented_stub_left() -> None:
-    bare = wcat.OverlayDocument(f"a: []\n{CATEGORY}:\nb: []\n")
+    bare = _document(f"a: []\n{CATEGORY}:\nb: []\n")
     assert not bare.gives_value(CATEGORY, "designer")
     bare.write(CATEGORY, ["visual/"])
     assert bare.text.splitlines()[1:3] == [
@@ -128,16 +136,16 @@ def test_a_bare_key_is_filled_and_a_commented_stub_left() -> None:
     ]
     assert bare.text.splitlines()[3] == "b: []"
 
-    stub = wcat.OverlayDocument(f"# {CATEGORY}:\n#   - <path>\n")
+    stub = _document(f"# {CATEGORY}:\n#   - <path>\n")
     stub.write(CATEGORY, [])
     assert stub.text.startswith(f"# {CATEGORY}:\n#   - <path>\n")
-    assert stub.data()[CATEGORY] == []
+    assert stub.overlay().top_level(CATEGORY).values == ()
 
 
 def test_a_path_named_true_reads_back_as_a_string() -> None:
-    document = wcat.OverlayDocument("")
+    document = _document("")
     document.write(CATEGORY, ["true", "~", "a, b #c"])
-    assert document.data()[CATEGORY] == ["true", "~", "a, b #c"]
+    assert document.overlay().top_level(CATEGORY).values == ("true", "~", "a, b #c")
     assert document.still_as_written(CATEGORY) == ["true", "~", "a, b #c"]
 
 
@@ -152,20 +160,20 @@ def test_a_path_named_true_reads_back_as_a_string() -> None:
     ids=["edited", "no-mark", "differs-by-type", "block-form"],
 )
 def test_a_line_a_person_touched_is_the_projects(line: str) -> None:
-    document = wcat.OverlayDocument(line + "\n")
+    document = _document(line + "\n")
     assert document.still_as_written(CATEGORY) is None
     assert document.gives_value(CATEGORY, "designer")
 
 
 def test_an_owners_override_gives_a_value() -> None:
-    document = wcat.OverlayDocument(f"overrides:\n  designer:\n    {CATEGORY}: [art/]\n")
+    document = _document(f"overrides:\n  designer:\n    {CATEGORY}: [art/]\n")
     assert document.gives_value(CATEGORY, "designer")
     assert not document.gives_value(CATEGORY, "someone-else")
 
 
 def test_a_move_rewrites_that_one_line() -> None:
     text = f'top: [a]\n# keep\n{CATEGORY}: ["visual/"]  # pkit-written: ["visual/"]\ntail: []\n'
-    document = wcat.OverlayDocument(text)
+    document = _document(text)
     document.move(CATEGORY, ["art/"])
     assert document.text == text.replace('["visual/"]', '["art/"]')
 

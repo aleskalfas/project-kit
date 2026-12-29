@@ -1,0 +1,7 @@
+component: claude-code
+kind: none
+body: >
+  The adapter's README says what Claude Code's built-in privacy plugin does,
+  that a confined run, which switches it off, loses no protection it relies
+  on, and what goes unchecked without it (#3912). Nothing the adapter ships
+  runs otherwise.

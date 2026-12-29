@@ -11,7 +11,18 @@ pkit:
         - src/project_kit/upgrade.py
         - src/project_kit/default_branch.py
         - src/project_kit/stranded_migrations.py
-      record: [COR-010, COR-059, "COR-048#5", "COR-050#12", "COR-050#14", "COR-054#3", "ADR-065#4", "ADR-065#14", "ADR-059#3", "ADR-089#5", "ADR-092#8"]
+      record:
+        - COR-010
+        - COR-059
+        - "COR-048#5"
+        - "COR-050#12"
+        - "COR-050#14"
+        - "COR-054#3"
+        - "ADR-065#4"
+        - "ADR-065#14"
+        - "ADR-059#3"
+        - "ADR-089#5"
+        - "ADR-092#8"
       artefact:
         - .pkit/lifecycle/manifest.md#how-a-registered-command-is-run
         - .pkit/lifecycle/manifest.md#backbone-manifest-projectpkitmanifestyaml

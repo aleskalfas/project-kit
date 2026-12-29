@@ -11,7 +11,17 @@ pkit:
         - src/project_kit/refs.py
         - src/project_kit/install.py
         - src/project_kit/capabilities.py
-      record: [COR-001, COR-003, COR-005, COR-006, COR-013, COR-015, COR-017, COR-020, "COR-066#1", COR-074]
+      record:
+        - COR-001
+        - COR-003
+        - COR-005
+        - COR-006
+        - COR-013
+        - COR-015
+        - COR-017
+        - COR-020
+        - "COR-066#1"
+        - COR-074
       artefact:
         - RS-OPS-001
         - RS-OPS-003
@@ -102,7 +112,7 @@ What the body cites is checked against the front matter, in both directions (COR
 
 - **A path:** text in backticks that holds a `/`, and the target of a link that is no web address. A link that starts with `#` or `./`, or that leads to a decision record, needs no declaration. Nor does a path in a capability's skill that, read from the skill's folder or from the capability's, stays inside `.pkit/capabilities/<capability>/`. So of such a skill's paths, the check reads only those that start with `.pkit/` or climb out with `..`.
 - **A record:** an id of the form `COR-`, `PRJ-` or `ADR-` and its number, in backticks or in prose. A capability's decision is cited as `[<capability>:DEC-NNN]`, and validation checks that it resolves, with no declaration.
-- **A hook:** a word with one or two dots, such as `topic.operation`, in backticks or in prose. So a domain name or a dotted key in prose reads as a hook, and warns. Put it in a code fence, or reword it: declared under `needs`, it fails, since nothing answers it.
+- **A hook:** a word with one or two dots, such as `topic.operation`, in backticks or in prose. It counts only where some agent, skill or package declares a hook of its topic, the word before the first dot. Any other dotted word, such as a domain name or a dotted key, needs no declaration. Where a dotted word that is no hook opens with such a topic, it warns: put it in a code fence, or reword it.
 - **Not counted:** text in a code fence, an HTML comment or a strikethrough, and a path that holds `<`, `>`, `...`, `{`, `}` or `*`. Nor is a placeholder that is a dotted word alone, such as `<drawing.work>`, which names a capability's overlay category, not a hook.
 - **The checks.** `pkit validate` warns where the body cites a record, a file or a hook that the front matter does not declare. It also warns where the front matter declares a record, a file or a hook that the body never cites. A record under `gates` counts as declared. `pkit refs validate` gives the same findings, and fails on them ([the CLI reference, `validate`](../cli/README.md#validate)).
 - **A declared file the body cites another way.** A path in the body cites it where the path leads to that file, such as a relative link. A decision record's file is cited by the record's id. A declared file counts, too, where its text stands anywhere in the body, as a bare name such as `CONTRIBUTING.md` does. The front matter is never searched for it.

@@ -1,0 +1,13 @@
+component: project-management
+kind: patch
+custom:
+  category: Changed
+body: >
+  `review-pr`'s brief tells every local reviewer what a judged block is, that
+  it is written `[block] (judged: <the line>)` with any grade after it, and
+  that the builder may contest it (DEC-091). It also tells the reviewer where
+  the rulings on the pull request are, to read them before it writes its
+  findings, and to raise no finding a ruling decided for the builder; a
+  finding a ruling upheld that the head still breaks it raises again. The
+  README's "Findings a person judges" describes the judged block, its
+  contest, the ruling and how each is kept on the pull request.

@@ -1,0 +1,69 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# One step of the skill on the page of one skill, step by step: its number and what it
+# does, on one line. The step the page is about is marked: it stands on the accent, its
+# words in the page's ground, as the decisions stand on the page of how pkit fits
+# together, with a note at the line's end of what the step is.
+status: experimental
+about: >-
+  One numbered step on one line: its number in the secondary text and what it does in the
+  primary; marked, the line stands on a box of the accent, its words in the page's ground,
+  with a note at its end in the strong type.
+
+options:
+  mark: [plain, marked]
+
+fields:
+  type: object
+  required: [number, text]
+  properties:
+    number:
+      type: string
+      description: The step's number.
+    text:
+      type: string
+      description: What the step does, in a few words.
+      x-pkit-prose: true
+    note:
+      type: string
+      description: What a marked step is, in a few words, at its line's end.
+      x-pkit-prose: true
+
+values:
+  inset: "=@space.2 + @space.1"
+  number-w: "=@space.4 + @space.2"
+
+parts:
+  box:
+    when: {mark: [marked]}
+    box: {fill: accent, rx: "=@starter.corner"}
+    width: "=:width"
+    height: "=:height"
+  number:
+    lies-over: [box]
+    text:
+      content: number
+      style: type.body
+      fill: {by: mark, plain: text-secondary, marked: background}
+    x: "=inset"
+    width: "=number-w"
+  note:
+    when: note
+    lies-over: [box]
+    text:
+      content: note
+      style: type.strong
+      fill: {by: mark, plain: text-primary, marked: background}
+    x: "=:width - inset - note.width"
+  text:
+    lies-over: [box]
+    text:
+      content: text
+      style: {by: mark, plain: type.body, marked: type.strong}
+      fill: {by: mark, plain: text-primary, marked: background}
+    x: "=inset + number-w"
+    width: "=:width - 2 * inset - number-w - note.width - min(note.width, @space.3)"
+
+preferred:
+  height: "=max(number.bottom, text.bottom, note.bottom)"

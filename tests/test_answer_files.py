@@ -10,19 +10,30 @@ validation over it.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import replace
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
 from click.testing import CliRunner
 
 from project_kit import answer_files as af
+from project_kit import friction_history as fh
 from project_kit import friction_report as frep
 from project_kit import friction_repository as fr
 from project_kit import friction_validate as fv
 from project_kit.cli import main
-from project_kit.friction_discovery import Anchor, discover_artefacts
-from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
+from project_kit.friction_discovery import (
+    Anchor,
+    Artefact,
+    RuleSetPlace,
+    SetAside,
+    discover_artefacts,
+)
+from project_kit.friction_git import BlobReader
+from tests.adopter_repo import AdopterRepo, GitRepo, MakeAdopterRepo
 from tests.friction_documents import (
     CONFIG,
     T1,
@@ -185,6 +196,41 @@ def test_a_file_that_does_not_read_says_why(raw: bytes, problem: str) -> None:
 def _entry(file: str, **kwargs: Any) -> af.Entry:
     (found,) = af.read_answer_file(f"{file}.yaml", answers(entry(**kwargs)).encode()).entries
     return found
+
+
+class _CountedName(str):
+    """A file name in `read` that counts the times it is hashed."""
+
+    hashed = 0
+
+    def __hash__(self) -> int:
+        type(self).hashed += 1
+        return super().__hash__()
+
+
+def test_an_entry_is_hashed_once_to_the_value_its_fields_give() -> None:
+    """An entry is hashed at each lookup in the tables of which entries read which, and its
+    `read` may name many files: its hash is the one its fields give, worked out once
+    (ADR-115 point 1)."""
+    found = af.Entry("y.yaml", 0, GUIDE, (_CountedName("x.yaml"),), None, (), ())
+    fields = (found.file, found.index, found.location, found.read, None, (), ())
+    assert hash(found) == hash(fields)
+    _CountedName.hashed = 0
+    readers = {found: 1}
+    assert [readers[found] for _ in range(3)] == [1, 1, 1]
+    assert _CountedName.hashed == 0
+
+
+def test_an_entry_that_cannot_be_hashed_is_read_and_fails_at_the_lookup() -> None:
+    """An entry whose `at` is a list reads as any other, and fails only where it is looked
+    up, as before its hash was kept (ADR-115 point 1)."""
+    raw = answers({"artefact": GUIDE, "revalidated": {"at": [T1], "outcome": "unchanged"}})
+    (found,) = af.read_answer_file("x.yaml", raw.encode()).entries
+    assert found.revalidation is not None and found.revalidation.at == [T1]
+    with pytest.raises(TypeError, match="unhashable"):
+        hash(found)
+    with pytest.raises(TypeError, match="unhashable"):
+        _ = {found: 1}
 
 
 def _live(
@@ -693,6 +739,103 @@ def test_a_deferral_moved_out_of_the_block_keeps_its_point(timeline: Timeline) -
     ]
 
 
+#: The reason the deferral moved out of the block gives.
+MOVED_REASON = "until the rename lands"
+
+#: How a block may write `MOVED_REASON` in YAML text, each at an edge of the prefilter
+#: of the walk to a deferral's point (`Walker._may_carry_reason`): plain, folded over two
+#: lines, spelt by escapes, and joined across a line by an escaped line break.
+REASON_SPELLINGS = {
+    "plain": MOVED_REASON,
+    "folded": "until the\n            rename lands",
+    "escaped": '"unt\\x69l the ren\\u0061me lands"',
+    "escaped line break": '"until the re\\\n            name lands"',
+}
+
+
+def _deferring_guide(reason: str, *, body: str = "Body.") -> str:
+    """`bare_guide` revalidated at T1, its block deferring the CLI, written as YAML text
+    with the reason spelt as `reason` writes it."""
+    return (
+        "---\nid: guide\npkit:\n  friction:\n    anchors:\n      path:\n"
+        "        - src/cli/**\n        - src/core/**\n    revalidated:\n"
+        f"      at: '{T1}'\n      outcome: unchanged\n      unchanged-because: holds\n"
+        "      deferred:\n        - anchor:\n"
+        "            kind: path\n            value: src/cli/**\n"
+        f"          reason: {reason}\n---\n\n{body}\n"
+    )
+
+
+def _deferrals_found(result: fr.RepositoryCheck) -> list[tuple[str, str | None]]:
+    """(kind, origin commit) per finding but the over-broad, then each deferral point of
+    the guide's report."""
+    found = [
+        (f.kind.value, f.origin.sha if f.origin else None)
+        for f in without_over_broad(result.findings)
+    ]
+    points = [(a.value, p.sha if p else None) for a, p in _report(result).deferral_points]
+    return found + points
+
+
+def _read_exactly(timeline: Timeline, monkeypatch: pytest.MonkeyPatch) -> fr.RepositoryCheck:
+    """The whole check, the walk to a deferral's point parsing every version of the file
+    rather than those its prefilter passes: the exact reading the prefilter speeds."""
+    with monkeypatch.context() as patched:
+        patched.setattr(fh.Walker, "_may_carry_reason", lambda _self, _state, _words: True)
+        return _check(timeline)
+
+
+@pytest.mark.parametrize("spelling", sorted(REASON_SPELLINGS))
+def test_a_deferral_moved_out_of_the_block_keeps_its_point_however_the_block_spells_it(
+    timeline: Timeline, monkeypatch: pytest.MonkeyPatch, spelling: str
+) -> None:
+    """The block writes the reason in a form the prefilter of the walk must not pass over,
+    the escaped ones holding none of its words as written: the deferral moved out keeps
+    the block's point, as the exact reading finds."""
+    timeline.start({GUIDE: bare_guide(at=T1, outcome="unchanged", because="holds")})
+    timeline.commit("change the CLI", {"src/cli/main.py": "print('v2')\n"})
+    deferred = timeline.commit(
+        "defer in the block", {GUIDE: _deferring_guide(REASON_SPELLINGS[spelling])}
+    )
+    timeline.commit(
+        "move the answers",
+        {
+            GUIDE: bare_guide(),
+            answer_path("moved-0123456789ab"): answers(
+                entry(at=T1, because="holds", deferred=((CLI, MOVED_REASON),))
+            ),
+        },
+    )
+    found = _deferrals_found(_check(timeline))
+    assert found == [("deferred", deferred), (CLI.value, deferred)]
+    assert found == _deferrals_found(_read_exactly(timeline, monkeypatch))
+
+
+def test_a_reason_only_the_body_writes_puts_no_deferral_back(
+    timeline: Timeline, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The block deferred the CLI for another reason, and only the body writes the reason
+    the answer file gives. The prefilter of the walk searches the part of a version a parse
+    reads data from, never the body, so the answer file's deferral starts a point of its
+    own, as the exact reading finds."""
+    said = f"The guide is deferred {MOVED_REASON}."
+    timeline.start({GUIDE: bare_guide(at=T1, outcome="unchanged", because="holds", body=said)})
+    timeline.commit("change the CLI", {"src/cli/main.py": "print('v2')\n"})
+    timeline.commit("defer in the block", {GUIDE: _deferring_guide("waiting", body=said)})
+    moved = timeline.commit(
+        "move the answers",
+        {
+            GUIDE: bare_guide(body=said),
+            answer_path("moved-0123456789ab"): answers(
+                entry(at=T1, because="holds", deferred=((CLI, MOVED_REASON),))
+            ),
+        },
+    )
+    found = _deferrals_found(_check(timeline))
+    assert found == [("deferred", moved), (CLI.value, moved)]
+    assert found == _deferrals_found(_read_exactly(timeline, monkeypatch))
+
+
 def test_a_revalidation_made_apart_does_not_reach_a_deferral(timeline: Timeline) -> None:
     repo = timeline.adopter
     timeline.start({GUIDE: bare_guide()})
@@ -715,6 +858,143 @@ def test_a_revalidation_made_apart_does_not_reach_a_deferral(timeline: Timeline)
     (deferral,) = _answers(result)["deferrals"]
     assert (deferral["file"], deferral["kept"]) == ("two.yaml", False)
     assert [k for k, _a in _kinds(result)] == ["deferred"]
+
+
+# --- where a deferral was first carried, walked once for a run -------------------------
+
+#: A deferral's reason in the tests of the walk to its first carrying.
+REASON = "until #12"
+
+#: What the walk is asked: the artefact, the anchor and the reason.
+Asked = tuple[Artefact, Anchor, str | None]
+
+
+@contextmanager
+def _answer_history(root: Path, head: str) -> Iterator[af.AnswerHistory]:
+    """The answer files through the history of `head`, as one run of a check reads them."""
+    history = fh.read_history(root, head)
+    blobs = BlobReader(root)
+    try:
+        yield af.AnswerHistory(history, fh.Walker(history, blobs), blobs)
+    finally:
+        blobs.close()
+
+
+def _artefact(root: Path, location: str) -> Artefact:
+    (found,) = [a for a in discover_artefacts(root).artefacts if a.location == location]
+    return found
+
+
+def _first_carried(history: af.AnswerHistory, asked: Asked) -> tuple[list[str], bool]:
+    """Where the artefact's answers first carried the deferral, by commit, and whether that
+    lies beyond a shallow clone."""
+    points, beyond = history.deferral_carried(*asked)
+    return [history.history.commits[index].sha for index in points], beyond
+
+
+def _kept_and_walked(
+    root: Path, head: str, asked: Sequence[Asked]
+) -> tuple[list[tuple[list[str], bool]], list[tuple[list[str], bool]]]:
+    """Each of `asked` in turn from one history, as a run asks them, then each from a
+    history of its own, which keeps nothing from another question."""
+    with _answer_history(root, head) as history:
+        kept = [_first_carried(history, each) for each in asked]
+    walked: list[tuple[list[str], bool]] = []
+    for each in asked:
+        with _answer_history(root, head) as history:
+            walked.append(_first_carried(history, each))
+    return kept, walked
+
+
+def _deferring(location: str = GUIDE, reason: str | None = REASON) -> str:
+    """An answer file deferring the CLI on `location`, with `reason` or none."""
+    deferral: dict[str, Any] = {"anchor": {"kind": CLI.kind, "value": CLI.value}}
+    if reason is not None:
+        deferral["reason"] = reason
+    return answers({"artefact": location, "revalidated": {"deferred": [deferral]}})
+
+
+def test_a_deferrals_first_carrying_is_walked_once_for_the_run(
+    timeline: Timeline, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Different deferrals of one anchor lead back to the same first one, so the walk to
+    where it was first carried runs once in a run for each input (ADR-115 point 1)."""
+    timeline.start({GUIDE: bare_guide()})
+    deferred = timeline.commit("defer", {answer_path("one"): _deferring()})
+    walks: list[Anchor] = []
+    walk = fh.Walker.deferral_point
+
+    def counted(
+        self: fh.Walker, like: Artefact, anchor: Anchor, reason: str | None = None
+    ) -> fh.Deferred:
+        walks.append(anchor)
+        return walk(self, like, anchor, reason)
+
+    monkeypatch.setattr(fh.Walker, "deferral_point", counted)
+    root = timeline.adopter.root
+    asked = (_artefact(root, GUIDE), CLI, REASON)
+    with _answer_history(root, timeline.adopter.head()) as history:
+        found = [_first_carried(history, asked) for _ in range(2)]
+    assert found == [([deferred], False)] * 2
+    assert walks == [CLI]
+
+
+def test_two_entries_of_one_file_deferring_alike_keep_each_its_own_first_carrying(
+    timeline: Timeline,
+) -> None:
+    timeline.start({"docs/a.md": _collection("n1", "n2")})
+    first = timeline.commit("defer n1", {answer_path("one"): _deferring("docs/a.md#n1")})
+    second = timeline.commit("defer n2", {answer_path("two"): _deferring("docs/a.md#n2")})
+    root = timeline.adopter.root
+    asked = [(_artefact(root, f"docs/a.md#{n}"), CLI, REASON) for n in ("n1", "n2", "n1")]
+    kept, walked = _kept_and_walked(root, timeline.adopter.head(), asked)
+    assert kept == walked == [([first], False), ([second], False), ([first], False)]
+
+
+def test_one_location_seen_another_way_keeps_the_walks_own_first_carrying(
+    timeline: Timeline,
+) -> None:
+    """The artefact read under another place, with links set aside or as a rule set's: the
+    walk reads each, so each is asked of the walk itself."""
+    timeline.start({GUIDE: bare_guide()})
+    deferred = timeline.commit("defer", {answer_path("one"): _deferring()})
+    root = timeline.adopter.root
+    like = _artefact(root, GUIDE)
+    seen = [
+        like,
+        replace(like, place=replace(like.place, pattern="docs/*.md")),
+        replace(like, aside=SetAside(("https://example.com/**",))),
+        replace(like, rule_set=RuleSetPlace(like.place, None)),
+    ]
+    kept, walked = _kept_and_walked(root, timeline.adopter.head(), [(s, CLI, REASON) for s in seen])
+    assert kept == walked == [([deferred], False)] * len(seen)
+
+
+def test_a_deferral_with_no_reason_keeps_a_first_carrying_of_its_own(timeline: Timeline) -> None:
+    timeline.start({GUIDE: bare_guide()})
+    unreasoned = timeline.commit(
+        "defer, saying why not", {answer_path("one"): _deferring(reason=None)}
+    )
+    reasoned = timeline.commit("defer, saying why", {answer_path("two"): _deferring()})
+    root = timeline.adopter.root
+    like = _artefact(root, GUIDE)
+    asked = [(like, CLI, None), (like, CLI, REASON), (like, CLI, None)]
+    kept, walked = _kept_and_walked(root, timeline.adopter.head(), asked)
+    assert kept == walked == [([unreasoned], False), ([reasoned], False), ([unreasoned], False)]
+
+
+def test_a_first_carrying_beyond_a_shallow_clone_is_kept_as_beyond(
+    timeline: Timeline, tmp_path: Path
+) -> None:
+    repo = timeline.adopter
+    timeline.start({GUIDE: bare_guide()})
+    timeline.commit("defer", {answer_path("one"): _deferring()})
+    timeline.commit("change the CLI", {"src/cli/main.py": "print('v2')\n"})
+    shallow = tmp_path / "shallow"
+    repo.git("clone", "-q", "--depth", "1", f"file://{repo.root}", str(shallow))
+    asked = [(_artefact(shallow, GUIDE), CLI, REASON)] * 2
+    kept, walked = _kept_and_walked(shallow, GitRepo(shallow).head(), asked)
+    assert kept == walked == [([], True)] * 2
 
 
 # --- the folder is never a place, an anchor's file or surface --------------------------

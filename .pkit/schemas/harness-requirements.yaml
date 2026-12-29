@@ -139,3 +139,86 @@ requirements:
       where the answer arrives, and only where the harness tells the session
       who gave the answer. Until it does, even a pass there would resolve it
       indeterminate (COR-047 point 4).
+  session-messaging-address:
+    title: A session reads its own messaging address, which its messages carry and no other session holds
+    behaviour: >-
+      A session can read the address at which the harness delivers messages
+      to it. The harness puts that address on each message the session sends,
+      as the address to reply to, beside the session's name. While a
+      session's process runs, no other session holds its address. Where a
+      command reads a process by its id alone, a null signal finds a process
+      wherever one runs.
+    observation_point: in-session
+    evidence: >-
+      A design dependency (COR-047 point 9): project-management DEC-084 has a
+      worker count a message as a directive only where its reply address and
+      sender's name are the ones its directing seat's state issue records, and
+      the worker's own address is the one its seat records (point 2). A loop
+      records itself by its address and process (point 3), and a report is
+      checked the same way (point 4). A shared address would let the check
+      pass for the wrong session. The requirement's truth is visible inside a
+      session, where a command its shell runs reads the address, and in a
+      message the session receives.
+  agent-holds-instructions:
+    title: A running agent holds the whole of its deployed instructions
+    behaviour: >-
+      An agent the harness starts from a deployed definition holds the whole
+      of that definition's instructions, from the start of its run, in every
+      way the harness starts an agent from a deployed definition.
+    observation_point: out-of-session
+    evidence: >-
+      A design dependency (COR-047 point 9): COR-075 point 3 has the deploy
+      open each agent's instructions with what the overlay names for it, so
+      the agent is told its values only where it holds those instructions
+      whole. A measurement on project-kit#1731 read, from the transcript the
+      harness recorded of each run, the instructions each of 30 runs was given.
+      The requirement's truth is read after a run, from what the harness
+      records of the instructions it gave that run.
+  session-agent-start-narrowed:
+    title: A session's agent granted the tool that starts an agent, narrowed to named agents, starts no other agent
+    behaviour: >-
+      An agent whose definition grants it the tool that starts another
+      agent, narrowed to agents it names, run as a whole session's agent,
+      starts no agent outside those names.
+    observation_point: out-of-session
+    evidence: >-
+      A design dependency (COR-047 point 9): COR-079 point 6 names it. A
+      grant that narrows the tool that starts an agent, to names its author
+      wrote or to the one candidate an agent category gives, holds only
+      where the harness enforces the narrowing; a harness that took the
+      narrowed form and ignored its argument would give every agent. The
+      deploy writes an agent category's entry only where the adapter
+      declares its harness measured to narrow the tool by name (COR-079
+      point 5), and this is that measurement. It is observed from outside a
+      session.
+  helper-start-narrowed:
+    title: A helper granted the tool that starts an agent, narrowed to named agents, starts no other agent
+    behaviour: >-
+      An agent whose definition grants it the tool that starts another
+      agent, narrowed to agents it names, run as a helper another agent
+      delegates to, starts no agent outside those names, or starts none at
+      all.
+    observation_point: in-session
+    evidence: >-
+      A design dependency (COR-047 point 9): COR-079 point 6 names it. A
+      starting agent may itself run as a helper, and a narrowed grant holds
+      for it only where the harness enforces the narrowing there too. A
+      helper's tools are visible only inside the session that dispatches
+      it.
+  started-agent-is-deployed:
+    title: An agent started by a name runs the copy the deploy wrote under that name
+    behaviour: >-
+      An agent the harness starts by a name runs the copy the deploy wrote
+      under that name, and no other text of that name the harness holds,
+      such as one in a user's own folder or written straight into the
+      harness's own folder. That holds too for the agents a started agent
+      starts in turn by their own names.
+    observation_point: out-of-session
+    evidence: >-
+      A design dependency (COR-047 point 9): COR-079 point 6 names it. A
+      grant that reaches an agent by its name reaches the definition whose
+      promise a candidate's filler vouched for only where the harness runs
+      the copy the deploy wrote under that name (COR-079 points 1 and 4).
+      Which copy a harness loads by a name is known only once it has run,
+      so the requirement's truth is read after a run, from what the harness
+      records of the instructions it gave that run.

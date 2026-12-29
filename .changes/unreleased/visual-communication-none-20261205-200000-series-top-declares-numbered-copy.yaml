@@ -1,0 +1,7 @@
+component: visual-communication
+kind: none
+body: >
+  Internal. The record of a series of pieces says that a piece's top declares
+  whether its current copy carries the piece's position, that a piece's name
+  begins with a letter, and what renames a copy. It is decided ahead of the
+  series' build, which ships later, so nothing you run changes yet.

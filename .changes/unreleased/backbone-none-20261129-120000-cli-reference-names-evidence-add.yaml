@@ -1,0 +1,7 @@
+component: backbone
+kind: none
+body: >
+  Internal. The CLI reference's "A capability's commands" names `pkit
+  evidence add`, the evidence capability's new command, and what its record
+  decides, and points to the evidence README for its options. Nothing the
+  backbone does changes.

@@ -2,15 +2,27 @@
 
 A piece is a folder under the location's `pieces/`. It holds `piece.yaml`, which says what the piece is, and a content file for each language, which says what it shows ([A piece](../../files.md#a-piece)). It may keep a brief too, which says what the piece must show and why its design is as it is ([The brief](../../files.md#the-brief)). You bring its libraries first, stamp its files with `pkit visual new`, fill them, and let the first render write the lock.
 
+**An agent hands a new piece to the designer first.** Where you are an agent drawing a piece for a person, and not `graphic-designer` itself, start `graphic-designer` before you build anything, and take none of the steps below yourself ([visual-communication:DEC-090-new-piece-to-designer] point 1; [The designer](../../README.md#the-designer)). A person drawing by hand builds as they choose.
+- **When.** A new piece; a new page or part that is not another use of a layout or a component the piece already draws; a page or part the person asks to have drawn again rather than mended; a piece redesigned whole. Until the hand-off, choose nothing of its design, such as its brand or a page's form, and write none of its files.
+- **Not when.** A mend, which leaves the form as it stands; a change to words, facts or translations that leaves the layout as it is; a new page that reuses a layout the piece draws; a new catalogue under the brand whose values go to code as tokens, since its top gives its form ([visual-communication:DEC-089-hand-off-to-code] point 3; [visual-communication:DEC-092-catalogue-of-cases] point 6). Build these yourself, by these steps and the build loop.
+- **What you hand it.** The request as it reached you, the person's words quoted where you have them, the facts you were given, and the piece where it exists. Between the person and the designer, relay each side's words whole, and add no choice of your own.
+- **The ways out.** Build it yourself only where the project switched the designer off with an empty grant, or the person asks you to draw it yourself, in their own message or quoted word for word.
+- **Where you cannot start it,** ask whoever dispatched you to, or the person where they started you, handing them the same. A builder dispatched on one task of a batch hands its task back with the piece unbuilt, naming the designer as needed. Build nothing meanwhile (DEC-090 point 2).
+
+**A piece rebuilt from a sketch** starts by these steps too, once `graphic-sketcher` has drawn two or three sketches and the person has chosen one ([The sketch](../../README.md#the-sketch)):
+- **Its words** come from the asker's text, or from the content of a piece redesigned whole, and never from the sketch. They go into the content in step 5, then into every language.
+- **Its form is the sketch's.** The designer keeps each page's structure, its form and the visual variables that carry it, its hierarchy and its arrangement, unless the sketch's form bends the content's meaning. It takes type, colour and space from the brand's roles that do the sketch's choices' job where the piece is shown, and writes no raw value.
+- **A stand-in.** Where the brand, the engine or a library cannot draw a part as the sketch does, the designer draws the nearest that keeps the part's meaning, and sends the lack, as a request or a need, to whoever can meet it. The brief's reason for that part names the lack and who can meet it, in step 4.
+
 ## 1. Bring the libraries
 
-`pkit visual add <library>` copies a library the capability ships into the location's library folder, and lists it in `libraries/libraries.yaml`. A piece reads a library from that folder alone, so bring each one it needs.
+`pkit visual add <library>` copies a library the capability ships into the location's library folder, at its place under the owner `standard`, and lists it in `libraries/libraries.yaml`. A piece reads a library from that folder alone, so bring each one it needs.
 
-| Library | Bring it when |
-|---|---|
-| `foundations` | Always, first. Every piece's lock names it, and it holds the tops. |
-| `neutral` | The piece needs a brand, and the library folder holds none. |
-| `starter` | The content will draw a pattern or a block of the starter. |
+| Library | Its place | Bring it when |
+|---|---|---|
+| `foundations` | `standard/foundations` | Always, first. Every piece's lock names it, and it holds the tops. |
+| `neutral` | `standard/brand` | The piece needs a brand, and the library folder holds none. |
+| `starter` | `standard/parts` | The content will draw a pattern or a block of the starter. |
 
 ```
 pkit visual add foundations
@@ -24,20 +36,25 @@ pkit visual add starter
 
 A copy is the project's file, and you never edit it ([What the location holds](../../files.md#what-the-location-holds)).
 
+**A library of the project's own,** such as its brand, is started with `pkit visual start <place>`, under an owner of the project's, such as `acme/brand`. It makes the owner where it is new, writes the library's first version, not released, and lists it. `pkit visual owners` lists the owners the library folder holds, as a tree, so start under the one the project keeps its libraries under. `pkit visual move <source> <target>` moves a library or an owner to another place, and keeps its name, so no lock changes ([The library folder](../../files.md#the-library-folder)).
+
+**A brand of the project's own starts from the brand's brief.** Before a brand you start is drawn, or one is changed as a whole, the person who will choose among its variants gives the brand's brief: who the pieces it dresses are for, a few words for how it should feel, and any brands they admire or dislike. Write their words, as they said them, with no sample words offered first, into `brand-brief.yaml` in the brand's version folder, beside its `library.yaml`. Then draw two or three variants of the brand to answer them, each another character, and write the person's choice into the same file once they choose. The person may decline any part, in their own words, which the file keeps. No command writes it, and no review reads it ([A brand's brief](../../files.md#a-brands-brief); [Variants](../../README.md#variants)).
+
 ## 2. Choose what the piece is
 
 Name the piece first. Its name takes the name shape, such as `first-talk`, and its folder is `pieces/<piece>/` ([Shapes](../../files.md#shapes)).
 
-Then choose each field of `piece.yaml`. Each is a flag of `pkit visual new` in step 3:
+Then choose each field of `piece.yaml`. Each is a flag of `pkit visual new` in step 3. Name a library by its place, such as `standard/foundations`. A reference by name, such as `foundations/deck`, still reads ([A part by its place](../../components.md#a-part-by-its-place)).
 
 | Field | How to choose |
 |---|---|
-| `top` | `foundations/deck` for a presentation, one page for each slide. `foundations/figure` for a figure in a documentation page, one page alone. `foundations/site` for a web page, or a portal of several pages. |
-| `brand` | `neutral`, or a brand the library folder already holds. A brand gives every value the piece draws in. |
-| `notations` | Leave it out unless the content names concepts. No notation ships, so name only one the library folder holds ([Notations](../../files.md#notations)). |
+| `top` | `standard/foundations/deck` for a presentation, one page for each slide. `standard/foundations/figure` for a figure in a documentation page, one page alone. `standard/foundations/site` for a web page, or a portal of several pages. |
+| `brand` | `standard/brand`, the neutral brand, or the place of a brand the library folder already holds, such as `acme/brand`. A brand gives every value the piece draws in. |
+| `notations` | Leave it out unless the content names concepts. No notation ships, so name only one the library folder holds, by its place, such as `acme/notation` ([Notations](../../files.md#notations)). |
 | `languages` | The first is the source language, such as `[en]`. Each language needs its content file. |
 | `audience` | Who the piece is for, in one sentence. Name the reader and what they already know, since the build loop reads the pages as that reader does. |
 | `shown` | Where the piece is shown, in words: the place and the medium. |
+| `media` | The media it is shown in, beside `shown`, from three words: `screen`, a screen at hand; `room`, a screen read from across a room; `paper`, a printed page. A check fails a text smaller than its top allows in a medium that shows it, and states as a fact where it measured none, such as for a piece that names no medium. Name them alone, such as `[room]`, where each medium shows every size the piece is drawn at. Or name the sizes each shows, such as `{screen: [desktop], room: [projector]}` for a deck read on a laptop and projected, so each size is held to the medium it is shown in ([`piece.yaml`](../../files.md#pieceyaml)). Keep it in agreement with `shown`. |
 | `explains` | `true` where the piece explains, rather than only shows. A figure of how parts relate explains. A title page only shows. |
 | `exports` | The formats an export makes. `pdf` makes one file for each language and combination of modes, which suits a presentation. `svg` makes one file for each page, which suits a figure. `html` makes a page file a browser opens, which suits a web page. `[]` makes none yet. |
 | `state` | `draft`. A draft's lock moves at each render. |
@@ -52,15 +69,16 @@ The command writes `state: draft`, and no `lock`: the first render writes it. Ad
 `pkit visual new <piece>` writes the piece's folder, `pieces/<piece>/`, from your choices. For the piece `first-talk`:
 
 ```
-pkit visual new first-talk --top foundations/deck --brand neutral --language en --audience "New members of the team, who have not seen the project yet." --shown "On a screen, at the team's weekly meeting." --explains --export pdf --mode colour-scheme=light,dark
+pkit visual new first-talk --top standard/foundations/deck --brand standard/brand --language en --audience "New members of the team, who have not seen the project yet." --shown "On a screen seen from across the room, at the team's weekly meeting." --medium room --explains --export pdf --mode colour-scheme=light,dark
 ```
 
 | Field | Flag |
 |---|---|
-| `top`, `brand` | `--top <library>/<component>`, `--brand <library>` |
-| `notations` | `--notation <library>`, once for each |
+| `top`, `brand` | `--top <place>/<component>`, `--brand <place>` |
+| `notations` | `--notation <place>`, once for each |
 | `languages` | `--language <language>`, once for each, the source language first |
 | `audience`, `shown` | `--audience <text>`, `--shown <text>` |
+| `media` | `--medium <medium>`, once for each; or `--medium <medium>=<size>,<size>`, once for each, to name the sizes each shows |
 | `explains` | `--explains` for `true`. Leave it out for `false`. |
 | `exports` | `--export <format>`, once for each. Leave it out for `[]`. |
 | `modes` | `--mode <axis>=<mode>,<mode>`, once for each axis |
@@ -72,11 +90,12 @@ It writes three kinds of file, and never writes over one ([A piece](../../files.
 ```yaml
 pkit_schema: visual-communication:piece
 schema_version: 1
-top: foundations/deck
-brand: neutral
+top: standard/foundations/deck
+brand: standard/brand
 languages: [en]
 audience: "New members of the team, who have not seen the project yet."
-shown: "On a screen, at the team's weekly meeting."
+shown: "On a screen seen from across the room, at the team's weekly meeting."
+media: [room]
 explains: true
 exports: [pdf]
 state: draft
@@ -104,7 +123,7 @@ The brief, `pieces/<piece>/brief.yaml`, is written for whoever makes or reviews 
 - **The intent first, from whoever asks.** Before you design, write the `goals` and the `relations` from what whoever asked for the piece says, and show them to that person. A relation says in words what a picture must make visible between its parts, such as levels that each rest on the one below. A goal says what the audience must be able to do after the piece. Where the relations give no order in which a page explains, you may propose one from the page's lead or its takeaway, and write it as a relation once whoever asked confirms it.
 - **A part for each page.** `piece` holds what concerns the whole piece, and `pages` a part for each page, keyed by the page's id in the content. A page's part names a page the content holds. Until you start a page in step 5, write its intent under `piece`, and move it under `pages` once the page has its id. A figure keeps all of its brief under `piece`.
 - **A takeaway only where the page has no lead.** Where the page's content states its point, such as a slide's `lead`, that is its takeaway, and the brief does not repeat it. A cover often has none.
-- **The reasons as you design.** Write each reason as you make the choice it explains, in step 5 and in the build loop. List them in the order the choices are made: `structure`, `form`, `hierarchy`, `type`, `colour`, `space`. Each names the principle it rests on, by its name and its source. A reason with no principle is taste, which nobody can judge.
+- **The reasons as you design.** Write each reason as you make the choice it explains, in step 5 and in the build loop. List them in the order the choices are made: `structure`, `form`, `hierarchy`, `type`, `colour`, `space`. Each names the principle it rests on, by its name and its source. A reason with no principle is taste, which nobody can judge. In a piece rebuilt from a sketch, the reasons cover the choices kept from the sketch too, and the reason for a part drawn as a stand-in names besides what lacks it and who can meet that lack.
 - **Words, ids and key paths alone.** A key path names a part of the content as a tie's end does, by the keys and ids that lead to it, each item of a list by its id: from the page in a page's part, as `lead`, and from the content's top in the piece's part, as `slides[parts].visual.items[brand]`. Write no value, no layout and no text the content shows. A brand's values and a component's look are theirs, and a requirement for more than this piece is a rule.
 - **Its binding,** `pkit_schema: visual-communication:brief` and `schema_version: 1`, opens it, as every file of the capability's format.
 
@@ -144,7 +163,8 @@ No command changes what the brief says, and nothing that draws the piece reads i
 
 Fill `pieces/<piece>/content.<language>.yaml` for each language. The command wrote each with the top's fields, empty. The content says what the piece shows, and names no position, size, colour or font ([Content files](../../files.md#content-files)).
 
-- **What it may hold.** Open the top's file in the location, under `libraries/foundations/<version>/components/`. A figure takes the fields `body` and `caption`. A deck takes `slides`, and a site takes `pages`. Each slide or page names a `layout`, whose `slots` are what it may fill, or the component that draws it, with `use`.
+- **What it may hold.** Open the top's file in the location, at the foundations' place, under `libraries/standard/foundations/<version>/components/`. A figure takes the fields `body`, `caption` and `source`. A deck takes `slides`, and a site takes `pages`. Each slide or page names a `layout`, whose `slots` are what it may fill, or the component that draws it, with `use`.
+- **A figure's source.** Where `explains` is `true`, ask whoever asked for the piece for the source of the figure's facts, or whether they are made up. Put the answer in the figure's `source`, in each language's own words: it names the source, or marks the figure as an example. The figure adds no word to it, and stands it under the caption. Guess no source. The field comes with the foundations' version 1.2.0 ([The foundations](../../files.md#the-foundations)). Where the piece draws on an earlier one, put the answer in `caption`.
 - **What draws a visual.** A mapping with `use` places a component. Choose a pattern by the question the visual answers, never by its look ([The patterns, by the question they answer](../../libraries/starter/README.md#the-patterns-by-the-question-they-answer)). Its page says which fields and options it takes.
 - **Ids.** Give each slide and each item an `id`, unique in its list. A second language is a second file of the same shape, with the same ids.
 - **Concepts.** Where the piece names a notation, `concept: <notation>/<concept>` gives a component its colour family.
@@ -165,7 +185,7 @@ slides:
     title: A piece has three parts
     lead: Each part does one job, and none depends on the others' look.
     visual:
-      use: starter/list
+      use: standard/parts/list
       items:
         - id: content
           head: Content
@@ -178,13 +198,13 @@ slides:
           text: How the piece looks.
 ```
 
-The same list as a figure, stamped with `--top foundations/figure` and `--export svg`:
+The same list as a figure, stamped with `--top standard/foundations/figure` and `--export svg`:
 
 ```yaml
 pkit_schema: visual-communication:content
 schema_version: 1
 body:
-  use: starter/list
+  use: standard/parts/list
   items:
     - id: content
       head: Content

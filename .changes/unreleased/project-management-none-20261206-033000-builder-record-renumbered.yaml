@@ -1,0 +1,6 @@
+component: project-management
+kind: none
+body: >
+  Internal. The record that chooses a Task's builder by its discipline is
+  numbered DEC-096, since another record already held DEC-095. Its words are
+  unchanged, and nothing you run changes.

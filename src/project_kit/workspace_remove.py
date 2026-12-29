@@ -60,6 +60,15 @@ from project_kit.workspace import WORKSPACE_DIR
 #: a symlink in its own place.
 _FOLDER_FLAGS = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
 
+#: How a folder above the workspace is opened: only to pass through it. It asks
+#: no right to list the folder, since a sandbox that hides the folders above the
+#: checkout refuses that, as a confined session's does (#4110).
+_WAY_FLAGS = (
+    getattr(os, "O_PATH", getattr(os, "O_SEARCH", os.O_RDONLY))
+    | getattr(os, "O_DIRECTORY", 0)
+    | getattr(os, "O_NOFOLLOW", 0)
+)
+
 #: The errors an open with `O_NOFOLLOW | O_DIRECTORY` gives for a part that is
 #: a symlink, or no longer a folder.
 _TURNED = (errno.ELOOP, errno.ENOTDIR)
@@ -120,7 +129,7 @@ def decision_core() -> ModuleType:
     pkit runs from one, the bundled tree otherwise. Never the copy under the
     project root (ADR-060 point 8). Loading writes no bytecode beside it."""
     path = find_source_kit() / "permissions" / "decide.py"
-    spec = importlib.util.spec_from_file_location("pkit_workspace_remove_decide", path)
+    spec = importlib.util.spec_from_file_location("pkit_workspace_remove_decide", path)  # noqa: TID251  # the decision core is the shipped content's, not this package's
     if spec is None or spec.loader is None:
         raise RuntimeError(f"the running pkit's decision core cannot be loaded from {path}")
     module = importlib.util.module_from_spec(spec)
@@ -423,11 +432,13 @@ _GONE = Held("", "gone")
 
 def _open_folder(folder: str) -> int | Held:
     """A handle on the workspace folder at the resolved `folder`, reached from
-    the file-system root part by part through no symlink; or why not."""
-    handle = os.open(os.sep, _FOLDER_FLAGS)
+    the file-system root part by part through no symlink; or why not. Only the
+    workspace folder itself is opened to be read."""
+    *way, last = folder.strip(os.sep).split(os.sep)
+    handle = os.open(os.sep, _WAY_FLAGS)
     try:
-        for part in folder.strip(os.sep).split(os.sep):
-            following = os.open(part, _FOLDER_FLAGS, dir_fd=handle)
+        for part, flags in [*((part, _WAY_FLAGS) for part in way), (last, _FOLDER_FLAGS)]:
+            following = os.open(part, flags, dir_fd=handle)
             os.close(handle)
             handle = following
     except OSError as exc:

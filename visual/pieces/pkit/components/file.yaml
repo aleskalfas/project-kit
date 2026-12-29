@@ -1,0 +1,54 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# A file as the one-tie page shows the one a change renames: its path, set in the code
+# type as every path the page shows is, so the reader matches it to the path the terminal
+# prints, and under it what became of it.
+status: experimental
+about: >-
+  A file named by its path: a box with rounded corners on the surface, edged in the line,
+  holding its path in the code type and the primary text, and under it a text in the body
+  type and the secondary text, whose runs are plain or code, a code run in the code type.
+
+fields:
+  type: object
+  required: [path]
+  properties:
+    path:
+      type: string
+      description: Where the file lies, as a path.
+    text:
+      type: string
+      description: What became of the file, in a few words, a path in it as a code run.
+      x-pkit-prose: true
+      x-pkit-runs: [plain, code]
+
+values:
+  inner: "=:width - 2 * @starter.inset"
+
+parts:
+  box:
+    box:
+      fill: surface
+      stroke: line
+      stroke-width: "=@starter.edge"
+      rx: "=@starter.corner"
+    width: "=:width"
+    height: "=:height"
+  path:
+    text: {content: path, style: starter.type.code, fill: text-primary}
+    x: "=@starter.inset"
+    y: "=@starter.inset"
+    width: "=inner"
+  text:
+    when: text
+    text:
+      content: text
+      style: {by: text, plain: type.body, code: starter.type.code}
+      fill: text-secondary
+    x: "=@starter.inset"
+    y: "=path.bottom + @space.2"
+    width: "=inner"
+
+preferred:
+  height: "=max(path.bottom, text.bottom) + @starter.inset"

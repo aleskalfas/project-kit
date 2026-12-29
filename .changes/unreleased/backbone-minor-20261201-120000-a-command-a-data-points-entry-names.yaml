@@ -1,0 +1,17 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  A data point's entry may name a command for the point's provider to run
+  (COR-052 point 8, ADR-111). The point's companion schema marks the entry's
+  command, file, declaration and bound fields with `x-pkit-entry-command`, in
+  one fixed form. Resolution judges each such entry: a capability's entry
+  that names an unregistered command, or one without `query-contract: true`,
+  makes its filler inert, and a project's entry whose file breaks the
+  conditions is set aside alone, with an error from the `connections` member.
+  `pkit connections resolve --json` gains `set_aside`, and the status report
+  lists the set-aside entries. The new `pkit connections run <address>
+  <entry> [--bound <seconds>]` runs an entry's command with one JSON document
+  on standard input, under the query policy and the longer of the entry's
+  bound and the one passed, and prints an envelope saying how the run ended.

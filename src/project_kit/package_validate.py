@@ -116,6 +116,7 @@ on the one capability it is about to activate. Same code, same messages.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
 from enum import Enum
@@ -130,6 +131,7 @@ from referencing.jsonschema import DRAFT202012
 from ruamel.yaml import YAML
 
 from project_kit import (
+    agent_overlay_values,
     lifecycle_ownership,
     process_dependencies,
     process_journal,
@@ -159,7 +161,16 @@ from project_kit.manifest import (
     read_backbone_manifest,
 )
 from project_kit.scaffolds import RESERVED_ADAPTER_NAMES
-from project_kit.validators import COMMAND_KEY, QUERY_CONTRACT_KEY, READS_KEY, VALIDATORS_KEY
+from project_kit.validators import (
+    COMMAND_KEY,
+    NETWORKED_DECLARED,
+    QUERY_CONTRACT_KEY,
+    QUERY_CONTRACT_NETWORKED,
+    READS_KEY,
+    VALIDATORS_KEY,
+    Contract,
+    query_contract,
+)
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -176,6 +187,12 @@ _COMPONENT_DIRS = {"capability": "capabilities", "adapter": "adapters"}
 # `<publisher>::<role>:<point>` (COR-053 points 1 and 2).
 ROLE_QUALIFIER = "::"
 POINT_SEPARATOR = ":"
+
+# The key by which an accepted data point whose entries name commands accepts
+# commands that read over the network, and the one inside it that says whether
+# the point's answer backs a gate a person's decision passes (ADR-122 point 2).
+NETWORKED_KEY = "networked"
+PERSON_DECISION_KEY = "person-decision"
 
 _yaml = YAML(typ="safe")
 
@@ -509,7 +526,13 @@ def _repository_findings(
         values = raw.get(key)
         if isinstance(values, list):
             for index, value in enumerate(values):
-                _check_relative(findings, f"/{key}/{index}", value, "a repository-relative path")
+                where = f"/{key}/{index}"
+                if key == "runtime_ignore" and isinstance(value, Mapping):
+                    value, where = (
+                        cast("Mapping[str, Any]", value).get("pattern"),
+                        where + "/pattern",
+                    )
+                _check_relative(findings, where, value, "a repository-relative path")
 
     # The host that reaches the capabilities' rules index lies inside the project's root
     # (ADR-076 point 4).
@@ -519,7 +542,10 @@ def _repository_findings(
         if host is not None:
             _check_relative(findings, "/loaded_rules/host", host, "a repository-relative path")
 
-    for index, pattern in enumerate(_items(raw.get("runtime_ignore"))):
+    for index, entry in enumerate(_items(raw.get("runtime_ignore"))):
+        pattern = (
+            cast("Mapping[str, Any]", entry).get("pattern") if isinstance(entry, Mapping) else entry
+        )
         if isinstance(pattern, str) and journal.drops_claim(pattern):
             findings.append(
                 PackageFinding(
@@ -530,7 +556,9 @@ def _repository_findings(
             )
 
     commands = raw.get("commands")
-    leaves = command_leaves(commands) if isinstance(commands, Mapping) else {}
+    leaves: Mapping[tuple[str, ...], Mapping[Any, Any]] = (
+        command_leaves(commands) if isinstance(commands, Mapping) else {}
+    )
     for tokens, leaf in leaves.items():
         script = leaf.get("script")
         path = "/commands/" + "/".join(_token(t) for t in tokens) + "/script"
@@ -541,7 +569,15 @@ def _repository_findings(
                 f"command {' '.join(tokens)!r} names script {script!r}, which does not "
                 f"exist under {component_dir.name}/.",
             )
-        if READS_KEY in leaf and leaf.get(QUERY_CONTRACT_KEY) is not True:
+        if READS_KEY in leaf and query_contract(leaf) is Contract.NETWORKED:
+            _error(
+                path.removesuffix("/script") + f"/{READS_KEY}",
+                f"command {' '.join(tokens)!r} declares `{READS_KEY}` beside the declaration's "
+                f"networked value (`{QUERY_CONTRACT_KEY}: {QUERY_CONTRACT_NETWORKED}`): "
+                f"`{READS_KEY}` says what a data point's command filler reads beyond the "
+                f"working tree, and a filler carries the offline value (ADR-122 point 1).",
+            )
+        elif READS_KEY in leaf and leaf.get(QUERY_CONTRACT_KEY) is not True:
             _error(
                 path.removesuffix("/script") + f"/{READS_KEY}",
                 f"command {' '.join(tokens)!r} declares `{READS_KEY}` without the query "
@@ -562,6 +598,12 @@ def _repository_findings(
             leaf = resolve_command(leaves, reference)
             if leaf is None:
                 _error(path, f"validator {name!r}: {undeclared_command(reference, leaves)}")
+            elif query_contract(leaf) is Contract.NETWORKED:
+                _error(
+                    path,
+                    f"validator {name!r} names command {reference!r}, which {NETWORKED_DECLARED}: "
+                    f"validation's answer never depends on the network (ADR-122 point 1).",
+                )
             elif leaf.get(QUERY_CONTRACT_KEY) is not True:
                 _error(
                     path,
@@ -715,8 +757,14 @@ def _write_category_findings(
         )
         return findings
     agents = write_categories.capability_agents(component_dir)
+    try:
+        reader = _overlay_reader(component_dir)
+    except agent_overlay_values.Unreachable as exc:
+        _error(f"/{key}", f"the owners of the write categories cannot be told: {exc.message}")
+        return findings
     owners = {
-        agent: write_categories.owned_placeholders(source) for agent, source in agents.items()
+        agent: write_categories.owned_placeholders(reader, source)
+        for agent, source in agents.items()
     }
     for category, entry in declared.items():
         path = f"/{key}/{_token(category)}"
@@ -765,6 +813,13 @@ def _write_category_findings(
                 _error(
                     query_path, f"write category {category!r}: {undeclared_command(query, leaves)}"
                 )
+            elif query_contract(leaf) is Contract.NETWORKED:
+                _error(
+                    query_path,
+                    f"write category {category!r} names default query {query!r}, which "
+                    f"{NETWORKED_DECLARED}: what an install writes never depends on the network "
+                    "(ADR-088 point 1, ADR-122 point 1).",
+                )
             elif leaf.get(QUERY_CONTRACT_KEY) is not True:
                 _error(
                     query_path,
@@ -780,6 +835,19 @@ def _write_category_findings(
                     "readable, so it answers from the working tree alone (ADR-088 point 1).",
                 )
     return findings
+
+
+def _overlay_reader(component_dir: Path) -> ModuleType:
+    """The reader of overlay values that tells which categories a definition's `owns`
+    names (ADR-110 point 1): the copy in the `.pkit/` tree the component lies in, a
+    project's or a release's, else the running pkit's own. Raises
+    `agent_overlay_values.Unreachable`."""
+    tree = component_dir.parent.parent
+    if not (tree / agent_overlay_values.READER).is_file():
+        from project_kit.install import find_source_kit
+
+        tree = find_source_kit()
+    return agent_overlay_values.load(tree.parent, release=tree)
 
 
 #: The key a capability declares its one project rule set under (COR-017), which
@@ -945,6 +1013,13 @@ def _anchor_kind_findings(
                 f"{path}/command",
                 f"anchor kind {kind!r}: {undeclared_command(reference, command_leaves)}",
             )
+        elif query_contract(leaf) is Contract.NETWORKED:
+            _error(
+                f"{path}/command",
+                f"anchor kind {kind!r} names command {reference!r} as its resolver, which "
+                f"{NETWORKED_DECLARED}: a resolver's answer never depends on the network "
+                f"(ADR-122 point 1).",
+            )
         elif leaf.get(QUERY_CONTRACT_KEY) is not True:
             _error(
                 f"{path}/command",
@@ -992,7 +1067,8 @@ def _connection_findings(
                 continue
             for address, point in declared.items():
                 path = f"/connections/extension-points/{group}/{_token(address)}"
-                role = role_of(str(address))
+                named = str(address)
+                role = role_of(named)
                 if role is not None and role not in roles:
                     provided = (
                         f" (connections.roles: {sorted(roles)})."
@@ -1015,22 +1091,27 @@ def _connection_findings(
                         if isinstance(question, str)
                         else None
                     )
-                    if leaf is not None and leaf.get(QUERY_CONTRACT_KEY) is True:
+                    declared = query_contract(leaf) if leaf is not None else None
+                    if declared is not None:
+                        value = "true" if declared is Contract.OFFLINE else QUERY_CONTRACT_NETWORKED
                         _error(
                             f"{path}/question",
                             f"point {address!r} names command {question!r} as its question, "
-                            f"which declares the query contract (`{QUERY_CONTRACT_KEY}: true`): "
+                            f"which declares the query contract (`{QUERY_CONTRACT_KEY}: {value}`): "
                             "a question records the person's answers, so it writes and is no "
-                            "query (COR-061 point 1). Drop the declaration, or name another "
-                            "command.",
+                            "query of either contract (COR-061 point 1, ADR-122 point 1). Drop "
+                            "the declaration, or name another command.",
                         )
+                    findings.extend(
+                        _networked_findings(
+                            path, named, cast("Mapping[Any, Any]", point), component_dir
+                        )
+                    )
                 elif point.get("kind") == "event":
                     check_companion(f"{path}/schema", point.get("schema"))
                     check_command(f"{path}/command", point.get("command"))
                 elif point.get("kind") == "process":
-                    findings.extend(
-                        _offered_process_findings(path, str(address), point, component_dir)
-                    )
+                    findings.extend(_offered_process_findings(path, named, point, component_dir))
 
     extensions = connections.get("extensions")
     if isinstance(extensions, Mapping):
@@ -1048,10 +1129,18 @@ def _connection_findings(
                     leaf = (
                         resolve_command(command_leaves, filler) if isinstance(filler, str) else None
                     )
-                    if leaf is not None and leaf.get(QUERY_CONTRACT_KEY) is not True:
+                    target = repr(entry.get("point"))
+                    if leaf is not None and query_contract(leaf) is Contract.NETWORKED:
                         _error(
                             f"{path}/command",
-                            f"the contribution to {entry.get('point')!r} names command "
+                            f"the contribution to {target} names command "
+                            f"{filler!r} as its filler, which {NETWORKED_DECLARED}: a slot's "
+                            f"value never depends on the network (ADR-122 point 1).",
+                        )
+                    elif leaf is not None and leaf.get(QUERY_CONTRACT_KEY) is not True:
+                        _error(
+                            f"{path}/command",
+                            f"the contribution to {target} names command "
                             f"{filler!r} as its filler, which does not declare the query "
                             f"contract (`{QUERY_CONTRACT_KEY}: true` on its `commands:` entry); "
                             f"a command filler runs only when it declares it (COR-052 point 6).",
@@ -1064,6 +1153,58 @@ def _connection_findings(
                     )
 
     return findings
+
+
+def _networked_findings(
+    path: str, address: str, point: Mapping[Any, Any], component_dir: Path
+) -> list[PackageFinding]:
+    """An accepted point's `networked` key against the marks its companion schema
+    carries (ADR-122 point 2): the key on a point whose entries name no command
+    accepts nothing, and a point a person's decision rests on whose marks let the
+    project's entries name a file contradicts itself, so it does not resolve.
+    Both are the definer's own files' faults, told before anything resolves. A
+    schema that is missing, unreadable or marks its fields in another form is
+    reported elsewhere."""
+    from project_kit import slot_commands  # it reads the wiring, which imports this module
+
+    decides = person_decision(point)
+    schema = point.get("schema")
+    if decides is None or not isinstance(schema, str) or relative_path_problem(schema):
+        return []
+    try:
+        document = json.loads((component_dir / "schemas" / schema).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    marks, problem = slot_commands.read_marks(document)
+    where = f"{path}/{NETWORKED_KEY}"
+    if problem is not None:
+        return []
+    if marks is None:
+        return [
+            PackageFinding(
+                where,
+                Severity.ERROR,
+                f"point {address!r} accepts commands that read over the network "
+                f"(`{NETWORKED_KEY}`), but its schema marks no command its entries name "
+                f"(`{slot_commands.MARKS_KEY}`), so the key accepts nothing: drop it, or mark "
+                f"the fields of the command its entries name (ADR-122 point 2).",
+            )
+        ]
+    if decides and marks.project_files:
+        return [
+            PackageFinding(
+                where,
+                Severity.ERROR,
+                f"point {address!r} says a person's decision rests on its answer "
+                f"(`{PERSON_DECISION_KEY}: true`), and its schema lets the project's entries "
+                f"name a file (`{slot_commands.PROJECT_FILES_MARK}: true`): a slot whose answer "
+                f"backs a gate a person's decision passes admits no project's own file, so the "
+                f"point does not resolve. Set `{slot_commands.PROJECT_FILES_MARK}: false`, or "
+                f"`{PERSON_DECISION_KEY}: false` where no person's decision rests on it "
+                f"(ADR-122 point 2).",
+            )
+        ]
+    return []
 
 
 def _offered_process_findings(
@@ -1145,6 +1286,18 @@ def _component_name(raw: Mapping[Any, Any], expected: str | None, component_dir:
     if isinstance(name, str) and name:
         return name
     return expected if expected is not None else component_dir.name
+
+
+def person_decision(point: Mapping[Any, Any]) -> bool | None:
+    """Whether a point declaration that accepts networked commands says a
+    person's decision rests on its answer; None where it does not accept them,
+    or says so in a shape the shape pass reports. Shared with the wiring
+    resolver (`connections`), so one parser reads every declaration."""
+    block: object = point.get(NETWORKED_KEY)
+    if not isinstance(block, Mapping):
+        return None
+    value: object = cast("Mapping[Any, Any]", block).get(PERSON_DECISION_KEY)
+    return value if isinstance(value, bool) else None
 
 
 def role_of(address: str) -> str | None:

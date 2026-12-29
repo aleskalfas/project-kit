@@ -296,6 +296,23 @@ def test_records_with_no_value_fails_the_check(tmp_path: Path) -> None:
     assert "'records' must be a list." in _output(result)
 
 
+def test_a_date_that_does_not_exist_fails_the_check_without_a_traceback(
+    tmp_path: Path,
+) -> None:
+    """The YAML loader raises ValueError, not a YAML error, on a date such as 2026-02-30."""
+    scope = tmp_path / "scope"
+    scope.mkdir()
+    (scope / "evidence.yaml").write_text(
+        "schema_version: 1\nrecords:\n  - id: a\n    source_url: u\n"
+        "    fetched_at: 2026-02-30\n    excerpt: x\n",
+        encoding="utf-8",
+    )
+    result = _run(scope)
+    assert result.returncode == 1, _output(result)
+    assert "a date that does not exist" in _output(result)
+    assert "Traceback" not in _output(result)
+
+
 # --- a directory that holds no evidence.yaml (DEC-003's failure table) ------
 
 

@@ -1,0 +1,17 @@
+component: project-management
+kind: none
+body: >
+  Design-ahead: the record DEC-089, accepted, decides that a capability, or the
+  project, can have the landing command run a check of its own on the change it
+  lands, by filling the work-tracking role's point for checks at the landing.
+  The landing command runs each check through the backbone's means, from the
+  tree it runs in, on the base's tip and the head, so a change does not judge
+  its own merge with a check it brings. What a check finds that the change
+  added, and a check that gives no answer, are shown whole as a warning that
+  says it only slows this merge and that the project's own gate is what holds
+  one. A person at a terminal is asked after the warning, and a run authorised
+  up front stops ready unless its authorisation names the warning's digest.
+  Nothing refuses a merge. It refines in place DEC-055 point 3, which prints
+  and holds on that warning, and DEC-067 points 1 to 4, under which running a
+  check at the landing counts as starting a head's programs. No behaviour
+  changes until the record is built.

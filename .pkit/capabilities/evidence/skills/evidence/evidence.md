@@ -13,6 +13,7 @@ reads:
     - .pkit/capabilities/evidence/decisions/DEC-001-citation-discipline.md
     - .pkit/capabilities/evidence/decisions/DEC-002-evidence-record-schema.md
     - .pkit/capabilities/evidence/decisions/DEC-003-validation-model.md
+    - .pkit/capabilities/evidence/decisions/DEC-004-records-added-by-command.md
     - .pkit/capabilities/evidence/scripts/validate.py
   records:
     - COR-008
@@ -27,7 +28,7 @@ Pick the operation that fits the work:
 
 | Operation | When to use it | Sub-procedure |
 |---|---|---|
-| **Add an evidence record** | A factual claim is about to land in adopter-authored prose and needs grounding in a source. Stamps a new entry in the relevant scope's `evidence.yaml`. | `add.md` |
+| **Add an evidence record** | A factual claim is about to land in adopter-authored prose and needs grounding in a source. Stamps a new entry in the relevant scope's `evidence.yaml`, with `pkit evidence add` or by hand. | `add.md` |
 | **Validate citations in a scope** | Before committing prose that asserts external facts, or as a CI gate. Confirms every `[ev:<slug>]` token resolves to a record. | `validate.md` |
 
 If the user's request doesn't fit either operation, the skill doesn't apply — look elsewhere.

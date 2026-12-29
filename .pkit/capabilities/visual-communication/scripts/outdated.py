@@ -53,19 +53,21 @@ sys.path.insert(0, str(_HERE))
 from _lib import copies, current_copy, libraries
 from _lib import location as loc
 from _lib import pipeline as pl
-from _lib.libraries import Held, HeldBack, Version
+from _lib.libraries import Held, HeldBack, Version, unplaced_said
 from _lib.root import CONFIG, project_root
 
 
 @dataclass(frozen=True)
 class Behind:
     """A library a lock names that is behind: the version the lock names, the newest that fits
-    within its major, and each newer version the search did not take, with why."""
+    within its major, each newer version the search did not take, with why, and the library
+    as a message names it, by its place too (DEC-084 point 4)."""
 
     name: str
     locked: Version
     fits: Version
     others: tuple[HeldBack, ...]
+    said: str = ""
 
 
 @dataclass(frozen=True)
@@ -94,6 +96,8 @@ def main() -> int:
             print(f"No visual work: {CONFIG} records no location, and `{loc.DEFAULT}/` holds none.")
             return 0
         held = Held(root, found.path)
+        for line in unplaced_said(held):
+            print(line)
         judged = [
             judge(root, found.path, held, lock)
             for lock in copies.locks(root, found.path)
@@ -165,7 +169,7 @@ def _behind(
             and (not released_only or held.released(name, each.version))
         )
         if fits > locked or others:
-            found.append(Behind(name, locked, fits, others))
+            found.append(Behind(name, locked, fits, others, held.said(name)))
     return tuple(found)
 
 
@@ -185,9 +189,9 @@ def report(judged: Sequence[Judged]) -> Iterator[str]:
                 said = f"no newer version fits within major {major}"
             else:
                 said = f"{library.fits} is the {newest} that fits within major {major}"
-            yield f"  {library.name} {library.locked}: {said}"
+            yield f"  {library.said or library.name} {library.locked}: {said}"
             for other in library.others:
-                yield f"    {other.label}: {'; '.join(reason.said for reason in other.reasons)}"
+                yield f"    {other.shown}: {'; '.join(reason.said for reason in other.reasons)}"
         for line in each.stated:
             yield f"  {line}"
     for each in judged:

@@ -1,0 +1,6 @@
+component: project-management
+kind: none
+body: >
+  Internal. One section reader reads an issue's Dependencies section as
+  ADR-109 point 7 shapes it, and the shared pool reads through it in place
+  of its own reader; next-task offers the same Tasks as before (#3618).

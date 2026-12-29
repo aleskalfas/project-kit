@@ -1,0 +1,11 @@
+component: visual-communication
+kind: patch
+custom:
+  category: Changed
+body: >
+  `pkit visual check` names whoever releases a library or a brand as its
+  releaser, as the capability's pages do, and no longer as its owner, the word
+  that now names a folder of the library folder (#3847). A finding in a
+  released version, for example, now asks "the releaser of `acme-parts` (at
+  `acme/parts`), who corrects it in a new release", and the brand's findings
+  ask "the releaser of the brand".

@@ -1,0 +1,11 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Changed
+body: >
+  The loaded rule `RS-SWE-001` gains a case (#3845): a builder need not run
+  the full suite where the project runs it on the default branch after each
+  landing, and before each landing runs the tests the change reaches, or the
+  full suite on doubt or while the latest run after a landing has failed. The
+  `SWE` rule set takes version 3.1.0 and its budget rises to 334 words. The
+  rule is loosened, so no installed state breaks and no migration is due.

@@ -1,0 +1,15 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  A line that only shows an example no longer counts as citing a record in the
+  check of what a change rests on, so a made-up record id that a test or an
+  example names holds no review and no merge (DEC-085 point 9, #3650). The new
+  key `example_paths` in `project/config.yaml` lists gitignore-style patterns of
+  the paths that hold tests or examples, and a line a change adds to a file one
+  matches cites nothing. It counts as the default branch holds it, as
+  `waits_checks` does, so no change widens it to let itself pass. The install
+  leaves it absent. In a Markdown file, a line inside a fenced code block and
+  the text of a code span cite nothing, wherever the file lies; the file is read
+  whole, so a line added inside a fence opened above it is known to be in one.

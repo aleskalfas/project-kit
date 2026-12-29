@@ -1,0 +1,83 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# The page that opens a part of a deck: which part it is, its name and what it covers, as
+# the talk opened each of its parts. It is a deck's page of its own, named by `use`, so a
+# reader sees where one part ends and the next begins, and a reference such as "Part 2"
+# on another page names a page the reader can find.
+#
+# It stands on the page's own ground, not on the cover's indigo, so it reads as a break
+# inside the deck rather than a second cover. It keeps what binds the deck's slides: the
+# accent's short tab above the head, the slide's margin at the left, the title's type and
+# the lead's, and the page's number at the foot's right end. What sets it apart from a
+# slide is what it leaves out, a visual, and where its words stand: the cover's height,
+# three tenths down the page, so the eye meets the part's name where it met the deck's.
+#
+# It lives in project-kit's component library since every deck project-kit draws in parts
+# opens each part with it.
+status: experimental
+about: >-
+  The page that opens a part of a deck: a short tab of the accent, the part's number in
+  the strong type and the accent, its name in the title's type, and what it covers in the
+  lead's type, flush on the slide's margin three tenths down the page, with the page's
+  number at the foot's right end.
+
+fields:
+  type: object
+  required: [label, title]
+  properties:
+    label:
+      type: string
+      description: Which part it is, such as "Part 2".
+      x-pkit-prose: true
+    title:
+      type: string
+      description: The part's name.
+      x-pkit-prose: true
+    summary:
+      type: string
+      description: What the part covers, in a sentence.
+      x-pkit-prose: true
+
+values:
+  # The margin of project-kit's slide, so the part's words start where every slide's do.
+  margin: "=@space.4 * 2 + @space.2"
+  # The foot's margin, where the slide sets its number.
+  foot: "=@space.4"
+
+parts:
+  background:
+    box: {fill: background}
+    width: "=:width"
+    height: "=:height"
+  # The accent's tab, as wide and as thick as the slide's above its title, and as far above
+  # what it heads.
+  tab:
+    box: {fill: accent, rx: "=@space.1"}
+    x: "=margin"
+    y: "=:height * 0.3 - @space.2 - @space.2"
+    width: "=@space.4 * 2"
+    height: "=@space.2"
+  label:
+    text: {content: label, style: type.strong, fill: accent}
+    x: "=margin"
+    y: "=:height * 0.3"
+    width: "=:width - 2 * margin"
+  title:
+    text: {content: title, style: type.title, fill: text-primary}
+    x: "=margin"
+    y: "=label.bottom + @space.1"
+    width: "=:width - 2 * margin"
+  # What the part covers, closer to the name than the name stands to anything else, so the
+  # three read as one head; as wide as two thirds of the page, as the cover's sentence.
+  summary:
+    when: summary
+    text: {content: summary, style: type.lead, fill: text-secondary}
+    x: "=margin"
+    y: "=title.bottom + @space.3"
+    width: "=(:width - 2 * margin) * 2 / 3"
+  # The page's number, as the slide draws it: its place among the deck's pages.
+  number:
+    text: {fact: page, style: type.body, fill: text-secondary}
+    x: "=:width - margin - number.width"
+    y: "=:height - foot - number.height"

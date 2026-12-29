@@ -1252,6 +1252,9 @@ def test_pm_adjacent_reads_not_recognized_by_read_redirect(decide_mod, catalog, 
         # git / pkit → allow (unaffected by the read-redirect deny)
         ("git status", "allow"),
         ("pkit status", "allow"),
+        # the views' comments, which the redirect sends the agent to (DEC-088)
+        ("pkit pm show-issue 7 --comments --page 2 --per-page 5", "allow"),
+        ("pkit pm show-pr feat/7-read-the-discussion --comments --json", "allow"),
     ],
 )
 def test_pm_read_redirect_leaves_adjacent_commands_allowed(decide_mod, catalog, cmd, expected):

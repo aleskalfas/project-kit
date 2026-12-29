@@ -49,16 +49,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _lib import (
     axis_carriage,
     axis_labels,
+    board_fields,
     board_status,
     bootstrap_gate,
     default_branch,
     issue_list,
+    project_readings,
 )
 from _lib.agents import agent_deploy_path, agent_is_deployed
 from _lib.classification_rules import title_prefix_by_value
-from _lib.gh import gh_project_run
 from _lib.label_contributions import collect_label_contributions
 from _lib.lifecycle_inference import STATE_ORDER
+from _lib.project_readings import FOCUSES_PATH, READINGS_PATH
 from _lib.review_contributions import (
     SUPPORTED_FLOORS,
     ContributionCollection,
@@ -244,6 +246,7 @@ def _run_all_checks(capability_root: Path) -> list[CheckResult]:
         # the file distinctly so a malformed map is diagnosable, not silent
         # (G-3 / the loader docstring's promise).
         results.append(_check_substrate_map_parse(capability_root))
+        results.extend(_check_waits_selection(substrate_map))
         results.extend(_check_substrate_capability_matrix(substrate_map))
         # The `board:` arm's own checks (DEC-051 decision point 2). Both read
         # the same already-loaded pair of files; neither performs a `gh` call.
@@ -661,25 +664,20 @@ def _check_board(
     # Resolving an ORG-OWNED board (#444). The prior check ran a bare
     # `gh project view <n>` with no `--owner`, which false-negatives on an
     # org-owned board: an ownerless `gh project view 2` fails, while
-    # `gh project view 2 --owner <org>` (or the cached node id) resolves it.
-    # The runtime create path already gets this right —
-    # `create-issue._resolve_project_node_id` is cache-first on
-    # `projects_v2_node_id`, and `_gh_add_to_board` threads `--owner`. This
-    # health check mirrors that ordering so it accepts exactly the boards the
-    # runtime accepts.
+    # `gh project view 2 --owner <org>` resolves it.
     #
     # CHOICE (cache-first, then owner-threaded fallback): trust a cached
     # `projects_v2_node_id` as sufficient evidence the board resolves before
     # making any API call. The tradeoff is CACHE STALENESS vs. an extra
     # owner-threaded round-trip — a cached id could in principle be stale (the
-    # board deleted/recreated since adoption). We accept that here deliberately:
-    # (a) the runtime create path trusts the SAME cache to seed board fields, so
-    # a health check that distrusted it would false-alarm on a config the
-    # runtime happily uses — the check must not be stricter than the thing it
-    # gates; and (b) pre-check is read-only, so a stale-cache pass surfaces at
-    # the first real board write (which re-resolves), not as silent corruption.
-    # On a cache MISS we live-resolve with `--owner` threaded from the repo's
-    # `owner/name`, which is what fixes the org-owned false-negative.
+    # board deleted/recreated since adoption). pre-check is read-only, so a
+    # stale-cache pass surfaces at the first real board read, which counts the
+    # board only where its own answer names it ([pkit:ADR-096] point 1). Whether
+    # this check reads the board live whatever the cache holds is
+    # project-kit#3193's to decide, with the record it proposes.
+    # On a cache MISS we live-resolve through the board read seam, with the
+    # owner threaded from the repo's `owner/name`, which is what fixes the
+    # org-owned false-negative.
     cached_node_id = config.get("projects_v2_node_id") if isinstance(config, dict) else None
     if isinstance(cached_node_id, str) and cached_node_id:
         return CheckResult(
@@ -688,24 +686,24 @@ def _check_board(
             f"board #{board_id} resolves (cached node id in config)",
         )
 
-    # Route through the `gh project` sole-constructor (#453): it threads the
-    # configured `GH_HOST` (a raw `subprocess.run` would land on github.com and
-    # false-negative on a GHES host) and splices `--owner` — preferring
-    # `gh.default_owner`, else the repo-derived `owner` passed here.
-    view_args = ["gh", "project", "view", str(board_id), "--format", "json"]
-    proc = gh_project_run(view_args, config or {}, fallback_owner=owner, check=False)
-    if proc.returncode != 0:
-        owner_hint = f" --owner {owner}" if owner else ""
+    # Through the board read seam, which owns every read of the board
+    # ([pkit:ADR-096] point 6): its `gh project` constructor threads the
+    # configured `GH_HOST` and splices `--owner` — preferring `gh.default_owner`,
+    # else the repo-derived `owner` passed here — and the answer counts only
+    # where it names the configured board.
+    board_config = dict(config or {}, has_projects_v2_board=True, projects_v2_board_id=board_id)
+    read = board_fields.read_project_node_id(board_config, owner=owner)
+    if not read.ok:
         return CheckResult(
             "Projects v2 board",
             "fail",
-            f"`gh project view {board_id}{owner_hint}` failed",
+            f"board #{board_id} did not answer: {read.error}",
             remediation=(
-                "Verify the board id with `gh project list --owner <org>`. "
+                "Verify the board id with `gh project list --owner <owner>`. "
                 "Update `projects_v2_board_id` in the config if it has moved. "
-                "For an org-owned board, ensure the repo's owner owns the board "
-                "(the check threads `--owner` from the repo), or cache the "
-                "board's node id as `projects_v2_node_id` at adoption."
+                "For a board under an owner other than the repository's, set "
+                "`gh.default_owner` to that owner in the config (DEC-023), so every "
+                "read of the board names it."
             ),
         )
     return CheckResult("Projects v2 board", "ok", f"board #{board_id} resolves")
@@ -856,6 +854,14 @@ def _check_substrate_map_parse(capability_root: Path) -> CheckResult:
         "ok",
         f"{path} parses; {len(data['axes'])} axis binding(s) declared",
     )
+
+
+def _check_waits_selection(substrate_map: axis_labels.SubstrateMap) -> list[CheckResult]:
+    """A warning where the map declares no blocked-by links under `waits:
+    native`, where the declaration counts for nothing and the map's parse
+    reports it (ADR-109 point 2); nothing otherwise."""
+    ignored = substrate_map.waits.ignored
+    return [] if ignored is None else [CheckResult("substrate-map.yaml waits", "warn", ignored)]
 
 
 def _check_substrate_capability_matrix(
@@ -2455,6 +2461,12 @@ def _check_review_agents(agents: dict[str, Any], repo_root: Path) -> list[CheckR
          reviewer need not be deployed) and is listed as a `skip` line naming
          the capability, the reviewer and the reason: this is the surface
          that shows a contribution is opted out.
+
+      4. **Readings** (`readings`, DEC-106 point 1, and `focuses`, DEC-108). A
+         number or a list that cannot be read fails, as the review does; one for
+         a reviewer nothing registers warns, since it applies to nothing.
+
+      5. **Unknown keys**, of this block or of a contributed rule, warn.
     """
     results: list[CheckResult] = []
 
@@ -2485,7 +2497,86 @@ def _check_review_agents(agents: dict[str, Any], repo_root: Path) -> list[CheckR
     #    → deployed file.
     results.extend(_check_resolvable_reviewer_set(baseline_names, repo_root, opt_outs))
 
+    # 4. What the project sets of a reviewer's readings.
+    results.extend(_check_readings(agents, baseline_names, repo_root, opt_outs))
+
+    # 5. Keys that mean nothing.
+    results.extend(_check_unknown_keys(agents, repo_root))
+
     return results
+
+
+def _check_readings(
+    agents: dict[str, Any], baseline_names: list[str], repo_root: Path, opt_outs: OptOuts
+) -> list[CheckResult]:
+    """Check what the project sets of its reviewers' readings, their numbers and their
+    lists of focuses (DEC-106 point 1, DEC-108 point 5). Which reviewers are registered,
+    and which focuses are shipped, is told only once the contributions are read whole:
+    where they are not, their own `fail` stands above, no plain name is looked up and no
+    reviewer is reported."""
+    installed = collect_contributions(repo_root)
+    contributed = opt_outs.apply(installed)
+    registered = {*baseline_names, *(rule.reviewer for rule in contributed.rules)}
+    settings = project_readings.read(
+        agents, installed.rules, registered if contributed.ok else set()
+    )
+    results = [
+        CheckResult(
+            f"{problem.path} valid",
+            "fail",
+            problem.said,
+            remediation="Correct the reviewer's line, or remove it for what its capability "
+            "asks for. See DEC-106 and DEC-108.",
+        )
+        for problem in settings.problems
+    ]
+    if results or not contributed.ok:
+        return results
+    results = [
+        CheckResult(
+            f"{path} names a registered reviewer",
+            "warn",
+            f"`{name}` is no reviewer `local_registered` names or an installed capability "
+            f"contributes, so its line under `{path}` applies to nothing",
+            remediation="Correct the reviewer's name, or remove its line. See DEC-106.",
+        )
+        for path, name in settings.unregistered(registered)
+    ]
+    if results:
+        return results
+    for path, listed in (
+        (READINGS_PATH, [f"{name} {number}" for name, number in settings.numbers.items()]),
+        (
+            FOCUSES_PATH,
+            [
+                f"{name} ({', '.join(focus.name for focus in focuses)})"
+                for name, focuses in settings.lists.items()
+            ],
+        ),
+    ):
+        if listed:
+            said = f"readings of each change: {', '.join(listed)}"
+            results.append(CheckResult(path, "ok", said))
+    return results
+
+
+def _check_unknown_keys(agents: dict[str, Any], repo_root: Path) -> list[CheckResult]:
+    """Name each key beside the project's settings of its reviewers, and beside those of
+    a capability's rule, that means nothing there, so a misspelt `focuses` is seen."""
+    lines = [
+        *project_readings.unknown_keys(agents),
+        *(line for rule in collect_contributions(repo_root).rules for line in rule.unknown_said),
+    ]
+    return [
+        CheckResult(
+            "review settings known",
+            "warn",
+            line,
+            remediation="Correct the key's name, or remove it. A capability's key may be one "
+            "a later project-management knows: upgrade it then.",
+        )
+        for line in lines
+    ]
 
 
 def _check_remote_registered(entries: Any) -> list[CheckResult]:

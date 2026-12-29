@@ -38,6 +38,7 @@ pkit:
         - COR-051#6
         - COR-004
         - ADR-034#1
+        - COR-072#9
       artefact:
         - ACT-adopter
         - ACT-operator
@@ -92,6 +93,7 @@ pkit:
 - **3a.** The key is unknown, such as `doc`. The system refuses with `at the top level: unknown key 'doc'; did you mean 'docs'?`, and writes nothing. The path rejoins at step 1.
 - **3b.** The key holds a list or a mapping, such as `friction.places`. The system refuses, saying that `config set` sets single values only, and names the file to edit. It writes nothing, and the path goes on at step 8.
 - **3c.** The key lies under the reserved `project` block, which the [project](../../../glossary.md#term-project--project)'s own records own. The system refuses, since the [backbone](../../../glossary.md#term-backbone--backbone) never writes there, and writes nothing ([COR-048 point 2](../../../../../../.pkit/decisions/core/COR-048-backbone-configuration.md#2-every-key-is-owned-by-a-record)).
+- **3d.** The key lies in the `delegation` setting, which says what agents may decide for a person. The system refuses, since a person writes that setting by an edit, in a [change](../../../glossary.md#term-change--change) they authorise. It writes nothing ([COR-072 point 9](../../../../../../.pkit/decisions/core/COR-072-delegation-levels.md#9-where-it-lives-and-who-changes-it)).
 - **4a.** The result would break the schema, such as `friction.mode` set to `loud`. The system refuses with `refusing to write .pkit/project/config.yaml: the result would not validate against the backbone configuration schema. Nothing was written.` It adds one line for each error, such as `/friction/mode: 'loud' is not one of ['warning', 'enforcing']`. The path rejoins at step 1.
 - **4b.** The key holds that value already. The system prints `<key> is already <value>; nothing to write.`, writes nothing, and the use case ends.
 - **4c.** The file does not parse as YAML, or holds no mapping of keys to values. The system refuses to write over it, says to fix it first, and names `pkit validate` for the details. It writes nothing.

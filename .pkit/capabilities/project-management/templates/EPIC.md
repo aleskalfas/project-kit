@@ -34,6 +34,8 @@ Optional sections you may add:
   ## Dependencies
   ## Notes
   ## Out of scope
+  ## Deferred builds — `Builds: PRJ-NNN#4`, one line for each deferred build of a record this EPIC builds
+                      (per [project-management:DEC-087-deferred-builds-claimed])
 
 Forbidden in this body (per [project-management:DEC-010-issue-body-minimum-structure]):
   - file:line references (line numbers go stale)

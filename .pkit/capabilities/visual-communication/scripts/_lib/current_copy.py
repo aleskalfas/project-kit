@@ -17,9 +17,14 @@ DEC-017 points 5, 7 and 8).
   piece's folder once the piece names a place: it names each file of the last copy it did
   not write again, and a person removes it (DEC-017 point 7).
 - **A file of the copy** (`file_of`). The name of its version's file with the number left
-  out, in every format, and the bytes of that file, so the two keep one hash (`hash_of`):
-  the SHA-256 of the whole file, with every mode a switching file holds (DEC-018 points 2
-  and 3). These functions alone work out either.
+  out, in every format. The position of a piece in a series stays in front where the
+  piece's top declares that its copy carries it, which the export reads and hands to
+  `made`, and is left out with the number otherwise (DEC-085 point 3; DEC-018 point 2). The
+  bytes are that file's, so the two keep one hash (`hash_of`): the SHA-256 of the whole
+  file, with every mode a switching file holds (DEC-018 points 2 and 3). These functions
+  alone work out either.
+- **The position a copy carries** (`carried`) is read from the names of its files as the
+  record names them, never worked out from the series' order today (DEC-085 point 3).
 - **The record.** `exports.yaml` names, under `current-copy`, the piece and the version
   that wrote the copy, and each file's path and hash (DEC-017 point 7). A path in the
   piece's folder is read from that folder, so a rename or a move of the location leaves it
@@ -76,14 +81,20 @@ _A_FOLDER = r"[^/.\\][^/\\]*(/[^/.\\][^/\\]*)*"
 
 #: A file's path in that entry, the pattern the schema of the record of exports holds.
 PATH = (
-    rf"^{_A_FOLDER}/{_A_NAME}\.{_A_LANGUAGE}\.(default|{_A_MODE}(\+{_A_MODE})*)"
+    rf"^{_A_FOLDER}/([0-9]{{2,}}-)?{_A_NAME}\.{_A_LANGUAGE}\.(default|{_A_MODE}(\+{_A_MODE})*)"
     r"((\.[1-9][0-9]*)?\.svg|\.pdf|\.html)$"
 )
 
 _PATH = re.compile(PATH)
 
-#: The start of a version's file name: the piece, which holds no `.`, then the number.
-_NUMBERED = re.compile(r"^([^.]+)\.v[1-9][0-9]*\.")
+#: The start of a version's file name: the position of a piece in a series and its hyphen,
+#: where it carries one, then the piece, which begins with a letter and holds no `.`, then
+#: the number.
+_NUMBERED = re.compile(r"^([0-9]+-)?([^.]+)\.v[1-9][0-9]*\.")
+
+#: The position a file of a current copy carries before the piece's name, which begins with
+#: a letter.
+_POSITIONED = re.compile(r"^([0-9]+)-")
 
 
 @dataclass(frozen=True)
@@ -103,11 +114,12 @@ class Copy:
     entry: dict[str, Any]
 
 
-def file_of(name: str, data: bytes) -> CopiedFile:
+def file_of(name: str, data: bytes, *, carries: bool = False) -> CopiedFile:
     """The file of a current copy that comes of a version's file `name`, which holds `data`:
-    the name with the number left out, and its hash (`hash_of`). Raises ValueError for a name
-    that carries no number. Nothing else works out a name."""
-    unnumbered, found = _NUMBERED.subn(r"\1.", name)
+    the name with the number left out, and any position with it unless `carries` says the
+    piece's top declares that its copy carries it, and its hash (`hash_of`). Raises
+    ValueError for a name that carries no number. Nothing else works out a name."""
+    unnumbered, found = _NUMBERED.subn(r"\1\2." if carries else r"\2.", name)
     if not found:
         raise ValueError(f"`{name}` carries no version's number")
     return CopiedFile(unnumbered, hash_of(data))
@@ -124,19 +136,31 @@ def keeps(piece: pl.Piece) -> bool:
     return piece.state == PUBLISHED
 
 
-def made(piece: pl.Piece, number: int, files: Mapping[str, bytes]) -> Copy | None:
+def made(
+    piece: pl.Piece, number: int, files: Mapping[str, bytes], *, carries: bool = False
+) -> Copy | None:
     """The current copy the export `number` of the piece writes, from each file of the
-    version by its name; None where its state keeps no copy."""
+    version by its name, each keeping the piece's position where `carries` says its top
+    declares so (`file_of`); None where its state keeps no copy."""
     if not keeps(piece):
         return None
     folder = CURRENT_COPY if piece.copy_place is None else piece.copy_place
     held: dict[str, bytes] = {}
     hashes: dict[str, str] = {}
     for name, data in files.items():
-        copied = file_of(name, data)
+        copied = file_of(name, data, carries=carries)
         held[copied.name] = data
         hashes[f"{folder}/{copied.name}"] = copied.sha256
     return Copy(held, {"piece": piece.name, "version": number, "files": hashes})
+
+
+def carried(entry: Mapping[str, Any]) -> str | None:
+    """The text of the position the current copy `entry` names carries, such as `01`, read
+    from the name of its first file, by its path, as the record holds it; None where it
+    carries none. One export writes every file of a copy, so each carries the same."""
+    first = min(entry["files"]).rpartition("/")[2]
+    found = _POSITIONED.match(first)
+    return None if found is None else found.group(1)
 
 
 def rooted(piece: pl.Piece, path: str) -> str:

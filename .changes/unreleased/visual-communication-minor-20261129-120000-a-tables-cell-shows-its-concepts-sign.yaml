@@ -1,0 +1,16 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  The starter's version being built, 1.1.0, draws the sign of the concept a
+  table's `cell` names, a head of its first row as any other, as a card draws
+  its own: at the end of the head's row, or of the text's first row where the
+  cell has no head, in the concept's family's text (#3209, visual-communication
+  DEC-036 point 2). The cell now declares the family `neutral`, so a cell that
+  names no concept draws no sign, whatever the table or the row it sits in
+  names. The check holds a cell's sign to the contrast a sign needs, and the
+  HTML page gives it under forced colours what it gives a card's sign. A cell
+  that names no concept draws as before; one that names a concept with a sign
+  leaves its words the room beside the sign, so a word in a narrow column must
+  fit a phone's width beside it.

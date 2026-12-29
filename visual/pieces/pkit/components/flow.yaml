@@ -1,0 +1,72 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# Where ideas start, as a flow read left to right: where an idea starts, what keeps it,
+# and what it becomes, each the component the content places, an arrow between two. The
+# three stand centred on one line, so the two arrows run straight across along it. The
+# starter's network draws such a flow, but its lanes take a third of the width, which
+# leaves each column too narrow for a note and its path at a projector's size; here each
+# column takes a share fitted to what it holds, and the lanes only the arrows' room.
+status: experimental
+about: >-
+  Three components in a row, centred down on one line, the first narrower than the two
+  after it, an arrow in the primary text in the lane between two.
+
+fields:
+  type: object
+  required: [start, keep, becomes]
+  properties:
+    start:
+      type: object
+      description: Where it starts, as the component the content places.
+    keep:
+      type: object
+      description: What keeps it, as the component the content places.
+    becomes:
+      type: object
+      description: What it becomes, as the component the content places.
+
+values:
+  lane: "=@space.4 * 2"
+  room: "=:width - 2 * lane"
+  start-width: "=room * 26 / 100"
+  keep-width: "=room * 36 / 100"
+  becomes-width: "=room - start-width - keep-width"
+  tall: "=max(start.height, keep.height, becomes.height)"
+
+parts:
+  start:
+    slot: start
+    y: "=(tall - start.height) / 2"
+    width: "=start-width"
+  keep:
+    slot: keep
+    x: "=start-width + lane"
+    y: "=(tall - keep.height) / 2"
+    width: "=keep-width"
+  becomes:
+    slot: becomes
+    x: "=start-width + keep-width + 2 * lane"
+    y: "=(tall - becomes.height) / 2"
+    width: "=becomes-width"
+  into-keep:
+    line:
+      stroke: text-primary
+      stroke-width: "=@starter.connector"
+      marker-end: arrow
+    x1: "=start.right + @space.2"
+    y1: "=tall / 2"
+    x2: "=keep.x - @space.2"
+    y2: "=tall / 2"
+  into-becomes:
+    line:
+      stroke: text-primary
+      stroke-width: "=@starter.connector"
+      marker-end: arrow
+    x1: "=keep.right + @space.2"
+    y1: "=tall / 2"
+    x2: "=becomes.x - @space.2"
+    y2: "=tall / 2"
+
+preferred:
+  height: "=tall"

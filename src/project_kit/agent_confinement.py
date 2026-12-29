@@ -11,8 +11,14 @@ checks it after the run, hands back the run's files and takes it all down.
   refused when it is a link, when another user owns it, when the group or others can
   write it, or when it lies inside a shared temp folder or a working tree of the
   repository. Each run gets a
-  fresh folder in it, holding a pid file. Each confined run first removes the folder
-  of any run whose process is gone, as a killed run leaves its clone behind.
+  fresh folder in it, holding the process that made it by the name the backbone
+  gives it (`recorded_processes`, ADR-103), stored whole. Each confined run first
+  removes the folder of any run whose process the backbone reads as ended, as a
+  killed run leaves its clone behind, and keeps one whose process runs or of which
+  the backbone cannot tell (ADR-066 point 7). A reviewer's clone lies here too, in a
+  run's folder of its own, and its run sweeps the same way (`review_clones`, ADR-102
+  point 2). Where the root or a run's folder cannot be made or written, as from inside
+  a sandbox on Linux, the refusal's cause is `RUN_FOLDER`.
 - **The clone.** It is made with `git clone --no-local --no-hardlinks --no-checkout`,
   so it shares no object file with the person's repository, by link or by reference.
   Where the clone lacks the commit, as when only a remote-tracking reference holds it,
@@ -29,6 +35,11 @@ checks it after the run, hands back the run's files and takes it all down.
   changes to the clone's root, points git at the clone's own git folder, starts `uv`
   with no configuration file, and runs this backbone's code under this interpreter, as
   the migration runner's `pkit` does (ADR-065 point 14).
+- **The backbone's folders.** The folders that `pkit` reads the backbone's code from,
+  as `backbone_folders` names and judges them. The request names them, so the runner
+  lets the run's shell read them through the harness's read block (ADR-118 point 2).
+  The run is refused, before anything is made, where one would open the person's
+  files, as where the backbone runs from a checkout's own source.
 - **The check.** Before the run, the clone's state is recorded by reading the file
   system, never git: each entry of the working tree outside `.git` and the workspace,
   ignored ones included, git's configuration, hooks and `info` folder, and the
@@ -68,13 +79,19 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, BinaryIO, Protocol
 
+from project_kit import backbone_folders, harness_session
+from project_kit import recorded_processes as rp
+
 #: Where the run root lies, under the user's state folder.
 RUN_ROOT_PARTS = ("pkit", "agent-runs")
 
-#: The name each run's folder starts with, and the file in it that holds the pid of the
-#: process that made it.
+#: The name each run's folder starts with, and the file in it that holds the name the
+#: backbone gives the process that made it.
 RUN_PREFIX = "run-"
-PID_FILE = "pid"
+PROCESS_FILE = "process"
+
+#: The most of a run's process file that is read. A name is one short line.
+PROCESS_FILE_LIMIT = 1024
 
 #: The run's folder holds the clone and the folder of the run's `pkit`.
 CLONE = "clone"
@@ -105,6 +122,10 @@ REFERENCES = ("HEAD", "packed-refs", "refs")
 #: The folders the system or the harness shares as temp folders, beside the one
 #: `tempfile` finds and `$TMPDIR`. The run root lies in none of them.
 SHARED_TEMP_FOLDERS = ("/tmp", "/private/tmp", "/var/folders", "/private/var/folders")
+
+#: The cause of a refusal where the backbone's folder for the run, the run root or the
+#: run's own folder in it, cannot be made or written (`Refused.cause`).
+RUN_FOLDER = "run-folder"
 
 #: The check's verdicts.
 CLEAN = "clean"
@@ -168,11 +189,14 @@ class Projection(Protocol):
 
 
 class Refused(Exception):
-    """A confined run cannot be made. The reason says why, for the run's document."""
+    """A run's folders cannot be made. The reason says why, for the run's document.
+    `cause` is `RUN_FOLDER` where the backbone's folder for the run cannot be made or
+    written, as from inside a sandbox on Linux, and None for any other cause."""
 
-    def __init__(self, reason: str) -> None:
+    def __init__(self, reason: str, *, cause: str | None = None) -> None:
         super().__init__(reason)
         self.reason = reason
+        self.cause = cause
 
 
 @dataclass(frozen=True)
@@ -208,6 +232,7 @@ class Confinement:
     workspace: Path
     temp: Path
     pkit_folder: Path
+    backbone_folders: tuple[Path, ...]
     warnings: tuple[str, ...] = ()
 
 
@@ -245,7 +270,9 @@ def run_root(project_root: Path) -> Path:
             root.mkdir(mode=0o700)
         held = os.lstat(root)
     except OSError as exc:
-        raise Refused(f"the run root {root} cannot be made: {exc.strerror or exc}") from exc
+        raise Refused(
+            f"the run root {root} cannot be made: {exc.strerror or exc}", cause=RUN_FOLDER
+        ) from exc
     if stat.S_ISLNK(held.st_mode):
         raise Refused(f"the run root {root} is a symbolic link")
     if not stat.S_ISDIR(held.st_mode):
@@ -293,55 +320,79 @@ def _working_trees(project_root: Path) -> list[Path]:
     ]
 
 
-def remove_stale(root: Path) -> None:
-    """Remove the folder of each run in `root` whose process is gone. A run's process
-    is the pid its pid file holds, else the pid its folder's name holds, as a run
-    killed before it wrote the file leaves it. A folder with neither is not a run's,
-    and is left alone, as is a link."""
+def reader(project_root: Path, system: rp.System) -> rp.Reader:
+    """The run command as it asks the backbone whether a recorded process runs: its
+    process space, derived for the repository at `project_root`, and the session the
+    adapter's declaration finds there (ADR-103 points 2 and 4)."""
+    found = harness_session.declaration(project_root)
+    return harness_session.reader(project_root, found, os.environ, system)
+
+
+def remove_stale(root: Path, asking: rp.Reader, system: rp.System) -> None:
+    """Remove the folder of each run in `root` whose process the backbone reads as
+    ended (ADR-066 point 7, ADR-103). A run's process is the one its process file
+    names, by the name the backbone gave it.
+
+    A folder is kept where its process runs, and where the backbone cannot tell: as
+    for a run of another repository, and for a folder that holds no name, such as
+    one a run killed before it wrote its file left, one whose process had no name,
+    or one an earlier release left, which held a pid alone. A folder whose name does
+    not start as a run's is not a run's, and is left alone, as is a link."""
     try:
         entries = list(os.scandir(root))
     except OSError:
         return
-    for entry in entries:
-        if not entry.name.startswith(RUN_PREFIX) or entry.is_symlink():
-            continue
-        pid = _pid_of(Path(entry.path))
-        if pid is not None and not _alive(pid):
-            remove_tree(Path(entry.path))
+    runs = [
+        Path(entry.path)
+        for entry in entries
+        if entry.name.startswith(RUN_PREFIX) and not entry.is_symlink()
+    ]
+    answers = rp.read([_recorded(folder) for folder in runs], asking, system)
+    for folder, answer in zip(runs, answers, strict=True):
+        if answer.state == rp.ENDED:
+            remove_tree(folder)
 
 
-def _pid_of(folder: Path) -> int | None:
-    """The pid of the process that made a run's folder, or None."""
-    with contextlib.suppress(OSError, ValueError):
-        return int((folder / PID_FILE).read_text(encoding="utf-8").strip())
-    named = folder.name.removeprefix(RUN_PREFIX).split("-", 1)[0]
-    return int(named) if named.isdigit() else None
-
-
-def _alive(pid: int) -> bool:
-    """Whether a process `pid` exists. One of another user's counts."""
-    if pid <= 0:
-        return False
+def _recorded(folder: Path) -> str | None:
+    """The name a run's process file holds, as it was written, or None where the
+    folder holds none: no such file, a link, no regular file, or one that cannot be
+    read. The file is never followed through a link, nor waited on as a pipe."""
     try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
-
-
-def _make_run_folder(root: Path) -> Path:
-    """A fresh folder for one run in `root`, its pid in its name and in its pid file."""
+        handle = os.open(folder / PROCESS_FILE, _FILE_FLAGS)
+    except OSError:
+        return None
     try:
-        folder = Path(tempfile.mkdtemp(prefix=f"{RUN_PREFIX}{os.getpid()}-", dir=root))
+        if not stat.S_ISREG(os.fstat(handle).st_mode):
+            return None
+        raw = os.read(handle, PROCESS_FILE_LIMIT)
+    except OSError:
+        return None
+    finally:
+        os.close(handle)
+    return raw.decode("utf-8", errors="replace").strip()
+
+
+def make_run_folder(root: Path, asking: rp.Reader, system: rp.System) -> Path:
+    """A fresh folder for one run in `root`, its process file holding the name the
+    backbone gives this command's process, whose life bounds the run's clone. Where
+    the backbone gives it no name, the folder holds no file, and a later run keeps
+    the folder should this one be killed."""
+    named = rp.name(os.getpid(), asking, system)
+    try:
+        folder = Path(tempfile.mkdtemp(prefix=RUN_PREFIX, dir=root))
     except OSError as exc:
-        raise Refused(f"the run's folder cannot be made in {root}: {exc.strerror or exc}") from exc
+        raise Refused(
+            f"the run's folder cannot be made in {root}: {exc.strerror or exc}", cause=RUN_FOLDER
+        ) from exc
+    if named.name is None:
+        return folder
     try:
-        (folder / PID_FILE).write_text(f"{os.getpid()}\n", encoding="utf-8")
+        (folder / PROCESS_FILE).write_text(f"{named.name}\n", encoding="utf-8")
     except OSError as exc:
         remove_tree(folder)
-        raise Refused(f"the run's folder cannot be written: {exc.strerror or exc}") from exc
+        raise Refused(
+            f"the run's folder cannot be written: {exc.strerror or exc}", cause=RUN_FOLDER
+        ) from exc
     return folder
 
 
@@ -524,23 +575,33 @@ def make_workspace(clone: Path) -> tuple[Path, Path]:
     """Make the run's workspace in `clone`, and its temp folder inside it. Raises
     `Refused` when the commit holds anything at the workspace's path, or either
     folder cannot be made as a folder of its own."""
+    workspace = make_agent_workspace(clone)
+    temp = workspace / TEMP
+    try:
+        temp.mkdir(mode=0o700)
+    except OSError as exc:
+        raise Refused(f"the run's temp folder cannot be made: {exc.strerror or exc}") from exc
+    return workspace, temp
+
+
+def make_agent_workspace(clone: Path) -> Path:
+    """Make the agent workspace, `WORKSPACE`, at the root of `clone`, as a folder of
+    its own that only its owner uses, with the guards ADR-060 points 1 and 2 give.
+    Raises `Refused` when the commit holds anything at that path, or the folder cannot
+    be made so."""
     workspace = clone / WORKSPACE
     if os.path.lexists(workspace):
         raise Refused(
             f"the commit holds something at `{WORKSPACE}`, where the run's workspace goes"
         )
-    temp = workspace / TEMP
     try:
         workspace.mkdir(mode=0o700)
-        temp.mkdir(mode=0o700)
         held = os.lstat(workspace)
     except OSError as exc:
-        raise Refused(
-            f"the run's workspace or its temp folder cannot be made: {exc.strerror or exc}"
-        ) from exc
+        raise Refused(f"the run's workspace cannot be made: {exc.strerror or exc}") from exc
     if not stat.S_ISDIR(held.st_mode):
         raise Refused("the run's workspace is not a folder of its own")
-    return workspace, temp
+    return workspace
 
 
 def write_pkit(folder: Path, clone: Path) -> Path:
@@ -565,13 +626,21 @@ def write_pkit(folder: Path, clone: Path) -> Path:
 def confinement(project_root: Path, commit: str) -> Generator[Confinement]:
     """The folders of one confined run at `commit`, for the length of the block.
 
-    Makes the run root and removes stale runs' folders, then makes the run's folder,
-    the clone, its provisioning, its workspace and the run's `pkit`. Raises `Refused`
-    when any of these cannot be made. The run's folder, the clone with it, is removed
-    on every exit."""
+    Judges the backbone's folders first (`backbone_folders`, ADR-118 point 2), then
+    makes the run root and removes the folders of runs whose process the backbone
+    reads as ended, then makes the run's folder, the clone, its provisioning, its
+    workspace and the run's `pkit`. Raises `Refused` when the backbone's folders
+    would open the person's files, or when any of these cannot be made. The run's
+    folder, the clone with it, is removed on every exit."""
+    backbone = backbone_folders.named()
+    problem = backbone_folders.problem(backbone, project_root)
+    if problem is not None:
+        raise Refused(problem)
     root = run_root(project_root)
-    remove_stale(root)
-    folder = _make_run_folder(root)
+    system = rp.this_system()
+    asking = reader(project_root, system)
+    remove_stale(root, asking, system)
+    folder = make_run_folder(root, asking, system)
     try:
         clone = folder / CLONE
         make_clone(project_root, commit, clone)
@@ -586,6 +655,7 @@ def confinement(project_root: Path, commit: str) -> Generator[Confinement]:
             workspace=workspace,
             temp=temp,
             pkit_folder=pkit_folder,
+            backbone_folders=backbone,
             warnings=warnings,
         )
     finally:
@@ -622,12 +692,14 @@ def request_block(
     made: Confinement, projection: Projection, excluded: Sequence[Sequence[str]]
 ) -> dict[str, Any]:
     """The request's `confined` block, as the runner reads it (ADR-066 point 2): the
-    run's folders, the person's checkout, the run's rules and its exclusions."""
+    run's folders, the folders its `pkit` reads the backbone's code from (ADR-118
+    point 2), the person's checkout, the run's rules and its exclusions."""
     return {
         "working_copy": str(made.clone),
         "workspace": str(made.workspace),
         "temp": str(made.temp),
         "pkit_folder": str(made.pkit_folder),
+        "backbone_folders": [str(folder) for folder in made.backbone_folders],
         "project_root": str(made.project_root),
         "rules": {
             "allow": [dict(rule) for rule in projection.allow],

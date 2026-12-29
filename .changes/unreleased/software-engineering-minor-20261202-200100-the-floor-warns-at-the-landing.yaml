@@ -1,0 +1,17 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+requires_capabilities:
+  project-management: release
+body: >
+  The floor of checks warns at the merge (DEC-005 point 2, #3635).
+  software-engineering fills project-management's point for checks at the
+  landing with the entry `software-engineering.floor`, whose command, the new
+  `pkit software-engineering landing-check`, runs the floor's check on the
+  pull request's head against its base's tip and answers with its findings in
+  the point's form. `land-work` shows what fails as a warning that slows the
+  merge and never refuses it. A project whose gate already runs the floor
+  removes the entry in its filler file for the point. The entry fills the
+  point the project-management this release writes defines, so the capability
+  needs that version.

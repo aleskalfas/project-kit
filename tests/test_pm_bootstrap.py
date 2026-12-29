@@ -401,10 +401,10 @@ NO_REMOTES = "no git remotes found\n"
 class _FakeGh:
     """Stands in for `gh`, so no test reaches GitHub.
 
-    Answers `gh repo view` as told, an empty label list, and refuses any other
-    `gh` call. With `on_path=False` it is not installed, and every `gh` call
-    fails as a missing program does. Any other program runs as it would. Every
-    `gh` call is recorded.
+    Answers `gh repo view` as told, an empty label list and an empty list of
+    issues, and refuses any other `gh` call. With `on_path=False` it is not
+    installed, and every `gh` call fails as a missing program does. Any other
+    program runs as it would. Every `gh` call is recorded.
     """
 
     def __init__(self, real_run, *, repo_view, on_path) -> None:
@@ -421,7 +421,7 @@ class _FakeGh:
             raise FileNotFoundError(2, "No such file or directory", "gh")
         if cmd[1:3] == ["repo", "view"]:
             return self._repo_view(cmd)
-        if cmd[1:3] == ["label", "list"]:
+        if cmd[1:3] in (["label", "list"], ["issue", "list"]):
             return subprocess.CompletedProcess(cmd, 0, stdout="[]", stderr="")
         raise AssertionError(f"unexpected gh call: {cmd}")
 
@@ -557,7 +557,11 @@ def test_dry_run_plans_when_the_repository_resolves(bs, installed, monkeypatch, 
     assert "Plan:" in out
     assert "+ create label `type:bug`" in out
     assert "no GitHub mutations" in out
-    assert all(c[1] in {"repo", "label"} for c in fake.calls)
+    # Reads alone: the repository, its labels, and its open issues for the question
+    # of the checks of waits (DEC-085 point 11).
+    assert all(
+        c[1:3] in (["repo", "view"], ["label", "list"], ["issue", "list"]) for c in fake.calls
+    )
 
 
 # --- the starter EPIC is found among the issues of work (#2139) ---------------
@@ -600,3 +604,188 @@ def test_a_state_issue_is_never_taken_for_the_starter_epic(bs, monkeypatch) -> N
     assert bs._starter_epic_already_filed() is False
     action = bs._file_starter_epic(dry_run=True)
     assert (action.status, action.detail) == ("created", "(dry-run) would file")
+
+
+# --- the install asks whether to turn the checks of waits on (DEC-085 point 11) ---
+# The install's bootstrap, the run that finds no stamp, asks the person at a
+# terminal, shows what the read of the tracker found, and records the answer as
+# `waits_checks` in the config. With nobody to ask, only the flag writes it. A
+# later run asks nothing, and nothing is written over a key the project holds.
+
+
+class _SetupGh(_FakeGh):
+    """`gh` for a bootstrap that runs its plan: the repository resolves, labels are
+    created, and `gh issue list` answers ``issues``, or fails where None."""
+
+    def __init__(self, real_run, *, issues: list[dict] | None) -> None:
+        super().__init__(real_run, repo_view=_repo_view_resolves("acme/widget"), on_path=True)
+        self._issues = issues
+
+    def __call__(self, cmd, *args, **kwargs):
+        if cmd and cmd[0] == "gh" and cmd[1:3] == ["label", "create"]:
+            self.calls.append(list(cmd))
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+        if cmd and cmd[0] == "gh" and cmd[1:3] == ["issue", "list"]:
+            self.calls.append(list(cmd))
+            if self._issues is None:
+                return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="gh: HTTP 502\n")
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(self._issues), stderr="")
+        return super().__call__(cmd, *args, **kwargs)
+
+
+def _setup(
+    bs,
+    monkeypatch,
+    cap: Path,
+    *args: str,
+    issues: tuple[dict, ...] | list[dict] | None = (),
+    terminal: bool = True,
+    replies: tuple[str, ...] = (),
+) -> tuple[int, _SetupGh, list[str]]:
+    """Run bootstrap with its plan confirmed, `gh` answering, a person at a terminal
+    or not, and each prompt answered by ``replies`` in turn. Returns the exit code,
+    the `gh` stand-in and the prompts the person was asked."""
+    fake = _SetupGh(subprocess.run, issues=list(issues) if issues is not None else None)
+    monkeypatch.setattr(bs.subprocess, "run", fake)
+    monkeypatch.setattr(bs.consent, "at_a_terminal", lambda: terminal)
+    prompts: list[str] = []
+    queue = list(replies)
+
+    def ask(prompt: str) -> str:
+        prompts.append(prompt)
+        if not queue:
+            raise EOFError
+        return queue.pop(0)
+
+    monkeypatch.setattr("builtins.input", ask)
+    return _main(bs, monkeypatch, cap, "--yes", *args), fake, prompts
+
+
+def _config_text(cap: Path) -> str:
+    return (cap / "project" / "config.yaml").read_text(encoding="utf-8")
+
+
+def _held(cap: Path) -> object:
+    from ruamel.yaml import YAML
+
+    return (YAML(typ="safe").load(_config_text(cap)) or {}).get("waits_checks", "absent")
+
+
+def _issue_lists(fake: _SetupGh) -> int:
+    return sum(1 for call in fake.calls if call[1:3] == ["issue", "list"])
+
+
+def test_the_install_asks_and_over_an_empty_tracker_its_default_is_on(
+    bs, installed, monkeypatch, capsys
+) -> None:
+    code, fake, prompts = _setup(bs, monkeypatch, installed, issues=[], replies=("",))
+    out = capsys.readouterr().out
+    assert code == 0
+    [prompt] = prompts
+    assert "`acme/widget` has no open issue." in prompt
+    assert prompt.endswith("[Y/n]: ")
+    assert _held(installed) is True
+    assert "Wrote `waits_checks: true`" in out
+    assert _config_text(installed).startswith("schema_version: 1\nworkstreams: []\n")
+    assert _issue_lists(fake) == 1
+
+
+def test_over_open_issues_its_default_is_off_and_it_points_to_the_conversion(
+    bs, installed, monkeypatch, capsys
+) -> None:
+    issues = [{"number": 4, "body": ""}, {"number": 7, "body": ""}]
+    code, _, prompts = _setup(bs, monkeypatch, installed, issues=issues, replies=("",))
+    assert code == 0
+    [prompt] = prompts
+    assert "`acme/widget` has 2 open issues." in prompt
+    assert "pkit pm convert-waits" in prompt
+    assert prompt.endswith("[y/N]: ")
+    assert _held(installed) is False
+
+
+def test_a_tracker_that_could_not_be_read_defaults_off(bs, installed, monkeypatch) -> None:
+    code, _, prompts = _setup(bs, monkeypatch, installed, issues=None, replies=("",))
+    assert code == 0
+    assert "could not be read" in prompts[0] and prompts[0].endswith("[y/N]: ")
+    assert _held(installed) is False
+
+
+def test_the_person_may_turn_them_on_over_open_issues(bs, installed, monkeypatch) -> None:
+    issues = [{"number": 4, "body": ""}]
+    code, _, _ = _setup(bs, monkeypatch, installed, issues=issues, replies=("y",))
+    assert code == 0
+    assert _held(installed) is True
+
+
+def test_with_nobody_to_ask_nothing_is_written(bs, installed, monkeypatch, capsys) -> None:
+    code, _, prompts = _setup(bs, monkeypatch, installed, issues=[], terminal=False)
+    out = capsys.readouterr().out
+    assert code == 0 and prompts == []
+    assert _held(installed) == "absent"
+    assert "nobody was at a terminal" in out and "--waits-checks" in out
+
+
+@pytest.mark.parametrize(
+    ("flag", "value"), [("--waits-checks", True), ("--no-waits-checks", False)]
+)
+def test_with_nobody_to_ask_the_flag_writes_the_key(
+    bs, installed, monkeypatch, flag, value
+) -> None:
+    code, fake, prompts = _setup(bs, monkeypatch, installed, flag, terminal=False)
+    assert code == 0 and prompts == []
+    assert _held(installed) is value
+    assert _issue_lists(fake) == 0
+
+
+def test_a_later_run_asks_nothing(bs, installed, monkeypatch, capsys) -> None:
+    bs.bootstrap_gate.write_stamp(installed, by=bs.bootstrap_gate.BY_BOOTSTRAP)
+    code, fake, prompts = _setup(bs, monkeypatch, installed, issues=[], replies=("y",))
+    assert code == 0 and prompts == []
+    assert _held(installed) == "absent"
+    assert _issue_lists(fake) == 0
+    assert "checks of waits" not in capsys.readouterr().out
+
+
+def test_a_later_run_takes_the_flag(bs, installed, monkeypatch) -> None:
+    bs.bootstrap_gate.write_stamp(installed, by=bs.bootstrap_gate.BY_BOOTSTRAP)
+    code, _, _ = _setup(bs, monkeypatch, installed, "--waits-checks", terminal=False)
+    assert code == 0
+    assert _held(installed) is True
+
+
+@pytest.mark.parametrize("held", ["true", "false"])
+def test_a_key_the_project_holds_is_never_asked_about_nor_written_over(
+    bs, installed, monkeypatch, capsys, held
+) -> None:
+    config = installed / "project" / "config.yaml"
+    config.write_text(_config_text(installed) + f"waits_checks: {held}\n", encoding="utf-8")
+    before = _config_text(installed)
+    code, _, prompts = _setup(bs, monkeypatch, installed, "--waits-checks", replies=("y",))
+    assert code == 0 and prompts == []
+    assert _config_text(installed) == before
+    assert "writes nothing over it" in capsys.readouterr().out
+
+
+def test_a_dry_run_says_what_it_would_ask_and_writes_nothing(
+    bs, installed, monkeypatch, capsys
+) -> None:
+    code, _, prompts = _setup(bs, monkeypatch, installed, "--dry-run", issues=[], replies=("y",))
+    out = capsys.readouterr().out
+    assert code == 0 and prompts == []
+    assert _held(installed) == "absent"
+    assert "would ask whether to turn the checks of waits on, its default answer on" in out
+
+
+def test_a_run_whose_plan_fails_asks_nothing(bs, installed, monkeypatch) -> None:
+    fake = _SetupGh(subprocess.run, issues=[])
+
+    def failing(cmd, *args, **kwargs):
+        if cmd and cmd[0] == "gh" and cmd[1:3] == ["label", "create"]:
+            return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="HTTP 502")
+        return fake(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(bs.subprocess, "run", failing)
+    monkeypatch.setattr(bs.consent, "at_a_terminal", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda _prompt: pytest.fail("asked"))
+    assert _main(bs, monkeypatch, installed, "--yes") == 1
+    assert _held(installed) == "absent"

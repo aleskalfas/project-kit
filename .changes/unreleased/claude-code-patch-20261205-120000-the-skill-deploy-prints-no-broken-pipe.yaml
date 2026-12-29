@@ -1,0 +1,8 @@
+component: claude-code
+kind: patch
+custom:
+  category: Fixed
+body: >
+  Deploying skills, as installing a capability or a sync does, no longer
+  prints `echo: write error: Broken pipe` where bash runs with SIGPIPE
+  ignored, as it may under a version manager's shim.

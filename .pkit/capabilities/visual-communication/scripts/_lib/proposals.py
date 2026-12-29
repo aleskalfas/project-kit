@@ -207,7 +207,7 @@ def settled(move: Move) -> Iterator[str]:
     assert move.writer is not None
     yield from look.stated
     yield (
-        f"nothing to move: `{look.piece.name}` holds {looks.versions_said(look.after)}, and "
+        f"nothing to move: `{look.piece.name}` holds {look.held.lock_said(look.after)}, and "
         f"version {move.writer.number}, which wrote its current copy, was made under that lock"
     )
 
@@ -391,7 +391,7 @@ def report(planned: Planned) -> Iterator[str]:
     export = planned.export
     piece = export.piece
     moved = "lock" if planned.piece_file is not None else "lock as it stands"
-    yield f"{moved}: {looks.versions_said(planned.move.look.after)}"
+    yield f"{moved}: {planned.move.look.held.lock_said(planned.move.look.after)}"
     for edit in planned.edits:
         yield f"edit named: {edit.said}"
     for name in planned.not_edited:

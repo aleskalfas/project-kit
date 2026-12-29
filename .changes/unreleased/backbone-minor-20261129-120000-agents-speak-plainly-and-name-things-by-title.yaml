@@ -1,0 +1,19 @@
+component: backbone
+kind: minor
+custom:
+  category: Changed
+body: >
+  Core rule 18 (`backbone:RS-OPS-018`) now covers everything with an
+  identifier that a person reads, issues, pull requests and commits as well as
+  rules and records: an agent names each by its title or a short summary, with
+  the identifier after it, never a bare number, while text a tool reads, such
+  as a closing keyword or a branch name, keeps the form the tool needs. A new
+  core rule 25 (`backbone:RS-OPS-025`) has an agent write to the user in
+  plain words without jargon, replace or explain a term of its own they have not used, walk
+  one concrete case through each choice it puts to them, keep it short with
+  the question or the result first, and reread what it
+  writes as someone who has followed the conversation but seen none of the
+  files or output it worked from. The set `OPS` moves to 9.0.0,
+  since one rule is tightened and one added, and its budget rises from 2371 to
+  2668 words to hold them. No migration: `.pkit/rules/core.md` keeps its path
+  and arrives by sync as before.

@@ -1,0 +1,6 @@
+component: living-docs
+kind: none
+body: >
+  project-kit's own living-docs configuration places the
+  software-engineering-python capability's page in the user space. No
+  behaviour changes.

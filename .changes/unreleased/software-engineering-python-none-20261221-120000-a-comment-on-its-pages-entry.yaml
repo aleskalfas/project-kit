@@ -1,0 +1,7 @@
+component: software-engineering-python
+kind: none
+body: >
+  Internal. A comment in the capability's package no longer says that an entry
+  of the list of pages of good practice refuses a kind and the files it covers.
+  The capability's own entry is as it was, so its page still binds on every
+  file.

@@ -62,10 +62,12 @@ def test_shipped_config_schema_is_draft_2020_12_without_a_version_key() -> None:
         "decisions",
         "docs",
         "friction",
+        "delegation",
         "connections",
         "process",
         "repository",
         "rule-sets",
+        "cleanup",
         "project",
     }
 
@@ -136,7 +138,17 @@ friction:
   places: [docs/**/*.md]
   surface: [docs/**]
   exclude: [docs/guide.md]
-  delegate: project-manager
+delegation:
+  level: land
+  stops: off
+  areas:
+    guides: {paths: [docs/**], level: answer}
+  tests: []
+  packages: [{file: docs/guide.md}]
+  declaration:
+    delegate: project-manager
+    merge-publishes: false
+    reviewers: {merge: [pm-reviewer]}
 connections:
   providers:
     pkit::work-tracking: project-management
@@ -167,6 +179,30 @@ def test_refuse_proposals_takes_only_a_boolean(make_adopter_repo: MakeAdopterRep
     report = _run(repo)
 
     assert _paths(report, cv.Severity.ERROR) == ["/decisions/refuse-proposals"]
+
+
+def test_the_cleanup_block_is_valid_at_the_top_level(make_adopter_repo: MakeAdopterRepo) -> None:
+    repo = make_adopter_repo()
+    _write_config(
+        repo,
+        "cleanup:\n  standing-consents:\n    finished-worktrees: true\n"
+        "    untouched-worktrees: false\n    old-workspace-entries: true\n"
+        "  space-limit: 5GB\n",
+    )
+    assert _run(repo).findings == ()
+
+
+def test_a_consent_to_no_kind_and_a_limit_that_is_no_size_fail(
+    make_adopter_repo: MakeAdopterRepo,
+) -> None:
+    repo = make_adopter_repo()
+    _write_config(
+        repo,
+        "cleanup:\n  standing-consents:\n    everything: true\n  space-limit: big\n",
+    )
+    paths = _paths(_run(repo), cv.Severity.ERROR)
+    assert "/cleanup/space-limit" in paths
+    assert any(path.startswith("/cleanup/standing-consents") for path in paths)
 
 
 def test_a_misspelt_refuse_proposals_fails_validation(make_adopter_repo: MakeAdopterRepo) -> None:
@@ -347,83 +383,171 @@ def test_friction_mode_value_is_checked(make_adopter_repo: MakeAdopterRepo) -> N
     assert _paths(report, cv.Severity.ERROR) == ["/friction/mode", "/friction/status-job"]
 
 
-# --- the delegate (COR-064 point 2) ----------------------------------------
+# --- the delegation setting (ADR-126 point 6) ------------------------------
 
 
-def test_delegate_naming_a_capability_agent_validates(make_adopter_repo: MakeAdopterRepo) -> None:
-    repo = make_adopter_repo(capabilities=("project-management",))
-    _write_config(repo, "friction:\n  delegate: project-manager\n")
-    assert _run(repo).findings == ()
+def _delegate(name: str) -> str:
+    return f"delegation: {{level: answer, declaration: {{delegate: {name}}}}}\n"
 
 
-def test_delegate_naming_a_project_agent_that_takes_the_role_validates(
+def _judged(report: cv.ConfigReport) -> list[tuple[str, cv.Severity]]:
+    return [(f.path, f.severity) for f in report.findings]
+
+
+def test_a_delegate_an_installed_capability_ships_validates(
     make_adopter_repo: MakeAdopterRepo,
 ) -> None:
-    repo = make_adopter_repo()
-    own = repo.pkit / "agents" / "project" / "answers-keeper"
-    own.mkdir(parents=True)
-    (own / "answers-keeper.md").write_text(
-        "---\nname: answers-keeper\nreads:\n  records:\n    - COR-050\n    - COR-064\n---\n",
-        encoding="utf-8",
-    )
-    _write_config(repo, "friction:\n  delegate: answers-keeper\n")
+    repo = make_adopter_repo(capabilities=("project-management",))
+    _write_config(repo, _delegate("project-manager"))
     assert _run(repo).findings == ()
 
 
 @pytest.mark.parametrize(
-    "front_matter",
+    ("front_matter", "takes_the_role"),
     [
-        None,  # the critic, as core ships it: it reads no record of the role
-        "---\nname: answers-keeper\n---\n",
-        "---\nname: answers-keeper\nreads: [COR-064]\n---\n",
-        "no front matter at all\n",
-        "---\nname: [unclosed\n---\n",
+        ("---\nname: keeper\nreads:\n  records:\n    - COR-064\n    - COR-072\n---\n", True),
+        ("---\nname: keeper\nreads:\n  records:\n    - COR-064\n---\n", False),
+        ("---\nname: keeper\n---\n", False),
+        ("---\nname: keeper\nreads: [COR-072]\n---\n", False),
+        ("no front matter at all\n", False),
+        ("---\nname: [unclosed\n---\n", False),
     ],
 )
-def test_delegate_whose_definition_does_not_take_the_role_is_a_warning(
-    make_adopter_repo: MakeAdopterRepo, front_matter: str | None
+def test_a_delegate_whose_definition_does_not_take_the_role_is_a_warning(
+    make_adopter_repo: MakeAdopterRepo, front_matter: str, takes_the_role: bool
 ) -> None:
-    """An agent that says nothing of when it decides as the delegate makes no agent
-    decide (COR-064 point 2): a warning, which fails nothing."""
     repo = make_adopter_repo()
-    name = "critic"
-    if front_matter is not None:
-        name = "answers-keeper"
-        own = repo.pkit / "agents" / "project"
-        own.mkdir(parents=True, exist_ok=True)
-        (own / f"{name}.md").write_text(front_matter, encoding="utf-8")
-    _write_config(repo, f"friction:\n  delegate: {name}\n")
+    own = repo.pkit / "agents" / "project"
+    own.mkdir(parents=True, exist_ok=True)
+    (own / "keeper.md").write_text(front_matter, encoding="utf-8")
+    _write_config(repo, _delegate("keeper"))
+    report = _run(repo)
+    warned = [("/delegation/declaration/delegate", cv.Severity.WARNING)]
+    assert _judged(report) == ([] if takes_the_role else warned)
+
+
+def test_a_role_that_names_no_agent_fails_and_the_delegate_is_no_merge_reviewer(
+    make_adopter_repo: MakeAdopterRepo,
+) -> None:
+    repo = make_adopter_repo(capabilities=("project-management",))
+    _write_config(
+        repo,
+        "delegation:\n  declaration:\n    delegate: project-manager\n"
+        "    reviewers: {merge: [nobody, critic, project-manager]}\n",
+    )
+    assert _judged(_run(repo)) == [
+        ("/delegation/declaration/reviewers/merge/0", cv.Severity.ERROR),
+        ("/delegation/declaration/reviewers/merge/2", cv.Severity.WARNING),
+    ]
+
+
+def test_an_area_or_a_publishing_file_that_matches_nothing_fails(
+    make_adopter_repo: MakeAdopterRepo,
+) -> None:
+    repo = make_adopter_repo()
+    repo.write({"src/app.py": "", "VERSION": "1\n"})
+    _write_config(
+        repo,
+        "delegation:\n  areas:\n"
+        "    live: {paths: [src/**, gone/**], level: ask}\n"
+        "    a/b: {paths: [gone/**], level: ask}\n"
+        "  declaration: {merge-publishes: [VERSION, RELEASE]}\n",
+    )
+    assert _judged(_run(repo)) == [
+        ("/delegation/areas/a~1b", cv.Severity.ERROR),
+        ("/delegation/declaration/merge-publishes/1", cv.Severity.ERROR),
+    ]
+
+
+def test_a_tests_or_packages_entry_that_finds_nothing_is_a_warning(
+    make_adopter_repo: MakeAdopterRepo,
+) -> None:
+    repo = make_adopter_repo()
+    repo.write(
+        {
+            "pyproject.toml": '[project]\ndependencies = []\n[[tool.x]]\nneeds = ["a"]\n',
+            "package.json": '{"dependencies": {"left": "1"}}',
+            "deps.yaml": "needs: {one: 1}\n",
+            "page.md": "---\nneeds: [a]\n---\nbody\n",
+            "broken.toml": "= no\n",
+            "deps.lock": "left 1\n",
+        }
+    )
+    _write_config(
+        repo,
+        "delegation:\n  tests: [tests/**, '*.toml']\n  packages:\n"
+        "    - {file: pyproject.toml, keys: [project.dependencies, 'tool.x.*.needs', tool.y]}\n"
+        "    - {file: package.json, keys: ['dependencies.*', devDependencies]}\n"
+        "    - {file: deps.yaml, keys: [needs.one, needs.two]}\n"
+        "    - {file: page.md, keys: [needs, body]}\n"
+        "    - {file: broken.toml, keys: [a]}\n"
+        "    - {file: deps.lock, keys: [a]}\n"
+        "    - {file: deps.lock}\n"
+        "    - {file: gone.lock}\n",
+    )
     report = _run(repo)
     assert report.errors == ()
-    assert _paths(report, cv.Severity.WARNING) == ["/friction/delegate"]
-    assert "does not declare that it reads COR-064" in report.findings[0].message
-
-
-def test_delegate_naming_no_agent_of_the_project_is_an_error(
-    make_adopter_repo: MakeAdopterRepo,
-) -> None:
-    # project-manager ships with project-management, which is not installed here.
-    repo = make_adopter_repo()
-    _write_config(repo, "friction:\n  delegate: project-manager\n")
-    report = _run(repo)
-    assert [(f.path, f.severity) for f in report.findings] == [
-        ("/friction/delegate", cv.Severity.ERROR)
+    assert _paths(report) == [
+        "/delegation/tests/0",
+        "/delegation/packages/0/keys/2",
+        "/delegation/packages/1/keys/1",
+        "/delegation/packages/2/keys/1",
+        "/delegation/packages/3/keys/1",
+        "/delegation/packages/4/keys/0",
+        "/delegation/packages/5/keys/0",
+        "/delegation/packages/7/file",
     ]
-    assert "names no agent of the project" in report.errors[0].message
-    assert "COR-064 point 2" in report.errors[0].message
 
 
-def test_delegate_that_is_not_an_agent_name_is_refused_once(
-    make_adopter_repo: MakeAdopterRepo,
+@pytest.mark.parametrize(
+    ("config", "where", "said"),
+    [
+        ("delegation: {level: accept}\n", "/delegation/level", "not built yet, use `land`"),
+        ("delegation: {levels: ask}\n", "/delegation/levels", "did you mean 'level'"),
+        ("delegaton: {level: ask}\n", "/delegaton", "reads ask until it is mended"),
+    ],
+)
+def test_a_fault_in_the_setting_is_one_finding_that_says_what_to_mend(
+    make_adopter_repo: MakeAdopterRepo, config: str, where: str, said: str
 ) -> None:
     repo = make_adopter_repo()
-    _write_config(repo, "friction:\n  delegate: Project Manager\n")
+    _write_config(repo, config)
     report = _run(repo)
-    # The shape pass refuses it, and the agent check does not judge it again.
-    assert [(f.path, f.severity) for f in report.findings] == [
-        ("/friction/delegate", cv.Severity.ERROR)
-    ]
-    assert "does not match" in report.errors[0].message
+    assert _judged(report) == [(where, cv.Severity.ERROR)]
+    assert said in report.errors[0].message
+
+
+@pytest.mark.parametrize(
+    ("setting", "said"),
+    [
+        ("", "move it to `delegation.declaration.delegate`"),
+        (_delegate("critic"), "remove it, since the setting names the same agent"),
+        (_delegate("architect"), "until then nobody decides"),
+    ],
+)
+def test_the_delegate_s_old_place_fails_while_it_stands(
+    make_adopter_repo: MakeAdopterRepo, setting: str, said: str
+) -> None:
+    repo = make_adopter_repo()
+    _write_config(repo, f"friction: {{delegate: critic}}\n{setting}")
+    errors = _run(repo).errors
+    assert [f.path for f in errors] == ["/friction/delegate"]
+    assert said in errors[0].message
+
+
+@pytest.mark.parametrize(
+    "key", ["delegation.level", "delegation.areas.x.level", "delegation", "friction.delegate"]
+)
+def test_config_set_refuses_the_delegation_setting(
+    make_adopter_repo: MakeAdopterRepo, monkeypatch: pytest.MonkeyPatch, key: str
+) -> None:
+    repo = make_adopter_repo()
+    path = _write_config(repo, "name: example\n")
+    monkeypatch.chdir(repo.root)
+    result = CliRunner().invoke(main, ["config", "set", key, "ask", "--yes"])
+    assert result.exit_code != 0
+    assert "a person writes it" in result.output
+    assert path.read_text(encoding="utf-8") == "name: example\n"
 
 
 # --- process journal logging (COR-033 point 7) -----------------------------

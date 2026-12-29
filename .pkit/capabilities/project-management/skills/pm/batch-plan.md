@@ -31,13 +31,13 @@ Per [project-management:DEC-054-use-case-validation], a slicing is checked again
 | The document | State | What the step does |
 |---|---|---|
 | `outcome` is `undefined` or `unfilled` | off | Nothing. No Use cases column in step 3, no `## Use cases` section in step 6, and nothing said about use cases. |
-| `outcome` is `resolved`, no filler's `state` is `inert`, `value` has entries | has entries | Walks them. |
-| `outcome` is `resolved`, no filler's `state` is `inert`, `value` is empty | empty | Plans the prerequisite Task ahead of work that touches what users do, unless a declined answer is kept (step 3). |
-| `outcome` is `resolved`, and a filler's `state` is `inert` | partly checked | Walks what the point holds, and says the set may be incomplete. |
+| `outcome` is `resolved`, `fillers` is listed and each one's `state` is `taken` or `passed over`, `value` has entries | has entries | Walks them. |
+| `outcome` is `resolved`, `fillers` is listed and each one's `state` is `taken` or `passed over`, `value` is empty | empty | Plans the prerequisite Task ahead of work that touches what users do, unless a declined answer is kept (step 3). |
+| `outcome` is `resolved`, and a filler's `state` is neither `taken` nor `passed over` — `inert`, or a state this table does not list — or the document has no `fillers` | partly checked | Walks what the point holds, and says the set may be incomplete. |
 | any other `outcome`, including one this table does not list; no document; a `schema_version` other than 1 | could not check | Says the use cases could not be read, and why, and goes on without the step. |
 
 - **With entries, walk the active use cases against the intent.** A withdrawn use case is history: no new work serves it. Where an entry carries `path`, read that document for what the use case says; where the entries carry none, map the intent from titles alone and say so in the plan. Note three things for the gate: the use cases each planned Feature and Task serves; each use case the intent touches that no planned issue names; and the behaviour the plan builds that no use case describes.
-- **Partly checked: walk the entries the point holds**, as above. The plan says the set may be incomplete and names the filler that gave no answer, with its `reason`. Behaviour that no held use case describes is shown as a *possible* gap, since the missing filler may describe it. An empty `value` in this state is not the empty set: it does not lead to the prerequisite Task.
+- **Partly checked: walk the entries the point holds**, as above. The plan says the set may be incomplete, and why: it names each filler that gave no answer, or is in a state this table does not list, with its `reason`, or says that the document has no `fillers`. Behaviour that no held use case describes is shown as a *possible* gap, since the missing filler may describe it. An empty `value` in this state is not the empty set: it does not lead to the prerequisite Task.
 - **With an empty set, there is nothing to walk.** No use case has settled, so no planned issue cites one. Whether the plan opens with a prerequisite Task to author them depends on what the planned work does, so step 3 decides it after slicing ("Over an empty set: the prerequisite Task").
 - **Could not check: say so, and why** — the document's `why`, and each inert filler's `reason` — then go on to step 3 without the step. An unread point is never read as an empty set: no prerequisite Task, and no claim that the project has no use cases.
 - **Do not write use cases.** Their authoring is planned as work. Suggest no id for a use case that has not settled: an id is settled once its use case reaches the default branch.
@@ -50,7 +50,20 @@ Judge each choice:
 
 - **Settled:** an accepted record decides it, or merged code shows a pattern the Tasks can follow. Say which record, or which code.
 - **In hand:** an open foundation's Feature lists it under its `## Shared choices`. Plan no foundation of your own for it, and plan the slices once that Feature closes.
-- **Open:** nothing settles it, so the work needs a foundation. Say whether the foundation settles it by a record or by its walking skeleton.
+- **Open:** nothing settles it, so the work needs a foundation. Say whether the foundation settles it by a record or by its walking skeleton. A choice the work sets out to replace counts as open, where its Tasks would share the new one: what settles the old choice settles nothing about the new.
+
+**Then say whether the work takes a design brief,** where software-engineering is installed, as the installed capabilities of `pkit status` show ([software-engineering:DEC-020-design-brief]). A brief is one architecture record that holds the work's main choices, a point for each. Where the capability is not installed, skip this: the plan carries no such line, and nothing in it mentions a brief.
+
+- **A main choice** is a system's main parts, its storage, a framework, its architecture style, a pattern that decides how its main parts work together, or how it meets another system ([software-engineering:DEC-020-design-brief] point 1).
+- **A standing brief** is an accepted architecture record whose front matter carries `design-brief: true`, and which no later record supersedes.
+- **"Design brief: yes",** in either case:
+  - A main choice is open, as judged above, so the work's Tasks would share it. The brief is the first Task of the foundation.
+  - The work changes a main choice of a standing brief, even where only one Task makes the change. The new brief takes a Task of its own, as below.
+- **"Design brief: no, because …"** in every other plan, with the reason in a few words, such as one of these:
+  - It settles no shared choice, or one Task alone makes the choice.
+  - Its open choices are conventions, which the skeleton settles.
+  - An accepted brief settles its main choices, or an open foundation's brief will.
+  - The work was already sliced, or its foundation already held an accepted record, when the project took [software-engineering:DEC-020-design-brief] (its point 8).
 
 **A record that serves one Task rides that Task.** A choice only one Task makes is no shared choice, so it calls for no foundation (DEC-060 point 1). Where such a choice needs a record:
 
@@ -58,14 +71,19 @@ Judge each choice:
 - **No Task of its own** is planned for the record.
 - **Refused:** the change closes, as COR-066 point 1 says, and the Task goes back to be planned again.
 
-A record that changes a foundation's record does not ride a Task: the change goes through a Task of its own (DEC-060 point 5).
+A record that changes a foundation's record does not ride a Task: the change goes through a Task of its own (DEC-060 point 5). So does a change to a convention a foundation set, through a Task that changes the skeleton's code. Where software-engineering is installed and the convention has an entry in the conventions corpus, that Task changes the entry too, and a person accepts the changed entry with that Task's change, as with the skeleton's. Its body says so.
+
+**A change to a main choice of a standing brief takes a Task of its own,** where software-engineering is installed ([software-engineering:DEC-020-design-brief] points 1 and 6). That Task writes a new brief, which supersedes the standing one, and only the person accepts it. The piece that needs the change waits on that Task, and makes no other choice meanwhile. Where several Tasks would share the new choice, it is open: the new brief is then the first Task of a foundation. A piece that only adds to a standing brief changes none of its main choices, so it takes no brief, and any record it needs rides it.
 
 Where every choice is settled, slice the work at once, as the rest of this step says. Otherwise this plan is the first of two, and files an EPIC even for a single deliverable (DEC-060 points 2 to 4):
 
-- **The EPIC** for the work holds the intent in its body, and an outline of the slices under `## Outline of the slices` ([project-management:DEC-004-six-level-hierarchy]). The outline names each foundation's Feature the slices wait for. No slice is filed.
+- **The EPIC** for the work holds the intent in its body, and an outline of the slices under `## Outline of the slices` ([project-management:DEC-004-six-level-hierarchy]). The outline names each foundation's Feature the slices wait for. No slice is filed. Where the plan says "Design brief: yes", the body carries that line too, so whoever closes the EPIC knows to post the work's summary first ([transition-state](transition-state.md), "Close a container").
 - **The foundation's Feature,** where a choice is open, sits under the EPIC. Its body lists the choices it settles under `## Shared choices`, so that any later filer finds them.
 - **The records come first.** The Feature's first Task holds a record of each architectural choice. The architect agent authors the records where the project deploys it, and the builder otherwise. The person's acceptance of each record is one of that Task's acceptance criteria, so the Task cannot close on a draft.
+  - **With "Design brief: yes",** the first Task is the brief, and its title says so. The brief holds every main choice, and the foundation's other architectural choices where they fit. A record of its own, for one that does not fit, goes in the same Task ([software-engineering:DEC-020-design-brief] point 2).
+  - **Only the person accepts the brief,** never a delegate ([software-engineering:DEC-020-design-brief] point 5). The Task's criterion says that. So the Feature cannot close, and the slices cannot be planned, before the person has accepted it.
 - **Then the walking skeleton:** one thin slice that runs end to end through each layer the work touches, built on the accepted records. Its merged code settles the choices of convention, such as the layout of the code and of its tests.
+- **Its conventions in the corpus, where software-engineering is installed,** as the installed capabilities of `pkit status` show. Where the conventions corpus that capability reads offers a location the project owns, the skeleton's change also writes into it each convention the skeleton settles. A person accepts the entries with that change, as an act of their own beside authorising its merge, which accepts none. The change merges only once they are accepted, so they stand before the second plan (DEC-060 point 2). The skeleton's Task says so in its body. Whether the corpus offers such a location is for its builder to find ([software-engineering:DEC-004-skeleton-conventions-in-corpus] point 4), so plan the step wherever the capability is installed. It holds too for the first slice that the skeleton is folded into.
 - **One Task at a time, at High priority.** Each Task of the foundation names the one before it in its `## Dependencies` section, so one is ready at a time. Each takes High priority, since the slices wait for them. Where one agent builds all the work in order, the person may fold the skeleton into the first slice: the foundation is then the records' Task and that slice, and the records still come first.
 - **The Tasks filed already.** A Task in Todo or Backlog that would make one of the foundation's choices gains the foundation's Feature in its `## Dependencies` section. A Task In Progress or in Review that already makes one goes on: the foundation's first Task names it among its dependencies, and its records start from what that Task chose.
 
@@ -109,7 +127,7 @@ The Pool column names the pool of each Task's milestone, or `none`. The approval
 
 Per [project-management:DEC-029-project-manager-agent-shape]'s reviewer-invocation discipline:
 
-- **Multi-issue arcs (≥3 issues to file)** invoke the `critic` agent against the proposed slicing. Count the issues as they were before step 3's fold, so a fold never skips the review (DEC-066 point 2). Pass the slicing table, the shared choices with their judgements, and the source reference document.
+- **Multi-issue arcs (≥3 issues to file)** invoke the `critic` agent against the proposed slicing. Count the issues as they were before step 3's fold, so a fold never skips the review (DEC-066 point 2). Pass the slicing table, the shared choices with their judgements, the design brief's line where the plan carries one, and the source reference document.
 - **Cross-component work (≥3 components touched, or any work introducing a new abstraction)** additionally invoke the `architect` agent.
 - **Narrow single-issue work** skips the reviewer pass.
 
@@ -122,6 +140,7 @@ Present the slicing to the user as a single message:
 - The slicing table.
 - The dependency chain (explicit ordering).
 - Where step 3 named shared choices: each shared choice with its judgement. A settled choice says where it is settled, one in hand names its foundation's Feature, and an open one says whether the foundation's records or its skeleton settle it. The person may overrule any judgement. A first plan says that the slices wait for a second plan, once the foundation's Feature closes ([project-management:DEC-060-foundation-before-slices] point 3).
+- Where software-engineering is installed, the line of step 3, in every plan, a second plan among them: "Design brief: yes" or "Design brief: no, because …". The person may ask for a brief the plan leaves out ([software-engineering:DEC-020-design-brief] point 1).
 - A first plan's edits to issues already filed: each Task that gains the foundation's Feature among its dependencies, and each Task In Progress or in Review that the foundation's first Task names.
 - Each fold of step 3, with the work it plans as one Task and your estimate that one review can read it and one build finish it. The person may split it ([project-management:DEC-066-fold-tasks-that-share-a-file] points 2 and 3).
   - **An open Task that takes in work:** its new title, where it changes, what it now depends on, and where its classification, Milestone or state differs from what the plan would give the work (DEC-066 point 4).
@@ -152,12 +171,16 @@ Over an empty set, tell a decline from a correction:
 
 In dependency order (parents before children so parent-ref values are available):
 
+- **Each Task records its waits** ([project-management:DEC-085-issue-waits] point 6): file it with `--waits-on N` for each issue its `## Dependencies` section names as one it comes after, or with `--waits-on-nothing` where it comes after none. A wait added to a Task already filed goes through `pkit pm edit-issue <N> --add-wait <M>`, beside the line its section gains. Once the project turns the checks of waits on, a Task filed with neither is refused, and the pool reads only the waits, so a dependency named in prose alone holds nothing back.
+
 - **A first plan** files the EPIC, then the foundation's Feature, then its Tasks in their order, so that each names the one before by number. It then names the Feature in the EPIC's `## Outline of the slices`, with `edit-issue`. It adds the Feature to the `## Dependencies` section of each Task already filed that the gate listed, and names each Task In Progress or in Review in the first Task's section.
+- **A new brief for one piece** (step 3's change to a standing brief): file its Task first, then the piece with `--waits-on` that Task. Where the piece sits under no EPIC, its body carries the line "Design brief: yes", since the work's summary goes on it.
 - **An edit the clash guard refuses,** on a Task another instance owns, is never bypassed: name the Task to the user, who settles it with that Task's owner.
 - **An open Task that takes in work** (step 3's fold): first file each planned Task it now depends on, so its new body can name each by number. Just before you write to it, read its lifecycle state with `pkit pm detect-state <N>`, and look for its branch with `git ls-remote --heads origin "*/<N>-*"`. Where it is still in Todo or Backlog with no branch, write its new body with `pkit pm edit-issue <N> --body-file <file> --yes`, each piece of work with a criterion of its own. Its `## Dependencies` section names all it now depends on. Pass `--title "<title>"` too where the gate showed a new title.
   - **Started since the gate,** or refused by the clash guard: write nothing to it, and ask the user where the work goes (DEC-066 point 4).
 - **From a planner's seat,** `create-issue` files with no owner, so each Task enters the pool that every seat shares once it is in Backlog ([work-loop](work-loop.md)). Where the topology declares pools, it enters the pool of its Milestone instead.
-- For each ticket: call `scripts/create-issue.py` with `--type`, `--title`, `--kind`, `--workstream`, `--priority`, `--parent` (if any), `--yes` — and, when the plan originated from a feedback/change-request report #N, `--from-report N` so each filed issue is auto-linked into #N's `## Tracked by` (per [project-management:DEC-048-from-report-auto-link]; a link failure exits 4 with a remediation command and never rolls the issue back).
+- **From a lead's seat,** pass `--for-workers` for each issue you leave to your workers, so it files with no owner and becomes ready for them. File without it only what you build yourself, which your clone then owns ([project-management:DEC-081-delegation-between-seats] point 3).
+- For each ticket: call `scripts/create-issue.py` with `--type`, `--title`, `--kind`, `--workstream`, `--priority`, `--parent` (if any), `--yes` — and, when the plan originated from a feedback/change-request report #N, `--from-report N` so each filed issue is auto-linked into #N's `## Tracked by` (per [project-management:DEC-048-from-report-auto-link]; a link failure exits 4 with a remediation command and never rolls the issue back). Exit 5 means the issue is filed and a later step its filing requires failed, such as its card not added to the board: count the issue as filed, carry the step the script names into the summary, and go on to the next issue, never filing it again.
 - Parse the script's `[ok] created: <URL>` line for the new issue number.
 - Immediately call `scripts/edit-issue.py --body-file <tmp> --yes` to overwrite the auto-generated template body with the planned body content (the create-issue.py script produces a placeholder body; the real content is what was approved at the gate). When a Feature or Task names use cases, its body lists them in a `## Use cases` section, one per line (`- UC-003 — <the use case's title>`); an issue that serves none has no such section, and neither has a body of another type.
 - `edit-issue` reports on that section at warning severity and never refuses the edit over it. A use-case citation warning on a body the plan wrote means it cites a use case the point does not hold — a mistyped id, or one that has not settled. Correct the body (fix or drop the id) and re-run `edit-issue` rather than leave the guess filed. The other thing it may say is that citations were not checked — the point could not be read, or it answered without a filler that was meant to answer. That is a notice about the check, not a finding against the body: pass it on to the user and go on.

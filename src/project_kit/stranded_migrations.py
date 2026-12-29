@@ -308,19 +308,19 @@ def _with_moves(
     default branch records for its tier, as `check-diff` names one."""
     if branch.commit is None or branch.ref is None:
         raise _unnamed(f"the default branch {branch.name!r} has no commit yet.")
-    tree = CommitTree(target_root, branch.commit)
-    files = tree.files()
-
-    def read(rel: str) -> bytes | None:
-        return tree.read_bytes([rel])[rel]
-
     recorded: dict[TierKey, str | None] = {}
     keys: set[TierKey] = {(target.tier, target.component) for target, _ in judged}
-    for key in keys:
-        try:
-            recorded[key] = migrations.recorded_version(key[0], key[1], read)
-        except click.ClickException as exc:
-            raise _unnamed(f"at {branch.ref}, {exc.message}") from None
+    with CommitTree(target_root, branch.commit) as tree:
+        files = tree.files()
+
+        def read(rel: str) -> bytes | None:
+            return tree.read_bytes([rel])[rel]
+
+        for key in keys:
+            try:
+                recorded[key] = migrations.recorded_version(key[0], key[1], read)
+            except click.ClickException as exc:
+                raise _unnamed(f"at {branch.ref}, {exc.message}") from None
     found: list[StrandedScript] = []
     for target, fixed in judged:
         tier, component = target.tier, target.component

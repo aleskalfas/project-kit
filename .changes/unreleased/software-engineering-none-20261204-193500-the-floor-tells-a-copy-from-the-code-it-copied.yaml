@@ -1,0 +1,10 @@
+component: software-engineering
+kind: none
+body: >
+  Design-ahead. DEC-012 decides that a bundle reports every block of code
+  alike other code, at the head and at the base, and that the floor's
+  comparison gives each block its standing from where its lines came, so a
+  change fails on each copy it wrote or wrote into and never on the code it
+  copied. DEC-005 and DEC-009 are refined to match. The floor's copy findings
+  are built in their own change, with its changeset, and nothing you run
+  changes yet.

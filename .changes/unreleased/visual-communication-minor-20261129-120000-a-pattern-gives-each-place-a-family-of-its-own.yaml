@@ -1,0 +1,21 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  A pattern may give each place of a list a colour family of its own
+  (DEC-010 point 6, #3504). A `repeat` part's `colour` takes a list of
+  families, of which the item at place k takes the k-th, alone or as a branch
+  of its switch on an option of words. A place past the last takes no family
+  from the pattern, so its item takes its component's family, else its
+  container's, and the list never starts again; an item's concept still comes
+  before its place's family, and a state with a `colour` still changes it. The
+  component format gains the list as an addition, with no new key and no move
+  of its `schema_version`, so every component written before reads and draws
+  as before. `:steps` lies in a branch alone, never in a list, and an order's
+  roles in a list are refused as anywhere a family is named. The starter's
+  `groups` gains the option `hue`, its words `plain`, the default, which draws
+  as before, and `places`, under which its first four groups take `blue`,
+  `green`, `orange` and `purple`, and a fifth or later the group block's own
+  `neutral`. The starter's README no longer lists a family for each place among
+  what it leaves out.

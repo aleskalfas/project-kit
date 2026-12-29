@@ -13,7 +13,22 @@ pkit:
         - src/project_kit/package_validate.py
         - src/project_kit/capabilities.py
         - .pkit/schemas/_defs/process.schema.json
-      record: [COR-006, COR-030, COR-032, COR-033, COR-034, COR-035, COR-036, COR-037, COR-038, COR-042, COR-044, COR-053, "ADR-023#1", ADR-048, ADR-062]
+      record:
+        - COR-006
+        - COR-030
+        - COR-032
+        - COR-033
+        - COR-034
+        - COR-035
+        - COR-036
+        - COR-037
+        - COR-038
+        - COR-042
+        - COR-044
+        - COR-053
+        - "ADR-023#1"
+        - ADR-048
+        - ADR-062
       artefact:
         - .pkit/process/shape.md#the-fields
         - .pkit/process/shape.md#blocked--a-first-class-wait-core

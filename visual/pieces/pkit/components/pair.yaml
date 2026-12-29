@@ -1,0 +1,91 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# One row of the why page: a problem a project meets with an AI agent left alone, an arrow,
+# and what pkit has the project do instead, with the part of the deck that tells it. The
+# problem stands on the page's open ground, its head in the primary text and its cause in
+# the secondary; the answer stands on the raised ground of a block, so the answers read as
+# the solid column the page is about and the problems step back. The arrow, in the accent,
+# says what the answer turns the problem into.
+status: experimental
+about: >-
+  A problem as words on the open page, an arrow in the accent, and its answer on a raised
+  block with rounded corners, a head and a line under it, the part that tells it at the
+  head's right end.
+
+fields:
+  type: object
+  required: [problem, answer]
+  properties:
+    problem:
+      type: string
+      description: The problem, its head a strong run and its cause a plain run.
+      x-pkit-prose: true
+      x-pkit-runs: [plain, strong]
+    answer:
+      type: string
+      description: What pkit has the project do instead, its head a strong run and what follows a plain run.
+      x-pkit-prose: true
+      x-pkit-runs: [plain, strong]
+    part:
+      type: string
+      description: The part of the deck that tells the answer, such as "Part 2".
+      x-pkit-prose: true
+
+colour: neutral
+
+values:
+  # The lane the arrow runs in, between the two columns.
+  lane: "=@space.4 * 2"
+  column: "=(:width - lane) / 2"
+  # The answer's block, the second column.
+  block-x: "=column + lane"
+  # The block holds its words a small step over and under them, so four rows fit a slide.
+  height-of: "=max(problem.height + 2 * @space.2, answer.bottom + @space.2)"
+
+parts:
+  # The problem, on the page's own ground, set the block's small step down so its head
+  # stands on the line the answer's head stands on.
+  problem:
+    text:
+      content: problem
+      style: {by: problem, plain: type.body, strong: type.strong}
+      fill: {by: problem, plain: text-secondary, strong: text-primary}
+    y: "=@space.2"
+    width: "=column"
+  arrow:
+    line:
+      stroke: accent
+      stroke-width: "=@starter.connector"
+      marker-end: arrow
+    x1: "=column + @space.3"
+    y1: "=height-of / 2"
+    x2: "=block-x - @space.3"
+    y2: "=height-of / 2"
+  box:
+    box:
+      fill: ":colour.fill"
+      rx: "=@starter.corner"
+    x: "=block-x"
+    width: "=column"
+    height: "=:height"
+  part:
+    when: part
+    lies-over: [box]
+    text: {content: part, style: type.body, fill: text-secondary}
+    x: "=:width - @starter.inset - part.width"
+    y: "=@space.2"
+  answer:
+    lies-over: [box, part]
+    text:
+      content: answer
+      style: {by: answer, plain: type.body, strong: type.strong}
+      fill: {by: answer, plain: text-secondary, strong: ":colour.text"}
+    x: "=block-x + @starter.inset"
+    y: "=@space.2"
+    # The answer takes the block's whole measure: the part's mark stands at the end of
+    # its head's row, which every head leaves room for.
+    width: "=column - 2 * @starter.inset"
+
+preferred:
+  height: "=height-of"

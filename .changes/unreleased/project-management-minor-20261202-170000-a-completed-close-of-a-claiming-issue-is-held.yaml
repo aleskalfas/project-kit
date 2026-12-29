@@ -1,0 +1,19 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  A completed close of an issue that claims a deferred build is held for the
+  person until an artefact marks each point it claims (project-management
+  DEC-087 point 5). `merge-pr`, `done-work` and `land-work` ask at the pull
+  request's head and at the default branch's tip, and `close-issue`'s
+  completed, cascade and `--pr` closes at the tip, and at the merged head for
+  `--pr`. Each point held is shown with its start and the other open issues
+  that claim it, and `land-work` counts it among the findings to judge. The
+  person goes ahead with the new `--close-unmarked <point>` flag, or with a
+  yes at a terminal to a question that names the points; a `--yes` without it,
+  or a run off a terminal, stops, naming the run that goes ahead, with nothing
+  written or merged. The go-ahead ends the duty to claim the point, which then
+  owes only a mark, and `close-issue` records it in its close comment. A close
+  as not planned holds nothing, and names each point it leaves that no other
+  open issue claims. The README says so.

@@ -12,7 +12,10 @@ pkit:
         - src/project_kit/rule_sets.py
         - src/project_kit/status.py
       record: [COR-051]
-      artefact: [UC-yy1, UC-yy2, ACT-adopter]
+      artefact:
+        - UC-yy1
+        - UC-yy2
+        - ACT-adopter
 ---
 
 # JRN-xxx — Upgrade the methodology and re-pin a rule set

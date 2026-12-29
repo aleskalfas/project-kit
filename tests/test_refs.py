@@ -13,6 +13,14 @@ from click.testing import CliRunner
 from project_kit import refs
 from project_kit.cli import main
 from tests.adopter_repo import MakeAdopterRepo
+from tests.adr_folders import (
+    FOLDER,
+    NAMES_NONE,
+    OVERLAY,
+    UNTOLD,
+    leave_untold,
+    name_adr_folder,
+)
 from tests.agent_definitions_support import stage_picker
 from tests.backbone_manifest import register_capabilities
 
@@ -33,6 +41,10 @@ def kit_target(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     # the picker of an agent's definition with the reader of the records (ADR-087).
     shutil.copy2(READER, tmp_path / ".pkit" / "agents" / READER.name)
     stage_picker(tmp_path / ".pkit")
+    # The ownership module, whose rule the check of owners compares paths by
+    # (ADR-110 point 1).
+    (tmp_path / ".pkit" / "lifecycle").mkdir(exist_ok=True)
+    shutil.copy2(REPO / ".pkit" / "lifecycle" / "ownership.py", tmp_path / ".pkit" / "lifecycle")
     monkeypatch.chdir(tmp_path)
     return tmp_path
 
@@ -833,6 +845,31 @@ def test_unsatisfied_needs_names_the_agent_and_the_hook_no_provider_answers(
     )
 
 
+def _validate_with_prose(root: Path, prose: str) -> str:
+    """What `pkit validate` says of the references of an agent whose body holds *prose*,
+    where a skill answers `workflow.do-thing` and another agent needs it."""
+    _write_skill(root, "core", "provider-skill", _answering_skill("provider-skill"))
+    _write_agent(root, "project", "consumer-agent", _CONSUMER_AGENT)
+    _write_agent(
+        root, "project", "prose-agent", f"---\nname: prose-agent\ndescription: d\n---\n{prose}\n"
+    )
+    return CliRunner().invoke(main, ["validate", "--only", "refs"]).output
+
+
+def test_validate_reads_no_hook_in_a_dotted_word_of_no_hooks_topic(kit_target: Path) -> None:
+    """A brand role's name or a tool's setting has a hook name's form and is none (#4022)."""
+    output = _validate_with_prose(kit_target, "Set text in `type.body`; git's push.default holds.")
+    assert "3 artifact(s)" in output
+    assert "mentions hook" not in output
+
+
+@pytest.mark.parametrize("hook", ["workflow.do-thing", "workflow.do-thign"])
+def test_validate_warns_of_an_undeclared_hook_of_a_known_topic(kit_target: Path, hook: str) -> None:
+    """A hook the project knows, and one of its topic whose operation is mistyped."""
+    output = _validate_with_prose(kit_target, f"Runs `{hook}`.")
+    assert f"body mentions hook '{hook}' but it is not declared" in output
+
+
 def test_unsatisfied_needs_passes_a_need_a_skill_answers(kit_target: Path) -> None:
     _write_agent(kit_target, "project", "consumer-agent", _CONSUMER_AGENT)
     _write_skill(kit_target, "core", "provider-skill", _answering_skill("provider-skill"))
@@ -929,6 +966,72 @@ def test_resolve_record_in_a_listing_finds_only_a_file_of_the_records_folder(
     )
     assert refs.resolve_record(kit_target, "COR-005", files=files[:4]) is None
     assert refs.resolve_record(kit_target, "PRJ-005", files=files) is None
+
+
+def _adr_folder_with_a_proposed_ground(kit_target: Path) -> None:
+    """An ADR folder the overlay names, holding the accepted ADR-001 and the proposed
+    ADR-002, and an accepted PRJ-001 whose body cites ADR-002, a ground `refs rot` lists."""
+    folder = name_adr_folder(kit_target)
+    for record, status in (("ADR-001", "accepted"), ("ADR-002", "proposed")):
+        (folder / f"{record}-decided.md").write_text(
+            f"---\nid: {record}\ntitle: T\nstatus: {status}\ndate: 2026-01-01\nauthor: t\n---\n",
+            encoding="utf-8",
+        )
+    (kit_target / ".pkit" / "decisions" / "project" / "PRJ-001-rests.md").write_text(
+        "---\nid: PRJ-001\ntitle: T\nstatus: accepted\ndate: 2026-01-01\nauthor: t\n---\n\n"
+        "It rests on ADR-002.\n",
+        encoding="utf-8",
+    )
+
+
+def test_an_adr_folder_the_overlay_names_is_read(kit_target: Path) -> None:
+    _adr_folder_with_a_proposed_ground(kit_target)
+    assert refs.lookup(kit_target, "ADR-001").paths == (f"{FOLDER}/ADR-001-decided.md",)
+    assert not [i for i in refs.validate_corpus(kit_target) if i.kind == refs.ADR_FOLDER]
+    (rot,) = refs.find_rot(kit_target, refs.load_artifacts(kit_target))
+    assert "cites proposed record 'ADR-002'" in rot.diagnosis
+
+
+@pytest.mark.parametrize(("way", "location"), UNTOLD)
+def test_an_adr_folder_that_cannot_be_told_is_said_and_never_read_as_none(
+    kit_target: Path, way: str, location: str
+) -> None:
+    """Where the tree cannot reach the reader of overlay values or the rule for comparing
+    a repository path, or the overlay does not read, a lookup of an ADR, the check and
+    the rot listing each say they cannot tell, naming why, rather than reading the
+    project as having no ADR (ADR-110 point 1)."""
+    _adr_folder_with_a_proposed_ground(kit_target)
+    leave_untold(kit_target, way)
+
+    looked_up = refs.lookup(kit_target, "ADR-001")
+    assert looked_up.problem is not None
+    assert looked_up.problem.startswith(
+        "'ADR-001' cannot be looked up: cannot tell which folder holds the ADR records: "
+    )
+    said = "cannot tell which records the ADR id-space holds, so no citation of an ADR "
+    (untold,) = [i for i in refs.validate_corpus(kit_target) if i.kind == refs.ADR_FOLDER]
+    assert untold.location == location and untold.diagnosis.startswith(said)
+    errors = [f for f in refs.outcome(kit_target).errors if f.message.startswith(said)]
+    assert [f.location for f in errors] == [location]
+    assert refs.find_rot(kit_target, refs.load_artifacts(kit_target)) == [untold]
+
+    shown = CliRunner().invoke(main, ["refs", "lookup", "ADR-001"])
+    assert shown.exit_code == 1 and "cannot be looked up" in shown.output
+    rot = CliRunner().invoke(main, ["refs", "rot"])
+    assert rot.exit_code == 0, rot.output
+    assert f"  {location}\n    → {said}" in rot.output
+    assert "no rotten references found." in rot.output
+
+
+def test_an_overlay_naming_no_adr_folder_is_no_issue_to_refs(kit_target: Path) -> None:
+    """An overlay the reader reads, naming no ADR folder: the project has no ADR, which
+    is no issue, and an ADR's id matches no record."""
+    _adr_folder_with_a_proposed_ground(kit_target)
+    (kit_target / OVERLAY).write_text(NAMES_NONE, encoding="utf-8")
+
+    assert refs.lookup(kit_target, "ADR-001").problem == "no record matches 'ADR-001'"
+    assert not [i for i in refs.validate_corpus(kit_target) if i.kind == refs.ADR_FOLDER]
+    assert refs.find_rot(kit_target, refs.load_artifacts(kit_target)) == []
 
 
 def test_resolve_hook_picks_project_over_core(kit_target: Path) -> None:

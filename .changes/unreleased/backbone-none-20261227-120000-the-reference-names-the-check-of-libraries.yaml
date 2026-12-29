@@ -1,0 +1,7 @@
+component: backbone
+kind: none
+body: >
+  Internal. The command reference names software-engineering's new commands
+  `pkit software-engineering check-libraries` and `read-libraries`, and points
+  to that capability's README, whose changeset declares them. No command of the
+  backbone changes.

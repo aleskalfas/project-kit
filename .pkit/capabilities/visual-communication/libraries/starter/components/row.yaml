@@ -45,9 +45,13 @@ parts:
       gap: {by: ":device", desktop: "=@starter.gap", phone: "=@space.2"}
       sizes: shares
       align-items: stretch
+  # The rule lies inside the cells' room under their text, flush with their bottom, as the
+  # header draws its foot rule, so its edge and theirs are one edge: a rule under the cells
+  # would stand an edge's width from them, which a thick edge shows as two edges nearly in
+  # line.
   rule:
     box: {fill: line}
-    y: "=cells.bottom"
+    y: "=cells.bottom - @starter.edge"
     width: "=:width"
     height: "=@starter.edge"
 

@@ -1,0 +1,20 @@
+answers:
+  - artefact: docs/020-run-a-planner-and-two-workers.md
+    read:
+      - 20261204T205721Z-221db5b1.yaml
+      - 20261204T211049Z-6b0df881.yaml
+      - 20261204T221102Z-670c0666.yaml
+      - 20261204T221111Z-4deebf2f.yaml
+      - 20261204T221405Z-b0db2ce8.yaml
+      - 20261204T231350Z-a0cf3907.yaml
+      - 20261204T234310Z-be40ffb3.yaml
+      - 20261205T010100Z-622b3e80.yaml
+      - 20261205T012357Z-857fe331.yaml
+      - 20261205T031542Z-eb754fc3.yaml
+      - 20261205T143852Z-2c75b0e7.yaml
+      - 20261205T164114Z-095dc2f2.yaml
+      - 20261205T170004Z-5b81eadf.yaml
+      - 20261205T203157Z-a16dcd64.yaml
+    revalidated:
+      at: 2026-12-05T20:44:43Z
+      outcome: updated

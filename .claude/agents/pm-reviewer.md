@@ -3,6 +3,7 @@
 # pkit-definition: capability:project-management
 # pkit-digest: sha256:14ef94ed40d876b097741ff80f393bc488d89bbb67b568508cd6add55073257f
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Bash", "Write"]
+# pkit-overlay: {}
 name: pm-reviewer
 description: Reviewer agent for the project-management capability's merge gate. 
   Reviews a PR diff against pm conventions (Conventional Commits, branch/type 

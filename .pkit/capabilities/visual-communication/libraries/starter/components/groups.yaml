@@ -5,7 +5,16 @@ status: experimental
 about: >-
   Which items belong together: groups of items side by side in one row, each drawn by
   the group block, a box that holds its items under the group's head. Each group is as
-  wide as the others and as tall as the tallest.
+  wide as the others and as tall as the tallest. The content may ask for a hue for each
+  group's place, which tells the groups apart beside their heads.
+
+options:
+  # Each group in its own component's colour family, or, with `places`, the first four
+  # groups each in a family of its own, blue, green, orange and purple, in the order the
+  # foundations declare them (DEC-010 point 6). Red is left out, which the starter keeps
+  # for a field in error. A group past the fourth takes no family from its place, so it
+  # takes its own component's, as every group does with `plain`, the default.
+  hue: [plain, places]
 
 fields:
   type: object
@@ -31,6 +40,7 @@ parts:
   groups:
     repeat: groups
     draw: starter/group
+    colour: {by: hue, plain: null, places: [blue, green, orange, purple]}
     width: "=:width"
     row: {gap: "=@starter.gap", sizes: equal, align-items: stretch}
 

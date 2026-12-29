@@ -6,6 +6,8 @@ date: 2026-10-19
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [ADR-114](ADR-114-ci-test-selection.md).** A pull request's full run may hold, of the suite, only the tests its change can reach. For such a run, point 1's "every line of `scripts/check.sh`" and point 7's "the suite included" are overturned. So are point 1's parts that "together are the whole run", and the like words of the Summary and the Decision's opening line. So is point 7's "The suite passed on the basis", where the basis's run selected. Point 6's "full suite" then means a full run, whose suite may be selected. Where selection needs it, what point 9 lets the parts' token read is overturned too. While `main`'s newest full run has failed, the short check and the second of "Two effects to watch" are overturned. So is the alternative "Run only the tests a change affects". The rest stands.
+
 ## Summary
 
 **In plain terms:** on a pull request, a run of `checks`, the one status `main` requires, takes one of two forms. The *full run* is the whole check aggregator, `scripts/check.sh`, which CI runs as parallel parts that one job named `checks` stands for (refinement per [ADR-078](ADR-078-ci-suite-parallel-jobs.md)). The *short check* is the same aggregator without its test suite. A run takes the short form only on two conditions:

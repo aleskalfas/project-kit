@@ -1,0 +1,19 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  A piece and a command name a library by its place, beside its name (DEC-084 point 4,
+  #3783). A piece's `top` and each `use` its content gives take `<place>/<component>`, such
+  as `standard/parts/card` or `boardgame/chess/parts/piece`, and its `brand` and
+  `notations` a place, such as `standard/brand`; a two-segment reference,
+  `<library>/<component>`, and a brand or a notation named in one word still read by the
+  library's name. `pkit visual release`, `add`, `new`, `upgrade` and `before-after` take a
+  library, or `<library>@<version>`, by its place too. The lock, a library's files, a
+  declaration of written code and the list keep the name, so a piece written by place
+  locks and draws as the same piece written by name. A reference to a place that holds no
+  library, or to a component named with a kind word, is refused, and the check reports it
+  as `reference-unresolved`, naming the places that hold a library. The piece schema takes
+  places in `top`, `brand` and `notations`, its format number unchanged. Messages that
+  name a library's version, such as the lock's findings, a release's and a prune's lines,
+  name it by both, as in `` `tests@1.2.0` (at `tests/parts`) ``.

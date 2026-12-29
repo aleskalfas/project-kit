@@ -38,12 +38,13 @@ suite in one process. The two passes by hand:
 A plain `uv run pytest -q` still runs everything in one process, the `serial`
 tests included.
 
-**CI splits a full run across four machines** (ADR-078). The hook runs the
-aggregator whole, on one machine. CI runs it as four parts side by side, each
+**CI splits a full run across five machines** (ADR-078). The hook runs the
+aggregator whole, on one machine. CI runs it as five parts side by side, each
 a job of its own, which the aggregator defines:
 
-- **two slices,** `./scripts/check.sh --shard 1/2` and `--shard 2/2`. Each runs
-  its share of the parallel pass, in parallel workers, and nothing else;
+- **three slices,** `./scripts/check.sh --shard 1/3`, `--shard 2/3` and
+  `--shard 3/3`. Each runs its share of the parallel pass, in parallel workers,
+  and nothing else;
 - **the quick checks,** `./scripts/check.sh --quick`: every line of the
   aggregator but the test step and the console fences. They end within a few
   minutes;
@@ -53,14 +54,15 @@ a job of its own, which the aggregator defines:
 
 **How the suite is cut.** A slice reads the tests left after the `serial` mark's
 filter, in the order pytest collects them. It cuts them into runs of
-consecutive tests, where the running time crosses each half of the total
-(`tests/slices.py`). So every module stays in one slice, but the one a cut falls
+consecutive tests, where the running time crosses each third of the total
+(`tests/slices.py`). So every module stays in one slice, but those a cut falls
 in.
 
 - **The times** come from the table of test times, `tests/test_times.json`: the
   time each test took in a full run in CI. A test the table lacks weighs the
-  median, and an entry no test bears is ignored. A stale table costs time, never
-  coverage, since the cut covers the tests collected.
+  mean of the table's times for the tests collected, and an entry no test bears
+  is ignored. A stale table costs time, never coverage, since the cut covers the
+  tests collected.
 - **The same cut in every slice.** It reads only the tests and the table, both
   fixed by the commit, so a slice run again by hand runs the same tests, with the
   same tests around them. A failing slice's summary says how.
@@ -75,16 +77,77 @@ in.
   one digest and one count, and their shares add up to it.
 - **An empty share fails.** A slice whose share holds no test fails, where the
   aggregator's passes of the tests marked `serial` and `answers` pass with none.
-- **By hand:** `uv run pytest -n auto -m "not serial" --shard=1/2` runs a slice's
+- **By hand:** `uv run pytest -n auto -m "not serial" --shard=1/3` runs a slice's
   tests alone. The option takes one token.
+
+**When a slice is added.** A slice is stopped at 45 minutes. The maintainer adds
+one, up to five, once both hold (ADR-078 point 5):
+
+- a slice took over 35 minutes, or was stopped at the limit, in two of the last
+  ten full runs on `main`;
+- a refreshed table ("Keeping the table", below) does not bring it back under.
+
+Past five, the suite's own time is what must fall. The number is the workflow's,
+`.github/workflows/checks.yml`, whose comment on the slices says what to edit. The
+table needs no change, since it holds a time for each test.
+
+**A pull request's run may hold only the tests its change can reach** (ADR-114).
+While selection is on, a pull request's full run runs, in its slices and its
+remainder, each test its change can reach, and every test the map does not know.
+While it is off, as after a change to the selector until planted faults prove it
+again, every run runs the whole suite. A run on `main`, a merge queue's run and
+the hook always do.
+
+- **The map** says which files each test reaches. On each push to `main`, a
+  workflow of its own, `.github/workflows/test-reach.yml`, runs the whole suite
+  with a recorder in every Python process (`tests/reach/`). Each test reaches what
+  its processes ran, read, looked for, listed or copied, and what a fixture of a
+  wider scope, its module's collection or an adopter template did once for it. A
+  process the trace loses, such as a Python one started without the recorder in
+  its environment, makes its test reach every file. Only a run whose five parts
+  all passed keeps a map, the artifact `test-reach-map`, never in the tree. By
+  hand: `uv run python -m tests.reach run --out DIR -- <pytest arguments>`, then
+  `uv run python -m tests.reach map --records DIR --parts 1 --out FILE`.
+- **The selection.** The deciding job of `checks` runs the base's selector,
+  `uv run python -m scripts.suite_selection select`, once per run. It reads the
+  newest map of a passing traced run on a push to `main`, and the change from the
+  map's commit to the merge the run tests (`scripts/suite_selection/`). A changed
+  file keeps each test that reaches it; an added file each test that looked for its
+  path or listed its folder; a removed file both. It keeps the selection as the
+  artifact `test-selection`, which every part reads, `--test-selection FILE`
+  (`tests/slices.py`). A slice whose share it emptied passes; one that collects no
+  test still fails.
+- **What runs the whole suite.** The selector keeps the paths of each role ADR-114
+  point 4 names in `scripts/suite_selection/run_all.py`: what sets up or runs the
+  tests, an added file at a path of such a role, the backbone's code, and a kind of
+  file only untraced programs read. So does a file the map cannot place, a red
+  `main`, the switch off, and every doubt. The deciding job's summary says which,
+  and what share of the tests and of their time the selection holds. While `main`'s
+  newest run on a push failed, a pull request takes neither the selection nor the
+  short check.
+- **The switch** is `scripts/suite_selection/switch.json`, read from the base. It
+  is on only with the digest of the selector, its run-all cases, the recorder and
+  the traced workflow that planted faults proved, so a change to any of them turns
+  selection off. `uv run python -m scripts.suite_selection proof FAULTS` plants
+  each fault the JSON file FAULTS lists in a recent merged change, places the
+  change as CI would have, and checks the selection holds a test that catches it.
+  Where every fault is caught, in three changes at least, covering a capability's
+  script, a capability's library and a core file the templates copy, it prints
+  the switch to commit.
+- **A miss** is a test that fails on `main` and again when run once more, which the
+  landing's last full run selected and left out. After a push to `main` whose tests
+  did not pass, the job `misses` looks for one and keeps it as the artifact
+  `selection-miss`, which turns selection off for every pull request until a change
+  sets the switch on anew. While selection is off, each part names a failing test
+  the selection would have left out, a *would-be miss*, and fails nothing for it.
 
 **Keeping the table.** The project's maintainer refreshes it, from CI's own times,
 never a contributor's machine.
 
-- **When:** a full run on `main` is held to twenty minutes. Refresh the table when
-  full runs on `main` take longer, or when a tenth of the tests collected are
-  missing from it. The summary of `checks` shows both: each part's time, and how
-  many tests collected the table lacks.
+- **When:** a slice on `main` is held to 35 minutes. Refresh the table when one
+  takes longer, or when a tenth of the tests collected are missing from it. The
+  summary of `checks` shows both: each part's time, and how many tests collected
+  the table lacks.
 - **How:** `uv run python -m tests.slices table` writes it from the times each
   slice of the newest full run on `main` that passed kept as an artifact of the
   run, `test-times-<i>-of-<N>`. `--run <id>` names another run. Review it like any
@@ -93,9 +156,15 @@ never a contributor's machine.
 - **Which run:** each slice's times come from that slice's own runner, and one
   runner can take half as long again as another. So a run whose runners differ
   bakes that difference into the cut, and the slices of later runs end further
-  apart. The command says how far apart the run's runners were. It reads that from
-  the test time each slice summed, since the cut gave the slices equal shares. Over
-  a tenth apart, run `git restore tests/test_times.json` and name another run. By
+  apart. The command says how far apart the run's runners were. It compares each
+  slice's tests with the same tests in up to ten other full runs on `main` that
+  kept their times: a slice's pace is the time its tests took over the median time
+  each took in those runs, and the runners are as far apart as the slowest pace
+  passes the fastest. A slice's summed time cannot tell it, since the table the run
+  was cut by may have given the slices unequal shares (#3690). Over a tenth apart,
+  run `git restore tests/test_times.json` and name another run. Where the command
+  cannot tell, as when no other run kept its times, restore the table too, and
+  refresh it from a run the command can tell for once there is one. By
   #2677's estimate, tables from runs 3%, 15% and 39% apart leave the slices 27, 69
   and 172 s apart on equal runners.
 
@@ -301,6 +370,23 @@ fixture, `outside_any_run`, clears `PKIT_COMMAND_DEADLINE`,
 runner runs behaves as one started from a terminal. A test that needs a run
 inside a run starts one for real, through `run_command` (the lifecycle README,
 "A run inside a run").
+
+Every test runs where GitHub names no account: an autouse fixture,
+`no_account_from_github`, puts first on PATH a `gh` that answers `gh api user`
+and `gh api users/<login>` with none, and hands every other call to the real
+`gh`. It also clears `PM_INVOKER_LOGIN`, and forgets every module's answers, as
+a new process holds none. project-management reads the account the credential
+acts as from the backbone's reading, `pkit account read`, and compares accounts
+through `pkit account compare` ([pkit:ADR-094]). Each test answers those calls
+in its own process, with the backbone's own code, wherever a capability's
+`_lib.backbone` is imported (`in_process.answer_accounts_everywhere`, set up at
+the session's start): the reading asks the `gh` first on PATH, so no test reads
+the account the developer's `gh` is signed in as. A test that sets
+`PM_INVOKER_LOGIN` names the person the agent works for, never the acting
+account (project-management DEC-076). A test that needs GitHub to answer asks
+`service_answers(login, type)`. A fake `gh` of a test's own that answers the
+reading's request, `gh api user --jq` with the login, type and id, answers them
+tab-separated, such as `octocat\tUser\t1`.
 
 ### Built once, copied for each test
 

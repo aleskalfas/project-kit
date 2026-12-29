@@ -1,0 +1,16 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+body: >
+  The software-engineer's senior engineer's method is decided (DEC-008): it
+  reads the code a piece touches before writing, frames the piece's
+  structure in its short design, weighs what a change can break, names its
+  judgement calls and restructuring, and checks its diff, while how code is
+  shaped stays on the pages of good practice. The general page becomes a
+  checklist of established principles, each entering as an advisory line on
+  its standing, with no cap on its length; a blocking line still needs
+  evidence. The agent's design is judged by its change's reviewers and the
+  architect. DEC-001, DEC-003, DEC-006 and DEC-007 are refined to match. The
+  agent's definition, the general page, the code-reviewer's lens and the
+  guides follow in their own changes.

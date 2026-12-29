@@ -130,10 +130,11 @@ SERIAL_PASS = "pytest -q -m serial"
 CONSOLE_FENCES = f"python {RUN_EXAMPLES}"
 
 #: What `check.sh` reads from its caller's environment to shape its passes. The run of
-#: the suite these tests are part of may carry either: a contributor's count of
-#: workers, or the folder a slice in CI reports into (`scripts/ci_parts.py`). So the
-#: `check.sh` under test sees one only where a test sets it.
-CALLERS_TEST_SETTINGS = ("PKIT_TEST_WORKERS", "PKIT_TEST_REPORTS")
+#: the suite these tests are part of may carry any: a contributor's count of workers,
+#: the folder a slice in CI reports into (`scripts/ci_parts.py`), or the selection a
+#: pull request's run made. So the `check.sh` under test sees one only where a test
+#: sets it.
+CALLERS_TEST_SETTINGS = ("PKIT_TEST_WORKERS", "PKIT_TEST_REPORTS", "PKIT_TEST_SELECTION")
 
 
 class Checkout:
@@ -607,3 +608,39 @@ def test_a_whole_run_asks_for_no_report_where_none_is_asked_for(checkout: Checko
     _ran(checkout)
 
     assert "--test-report" not in checkout.log.read_text()
+
+
+@pytest.mark.parametrize(
+    ("args", "passes"),
+    [
+        ((), ["parallel", "serial"]),
+        (("--rest",), ["serial"]),
+        (("--shard", "1/2"), ["parallel"]),
+        (("--short",), []),
+        (("--quick",), []),
+    ],
+    ids=["whole", "rest", "slice", "short", "quick"],
+)
+def test_each_pass_of_the_suite_reads_the_selection_where_one_is_named(
+    checkout: Checkout, tmp_path: Path, args: tuple[str, ...], passes: list[str]
+) -> None:
+    """A pull request's run hands the parts the selection its deciding job made
+    (ADR-114): the parallel pass and the tests marked serial read it, and the tests
+    marked `answers`, which the short check runs, do not."""
+    chosen = tmp_path / "selection.json"
+
+    _ran(checkout, *args, PKIT_TEST_SELECTION=str(chosen))
+
+    log = checkout.log.read_text().splitlines() if checkout.log.exists() else []
+    read = [line for line in log if f"--test-selection={chosen}" in line]
+    assert len(read) == len(passes)
+    assert all(
+        ("not serial" in line) == (name == "parallel")
+        for line, name in zip(read, passes, strict=True)
+    )
+
+
+def test_no_pass_reads_a_selection_where_none_is_named(checkout: Checkout) -> None:
+    _ran(checkout)
+
+    assert "--test-selection" not in checkout.log.read_text()

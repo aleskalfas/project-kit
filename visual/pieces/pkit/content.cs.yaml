@@ -1,0 +1,601 @@
+pkit_schema: visual-communication:content
+schema_version: 1
+
+# Překlad souboru content.en.yaml, se stejnými id a ve stejném pořadí stránek.
+slides:
+  - id: cover
+    layout: cover
+    title: project-kit
+    subtitle: Způsob práce s AI agenty pro psaní kódu, nainstalovaný do vašeho projektu a udržovaný aktuální jako závislost.
+    link: github.com/aleskalfas/project-kit
+
+  # Každá část přednášky začíná vlastní stránkou: její číslo, název a co obsahuje.
+  - id: part-glance
+    use: pkit-parts/part
+    label: Část 1
+    title: pkit v kostce
+    summary: Proč pkit vznikl, jak ho nainstalovat a jak do sebe zapadají jeho části.
+
+  - id: why
+    layout: slide
+    title: Proč pkit?
+    lead: Váš AI agent pracuje rychle, ale zapomíná všechno, co jste v projektu rozhodli.
+    visual:
+      # Čtyři problémy projektu, kde je agent ponechán sám sobě, každý vedle toho, co místo
+      # toho dělá projekt s pkitem, a části přednášky, která o tom mluví. Řádky jsou jednoho
+      # druhu a bez pořadí; odpovědi stojí na vyvýšených blocích, problémy na ploše stránky.
+      use: piece/pairs
+      before: Bez pkitu
+      after: S pkitem
+      pairs:
+        - id: decisions
+          problem: [{text: "Rozhodnutí zůstávají v chatech a hlavách\n", style: strong}, "takže o nich agent neví a rozhoduje znovu"]
+          answer: [{text: "Zapište každé rozhodnutí s důvodem\n", style: strong}, "vy ho schválíte a každá session ho čte"]
+          part: Část 2
+        - id: conventions
+          problem: [{text: "Konvence nejsou sepsané\n", style: strong}, "takže se agent řídí vlastními zvyky"]
+          answer: [{text: "Sepište své konvence\n", style: strong}, "session je načte a agenti se jimi řídí"]
+          part: Část 2
+        - id: documents
+          problem: [{text: "Dokumenty nejsou navázané na kód\n", style: strong}, "takže přestanou platit a nikdo si nevšimne"]
+          answer: [{text: "Navažte dokumenty na to, na čem závisí\n", style: strong}, "každá změna ověří dotčené dokumenty"]
+          part: Část 4
+        - id: permissions
+          problem: [{text: "Nikdo neřekne, co agent smí\n", style: strong}, "takže nástroj u každé akce hádá"]
+          answer: [{text: "Zapište, co agent smí\n", style: strong}, "rozhodnete jednou, v každé session stejně"]
+          part: Část 3
+    documents: [README.md]
+
+  - id: fits
+    layout: slide
+    title: Jak je pkit poskládaný
+    lead: "Pět vrstev, od vašich rozhodnutí po váš kód: každá provádí rozhodnutí nad sebou."
+    visual:
+      # Pořadí perexu běží po stupních pyramidy dolů: rozhodnutí na úzkém vrcholu, každá
+      # vrstva pod nimi širší a provádí rozhodnutí nad sebou, až po váš kód na široké
+      # základně. Rozhodnutí jsou těžištěm stránky. Kde vznikají nápady, stojí nad nimi a
+      # vede jen do nich; co se provádí, běží dolů po levé straně pyramidy, a co se
+      # kontroluje, běží zpět nahoru po pravé, každá poznámka u své šipky.
+      use: piece/governance
+      levels:
+        - {id: decisions, head: Rozhodnutí, override: {box: accent, head: background}}
+        - {id: rules, head: "Pracovní pravidla · schémata · procesy"}
+        - {id: skills, head: "Skilly · agenti · oprávnění"}
+        - {id: commands, head: Příkazy a kontroly pkitu}
+        - {id: work, head: Váš kód a dokumenty}
+      start: [{text: "Kde vznikají nápady. ", style: strong}, "Rozhovor, nebo poznámka ve scratchpadu."]
+      down: [{text: "↓ Provádění.\n", style: strong}, "Agent si přečte důvody, než začne."]
+      up: [{text: "↑ Kontrola.\n", style: strong}, "Ve výchozím nastavení mění rozhodnutí jen člověk, nikdy váš AI nástroj."]
+
+  - id: install
+    layout: slide
+    title: Instalace pkitu
+    lead: Nástroj nainstalujete jednou, pak pkit přidáte do každého projektu jedním příkazem. Upgrade mění jen soubory pkitu.
+    visual:
+      # Pořadí perexu běží shora dolů: nástroj nainstalovaný jednou, pak pkit přidaný do
+      # každého projektu, pak co po něm zůstane, soubory pkitu vedle vašich. Oba příkazy
+      # proto stojí první, přes celou stránku, každý s komentářem, kdy se spouští, a strom
+      # projektu pod nimi. Legenda stojí vedle horního okraje stromu, kam oko odchází z jeho
+      # prvního řádku, a odbočka poslední, jako něco vedle hlavní myšlenky.
+      use: starter/panels
+      panels:
+        - use: starter/code
+          text: [
+            {text: "$ ", style: prompt}, {text: "uv tool install git+https://github.com/aleskalfas/project-kit.git@latest", style: command}, {text: "  # jednou\n", style: comment},
+            {text: "$ ", style: prompt}, {text: "pkit init", style: command}, {text: "  # v každém projektu", style: comment}]
+      under:
+        use: starter/panels
+        panels:
+          - use: starter/code
+            # Skutečný strom nového projektu, zkrácený na to, co se na slajd vejde: dvě složky
+            # pkitu rozdělené na část pkitu a vaši, řádek s dalšími částmi pkitu a dva vaše
+            # soubory. Každý soubor pkitu začíná znakem svého konceptu, plným kruhem, a každý
+            # váš prstencem, takže se ty dva liší i bez barev, ve vynucených barvách nebo bez
+            # barevného vidění. Legenda říká, co který znak značí.
+            text: [
+              "your-project/\n",
+              "├── .pkit/", {text: "       # metodika\n", style: comment},
+              "│   ├── decisions/ ", {text: "core/", concept: pkit-notation/core}, " ", {text: "project/\n", concept: pkit-notation/yours},
+              "│   ├── rules/ ", {text: "core.md", concept: pkit-notation/core}, " ", {text: "project.md\n", concept: pkit-notation/yours},
+              "│   └── ", {text: "…", concept: pkit-notation/core}, {text: "      # a další části pkitu\n", style: comment},
+              "├── ", {text: "CLAUDE.md", concept: pkit-notation/yours}, {text: "  # načte pravidla\n", style: comment},
+              "└── ", {text: "src/", concept: pkit-notation/yours}, {text: "       # váš kód, nedotčený", style: comment}]
+          - use: starter/panels
+            panels:
+              - use: starter/legend
+                entries:
+                  - {id: core, concept: pkit-notation/core, label: "soubory pkitu, upgrade je nahradí"}
+                  - {id: yours, concept: pkit-notation/yours, label: vaše soubory}
+            under:
+              # A way to keep pkit out of the repository, beside the page's point: project-kit's
+              # callout of the kind tip, as every note beside a point in the deck is drawn.
+              use: pkit-parts/callout
+              concept: pkit-notation/tip
+              head: Nechcete mít pkit v repozitáři?
+              command: [{text: "$ ", style: prompt}, {text: "pkit visibility private", style: command}]
+              text: Zůstane ve vašem klonu a agent ho používá celý.
+    footer: pkit status ukáže, co pkit v projektu nastavil. Volitelné části, kterým pkit říká capabilities, přijdou později.
+
+  - id: part-rules
+    use: pkit-parts/part
+    label: Část 2
+    title: Od nápadu k pravidlu
+    summary: Kde vznikají nápady, vaše rozhodnutí, co se dozví každá session a pravidla, která hlídá program.
+
+  - id: ideas
+    layout: slide
+    title: Kde vznikají nápady
+    lead: V rozhovoru. Dohodu uchová i po konci session poznámka ve scratchpadu, než z ní vzniknou záznamy, issues či dokumenty.
+    visual:
+      # Pořadí perexu běží zleva doprava: rozhovor, poznámka ve scratchpadu, která uchová,
+      # na čem se v něm dohodlo, i s tím, kde taková poznámka leží, a co z hotové poznámky
+      # vznikne, nebo že se zahodí i s důvodem. Poznámka je předmětem stránky, proto jen ona
+      # nese pruh; příklady toho, co z poznámek vzniklo, jsou z project-kitu.
+      use: piece/flow
+      start: {use: starter/card, head: Rozhovor, text: "Spolu s agentem dáváte nápadu tvar, dokud session neskončí nebo nedojde kontext."}
+      keep:
+        use: starter/panels
+        panels:
+          - {id: note, use: pkit-parts/bar, concept: pkit-notation/yours, held: {use: starter/card, head: Poznámka, text: "Ve scratchpadu uchová dohodu bez termínu pro další session.", concept: pkit-notation/yours, fill: tint}}
+        under:
+          use: starter/code
+          text: [".pkit/scratchpad/active/\n  2026-06-01-cli-design-…\n", {text: "# otevřená od června", style: comment}]
+      becomes:
+        use: starter/card
+        head: Z hotové vzniknou
+        text: [
+          {text: "Záznamy: ", style: strong}, "COR-041 a ADR-040 z poznámky ze 3. července\n",
+          {text: "Issues: ", style: strong}, "14, velká feature\n",
+          {text: "Dokumenty: ", style: strong}, "10 případů užití, 2 cesty\n",
+          "Nebo se zahodí, i s důvodem."]
+    limit: "Poznámka se sama nenapíše: co zůstane jen v rozhovoru, zmizí spolu s ním."
+    documents: [.pkit/decisions/core/COR-012-scratchpad-notes.md]
+
+  - id: decisions
+    layout: slide
+    title: Záznamy o rozhodnutí
+    lead: Záznam o rozhodnutí uchová jednu volbu i její důvod. Podle toho, kde leží, poznáte, čeho se týká a kdo ho smí měnit.
+    visual:
+      # Každý záznam zařadí dvě otázky: čeho se týká, jak se pracuje, nebo co stavíte, což
+      # říkají dvě skupiny, ta o jedné kartě pod nadpisem přes skupinu kusu, aby karta končila
+      # tam, kde ostatní karty řady; a čí je, pkitu, nebo váš, což říká barva a značka jeho pojmu.
+      # Složka záznamu je jeho štítek.
+      use: starter/panels
+      panels:
+        - id: work
+          use: starter/list
+          span: wide
+          head: Jak se pracuje
+          items:
+            - {id: cor, head: "COR: principy pkitu", tag: .pkit/decisions/core/, text: "Každý upgrade je nahradí, proto je neupravujete.", concept: pkit-notation/core, fill: tint}
+            - {id: prj, head: "PRJ: váš způsob práce", tag: .pkit/decisions/project/, text: "Patří jen vám: upgrade sem nic nezapíše.", concept: pkit-notation/yours, fill: tint}
+        - id: build
+          use: piece/headed
+          head: Co stavíte
+          body: {use: starter/card, head: "ADR: vaše architektura", tag: "docs/architecture/decisions/", text: "Ve složce, kterou si zvolíte, u dokumentace systému.", concept: pkit-notation/yours, fill: tint}
+    limit: "Napsat a zrevidovat záznam zabere čas: vyplatí se jen u rozhodnutí, na kterých stojí další práce."
+    documents: [.pkit/decisions/README.md]
+
+  - id: found
+    layout: slide
+    title: Rozhodnete jednou, agent to pak najde
+    lead: Rozhodnutí schválíte, než na něm začne stavět práce. Později ho agent najde dřív, než změní soubory, kterých se týká.
+    visual:
+      # Jeden záznam, PRJ-002, během svého života, ve třech očíslovaných krocích zleva
+      # doprava: agent ho napíše a naváže na něj příručku k vydávání, vy ho schválíte v pull
+      # requestu a pozdější session ho najde za příručkou. Váš krok nese váš pojem.
+      use: starter/panels
+      panels:
+        - id: drafts
+          use: starter/panels
+          panels:
+            - {id: step, head: "1  Agent napíše návrh", text: "Připraví záznam a naváže na něj příručku, která ho provádí."}
+          under:
+            use: starter/code
+            text: ["status: proposed\n", {text: "# release/README.md\n", style: comment}, "+ record: [PRJ-002]"]
+        - id: accept
+          use: starter/panels
+          panels:
+            - {id: step, use: pkit-parts/bar, concept: pkit-notation/yours, held: {use: starter/card, head: "2  Vy ho schválíte", text: "Uvidíte ho před mergem, dokud je změna nejlevnější.", concept: pkit-notation/yours, fill: tint}}
+          under:
+            use: starter/code
+            text: [{text: "# pull request\n", style: comment}, "- status: proposed\n+ status: accepted"]
+        - id: finds
+          use: starter/panels
+          panels:
+            - {id: step, head: "3  Další session ho najde", text: "Vaše důvody nezná, a tak si nejdřív vyhledá záznamy."}
+          under:
+            use: starter/code
+            text: [{text: "$ ", style: prompt}, {text: "pkit refs records-for \\\n", style: command}, "  .pkit/release/README.md\n  PRJ-002  Version-bump …"]
+    limit: Najde se jen záznam navázaný na soubor, přímo nebo přes dokument, který na něm závisí.
+    documents: [.pkit/decisions/core/COR-065-records-and-projection.md]
+
+  - id: sessions
+    layout: slide
+    title: Co se dozví každá session
+    lead: Pár krátkých pravidel od pkitu i od vás. Celé záznamy by se nevešly, a tak každé pravidlo odkazuje na svůj záznam.
+    visual:
+      # Jedno pravidlo a co stojí nad ním a pod ním, v jejich pořadí: rozhodnutí, které
+      # provádí, pravidlo, které dostane každá session, a co pak agent udělá. Vedle nich co
+      # se načte na začátku každé session a co se vyhledá podle potřeby.
+      use: starter/panels
+      panels:
+        - id: chain
+          use: starter/layers
+          level: {use: piece/rung}
+          levels:
+            - {id: record, head: "COR-065, záznam o rozhodnutí", text: "Záznamy se čtou při změně, nenačítají se."}
+            - {id: rule, head: "Pravidlo 22 pro každou session", text: "Než změníte soubory, přečtěte jejich záznamy."}
+            - {id: act, head: Co agent udělá, text: "Spustí pkit refs records-for, přečte výpis."}
+        - id: loaded
+          use: starter/code
+          text: [
+            {text: "# načte se na začátku každé session\n", style: comment},
+            ".pkit/rules/", {text: "core.md", concept: pkit-notation/core}, {text: "     # od pkitu\n", style: comment},
+            ".pkit/rules/", {text: "project.md", concept: pkit-notation/yours}, {text: "  # váš\n\n", style: comment},
+            {text: "# vyhledá se podle potřeby\n", style: comment},
+            {text: "$ ", style: prompt}, {text: "pkit refs records-for <files>\n", style: command},
+            {text: "$ ", style: prompt}, {text: "pkit rule-sets reach <paths>", style: command}]
+    limit: "Pravidlo je jen rada: agent ho může porušit."
+    documents: [.pkit/rules/README.md]
+
+  - id: schemaslook
+    layout: slide
+    title: Jak vypadají schémata a procesy
+    lead: "Schéma tvoří dva soubory: pravidlo jako data a tvar, který ta data musí mít. Proces je schéma stavů a přechodů."
+    visual:
+      # Dva soubory schématu vedle sebe, v pořadí perexu, pak proces, který je jedním
+      # druhem schématu a pochází z capability, ne z jádra pkitu; pod nimi příkazy, které
+      # pro oboje dodá jádro pkitu, takže žádná capability nestaví vlastní.
+      use: starter/panels
+      panels:
+        - id: data
+          use: starter/code
+          text: [{text: "# privilege-catalog.yaml\n", style: comment}, "vcs-history-rewrite:\n  guardrail: true\n  recognize: …"]
+        - id: shape
+          use: starter/code
+          text: [{text: "# ….schema.json\n", style: comment}, "\"required\": [\n  \"description\",\n  \"recognize\"],"]
+        - id: process
+          use: starter/code
+          text: [{text: "# proces z capability\n", style: comment}, "- from: review\n  to: done\n  authorisation: user"]
+      under:
+        use: starter/code
+        text: [
+          {text: "# dodá jádro pkitu, takže žádná capability nestaví vlastní\n", style: comment},
+          {text: "$ ", style: prompt}, {text: "pkit new schema", style: command}, "       ", {text: "$ ", style: prompt}, {text: "pkit validate", style: command}, "         ", {text: "$ ", style: prompt}, {text: "pkit data validate\n", style: command},
+          {text: "$ ", style: prompt}, {text: "pkit process new", style: command}, "      ", {text: "$ ", style: prompt}, {text: "pkit process status", style: command}, "   ", {text: "$ ", style: prompt}, {text: "pkit process move", style: command}]
+    limit: pkit validate ověří jen tvar souboru, ne to, jestli je pravidlo v něm správné.
+    documents: [.pkit/schemas/README.md]
+
+  - id: schemas
+    layout: slide
+    title: Jak capability používá proces
+    lead: project-management přináší workflow pro issues. Přechody hlídá engine pkitu, takže capability vlastní engine nemá.
+    visual:
+      # Workflow pro issues jako tabule úkolů, nad každým stavem přechod, který do něj práci
+      # přivede, vaše přechody s vaším pojmem; Feature ve stavu In Progress se pokusí
+      # uzavřít a engine ji odmítne, protože její gate neprojde.
+      use: piece/board
+      at: {item: in-progress}
+      to: {item: done}
+      states:
+        - {id: todo, head: Todo}
+        - {id: backlog, head: Backlog, move: [{text: "vy naplánujete", style: named, concept: pkit-notation/yours}]}
+        - {id: in-progress, head: In Progress, move: agent začne}
+        - {id: review, head: Review, move: agent otevře pull request}
+        - {id: done, head: Done, move: [{text: "vy mergnete", style: named, concept: pkit-notation/yours}]}
+      work: [{text: "Feature #2270", style: strong}]
+      answer: [{text: "Odmítnuto: ", style: strong}, "7 jejích políček je prázdných"]
+    limit: "pkit dodá engine, ne proces: ten dnes používaný přináší capability project-management."
+    footer: Totéž odmítnutí agent přečte z pkit process status, místo aby hádal, kde práce stojí.
+    documents: [.pkit/capabilities/project-management/schemas/workflow.yaml]
+
+  - id: part-agent
+    use: pkit-parts/part
+    label: Část 3
+    title: Jak agent pracuje
+    summary: Postupy, role a co smí každý agent.
+
+  - id: skillsfrom
+    layout: slide
+    title: Odkud se berou skilly
+    lead: Z rozhodnutí pkitu, která zavádějí druhy souborů. Co vyžaduje úsudek, řeší skill. Co musí být přesné, udělá příkaz.
+    visual:
+      use: pkit-parts/chain
+      example-head: Například
+      why-head: Proč pkit práci takhle dělí
+      steps:
+        - id: decision
+          head: Rozhodnutí
+          text: zavede druh souboru
+          example: [{text: "COR-006", style: strong}, " záznamy o rozhodnutí"]
+          why: Důvod je zapsaný na jednom místě. Skill na něj odkazuje a nikdy ho nekopíruje.
+        - id: skill
+          head: Skill
+          text: píše podle rozhodnutí
+          example: [{text: decision-author, style: strong}]
+          why: Příkaz nevybere název ani nenapíše obsah. Bez skillu agenti pravidla psaní vynechávali.
+        - id: command
+          head: Příkaz
+          text: vytvoří soubor
+          example: [{text: "$ ", style: prompt}, {text: "pkit new decision", style: command}]
+          why: Agent se může přepočítat. Záznam psaný ručně jednou dostal špatné číslo.
+        - id: file
+          head: Co dostanete
+          text: nový soubor k vyplnění
+          example: Záznam s dalším číslem čeká, až ho schválíte
+          why: Každý soubor daného druhu má jeden tvar, ať ho píše kdokoli.
+    limit: Skilly pkitu pokrývají jen jeho vlastní soubory. Na práci, která se ve vašem projektu opakuje, si napíšete vlastní.
+    documents: [.pkit/skills/README.md]
+
+  - id: skills
+    layout: slide
+    title: Skill krok za krokem
+    lead: Agent prochází kroky popořadě. V kroku 6 spustí příkaz, takže číslo i struktura souboru vždycky sedí.
+    visual:
+      use: piece/checklist
+      head: "Skill decision-author: nový záznam o rozhodnutí"
+      first:
+        - {id: gates, number: "1", text: "Ověřit, že jeho rozhodnutí jsou schválená"}
+        - {id: kind, number: "2", text: Vybrat druh záznamu}
+        - {id: rules, number: "3", text: Přečíst pravidla psaní}
+        - {id: shape, number: "4", text: Přečíst strukturu záznamu}
+        - {id: name, number: "5", text: Vybrat krátký název}
+        - {id: create, number: "6", text: Vytvořit soubor, note: jeho příkaz, mark: marked}
+      then:
+        - {id: body, number: "7", text: Napsat obsah}
+        - {id: check, number: "8", text: Zkontrolovat podle pravidel}
+        - {id: edits, number: "9", text: Pojmenovat úpravy dalších záznamů}
+        - {id: show, number: "10", text: Ukázat vám návrh}
+        - {id: commit, number: "11", text: "Commitnout, až ho schválíte"}
+        - {id: accept, number: "12", text: "Nechat ho schválit, pak provést úpravy"}
+      under:
+        use: starter/code
+        text: [{text: "$ ", style: prompt}, {text: "pkit new decision project test-coverage-floor", style: command}]
+    limit: Nic nekontroluje, jestli agent skill použil. Příkaz vytvoří soubor i bez skillu.
+    documents: [.pkit/decisions/core/COR-005-bundle-pattern.md]
+
+  - id: agentsfrom
+    layout: slide
+    title: Odkud se berou agenti
+    lead: Když se stejná kontrola pořád vrací, rozhodnutí z ní udělá roli. Ta má jednu práci a jen nástroje, které potřebuje.
+    visual:
+      use: pkit-parts/chain
+      example-head: Například
+      why-head: Proč má pkit agenty
+      steps:
+        - id: decision
+          head: Rozhodnutí
+          text: zavede roli
+          example: [{text: "COR-024", style: strong}, " druhý názor"]
+          why: Rozhodnutí z každé kontroly udělá práci jedné role. Jinak celý systém nikdo nehlídá.
+        - id: agent
+          head: Agent
+          text: má jeden úkol
+          example: [{text: critic, style: strong}]
+          why: Agent, který píše, souhlasí sám se sebou. Druhý agent ne.
+        - id: limit
+          head: Jeho meze
+          text: jen potřebné nástroje
+          example: Jen čte
+          why: Reviewer, který nemůže upravovat, zůstává nezávislý.
+        - id: catches
+          head: Co zachytí
+          text: abyste nemuseli vy
+          example: Díry v návrhu, než ho přečtete
+          why: Chyba zachycená tady stojí čas agenta, ne váš.
+    limit: Které nástroje agent smí, hlídá AI nástroj. Které soubory smí měnit, je jen pravidlo, které dodržuje. Zámek to není.
+    documents: [.pkit/agents/README.md]
+
+  - id: agents
+    layout: slide
+    title: Kdo práci uvidí a kdy
+    lead: Každá role ji vidí ve svou chvíli. Critic vidí návrh dřív než vy. Revieweři kontrolují až hotovou změnu.
+    visual:
+      use: piece/stops
+      stops:
+        - {id: writer, head: Váš agent, text: Napíše návrh., limit: povolené nástroje}
+        - {id: critic, head: Critic, text: "Oponuje návrhu, než ho uvidíte.", limit: jen čte, after: next}
+        - {id: architect, head: Architect, text: "Když se návrh týká celého systému, ověří, že do něj zapadá.", limit: mění jen dokumenty architektury, after: next}
+        - {id: you, head: Vy, text: Rozhodnete., concept: pkit-notation/yours, fill: tint, bar: left, after: next}
+        - {id: reviewers, head: Revieweři, text: "Kontrolují změnu: její text, konvence a pravidla.", limit: "nikdy nemění, co kontrolují", after: next}
+    limit: Každé kolo review stojí několik běhů agentů.
+    documents: [.pkit/decisions/core/COR-024-critic-and-architect-agents.md]
+
+  - id: agentswired
+    layout: slide
+    title: S čím přichází každý agent
+    lead: S vazbami na svá rozhodnutí a s cestami do vašich složek. Cesty doplní pkit sám a každou vazbu zkontroluje.
+    visual:
+      use: piece/sum
+      first-head: Agent pkitu
+      first:
+        use: starter/code
+        text: [{text: "# …/core/architect.md\n", style: comment}, "gates: [COR-024, …]\nowns: […, ", {text: "<adr-records>", concept: pkit-notation/core}, "]"]
+      plus-head: Vaše cesty
+      plus:
+        use: starter/code
+        text: [{text: "# …/overlay.yaml\n", style: comment}, "adr-records:\n  - ", {text: "…/decisions/", concept: pkit-notation/yours}]
+      gives-head: Co dostane váš AI nástroj
+      gives:
+        use: starter/code
+        text: [{text: "# .claude/…/architect.md\n", style: comment}, "gates: [COR-024, …]\nowns: […, ", {text: "…/decisions/", concept: pkit-notation/yours}, "]"]
+      under:
+        use: starter/card
+        text: [
+          {text: "Jeho rozhodnutí: ", style: strong}, "v prvních řádcích jmenuje rozhodnutí, kterými se řídí, a dokumenty, které čte.\n",
+          {text: "Ověřeno: ", style: strong}, "pkit validate ověří každé jméno i to, že dva agenti nevlastní stejný soubor.\n",
+          {text: "Vždy aktuální: ", style: strong}, "každý upgrade agenta nasadí znovu, s vašimi cestami."]
+    limit: Agenty pkitu nikdy neupravujete. Na jinou roli si napíšete vlastního agenta do .pkit/agents/project/.
+    documents: [.pkit/decisions/core/COR-013-agent-architecture.md]
+
+  - id: permissions
+    layout: slide
+    title: Odkud se berou oprávnění
+    lead: "Tři druhy omezení, jedna cesta: ze souborů projektu přes AI nástroj ke každému volání."
+    visual:
+      # Každý druh omezení je pruh čtený zleva doprava: vlevo jeho druh, pak soubor, do
+      # kterého ho projekt zapíše, jak ho soubor drží, šipka do AI nástroje, vlastní soubor
+      # nástroje a co s ním dělá, šipka ven a co se stane, když agent zkusí něco, co omezení
+      # zastaví: pokus, jak by ho agent zadal, nad výstupem, na který narazí. Nástroj je
+      # jeden rám obtažený akcentem kolem všech pruhů. Cesty a řádky jsou z repozitáře;
+      # výpustka značí, co cesta nebo řádek vynechává.
+      use: pkit-brand/permission-gate
+      data-head: "1  Zapsáno v projektu"
+      tool-head: "2  AI nástroj dostane"
+      call-head: "3  Agent zkusí"
+      kinds:
+        - id: guardrails
+          kind: Všichni agenti
+          data: [{text: ".pkit/…/privilege-catalog.yaml\n", style: path}, "destructive-fs:\n  guardrail: true"]
+          tool: [{text: ".claude/settings.json\n", style: path}, "zákaz ", {text: "Bash(rm -r:*)", style: code}]
+          tries: [{text: "rm -r build/", style: code}]
+          call: [{text: "Odmítnuto\n", style: result}, "v každém režimu"]
+        - id: own-tools
+          kind: Nástroje jednoho agenta
+          data: [{text: ".pkit/agents/core/critic.md\n", style: path}, "tools: [Read, Glob, Grep, WebFetch]"]
+          tool: [{text: ".claude/…/critic.md\n", style: path}, "jen s těmito nástroji"]
+          tries: [{text: "Edit(notes.md)", style: code}]
+          call: [{text: "Nejde\n", style: result}, "jen čte"]
+        - id: one-agent
+          kind: Pravidlo jednoho agenta
+          data: [{text: "…/project-management/…/grants.yaml\n", style: path}, "subject: agent:project-manager\nprivilege: '[…issue-tracker-write]'\neffect: deny"]
+          tool: [{text: "permission-hook.py\n", style: path}, "běží před každým voláním"]
+          tries: [{text: "gh issue edit …", style: code}]
+          call: [{text: "Odmítnuto\n", style: result}, "použije ověřující příkaz pkitu"]
+    footer: Zákaz zastaví jen ty podoby příkazu, které pkit pozná. Příkaz schovaný za jiným může proklouznout.
+
+  - id: permday1
+    layout: slide
+    title: Oprávnění od prvního dne
+    lead: Čistá instalace odmítá destruktivní příkazy a povoluje běžné. Zbylé dotazy na povolení proto stojí za přečtení.
+    visual:
+      use: piece/beside
+      left:
+        use: starter/code
+        text: [{text: "# .claude/settings.json, po instalaci\n", style: comment}, "\"deny\": [\"Bash(rm -rf:*)\", \"Bash(sudo:*)\",\n  \"Bash(git push --force:*)\", …],\n\"allow\": [\"Bash(git:*)\", \"Bash(pkit:*)\", …]"]
+      right:
+        use: starter/code
+        text: [{text: "$ ", style: prompt}, {text: "pkit permissions explain\n", style: command}, "deny  destructive-fs        guardrail\ndeny  privilege-escalation  guardrail\ndeny  vcs-history-rewrite   guardrail"]
+      under:
+        use: pkit-parts/callout
+        concept: pkit-notation/tip
+        head: Agenti bez dozoru?
+        text: pkit permissions setup autonomy přidá profil, hook a sandbox OS (kromě macOS) a výsledek ověří.
+    limit: Bez hooku nejde pravidlo uplatnit jen na jednoho agenta. Nastavení platí pro všechny agenty stejně.
+    documents: [.pkit/permissions/README.md]
+
+  - id: part-consistent
+    use: pkit-parts/part
+    label: Část 4
+    title: Udržet vše v souladu
+    summary: Co pkit kontroluje a dokumenty, které nezastarají.
+
+  - id: checks
+    layout: slide
+    title: Co pkit kontroluje a proč
+    lead: Celý projekt a každou změnu před mergem. Agent totiž slepě věří všemu, co najde v souborech.
+    visual:
+      use: starter/panels
+      panels:
+        - id: whole
+          use: starter/list
+          head: Celý projekt
+          items:
+            - id: validate
+              use: starter/code
+              text: [
+                {text: "$ ", style: prompt}, {text: "pkit validate\n", style: command},
+                {text: "# každý soubor proti jeho schématu\n# a každé jméno ve skillech a agentech", style: comment}]
+        - id: change
+          use: starter/list
+          head: Každá změna před mergem
+          items:
+            - id: diff
+              use: starter/code
+              text: [
+                {text: "$ ", style: prompt}, {text: "pkit friction check\n", style: command},
+                {text: "# dokument navázaný na změněný\n# soubor, bez odpovědi", style: comment}]
+      under:
+        use: starter/table
+        inset: none
+        rows:
+          - id: why
+            cells:
+              - {id: forget, head: Lidé zapomínají, text: "Změna upraví jeden soubor. To, co na něm závisí, leží jinde."}
+              - {id: review, head: Review to nevidí, text: "Review čte změnu, ne soubor, který kvůli ní zastaral."}
+              - {id: trust, head: Agenti věří souborům, text: "Agent jedná podle toho, co v souboru stojí, a nepochybuje o tom."}
+    limit: Kontrola najde, co je rozbité nebo bez odpovědi. Jestli dokument stále platí, posoudí reviewer.
+    documents: [.pkit/decisions/core/COR-050-anchors-and-friction.md]
+
+  - id: checked
+    layout: slide
+    title: Vazba pod kontrolou
+    lead: Přejmenujte soubor a dokumenty na něj navázané se dozvíte ještě před mergem.
+    visual:
+      use: starter/panels
+      panels:
+        - id: ties
+          use: piece/dependents
+          span: wide
+          tie: {use: piece/broken-tie, arrow: end}
+          left:
+            - {id: file, path: scripts/latest_tag.py, text: ["přejmenován na ", {text: last_tag.py, style: code}]}
+          head: Dokumenty, které ho uvádějí
+          right:
+            - {id: guide, head: Příručka k vydávání, path: .pkit/release/README.md}
+            - {id: use-case, head: Případ užití UC-008, path: …/UC-008-release-backbone.md}
+            - {id: requirement, head: Požadavek REQ-031, path: …/REQ-031-cli-from-…-url.md}
+          ties:
+            - {id: guide-file, from: {item: "right[guide]"}, to: {item: "left[file]"}}
+            - {id: use-case-file, from: {item: "right[use-case]"}, to: {item: "left[file]"}}
+            - {id: requirement-file, from: {item: "right[requirement]"}, to: {item: "left[file]"}}
+        - id: run
+          use: starter/code
+          text: [
+            {text: "$ ", style: prompt}, {text: "git mv scripts/latest_tag.py \\\n    scripts/last_tag.py\n", style: command},
+            {text: "$ ", style: prompt}, {text: "pkit friction check\n", style: command},
+            "  .pkit/release/README.md\n    dead-anchor  …/latest_tag.py\n",
+            "  …/UC-008-release-backbone.md\n    dead-anchor  …/latest_tag.py\n",
+            "  …/REQ-031-cli-from-…-url.md\n    dead-anchor  …/latest_tag.py\n",
+            "Result: failed"]
+    limit: Kontrola ověří, že každá vazba někam vede. Jestli dokument stále platí, nepozná.
+    documents: [.pkit/decisions/core/COR-050-anchors-and-friction.md]
+
+  - id: docs
+    layout: slide
+    title: Dokumentace, která pozná, že už neplatí
+    lead: "Když se změní to, na čem dokument závisí, musí se k tomu změna vyjádřit: upraveno, stále platí, nebo odloženo."
+    visual:
+      use: starter/panels
+      panels:
+        - id: check
+          use: starter/list
+          head: Kontrola na dokument upozorní
+          items:
+            - id: run
+              use: starter/code
+              text: [
+                {text: "# změna upraví .changie.yaml\n", style: comment},
+                {text: "$ ", style: prompt}, {text: "pkit friction check\n", style: command},
+                "  .pkit/release/README.md\n    friction  path .changie.yaml\n      … carries no answer\n",
+                "Result: failed"]
+        - id: answers
+          use: starter/table
+          inset: none
+          head: Změna odpoví jedním ze tří způsobů
+          rows:
+            - id: updated
+              cells: [{head: Upraveno, span: narrow}, {text: Změna opravila i dokument., span: wide}]
+            - id: unchanged
+              cells: [{head: Stále platí, span: narrow}, {text: "V dokumentu nic nepřestalo platit. Odpověď řekne proč a reviewer ji ověří.", span: wide}]
+            - id: deferred
+              cells: [{head: Odloženo, span: narrow}, {text: "Odpověď uvede issue, které dokument opraví. Do té doby ji vypíše pkit friction debt.", span: wide}]
+    limit: Kontrola hlídá jen dokumenty, které vyjmenujete i s tím, na čem závisí. Ostatní zastarávají jako dřív.
+    documents: [.pkit/decisions/core/COR-050-anchors-and-friction.md]
+
+  - id: questions
+    layout: cover
+    title: Otázky?
+    subtitle: Všechno, co jste viděli, je v repozitáři project-kitu. Ten se vyvíjí právě pomocí pkitu.
+    link: github.com/aleskalfas/project-kit

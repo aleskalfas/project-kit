@@ -1,0 +1,6 @@
+component: claude-code
+kind: none
+body: >
+  The adapter's README records a trial of what a running agent receives: its
+  definition's body with the placeholders as written, and no line of its front
+  matter. Documentation of a measurement; nothing an adopter runs changes.

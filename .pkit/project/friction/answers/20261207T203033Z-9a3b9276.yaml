@@ -1,0 +1,8 @@
+answers:
+  - artefact: .pkit/capabilities/lean-business/README.md
+    read:
+      - 20261124T145759Z-f20a7cfa.yaml
+      - 20261128T023302Z-32a1b806.yaml
+    revalidated:
+      at: 2026-12-07T20:30:33Z
+      outcome: updated

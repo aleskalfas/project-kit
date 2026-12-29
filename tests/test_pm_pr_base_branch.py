@@ -24,6 +24,7 @@ from typing import Any
 
 import pytest
 
+from tests import pm_assignee_lookup
 from tests.adopter_repo import sign_nothing
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -48,6 +49,15 @@ CASES = pytest.mark.parametrize(
     ids=["marker", "no-marker-non-main-default", "explicit-base"],
 )
 
+# open-pr refuses a base other than the one a closing issue's marker names
+# (DEC-013, git-conventions `pr_target_rule`), so its explicit base is shown on
+# an issue with no marker; the refusal itself is tested in test_pm_open_pr.py.
+OPEN_PR_CASES = pytest.mark.parametrize(
+    "body,extra_argv,expected",
+    [MARKER, NO_MARKER, (UNMARKED_BODY, ["--base", EXPLICIT], EXPLICIT)],
+    ids=["marker", "no-marker-non-main-default", "explicit-base-no-marker"],
+)
+
 
 def _load(script: str):
     sys.path.insert(0, str(SCRIPTS))
@@ -58,6 +68,13 @@ def _load(script: str):
     sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
+
+
+@pytest.fixture(autouse=True)
+def _assignees_are_users(monkeypatch):
+    """GitHub answers every bare login `start-work` assigns here as a user's
+    account (DEC-079 point 1)."""
+    return pm_assignee_lookup.answer(monkeypatch)
 
 
 @pytest.fixture(scope="module")
@@ -78,11 +95,9 @@ def _stub_gates(
     monkeypatch.setattr(mod, "load_adopter_config", _no_config)
     _backbone_answers(monkeypatch, mod.infer.default_branch)
     monkeypatch.setattr(mod, "_read_members", lambda *a: [])
-    monkeypatch.setattr(
-        mod,
-        "resolve_invoker_identity",
-        lambda **k: SimpleNamespace(github_login="me", unresolved_cause=None),
-    )
+    # GitHub answers that the credential acts as `me`, a user's account.
+    me = sys.modules["_lib.membership"].Identity(github_login="me", email=None, kind="user")
+    monkeypatch.setattr(mod, "resolve_invoker_identity", lambda **k: me)
     monkeypatch.setattr(mod, "check_membership", lambda *a: SimpleNamespace(allowed=True))
     monkeypatch.setattr(mod, "_gh_get_issue", lambda _n, _config: issue)
 
@@ -140,7 +155,7 @@ def test_start_work_cuts_the_branch_off_the_resolved_base(
     assert captured["base"] == expected
 
 
-@CASES
+@OPEN_PR_CASES
 def test_open_pr_targets_the_resolved_base(verbs, monkeypatch, body, extra_argv, expected) -> None:
     mod = verbs["open-pr"]
     argv = ["open-pr", "--type", "fix", "--summary", "do thing", "--draft", "--yes"]

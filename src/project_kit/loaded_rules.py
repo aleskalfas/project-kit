@@ -9,7 +9,8 @@ This module is the one home of both answers:
 - **Which loaded files bind** (`loaded_files`), every layer's with its owner: the
   backbone's, each loaded set of a capability the backbone manifest registers, and
   the project's own loaded set or plain rules file (ADR-076 point 1). A capability
-  unregistered with its files kept is not in it. `pkit rule-sets loaded` prints it,
+  unregistered with its files kept is not in it. It answers for the checkout, or for a
+  commit's tree (ADR-123 point 2). `pkit rule-sets loaded` prints it,
   the index takes its capabilities' entries from it, and the check reads it, so a
   capability's file is delivered exactly where it is checked.
 - **How an adapter delivers them** (`delivery_forms`): its package metadata's
@@ -33,9 +34,6 @@ This module is the one home of both answers:
   carry each registered capability's loaded file as it is, or the host file lacks
   the index's line, and a warning for each registered adapter that declares no
   delivery (ADR-076 point 5).
-- **An import token in a loaded set** (`import_token_findings`): a token outside
-  code that opens with the prefix a registered adapter's `entry:` declares, which
-  the harness would read as an import of its own (ADR-076 point 1).
 - **What a lifecycle step newly binds** (`compare`): two readings of one set's
   accepted rules, by id, status and statement, whatever its layer. Install, sync
   and upgrade print it for each loaded set they deliver (ADR-076 point 6). Where
@@ -47,7 +45,6 @@ from __future__ import annotations
 
 import os
 import posixpath
-import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
@@ -137,7 +134,9 @@ class LoadedFile:
 
 
 def loaded_files(
-    target_root: Path, discovery: rs.RuleSetDiscovery | None = None
+    target_root: Path,
+    discovery: rs.RuleSetDiscovery | None = None,
+    tree: fd.RepositoryTree | None = None,
 ) -> tuple[LoadedFile, ...]:
     """Every layer's loaded file, in the order a session reads them: the backbone's, each
     registered capability's by name, then the project's.
@@ -149,9 +148,17 @@ def loaded_files(
     a `project.md` that `pkit init` does not create (#2370). Only capabilities
     the backbone manifest registers count, so one unregistered with its files kept is
     left out though its set is still where it was.
+
+    With a `tree`, a commit's, the answer is that state's: its rule sets, its manifest,
+    and whether it holds each file, a link being one it holds (ADR-123 point 2).
     """
-    discovery = discovery if discovery is not None else rs.discover_rule_sets(target_root)
+    if discovery is None:
+        discovery = rs.discover_rule_sets(target_root, tree=tree)
+    held = None if tree is None else frozenset(tree.files())
     found: list[LoadedFile] = []
+
+    def holds(path: PurePosixPath) -> bool:
+        return (target_root / path).is_file() if held is None else str(path) in held
 
     def add(layer: str, owner: str, component: str | None, plain: PurePosixPath | None) -> None:
         rule_set = lrs.first_loaded(discovery, component)
@@ -164,15 +171,14 @@ def loaded_files(
                     str(path),
                     rule_set.citation,
                     rule_set.path,
-                    (target_root / path).is_file(),
+                    holds(path),
                 )
             )
         elif plain is not None:
-            present = (target_root / plain).is_file()
-            found.append(LoadedFile(layer, owner, str(plain), None, None, present))
+            found.append(LoadedFile(layer, owner, str(plain), None, None, holds(plain)))
 
     add(BACKBONE, BACKBONE, fd.BACKBONE_COMPONENT, lrs.BACKBONE_LOADED_FILE)
-    for name in fd.installed_capability_names(target_root):
+    for name in fd.installed_capability_names(target_root, tree):
         add(CAPABILITY, name, name, None)
     add(PROJECT, PROJECT, None, lrs.PROJECT_LOADED_FILE)
     return tuple(found)
@@ -180,6 +186,12 @@ def loaded_files(
 
 def capability_files(loaded: Iterable[LoadedFile]) -> tuple[LoadedFile, ...]:
     return tuple(f for f in loaded if f.layer == CAPABILITY)
+
+
+def project_plain_file(loaded: Iterable[LoadedFile]) -> LoadedFile | None:
+    """The project's rules kept as a plain file, which no set generates (COR-068 point 7);
+    None where the project keeps a loaded set."""
+    return next((f for f in loaded if f.layer == PROJECT and f.rule_set is None), None)
 
 
 # --- how an adapter delivers them (ADR-076 point 4) -------------------------------------
@@ -674,41 +686,6 @@ def summary_and_findings(
     """The check's lines and findings, for the `rule-sets` member's outcome."""
     delivery = check_delivery(target_root)
     return delivery.summary, delivery.findings
-
-
-# --- an import token in a loaded set (ADR-076 point 1) ----------------------------------
-
-
-def import_token_findings(
-    target_root: Path, discovery: rs.RuleSetDiscovery
-) -> Iterable[rs.RuleSetFinding]:
-    """Each token outside code, in any loaded set's body, core's included, that opens
-    with an import prefix a registered adapter's `entry:` declares (ADR-076 point 1).
-
-    A loaded file is imported, and a harness that imports files may read such a token in
-    it as an import of its own. A path in backticks is code, and stays. Where no
-    registered adapter declares a prefix, nothing is refused, so no harness's syntax is
-    written into the backbone."""
-    prefixes = delivery_forms(target_root).prefixes
-    if not prefixes:
-        return
-    pattern = re.compile(
-        r"(?<!\S)(?:" + "|".join(re.escape(prefix) for prefix in prefixes) + r")\S*"
-    )
-    for rule_set in lrs.loaded_sets(discovery):
-        prose = document_parts.running_text(rule_set.body)
-        for match in pattern.finditer(prose):
-            line = prose.count("\n", 0, match.start()) + 1
-            yield rs.RuleSetFinding(
-                rule_set.path,
-                "",
-                rs.Severity.ERROR,
-                rs.RuleSetFindingKind.LOADED_IMPORT_TOKEN,
-                f"line {line} of the set's body holds {match.group(0)!r} outside code. It "
-                f"opens with an import token of the harness the registered adapters declare, "
-                f"so a session that loads the file could read it as an import of its own "
-                f"(ADR-076 point 1). Put it in backticks, or reword it.",
-            )
 
 
 # --- what a lifecycle step newly binds (ADR-076 point 6) ---------------------------------

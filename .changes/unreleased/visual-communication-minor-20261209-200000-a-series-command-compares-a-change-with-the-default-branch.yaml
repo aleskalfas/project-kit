@@ -1,0 +1,23 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit visual series compare [--base <ref>]` compares a change with what the
+  default branch holds, series by series (DEC-085 point 6, #3909): it fails a
+  change that brings a piece's entry to a number where the merge pins another
+  piece's entry, as a second mark at a number does, and one that takes out a
+  pinned entry no other entry the default branch pins there keeps, each naming
+  its way out. It knows an entry by its piece across the renames on each side,
+  a final piece by its version handed out, so renaming a piece or its series
+  passes while a copy put in its place fails. The base is `--base`, else
+  `$PKIT_CHECK_BASE`, else the default branch; where it is another branch, the
+  command warns of each number the default branch already pins. It binds only
+  where a project runs it among the checks its default branch requires, as the
+  README's "Guarding a series' numbers" says. A series entry may now say
+  `shared: true`, an optional key whose one value is `true`, which every series
+  command keeps. A pair at one number asks for attention until each of its
+  entries says it, then states a fact (`series-pin-shared-kept`); a lone
+  `shared` asks for its removal (`series-shared-alone`). `write-pins` writes a
+  pair as the records give it, naming it where it lacks `shared`, in place of
+  refusing.

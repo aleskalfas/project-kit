@@ -1,0 +1,10 @@
+component: project-management
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The scripts that load the check of what a change rests on through the wait
+  gates or the task pool list `pathspec` among their own libraries, so
+  `start-work`, `edit-issue`, `move-issue`, `merge-pr`, `next-task`,
+  `set-field`, `show-ladder` and `seats` start again rather than stop with "No
+  module named 'pathspec'" (#3668).

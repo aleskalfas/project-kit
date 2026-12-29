@@ -1141,16 +1141,19 @@ def test_resolve_prints_the_point_as_the_status_report_resolves_it(repo: Adopter
         "why": "",
         "value": [{"id": "p1", "role": "owner"}, "n1"],
         "origin": "",
+        "networked": None,
         "entries": [
             {
                 "id": "p1",
                 "origin": dp.PROJECT,
                 "replaces": [],
                 "value": {"id": "p1", "role": "owner"},
+                "networked": None,
             },
-            {"id": "n1", "origin": "notes", "replaces": [], "value": "n1"},
+            {"id": "n1", "origin": "notes", "replaces": [], "value": "n1", "networked": None},
         ],
         "removals": [{"id": "d1", "reason": "Not ours.", "removed_from": [dp.DEFAULT]}],
+        "set_aside": [],
         "fillers": [
             {
                 "source": "project filler",
@@ -1429,7 +1432,8 @@ def test_the_human_output_carries_no_outcome(repo: AdopterRepo) -> None:
 def _listed_outcomes() -> set[str]:
     """The values of `outcome` the CLI reference's `connections resolve` entry lists."""
     text = CLI_README.read_text(encoding="utf-8")
-    entry = text.split("### `connections resolve <address> [--json]`", 1)[1].split("\n## ", 1)[0]
+    entry = text.split("### `connections resolve <address> [--json]`", 1)[1]
+    entry = re.split(r"\n##+ ", entry, maxsplit=1)[0]
     listing = entry.split("- **`outcome`, how the resolution ended.**", 1)[1]
     return set(re.findall(r"^  - `([a-z-]+)` — ", listing, flags=re.MULTILINE))
 

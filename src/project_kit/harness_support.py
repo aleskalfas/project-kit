@@ -368,6 +368,21 @@ def unmet_count(reports: Sequence[AdapterReport], known: Sequence[Requirement]) 
     return sum(len(r.unmet) for r in reports)
 
 
+def _total(reports: Sequence[AdapterReport], known: Sequence[Requirement]) -> int:
+    """How many results the report holds: every requirement when no adapter is registered."""
+    if not reports:
+        return len(known)
+    return sum(len(r.results) for r in reports)
+
+
+def _unanswered(known: Sequence[Requirement]) -> list[Result]:
+    """Every requirement, where no adapter is registered to answer it."""
+    return [
+        Result(r, INDETERMINATE, "no adapter is registered, so no harness answers it")
+        for r in known
+    ]
+
+
 def render_json(reports: Sequence[AdapterReport], known: Sequence[Requirement]) -> str:
     document = {
         "schema_version": 1,
@@ -418,10 +433,7 @@ def render_human(reports: Sequence[AdapterReport], known: Sequence[Requirement])
     sections: list[dict[str, Any]] = []
     shown: set[str] = set()
     if not reports:
-        rows = [
-            _row(Result(r, INDETERMINATE, "no adapter is registered, so no harness answers it"))
-            for r in known
-        ]
+        rows = [_row(r) for r in _unanswered(known)]
         sections.append(
             cli_render.section(rows, _COLUMNS, header="NO ADAPTER", gloss="none is registered")
         )
@@ -439,14 +451,80 @@ def render_human(reports: Sequence[AdapterReport], known: Sequence[Requirement])
     for section in sections:
         for row in cast(list[dict[str, str]], section["rows"]):
             shown.update((row["result"], row["grade"], row["provenance"]))
-    total = len(known) if not reports else sum(len(r.results) for r in reports)
     return cli_render.view(
-        title=cli_render.title(
-            "Harness requirements",
-            f"{unmet_count(reports, known)} unmet of {total}",
-            "what the project's harness leaves unmet, from its adapter's declaration",
-        ),
+        title=_title(reports, known),
         sections=sections,
         legend=[(token, meaning) for token, meaning in _LEGEND if token in shown],
         commands=[("pkit harness report --json", "the machine form")],
     )
+
+
+def _title(reports: Sequence[AdapterReport], known: Sequence[Requirement]) -> dict[str, Any]:
+    from project_kit import cli_render as _cli_render
+
+    cli_render: Any = _cli_render  # its parts are untyped dicts
+    return cli_render.title(
+        "Harness requirements",
+        f"{unmet_count(reports, known)} unmet of {_total(reports, known)}",
+        "what the project's harness leaves unmet, from its adapter's declaration",
+    )
+
+
+# --- at a lifecycle boundary -------------------------------------------------------------
+
+#: What the report printed at install and at a version transition says of itself.
+_WARNS_ONLY = "a warning: it stops nothing, and the run goes on"
+
+_BOUNDARY_COLUMNS = ("result", "requirement", "title")
+
+
+def render_unmet(reports: Sequence[AdapterReport], known: Sequence[Requirement]) -> str:
+    """The report as install and a version transition print it (COR-047 point 8): each
+    unmet result, `unsatisfied` or `indeterminate`, by requirement and title, under
+    its adapter, with `pkit harness report` named for the rest. Empty where nothing
+    is unmet."""
+    from project_kit import cli_render as _cli_render
+
+    cli_render: Any = _cli_render  # its parts are untyped dicts
+    if not unmet_count(reports, known):
+        return ""
+    groups: list[tuple[str, str, Sequence[Result]]] = [
+        (each.adapter.upper(), each.declaration or "no support declaration", each.unmet)
+        for each in reports
+    ] or [("NO ADAPTER", "none is registered", _unanswered(known))]
+    sections: list[dict[str, Any]] = []
+    shown: set[str] = set()
+    for header, gloss, unmet in groups:
+        if not unmet:
+            continue
+        rows = [
+            {"result": r.result, "requirement": r.requirement.id, "title": r.requirement.title}
+            for r in unmet
+        ]
+        shown.update(r.result for r in unmet)
+        sections.append(cli_render.section(rows, _BOUNDARY_COLUMNS, header=header, gloss=gloss))
+    return cli_render.view(
+        title=_title(reports, known),
+        status=cli_render.status(placement="header", warn=_WARNS_ONLY),
+        sections=sections,
+        legend=[(token, meaning) for token, meaning in _LEGEND if token in shown],
+        commands=[("pkit harness report", "each one's grade, cost and reason")],
+    )
+
+
+def report_at_boundary(root: Path) -> str:
+    """The report `pkit init` and a version transition print once they are done, from
+    the files they left (COR-047 point 8), led by a blank line; empty where nothing is
+    unmet. It never raises: a report it cannot make is a warning line in its place."""
+    try:
+        text = render_unmet(report(root), requirements(root))
+    except Exception as exc:
+        # The report runs at the boundary only as a warning: a fault of its own never
+        # becomes the install's or the transition's (COR-047 point 8).
+        reason = " ".join(str(exc).split()) or type(exc).__name__
+        return (
+            f"\n⚠ WARNING: the harness requirements were not reported ({reason}).\n"
+            "       It stops nothing, and the run goes on. Run `pkit harness report` once\n"
+            "       the cause is mended.\n"
+        )
+    return f"\n{text}" if text else ""

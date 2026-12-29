@@ -30,12 +30,12 @@ A capability's *write categories* are the overlay categories it declares for its
 - **The block** is `write_categories`, an optional top-level key of `package.yaml` that only a capability holds.
 - **Each key** is the category's whole name: the capability's name, a dot, then a word, `[a-z][a-z0-9-]*`. The same string is the placeholder in the owner's `owns` and the key in the overlay.
 - **`owner`** is required. It names one agent the capability ships, whose `owns` ([COR-013](../../../.pkit/decisions/core/COR-013-agent-architecture.md) point 2) names the category's placeholder.
-- **`default-query`** is optional. It names a leaf of the capability's `commands:` that declares the query contract and no `reads`. A category without it has no default.
+- **`default-query`** is optional. It names a leaf of the capability's `commands:` that declares the query contract with its offline value and no `reads` (refinement per [ADR-122](ADR-122-networked-slot-commands.md) point 1). A category without it has no default.
 - **Package validation fails,** as errors of its `packages` member, on:
   - a key that holds no dot, or whose part before the dot is not the capability's name
   - an `owner` the capability does not ship, or whose `owns` does not name the category
   - another agent of the capability that names the category in its `owns`
-  - a `default-query` that names no leaf, or one without the query contract, or one with `reads`
+  - a `default-query` that names no leaf, or one without the query contract, or one with its networked value (refinement per [ADR-122](ADR-122-networked-slot-commands.md) point 1), or one with `reads`
 - **The package schema** admits the block with its keys closed, and its `schema_version` does not move.
 - **Overlay validation warns,** failing nothing, of a dotted category that no installed capability declares, at the top level or in an override. It warns where an unknown override is warned of.
 

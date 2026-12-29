@@ -15,11 +15,17 @@ no part passes a field of runs on (DEC-012 point 8); a pattern placed inside ano
 within it with no overflow; a panel's span gives its share of the row (DEC-010 point 4);
 the panels of a row end on one edge where one holds panels of its own; a code block's
 lines stand as written; and a row of cards keeps its heads at one height, whichever bar
-each has, each clear of a top bar. Each component that paints from its family places one
-sign part, which its reference renders draw within it and clear of its words, a
+each has, each clear of a top bar. A row's rule lies flush with its cells' bottom, clear of
+their text, so an edge wider than a pixel draws no near alignment between them. Each
+component that paints from its family places one sign part, which its reference renders
+draw within it and clear of its words, a
 connector's halfway along its line; a run painted from its family draws its concept's
 sign; and a legend's entries draw their concepts' families and signs beside the labels
-content gives (DEC-036 points 2, 3 and 6).
+content gives (DEC-036 points 2, 3 and 6). A column of notes of `layers` stands on its side
+of the stack, as tall as it; a note's ties leave it toward the stack and cross no other tie
+on a page of the reference renders; a tie from a note in a column of two to a level far
+below it leaves by the note's foot, as the README keeps; and a connector's weight gives its
+line the width of its role.
 
 The reference renders are the pieces under `tests/fixtures/visual-communication/starter/`,
 one for each component, drawn in English and in German. Run in this process
@@ -27,6 +33,7 @@ one for each component, drawn in English and in German. Run in this process
 
 from __future__ import annotations
 
+import copy
 import itertools
 import json
 import math
@@ -35,10 +42,15 @@ import shutil
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
 
 import pytest
 
 from tests.in_process import load, run_main
+from tests.test_visual_communication_html import draw as draw_html
+from tests.test_visual_communication_html import forced
+from tests.test_visual_communication_svg import COLOURS as FIGURE_COLOURS
+from tests.test_visual_communication_svg import scene as figure
 from tests.visual_communication_project import (
     CAPABILITY,
     FIXTURES,
@@ -53,7 +65,9 @@ from tests.visual_communication_project import (
     project,
     taken,
     version_folder,
+    write,
     write_list,
+    yaml_text,
 )
 
 add, render, check, checks, colour_steps, keys, pl, reading, tokens, svg = load(
@@ -166,7 +180,7 @@ def test_add_copies_the_starter_whole_and_lists_it_shipped(tmp_path: Path) -> No
     root = project(tmp_path)
     added = run_main(add, "starter", cwd=root)
     assert added.returncode == 0, added.stderr
-    copy = root / "visual" / "libraries" / "starter" / ships.version
+    copy = root / "visual" / "libraries" / "standard/parts" / ships.version
     assert files_of(copy) == files_of(ships.folder)
     listed = read(root / "visual" / "libraries" / "libraries.yaml")
     versions = {ships.version: ships.entry}
@@ -375,7 +389,8 @@ def on_each_foundations(
 
 
 #: The shared roles the foundations being built add to their release 1.0.0, each by the role
-#: its default aliases (DEC-004 point 7, DEC-032 point 1, DEC-036 point 3).
+#: its default aliases (DEC-004 point 7, DEC-032 point 1, DEC-036 point 3), the type of a
+#: page's title and the lead type among them (DEC-008 point 2, DEC-072 point 1).
 ADDED_ROLES = {
     "size.site": "size.slide",
     "size.line": "size.figure",
@@ -385,41 +400,78 @@ ADDED_ROLES = {
     "family.order.first": "family.neutral.fill",
     "family.order.last": "family.neutral.fill",
     "family.order.text": "family.neutral.text",
+    "type.title": "type.heading",
+    "type.lead": "type.body",
 }
 
-#: The tokens the deck of the foundations being built declares, each by the shared type its
-#: default aliases, the type their release 1.0.0 draws its part in (DEC-035 point 4).
+#: The tokens the deck of the foundations being built declares, each by the shared role its
+#: default aliases (DEC-035 point 4): its title's, the type their release 1.0.0 draws it in,
+#: its lead's, the lead type, whose own default is the type that release draws the lead in
+#: (DEC-072 point 3), and the step of the margin at a page's top and foot, the largest step
+#: of space, two of which that release's margin is (DEC-082 point 1).
 DECK_TOKENS = {
     "component.foundations.deck.title": "type.heading",
-    "component.foundations.deck.lead": "type.body",
+    "component.foundations.deck.lead": "type.lead",
+    "component.foundations.deck.end-margin-step": "space.4",
 }
 
 #: Where the deck of the foundations being built places its parts other than their release
 #: 1.0.0: each line of its file, with the line the release holds in its place. Its lead
 #: stands a small space under its title, not a medium one, and its visual reaches down to
-#: one large space above its limit or its footer only where each is drawn, where the
-#: release leaves two above its footer on a slide with no limit.
+#: one large space above its limit or its foot only where each is drawn, where the
+#: release leaves two above its footer on a slide with no limit. Its foot holds a slide's
+#: documents under its footer, which a slide that gives none leaves where the release
+#: places it (DEC-056 point 4). A page's title, on a slide, and the link at a cover's foot
+#: stand by the margin at its top and foot, which the release's single margin gives on every
+#: side (DEC-082 point 1).
 DECK_PLACES = {
+    'y: "=end-margin"': 'y: "=margin"',
+    'y: "=:height - end-margin - link.height"': 'y: "=:height - margin - link.height"',
     'y: "=title.bottom + @space.2"': 'y: "=title.bottom + @space.3"',
     'height: "=limit.y - min(limit.height, @space.1) / @space.1 * @space.4 - visual.y"': (
         'height: "=limit.y - @space.4 - visual.y"'
     ),
-    'y: "=footer.y - min(footer.height, @space.1) / @space.1 * @space.4 - limit.height"': (
+    'y: "=min(footer.y, number.y) - @space.4 - limit.height"': (
         'y: "=footer.y - @space.4 - limit.height"'
     ),
+    (
+        'y: "=documents.y - min(footer.height, documents.height, @space.1) / @space.1 * '
+        '@space.2 - footer.height"'
+    ): 'y: "=:height - margin - footer.height"',
 }
+
+
+#: The slide's number, which the foundations being built add (#3677), and the room the
+#: footer and the documents leave it, each with how often the deck writes it: taken back,
+#: the slide draws no number, and its foot's texts take the slide's width between its
+#: margins, as on their release 1.0.0.
+DECK_NUMBER = (
+    (
+        "      number:\n"
+        "        text: {fact: page, style: type.body, fill: text-secondary}\n"
+        '        x: "=:width - margin - number.width"\n'
+        '        y: "=:height - end-margin - number.height"\n',
+        "",
+        1,
+    ),
+    (' - number.width - @space.4"', '"', 2),
+)
 
 
 def with_the_releases_deck_places(root: Path) -> None:
     """The copy of the foundations being built in the location at `root`, its deck placing
-    its parts where their release 1.0.0 places them (`DECK_PLACES`): so a comparison with
-    that release finds whatever else the version being built changes."""
+    its parts where their release 1.0.0 places them (`DECK_PLACES`), with no slide's number
+    (`DECK_NUMBER`): so a comparison with that release finds whatever else the version being
+    built changes."""
     built = taken("foundations", being_built=True).version
     path = version_folder(root, "foundations", built) / "components" / "deck.yaml"
     text = path.read_text(encoding="utf-8")
     for line, released in DECK_PLACES.items():
         assert text.count(line) == 1, line
         text = text.replace(line, released)
+    for written, released, count in DECK_NUMBER:
+        assert text.count(written) == count, written
+        text = text.replace(written, released)
     path.write_text(text, encoding="utf-8")
 
 
@@ -455,15 +507,17 @@ def test_each_reference_render_draws_on_the_foundations_being_built_as_on_their_
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The foundations being built add the size axis `device`, the roles `size.site`,
-    `size.line`, those of a run's sign and ground and an order's, and their deck's tokens to
-    their release 1.0.0, and the test brand 1.0.0 gives no size (DEC-021 points 2 and 9, DEC-022
-    point 3, DEC-035 point 4, DEC-036 point 3). Their deck places its lead and its visual
-    otherwise, which the comparison takes back (`DECK_PLACES`). So each reference piece of
-    a component the starter's release holds, drawn with that release, draws on them as on
-    their release, byte for byte: each preview, but for the foundations' version they name,
-    and its values, but for the roles and the tokens they add. The starter being built
-    reads roles their release does not declare, and its web parts name the sizes, which
-    that release does not declare either."""
+    `size.line`, those of a run's sign and ground and an order's, the type of a page's title,
+    the lead type and their deck's tokens to their release 1.0.0, and the test brand 1.0.0
+    gives no size (DEC-021 points 2 and 9, DEC-022 point 3, DEC-035 point 4, DEC-036 point 3,
+    DEC-072 point 3). Their deck places its lead and its visual otherwise, stands a page's
+    ends by a margin of its own, and numbers its slides, which the comparison takes back
+    (`DECK_PLACES`, `DECK_NUMBER`; DEC-082 point 1). So each reference piece of a component the
+    starter's release holds, drawn with that release, draws on them as on their release,
+    byte for byte: each preview, but for the foundations' version they name, and its
+    values, but for the roles and the tokens they add. The starter being built reads roles
+    their release does not declare, and its web parts name the sizes, which that release
+    does not declare either."""
     importable(monkeypatch, svg)
     root = reference_location(project(tmp_path))
     hold_shipped(root, "foundations", version="1.0.0")
@@ -490,6 +544,40 @@ UNSIGNED = [
 ]
 
 
+#: The labels of the checks of boxes (DEC-046 point 3, DEC-067). They ask the reviewer for
+#: attention on places of the reference pieces, such as a text whose insets at the top and
+#: the bottom of its card's box differ by 1.6 px, and fail nothing.
+BOX_LABELS = ("near-alignment", "near-alignment-between-groups", "box-overlap")
+
+#: The fact the check of a text's size states on a piece that names no medium, as no
+#: reference piece does, which the tests read apart (DEC-055 point 10).
+UNMEASURED = "text-size-unmeasured"
+
+#: The labels the tests of the reference pieces' checks read apart from the rest.
+APART = ("component-experimental", *SIGN_LABELS, *BOX_LABELS, UNMEASURED)
+
+
+def unmeasured(judged: Iterable[tuple[Any, str]]) -> list[tuple[str, str, str]]:
+    """The statements of the check of a text's size among a check's findings, `judged`,
+    each with its level, file and place."""
+    return [
+        (level, finding.file, finding.where)
+        for finding, level in judged
+        if finding.code == UNMEASURED
+    ]
+
+
+def no_medium(pieces: Iterable[str]) -> list[tuple[str, str, str]]:
+    """The statement on each of `pieces`, which names no medium: a fact at its `media`, once
+    for every language and key (DEC-055 point 10)."""
+    return [("fact", f"visual/pieces/{piece}/piece.yaml", "media") for piece in sorted(pieces)]
+
+
+def box_levels(judged: Iterable[tuple[Any, str]]) -> set[str]:
+    """The levels of the calls of the checks of boxes among a check's findings, `judged`."""
+    return {level for finding, level in judged if finding.code in BOX_LABELS}
+
+
 def on_signs(judged: Iterable[tuple[Any, str]]) -> list[tuple[str, str, str, str, str]]:
     """The calls for attention on concepts' signs among a check's findings, `judged`, as
     `UNSIGNED` gives each."""
@@ -506,17 +594,24 @@ def test_every_reference_piece_passes_the_check_under_the_test_brand(location: P
     """The test brand's newest version, the one the check of a version alone reads (DEC-019),
     states, once, that it gives `picture.logo` no value, and no piece states it (DEC-025
     point 9): a header draws with no logo. Beside it, the pieces ask for attention on the
-    concepts that map no sign."""
+    concepts that map no sign, and on the places the checks of boxes name."""
     report = checks.check(location)
     found = [
         (level, finding.code, finding.file, finding.where)
         for finding, level in report.judged
-        if finding.code != "component-experimental" and finding.code not in SIGN_LABELS
+        if finding.code not in APART
     ]
     assert found == [
-        ("fact", "picture-role-unvalued", "visual/libraries/test-brand/1.1.0/", "picture.logo")
+        (
+            "fact",
+            "picture-role-unvalued",
+            "visual/libraries/test-brand/brand/1.1.0/",
+            "picture.logo",
+        )
     ]
     assert on_signs(report.judged) == UNSIGNED
+    assert unmeasured(report.judged) == no_medium(COMPONENTS)
+    assert box_levels(report.judged) <= {"attention"}
     assert not report.failed()
     assert report.summary == [
         f"{len(COMPONENTS)} piece(s) in `visual`: the scenes of 0 read from their findings "
@@ -1115,6 +1210,56 @@ def test_a_panels_span_gives_it_its_share_of_the_row(
     assert spans == set(SPAN["words"])
 
 
+#: The switch of the families `groups` gives its groups' places, by its option `hue`.
+GROUP_HUES = COMPONENTS["groups"]["parts"]["groups"]["colour"]
+#: The colour family each concept of the test notation maps to, by `<notation>/<concept>`.
+CONCEPT_FAMILIES = {
+    f"test-notation/{name}": concept["colour"]
+    for name, concept in read(TEST_NOTATION / "notation.yaml")["concepts"].items()
+}
+
+
+def group_family(group: Mapping[str, Any], listed: Mapping[str, Any], place: int, hue: str) -> str:
+    """The family a group of `groups` takes (DEC-010 point 6): its concept's, else the one the
+    component field `group` names, else its place's under the word `hue`, else the block
+    `group`'s own."""
+    concept = group.get("concept") or (listed.get("group") or {}).get("concept")
+    if concept is not None:
+        return CONCEPT_FAMILIES[concept]
+    named = GROUP_HUES[hue] or []
+    return named[place - 1] if place <= len(named) else COMPONENTS["group"]["colour"]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_a_groups_box_takes_its_concepts_family_else_its_places_under_its_hue(
+    scenes: Mapping[tuple[str, str], Mapping[str, Any]], language: str
+) -> None:
+    """With `hue: places` the first four groups take a family each, by place, but the one that
+    names a concept, and the fifth takes the group block's own. With `plain`, or no word, every
+    group takes its concept's family or the block's own, as before the option. Each word is
+    drawn, and a group past those the pattern names among them."""
+    hues: set[str] = set()
+    past = 0
+    for (piece, lang), scene in scenes.items():
+        if lang != language:
+            continue
+        content = read(PIECES / piece / f"content.{lang}.yaml")
+        drawn = by_id(scene)
+        for trace_id, element in drawn.items():
+            if element.get("component") != "starter/groups":
+                continue
+            listed = content_at(content, trace_id)
+            hue = listed.get("hue", COMPONENTS["groups"]["options"]["hue"][0])
+            hues.add(hue)
+            for place, group in enumerate(listed["groups"], start=1):
+                family = group_family(group, listed, place, hue)
+                past += hue == "places" and place > len(GROUP_HUES["places"])
+                box = drawn[f"{trace_id}/groups[{group['id']}]/box"]
+                assert box["fill"] == f"family.{family}.fill", (piece, trace_id, group["id"])
+    assert hues == set(COMPONENTS["groups"]["options"]["hue"])
+    assert past > 0
+
+
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_the_panels_of_a_row_end_on_one_edge_when_one_holds_panels_of_its_own(
     scenes: Mapping[tuple[str, str], Mapping[str, Any]], language: str
@@ -1179,13 +1324,10 @@ THICK_BAR = 24.0
 HELD_BY_A_CARD = ("head", "tag", "text")
 
 
-@pytest.fixture(scope="module")
-def thick_bars(location: Path, tmp_path_factory: pytest.TempPathFactory) -> list[Mapping[str, Any]]:
-    """The card's reference piece, in each language, under a copy of the test brand that
-    names the starter and gives its bar a value of its own (DEC-008 point 4)."""
-    root = tmp_path_factory.mktemp("thick-bars") / "project"
-    shutil.copytree(location, root)
-    brand = version_folder(root, "test-brand", "1.0.0")
+def giving_the_starter(root: Path, version: str, role: str, value: float) -> None:
+    """Make the test brand's `version`, in the project at `root`, name the starter and give
+    its dimension `starter.<role>` the value `value`, in px (DEC-008 point 4)."""
+    brand = version_folder(root, "test-brand", version)
     library = brand / "library.yaml"
     library.write_text(
         library.read_text(encoding="utf-8").replace(
@@ -1196,9 +1338,17 @@ def thick_bars(location: Path, tmp_path_factory: pytest.TempPathFactory) -> list
     )
     base = brand / "tokens" / "base.tokens.json"
     given = json.loads(base.read_text(encoding="utf-8"))
-    bar = {"$value": {"value": THICK_BAR, "unit": "px"}}
-    given["starter"] = {"$type": "dimension", "bar": bar}
+    given["starter"] = {"$type": "dimension", role: {"$value": {"value": value, "unit": "px"}}}
     base.write_text(json.dumps(given), encoding="utf-8")
+
+
+@pytest.fixture(scope="module")
+def thick_bars(location: Path, tmp_path_factory: pytest.TempPathFactory) -> list[Mapping[str, Any]]:
+    """The card's reference piece, in each language, under a copy of the test brand that
+    names the starter and gives its bar a value of its own (DEC-008 point 4)."""
+    root = tmp_path_factory.mktemp("thick-bars") / "project"
+    shutil.copytree(location, root)
+    giving_the_starter(root, "1.0.0", "bar", THICK_BAR)
     piece = pl.read_piece(root, "visual", "card")
     drawn = pl.Project(piece, piece.lock, pl.Held(root, "visual"))
     computed = []
@@ -1213,15 +1363,23 @@ def space_2(drawn: Any) -> float:
     return float(drawn.env.role("space.2")["value"])
 
 
-def rows_of_cards(
-    scene: Mapping[str, Any],
-) -> Iterator[list[tuple[str, dict[str, tuple[float, float, float, float]]]]]:
-    """Each row of cards a scene draws: for each card, its bar's word and the frame on its
-    page of each of its parts, by the part's name."""
+def bar_thickness(drawn: Any) -> float:
+    """How thick the starter's role `starter.bar` makes a bar, in px, under what `drawn`
+    draws with."""
+    return float(drawn.env.role("starter.bar")["value"])
+
+
+#: A frame on its page: its left, its top, its right and its bottom.
+Frame = tuple[float, float, float, float]
+
+
+def rows_of_cards(scene: Mapping[str, Any]) -> Iterator[list[tuple[str, Frame, dict[str, Frame]]]]:
+    """Each row of cards a scene draws: for each card, its bar's word, its frame on its page,
+    and the frame on its page of each of its parts, by the part's name."""
     for page in [each for each in elements(scene) if each.get("page")]:
         placed = list(frames(page))
-        rows: dict[str, list[tuple[str, dict[str, tuple[float, float, float, float]]]]] = {}
-        for card, _ in placed:
+        rows: dict[str, list[tuple[str, Frame, dict[str, Frame]]]] = {}
+        for card, card_frame in placed:
             if card.get("component") != "starter/card":
                 continue
             prefix = f"{card['id']}/"
@@ -1231,7 +1389,7 @@ def rows_of_cards(
                 if str(element["id"]).startswith(prefix)
             }
             row = rows.setdefault(ancestors(str(card["id"]))[-1], [])
-            row.append((card["options"]["bar"], parts))
+            row.append((card["options"]["bar"], card_frame, parts))
         yield from rows.values()
 
 
@@ -1240,19 +1398,21 @@ def assert_heads_stand_at_one_height(scene: Mapping[str, Any]) -> None:
     draws every word of the card's bar."""
     words = []
     for row in rows_of_cards(scene):
-        heads = [(bar, parts["head"][1]) for bar, parts in row if "head" in parts]
+        heads = [(bar, parts["head"][1]) for bar, _, parts in row if "head" in parts]
         assert len({top for _, top in heads}) <= 1, heads
         words.append({bar for bar, _ in heads})
     assert set(COMPONENTS["card"]["options"]["bar"]) in words
 
 
-def gaps_below_top_bars(scene: Mapping[str, Any]) -> Iterator[float]:
-    """For each card of `scene` with a top bar, how far below the bar what it holds starts."""
+def gaps_below_top_bars(scene: Mapping[str, Any], thickness: float) -> Iterator[float]:
+    """For each card of `scene` with a top bar `thickness` thick, how far below the bar what
+    it holds starts. It reads the bar's thickness, not its part's frame, which a bar drawn on
+    the card's edge need not keep to the bar."""
     for row in rows_of_cards(scene):
-        for bar, parts in row:
+        for bar, card, parts in row:
             if bar == "top":
                 held = [frame[1] for name, frame in parts.items() if name in HELD_BY_A_CARD]
-                yield min(held) - parts["bar-top"][3]
+                yield min(held) - (card[1] + thickness)
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
@@ -1273,7 +1433,7 @@ def test_what_a_card_holds_clears_its_top_bar(
         gap
         for (_, lang), scene in scenes.items()
         if lang == language
-        for gap in gaps_below_top_bars(scene)
+        for gap in gaps_below_top_bars(scene, bar_thickness(projects["card"]))
     ]
     assert gaps and min(gaps) >= space_2(projects["card"]) - EPSILON
 
@@ -1284,8 +1444,133 @@ def test_a_bar_thicker_than_the_inset_stays_clear_of_every_head_at_one_height(
     """A brand may give the bar any value, and the heads still line up below it."""
     for scene in thick_bars:
         assert_heads_stand_at_one_height(scene)
-        gaps = list(gaps_below_top_bars(scene))
+        gaps = list(gaps_below_top_bars(scene, THICK_BAR))
         assert gaps and min(gaps) >= space_2(projects["card"]) - EPSILON
+
+
+#: For each component that draws a bar along its left side, the part that draws it and the
+#: word of its option `bar` that draws it, None where it always draws one.
+LEFT_BARS = {"starter/card": ("bar-left", "left"), "starter/aside": ("bar", None)}
+
+
+def left_bars(
+    scene: Mapping[str, Any],
+) -> Iterator[tuple[Mapping[str, Any], Mapping[str, Any], Mapping[str, Any]]]:
+    """Each element of `scene` that draws a bar along its left side, with its bar and its box."""
+    for element in elements(scene):
+        drawn = LEFT_BARS.get(str(element.get("component")))
+        if drawn is None:
+            continue
+        part, word = drawn
+        if word is not None and element["options"]["bar"] != word:
+            continue
+        prefix = f"{element['id']}/"
+        children = {str(child["id"]).removeprefix(prefix): child for child in element["children"]}
+        yield element, children[part], children["box"]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize("piece", ["card", "aside"])
+def test_a_left_bar_lies_on_the_edge_and_follows_both_rounded_corners(
+    scenes: Mapping[tuple[str, str], Mapping[str, Any]],
+    projects: Mapping[str, Any],
+    piece: str,
+    language: str,
+) -> None:
+    """A left bar is a box down the left edge, as tall as the frame and with the box's
+    corners, under the box, which stands the bar's thickness in from the left: the bar is
+    what shows between them, so it follows both rounded corners at any size, where a box as
+    wide as the bar would be rounded to half its width. It reaches under the box past the
+    box's rounded corners."""
+    thickness = bar_thickness(projects[piece])
+    found = list(left_bars(scenes[(piece, language)]))
+    assert found
+    for element, bar, box in found:
+        order = [child["id"] for child in element["children"]]
+        assert order.index(bar["id"]) < order.index(box["id"]), element["id"]
+        side = (0.0, 0.0, element["height"])
+        assert (bar["x"], bar["y"], bar["height"]) == pytest.approx(side), bar["id"]
+        assert bar["rx"] == pytest.approx(box["rx"]), bar["id"]
+        assert bar["width"] >= thickness + box["rx"] - EPSILON, bar["id"]
+        assert box["x"] == pytest.approx(thickness), box["id"]
+        assert box["x"] + box["width"] == pytest.approx(element["width"]), box["id"]
+
+
+# --- a row's rule -------------------------------------------------------------------------------
+
+#: The edges a brand gives the starter in the tests below: each wider than a pixel of rounding
+#: and narrower than the test brand's smallest step of space, so two lines that far apart
+#: would nearly line up.
+THICK_EDGES = (1.5, 2.0, 3.0)
+#: The reference pieces that draw the starter's rows: the row's own and the table's.
+ROW_PIECES = ("row", "table")
+#: The calls of the checks of boxes on two siblings, such as a row's cells and its rule.
+SIBLING_LABELS = ("near-alignment", "box-overlap")
+
+
+@pytest.fixture(scope="module", params=THICK_EDGES)
+def thick_edge(
+    request: pytest.FixtureRequest, location: Path, tmp_path_factory: pytest.TempPathFactory
+) -> tuple[float, Any, list[Mapping[str, Any]]]:
+    """An edge of `THICK_EDGES`, with the check's report on the reference pieces that draw
+    rows, under a copy of the test brand that names the starter and gives its edge that
+    width (DEC-008 point 4), and their scenes, in each language at each size."""
+    edge = float(request.param)
+    root = tmp_path_factory.mktemp("thick-edge") / "project"
+    shutil.copytree(location, root)
+    for folder in (root / "visual" / "pieces").iterdir():
+        if folder.name not in ROW_PIECES:
+            shutil.rmtree(folder)
+    giving_the_starter(root, "1.1.0", "edge", edge)
+    computed = []
+    for name in ROW_PIECES:
+        piece = pl.read_piece(root, "visual", name)
+        drawn = pl.Project(piece, piece.lock, pl.Held(root, "visual"))
+        for _, result in drawn.scenes(facts=drawn.piece.stand_ins):
+            assert result.findings == [], (name, result.findings)
+            computed.append(result.scene.to_dict())
+    return edge, checks.check(root), computed
+
+
+def test_a_rows_cells_and_its_rule_draw_no_near_alignment_under_a_thick_edge(
+    thick_edge: tuple[float, Any, list[Mapping[str, Any]]],
+) -> None:
+    """A rule drawn under the cells, the edge's width below their bottom, would stand that
+    far from them, which the check reports wherever the edge is wider than a pixel. Drawn
+    flush with their bottom, it draws no finding on two siblings, and nothing fails."""
+    _, report, _ = thick_edge
+    found = [
+        (finding.file, finding.where)
+        for finding, _ in report.judged
+        if finding.code in SIBLING_LABELS
+    ]
+    assert found == []
+    assert box_levels(report.judged) <= {"attention"}
+    assert not report.failed()
+
+
+def test_a_rows_rule_lies_flush_with_its_cells_bottom_and_clear_of_their_text(
+    thick_edge: tuple[float, Any, list[Mapping[str, Any]]],
+) -> None:
+    """The rule is the edge's width, and lies in the room under the cells' text: it ends
+    where the cells end, and the row with them, and starts below each text they hold."""
+    edge, _, computed = thick_edge
+    checked = 0
+    for scene in computed:
+        for row in elements(scene):
+            if row.get("component") != "starter/row":
+                continue
+            placed = list(frames(row))
+            parts = {str(element["id"]): frame for element, frame in placed}
+            row_frame = parts[str(row["id"])]
+            rule, cells = parts[f"{row['id']}/rule"], parts[f"{row['id']}/cells"]
+            texts = [frame for element, frame in placed if element.get("type") == "text"]
+            assert rule[3] - rule[1] == pytest.approx(edge), row["id"]
+            assert rule[3] == pytest.approx(cells[3]), row["id"]
+            assert row_frame[3] == pytest.approx(cells[3]), row["id"]
+            assert texts and max(text[3] for text in texts) <= rule[1] + EPSILON, row["id"]
+            checked += 1
+    assert checked > 0
 
 
 # --- signs and the legend ----------------------------------------------------------------------
@@ -1304,21 +1589,33 @@ def sign_parts(component: Mapping[str, Any]) -> list[str]:
     return [name for name, part in component["parts"].items() if "sign" in part]
 
 
+#: The components whose concept shows by its sign alone, painted in their family's text with
+#: nothing else painted from it: a table's cell, which shows its concept as a card shows its
+#: own (the starter's README, *Signs*).
+SIGN_ALONE = ["cell"]
+
 #: The components that paint a part from their colour family, each of which draws its
-#: concept's sign (DEC-036 point 2).
-SIGNED = sorted(name for name, component in COMPONENTS.items() if family_paints(component))
+#: concept's sign (DEC-036 point 2), and those that show their concept by their sign alone.
+SIGNED = sorted(
+    name for name, component in COMPONENTS.items() if family_paints(component) or name in SIGN_ALONE
+)
 
 
 @pytest.mark.parametrize("name", sorted(COMPONENTS))
 def test_a_component_that_paints_from_its_family_places_one_sign_part(name: str) -> None:
     """A starter component whose parts paint from its instance's family takes one sign part,
     painted in the family's text, the member a brand makes legible (DEC-036 point 2). A
-    component that paints nothing from a family takes none."""
+    component that shows its concept by its sign alone takes one too, and declares a family
+    of its own, so it draws only the sign of the concept it names. Any other component that
+    paints nothing from a family takes none."""
     component = COMPONENTS[name]
     signs = sign_parts(component)
-    if not family_paints(component):
+    if name not in SIGNED:
         assert signs == [], name
         return
+    if name in SIGN_ALONE:
+        assert not family_paints(component), name
+        assert component.get("colour"), name
     assert len(signs) == 1, (name, signs)
     assert component["parts"][signs[0]]["sign"] == {"fill": ":colour.text"}, name
 
@@ -1489,3 +1786,365 @@ def test_a_legends_entries_draw_their_concepts_family_and_sign_beside_the_label_
         assert drawn[f"{held}/label"]["text"] == entry["label"]
         assert (f"{held}/sign" in drawn) is has_sign, entry["id"]
     assert any(NOTATION[e["concept"].removeprefix("test-notation/")][1] for e in entries)
+
+
+# --- a table's cell that names a concept ----------------------------------------------------------
+
+#: The row of the cell's reference piece whose cells name the test notation's person, whose
+#: concept has a sign: a cell with a head alone, one with a text alone, and one with both.
+SIGNED_ROW = "site/pages[cells]/main/rows[signs]"
+#: How far two places on a page, each summed from frames, may stray.
+PLACED = 0.01
+
+
+def signs_of(scene: Mapping[str, Any], component: str) -> dict[str, Any]:
+    """Each sign the starter's `component` draws in `scene`, by the trace id of the
+    component's element."""
+    drawn = by_id(scene)
+    return {
+        trace_id.rpartition("/")[0]: element
+        for trace_id, element in drawn.items()
+        if element["type"] == "path"
+        and drawn.get(trace_id.rpartition("/")[0], {}).get("component") == f"starter/{component}"
+    }
+
+
+def painted(sign: Mapping[str, Any]) -> dict[str, Any]:
+    """How a sign is painted, apart from where it stands and the outline it draws there."""
+    return {key: sign.get(key) for key in ("type", "fill", "fill-rule", "stroke", "stroke-width")}
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_a_cell_draws_the_sign_of_the_concept_it_names_as_a_card_draws_its_own(
+    scenes: Mapping[tuple[str, str], Mapping[str, Any]], language: str
+) -> None:
+    """A cell that names a concept with a sign draws it, painted as a card's sign for that
+    concept, at the end of its head's row, or of its text's first row where it has no head.
+    A cell that names no concept draws none, nor does a cell take the sign of the table it
+    sits in (DEC-036 point 2)."""
+    scene = scenes[("cell", language)]
+    signs = signs_of(scene, "cell")
+    assert sorted(signs) == [f"{SIGNED_ROW}/cells[{cell}]" for cell in ("both", "head", "text")]
+    cards = [
+        sign
+        for held, sign in signs_of(scenes[("card", language)], "card").items()
+        if held.endswith(("items[head]", "items[text]"))
+    ]
+    assert cards
+    [page] = [each for each in elements(scene) if each.get("page")]
+    placed = {str(element["id"]): frame for element, frame in frames(page)}
+    for held, sign in signs.items():
+        assert all(painted(sign) == painted(card) for card in cards), held
+        cell, mark = placed[held], placed[str(sign["id"])]
+        assert mark[2] == pytest.approx(cell[2], abs=PLACED), held
+        row = placed.get(f"{held}/head") or placed[f"{held}/text"]
+        if f"{held}/head" in placed:
+            heading = max(row[3] - row[1], mark[3] - mark[1])
+            middle = (mark[1] + mark[3]) / 2
+            assert middle == pytest.approx(row[1] + heading / 2, abs=PLACED), held
+        else:
+            assert mark[1] == pytest.approx(row[1], abs=PLACED), held
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_the_check_holds_a_cells_sign_to_the_contrast_a_sign_needs(
+    scenes: Mapping[tuple[str, str], Mapping[str, Any]],
+    resolved: Mapping[str, tuple[Mapping[str, Any], list[str]]],
+    language: str,
+) -> None:
+    """A cell's sign is measured as a card's is, against the fill under it at WCAG's level
+    for other marks (DEC-036 point 8): drawn in its family's text, it holds in every
+    combination of the test brand, and painted as the page under it, it fails, once for
+    each cell."""
+    values, keys = resolved["cell"]
+    scene = copy.deepcopy(scenes[("cell", language)])
+    assert checks.drawn_contrast(scene, values, keys) == []
+    [page] = [each for each in elements(scene) if each.get("page")]
+    ground = page["children"][0]["fill"]
+    signs = signs_of(scene, "cell")
+    for sign in signs.values():
+        sign["fill"] = ground
+    found = {(each.code, each.where) for each in checks.drawn_contrast(scene, values, keys)}
+    assert found == {("contrast-drawn", str(sign["id"])) for sign in signs.values()}
+
+
+def forced_as_drawn(sign: Mapping[str, Any], values: Mapping[str, Any]) -> tuple[Any, ...]:
+    """What the HTML page draws for `sign` alone on a page, and what forced colours give it:
+    the drawn element's tag, whether it is clipped to draw an edge inside it, and the page's
+    rules under forced colours."""
+    alone = {**sign, "x": 0, "y": 0}
+    colours = {**FIGURE_COLOURS, str(sign["fill"]): values[str(sign["fill"])]["default"]}
+    root = ElementTree.fromstring(draw_html(figure(alone), colours={"default": colours}).document)
+    [node] = [node for node in root.iter() if node.get("data-id") == sign["id"]]
+    return node.tag, "data-clip" in node.attrib, forced(root)
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_under_forced_colours_a_cells_sign_takes_what_a_cards_sign_takes(
+    scenes: Mapping[tuple[str, str], Mapping[str, Any]],
+    resolved: Mapping[str, tuple[Mapping[str, Any], list[str]]],
+    language: str,
+) -> None:
+    """A sign has no rule of its own under forced colours: the HTML page gives it what any
+    drawn shape takes (DEC-036 point 4), so a cell's sign takes there what a card's sign for
+    the same concept takes."""
+    cells = signs_of(scenes[("cell", language)], "cell").values()
+    [card] = [
+        sign
+        for held, sign in signs_of(scenes[("card", language)], "card").items()
+        if held.endswith("items[head]")
+    ]
+    card_values, _ = resolved["card"]
+    cell_values, _ = resolved["cell"]
+    expected = forced_as_drawn(card, card_values)
+    assert expected[1], "a sign with no stroke draws an edge inside it under forced colours"
+    for sign in cells:
+        assert forced_as_drawn(sign, cell_values) == expected, sign["id"]
+
+
+# --- the notes of layers, their ties and the connector's weight -------------------------------
+
+#: The lists of notes `layers` draws, each with the side of the stack it stands on and the
+#: side of a note that faces the stack.
+NOTE_SIDES = {"left-notes": ("left", "right"), "notes": ("right", "left")}
+#: Each side of a frame, with the side that faces it across a gap.
+FACING = {"left": "right", "right": "left", "top": "bottom", "bottom": "top"}
+
+
+def list_of(trace_id: str) -> str:
+    """The list whose item is the element `trace_id`: its last step's name, before the
+    item's id."""
+    return trace_id.rpartition("/")[2].partition("[")[0]
+
+
+def note_ties(
+    scene: Mapping[str, Any],
+) -> Iterator[tuple[Mapping[str, Any], list[Point], str, Mapping[str, Any], Mapping[str, Any]]]:
+    """Each tie a `layers` of `scene` draws between one of its notes and one of its levels:
+    the tie, the points of its route on its page, the list of its note, and where it meets
+    the note and the level, each the end's element and the side it meets."""
+    drawn = by_id(scene)
+    for page in [each for each in elements(scene) if each.get("page")]:
+        for line, route, _ in connector_lines(page):
+            met = {end: line["attached"][end] for end in ("start", "end")}
+            lists = {end: list_of(str(attached["id"])) for end, attached in met.items()}
+            notes = [end for end, listed in lists.items() if listed in NOTE_SIDES]
+            levels = [end for end, listed in lists.items() if listed == "levels"]
+            if len(notes) != 1 or len(levels) != 1:
+                continue
+            owner = drawn[ancestors(str(met[notes[0]]["id"]))[-1]]
+            if owner.get("component") != "starter/layers":
+                continue
+            tie = drawn[str(line["id"]).rpartition("/")[0]]
+            yield tie, route, lists[notes[0]], met[notes[0]], met[levels[0]]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_a_notes_tie_leaves_it_toward_the_stack_and_meets_its_level_on_the_side_facing_it(
+    scenes: Mapping[tuple[str, str], Mapping[str, Any]], language: str
+) -> None:
+    """A note of `notes` stands to the right of the stack, and one of `left-notes` to its
+    left. The reference renders tie a note only to the levels beside it, or from a note
+    alone in its column, so each tie leaves its note by the side that faces the stack, and
+    meets its level on the side that faces the note, straight where its route is. Notes on
+    both sides are tied."""
+    sides = set()
+    for (_, lang), scene in scenes.items():
+        if lang != language:
+            continue
+        for tie, route, listed, note, level in note_ties(scene):
+            facing = NOTE_SIDES[listed][1]
+            assert note["side"] == facing, (tie["id"], note)
+            assert level["side"] == FACING[facing], (tie["id"], level)
+            if tie["options"]["route"] == "straight":
+                assert len(route) == 2, tie["id"]
+            sides.add(listed)
+    assert sides == set(NOTE_SIDES)
+
+
+def turn(origin: Point, towards: Point, point: Point) -> float:
+    """Which way `point` lies from the line that runs from `origin` to `towards`: above
+    zero to its left, below zero to its right, and zero on it."""
+    return (towards[0] - origin[0]) * (point[1] - origin[1]) - (towards[1] - origin[1]) * (
+        point[0] - origin[0]
+    )
+
+
+def cross(one: tuple[Point, Point], other: tuple[Point, Point]) -> bool:
+    """Whether two straight stretches cross each other, each at a point short of its ends."""
+    (a, b), (c, d) = one, other
+    return turn(c, d, a) * turn(c, d, b) < 0 and turn(a, b, c) * turn(a, b, d) < 0
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_no_two_ties_of_a_layers_reference_page_cross(
+    scenes: Mapping[tuple[str, str], Mapping[str, Any]], language: str
+) -> None:
+    """On each page of the layers' reference renders, no two ties cross. On the page of
+    leaders, a note tied to the first and the third levels stands on one side of the stack
+    and a note tied to the second on the other, where in one column their ties would cross
+    in every order of the notes (the starter's README, `layers`)."""
+    pages = [each for each in elements(scenes[("layers", language)]) if each.get("page")]
+    forks = 0
+    for page in pages:
+        routes = [route for _, route, _ in connector_lines(page)]
+        for one, other in itertools.combinations(routes, 2):
+            for first in itertools.pairwise(one):
+                for second in itertools.pairwise(other):
+                    assert not cross(first, second), (page["id"], first, second)
+        ties = list(note_ties({"children": [page]}))
+        notes = [str(note["id"]) for _, _, _, note, _ in ties]
+        forks += any(notes.count(each) > 1 for each in notes)
+    assert forks > 0
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_each_column_of_notes_stands_on_its_side_of_the_stack_as_tall_as_it(
+    scenes: Mapping[tuple[str, str], Mapping[str, Any]],
+    projects: Mapping[str, Any],
+    language: str,
+) -> None:
+    """`left-notes` stands at the pattern's left edge and `notes` at its right, each a third
+    of the width less the gap, a gap from the stack and as tall as it, and the stack takes
+    the rest of the width. A page of the reference renders draws both columns."""
+    gap = float(projects["layers"].env.role("starter.gap")["value"])
+    both = 0
+    for element in elements(scenes[("layers", language)]):
+        if element.get("component") != "starter/layers":
+            continue
+        parts = {str(child["id"]).rpartition("/")[2]: child for child in element["children"]}
+        stack, aside = parts["levels"], (element["width"] - gap) / 3
+        left, right = parts.get("left-notes"), parts.get("notes")
+        start = left["width"] + gap if left is not None else 0.0
+        end = element["width"] - (right["width"] + gap if right is not None else 0.0)
+        assert stack["x"] == pytest.approx(start, abs=ROUNDING), element["id"]
+        assert stack["x"] + stack["width"] == pytest.approx(end, abs=ROUNDING), element["id"]
+        for column, x in ((left, 0.0), (right, element["width"] - aside)):
+            if column is None:
+                continue
+            assert column["x"] == pytest.approx(x, abs=ROUNDING), column["id"]
+            assert column["width"] == pytest.approx(aside, abs=ROUNDING), column["id"]
+            assert (column["y"], column["height"]) == (stack["y"], stack["height"]), column["id"]
+        both += left is not None and right is not None
+    assert both > 0
+
+
+#: A piece of `layers` that ties a note to a level beside it and to one far below it, in a
+#: column of two notes, and ties a note alone in its column to the top level and the foot.
+COLUMNS = bound(
+    "content",
+    slides=[
+        {
+            "id": slide,
+            "layout": "slide",
+            "title": title,
+            "visual": {
+                "use": "starter/layers",
+                "levels": [{"id": f"level-{place}", "head": f"Level {place}"} for place in "1234"],
+                listed: notes,
+                "ties": [
+                    {"id": tie, "from": {"item": f"{listed}[{note}]"}, "to": {"item": level}}
+                    for tie, note, level in ties
+                ],
+            },
+        }
+        for slide, title, listed, notes, ties in (
+            (
+                "column",
+                "Two notes in one column",
+                "notes",
+                [{"id": "upper", "head": "Upper"}, {"id": "lower", "head": "Lower"}],
+                [
+                    ("beside", "upper", "levels[level-1]"),
+                    ("below", "upper", "levels[level-4]"),
+                    ("lower-beside", "lower", "levels[level-3]"),
+                ],
+            ),
+            (
+                "alone",
+                "A note alone in its column",
+                "left-notes",
+                [{"id": "only", "head": "Only"}],
+                [("top", "only", "levels[level-1]"), ("foot", "only", "levels[level-4]")],
+            ),
+        )
+    ],
+)
+#: The side each tie of `COLUMNS` leaves its note by, and the side it meets its level on.
+KEPT_SIDES = {
+    "column": {
+        "beside": ("left", "right"),
+        "below": ("bottom", "top"),
+        "lower-beside": ("left", "right"),
+    },
+    "alone": {"top": ("right", "left"), "foot": ("right", "left")},
+}
+
+
+@pytest.fixture(scope="module")
+def columns_of_notes(location: Path, tmp_path_factory: pytest.TempPathFactory) -> Mapping[str, Any]:
+    """`COLUMNS` drawn as a piece beside the reference pieces, with the layers' piece's
+    settings, in English: its scene at the default size."""
+    root = tmp_path_factory.mktemp("columns-of-notes") / "project"
+    shutil.copytree(location, root)
+    folder = root / "visual" / "pieces" / "columns"
+    shutil.copytree(
+        root / "visual" / "pieces" / "layers", folder, ignore=shutil.ignore_patterns("__pycache__")
+    )
+    for language in LANGUAGES:
+        write(folder / f"content.{language}.yaml", yaml_text(COLUMNS))
+    piece = pl.read_piece(root, "visual", "columns")
+    drawn = pl.Project(piece, piece.lock, pl.Held(root, "visual"))
+    for language, result in drawn.scenes(facts=drawn.piece.stand_ins):
+        assert result.findings == [], result.findings
+        if language == "en" and result.scene.size_key == keys.DEFAULT_KEY:
+            return result.scene.to_dict()
+    raise AssertionError("no scene at the default size")
+
+
+def test_a_notes_tie_to_a_level_not_beside_it_leaves_by_its_foot_as_the_readme_keeps(
+    columns_of_notes: Mapping[str, Any],
+) -> None:
+    """The connector tool leaves each end by the side that faces the other, across where
+    the two lie farther apart across than down. So a tie from a note in a column of two to
+    a level far below it leaves by the note's foot, toward the note under it, and the
+    tie to the level beside it leaves toward the stack. A note alone in its column spans
+    the stack, so each of its ties leaves toward the stack. The starter's README names the
+    first as kept, under `layers`."""
+    found: dict[str, dict[str, tuple[str, str]]] = {}
+    for tie, _, _, note, level in note_ties(columns_of_notes):
+        slide = str(tie["id"]).split("/")[1].removeprefix("slides[").removesuffix("]")
+        found.setdefault(slide, {})[str(tie["id"]).rpartition("[")[2].rstrip("]")] = (
+            note["side"],
+            level["side"],
+        )
+    assert found == KEPT_SIDES
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_a_connectors_weight_gives_its_line_the_width_of_its_role(
+    scenes: Mapping[tuple[str, str], Mapping[str, Any]],
+    projects: Mapping[str, Any],
+    language: str,
+) -> None:
+    """A `thick` connector's line is as wide as `starter.connector`, and a `thin` one's as
+    `starter.leader`, an edge's width at its default, so a leader drawn thin reads lighter
+    than a link. The reference renders draw both."""
+    env = projects["connector"].env
+    widths = {
+        "thick": float(env.role("starter.connector")["value"]),
+        "thin": float(env.role("starter.leader")["value"]),
+    }
+    assert widths["thin"] < widths["thick"]
+    weights = set()
+    for (_, lang), scene in scenes.items():
+        if lang != language:
+            continue
+        for element in elements(scene):
+            if element.get("component") != "starter/connector":
+                continue
+            word = element["options"]["weight"]
+            [line] = [child for child in element["children"] if child["type"] == "line"]
+            assert line["stroke-width"] == widths[word], element["id"]
+            weights.add(word)
+    assert weights == set(widths)

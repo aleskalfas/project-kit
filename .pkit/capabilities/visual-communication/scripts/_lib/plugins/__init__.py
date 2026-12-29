@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from _lib.plugins import (
     css_declaration,
+    dtcg_declaration,
     html_declaration,
     json_declaration,
     pdf_declaration,
@@ -25,5 +26,6 @@ seam.ship(html_declaration.DECLARATION)
 # The code writers.
 seam.ship(css_declaration.DECLARATION)
 seam.ship(json_declaration.DECLARATION)
+seam.ship(dtcg_declaration.DECLARATION)
 
 __all__ = ["seam"]

@@ -1,0 +1,13 @@
+component: software-engineering
+kind: none
+body: >
+  Design-ahead: DEC-005, the floor of checks, is refined in place by
+  project-management's DEC-089. software-engineering fills project-management's
+  point for checks at the landing with an entry that runs the floor's check on
+  the two commits the point gives it, and the landing command warns at the
+  merge with the floor's failing findings whether or not the project's gate
+  requires the check. A project's own check runs as the working tree holds it:
+  in a builder's run, the change's own tree, and at the landing, the tree the
+  landing command runs in, so a check a change adds or edits does not judge
+  that change's own merge, and the tools there are measured as that tree has
+  them installed. No behaviour changes until the record is built.

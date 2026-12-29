@@ -1,0 +1,19 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit visual move <source> <target>` moves a library, or an owner with all it holds, to
+  another place, keeping every name (DEC-084 point 6, #3778): a library by its place, such as
+  `acme/parts`, to another place under the same kind word, or an owner, such as
+  `boardgame/chess`, under other owners. Its folder moves whole, so no lock, no library
+  version, no entry of the list and no written code changes, and each piece draws as before.
+  Each place a piece's `top`, `brand`, `notations` or a content file's `use` gives a moved
+  library is rewritten, every other byte kept, and a reference by name stays. It prints each
+  file it rewrites as a diff before it writes, and `--dry-run` writes nothing. An owner folder
+  the move leaves empty is removed. A brand it moves keeps the base its released versions
+  name, and its versions not released take the base the folders give it. A brand that stays,
+  whose folder-given base changes, is rewritten where it has no released version and refused
+  where it has one, unless `--switch <brand>` starts its next major on the new base. It refuses
+  a target that holds a library or uses a reserved word, anything under `standard`, an owner
+  moved into one of its own owners, and a library a final piece names by its place.

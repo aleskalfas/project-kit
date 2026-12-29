@@ -68,7 +68,7 @@ privileges:
     recognize:
       kit: reading
   component-queries:
-    description: Each command another installed component declares a query, called bare as `pkit <component> <command>`.
+    description: Each command another installed component declares a query with the offline value of the declaration, called bare as `pkit <component> <command>`.
     recognize:
       kit: queries
   # --- the one deny of everything else ------------------------------------
@@ -120,7 +120,7 @@ privileges:
         - {cmd: go}
         - {cmd: brew}
   methodology-writers:
-    description: Every command of the methodology but the backbone's reading commands and the queries other components declare.
+    description: Every command of the methodology but the backbone's reading commands and the queries other components declare with the offline value of the declaration.
     recognize:
       bash:
         - {cmd: pkit}

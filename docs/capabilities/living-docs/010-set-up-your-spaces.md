@@ -8,7 +8,15 @@ pkit:
         - .pkit/capabilities/living-docs/scripts/new.py
         - .pkit/capabilities/living-docs/scripts/validate.py
         - .pkit/capabilities/living-docs/schemas/readers.schema.json
-      record: ["living-docs:DEC-001#1", "living-docs:DEC-001#2", "living-docs:DEC-001#3", "living-docs:DEC-001#7", "living-docs:DEC-001#8", "COR-050#8", "COR-050#14", "COR-051#4"]
+      record:
+        - "living-docs:DEC-001#1"
+        - "living-docs:DEC-001#2"
+        - "living-docs:DEC-001#3"
+        - "living-docs:DEC-001#7"
+        - "living-docs:DEC-001#8"
+        - "COR-050#8"
+        - "COR-050#14"
+        - "COR-051#4"
       artefact:
         - UC-043
         - ACT-adopter

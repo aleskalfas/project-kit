@@ -1,0 +1,17 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  The writers of an issue's waits (DEC-085, ADR-109, #3620). `scripts/_lib/wait_writes`
+  writes and removes every wait, in the form the project selects, after refusing
+  a wait on the issue itself, on its own ancestor or on what names no issue of
+  this repository; `scripts/_lib/wait_links` alone writes the blocked-by links
+  and `scripts/_lib/wait_lines` alone the Dependencies section's typed lines and
+  the declaration `Blocked by: nothing`, in the order ADR-109 sets, and guards
+  fail any other script that writes either. `create-issue` takes `--waits-on N`
+  and `--waits-on-nothing`; `edit-issue` takes `--add-wait N`, `--remove-wait N`
+  and `--waits-on-nothing`. A body given whole is filed as given and reported
+  on: each typed line it adds that the writer would refuse or that lies in the
+  form not selected, a Task that declares neither a wait nor the declaration,
+  refused once `waits_checks` is on, and each hint of a wait that no wait names.

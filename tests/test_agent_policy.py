@@ -152,7 +152,7 @@ def _policy_findings(root: Path) -> list[refs.Issue]:
 def test_policy_keys_are_not_overlay_categories(kit):
     _overlay(kit, "overrides:\n  critic:\n    model: haiku\n    code-paths:\n      - src/\n")
     values = ao.load_overlay_values(kit)
-    assert values.overrides["critic"] == {"code-paths": ["src/"]}
+    assert values.overrides["critic"] == {"code-paths": ("src/",)}
     assert values.policy["critic"] == {"model": "haiku"}
     assert values.resolve("critic", "model") is None
 

@@ -27,7 +27,7 @@ from tests.visual_communication_project import bound, write, yaml_text
 
 (checks,) = load("visual-communication", "checks")
 
-LIBRARY = "visual/libraries/tests/1.0.0/components"
+LIBRARY = "visual/libraries/tests/parts/1.0.0/components"
 OWN = f"{PIECE_FOLDER}/components"
 CONTENT = f"{PIECE_FOLDER}/content.en.yaml"
 

@@ -1,0 +1,17 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit agents` now names each deployed agent copy that states values the
+  overlay no longer gives, with the categories that differ and `pkit sync` to
+  write it again, and names a copy deployed before the statement of its
+  overlay values as such. It also names each overlay path an agent reads that
+  matches no file, with its category, why and the agents it reaches; it names
+  no write grant, record id or hook name, so a folder an agent is to write but
+  has not written yet is never named. The new `pkit agents status` prints the
+  same report. `pkit status` lists an out-of-date copy among the deployed
+  copies with `pkit sync`, and a path that matches no file in its Agents
+  section, from the same function. Neither finding fails a command. The CLI
+  reference, under "`agents` / `agents status`", says what counts as matching
+  no file.

@@ -1,0 +1,52 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# One level of the chain on the page of what every session is told: a decision, the rule
+# that carries it out, and what the agent does. It is the starter's level kept closer, its
+# head in the strong type rather than the heading's and a small step over and under its
+# words, so three levels and their texts stand beside the files every session loads at a
+# projector's size. Its fill shows its place's step of the order, as the level's does.
+status: experimental
+about: >-
+  One level of an order: a box with rounded corners on its colour family's fill, or on its
+  place's step of an order, holding a head in the strong type and a line of text under it,
+  both in the family's text, a small step over and under them.
+
+fields:
+  type: object
+  required: [head]
+  properties:
+    head:
+      type: string
+      description: What the level is, in a few words.
+      x-pkit-prose: true
+    text:
+      type: string
+      description: What it says or does, in a line.
+      x-pkit-prose: true
+
+colour: neutral
+
+parts:
+  box:
+    box:
+      fill: ":colour.fill"
+      rx: "=@starter.corner"
+    width: "=:width"
+    height: "=:height"
+  head:
+    lies-over: [box]
+    text: {content: head, style: type.strong, fill: ":colour.text"}
+    x: "=@starter.inset"
+    y: "=@space.2"
+    width: "=:width - 2 * @starter.inset"
+  text:
+    when: text
+    lies-over: [box]
+    text: {content: text, style: type.body, fill: ":colour.text"}
+    x: "=@starter.inset"
+    y: "=head.bottom"
+    width: "=:width - 2 * @starter.inset"
+
+preferred:
+  height: "=max(head.bottom, text.bottom) + @space.2"

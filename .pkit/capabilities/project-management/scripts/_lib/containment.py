@@ -516,8 +516,13 @@ class IssueRecord:
 
     ``issue`` holds the fields the pm scripts read off ``gh issue view --json``,
     in that shape: ``id`` (the issue's node id, by which its card on a board is
-    found), ``title``, ``body``, ``labels`` (``{"name": …}`` objects), ``state``
-    (``OPEN`` / ``CLOSED``) and ``milestone``. ``parent`` is the issue's
+    found), ``database_id`` (the integer id a REST write of a relation names, such
+    as a blocked-by link, ``None`` where the record carries none), ``title``,
+    ``body``, ``labels`` (``{"name": …}`` objects), ``state``
+    (``OPEN`` / ``CLOSED``), ``stateReason`` (how it closed, as ``COMPLETED`` or
+    ``NOT_PLANNED``, ``None`` where the record says nothing) and ``milestone``;
+    and ``repository``, the ``owner/repo`` the record names as the issue's, or
+    ``None`` where it names none. ``parent`` is the issue's
     native parent, ``None`` when it has none (or when the instance's issue record
     does not carry the field); its ``repository`` is relative to the issue's own.
     """
@@ -532,11 +537,14 @@ class UnreadIssue:
 
     ``why`` is pm's reading of the failure; ``said`` is what ``gh`` printed for
     it (:class:`Said` — GitHub's error body, else gh's own stderr), quoted as
-    written, ``None`` when it printed nothing.
+    written, ``None`` when it printed nothing. ``not_issue`` is True where the
+    read answered and showed that the number names no issue of this
+    repository: a pull request, or an issue transferred elsewhere.
     """
 
     why: str
     said: Said | None = None
+    not_issue: bool = field(default=False, compare=False)
 
     @property
     def detail(self) -> str:
@@ -585,14 +593,15 @@ def read_issue_record(
     if not isinstance(record, dict):
         return UnreadIssue("gh's answer was not an issue's record")
     if "pull_request" in record:
-        return UnreadIssue(f"{name} is a pull request")
+        return UnreadIssue(f"{name} is a pull request", not_issue=True)
     number = record.get("number")
     if not isinstance(number, int) or isinstance(number, bool):
         return UnreadIssue("gh's answer was not an issue's record")
     if number != int(issue_number):
         return UnreadIssue(
             f"the record gh returned is #{number}'s, not {name}'s "
-            "(an issue transferred elsewhere, whose read was redirected)"
+            "(an issue transferred elsewhere, whose read was redirected)",
+            not_issue=True,
         )
     labels = [
         {"name": str(label.get("name", "")) if isinstance(label, dict) else str(label)}
@@ -600,16 +609,32 @@ def read_issue_record(
     ]
     issue = {
         "id": str(record.get("node_id") or ""),
+        "database_id": _database_id(record.get("id")),
         "title": str(record.get("title") or ""),
         "body": str(record.get("body") or ""),
         "labels": labels,
         "state": str(record.get("state") or "").upper(),
+        "stateReason": str(record["state_reason"]).upper() if record.get("state_reason") else None,
         "milestone": record.get("milestone"),
+        "repository": _url_repository(str(record.get("repository_url") or "")),
     }
     parent = _parse_native_parent(
         str(record.get("parent_issue_url") or ""), str(record.get("repository_url") or "")
     )
     return IssueRecord(issue=issue, parent=parent)
+
+
+def _database_id(value: Any) -> int | None:
+    """A record's integer id, or None where it carries none."""
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def refusal_said(stdout: str, stderr: str) -> Said | None:
+    """What ``gh api`` printed for a refused call, as the operator is told it:
+    GitHub's error body's words, else gh's own stderr, else None. A writer of
+    another relation, such as a blocked-by link, quotes a refusal as this seam
+    quotes one (ADR-109 point 8)."""
+    return _Refusal.read(stdout, stderr).said
 
 
 def _parse_native_parent(parent_url: str, repository_url: str) -> NativeParent | None:
@@ -1542,10 +1567,14 @@ class IssueCorpus:
     ``complete`` is the honest signal the consumers lacked: each of them fetched
     its own corpus with a different ceiling and only one noticed when it struck
     one, so the same seam answered with four different notions of completeness.
+    ``state_issues`` holds the number of each state issue the read left out of
+    ``rows`` (DEC-058 point 3), by which a command tells a number it was named
+    from one no issue of work holds.
     """
 
     rows: tuple[dict[str, Any], ...]
     complete: bool
+    state_issues: frozenset[int] = frozenset()
 
     @property
     def bodies(self) -> dict[int, str]:
@@ -1607,6 +1636,17 @@ def fetch_issue_corpus(
         )
     except FileNotFoundError:
         return None
+    return corpus_of(listing, limit=limit)
+
+
+def corpus_of(
+    listing: issue_list.IssueListing, *, limit: int = CORPUS_CEILING
+) -> IssueCorpus | None:
+    """The corpus a listing of every issue gives, made with ``--limit limit``, and
+    whether it is whole, as :func:`fetch_issue_corpus` judges it. ``None`` where the
+    listing failed. A caller that lists every issue through the one read of issues
+    with fields of its own, as the waits seam's graph does with each issue's links,
+    judges its listing here, so the seam keeps one notion of a whole corpus."""
     if listing.rows is None:
         return None
     rows = tuple(row for row in listing.rows if isinstance(row, dict))
@@ -1614,7 +1654,12 @@ def fetch_issue_corpus(
     # filtering: a dropped non-dict row or state issue would otherwise make a
     # struck ceiling read as complete. Measured against the limit actually
     # requested, so a renderer's lowered limit is judged against its own ask.
-    return IssueCorpus(rows=rows, complete=listing.returned < limit)
+    left_out = frozenset(
+        row["number"]
+        for row in listing.state_rows
+        if isinstance(row, dict) and isinstance(row.get("number"), int)
+    )
+    return IssueCorpus(rows=rows, complete=listing.returned < limit, state_issues=left_out)
 
 
 def resolve_children(

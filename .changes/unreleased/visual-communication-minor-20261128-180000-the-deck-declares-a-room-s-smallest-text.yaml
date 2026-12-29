@@ -1,0 +1,16 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  The foundations' version being built, 1.2.0, declares the deck's smallest
+  text size in a room, a thirty-fifth of its slide's height,
+  `=:page-height / 35`, such as 20.57 px on a slide 720 px tall (DEC-055 point
+  8, #3518). It rests on the display image size standard's publisher, AVIXA,
+  whose pages give an element's least height as a share of the image's for each
+  range of a viewing ratio, and the viewing ratio as the farthest viewer's
+  distance over the image's height. The deck assumes a viewing ratio of 4 at
+  most, whose least share is 2.00%, and a character standing at seven tenths of
+  its font size. So a deck that names `room` among its media is measured there,
+  where it was stated as unmeasured, and fails a text drawn smaller, at its next
+  render. `pkit visual add foundations --being-built` takes it.

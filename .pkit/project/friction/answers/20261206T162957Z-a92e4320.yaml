@@ -1,0 +1,19 @@
+answers:
+  - artefact: tech-docs/analysis/visual-communication/glossary.md#TERM-series
+    revalidated:
+      at: 2026-12-06T16:29:57Z
+      outcome: unchanged
+      unchanged-because: DEC-085 point 1 now keeps a series' pieces in one list, pieces, each entry a piece's name or, where pinned, the piece with its pin, binds the file to the schema visual-communication:series, lets a series share its name only with a piece it lists, and has the commands refuse that clash. The term defines a series as a file that lists pieces in the order they are read, which the one list keeps, and its example and distinctions name no field, pin or name rule, so it still holds.
+  - artefact: tech-docs/analysis/visual-communication/glossary.md#TERM-position
+    revalidated:
+      at: 2026-12-06T16:30:08Z
+      outcome: unchanged
+      unchanged-because: DEC-085 point 2 now lets two final pieces whose records give one pin share it, and point 3 writes a series' exports into one folder named by the series, reads a piece's next number past its own files in every such folder, keeps a page's number after the key, has a piece's name begin with a letter and never read as a YAML value, and has an export refuse while the series fails. The term defines a position as a place counted from 1 along the series' list and derived, never written by a person, and its example name 02-capabilities.v1.en.default.pdf and distinctions name no folder, number rule or refusal, so it still holds.
+  - artefact: tech-docs/analysis/visual-communication/glossary.md#TERM-pinned-position
+    revalidated:
+      at: 2026-12-06T16:30:13Z
+      outcome: updated
+  - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/030-draw-and-hand-out/UC-115-hand-out-series.md
+    revalidated:
+      at: 2026-12-06T16:30:18Z
+      outcome: updated

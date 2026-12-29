@@ -1,0 +1,22 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Changed
+body: >
+  `pkit visual check` refuses a library folder that does not fit the layout by owner and
+  kind (DEC-084, #3776). Each of these fails where the project corrects it: a folder that
+  is neither a kind word's nor an owner (`library-stray`); an owner named with a reserved
+  word, a kind word, `piece` or `standard` below the top, or with no name (`owner-name`); a
+  second library at one place (`library-second`); `foundations` outside `standard`
+  (`library-foundations`); anything but a shipped library, at the place its record names,
+  under `standard` (`library-standard`); a file or folder outside a version's folder
+  (`library-loose`); a version whose file declares another kind than its kind word
+  (`library-kind`); a component named with a kind word (`component-kind-word`); and a
+  brand's version not yet released whose file names another base than the one the folders
+  give it, the nearest brand above it or, for the topmost brand of a chain at any depth,
+  `standard/brand` or none (`base-place`). A brand's released versions are held to the base
+  they were released with. A fault inside a released version asks for attention and never
+  fails. The check also asks for attention to what a run of `pkit visual place-libraries`
+  leaves: a version found both at the top and at its place (`library-both`), and a top
+  folder it emptied (`library-emptied`), beside a folder it could not place
+  (`library-unplaced`). Each finding names a library by its place and its name.

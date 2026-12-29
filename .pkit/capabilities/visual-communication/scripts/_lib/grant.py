@@ -1,19 +1,22 @@
 """The designer's grant: the paths the agents overlay gives `graphic-designer` through the
 capability's category `visual-communication.work` (DEC-030 point 5, COR-073).
 
-- **Read as the deploy reads it.** The overlay, `.pkit/agents/project/overlay.yaml`, gives
-  the category a value at its top level, and the designer's own block under `overrides:`
-  replaces it, never merged with it. A list gives each of its items, any other value
-  gives itself, and an item with no value gives nothing. A key that is absent, or holds no
-  value, gives the category no value: the deploy then skips the designer. Copied in
-  substance from the backbone's `agents_overlay.OverlayValues.resolve`, which the deploy's
-  resolver is pinned to: a capability cannot import the backbone (ADR-057 point 1). A test
-  pins the two to one answer.
-- **Paths read as written.** A path is relative to the repository's top, with `/`; a
-  leading `./`, a trailing `/` and a `..` within it are read away. A path *covers* a
-  location where it is the location or a folder that holds it, as the check of owners reads
-  two paths (ADR-051 point 3), so a pattern such as `visual/**` covers no folder. A path
-  lies inside the methodology's folder where it is `.pkit` or lies under it.
+- **Read as the deploy reads it.** What the overlay, `.pkit/agents/project/overlay.yaml`,
+  gives the category is the answer of the agents area's reader of overlay values,
+  `.pkit/agents/overlay_values.py`, the deploy's own reader (COR-075 point 9, ADR-110
+  point 1): the top-level value, which the designer's own block under `overrides:`
+  replaces, never merged with it, each value the text the overlay writes. A key that is
+  absent, or holds no value, gives the category no value: the deploy then skips the
+  designer. An overlay that does not read is a `ReadError`, naming why.
+- **Paths compared by the one rule.** A path is relative to the repository's top, as the
+  lifecycle area's ownership module's rule for comparing a repository path normalises it
+  (`repository_path`). A path *covers* a location where it is the location or a folder
+  that holds it, as the check of owners reads two paths (ADR-051 point 3), so a pattern
+  such as `visual/**` covers no folder. A path lies inside the methodology's folder where
+  it is `.pkit` or lies under it.
+- **Each module from the tree.** The capability cannot import the backbone (ADR-057 point
+  1), so both modules are loaded by the paths this library holds to them, from the tree at
+  the root it is given, writing no bytecode beside them.
 - **The line to change.** Moving the location names the overlay line a person changes
   with it (`moved_with`). The capability writes nothing in the agents' area: the overlay's
   writers are the backbone's (COR-073 point 4).
@@ -23,12 +26,14 @@ Reads only, and needs no network.
 
 from __future__ import annotations
 
-import posixpath
-from collections.abc import Mapping
+import importlib.util
+import sys
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
+from types import ModuleType
+from typing import Any
 
-from _lib.reading import ReadError, read_yaml
+from _lib.reading import ReadError
 
 #: The overlay category the capability declares for its designer's writes, in
 #: `package.yaml`'s `write_categories`.
@@ -42,6 +47,13 @@ OVERLAY = ".pkit/agents/project/overlay.yaml"
 
 #: The overlay's block of per-agent values.
 OVERRIDES = "overrides"
+
+#: The agents area's reader of overlay values, relative to the project root.
+OVERLAY_VALUES = ".pkit/agents/overlay_values.py"
+
+#: The lifecycle area's ownership module, which holds the rule for comparing a repository
+#: path, relative to the project root.
+OWNERSHIP = ".pkit/lifecycle/ownership.py"
 
 #: The methodology's own folder, where the visual work never lies (DEC-002 point 1).
 METHODOLOGY = ".pkit"
@@ -72,28 +84,21 @@ class Grant:
 
 
 def granted(root: Path) -> Grant | None:
-    """What the overlay at `root` gives the designer's category, or None where no key gives
-    it. Raises ReadError where the overlay cannot be read."""
+    """What the overlay at `root` gives the designer's category, as the reader of overlay
+    values answers it, or None where no key gives it. Raises ReadError where the overlay,
+    or the reader, cannot be read."""
     path = root / OVERLAY
     if not path.is_file() or path.stat().st_size == 0:
+        return None  # names nothing, as the reader reads it, so it need not be loaded
+    reader = _load(root, OVERLAY_VALUES, "pkit_agents_overlay_values")
+    try:
+        given: Any = reader.read_file(path).given(OWNER, CATEGORY)
+    except reader.DoesNotRead as exc:
+        raise ReadError(f"{OVERLAY} does not read: {exc}") from None
+    if given.key is None:
         return None
-    data = read_yaml(path)
-    if not isinstance(data, Mapping):
-        return None
-    overrides = data.get(OVERRIDES)
-    block = overrides.get(OWNER) if isinstance(overrides, Mapping) else None
-    if isinstance(block, Mapping) and CATEGORY in block:
-        return Grant(f"{OVERRIDES}.{OWNER}.{CATEGORY}", _paths(block[CATEGORY]))
-    if CATEGORY in data:
-        return Grant(CATEGORY, _paths(data[CATEGORY]))
-    return None
-
-
-def _paths(value: object) -> tuple[str, ...] | None:
-    if value is None:
-        return None
-    items = value if isinstance(value, list) else [value]
-    return tuple(str(item) for item in items if item is not None)
+    paths = None if given.values is None else tuple(str(value) for value in given.values)
+    return Grant(str(given.key), paths)
 
 
 def moved_with(root: Path) -> str:
@@ -113,22 +118,32 @@ def moved_with(root: Path) -> str:
 
 
 def relative(root: Path, path: str) -> str | None:
-    """`path`, an entry of the grant, relative to the repository's top at `root`: `.` for
-    the top itself, None for an empty entry or one outside the repository."""
-    text = path.strip()
-    if not text:
-        return None
-    given = PurePosixPath(text)
-    if given.is_absolute():
-        tops = {PurePosixPath(root.as_posix()), PurePosixPath(root.resolve().as_posix())}
-        within = [given.relative_to(top) for top in tops if given.is_relative_to(top)]
-        if not within:
-            return None
-        text = within[0].as_posix()
-    found = posixpath.normpath(text)
-    if found == ".." or found.startswith("../"):
-        return None
-    return found
+    """`path`, an entry of the grant, relative to the repository's top at `root`, by the
+    ownership module's rule for comparing a repository path: `.` for the top itself, None
+    for an empty entry or one outside the repository. Raises ReadError where the module
+    cannot be loaded."""
+    rule: Any = _load(root, OWNERSHIP, "pkit_lifecycle_ownership").repository_path
+    found: Any = rule(root, path)
+    return None if found is None else str(found)
+
+
+def _load(root: Path, rel: str, name: str) -> ModuleType:
+    """The module at `rel` in the tree at `root`, loaded by path, writing no bytecode
+    beside it. Raises ReadError where the tree holds none, or it cannot be loaded."""
+    module = root / rel
+    spec = importlib.util.spec_from_file_location(name, module)
+    if not module.is_file() or spec is None or spec.loader is None:
+        raise ReadError(f"the tree holds no {rel}: sync the methodology first")
+    loaded = importlib.util.module_from_spec(spec)
+    before = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec.loader.exec_module(loaded)
+    except Exception as exc:
+        raise ReadError(f"{rel} cannot be loaded: {exc}") from None
+    finally:
+        sys.dont_write_bytecode = before
+    return loaded
 
 
 def covers(rel: str, location: str) -> bool:

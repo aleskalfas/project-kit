@@ -39,6 +39,13 @@ reads each of its pull requests in Review by its branch (the pm skill's
 work loop, #2184). A reference that starts with `-` is refused, since `gh`
 would read it as a flag.
 
+`--comments` shows the comments of the PR's conversation in place of the
+summary, oldest first, a page at a time (`--page`, `--per-page`), each comment's
+text quoted as data, with `--json` for the page as data (DEC-088;
+`_lib/comment_page`). The PR's reviews and line comments are not among them.
+A branch is read for the PR's number first, and the next page's command names the
+PR by its number.
+
 Membership gate per DEC-021 runs at startup.
 
 Self-contained via PEP 723; runs via
@@ -52,7 +59,8 @@ Exit codes:
   0  shown
   1  membership refusal
   2  usage error (PR not found, or a reference that is no number or branch), or
-     `--field answers` could not derive the answers at the PR's head
+     `--field answers` could not derive the answers at the PR's head, or
+     `--comments` could not read the comments
 """
 
 from __future__ import annotations
@@ -68,7 +76,7 @@ from ruamel.yaml.error import YAMLError
 
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
-from _lib import answers_told, bootstrap_gate, fixers, friction_answers, pr_head
+from _lib import answers_told, bootstrap_gate, comment_page, fixers, friction_answers, pr_head
 from _lib.agent_verdicts import (
     all_verdicts,
     latest_verdicts_per_reviewer,
@@ -104,7 +112,8 @@ def main() -> int:
             "reviewers, doc-impact presence, the latest reviewer verdicts "
             "(--field review), every verdict posted, in posting order "
             "(--field review-history), and what land-work tells the person who "
-            "authorises the merge (--field answers)."
+            "authorises the merge (--field answers); or, under --comments, the "
+            "comments of its conversation a page at a time."
         ),
     )
     parser.add_argument(
@@ -137,6 +146,7 @@ def main() -> int:
             "with --json. Valid fields: " + ", ".join(PR_FIELD_NAMES) + "."
         ),
     )
+    comment_page.add_options(parser)
     args = parser.parse_args()
 
     if args.field is not None and args.field not in PR_FIELD_NAMES:
@@ -144,6 +154,10 @@ def main() -> int:
             f"error: unknown field '{args.field}'.\nvalid fields: {', '.join(PR_FIELD_NAMES)}",
             file=sys.stderr,
         )
+        return 2
+    problem = comment_page.usage_problem(args.comments, args.page, args.per_page, args.field)
+    if problem is not None:
+        print(f"error: {problem}", file=sys.stderr)
         return 2
     ref = _pr_ref(args.pr)
     if ref is None:
@@ -174,6 +188,9 @@ def main() -> int:
     if not membership.allowed:
         print(membership.refusal_message, file=sys.stderr)
         return 1
+
+    if args.comments:
+        return _show_comments(ref, args, config)
 
     pr = _gh_get_pr(ref, config)
     if pr is None:
@@ -215,6 +232,29 @@ _PR_REF = re.compile(r"[^\s-]\S*")
 def _pr_ref(text: str) -> str | None:
     """`text` as `gh pr view` is handed it, or None where it names no PR."""
     return text if _PR_REF.fullmatch(text) else None
+
+
+def _show_comments(ref: str, args: argparse.Namespace, config: dict) -> int:
+    """A page of the comments of the conversation of the PR `ref` names (DEC-088):
+    a branch is read for its PR's number first."""
+    if ref.isdigit():
+        number: int | None = int(ref)
+    else:
+        pr = _gh_get_pr(ref, config, fields=("number",))
+        if pr is None:
+            return 2
+        number = _pr_number(ref, pr)
+        if number is None:
+            print(f"error: gh pr view {ref} named no PR number.", file=sys.stderr)
+            return 2
+    return comment_page.show(
+        comment_page.PULL_REQUEST,
+        number,
+        args.page,
+        args.per_page,
+        args.json,
+        lambda argv: gh_run(argv, config, check=False),
+    )
 
 
 def _pr_number(ref: str, pr: dict) -> int | None:
@@ -644,35 +684,30 @@ def _extract_closing_issues(pr_body: str) -> list[int]:
     return out
 
 
-def _gh_get_pr(ref: str, config: dict) -> dict | None:
-    """The PR `ref` names, a number or a head branch, as `gh pr view` reads it,
-    or None after saying why it could not be read."""
+#: The fields the view's summary reads of a PR.
+SUMMARY_FIELDS = (
+    "number",
+    "title",
+    "body",
+    "state",
+    "mergeable",
+    "headRefName",
+    "baseRefName",
+    "isCrossRepository",
+    "mergedAt",
+    "isDraft",
+    "url",
+    "reviewRequests",
+    *REVIEW_VIEW_FIELDS,
+)
+
+
+def _gh_get_pr(ref: str, config: dict, fields: tuple[str, ...] = SUMMARY_FIELDS) -> dict | None:
+    """The PR `ref` names, a number or a head branch, as `gh pr view` reads it in
+    `fields`, or None after saying why it could not be read."""
     try:
         proc = gh_run(
-            [
-                "gh",
-                "pr",
-                "view",
-                ref,
-                "--json",
-                ",".join(
-                    (
-                        "number",
-                        "title",
-                        "body",
-                        "state",
-                        "mergeable",
-                        "headRefName",
-                        "baseRefName",
-                        "isCrossRepository",
-                        "mergedAt",
-                        "isDraft",
-                        "url",
-                        "reviewRequests",
-                        *REVIEW_VIEW_FIELDS,
-                    )
-                ),
-            ],
+            ["gh", "pr", "view", ref, "--json", ",".join(fields)],
             config,
             check=False,
         )

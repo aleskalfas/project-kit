@@ -1,0 +1,13 @@
+component: visual-communication
+kind: patch
+custom:
+  category: Fixed
+body: >
+  Through the HTML renderer, the look's read of a text the page's edge cuts
+  places each pixel of the browser's picture on the page where the picture
+  took it, from the device pixel the picture starts at, rather than spreading
+  the picture over its clip (#3273). At a device scale whose pixels fall
+  between px, such as 0.8167 or 1.225, that read could count ink up to about a
+  device pixel off the page's edge, so a `cut` entry's `share`, and in a near
+  case whether the cut is named, could differ from what the browser drew. A
+  text cut at such a scale may now give another share than before.

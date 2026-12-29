@@ -1,0 +1,12 @@
+component: software-engineering
+kind: none
+body: >
+  Design-ahead. DEC-010 decides that a piece of work whose change adds a
+  module or a shared building block, or grows a file near the floor's size
+  limit, has its structure approved before its code, and a parent its
+  structure sketch before its pieces, by the participants a project binds,
+  the architect by default. DEC-002, DEC-003, DEC-005, DEC-006, DEC-007,
+  DEC-008 and DEC-009 are refined or partly superseded to match. The process
+  definition, the agents' definitions, the bundle's field for modules and
+  the build command's design run come in their own changes, each with its
+  changeset, and nothing you run changes yet.

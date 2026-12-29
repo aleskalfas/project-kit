@@ -15,11 +15,15 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
+import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field, replace
+from datetime import UTC
 from pathlib import Path
 from types import MappingProxyType, ModuleType
 from typing import Any
@@ -127,6 +131,18 @@ def _done(args: list[str], stdout: str = "", returncode: int = 0, stderr: str = 
     return subprocess.CompletedProcess(args, returncode, stdout, stderr)
 
 
+def _rest_comment(n: int, comment: dict[str, Any]) -> dict[str, Any]:
+    """``comment``, as `gh`'s JSON gives it, as GitHub's REST interface gives it:
+    an id, and the author as a user's account unless it names its type."""
+    author = comment.get("author") or {}
+    return {
+        "id": n + 1,
+        "user": {"login": author.get("login"), "type": author.get("type", "User")},
+        "body": comment.get("body"),
+        "created_at": comment.get("createdAt"),
+    }
+
+
 @dataclass
 class _FakeGitHub:
     """One PR, its issue and its checks, as GitHub would answer for them."""
@@ -158,6 +174,8 @@ class _FakeGitHub:
     #: Every reading fails once a merge has been asked for.
     unreadable_after_merge: bool = False
     comments: list[dict[str, Any]] = field(default_factory=list)
+    #: The paths the PR changes, as the files API lists them.
+    changed: list[str] = field(default_factory=lambda: ["change.txt"])
     calls: list[list[str]] = field(default_factory=list)
     merges: list[list[str]] = field(default_factory=list)
     #: (when, what): `what` runs once, before the first call `when` matches.
@@ -169,6 +187,8 @@ class _FakeGitHub:
     #: The PR's description, and each one written to it.
     body: str = _PR_BODY
     bodies: list[str] = field(default_factory=list)
+    #: The issue's body.
+    issue_body: str = "## Acceptance criteria\n\n- [x] landed\n"
     #: The branch the PR merges into.
     base_branch: str = "main"
     #: The checks the base branch requires, by name, which its rulesets state
@@ -176,6 +196,12 @@ class _FakeGitHub:
     required: list[str] = field(default_factory=list)
     #: The PR's author as GitHub returns it; None for one it returns as null.
     author: dict[str, Any] | None = field(default_factory=lambda: {"login": "author"})
+    #: The issue's assignees, and its comments, as `gh` returns them; the issue's
+    #: comment log is answered only where `issue_log` says, as a test of instance
+    #: ownership reads it.
+    assignees: list[str] = field(default_factory=list)
+    issue_comments: list[dict[str, Any]] = field(default_factory=list)
+    issue_log: bool = False
     _reads: dict[str, int] = field(default_factory=dict)
 
     # -- what the pm scripts ask (`_lib.gh.gh_run`) --
@@ -231,14 +257,35 @@ class _FakeGitHub:
                 "number": ISSUE,
                 "title": "[Task] Land it",
                 "labels": [{"name": name} for name in self.labels],
-                "body": "## Acceptance criteria\n\n- [x] landed\n",
+                "body": self.issue_body,
                 "state": "CLOSED" if self.state == "MERGED" else "OPEN",
                 "closedAt": None,
                 "milestone": None,
+                "assignees": [{"login": login} for login in self.assignees],
+                "comments": self.issue_comments,
             }
             return _done(argv, json.dumps(issue))
+        if argv[:3] == ["issue", "comment", str(ISSUE)]:
+            self.issue_comments.append(
+                {
+                    "author": {"login": "octocat"},
+                    "body": _option(argv, "--body"),
+                    "viewerDidAuthor": True,
+                    "lastEditedAt": None,
+                }
+            )
+            return _done(argv)
+        if self.issue_log and argv[:2] == [
+            "api",
+            f"repos/{{owner}}/{{repo}}/issues/{ISSUE}/comments?per_page=100&page=1",
+        ]:
+            return _done(
+                argv, json.dumps([_rest_comment(n, c) for n, c in enumerate(self.issue_comments)])
+            )
         if argv[:2] == ["api", "user"]:
-            return _done(argv, "octocat\n")
+            # The membership library asks for the login and the account's type.
+            typed = "[.login, .type] | @tsv" in argv
+            return _done(argv, "octocat\tUser\n" if typed else "octocat\n")
         if argv == ["api", f"repos/{{owner}}/{{repo}}/branches/{self.base_branch}"]:
             # A ruleset protects the branch; its classic protection is off.
             off = {"enabled": False, "required_status_checks": {"enforcement_level": "off"}}
@@ -254,6 +301,15 @@ class _FakeGitHub:
                 "parameters": {"required_status_checks": checks},
             }
             return _done(argv, json.dumps([rule] if checks else []))
+        if argv[:1] == ["api"] and "/contents/" in argv[-1]:
+            # The capability's project configuration at a ref: the clone commits
+            # none, so the sync's switch is off everywhere (DEC-072 point 3).
+            return _done(
+                argv,
+                json.dumps({"message": "Not Found", "status": "404"}),
+                returncode=1,
+                stderr="gh: Not Found (HTTP 404)",
+            )
         if issue_branch_support.is_open_prs_reading(argv):
             # The open PRs of several local branches matching the issue (#1608).
             open_on = {BRANCH: [PR]} if self.state == "OPEN" else {}
@@ -261,12 +317,29 @@ class _FakeGitHub:
         if argv[:2] == ["api", "graphql"] and any(
             "closedByPullRequestsReferences" in a for a in argv
         ):
-            merged = [dict(self._view(), state="MERGED")] if self.state == "MERGED" else []
+            # The PR closes the issue in each state: the reading asks for closed ones too.
             issue = {
-                "closedByPullRequestsReferences": {"nodes": merged},
+                "closedByPullRequestsReferences": {"nodes": [self._view()]},
                 "timelineItems": {"nodes": []},
             }
             return _done(argv, json.dumps({"data": {"repository": {"issue": issue}}}))
+        if argv[:2] == [
+            "api",
+            f"repos/{{owner}}/{{repo}}/issues/{PR}/comments?per_page=100&page=1",
+        ]:
+            # The merge gate reads the PR's comments with each author's type
+            # (project-management DEC-079 point 3).
+            return _done(
+                argv, json.dumps([_rest_comment(n, c) for n, c in enumerate(self.comments)])
+            )
+        if argv[:2] == ["api", "--paginate"] and argv[2].startswith(
+            f"repos/{{owner}}/{{repo}}/pulls/{PR}/reviews"
+        ):
+            return _done(argv, "")
+        if argv[:2] == ["api", "--paginate"] and argv[2].startswith(
+            f"repos/{{owner}}/{{repo}}/pulls/{PR}/files"
+        ):
+            return _done(argv, "".join(f"{json.dumps([path])}\n" for path in self.changed))
         return _done(argv, returncode=1, stderr=f"the fake GitHub does not know {argv}")
 
     def _view(self) -> dict[str, Any]:
@@ -448,6 +521,23 @@ class _Run:
     real_checked: Callable[..., Any] | None = None
     #: Whether each reviewer's brief told it to start nothing of the head (DEC-067 point 5).
     confined: list[bool] = field(default_factory=list)
+    #: The point of the checks at the landing (`landing_checks.read_point`), holding none
+    #: unless a test sets it; how many times it was read; the envelope the means answers
+    #: for each check, by id; and each (id, base, head, bound) a check was run with.
+    landing_point: Any = None
+    point_reads: int = 0
+    envelopes: dict[str, dict[str, Any]] = field(default_factory=dict)
+    landing_runs: list[tuple[str, str, str, float | None]] = field(default_factory=list)
+
+    def read_point(self) -> Any:
+        """`landing_checks.read_point`, answered from this world."""
+        self.point_reads += 1
+        return self.landing_point or self.land.landing_checks.Point(resolved=True)
+
+    def run_check(self, check: Any, base: str, head: str, *, bound: float | None = None) -> Any:
+        """`landing_checks.run_check`, the means answering with this world's envelope."""
+        self.landing_runs.append((check.id, base, head, bound))
+        return self.land.landing_checks.read_envelope(check, self.envelopes[check.id])
 
     def merged(
         self, head: str, base: str, *, checked: Any = None, from_checkout: bool = True
@@ -646,7 +736,7 @@ def clone(tmp_path_factory: pytest.TempPathFactory) -> _Clone:
 
 
 @pytest.fixture
-def world(land, clone, tmp_path, monkeypatch) -> Callable[..., _Run]:
+def world(land, clone, tmp_path, monkeypatch, service_answers) -> Callable[..., _Run]:
     def build(
         *,
         mode: str = "agent",
@@ -659,7 +749,9 @@ def world(land, clone, tmp_path, monkeypatch) -> Callable[..., _Run]:
         work = tmp_path / "clone" / "work"
         _stage_project(work, mode=mode, remote=remote, local=local, start_after=start_after)
         monkeypatch.chdir(work)
-        monkeypatch.setenv("PM_INVOKER_LOGIN", "octocat")
+        # GitHub answers that the credential acts as `octocat`, a user's account, as the
+        # backbone's reading of the acting account asks it (ADR-094 point 1).
+        service_answers("octocat")
         monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
 
         github = _FakeGitHub(mq=land.merge_queue, head=clone.head, base=clone.base)
@@ -673,6 +765,8 @@ def world(land, clone, tmp_path, monkeypatch) -> Callable[..., _Run]:
         monkeypatch.setattr(land.friction_answers, "checked", run.checked)
         monkeypatch.setattr(land.friction_answers, "covers", run.covers)
         monkeypatch.setattr(land.accepted_records, "derive", run.accepted)
+        monkeypatch.setattr(land.landing_checks, "read_point", run.read_point)
+        monkeypatch.setattr(land.landing_checks, "run_check", run.run_check)
         # The backbone's reading, stood in for: the default branch `main` (COR-054).
         settled = land.friction_answers.default_branch
         monkeypatch.setattr(settled, "_read", {})
@@ -688,6 +782,7 @@ def world(land, clone, tmp_path, monkeypatch) -> Callable[..., _Run]:
             gh_module,
             land,
             land.done_work,
+            land.done_work.sync_switch,
             land.review_pr,
             land.issue_branch,
             land.head_programs,
@@ -1005,11 +1100,253 @@ def test_the_wait_running_out_on_no_run_is_its_own_exit(world, capsys) -> None:
     )
     assert f"Run `land-work {ISSUE}` again to keep waiting" in last
     assert last.endswith(
-        f"review it with `review-pr {ISSUE}` and merge it, on the person's authorisation, "
-        f"with `done-work {ISSUE} --yes`: `done-work` does not wait for a check nobody "
-        "reported, and passes a head with none wherever the base requires no check"
+        "Only a project that runs no checks on pull requests — never because a wait ran "
+        "out — declares it with `pull_request_checks: false` in this capability's project "
+        "configuration, on its default branch: land-work then confirms it and does not wait"
     )
     assert run.invoked == []
+
+
+# ---- a project that runs no checks on its pull requests (DEC-093 points 2 and 3) ----
+
+_CONFIG = ".pkit/capabilities/project-management/project/config.yaml"
+
+
+def _git_in(
+    cwd: Path, *argv: str, stdin: str | None = None, env: dict[str, str] | None = None
+) -> str:
+    proc = subprocess.run(
+        ["git", *argv], cwd=cwd, input=stdin, capture_output=True, text=True, check=True, env=env
+    )
+    return proc.stdout.strip()
+
+
+def _default_branch_holds(run: _Run, monkeypatch: pytest.MonkeyPatch, line: str) -> str:
+    """The default branch, as the backbone resolves it, at a new commit on main whose
+    project configuration adds `line`: made from git objects alone, so the checkout and
+    its own copy of the configuration stay as they are."""
+    work = run.work
+    text = (work / _CONFIG).read_text(encoding="utf-8") + f"{line}\n"
+    blob = _git_in(work, "hash-object", "-w", "--stdin", stdin=text)
+    index = work.parent / "declared.index"
+    env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+    _git_in(work, "read-tree", "main", env=env)
+    _git_in(work, "update-index", "--add", "--cacheinfo", f"100644,{blob},{_CONFIG}", env=env)
+    tree = _git_in(work, "write-tree", env=env)
+    commit = _git_in(work, "commit-tree", tree, "-p", "main", "-m", "declare it")
+    for settled in {
+        id(module): module
+        for module in (
+            run.land.friction_answers.default_branch,
+            run.land.pull_request_checks.waits_key.default_branch,
+        )
+    }.values():
+        monkeypatch.setattr(settled, "_read", {})
+
+        def ask(explicit: str | None, _run: Any, settled: Any = settled) -> Any:
+            branch = settled.Branch("main", False, "origin/main", commit, None)
+            return settled.Reading(branch, settled.Base("origin/main", commit, None, None))
+
+        monkeypatch.setattr(settled, "_ask", ask)
+    return commit
+
+
+def _push_workflow(run: _Run, text: str) -> str:
+    """A push to the PR's branch that adds a workflow: the PR's head moves to it."""
+    workflows = run.work / ".github" / "workflows"
+    workflows.mkdir(parents=True, exist_ok=True)
+    (workflows / "checks.yml").write_text(text, encoding="utf-8")
+    _git(run.work, "add", ".github/workflows/checks.yml")
+    _git(run.work, "commit", "-q", "-m", "add a workflow")
+    _git(run.work, "push", "-q", "origin", BRANCH)
+    run.github.head = _git(run.work, "rev-parse", "HEAD")
+    return run.github.head
+
+
+_WHY_NONE = (
+    "`pull_request_checks: false` declares that pull requests here run no checks, and the "
+    "head holds no workflow that runs on one, main requires none and none is reported; the "
+    "run goes on"
+)
+
+
+def test_a_project_that_declares_no_checks_lands_without_waiting(
+    world, capsys, monkeypatch
+) -> None:
+    """The project declares that its pull requests run no checks, and the head's files,
+    the base and one reading confirm it: the run waits for nothing, reviews and merges
+    (DEC-093 point 3)."""
+    run = world(checks=[[]])
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: false")
+    head = run.github.head
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert _steps(out)[:3] == [
+        f"head: {_short(head)} (PR #{PR}, {BRANCH})",
+        f"ci: none on {_short(head)} — {_WHY_NONE}",
+        "review: 0 kept fresh, 2 re-run — all approved",
+    ]
+    assert out.splitlines()[-1] == f"merge: merged as {'c' * 7}"
+    assert run.sleeps == []
+    assert "warn:" not in out + err
+    # done-work's gate passes a head with no check, since the base requires none.
+    assert "ci-status: green (no check reported, and main requires none)" in out
+
+
+def test_without_authorisation_the_ready_line_says_no_check_runs(
+    world, capsys, monkeypatch
+) -> None:
+    run = world(checks=[[]])
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: false")
+    rc, out, _err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY
+    assert out.splitlines()[-1].startswith(
+        f"ready: {_short(run.github.head)} — no checks run on pull requests here, all required "
+        "verdicts approved"
+    )
+    assert run.sleeps == []
+
+
+def test_a_workflow_at_the_head_that_runs_on_pull_requests_keeps_the_wait(
+    world, capsys, monkeypatch
+) -> None:
+    """A pull request that adds the project's first workflow does not pass the
+    declaration: the run warns, naming the workflow, and waits as without the key."""
+    run = world()
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: false")
+    head = _push_workflow(run, "name: checks\non:\n  pull_request:\n    branches: [main]\n")
+    run.github.checks[head] = [[]]
+    rc, out, _err = run.authorised("--wait-minutes", "1", capsys=capsys)
+    assert rc == run.land.EXIT_CI_PENDING
+    assert (
+        f"  warn: `pull_request_checks: false` declares that pull requests here run no checks, "
+        f"and it does not hold for {_short(head)}: the head holds a workflow the host runs on a "
+        "pull request: .github/workflows/checks.yml. The run waits for the checks as it would "
+        "without the key"
+    ) in out
+    assert sum(run.sleeps) == 60
+
+
+def test_a_workflow_that_runs_only_on_pushes_does_not_count(world, capsys, monkeypatch) -> None:
+    run = world()
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: false")
+    head = _push_workflow(run, "name: release\non: [push, workflow_dispatch]\n")
+    run.github.checks[head] = [[]]
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert _steps(out)[1] == f"ci: none on {_short(head)} — {_WHY_NONE}"
+
+
+def test_a_base_that_requires_checks_keeps_the_wait(world, capsys, monkeypatch) -> None:
+    run = world(checks=[[]])
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: false")
+    run.github.required = ["checks"]
+    rc, out, _err = run.authorised("--no-wait", capsys=capsys)
+    assert rc == run.land.EXIT_CI_PENDING
+    assert (
+        "and it does not hold for "
+        f"{_short(run.github.head)}: main requires checks: checks. The run waits for the "
+        "checks as it would without the key"
+    ) in out
+
+
+def test_a_head_that_shows_a_check_is_waited_for(world, capsys, monkeypatch) -> None:
+    """A check no file defines, such as one a connected service reports, shows on the
+    head: the run warns, naming it, and waits for it as without the key."""
+    run = world(checks=[_RUNNING, _GREEN])
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: false")
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    head = _short(run.github.head)
+    assert (
+        "  warn: `pull_request_checks: false` declares that pull requests here run no checks, "
+        f"and {head} shows checks: checks (IN_PROGRESS). The run waits for them as it would "
+        "without the key"
+    ) in out
+    assert run.sleeps == [20.0]
+    assert _steps(out)[1].startswith(f"ci: passed on {head}")
+
+
+def test_with_the_key_true_the_run_waits_and_says_nothing_of_it(world, capsys, monkeypatch) -> None:
+    run = world(checks=[[]])
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: true")
+    rc, out, _err = run.authorised("--no-wait", capsys=capsys)
+    assert rc == run.land.EXIT_CI_PENDING
+    assert "pull_request_checks" not in out.replace(out.splitlines()[-1], "")
+
+
+# ---- landing another seat's Task (DEC-093 point 1) -----------------------------
+
+
+def _owned_by_instance_3(run: _Run, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict]]:
+    """This clone is instance 2, and #42, assigned to this clone's account, is claimed
+    by instance 3, another clone of it. Returns the moves done-work makes, each with
+    what it was handed."""
+    from _lib import instance_identity, instance_ownership
+
+    capability = run.work / ".pkit" / "capabilities" / "project-management"
+    instance_identity.write_instance_id(capability, 2)
+    run.github.assignees = ["octocat"]
+    run.github.issue_log = True
+    claim = instance_ownership.format_event_comment(event="claim", instance=3)
+    run.github.issue_comments.append({"author": {"login": "octocat"}, "body": claim})
+    monkeypatch.setattr(sys.modules["_lib.instance_ownership"], "gh_run", run.github.gh)
+    moves: list[tuple[str, dict]] = []
+
+    def move(issue_number: int, target: str, root: Any, **kwargs: Any) -> int:
+        moves.append((target, kwargs))
+        return 0
+
+    monkeypatch.setattr(run.land.done_work, "_invoke_move_issue", move)
+    return moves
+
+
+def test_the_person_lands_a_task_another_clone_owns(world, capsys, monkeypatch) -> None:
+    """The ownership guard refuses no step of the landing: the run reviews and merges a
+    Task another instance owns, the moves after the merge name the PR they land, and
+    the merge comment names the clone that landed it (DEC-093 point 1)."""
+    run = world()
+    moves = _owned_by_instance_3(run, monkeypatch)
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert "[refused]" not in out + err
+    assert out.splitlines()[-1] == f"merge: merged as {'c' * 7}"
+    assert [(target, kwargs.get("for_merge")) for target, kwargs in moves] == [("done", PR)]
+    merge_comment = run.github.issue_comments[-1]["body"]
+    assert merge_comment.startswith(
+        f"[merge] PR #{PR} merged for #{ISSUE}, which instance 3 owns, from a clone that "
+        "holds no seat."
+    )
+
+
+def test_the_run_that_stops_ready_on_another_clone_s_task_names_the_head(
+    world, capsys, monkeypatch
+) -> None:
+    """The person needs that run's head to authorise the merge, so it is outside the
+    guard too; it posts nothing and moves nothing."""
+    run = world()
+    moves = _owned_by_instance_3(run, monkeypatch)
+    rc, out, _err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY
+    assert out.splitlines()[-1].startswith(f"ready: {_short(run.github.head)} — CI passed")
+    assert moves == []
+    assert len(run.github.issue_comments) == 1
+
+
+def test_an_in_progress_task_another_clone_owns_moves_ahead_of_the_merge(
+    world, capsys, monkeypatch
+) -> None:
+    """Under the landing command the move ahead of the merge is outside the guard too:
+    done-work names the PR it lands to move-issue."""
+    run = world()
+    run.github.labels = ["state:in-progress"]
+    moves = _owned_by_instance_3(run, monkeypatch)
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert [(target, kwargs.get("for_merge")) for target, kwargs in moves] == [
+        ("review", PR),
+        ("done", PR),
+    ]
 
 
 def test_no_wait_reads_the_checks_once(world, capsys) -> None:
@@ -1739,6 +2076,82 @@ def test_a_rerun_after_the_queue_merged_completes_the_issue(world, capsys) -> No
         f"merge: #{ISSUE} completed through its merged PR",
     ]
     assert run.after_merge == [f"move-issue #{ISSUE}", f"close-issue #{ISSUE}"]
+
+
+# ---- a clone with no local branch for the issue (#3795) -----------------------
+
+
+def _without_the_branch(run: _Run) -> None:
+    """This clone keeps no branch of the issue's, as another clone than the one the PR
+    was pushed from."""
+    _git(run.work, "switch", "-q", "main")
+    _git(run.work, "branch", "-q", "-D", BRANCH)
+
+
+def _is_issue_reading(argv: list[str]) -> bool:
+    return argv[:2] == ["api", "graphql"] and any(
+        "closedByPullRequestsReferences" in a for a in argv
+    )
+
+
+def test_no_local_branch_treats_an_open_pr_as_open(world, capsys) -> None:
+    run = world()
+    _without_the_branch(run)
+    rc, out, _err = run.authorised(capsys=capsys)
+    assert "merged already" not in out
+    assert out.splitlines()[-1] == (
+        f"head: stopped — PR #{PR} ({BRANCH}) closes #{ISSUE} and is open, and this clone "
+        f"has no local branch */{ISSUE}-* to land it through. Make it here with no checkout "
+        f"(`git fetch origin refs/heads/{BRANCH}:refs/heads/{BRANCH}`), then run "
+        f"`land-work {ISSUE}` again. Nothing was done"
+    )
+    assert rc == 2
+    assert run.invoked == []
+    assert run.github.merges == []
+    assert run.after_merge == []
+
+
+def test_no_local_branch_lands_the_open_pr_once_its_branch_is_fetched(world, capsys) -> None:
+    run = world()
+    _without_the_branch(run)
+    assert run.authorised(capsys=capsys)[0] == 2
+    _git(run.work, "fetch", "-q", "origin", f"refs/heads/{BRANCH}:refs/heads/{BRANCH}")
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert _steps(out)[0] == (
+        f"head: {_short(run.github.head)} (PR #{PR}, {BRANCH}); this checkout is on main, "
+        f"not {BRANCH}"
+    )
+    assert out.splitlines()[-1] == f"merge: merged as {'c' * 7}"
+
+
+def test_no_local_branch_completes_a_merged_pr(world, capsys) -> None:
+    run = world()
+    _without_the_branch(run)
+    run.github.state = "MERGED"
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert _steps(out) == [
+        f"head: no local branch */{ISSUE}-*, and no open PR closes #{ISSUE} — done-work "
+        "completes a PR that has merged already",
+        f"merge: #{ISSUE} completed through its merged PR",
+    ]
+    assert run.after_merge == [f"move-issue #{ISSUE}", f"close-issue #{ISSUE}"]
+
+
+def test_no_local_branch_and_gh_unanswered_stops_before_anything(world, capsys) -> None:
+    run = world()
+    _without_the_branch(run)
+    run.github.fails.append(_is_issue_reading)
+    rc, out, _err = run.authorised(capsys=capsys)
+    assert rc == 2
+    assert out.splitlines()[-1] == (
+        f"head: no local branch */{ISSUE}-*, and whether an open PR closes #{ISSUE} could "
+        f"not be read: HTTP 502: Bad Gateway. Nothing was done; run `land-work {ISSUE}` "
+        "again once gh answers"
+    )
+    assert run.github.merges == []
+    assert run.after_merge == []
 
 
 # ---- the issue's branch among several (#1608) --------------------------------
@@ -3698,6 +4111,30 @@ def test_a_person_finding_found_at_the_start_for_the_head_merges(world, capsys) 
     assert [merge[-1] for merge in run.github.merges] == [head]
 
 
+_FOUND_VERDICT_CLASS = """
+import sys
+sys.path.insert(0, sys.argv[1])
+sys.path.insert(0, sys.argv[2])
+from _lib import agent_verdicts, judged_block_landing
+print(judged_block_landing.Verdict is agent_verdicts.Verdict)
+"""
+
+
+def test_the_verdicts_found_at_the_start_are_of_the_class_land_work_compares() -> None:
+    """With `_lib/` itself on the path, as a test loading a module of it by its path
+    leaves it, the verdicts a run found when it started are still `_lib.agent_verdicts`'
+    own, so a verdict found then equals the same verdict read later (DEC-055 point 3)."""
+    scripts = CAPABILITY / "scripts"
+    completed = subprocess.run(
+        [sys.executable, "-c", _FOUND_VERDICT_CLASS, str(scripts), str(scripts / "_lib")],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.strip() == "True"
+
+
 def test_a_person_finding_posted_while_the_run_ran_stops_it_ready(world, capsys) -> None:
     run = world()
     head = run.github.head
@@ -4120,6 +4557,139 @@ def test_an_accepted_record_the_change_alters_is_shown_as_a_finding_to_judge(wor
         f"above; {_merge_line(run)}"
     )
     assert run.altered_for == [(head, "main")]
+    assert run.github.merges == []
+
+
+# ---- the hold on a claimed deferred build (DEC-087 point 5) --------------------------
+
+_POINT = "PRJ-012#4"
+_BUILD_LINE = f"  [deferred build not shown built] {_POINT}, claimed by #{ISSUE}"
+
+
+def _claiming(run: _Run, monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """The issue claims `_POINT`, which no artefact marks: what the hold finds is
+    stood in, and each call recorded (the hold itself: `test_pm_claim_closes.py`)."""
+    run.github.issue_body += f"\n## Deferred builds\n\nBuilds: {_POINT}\n"
+    closes = run.land.claim_closes
+    asked: list[dict[str, Any]] = []
+
+    def find(closing: Any, **kwargs: Any) -> Any:
+        asked.append({"closing": [c.number for c in closing], **kwargs})
+        return closes.Hold((closes.Held(_POINT, ISSUE, "once the reads repeat"),))
+
+    monkeypatch.setattr(closes, "find", find)
+    return asked
+
+
+def test_a_deferred_build_no_mark_shows_is_a_finding_to_judge_and_the_ready_line_goes_ahead(
+    world, capsys, monkeypatch
+) -> None:
+    run = world()
+    head = run.github.head
+    asked = _claiming(run, monkeypatch)
+    rc, out, _err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY
+    lines = out.splitlines()
+    at = next(i for i, line in enumerate(lines) if line.startswith(_BUILD_LINE))
+    assert lines[at + 1] == f"{_FINDINGS}: 1, above"
+    assert lines[-1] == (
+        f"ready: {_short(head)} — CI passed, all required verdicts approved, 1 finding to judge "
+        f"above; {_merge_line(run)} --close-unmarked {_POINT}"
+    )
+    assert asked and asked[0]["closing"] == [ISSUE] and asked[0]["head"] == head
+    assert run.github.merges == []
+
+
+def test_a_yes_without_the_go_ahead_stops_ready_and_merges_nothing(
+    world, capsys, monkeypatch
+) -> None:
+    """The `--yes` was given before the hold was shown (DEC-087 point 5)."""
+    run = world()
+    _claiming(run, monkeypatch)
+    rc, out, _err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_READY
+    last = out.splitlines()[-1]
+    assert f"held for {_POINT}, which nothing shows built (above)" in last
+    assert last.endswith(f"--close-unmarked {_POINT}")
+    assert run.github.merges == []
+
+
+def test_the_go_ahead_merges(world, capsys, monkeypatch) -> None:
+    run = world()
+    _claiming(run, monkeypatch)
+    rc, out, _err = run.authorised("--close-unmarked", _POINT, capsys=capsys)
+    assert rc == run.land.EXIT_MERGED
+    assert run.github.merges
+    assert _BUILD_LINE in out
+
+
+def test_a_change_whose_issue_claims_nothing_asks_nothing(world, capsys, monkeypatch) -> None:
+    run = world()
+    closes = run.land.claim_closes
+
+    def find(*_a: Any, **_k: Any) -> Any:
+        raise AssertionError("an issue that claims nothing asks the backbone nothing")
+
+    monkeypatch.setattr(closes, "find", find)
+    rc, _out, _err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_MERGED
+
+
+def test_each_edit_to_an_accepted_record_s_names_is_shown_apart_and_counted(world, capsys) -> None:
+    """A name the change adds or removes is a line of its own after the record's other
+    edits, each counted among the findings to judge, and a record whose only edits are
+    names has no other line (COR-067 point 2, COR-076 point 3)."""
+    run = world()
+    head = run.github.head
+    records = run.land.accepted_records
+    named = records.Altered(
+        _ACCEPTED,
+        "PRJ-001",
+        (records.Point("1", "altered", "Scope"), records.Point("4", "added", "Who")),
+        names=(records.Name("deferred-builds", "4", "added"),),
+    )
+    only_named = records.Altered(
+        "docs/adr/ADR-002-b.md",
+        "ADR-002",
+        names=(records.Name("overturns", "PRJ-007#2", "removed"),),
+    )
+    run.altered = [named, only_named]
+    rc, out, _err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY
+    ask = "A person accepts each edit to an accepted record's names; the delegate never does alone."
+    lines = out.splitlines()
+    at = lines.index(_ALTERED_LINE)
+    assert lines[at : at + 4] == [
+        _ALTERED_LINE,
+        f"  [accepted record's name] PRJ-001, `{_ACCEPTED}`: its deferred-builds entry 4 added. "
+        f"{ask}",
+        "  [accepted record's name] ADR-002, `docs/adr/ADR-002-b.md`: its overturns entry "
+        f"PRJ-007#2 removed. {ask}",
+        f"{_FINDINGS}: 3, above",
+    ]
+    assert lines[-1] == (
+        f"ready: {_short(head)} — CI passed, all required verdicts approved, 3 findings to judge "
+        f"above; {_merge_line(run)}"
+    )
+    assert run.github.merges == []
+
+
+def test_a_covered_later_head_whose_records_differ_only_in_a_name_stops_ready(
+    world, capsys
+) -> None:
+    """A name the head authorised did not hold is one nobody was shown there."""
+    run = world()
+    authorised = run.github.head
+    head = run.push_new_head("answers.txt")
+    run.github.checks[head] = [_GREEN]
+    run.cover = True
+    records = run.land.accepted_records
+    named = replace(_altered(run), names=(records.Name("deferred-builds", "4", "added"),))
+    run.altered = [named]
+    run.altered_at[authorised] = [_altered(run)]
+    rc, out, _err = run.run("--yes", "--expect-head", authorised, capsys=capsys)
+    assert rc == run.land.EXIT_READY
+    assert "a change to accepted records other than the one at" in out.splitlines()[-1]
     assert run.github.merges == []
 
 
@@ -5057,7 +5627,9 @@ def test_a_named_head_starts_its_programs_for_that_run_alone(replaced, capsys, m
     assert rc == run.land.EXIT_READY, out + err
     assert ran.exists()
     (word,) = [c["body"] for c in run.github.comments if f"named head {head}" in c["body"]]
-    assert "octocat" in word and "`land-work`" in word
+    # It names no person as having named the head: GitHub shows the account
+    # that posted it, the act's actor (project-management DEC-078 point 2).
+    assert "octocat" not in word and "`land-work`" in word
     # The reviewers the run starts are covered by the word.
     assert run.confined and not any(run.confined)
 
@@ -5215,3 +5787,1608 @@ def test_a_grant_s_words_reach_the_terminal_escaped(world, capsys, monkeypatch) 
     assert rc == run.land.EXIT_READY, out + err
     assert "\x1b" not in out + err and "\x07" not in out + err
     assert "\\x1b[1A" in out
+
+
+# ---- a change that turns on the sync's switch (DEC-072 point 3, #3301) ------------------
+
+_SWITCH_ON = "sync_board:\n  adds_with_no_terminal: true\n"
+_SWITCH_HELD = (
+    "; held for `sync_board.adds_with_no_terminal`, which an authorisation given up front "
+    "does not cover (above); merge at a terminal, authorising it yourself, with: "
+    f"pkit pm land-work {ISSUE}"
+)
+
+
+def _push_switch_on(run: _Run) -> str:
+    """A push to the PR's branch whose project configuration turns the sync's switch
+    on. The clone ignores `.pkit/`, so the base holds no configuration."""
+    config = run.work / _CONFIG
+    config.write_text(config.read_text(encoding="utf-8") + _SWITCH_ON, encoding="utf-8")
+    _git(run.work, "add", "-f", _CONFIG)
+    _git(run.work, "commit", "-q", "-m", "turn the switch on")
+    _git(run.work, "push", "-q", "origin", BRANCH)
+    head = _git(run.work, "rev-parse", "HEAD")
+    run.github.head = head
+    run.github.checks[head] = [_GREEN]
+    return head
+
+
+@pytest.mark.parametrize("authorised", [True, False], ids=["yes", "no-yes-off-a-terminal"])
+def test_a_change_that_turns_on_the_switch_stops_ready_for_a_merge_at_a_terminal(
+    world, capsys, authorised: bool
+) -> None:
+    """An authorisation given up front does not cover it, so the run stops at
+    `ready:`, says what turning it on means, and names the run at a terminal in
+    place of the command that merges on a `--yes`."""
+    run = world()
+    _push_switch_on(run)
+
+    rc, out, err = (run.authorised if authorised else run.run)(capsys=capsys)
+
+    assert rc == run.land.EXIT_READY, out + err
+    assert run.github.merges == []
+    lines = out.splitlines()
+    assert lines[-1].endswith(_SWITCH_HELD)
+    assert "--yes" not in lines[-1]
+    assert any("This change turns on `sync_board.adds_with_no_terminal`." in line for line in lines)
+
+
+def test_at_a_terminal_the_persons_yes_merges_a_change_that_turns_on_the_switch(
+    world, capsys, monkeypatch
+) -> None:
+    """At a terminal, done-work says what turning the switch on means, from the hold
+    land-work read, and asks: the person's own yes merges it."""
+    run = world()
+    _push_switch_on(run)
+    monkeypatch.setattr(run.land, "_interactive", lambda: True)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    asked: list[str] = []
+
+    def answer(prompt: str = "") -> str:
+        asked.append(prompt)
+        return "y"
+
+    monkeypatch.setattr("builtins.input", answer)
+
+    rc, out, err = run.run(capsys=capsys)
+
+    assert rc == 0, out + err
+    assert [merge[-1] for merge in run.github.merges] == [run.github.head]
+    assert "lets `pkit pm sync-board` add the missing cards" in out
+    assert any(prompt.startswith("Squash-merge PR") for prompt in asked)
+    # The hold was read from git objects, so done-work asked the host nothing of it.
+    assert not any("/contents/" in argv[-1] for argv in run.github.calls)
+
+
+def test_a_change_that_leaves_the_switch_off_merges_on_the_authorisation(world, capsys) -> None:
+    run = world()
+    _push_grants(run, _GRANT)
+
+    rc, out, err = run.authorised(capsys=capsys)
+
+    assert rc == 0, out + err
+    assert "sync_board.adds_with_no_terminal" not in out
+
+
+# ---- the checks at the landing (DEC-089) --------------------------------------------------
+# A capability, or the project, fills the point for checks at the landing, and the landing
+# command runs each through the backbone's means on the base's tip and the pinned head, after
+# the review and before the merge check. What fails, and a check with no answer, is a warning
+# printed with what the person is told, which only slows the merge: a terminal asks after it,
+# and a run authorised up front merges past it only where the authorisation names its digest.
+
+_FLOOR_ID = "software-engineering.floor"
+_FLOOR_VALUE = {
+    "id": _FLOOR_ID,
+    "name": "the floor of checks",
+    "command": "landing-check",
+    "bound": 900,
+}
+_NEW = {
+    "part": "python",
+    "tool": "ruff",
+    "rule": "F401",
+    "file": "src/a.py",
+    "line": 1,
+    "message": "`os` imported but unused",
+    "standing": "new",
+}
+_GAP = "This warning only slows this merge, made through this command"
+
+
+def _floor(run: _Run, *findings: dict[str, Any], **envelope: Any) -> str:
+    """The point holding the floor's check, whose run answers `findings`, or ends as
+    `envelope` says; the check's id."""
+    lc = run.land.landing_checks
+    check = lc.Check(_FLOOR_ID, "software-engineering", _FLOOR_VALUE)
+    run.landing_point = lc.Point(resolved=True, checks=(check,), fillers=("software-engineering",))
+    run.envelopes[_FLOOR_ID] = {
+        "schema_version": 1,
+        "read": {
+            "bound": 900.0,
+            "command": {"capability": "software-engineering", "reference": "landing-check"},
+            "file": None,
+        },
+        "bound": {"seconds": 900.0, "source": "entry"},
+        "ending": "answered",
+        "output": json.dumps({"findings": list(findings)}),
+        "stderr_tail": "",
+        "why": "",
+        **envelope,
+    }
+    return _FLOOR_ID
+
+
+def _landing_line(out: str) -> str:
+    (line,) = [line for line in out.splitlines() if line.startswith("landing checks:")]
+    return line
+
+
+def _digest(out: str) -> str:
+    last = out.splitlines()[-1]
+    return last.split("--expect-warning ")[1].split()[0]
+
+
+def test_with_no_check_at_the_landing_the_step_says_so_and_the_run_merges(world, capsys) -> None:
+    run = world()
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert _landing_line(out) == (
+        "landing checks: none to run — no capability or project file asks for one"
+    )
+    assert run.landing_runs == [] and _GAP not in out
+    assert out.splitlines()[-1] == f"merge: merged as {'c' * 7}"
+
+
+def test_a_check_with_no_failing_finding_passes_in_one_line_and_the_run_merges(
+    world, capsys
+) -> None:
+    run = world()
+    _floor(run, {**_NEW, "standing": "held"}, {**_NEW, "standing": "reported"})
+    head = run.github.head
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert _landing_line(out) == (
+        f"landing checks: passed on {_short(head)} — the floor of checks ({_FLOOR_ID})"
+    )
+    # The base's tip the answers step read, the pinned head, and no longer bound.
+    assert run.landing_runs == [(_FLOOR_ID, run.merge_base, head, None)]
+    lines = out.splitlines()
+    # After the review and the answers, before the check of the merge (DEC-089 point 3).
+    order = [
+        next(i for i, line in enumerate(lines) if line.startswith(s))
+        for s in ("review:", _STEP, "landing checks:", "merge check:")
+    ]
+    assert order == sorted(order)
+    assert _GAP not in out
+
+
+def test_failing_findings_stop_ready_with_the_warning_and_its_digest(world, capsys) -> None:
+    run = world()
+    _floor(run, _NEW, {**_NEW, "rule": "E501", "standing": "held"})
+    head = run.github.head
+    rc, out, err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert run.github.merges == []
+    lines = out.splitlines()
+    digest = _digest(out)
+    assert _landing_line(out).startswith(f"landing checks: a warning, {digest} — 1 failing finding")
+    warning = lines[
+        lines.index(
+            f"  the floor of checks ({_FLOOR_ID}): 1 failing (1 the base "
+            "already had, 0 only stated):"
+        ) :
+    ]
+    assert warning[1] == "    [python]  src/a.py:1  ruff F401  `os` imported but unused"
+    assert any(line.startswith("  The checks ran with what is installed in") for line in warning)
+    assert lines[-2] == f"  {run.land.landing_checks.GAP}"
+    assert lines[-1] == (
+        f"ready: {_short(head)} — CI passed, all required verdicts approved, a warning of the "
+        f"checks at the landing above ({digest}); merge with: pkit pm land-work {ISSUE} --yes "
+        f"--expect-head {head} --expect-warning {digest}"
+    )
+    # The warning prints with what the person is told, just above the ready line.
+    tree = next(i for i, line in enumerate(lines) if line.startswith("  Checks at the landing"))
+    assert tree > next(i for i, line in enumerate(lines) if line.startswith("merge check:"))
+
+
+def test_an_authorisation_that_names_no_digest_stops_ready_and_one_that_names_it_merges(
+    world, capsys
+) -> None:
+    run = world()
+    _floor(run, _NEW)
+    head = run.github.head
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    digest = _digest(out)
+    assert (
+        "; held for the warning of the checks at the landing (above), since the "
+        "authorisation names no warning;" in out.splitlines()[-1]
+    )
+    assert run.github.merges == []
+
+    rc, out, err = run.authorised("--expect-warning", "0" * 12, capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert f"names the warning {'0' * 12}, not this one" in out.splitlines()[-1]
+    assert _digest(out) == digest
+
+    rc, out, err = run.authorised("--expect-warning", digest, capsys=capsys)
+    assert rc == 0, out + err
+    assert [merge[-1] for merge in run.github.merges] == [head]
+    # The warning is printed before the merge, as what the person is told is.
+    assert f"  {run.land.landing_checks.GAP}" in out.splitlines()
+
+
+def test_a_digest_that_is_not_one_is_refused_before_anything_runs(world, capsys) -> None:
+    run = world()
+    with pytest.raises(SystemExit) as stopped:
+        run.land.main([str(ISSUE), "--expect-warning", "nope"])
+    assert stopped.value.code == 2
+    assert "is not a warning's digest" in capsys.readouterr().err
+    assert run.github.calls == []
+
+
+def test_a_check_that_gives_no_answer_warns_and_slows_the_merge(world, capsys) -> None:
+    run = world()
+    _floor(run, ending="overran", output=None, why="it ran past its bound")
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert run.github.merges == []
+    (said,) = [line for line in out.splitlines() if "gave no answer" in line]
+    assert said.startswith(
+        f"  the floor of checks ({_FLOOR_ID}): gave no answer — overran: it ran past its bound; "
+        "it ran under 900 s, the entry's bound. A longer one is "
+        f"`landing_checks.bounds.{_FLOOR_ID}`"
+    )
+    assert _GAP in out
+    rc, out, err = run.authorised("--expect-warning", _digest(out), capsys=capsys)
+    assert rc == 0, out + err
+
+
+def test_a_point_that_does_not_resolve_warns_naming_the_filler(world, capsys) -> None:
+    run = world()
+    lc = run.land.landing_checks
+    run.landing_point = lc.Point(
+        resolved=False, why="inert-fail: a filler failed", failed=("software-engineering",)
+    )
+    rc, out, err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert run.landing_runs == []
+    assert any(
+        "software-engineering could not answer: update it, pin it, or uninstall it" in line
+        for line in out.splitlines()
+    )
+    assert "--expect-warning" in out.splitlines()[-1]
+
+
+def test_the_projects_longer_bound_is_passed_with_each_run(world, capsys) -> None:
+    run = world()
+    _floor(run)
+    config = run.work / ".pkit" / "capabilities" / "project-management" / "project" / "config.yaml"
+    with config.open("a", encoding="utf-8") as file:
+        file.write(f"landing_checks:\n  bounds:\n    {_FLOOR_ID}: 1800\n")
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert [bound for *_, bound in run.landing_runs] == [1800.0]
+
+
+def test_at_a_terminal_the_prompt_asks_after_the_warning(world, capsys, monkeypatch) -> None:
+    run = world()
+    _floor(run, _NEW)
+    monkeypatch.setattr(run.land, "_interactive", lambda: True)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    shown: list[str] = []
+
+    def answer(prompt: str = "") -> str:
+        shown.append(capsys.readouterr().out)
+        return "n"
+
+    monkeypatch.setattr("builtins.input", answer)
+    rc, out, err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert run.github.merges == []
+    assert shown and _GAP in shown[0]
+    assert "src/a.py:1  ruff F401" in shown[0]
+
+
+def test_a_dry_run_names_each_check_and_runs_none(world, capsys) -> None:
+    run = world()
+    _floor(run, _NEW)
+    rc, out, err = run.run("--dry-run", capsys=capsys)
+    assert rc == 0, out + err
+    assert _landing_line(out) == (
+        f"landing checks: (dry-run) would run the floor of checks ({_FLOOR_ID})"
+    )
+    assert run.landing_runs == []
+
+
+def test_a_covered_later_head_merges_only_with_the_warnings_digest(world, capsys) -> None:
+    """At a later head an authorisation covers, the run merges past a warning only where
+    the authorisation names its digest, though the earlier head showed it (DEC-089 point 7)."""
+    run = world()
+    _floor(run, _NEW)
+    authorised = run.github.head
+    rc, out, err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    digest = _digest(out)
+    head = run.push_new_head("answers.txt")
+    run.github.checks[head] = [_GREEN]
+    run.cover = True
+    rc, out, err = run.run("--yes", "--expect-head", authorised, capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert "names no warning" in out.splitlines()[-1]
+    rc, out, err = run.run(
+        "--yes", "--expect-head", authorised, "--expect-warning", digest, capsys=capsys
+    )
+    assert rc == 0, out + err
+    assert [merge[-1] for merge in run.github.merges] == [head]
+
+
+def test_a_deferred_build_and_a_warning_each_hold_and_the_ready_line_goes_ahead_on_both(
+    world, capsys, monkeypatch
+) -> None:
+    """Each hold is named, and the command the `ready:` line names carries both the
+    go-ahead on the build (DEC-087 point 5) and the warning's digest (DEC-089 point 7)."""
+    run = world()
+    _claiming(run, monkeypatch)
+    _floor(run, _NEW)
+    head = run.github.head
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    last = out.splitlines()[-1]
+    digest = _digest(out)
+    assert f"held for {_POINT}, which nothing shows built (above)" in last
+    assert "held for the warning of the checks at the landing (above)" in last
+    assert last.endswith(
+        f"--expect-head {head} --close-unmarked {_POINT} --expect-warning {digest}"
+    )
+    assert run.github.merges == []
+
+    rc, out, err = run.authorised("--close-unmarked", _POINT, capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert "held for the warning" in out.splitlines()[-1]
+    assert run.github.merges == []
+
+    rc, out, err = run.authorised(
+        "--close-unmarked", _POINT, "--expect-warning", digest, capsys=capsys
+    )
+    assert rc == 0, out + err
+    assert [merge[-1] for merge in run.github.merges] == [head]
+
+
+def _from_elsewhere(run: _Run, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The pinned head holds a sandboxed build's commits, so it is from elsewhere, and no
+    anchor needs a resolver (DEC-067 point 1)."""
+    monkeypatch.setattr(
+        run.land.head_programs, "build_commits", lambda *a: frozenset({run.github.head})
+    )
+    monkeypatch.setattr(run.land.head_programs, "_held", lambda head, base, named, source: (head,))
+
+
+def test_a_head_from_elsewhere_off_a_terminal_runs_no_check_and_warns_of_each(
+    world, capsys, monkeypatch
+) -> None:
+    run = world()
+    _floor(run, _NEW)
+    _from_elsewhere(run, monkeypatch)
+    rc, out, err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert run.landing_runs == []
+    (said,) = [line for line in out.splitlines() if "gave no answer" in line]
+    assert "not-run" in said and "nobody named it at a terminal" in said
+    assert "--expect-warning" in out.splitlines()[-1]
+
+
+def test_a_head_from_elsewhere_is_asked_at_the_start_and_one_word_covers_the_checks(
+    world, capsys, monkeypatch
+) -> None:
+    """Where the point holds a check, the person is asked before any wait, whether or not
+    the change check needs a resolver, and the word covers the checks (DEC-089 point 3)."""
+    run = world()
+    _floor(run)
+    _from_elsewhere(run, monkeypatch)
+    monkeypatch.setattr(run.land, "_interactive", lambda: True)
+    asked: list[dict[str, Any]] = []
+    reads_when_asked: list[int] = []
+
+    def ask(standing: Any, **kwargs: Any) -> Any:
+        asked.append(kwargs)
+        reads_when_asked.append(len(run.github.calls))
+        return replace(standing, named=True)
+
+    monkeypatch.setattr(run.land.head_programs, "ask", ask)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "n")
+    rc, out, err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert len(asked) == 1
+    assert (asked[0]["change_check"], asked[0]["landing_checks"]) == (False, True)
+    # Asked before the checks on the PR were read.
+    assert not any(
+        c[:2] == ["pr", "view"] and "statusCheckRollup" in c[-1]
+        for c in run.github.calls[: reads_when_asked[0]]
+    )
+    assert [entry[0] for entry in run.landing_runs] == [_FLOOR_ID]
+    assert run.point_reads == 1
+
+
+def test_the_question_names_the_checks_at_the_landing(land, capsys, monkeypatch) -> None:
+    """Asked for the checks at the landing alone, the question says so, and what the word
+    covers (DEC-067 point 4, as DEC-089 refines it)."""
+    hp = land.head_programs
+    monkeypatch.setattr(hp.accounts, "read", lambda config: type("R", (), {"names_user": True})())
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "no")
+    standing = hp.Standing("a" * 40, elsewhere="a fork's")
+    hp.ask(
+        standing,
+        command="land-work",
+        number=PR,
+        source_repository="o/fork",
+        capability_root=CAPABILITY,
+        config={},
+        change_check=False,
+        landing_checks=True,
+    )
+    out = capsys.readouterr().out
+    assert "The checks at the landing this run would run may load what it holds." in out
+    assert "The change check needs" not in out
+    assert (
+        "the commit, its merge with the base, the reviewers the run starts and the checks at "
+        "the landing it runs." in out
+    )
+
+
+# ---- a clash between changes (DEC-090 points 3, 4, 7 and 8) ---------------------------
+
+
+def _clashes_modules() -> list[ModuleType]:
+    """Each loaded copy of `_lib/clashes`."""
+    from tests import in_process
+
+    held = {id(module): module for module in [*sys.modules.values(), *in_process.loaded_libs()]}
+    return [
+        module
+        for module in held.values()
+        if (getattr(module, "__file__", None) or "").endswith("_lib/clashes.py")
+    ]
+
+
+def _clash_checks(monkeypatch: pytest.MonkeyPatch, answer: Callable[[Any], tuple]) -> list[Any]:
+    """Each loaded copy of `_lib/clashes` answers its check by ``answer``, given what
+    was asked: the outcome's kind, its clash and, where given, the bypass it posted.
+    Each question asked, in order."""
+    asked: list[Any] = []
+    for module in _clashes_modules():
+
+        def check(question: Any, root: Any, config: Any, _module: Any = module) -> Any:
+            asked.append(question)
+            kind, clash, *bypassed = answer(question)
+            return _module.Outcome(kind, (f"clash: {kind}",), clash, bypassed="".join(bypassed))
+
+        monkeypatch.setattr(module, "check", check)
+    return asked
+
+
+def _ahead(land: ModuleType) -> Any:
+    from datetime import datetime
+
+    change = land.clashes.Change(7, "e" * 40, datetime(2026, 12, 3, tzinfo=UTC))
+    return land.clashes.Clash(("a.txt",), change)
+
+
+def test_a_change_held_in_the_review_runs_no_reviewer(world, capsys, monkeypatch) -> None:
+    run = world()
+    asked = _clash_checks(monkeypatch, lambda q: ("held", _ahead(run.land)))
+    rc, out, err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_HELD == 10, out + err
+    assert run.invoked == [] and run.github.merges == []
+    assert [q.phase for q in asked] == ["review"]
+    assert asked[0].again == f"pkit pm land-work {ISSUE}"
+    assert out.splitlines()[-1].startswith("review: held behind PR #7, ahead of it in line")
+
+
+def test_a_clash_with_the_base_in_the_review_needs_a_change(world, capsys, monkeypatch) -> None:
+    run = world()
+    _clash_checks(monkeypatch, lambda q: ("base", None))
+    rc, out, _err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_NEEDS_CHANGE
+    assert run.invoked == []
+    assert "clashes with its base" in out.splitlines()[-1]
+
+
+@pytest.mark.parametrize(
+    ("kind", "code"),
+    [("held", 10), ("untested", 11), ("ask", 12)],
+)
+def test_a_clash_before_the_merge_merges_nothing(
+    world, capsys, monkeypatch, kind: str, code: int
+) -> None:
+    """The review passes clear, and the test made again before the merge stops it."""
+    run = world()
+    asked = _clash_checks(
+        monkeypatch,
+        lambda q: ("clear", None) if q.phase == "review" else (kind, _ahead(run.land)),
+    )
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == code, out + err
+    assert run.github.merges == []
+    assert [q.phase for q in asked] == ["review", "merge"]
+
+
+def test_a_persons_bypass_is_spent_once(world, capsys, monkeypatch) -> None:
+    """The review posts the person's word, so the merge does not post it again."""
+    run = world()
+    asked = _clash_checks(
+        monkeypatch,
+        lambda q: ("clear", None, "https://example.test/c/1" if q.bypass else ""),
+    )
+    rc, out, err = run.authorised("--bypass-clash", "first, please", capsys=capsys)
+    assert rc == 0, out + err
+    assert [(q.phase, q.bypass) for q in asked] == [("review", "first, please"), ("merge", None)]
+
+
+def test_with_the_checks_off_the_landing_runs_as_before(world, capsys, monkeypatch) -> None:
+    """The suite's key answers off (`conftest`): the line is never read."""
+    run = world()
+    for module in _clashes_modules():
+        monkeypatch.setattr(module, "read_line", lambda *a: pytest.fail("the line was read"))
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert out.splitlines()[-1] == f"merge: merged as {'c' * 7}"
+
+
+# ---- judged blocks: the contest and the person's ruling (DEC-091) -------------------
+
+#: A judged block, as a reviewer writes it, and its first line.
+_JUDGED_FIRST = (
+    "[block] (judged: a function does one job (single responsibility)) `orders.py:12` "
+    "`report` now also exports CSV, a third job."
+)
+_JUDGED = f"The change grows a function.\n\n- {_JUDGED_FIRST}\n  Move the export out.\n"
+#: A verdict holding that judged block and a block on no judgement.
+_JUDGED_AND_PLAIN = f"{_JUDGED}- [block] `land.py:10` merges a head nobody reviewed.\n"
+
+
+@pytest.fixture(scope="module")
+def judged_verbs(land) -> dict[str, ModuleType]:
+    """The `contest-block` and `rule-contest` scripts, by name."""
+    loaded: dict[str, ModuleType] = {}
+    for name in ("contest-block", "rule-contest"):
+        module_name = f"pm_{name.replace('-', '_')}_under_test"
+        spec = importlib.util.spec_from_file_location(module_name, SCRIPT.parent / f"{name}.py")
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[module_name] = module
+        spec.loader.exec_module(module)
+        loaded[name] = module
+    return loaded
+
+
+@dataclass
+class _Judged:
+    """A world whose code-reviewer requests changes on a judged block, and the two
+    verbs that post a contest and a ruling on its PR."""
+
+    run: _Run
+    verbs: dict[str, ModuleType]
+
+    def post(self, verb: str, *argv: str) -> int:
+        """Run `verb` on the PR, as `pkit pm <verb> <PR> --reviewer code-reviewer …`; its
+        exit code. What it prints joins the output the next run of land-work reads."""
+        return self.verbs[verb].main([str(PR), "--reviewer", "code-reviewer", *argv])
+
+    def contest(self, reason: str = "The export is part of printing reports.") -> None:
+        assert self.post("contest-block", "--reason", reason) == 0
+
+    def rule(self, ruling: str, reason: str = "Printing and exporting are one job here.") -> None:
+        assert self.post("rule-contest", ruling, "--reason", reason) == 0
+
+
+@pytest.fixture
+def judged(world, judged_verbs, monkeypatch, capsys) -> Callable[..., _Judged]:
+    def build(body: str = _JUDGED) -> _Judged:
+        run = world()
+        for verb in judged_verbs.values():
+            monkeypatch.setattr(sys.modules[verb.run.__module__], "gh_run", run.github.gh)
+        run.answers["code-reviewer"] = ("CHANGES_REQUESTED", body)
+        # The first run posts the verdict, and hands the PR back: nobody contested it.
+        rc, out, err = run.run(capsys=capsys)
+        assert rc == run.land.EXIT_NEEDS_CHANGE, out + err
+        return _Judged(run, judged_verbs)
+
+    return build
+
+
+def _overrides(run: _Run) -> list[str]:
+    """The bodies of done-work's audits of a reviewer it overrode (DEC-050 point 4)."""
+    return [c["body"] for c in run.github.comments if "Overridden reviewer" in c["body"]]
+
+
+def test_a_contest_and_a_ruling_are_posted_in_their_form(judged) -> None:
+    """Each names the reviewer, the verdict's head, the line judged and the finding's
+    first line, read from the verdict, and carries the audit marker (DEC-091 point 4);
+    land-work reads them back."""
+    world = judged()
+    run = world.run
+    world.contest()
+    world.rule("--for-builder")
+    contest, ruling = run.github.comments[-2:]
+    for comment in (contest, ruling):
+        lines = comment["body"].splitlines()
+        assert lines[0] == "<!-- pkit-audit -->"
+        assert f"Reviewer: `code-reviewer`, verdict at {_short(run.github.head)}" in lines
+        assert "Line judged: a function does one job (single responsibility)" in lines
+        assert f"Finding: {_JUDGED_FIRST}" in lines
+    assert "The builder's reason: The export is part of printing reports." in contest["body"]
+    assert "Ruling on a contest of a judged block: for the builder" in ruling["body"]
+    said = run.land.judged_blocks.read(run.github.comments)
+    assert [(one.kind, one.ruling) for one in said] == [("contest", ""), ("ruling", "builder")]
+    assert {one.block.head for one in said} == {run.github.head}
+
+
+def test_a_contest_with_no_ruling_stops_waiting_on_the_person(judged, capsys) -> None:
+    world = judged()
+    run = world.run
+    world.contest()
+    rc, out, err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_RULING == 13, out + err
+    lines = out.splitlines()
+    assert (
+        f"  [code-reviewer] {_JUDGED_FIRST} — contested, waiting on the person's ruling: "
+        '"The export is part of printing reports."'
+    ) in lines
+    assert lines[-1].startswith(
+        "review: waiting on the person's ruling — code-reviewer has a judged block the "
+        "builder contested (above), with no ruling posted; merge not started."
+    )
+    assert run.github.merges == []
+
+
+def test_a_ruling_for_the_builder_overrides_the_reviewer_through_done_work(judged, capsys) -> None:
+    """The ruling was there when the authorised run started: done-work overrides the
+    reviewer with its own flag, and its audit names the ruling (DEC-091 point 5)."""
+    world = judged()
+    run = world.run
+    world.contest()
+    world.rule("--for-builder")
+    ruling_url = run.github.comments[-1]["url"]
+    rc, out, err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert out.splitlines()[-1].startswith(
+        f"ready: {_short(run.github.head)} — CI passed, all required verdicts approved but "
+        "code-reviewer's, which a ruling for the builder lets pass"
+    )
+    assert _overrides(run) == []
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert "which a ruling for the builder lets pass (above)" in out
+    assert [merge[-1] for merge in run.github.merges] == [run.github.head]
+    (audit,) = _overrides(run)
+    assert "Overridden reviewer `code-reviewer`" in audit
+    assert ruling_url in audit
+    assert "Printing and exporting are one job here." in audit
+
+
+def test_an_upheld_ruling_hands_the_pr_back(judged, capsys) -> None:
+    world = judged()
+    run = world.run
+    world.contest()
+    world.rule("--upheld", "Exporting is a job of its own.")
+    rc, out, _err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_NEEDS_CHANGE
+    assert (
+        f"  [code-reviewer] {_JUDGED_FIRST} — upheld by the person's ruling: "
+        '"Exporting is a job of its own."'
+    ) in out.splitlines()
+    assert out.splitlines()[-1].startswith("review: changes requested by code-reviewer")
+    assert run.github.merges == []
+
+
+def test_a_block_no_ruling_names_still_hands_the_pr_back(judged, capsys) -> None:
+    """Only a reviewer every `[block]` of whose verdict a ruling for the builder names
+    is overridden: another block stops the run as before."""
+    world = judged(_JUDGED_AND_PLAIN)
+    run = world.run
+    world.contest()
+    world.rule("--for-builder")
+    rc, out, _err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_NEEDS_CHANGE
+    assert "  [code-reviewer] [block] `land.py:10` merges a head nobody reviewed." in out
+    assert run.github.merges == []
+    assert _overrides(run) == []
+
+
+def test_a_ruling_posted_after_an_authorised_run_started_holds_it_ready(judged, capsys) -> None:
+    """The person authorised before the ruling: the run stops ready, and its identical
+    re-run, which finds the ruling at its start, merges (DEC-055 point 3)."""
+    world = judged()
+    run = world.run
+    world.contest()
+
+    def comments_read(argv: list[str]) -> bool:
+        return argv[:2] == ["pr", "view"] and _option(argv, "--json") == "comments"
+
+    # The run reads the comments at its start, then again to read the rulings.
+    run.github.before(_nth(comments_read, 2), lambda: world.rule("--for-builder"))
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert (
+        "; held for the merge past code-reviewer by a ruling for the builder (above): a "
+        "ruling came after this run's --yes was given, so the --yes does not cover it"
+    ) in out.splitlines()[-1]
+    assert run.github.merges == []
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert len(_overrides(run)) == 1
+
+
+def test_a_covered_later_head_never_merges_past_a_ruling(judged, capsys) -> None:
+    """An authorisation for an earlier head covers no merge past a ruling at a later
+    head (DEC-091 point 5)."""
+    world = judged()
+    run = world.run
+    authorised = run.github.head
+    head = run.push_new_head("answers.txt")
+    run.github.checks[head] = [_GREEN]
+    # The verdicts at the later head, the judged block contested and ruled on there.
+    blocked = run.land.review_pr._format_verdict_comment(
+        "code-reviewer", "CHANGES_REQUESTED", _JUDGED, sha=head, base=run.github.base
+    )
+    run.github.comments.append(_comment(run, blocked))
+    run.github.comments.append(_verdict(run, "reviewer", "Looks right.", sha=head))
+    world.contest()
+    world.rule("--for-builder")
+    run.cover = True
+    rc, out, err = run.run("--yes", "--expect-head", authorised, capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert (
+        f"it holds a merge past code-reviewer by a ruling for the builder; {_merge_line(run)}"
+    ) in out.splitlines()[-1]
+    assert run.github.merges == []
+
+
+def test_a_ruling_with_no_contest_is_refused(judged) -> None:
+    world = judged()
+    assert world.post("rule-contest", "--for-builder", "--reason", "Fine.") == 1
+    assert not any("pkit-judged-block" in c["body"] for c in world.run.github.comments)
+
+
+def test_a_block_a_ruling_decided_cannot_be_contested_again(judged) -> None:
+    world = judged()
+    world.contest()
+    world.rule("--upheld", "Exporting is a job of its own.")
+    assert world.post("contest-block", "--reason", "Still one job.") == 1
+    assert len(world.run.land.judged_blocks.read(world.run.github.comments)) == 2
+
+
+def _raised_again(world: _Judged, body: str) -> str:
+    """Push a later head, on which code-reviewer's verdict holds `body`; the head."""
+    run = world.run
+    head = run.push_new_head("later.txt")
+    again = run.land.review_pr._format_verdict_comment(
+        "code-reviewer", "CHANGES_REQUESTED", body, sha=head, base=run.github.base
+    )
+    run.github.comments.append(_comment(run, again))
+    return head
+
+
+def test_a_block_a_ruling_upheld_cannot_be_contested_at_a_later_head(judged, capsys) -> None:
+    """The ruling matches by reviewer, line and first line, whatever the verdict's head,
+    and the refusal names it; a judged block no ruling upheld is still contested
+    (DEC-091 point 2)."""
+    second = "- [block] (judged: a name says what its thing does) `report` names no export.\n"
+    world = judged()
+    world.contest()
+    world.rule("--upheld", "Exporting is a job of its own.")
+    ruling = world.run.github.comments[-1]
+    _raised_again(world, _JUDGED + second)
+    capsys.readouterr()
+    assert world.post("contest-block", "--finding", "third job", "--reason", "One job.") == 1
+    err = capsys.readouterr().err
+    assert "upheld" in err
+    assert ruling["url"] in err
+    assert world.post("contest-block", "--finding", "names no export", "--reason", "Fine.") == 0
+    said = world.run.land.judged_blocks.read(world.run.github.comments)
+    assert [(one.kind, one.block.line) for one in said][-1] == (
+        "contest",
+        "a name says what its thing does",
+    )
+
+
+def test_a_block_ruled_for_the_builder_is_contested_again_at_a_later_head(judged) -> None:
+    """Raised again at a later head, a block ruled for the builder is a new finding,
+    contested as any other (DEC-091 point 4)."""
+    world = judged()
+    world.contest()
+    world.rule("--for-builder")
+    head = _raised_again(world, _JUDGED)
+    assert world.post("contest-block", "--reason", "Still one job.") == 0
+    said = world.run.land.judged_blocks.read(world.run.github.comments)
+    assert (said[-1].kind, said[-1].block.head) == ("contest", head)
+
+
+def test_a_verdict_of_two_judged_blocks_needs_the_finding_named(judged) -> None:
+    second = "- [block] (judged: a name says what its thing does) `report` names no export.\n"
+    world = judged(_JUDGED + second)
+    assert world.post("contest-block", "--reason", "One job.") == 1
+    assert world.post("contest-block", "--finding", "names no export", "--reason", "Fine.") == 0
+    (said,) = world.run.land.judged_blocks.read(world.run.github.comments)
+    assert said.block.line == "a name says what its thing does"
+
+
+# ---- a reviewer that reads a change more than once (DEC-106) --------------------------
+
+_FAILED = None
+_APPROVED = ("APPROVED", "- [advisory] A name could be clearer.")
+
+
+@dataclass
+class _Readings:
+    """A world in which `code-reviewer` reads each change as often as the project's
+    config says. The real `review-pr` runs, and only the backbone's run of an agent is
+    stood in for."""
+
+    run: _Run
+    #: What each run of `code-reviewer` answers, in turn; a run past the last approves.
+    answers: list[tuple[str, str] | None]
+    #: The brief of each run of `code-reviewer`, in the order they started.
+    briefs: list[str] = field(default_factory=list)
+    #: Each run of another reviewer, by its name, in the order they started.
+    others: list[str] = field(default_factory=list)
+    #: Called at the start of each run of `code-reviewer`.
+    at_start: Callable[[], object] = lambda: None
+    #: The commit the backbone resolves the default branch to.
+    main: str = ""
+
+    def sets(self, settings: str, *, held: str | None = None) -> None:
+        """Set `settings`, lines of `review.agents`, in the checkout's config, and `held`,
+        by default the same, in the default branch's copy of it."""
+        path = Path(".pkit/capabilities/project-management/project/config.yaml")
+        config = self.run.work / path
+        staged = config.with_suffix(".staged")
+        if not staged.exists():
+            shutil.copy(config, staged)
+        text = staged.read_text(encoding="utf-8")
+        config.write_text(text + settings, encoding="utf-8")
+        landed = self.run.work.parent / "landed"
+        _git(self.run.work, "worktree", "add", "-q", "--detach", str(landed), self.run.merge_base)
+        (landed / path).parent.mkdir(parents=True)
+        (landed / path).write_text(text + (settings if held is None else held), encoding="utf-8")
+        _git(landed, "add", "-f", str(path))
+        _git(landed, "commit", "-q", "-m", "set the readings")
+        self.main = _git(landed, "rev-parse", "HEAD")
+        _git(self.run.work, "worktree", "remove", "--force", str(landed))
+        self.run.land.friction_answers.default_branch._read.clear()
+
+    def verdicts(self) -> list[str]:
+        """The body of each verdict of `code-reviewer` on the PR, in the order posted."""
+        head = "Reviewer agent (local, code-reviewer): "
+        bodies = [str(comment["body"]) for comment in self.run.github.comments]
+        return [body for body in bodies if body.startswith(head)]
+
+    def review(self, *argv: str) -> Any:
+        """`review-pr <N>` on the PR, as the command runs it."""
+        return self.run.land.review_pr.review([str(ISSUE), "--no-native", *argv])
+
+
+@pytest.fixture
+def readings(land, world, monkeypatch) -> Callable[..., _Readings]:
+    invoke_agent = land.review_pr._invoke_agent
+    runs = land.review_pr.agent_runs
+
+    def build(
+        answers: list[tuple[str, str] | None], *, number: object = 2, at_once: bool = False
+    ) -> _Readings:
+        run = world()
+        # In turn, so that a test knows which reading gave which answer.
+        monkeypatch.delenv("PKIT_REVIEW_PARALLEL", raising=False)
+        if not at_once:
+            monkeypatch.setenv("PKIT_REVIEW_PARALLEL", "1")
+        reading = _Readings(run, answers, main=run.merge_base)
+        settled = land.friction_answers.default_branch
+        ask = settled._ask
+
+        def on_main(explicit: str | None, runner: Any) -> Any:
+            found = ask(explicit, runner)
+            branch = replace(found.default_branch, commit=reading.main)
+            return replace(found, default_branch=branch)
+
+        monkeypatch.setattr(settled, "_ask", on_main)
+        if number is not None:
+            reading.sets(f"    readings:\n      code-reviewer: {number}\n")
+
+        def run_agent(name: str, brief: str, **_kwargs: object) -> Any:
+            answer: tuple[str, str] | None = ("APPROVED", "Looks right.")
+            if name == "code-reviewer":
+                reading.briefs.append(brief)
+                reading.at_start()
+                answer = reading.answers.pop(0) if reading.answers else _APPROVED
+            else:
+                reading.others.append(name)
+            if answer is None:
+                return runs.AgentRun(runs.TIMED_OUT, reason="it did not finish in time")
+            said = f"Reviewer agent (local, {name}): {answer[0]}\n\n{answer[1]}\n"
+            return runs.AgentRun(runs.FINISHED, exit_code=0, output=said)
+
+        monkeypatch.setattr(land.review_pr, "_invoke_agent", invoke_agent)
+        monkeypatch.setattr(runs, "run_agent", run_agent)
+        return reading
+
+    return build
+
+
+def _tags(land: ModuleType, body: str) -> list[tuple[str, str]]:
+    return [(one.tag, one.text) for one in land.judged_blocks.findings(body)]
+
+
+def _run_verb(reading: _Readings, verb: str, capsys: pytest.CaptureFixture[str]) -> int:
+    """`review-pr` or `land-work` on the PR; its exit code."""
+    if verb == "review-pr":
+        return reading.review().exit_code
+    return reading.run.run(capsys=capsys)[0]
+
+
+@pytest.mark.parametrize("verb", ["review-pr", "land-work"])
+def test_two_readings_run_side_by_side_and_post_one_verdict(readings, capsys, verb) -> None:
+    """Each reading waits at the barrier until the other one runs too. One approves and
+    one blocks, so the one verdict asks for changes and holds what both found."""
+    reading = readings([_APPROVED, ("CHANGES_REQUESTED", _BLOCKING)], at_once=True)
+    barrier = threading.Barrier(2, timeout=30)
+    reading.at_start = barrier.wait
+    code = _run_verb(reading, verb, capsys)
+    assert len(reading.briefs) == 2
+    (verdict,) = reading.verdicts()
+    assert verdict.startswith("Reviewer agent (local, code-reviewer): CHANGES_REQUESTED\n")
+    assert "- [advisory] A name could be clearer." in verdict
+    assert _BLOCKING.strip() in verdict
+    assert code == (0 if verb == "review-pr" else reading.run.land.EXIT_NEEDS_CHANGE)
+    assert reading.run.github.merges == []
+
+
+def test_two_readings_that_approve_post_one_approval_the_gate_counts(readings, capsys) -> None:
+    reading = readings([_APPROVED, _APPROVED])
+    rc, out, err = reading.run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    (verdict,) = reading.verdicts()
+    assert verdict.startswith("Reviewer agent (local, code-reviewer): APPROVED\n")
+    assert len(reading.briefs) == 2
+    assert [merge[-1] for merge in reading.run.github.merges] == [reading.run.github.head]
+
+
+def test_a_missing_reading_keeps_the_block_of_the_finished_one(readings, capsys) -> None:
+    """The verdict is posted, incomplete. The run fails naming the missing reading, and
+    the next takes both again, though nothing changed."""
+    reading = readings([("CHANGES_REQUESTED", _BLOCKING), _FAILED])
+    outcome = reading.review()
+    assert outcome.exit_code == 3
+    assert outcome.failed == {"code-reviewer": "reading 2 of 2 gave no review"}
+    (verdict,) = reading.verdicts()
+    assert "- [block] `land.py:10` merges a head nobody reviewed." in verdict
+    assert "- [block] Reading 2 of 2 gave no review: it ended with no verdict." in verdict
+    assert "reading 2 of 2 gave no review" in capsys.readouterr().err
+    rc, out, err = reading.run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert len(reading.briefs) == 4
+    assert reading.verdicts()[-1].startswith("Reviewer agent (local, code-reviewer): APPROVED\n")
+
+
+@pytest.mark.parametrize(
+    "missing",
+    [_FAILED, ("CHANGES_REQUESTED", "I could not read the diff.")],
+    ids=["no-verdict", "could-not-review"],
+)
+def test_a_missing_reading_beside_an_approval_posts_nothing(readings, capsys, missing) -> None:
+    reading = readings([_APPROVED, missing])
+    rc, out, _err = reading.run.authorised(capsys=capsys)
+    assert rc == reading.run.land.EXIT_REVIEW_INCOMPLETE
+    assert reading.verdicts() == []
+    assert "- [advisory] A name could be clearer." in out
+    assert "(code-reviewer: reading 2 of 2 gave no review)" in out.splitlines()[-1]
+    assert reading.run.github.merges == []
+
+
+def test_no_ruling_lets_a_change_pass_without_a_missing_reading(
+    readings, judged_verbs, monkeypatch, capsys
+) -> None:
+    """The finished reading's judged block is ruled for the builder, and the command's
+    line for the missing reading can be neither contested nor passed."""
+    reading = readings([("CHANGES_REQUESTED", _JUDGED), _FAILED])
+    run = reading.run
+    for verb in judged_verbs.values():
+        monkeypatch.setattr(sys.modules[verb.run.__module__], "gh_run", run.github.gh)
+    assert reading.review().exit_code == 3
+    world = _Judged(run, judged_verbs)
+    assert world.post("contest-block", "--finding", "gave no review", "--reason", "No.") == 1
+    world.contest()
+    world.rule("--for-builder")
+    assert run.land.done_work.main([str(ISSUE), "--yes"]) != 0
+    assert run.github.merges == []
+
+
+def test_a_judged_block_two_readings_word_alike_is_contested_and_ruled_once(
+    readings, judged_verbs, monkeypatch, capsys
+) -> None:
+    alike = f"- {_JUDGED_FIRST}\n  The second reading says why in its own words.\n"
+    reading = readings([("CHANGES_REQUESTED", _JUDGED), ("CHANGES_REQUESTED", alike)])
+    run = reading.run
+    for verb in judged_verbs.values():
+        monkeypatch.setattr(sys.modules[verb.run.__module__], "gh_run", run.github.gh)
+    assert reading.review().exit_code == 0
+    assert [verdict.count(_JUDGED_FIRST) for verdict in reading.verdicts()] == [2]
+    world = _Judged(run, judged_verbs)
+    world.contest()
+    world.rule("--for-builder")
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    (audit,) = _overrides(run)
+    assert audit.count("Printing and exporting are one job here.") == 1
+
+
+def test_readings_with_no_focus_are_briefed_alike_and_shown_no_finding(readings) -> None:
+    """The two briefs differ only in the folder each names for its files. Each says that
+    another run reads the change too, with no focus."""
+    reading = readings([_APPROVED, ("CHANGES_REQUESTED", _BLOCKING)])
+    reading.review()
+    folder = re.compile(r"\.agent-workspace/review-code-reviewer-\w+")
+    folders = [folder.findall(brief) for brief in reading.briefs]
+    assert [len(found) for found in folders] == [1, 1]
+    assert folders[0] != folders[1]
+    first, second = (folder.sub("<folder>", brief) for brief in reading.briefs)
+    assert first == second
+    assert first.endswith("Another run of you reads this change beside you: one with no focus.")
+    assert "A name could be clearer" not in second
+
+
+@pytest.mark.parametrize("number", [None, 1])
+def test_a_reviewer_reads_once_where_nothing_names_more(readings, number) -> None:
+    reading = readings([_APPROVED], number=number)
+    assert reading.review().exit_code == 0
+    (verdict,) = reading.verdicts()
+    assert len(reading.briefs) == 1
+    assert verdict.startswith(
+        "Reviewer agent (local, code-reviewer): APPROVED\n\n- [advisory] A name could be "
+        "clearer.\n\n<!-- pkit-verdict"
+    )
+
+
+@pytest.mark.parametrize("number", ["two", 0, -1, 1.5, "true", "'2'", "null"])
+def test_a_number_that_cannot_be_read_runs_no_reviewer(readings, capsys, number) -> None:
+    reading = readings([], number=number)
+    assert reading.review().exit_code == 2
+    assert reading.briefs == []
+    err = capsys.readouterr().err
+    assert "project/config.yaml" in err
+    assert "reviewer `code-reviewer`" in err
+
+
+@pytest.mark.parametrize(("number", "read"), [(None, 3), (1, 1), (4, 4)])
+def test_the_projects_number_wins_over_the_highest_contributed(
+    readings, monkeypatch, number, read
+) -> None:
+    """Two rules of an installed capability require the reviewer, one for two readings
+    and one for three. Without a number of the project's, the higher counts."""
+    reading = readings([], number=number)
+    _declare(
+        reading.run,
+        "  - match: {workstream: design}\n    reviewer: code-reviewer\n    readings: 2\n"
+        "  - match: {type: '*'}\n    reviewer: code-reviewer\n    readings: 3\n",
+    )
+    assert reading.review().exit_code == 0
+    assert len(reading.briefs) == read
+
+
+def test_a_contributed_number_that_cannot_be_read_runs_no_reviewer(readings, capsys) -> None:
+    reading = readings([], number=None)
+    _declare(
+        reading.run,
+        "  - match: {type: '*'}\n    reviewer: code-reviewer\n    readings: several\n",
+    )
+    assert reading.review().exit_code == 2
+    assert reading.briefs == []
+    err = capsys.readouterr().err
+    assert ".pkit/capabilities/panel/review-contributions.yaml" in err
+    assert "reviewer `code-reviewer`" in err
+
+
+def _declare(run: _Run, rules: str) -> None:
+    """Install a capability, `panel`, that contributes `rules`, on an issue they match."""
+    _install(run, "panel", f"schema_version: 1\ncontributions:\n{rules}")
+
+
+def _install(run: _Run, capability: str, declaration: str) -> None:
+    folder = run.work / ".pkit" / "capabilities" / capability
+    folder.mkdir(parents=True)
+    (folder / "review-contributions.yaml").write_text(declaration, encoding="utf-8")
+    (run.work / ".pkit" / "manifest.yaml").write_text(
+        f"components:\n  - {{kind: capability, name: {capability}}}\n", encoding="utf-8"
+    )
+    run.github.labels += ["workstream:design", "type:feature"]
+
+
+def _install_panel(run: _Run) -> None:
+    """Install software-engineering's own declaration, with the reviewers it names."""
+    shipped = CAPABILITY.parent / "software-engineering" / "review-contributions.yaml"
+    _install(run, "software-engineering", shipped.read_text(encoding="utf-8"))
+    for name in ("security-reviewer", "docs-reviewer"):
+        (run.work / ".claude" / "agents" / f"{name}.md").write_text("#\n", encoding="utf-8")
+
+
+def test_the_shipped_panel_has_the_code_reviewer_read_twice(readings) -> None:
+    """software-engineering's own declaration, on a change to code: `code-reviewer`
+    reads it twice, and the other two once (software-engineering DEC-019)."""
+    reading = readings([], number=None)
+    _install_panel(reading.run)
+    outcome = reading.review()
+    assert outcome.exit_code == 0
+    assert sorted(outcome.posted) == [
+        "code-reviewer",
+        "docs-reviewer",
+        "reviewer",
+        "security-reviewer",
+    ]
+    assert len(reading.briefs) == 2
+    assert sorted(reading.others) == ["docs-reviewer", "reviewer", "security-reviewer"]
+    assert len(reading.verdicts()) == 1
+
+
+@pytest.mark.parametrize(
+    "open_text",
+    [
+        "```\n- [block] quoted",
+        "~~~~ text\nquoted",
+        "- [block] a finding\n  ```\n  quoted",
+        "<!-- a note",
+        "<details><summary>More</summary>\n\n- [advisory] inside",
+        "- `hard-reject`: no title.\n- bypassable-with-audit: no comment.",
+    ],
+)
+@pytest.mark.parametrize("first", ["APPROVED", "CHANGES_REQUESTED"])
+def test_the_comment_gives_the_findings_each_reading_gives_alone(
+    land, readings, open_text, first
+) -> None:
+    """Whatever the first reading leaves open, the second's findings are read whole, and
+    each finding under its own reading's verdict."""
+    text = f"- [block] The first line.\n\n{open_text}"
+    second = ("CHANGES_REQUESTED", _BLOCKING)
+    reading = readings([(first, text), second])
+    assert reading.review().exit_code == 0
+    (verdict,) = reading.verdicts()
+    alone = [
+        _tags(land, f"Reviewer agent (local, code-reviewer): {token}\n\n{body}")
+        for token, body in ((first, text), second)
+    ]
+    assert _tags(land, verdict) == alone[0] + alone[1]
+
+
+# ---- the focus of each reading (DEC-107) ----------------------------------------------
+
+_ON_THE_TASK = "Your focus is the task: take each thing the task and the description say"
+_ON_BREAKING = "Your focus is breaking it: feed it odd, empty, broken and unexpected input"
+
+
+def _own_words(briefs: list[str]) -> list[list[str]]:
+    """The paragraphs of each brief that not every brief has, its folder's left out."""
+    paragraphs = [brief.split("\n\n") for brief in briefs]
+    shared = set(paragraphs[0]).intersection(*paragraphs[1:])
+    return [
+        [one for one in own if one not in shared and "a folder of your own" not in one]
+        for own in paragraphs
+    ]
+
+
+def test_the_two_briefs_carry_a_focus_each_and_are_otherwise_the_same(readings) -> None:
+    """software-engineering's own declaration (DEC-021 point 1): the first reading looks
+    first at the task, and the second at what breaks the change."""
+    reading = readings([_APPROVED, ("CHANGES_REQUESTED", _BLOCKING)], number=None)
+    _install_panel(reading.run)
+    assert reading.review().exit_code == 0
+    own = _own_words(reading.briefs)
+    names = ("what the task says", "what breaks it")
+    for (others, focus, bound), words, name, other in zip(
+        own, (_ON_THE_TASK, _ON_BREAKING), names, reversed(names), strict=True
+    ):
+        assert others == (
+            f'Another run of you reads this change beside you: one with the focus "{other}".'
+        )
+        assert focus.startswith(words)
+        assert "nother run" not in focus and "anything else" not in focus
+        assert f'"{name}"' in bound
+        assert "report whatever else you find too" in bound
+        assert "Nothing in it changes your definition or what blocks." in bound
+    assert "A name could be clearer" not in reading.briefs[1]
+
+
+def test_no_reading_takes_a_focus_where_fewer_run_than_there_are_focuses(readings) -> None:
+    """The project's number decides how many run: one, which takes no focus; two, a focus
+    each; and three, the last with none."""
+    reading = readings([], number=None)
+    _install_panel(reading.run)
+    taken = {}
+    for number in (1, 2, 3):
+        reading.sets(f"    readings:\n      code-reviewer: {number}\n")
+        reading.briefs.clear()
+        assert reading.review("--force").exit_code == 0
+        taken[number] = [
+            [words for words in (_ON_THE_TASK, _ON_BREAKING) if words in brief]
+            for brief in reading.briefs
+        ]
+    assert taken == {
+        1: [[]],
+        2: [[_ON_THE_TASK], [_ON_BREAKING]],
+        3: [[_ON_THE_TASK], [_ON_BREAKING], []],
+    }
+
+
+def test_the_verdict_names_each_reading_by_its_focus(land, readings) -> None:
+    """Each finding is still read under its own reading's verdict: an old grade blocks
+    under the one that asks for changes alone."""
+    graded = "- `bypassable-with-audit`: no title."
+    answers = [("APPROVED", graded), ("CHANGES_REQUESTED", graded)]
+    reading = readings(list(answers), number=None)
+    _install_panel(reading.run)
+    assert reading.review().exit_code == 0
+    (verdict,) = reading.verdicts()
+    headings = [line for line in verdict.splitlines() if line.startswith("### ")]
+    assert headings == [
+        '### Reading 1 of 2, "what the task says": APPROVED',
+        '### Reading 2 of 2, "what breaks it": CHANGES_REQUESTED',
+    ]
+    alone = [
+        _tags(land, f"Reviewer agent (local, code-reviewer): {token}\n\n{text}")
+        for token, text in answers
+    ]
+    assert alone[0] != alone[1]
+    assert _tags(land, verdict) == alone[0] + alone[1]
+
+
+def test_the_verdict_names_the_focus_of_a_missing_reading(readings) -> None:
+    reading = readings([("CHANGES_REQUESTED", _BLOCKING), _FAILED], number=None)
+    _install_panel(reading.run)
+    assert reading.review().exit_code == 3
+    (verdict,) = reading.verdicts()
+    assert '### Reading 2 of 2, "what breaks it": no verdict\n' in verdict
+
+
+def _rule(match: str, readings: int, *focuses: str) -> str:
+    """A contribution's rule for `code-reviewer`, each focus named and worded alike."""
+    listed = "".join(f"      - {{name: {one}, text: Look for {one}.}}\n" for one in focuses)
+    return f"  - match: {{{match}}}\n    reviewer: code-reviewer\n    readings: {readings}\n" + (
+        f"    focuses:\n{listed}" if focuses else ""
+    )
+
+
+@pytest.mark.parametrize(
+    ("rules", "taken"),
+    [
+        (
+            [_rule("workstream: design", 2, "a", "b"), _rule("type: '*'", 3, "c", "d", "e")],
+            ["c", "d", "e"],
+        ),
+        (
+            [_rule("workstream: design", 2, "a", "b"), _rule("type: '*'", 2, "c", "d")],
+            ["a", "b"],
+        ),
+        ([_rule("workstream: design", 2, "a", "b"), _rule("type: '*'", 3)], []),
+        ([_rule("workstream: design", 2), _rule("type: '*'", 2, "c", "d")], []),
+    ],
+    ids=["highest-number", "first-on-a-tie", "highest-names-none", "first-names-none"],
+)
+def test_the_focuses_come_from_the_rule_whose_number_counts(readings, rules, taken) -> None:
+    reading = readings([], number=None)
+    _declare(reading.run, "".join(rules))
+    assert reading.review().exit_code == 0
+    found = [re.findall(r"Look for (\w)\.", brief) for brief in reading.briefs]
+    assert [name for names in found for name in names] == taken
+
+
+@pytest.mark.parametrize(
+    "focuses",
+    [
+        "[{name: a, text: Look.}]",
+        "[{name: a, text: Look.}, {name: b, text: Look.}, {name: c, text: Look.}]",
+        "[{name: a, text: Look.}, {text: Look.}]",
+        "[{name: a, text: Look.}, {name: b}]",
+        '[{name: a, text: Look.}, {name: "b\\nc", text: Look.}]',
+        '[{name: a, text: Look.}, {name: "  ", text: Look.}]',
+        "[{name: a, text: Look.}, {name: b, text: Look., txt: Look.}]",
+        "[{name: a, text: Look.}, {name: a, text: Look again.}]",
+        "[]",
+        "null",
+        "what breaks it",
+    ],
+    ids=[
+        "shorter",
+        "longer",
+        "no-name",
+        "no-text",
+        "two-lines",
+        "blank-name",
+        "unknown-key",
+        "one-name-twice",
+        "empty",
+        "null",
+        "no-list",
+    ],
+)
+def test_focuses_that_cannot_be_read_run_no_reviewer(readings, capsys, focuses) -> None:
+    reading = readings([], number=None)
+    _declare(
+        reading.run,
+        "  - match: {type: '*'}\n    reviewer: code-reviewer\n    readings: 2\n"
+        f"    focuses: {focuses}\n",
+    )
+    assert reading.review().exit_code == 2
+    assert reading.briefs == []
+    err = capsys.readouterr().err
+    assert ".pkit/capabilities/panel/review-contributions.yaml" in err
+    assert "reviewer `code-reviewer`" in err
+
+
+# ---- the focuses a project lists (DEC-108) --------------------------------------------
+
+_WRONG_NUMBERS = "Check units, rounding, missing data, and what is compared with what."
+_OWN_FOCUS = f"        - {{name: wrong numbers, text: '{_WRONG_NUMBERS}'}}\n"
+_LIST = f"    focuses:\n      code-reviewer:\n        - what the task says\n{_OWN_FOCUS}"
+_ALONE = f"    focuses:\n      code-reviewer:\n{_OWN_FOCUS}"
+
+
+def _headings(verdict: str) -> list[str]:
+    return [line for line in verdict.splitlines() if line.startswith("### ")]
+
+
+def test_a_projects_list_replaces_the_capabilitys_whole(readings) -> None:
+    """One focus by its shipped name, whose text stays the capability's, and one in the
+    project's words. The shipped focus it leaves out is not used."""
+    reading = readings([_APPROVED, ("CHANGES_REQUESTED", _BLOCKING)], number=None)
+    _install_panel(reading.run)
+    reading.sets(_LIST)
+    assert reading.review().exit_code == 0
+    words = (_ON_THE_TASK, _WRONG_NUMBERS, _ON_BREAKING, '"what breaks it"')
+    assert [[one for one in words if one in brief] for brief in reading.briefs] == [
+        [_ON_THE_TASK],
+        [_WRONG_NUMBERS],
+    ]
+    (verdict,) = reading.verdicts()
+    assert _headings(verdict) == [
+        '### Reading 1 of 2, "what the task says": APPROVED',
+        '### Reading 2 of 2, "wrong numbers": CHANGES_REQUESTED',
+    ]
+
+
+def test_the_list_gives_the_number_of_readings(readings) -> None:
+    """Three focuses for a reviewer whose capability asks for two readings."""
+    reading = readings([], number=None)
+    _install_panel(reading.run)
+    reading.sets(_LIST + "        - what breaks it\n")
+    assert reading.review().exit_code == 0
+    assert len(reading.briefs) == 3
+    assert (
+        'Other runs of you read this change beside you: one with the focus "what the task '
+        'says", one with the focus "what breaks it".'
+    ) in reading.briefs[1]
+
+
+def test_a_list_of_one_gives_one_reading_with_that_focus(land, readings) -> None:
+    """The verdict names the focus, and its findings are read under it as without it: an
+    old grade blocks where the reading asks for changes."""
+    graded = "- `bypassable-with-audit`: no title."
+    reading = readings([("CHANGES_REQUESTED", graded)], number=None)
+    _install_panel(reading.run)
+    reading.sets(_ALONE)
+    assert reading.review().exit_code == 0
+    (brief,) = reading.briefs
+    assert _WRONG_NUMBERS in brief
+    assert "beside you" not in brief
+    (verdict,) = reading.verdicts()
+    assert _headings(verdict) == ['### Reading 1 of 1, "wrong numbers": CHANGES_REQUESTED']
+    alone = f"Reviewer agent (local, code-reviewer): CHANGES_REQUESTED\n\n{graded}"
+    assert _tags(land, verdict) == _tags(land, alone)
+
+
+def test_a_list_for_a_reviewer_the_project_registers_counts(readings) -> None:
+    """No capability contributes the reviewer here."""
+    reading = readings([], number=None)
+    reading.sets(_ALONE)
+    assert reading.review().exit_code == 0
+    assert [_WRONG_NUMBERS in brief for brief in reading.briefs] == [True]
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [_ALONE, "    readings:\n      code-reviewer: 1\n"],
+    ids=["list", "number"],
+)
+def test_a_changes_own_setting_does_not_count_in_its_review(readings, settings) -> None:
+    """The default branch holds no setting, so the reviewer reads as its capability asks."""
+    reading = readings([], number=None)
+    _install_panel(reading.run)
+    reading.sets(settings, held="")
+    assert reading.review().exit_code == 0
+    assert [
+        [one for one in (_ON_THE_TASK, _ON_BREAKING, _WRONG_NUMBERS) if one in brief]
+        for brief in reading.briefs
+    ] == [[_ON_THE_TASK], [_ON_BREAKING]]
+
+
+_UNREADABLE = {
+    "empty": "[]",
+    "null": "null",
+    "no-list": "what breaks it",
+    "not-shipped": "[what brakes it]",
+    "no-name": "[{text: Look.}]",
+    "no-text": "[{name: a}]",
+    "two-lines": '[{name: "a\\nb", text: Look.}]',
+    "one-name-twice": "[what breaks it, {name: what breaks it, text: Look.}]",
+    "unknown-key": "[{name: a, text: Look., txt: Look.}]",
+}
+
+
+@pytest.mark.parametrize("listed", _UNREADABLE.values(), ids=_UNREADABLE)
+def test_a_list_the_change_breaks_runs_no_reviewer(readings, capsys, listed) -> None:
+    """The default branch's copy is sound, and the change's own is not."""
+    reading = readings([], number=None)
+    _install_panel(reading.run)
+    reading.sets(f"    focuses:\n      code-reviewer: {listed}\n", held="")
+    assert reading.review().exit_code == 2
+    assert reading.briefs == reading.others == []
+    err = capsys.readouterr().err
+    assert "project/config.yaml" in err
+    assert "reviewer `code-reviewer`" in err
+
+
+def test_a_number_beside_a_list_runs_no_reviewer(readings, capsys) -> None:
+    reading = readings([], number=None)
+    _install_panel(reading.run)
+    reading.sets(f"{_LIST}    readings:\n      code-reviewer: 2\n")
+    assert reading.review().exit_code == 2
+    assert reading.briefs == reading.others == []
+    assert "set one or the other" in capsys.readouterr().err
+
+
+def test_a_name_shipped_with_two_texts_cannot_be_read(readings, capsys) -> None:
+    """Two rules of one capability ship the name, and the change draws both."""
+    reading = readings([], number=None)
+    again = _rule("type: '*'", 1, "a").replace("Look for a.", "Look for a again.")
+    _declare(reading.run, _rule("workstream: design", 1, "a") + again)
+    reading.sets("    focuses:\n      code-reviewer: [a]\n")
+    assert reading.review().exit_code == 2
+    assert reading.briefs == []
+    assert "different texts" in capsys.readouterr().err
+
+
+def test_a_name_is_looked_up_in_a_rule_the_change_does_not_draw(readings) -> None:
+    reading = readings([], number=None)
+    _declare(reading.run, _rule("workstream: other", 1, "a"))
+    reading.sets("    focuses:\n      code-reviewer: [a]\n")
+    assert reading.review().exit_code == 0
+    assert ["Look for a." in brief for brief in reading.briefs] == [True]
+
+
+def test_a_list_broken_on_the_default_branch_stops_its_reviewer_alone(readings, capsys) -> None:
+    """The change mends it. Every other reviewer gives its verdict, so the change can land
+    past that one reviewer, by a person's override (DEC-108 point 5)."""
+    reading = readings([], number=None)
+    _install_panel(reading.run)
+    broken = "    focuses:\n      code-reviewer: [what broke it]\n"
+    reading.sets(_LIST, held=broken)
+    outcome = reading.review()
+    assert outcome.exit_code == 3
+    assert reading.briefs == []
+    assert sorted(outcome.posted) == ["docs-reviewer", "reviewer", "security-reviewer"]
+    assert list(outcome.failed) == ["code-reviewer"]
+    said = outcome.failed["code-reviewer"]
+    assert ",:" not in said
+    assert "project/config.yaml (as origin/main at " in said
+    override = ("--bypass-reviewer", "code-reviewer", "--bypass-reviewer-reason", "It mends it.")
+    assert reading.run.land.done_work.main([str(ISSUE), *override, "--yes"]) == 0
+    assert len(reading.run.github.merges) == 1
+
+
+_LIST_FOR_DOCS = _ALONE.replace("code-reviewer", "docs-reviewer")
+
+
+@pytest.mark.parametrize("held", ["5", "[code-reviewer]", "{7: [what breaks it]}"])
+@pytest.mark.parametrize(
+    ("mended", "stopped"),
+    [
+        (_LIST, ["code-reviewer"]),
+        ("", ["code-reviewer"]),
+        (_LIST_FOR_DOCS, ["code-reviewer", "docs-reviewer"]),
+    ],
+    ids=["listed", "removed", "listed-for-another"],
+)
+def test_lists_broken_as_a_whole_stop_the_reviewers_with_focuses(
+    readings, capsys, held, mended, stopped
+) -> None:
+    """The default branch's setting maps no reviewer. The change that mends it lands with
+    an override for each reviewer the capability or the change gives focuses, and the
+    others give their verdicts."""
+    reading = readings([], number=None)
+    _install_panel(reading.run)
+    reading.sets(mended, held=f"    focuses: {held}\n")
+    outcome = reading.review()
+    assert outcome.exit_code == 3
+    assert reading.briefs == []
+    panel = {"code-reviewer", "docs-reviewer", "reviewer", "security-reviewer"}
+    assert set(outcome.posted) == panel - set(stopped)
+    assert sorted(outcome.failed) == stopped
+    assert "`review.agents.focuses` in " in outcome.failed["code-reviewer"]
+    assert "[warn] `review.agents.focuses` in " in capsys.readouterr().err
+    override = [word for name in stopped for word in ("--bypass-reviewer", name)]
+    override += ["--bypass-reviewer-reason", "It mends the setting."]
+    assert reading.run.land.done_work.main([str(ISSUE), *override, "--yes"]) == 0
+    assert len(reading.run.github.merges) == 1
+
+
+def test_numbers_broken_as_a_whole_run_no_reviewer(readings, capsys) -> None:
+    reading = readings([], number=None)
+    _install_panel(reading.run)
+    reading.sets("", held="    readings: 5\n")
+    assert reading.review().exit_code == 2
+    assert reading.briefs == reading.others == []
+    assert "`review.agents.readings` in " in capsys.readouterr().err
+
+
+def test_a_list_read_beside_an_entry_that_names_no_reviewer_counts(readings) -> None:
+    reading = readings([], number=None)
+    _install_panel(reading.run)
+    reading.sets(_ALONE, held=f"{_ALONE}      7: [what breaks it]\n")
+    outcome = reading.review()
+    assert outcome.exit_code == 0
+    assert [_WRONG_NUMBERS in brief for brief in reading.briefs] == [True]
+
+
+@pytest.mark.parametrize("listed", ['["  "]', '[{name: "  ", text: Look.}]'])
+def test_a_focus_whose_name_is_only_spaces_is_said_to_have_an_empty_name(
+    readings, capsys, listed
+) -> None:
+    reading = readings([], number=None)
+    _install_panel(reading.run)
+    reading.sets(f"    focuses:\n      code-reviewer: {listed}\n")
+    assert reading.review().exit_code == 2
+    assert reading.briefs == reading.others == []
+    assert "empty name" in capsys.readouterr().err
+
+
+def test_a_default_branch_that_cannot_be_read_runs_no_reviewer(
+    readings, monkeypatch, capsys
+) -> None:
+    reading = readings([], number=None)
+    _install_panel(reading.run)
+    reading.main = "0" * 40
+    assert reading.review().exit_code == 2
+    assert reading.briefs == reading.others == []
+    assert "could not be read at origin/main" in capsys.readouterr().err
+
+
+def test_a_default_branch_with_no_commit_sets_nothing(land, readings, monkeypatch) -> None:
+    reading = readings([], number=None)
+    _install_panel(reading.run)
+    settled = land.friction_answers.default_branch
+    ask = settled._ask
+
+    def unborn(explicit: str | None, runner: Any) -> Any:
+        found = ask(explicit, runner)
+        branch = replace(found.default_branch, commit=None, unborn=True)
+        return replace(found, default_branch=branch)
+
+    monkeypatch.setattr(settled, "_ask", unborn)
+    reading.sets(_ALONE)
+    assert reading.review().exit_code == 0
+    assert len(reading.briefs) == 2
+
+
+@pytest.mark.parametrize("where", ["project", "capability"])
+def test_a_misspelt_key_beside_the_focuses_is_reported(readings, capsys, where) -> None:
+    """The review runs without what the key was to say, and names the key and its file."""
+    reading = readings([], number=None)
+    if where == "project":
+        reading.sets(_LIST.replace("focuses:", "focusses:"))
+        file = "project-management/project/config.yaml"
+    else:
+        rule = _rule("type: '*'", 2, "a", "b").replace("focuses:", "focusses:")
+        _declare(reading.run, rule)
+        file = "panel/review-contributions.yaml"
+    assert reading.review().exit_code == 0
+    (warned,) = [line for line in capsys.readouterr().err.splitlines() if "focusses" in line]
+    assert file in warned

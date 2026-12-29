@@ -1,0 +1,55 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# A capability: one block for every capability on the connect page, whether it plays the
+# role or fills one of its slots. It is the page's one solid shape, filled with its
+# concept's text colour and lettered in its concept's fill, the pair the foundations
+# declare for its family turned over, so it reads as a thing you install. Its concept's
+# sign opens its row, then the word for what it is and its name. It names no role: the
+# role is a shape of its own on the page.
+status: experimental
+about: >-
+  A capability: a solid block in its colour family's text colour, holding one line in the
+  family's fill colour: the concept's sign, then the word for a capability and its name in
+  the strong type.
+
+fields:
+  type: object
+  required: [name]
+  properties:
+    name:
+      type: string
+      description: >-
+        The capability, opened by the word for one. Its runs are that word, `kind`, and
+        the capability's name, `name`.
+      x-pkit-runs: [plain, kind, name]
+
+colour: neutral
+
+parts:
+  box:
+    box:
+      fill: ":colour.text"
+      rx: "=@space.1"
+    width: "=:width"
+    height: "=:height"
+  # The concept's sign opens the row, centred on it, about as tall as its letters.
+  sign:
+    sign: {fill: ":colour.fill"}
+    x: "=@space.3"
+    y: "=name.y + (name.height - sign.height) / 2"
+    width: "=@space.3 + @space.2 + @space.1 / 4"
+    height: "=@space.3 + @space.2 + @space.1 / 4"
+  name:
+    text:
+      content: name
+      style: {by: name, plain: type.body, kind: type.body, name: type.strong}
+      fill: ":colour.fill"
+    x: "=@space.3 + sign.width + @space.2"
+    y: "=@space.1"
+    width: "=:width - 2 * @space.3 - sign.width - @space.2"
+
+# The smallest step over and under its line, as a slot's box holds its own, so every
+# block and every slot on the page is one line tall and as tall as one another.
+preferred:
+  height: "=name.bottom + @space.1"

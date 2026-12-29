@@ -28,9 +28,11 @@ from typing import Any
 import pytest
 from click.testing import CliRunner
 
+from project_kit import decisions
 from project_kit import path_records as pr
 from project_kit.cli import main
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
+from tests.adr_folders import NAMES_NONE, OVERLAY, UNTOLD, leave_untold
 from tests.friction_documents import (
     ADR,
     ADR_DECISION,
@@ -468,6 +470,33 @@ def test_a_configuration_that_cannot_be_read_exits_1(adopter: AdopterRepo) -> No
     result = _run(ENGINE)
     assert result.exit_code == 1
     assert "the configuration .pkit/project/config.yaml" in result.output
+
+
+@pytest.mark.parametrize(("way", "location"), UNTOLD)
+def test_an_adr_folder_that_cannot_be_told_gives_no_answer_and_says_why(
+    adopter: AdopterRepo, way: str, location: str
+) -> None:
+    """Where the tree cannot reach the reader of overlay values or the rule for comparing
+    a repository path, or the overlay does not read, which folder holds the ADRs cannot be
+    told. An answer would leave ADR-007, which anchors the engine, out in silence, so none
+    is given, and the refusal names why (ADR-110 point 1)."""
+    leave_untold(adopter.root, way)
+    with pytest.raises(decisions.AdrFolderUntold) as untold:
+        pr.records_for(adopter.root, [ENGINE])
+    assert untold.value.location == location
+    result = _run(ENGINE)
+    assert result.exit_code == 1
+    assert "cannot tell which folder holds the ADR records: " in result.output
+    assert location in result.output
+    assert "no answer is given" in result.output
+
+
+def test_an_overlay_naming_no_adr_folder_answers_with_no_adr(adopter: AdopterRepo) -> None:
+    """An overlay naming no ADR folder leaves the project with no ADR, which is no issue:
+    the command answers, and ADR-007's file is no record's."""
+    adopter.write({OVERLAY.as_posix(): NAMES_NONE})
+    assert "ADR-007" not in _direct(_one(adopter.root, ENGINE))
+    assert _run(ENGINE).exit_code == 0
 
 
 # --- in this repository -----------------------------------------------------------------------

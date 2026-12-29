@@ -1,0 +1,16 @@
+component: backbone
+kind: minor
+custom:
+  category: Changed
+body: >
+  The `decision-author` skill and the `architect` agent now name, in the front
+  matter of a record they author, each point that needs nothing to carry it
+  out, under `nothing-to-carry-out`, and each deferred build with its start,
+  under `deferred-builds`, as well as the points of other records it overturns
+  or takes up (COR-067 point 2, COR-076 points 2 and 6). Where they show the
+  record for acceptance, they say that an open issue must claim each deferred
+  build before it is accepted; they file no issue themselves. The
+  `methodology-reviewer` gains a ninth discipline: it checks each conditional
+  commitment in a record's text against its `deferred-builds` name, both ways.
+  No migration: the skill and the agents keep their names and paths, and
+  arrive by sync as before.

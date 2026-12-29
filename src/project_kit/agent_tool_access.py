@@ -27,8 +27,6 @@ from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
 
-from ruamel.yaml.error import YAMLError
-
 #: Where the agents area puts the reader, relative to the project root.
 READER = Path(".pkit") / "agents" / "tool_access.py"
 
@@ -56,7 +54,7 @@ def load_reader(target_root: Path, functions: Sequence[str]) -> ModuleType:
             f"the project's tree holds no reader of an agent's tool access at {READER}, "
             f"so no definition's tool access can be read; {behind(target_root)}"
         )
-    spec = importlib.util.spec_from_file_location("pkit_agents_tool_access", path)
+    spec = importlib.util.spec_from_file_location("pkit_agents_tool_access", path)  # noqa: TID251  # the reader is the project's .pkit tree's own, not this package's
     if spec is None or spec.loader is None:
         raise Unreachable(f"{READER} cannot be loaded; {behind(target_root)}")
     module = importlib.util.module_from_spec(spec)
@@ -102,17 +100,26 @@ def agent_adapters(target_root: Path) -> list[str]:
     return found
 
 
+def fix(target_root: Path, release: Path | None = None) -> str:
+    """Which side to bring up to date where a reader of a `.pkit/` tree cannot be
+    loaded: for the release's tree a command brings (*release*), this command itself,
+    else the side `behind` names. Read only once a load errs (ADR-115 point 1)."""
+    if release is not None:
+        return "the running pkit's own tree lacks it: reinstall or upgrade pkit"
+    return behind(target_root)
+
+
 def behind(target_root: Path) -> str:
     """Which side is behind, the project's tree or this command, and its fix. A
-    backbone manifest that does not parse records no version here: the validator
-    reports it at its own path."""
+    backbone manifest that cannot be read records no version here, however it fails:
+    the validator reports it at its own path (ADR-115 point 1)."""
     from project_kit import __version__
     from project_kit.manifest import read_backbone_manifest
     from project_kit.versioning import is_at_or_below, is_version
 
     try:
         manifest = read_backbone_manifest(target_root)
-    except YAMLError:
+    except Exception:  # only an error's hint reads it: one that does not read records nothing
         manifest = None
     project = manifest.backbone_version if manifest is not None else ""
     if is_version(project) and is_version(__version__) and not is_at_or_below(project, __version__):

@@ -36,10 +36,11 @@ import json
 import re
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from _lib import backbone, body_rules, provenance
+from _lib import document_keys as keys
 
 #: The rule's id in `body-format.yaml`, the label a cited id that no record holds
 #: is reported under; and the label of the notice that the ids were not checked,
@@ -73,9 +74,15 @@ Finding = tuple[str, str, str]
 
 @dataclass(frozen=True)
 class Answered:
-    """What the backbone answered: for each id it answered, whether a record holds it."""
+    """What the backbone answered: for each id it answered, whether a record holds it,
+    and, for each it resolved to one file, that file's path from the repository's
+    root and whether it is a copy the project receives."""
 
     held: Mapping[str, bool]
+    paths: Mapping[str, str] = field(default_factory=lambda: {}, compare=False)
+    #: Whether each id answered resolves to a copy the project receives (a synced
+    #: copy).
+    received: Mapping[str, bool] = field(default_factory=lambda: {}, compare=False)
 
 
 @dataclass(frozen=True)
@@ -160,21 +167,50 @@ def reading_of(document: Mapping[str, Any]) -> Reading:
     """What a `pkit refs lookup --json` document says of each id it answers. A
     document of a version this reading does not know is NotChecked."""
     version = document.get("schema_version")
-    if version != DOCUMENT_VERSION:
+    if type(version) is not int or version != DOCUMENT_VERSION:
         return NotChecked(
             f"`pkit refs lookup` answered schema_version {version!r}; this reading "
             f"understands {DOCUMENT_VERSION}"
         )
-    held: dict[str, bool] = {}
-    lookups = document.get("lookups")
-    for entry in lookups if isinstance(lookups, list) else []:
-        if (
-            isinstance(entry, Mapping)
-            and isinstance(entry.get("id"), str)
-            and isinstance(entry.get("resolved"), bool)
-        ):
-            held[entry["id"]] = entry["resolved"]
-    return Answered(held)
+    try:
+        entries = keys.objects(document, "lookups", "")
+        held = {
+            keys.text(entry, "id", where): keys.flag(entry, "resolved", where)
+            for where, entry in entries
+        }
+        # The path of each id held, where the entry gives one: null where the lookup
+        # names no one file, and a reader that needs one then says it could not tell.
+        paths = {
+            keys.text(entry, "id", where): path
+            for where, entry in entries
+            if (path := keys.text_or_null(entry, "path", where)) is not None
+            and held.get(keys.text(entry, "id", where))
+        }
+        # Whether each id is a copy the project receives: a key the contract always
+        # prints true or false, so an entry without it, or null, tells nothing.
+        received = {
+            keys.text(entry, "id", where): keys.flag(entry, "received", where)
+            for where, entry in entries
+        }
+    except keys.Untold as exc:
+        # Read by its keys (ADR-097 point 3): never an id held or not that it did not say.
+        return NotChecked(f"`pkit refs lookup --json` answered a document pm cannot read: {exc}")
+    return Answered(held, paths, received)
+
+
+def once(read: Reader | None = None) -> Reader:
+    """A reader that asks ``read``, by default :func:`lookup` as the module holds it
+    when asked, once for each list of ids, so the checks of one run that read the
+    records a body cites share one run of the backbone."""
+    asked: dict[tuple[str, ...], Reading] = {}
+
+    def reader(ids: Sequence[str]) -> Reading:
+        key = tuple(ids)
+        if key not in asked:
+            asked[key] = (read or lookup)(ids)
+        return asked[key]
+
+    return reader
 
 
 # --- the rule ------------------------------------------------------------------------

@@ -1,0 +1,11 @@
+component: project-management
+kind: none
+body: >
+  Internal. ADR-109, accepted by the maintainer (#3562), says how the
+  capability builds DEC-085's waits: one seam reads an issue's waits and says
+  whether its answer is whole, one writer writes each form, and the key is
+  read at the default branch. DEC-085 point 4 is refined in place: a parent in
+  another repository ends the writer's ancestor and loop checks, which pass,
+  while the reader's answer on such a Task's ancestors stays not whole.
+  Nothing is built until the build (#3553), which declares its own changeset,
+  so no surface moves here.

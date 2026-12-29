@@ -1,0 +1,53 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# The why page's problems and pkit's answers, a row for each: the problem on the left, as
+# a page is read from the left, then what pkit has the project do instead. Two heads name
+# the columns, so a reader who sees the page alone knows which side is which. The rows are
+# of one kind and in no order, so they share one form, read down as a column of answers.
+status: experimental
+about: >-
+  Two columns under their heads, a problem on the left and its answer on the right of each
+  row, the rows one under another, each drawn by the piece's pair.
+
+fields:
+  type: object
+  required: [pairs]
+  properties:
+    before:
+      type: string
+      description: The head of the problems' column.
+      x-pkit-prose: true
+    after:
+      type: string
+      description: The head of the answers' column.
+      x-pkit-prose: true
+    pairs:
+      type: array
+      minItems: 1
+      description: The rows, each with the fields of the pair.
+      items: {type: object}
+
+values:
+  lane: "=@space.4 * 2"
+  column: "=(:width - lane) / 2"
+
+parts:
+  before:
+    when: before
+    text: {content: before, style: type.body, fill: text-secondary}
+    width: "=column"
+  after:
+    when: after
+    text: {content: after, style: type.body, fill: text-secondary}
+    x: "=column + lane + @starter.inset"
+    width: "=column - @starter.inset"
+  pairs:
+    repeat: pairs
+    draw: piece/pair
+    y: "=max(before.bottom, after.bottom) + @space.2"
+    width: "=:width"
+    column: {gap: "=@space.3"}
+
+preferred:
+  height: "=pairs.bottom"

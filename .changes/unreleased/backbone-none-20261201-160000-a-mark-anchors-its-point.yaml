@@ -1,0 +1,12 @@
+component: backbone
+kind: none
+body: >
+  COR-067 and COR-050 take the edits ADR-112 names, accepted with it (#3653):
+  an artefact that marks a point anchors that point too; validation fails a
+  broken mark, which then marks nothing; friction's change check lists the
+  marks a change adds, removes or changes, and those of each artefact it asks
+  an answer of or changes, for a reviewer of marks; COR-050 names the key
+  `marks`; and the decision debt lists a mark stale or deferred on any anchor
+  it rests on. No command, file, key or check changes yet, so no surface
+  moves: friction, validation and the reading commands take the rule in later
+  changes.

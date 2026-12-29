@@ -19,7 +19,14 @@ pkit:
         - .pkit/capabilities/living-docs/scripts/_lib/declarations.py
         - .pkit/capabilities/living-docs/scripts/_lib/spaces.py
         - .pkit/capabilities/living-docs/scripts/new.py
-      record: ["living-docs:DEC-001", "living-docs:DEC-002", "living-docs:DEC-003", "doc-examples:DEC-001", COR-050, COR-051, COR-056]
+      record:
+        - "living-docs:DEC-001"
+        - "living-docs:DEC-002"
+        - "living-docs:DEC-003"
+        - "doc-examples:DEC-001"
+        - COR-050
+        - COR-051
+        - COR-056
       artefact:
         - RS-LDOC-001
         - RS-LDOC-002

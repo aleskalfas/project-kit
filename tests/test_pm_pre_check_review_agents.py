@@ -488,3 +488,136 @@ def test_a_known_floor_draws_no_warning(pc, rc, monkeypatch, tmp_path, floor) ->
         repo_root / ".pkit" / "capabilities" / "project-management",
     )
     assert _by_status(results, "warn") == [] and _fails(results) == []
+
+
+# ----- the readings of a reviewer (DEC-106 point 1) ------------------
+
+
+def _with_readings(readings, *, local=("reviewer",)):
+    config = _config(local=local)
+    config["review"]["agents"]["readings"] = readings
+    return config
+
+
+def _cap_root(repo: Path) -> Path:
+    return repo / ".pkit" / "capabilities" / "project-management"
+
+
+def _about_readings(results):
+    return [r for r in results if r.label.startswith("review.agents.readings")]
+
+
+def test_a_number_of_readings_that_cannot_be_read_fails(pc, rc, monkeypatch, tmp_path) -> None:
+    _stub_collection(pc, rc, monkeypatch, _empty_collection(rc))
+    repo = _repo_with_agents(tmp_path, "reviewer")
+    results = pc._check_review_block(_with_readings({"reviewer": "two"}), _cap_root(repo))
+    found = _about_readings(results)
+    assert [result.status for result in found] == ["fail"]
+    assert "`reviewer`" in found[0].detail
+    assert "project/config.yaml" in found[0].detail
+
+
+def test_a_number_for_a_reviewer_nothing_registers_is_reported(
+    pc, rc, monkeypatch, tmp_path
+) -> None:
+    """The registered and the contributed reviewer draw no report, and the misspelt one
+    does."""
+    contributed = _contributed_collection(rc, "ux-ui-design", "design", "design-reviewer")
+    _stub_collection(pc, rc, monkeypatch, contributed)
+    repo = _repo_with_agents(tmp_path, "reviewer", "design-reviewer")
+    named = {"reviewer": 2, "design-reviewer": 1, "desing-reviewer": 3}
+    results = pc._check_review_block(_with_readings(named), _cap_root(repo))
+    found = _about_readings(results)
+    assert [result.status for result in found] == ["warn"]
+    assert "`desing-reviewer`" in found[0].detail
+
+
+def test_numbers_for_registered_reviewers_pass(pc, rc, monkeypatch, tmp_path) -> None:
+    _stub_collection(pc, rc, monkeypatch, _empty_collection(rc))
+    repo = _repo_with_agents(tmp_path, "reviewer")
+    results = pc._check_review_block(_with_readings({"reviewer": 2}), _cap_root(repo))
+    assert [result.status for result in _about_readings(results)] == ["ok"]
+
+
+# ----- the focuses a project lists (DEC-108) --------------------------
+
+
+def _with_focuses(focuses, **agents):
+    config = _config(local=("reviewer",))
+    config["review"]["agents"] |= {"focuses": focuses, **agents}
+    return config
+
+
+def _about_focuses(results):
+    return [r for r in results if r.label.startswith("review.agents.focuses")]
+
+
+_OWN = {"name": "wrong numbers", "text": "Check units."}
+
+
+def _panel(pc, rc, monkeypatch, tmp_path) -> Path:
+    """A project that registers `reviewer`, and whose capability contributes
+    `code-reviewer` with the focus `what breaks it`."""
+    focus = rc.reading_focuses.Focus("what breaks it", "Break it.")
+    rule = rc.ContributionRule("panel", {}, "code-reviewer", "touches-code", focuses=(focus,))
+    collection = rc.ContributionCollection(rules=(rule,), capabilities_walked=("panel",))
+    _stub_collection(pc, rc, monkeypatch, collection)
+    return _cap_root(_repo_with_agents(tmp_path, "reviewer", "code-reviewer"))
+
+
+def test_a_list_of_focuses_is_told(pc, rc, monkeypatch, tmp_path) -> None:
+    root = _panel(pc, rc, monkeypatch, tmp_path)
+    listed = {"code-reviewer": ["what breaks it", _OWN], "reviewer": [_OWN]}
+    (found,) = _about_focuses(pc._check_review_block(_with_focuses(listed), root))
+    assert found.status == "ok"
+    assert "code-reviewer (what breaks it, wrong numbers), reviewer (wrong numbers)" in found.detail
+
+
+@pytest.mark.parametrize(
+    ("listed", "agents"),
+    [
+        ([], {}),
+        (["what brakes it"], {}),
+        ([{"name": "wrong numbers"}], {}),
+        ([_OWN, _OWN], {}),
+        ([_OWN | {"txt": "Check units."}], {}),
+        ([_OWN], {"readings": {"code-reviewer": 1}}),
+    ],
+    ids=["empty", "not-shipped", "no-text", "one-name-twice", "unknown-key", "number-beside"],
+)
+def test_a_list_of_focuses_that_cannot_be_read_fails(
+    pc, rc, monkeypatch, tmp_path, listed, agents
+) -> None:
+    root = _panel(pc, rc, monkeypatch, tmp_path)
+    results = pc._check_review_block(_with_focuses({"code-reviewer": listed}, **agents), root)
+    found = _about_focuses(results)
+    assert [result.status for result in found] == ["fail"]
+    assert "reviewer `code-reviewer`" in found[0].detail
+    assert "project/config.yaml" in found[0].detail
+
+
+def test_a_list_for_a_reviewer_the_local_path_does_not_start_is_reported(
+    pc, rc, monkeypatch, tmp_path
+) -> None:
+    root = _panel(pc, rc, monkeypatch, tmp_path)
+    results = pc._check_review_block(_with_focuses({"code-reviwer": ["what breaks it"]}), root)
+    assert _fails(results) == []
+    (found,) = _about_focuses(results)
+    assert found.status == "warn"
+    assert "`code-reviwer`" in found.detail
+
+
+def test_a_misspelt_key_beside_the_focuses_is_reported(pc, rc, monkeypatch, tmp_path) -> None:
+    """Of the project's settings, and of a capability's rule as it is read from its file."""
+    rule = {"floor": "touches-code", "reviewer": "code-reviewer", "focusses": [_OWN]}
+    rules, errors = rc.parse_contributions({"contributions": [rule]}, "panel")
+    assert errors == ()
+    _stub_collection(pc, rc, monkeypatch, rc.ContributionCollection(rules=rules))
+    root = _cap_root(_repo_with_agents(tmp_path, "reviewer", "code-reviewer"))
+    config = _config(local=("reviewer",))
+    config["review"]["agents"]["focusess"] = {"code-reviewer": [_OWN]}
+    results = pc._check_review_block(config, root)
+    assert _fails(results) == []
+    warned = [result.detail for result in _by_status(results, "warn")]
+    assert ["`review.agents.focusess` in " in line for line in warned] == [True, False]
+    assert "`focusses`, in the rule of capability `panel`" in warned[1]

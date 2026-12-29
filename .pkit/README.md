@@ -17,7 +17,9 @@ pkit:
         - .pkit/schemas/README.md#
         - .pkit/process/README.md#
         - .pkit/scratchpad/README.md#
-      record: [COR-011, COR-017]
+      record:
+        - COR-011
+        - COR-017
 ---
 
 # project-kit

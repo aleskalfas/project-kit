@@ -1,0 +1,15 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  The capability lifecycle reads the mandatory mark on a contribution to a data
+  point, as it reads it on a process connection (COR-053 point 6,
+  software-engineering DEC-005 point 4). `pkit capabilities install`, `register`
+  and `upgrade` refuse a capability whose mandatory contribution finds no point
+  at the version it targets, and `upgrade` and `uninstall` of the point's
+  provider warn, naming each such contribution, and proceed only under
+  `--force`. `pkit upgrade` runs the same split. The messages now say
+  "mandatory connection(s)" where they said "mandatory process connection(s)",
+  and a contribution's line reads `'<capability>' contributes to '<point>'`. The
+  lifecycle reference and the CLI reference say so.

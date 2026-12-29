@@ -1,0 +1,11 @@
+schema_version: 1
+
+# lean-business' intent-grant fragment (ADR-016): the business researcher's shell held to
+# its one save (lean-business DEC-006 point 4). Applies only where lean-business is
+# installed, and binds wherever the project turned the permission hook on; a deny wins
+# over every allow, so the baseline's allow of `pkit` still allows the save itself, which
+# the privilege does not recognize.
+grants:
+  - subject: agent:business-researcher
+    privilege: '[privilege-catalog:lean-business:beyond-research-save]'
+    effect: deny

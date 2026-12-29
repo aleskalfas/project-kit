@@ -1,0 +1,13 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+body: >
+  The development process is decided (DEC-006): the software grows in pieces
+  of work, each working end to end when it lands, and each criterion that
+  names a behaviour has a test of its real path, seen failing at the change's
+  base, or the change to code says why it has none. The new loaded rule
+  `RS-SWE-002` has every session that changes the behaviour of a project's
+  code ship such a test or say why not, and the `SWE` rule set takes version
+  3.0.0. DEC-001, DEC-002 and DEC-003 are refined to match. The agents'
+  definitions and the guides follow in their own changes.

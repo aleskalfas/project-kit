@@ -1,0 +1,51 @@
+component: project-management
+kind: none
+body: >
+  Internal. Four records, accepted together. DEC-098 decides that a
+  change's base is the merge base of its head and its base branch, which
+  the build's and each reviewer's brief name. DEC-097 decides that a Task
+  whose change can meet its review only once its base holds another
+  change, which its author may not take in, may step back: the person is
+  asked, every act of a step back is confirmed before any is made, and a
+  Task that steps back is rebuilt from a fresh branch once the other
+  change lands. A Task in Review may move back once its pull request is
+  closed unmerged. Where software-engineering is installed, a conventions
+  entry that departs from a line marked blocking lands first, in a Task of
+  its own. DEC-099 decides that a Task that cannot go on without the
+  person, for a reason a closed list names, escalates: one record on the
+  Task says what it waits on the person for, the session that met it
+  tells the person where no look is due and it can reach them, else at
+  most one note goes between agents and one seat tells the person once,
+  and no agent acts on the Task until the person answers or acts; that a
+  decision question, a step-back question among
+  them, is looked at beyond the Task and given a recommended answer
+  before the person is told; that a reader lists every open escalation,
+  by priority then age, with a label of the capability's own that
+  mirrors it; and that the person may instead keep a Task waiting on the
+  change it needs, out of the line, after which it takes in its base and
+  goes on with no person asked once the change lands, and escalates
+  where it cannot. It drops the limit on how many questions a Task may
+  ask, and escalates a Task whose build ends unfinished or not borne out
+  a second time in a row since the person last answered on it, or a
+  first time where the build command would refuse its next build. Every
+  record whose posting on a Task these records decide goes through the
+  capability's one mechanism for machine-read notes, which gives its
+  form, and is read by one shared piece of code through that mechanism's
+  checks against a record forged or quoted from another comment, so the
+  escalation work is built only once those checks are there; DEC-098's
+  briefs wait on nothing of it. DEC-100 decides that label's name:
+  `escalation` by default, marked by bootstrap, which creates it unasked
+  in a project with no substrate map where the name is free; otherwise
+  the default name where it is free, another, or none, as the person
+  answers at a terminal when bootstrap asks, which no flag answers, recorded in the
+  project's committed configuration and counted once landed; and that
+  where no such label can be written the mirror is off, pre-check warns
+  and names what makes the label, or shows a line of information after
+  the person's own no label, escalations work and are listed as before,
+  and no command refuses for the label. Together they refine DEC-006, DEC-017,
+  DEC-026, DEC-028, DEC-035, DEC-042, DEC-059, DEC-063,
+  DEC-064, DEC-081, DEC-082, DEC-086, DEC-091, DEC-092 and DEC-094 in
+  place; DEC-097 overturns DEC-060 in part, and DEC-099 overturns
+  DEC-063 in part, for its limit on a Task's questions. Nothing is built until
+  their Tasks, each of which declares its own changeset, so no surface
+  moves here.

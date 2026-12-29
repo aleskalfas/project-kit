@@ -1,0 +1,6 @@
+component: project-management
+kind: none
+body: >
+  Internal. Documentation only: the pages on a reviewer's clone and on a
+  seat's loop now say each fact once, as the code and the records say it.
+  Nothing you run changes.

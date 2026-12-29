@@ -1,0 +1,19 @@
+component: software-engineering-python
+kind: minor
+custom:
+  category: Added
+body: >
+  The Python bundle finds duplicated code (DEC-002, #3790): a finder of its
+  own, run on the project's interpreter, reads every `.py` file of the program
+  but stubs, and reports each block of code alike other code as a copy finding
+  of the rule `duplicate-code`, under the tool `finder`, which the bundle's
+  entry declares a tool that reads the whole program. Code is alike once
+  layout, comments, docstrings and the names it binds are set aside; it counts
+  a run of eight statements, `duplicate-run`, and a function copied whole from
+  two, `duplicate-function`, numbers a project sets in its
+  `[tool.software-engineering-python]` table, a higher one being a loosening.
+  `# floor: allow[duplicate-code]  # <reason>` on any line of a block, or alone
+  before a file's first statement, excepts a copy. Asked by the floor's check
+  (`ask`), the command prints the base's touched files as ruff's formatter
+  writes them, or runs the finder alone; without a `bin/python` in the
+  project's environment, the finder is missing, as the counter is.

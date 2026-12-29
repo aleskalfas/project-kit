@@ -22,6 +22,8 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
+import click
+
 # Where the lifecycle area puts the module, relative to the project root.
 OWNERSHIP_MODULE = Path(".pkit") / "lifecycle" / "ownership.py"
 
@@ -39,7 +41,7 @@ def load_ownership(target_root: Path) -> ModuleType | None:
     path = target_root / OWNERSHIP_MODULE
     if not path.is_file():
         return None
-    spec = importlib.util.spec_from_file_location("pkit_lifecycle_ownership", path)
+    spec = importlib.util.spec_from_file_location("pkit_lifecycle_ownership", path)  # noqa: TID251  # ownership.py is the project's .pkit tree's own, not this package's
     if spec is None or spec.loader is None:
         return None
     module = importlib.util.module_from_spec(spec)
@@ -49,6 +51,30 @@ def load_ownership(target_root: Path) -> ModuleType | None:
         spec.loader.exec_module(module)
     finally:
         sys.dont_write_bytecode = previous
+    return module
+
+
+class Unreachable(click.ClickException):
+    """The tree holds no ownership module the command can call; the message names
+    the fix."""
+
+
+def require_ownership(target_root: Path) -> ModuleType:
+    """The ownership module of the tree at *target_root*, holding the rule for
+    comparing a repository path (`repository_path`, ADR-110 point 1).
+
+    A part that compares a value the agents overlay gives as a path compares by
+    that rule alone, so where the tree has no such module it refuses that step:
+    `Unreachable` names the side to bring up to date (ADR-086 point 5).
+    """
+    from project_kit.agent_tool_access import behind
+
+    module = load_ownership(target_root)
+    if module is None or not callable(getattr(module, "repository_path", None)):
+        raise Unreachable(
+            f"the tree has no {OWNERSHIP_MODULE.as_posix()} holding the rule for comparing a "
+            f"repository path; {behind(target_root)}"
+        )
     return module
 
 

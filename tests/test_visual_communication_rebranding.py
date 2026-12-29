@@ -121,8 +121,15 @@ def lock_of(brand: str) -> dict[str, str]:
 
 
 def versions(lock: dict[str, str]) -> str:
-    """A lock in words, as a run says it."""
-    return ", ".join(f"{library} {lock[library]}" for library in sorted(lock))
+    """A lock in words, as a run says it: each version by its name and its place, the
+    foundations' under `standard`, a brand's and a library's under its own name."""
+
+    def place(library: str) -> str:
+        if library == "foundations":
+            return "standard/foundations"
+        return f"{library}/{'brand' if library in (PLAIN, LOGO_BRAND) else 'parts'}"
+
+    return ", ".join(f"`{name}@{lock[name]}` (at `{place(name)}`)" for name in sorted(lock))
 
 
 def steps(photo: str) -> list[dict[str, Any]]:
@@ -209,19 +216,25 @@ def rebrand(root: Path, brand: str) -> None:
     path.write_text(yaml_text(data), encoding="utf-8")
 
 
+def named(brand: str) -> str:
+    """The brand `brand`, held at its place under its own name, as a message names it."""
+    return f"`{brand}` (at `{brand}/brand`)"
+
+
 def files_and_logo(brand: str) -> list[str]:
     """What a move onto `brand`, which gives no logo, names in each language: the content's
     picture file and the badge, then the logo."""
+    said = named(brand)
     return [
         line
         for language, photo in PHOTOS.items()
         for line in (
-            f"not following `{brand}`: `{language}`: `{SHOT}`: the picture file `{photo}` of the "
+            f"not following {said}: `{language}`: `{SHOT}`: the picture file `{photo}` of the "
             f"piece, which stays as it was",
-            f"not following `{brand}`: `{language}`: `{BADGE}`: the picture file `badge.jpg` of "
+            f"not following {said}: `{language}`: `{BADGE}`: the picture file `badge.jpg` of "
             f"the piece, which stays as it was",
-            f"not following `{brand}`: `{language}`: `{LOGO}`: the picture role `picture.logo`, "
-            f"which `{brand}` gives no file, so it is not drawn",
+            f"not following {said}: `{language}`: `{LOGO}`: the picture role `picture.logo`, "
+            f"which {said} gives no file, so it is not drawn",
         )
     ]
 
@@ -233,8 +246,14 @@ def files_alone(brand: str) -> list[str]:
 
 
 #: What a move from the brand with a logo onto the test brand says, and back.
-ONTO_PLAIN = [f"another brand: `{LOGO_BRAND}` to `{PLAIN}`", *files_and_logo(PLAIN)]
-ONTO_LOGO = [f"another brand: `{PLAIN}` to `{LOGO_BRAND}`", *files_alone(LOGO_BRAND)]
+ONTO_PLAIN = [
+    f"another brand: {named(LOGO_BRAND)} to {named(PLAIN)}",
+    *files_and_logo(PLAIN),
+]
+ONTO_LOGO = [
+    f"another brand: {named(PLAIN)} to {named(LOGO_BRAND)}",
+    *files_alone(LOGO_BRAND),
+]
 
 
 # --- what a move names --------------------------------------------------------------------------
@@ -315,11 +334,11 @@ def test_a_picture_at_some_size_keys_alone_names_them() -> None:
         rebranding.Unfollowed("en", BADGE, file="badge.jpg", keys=(phone,)),
         rebranding.Unfollowed("en", LOGO, role="picture.logo", keys=(phone,)),
     )
-    assert rebranding.said(LOGO_BRAND, PLAIN, found)[2:] == [
-        f"not following `{PLAIN}`: `en`: `{BADGE}`: the picture file `badge.jpg` of the piece, "
-        f"which stays as it was, at `{phone}`",
-        f"not following `{PLAIN}`: `en`: `{LOGO}`: the picture role `picture.logo`, which "
-        f"`{PLAIN}` gives no file, so it is not drawn, at `{phone}`",
+    assert rebranding.said(named(LOGO_BRAND), named(PLAIN), found)[2:] == [
+        f"not following {named(PLAIN)}: `en`: `{BADGE}`: the picture file `badge.jpg` of the "
+        f"piece, which stays as it was, at `{phone}`",
+        f"not following {named(PLAIN)}: `en`: `{LOGO}`: the picture role `picture.logo`, which "
+        f"{named(PLAIN)} gives no file, so it is not drawn, at `{phone}`",
     ]
 
 
@@ -370,12 +389,12 @@ def test_a_site_onto_a_brand_with_no_logo_names_what_each_page_shows(tmp_path: P
 
     page = "site/pages"
     assert shown == [
-        f"another brand: `{LOGO_BRAND}` to `{PLAIN}`",
-        f"not following `{PLAIN}`: `en`: `{page}[home]/main/image`: the picture file `photo.png` "
-        f"of the piece, which stays as it was",
+        f"another brand: {named(LOGO_BRAND)} to {named(PLAIN)}",
+        f"not following {named(PLAIN)}: `en`: `{page}[home]/main/image`: the picture file "
+        f"`photo.png` of the piece, which stays as it was",
         *(
-            f"not following `{PLAIN}`: `en`: `{page}[{id_}]/header/image`: the picture role "
-            f"`picture.logo`, which `{PLAIN}` gives no file, so it is not drawn"
+            f"not following {named(PLAIN)}: `en`: `{page}[{id_}]/header/image`: the picture role "
+            f"`picture.logo`, which {named(PLAIN)} gives no file, so it is not drawn"
             for id_ in ("home", "guide")
         ),
     ]
@@ -384,9 +403,9 @@ def test_a_site_onto_a_brand_with_no_logo_names_what_each_page_shows(tmp_path: P
 
 
 def test_a_move_with_nothing_that_does_not_follow_says_so() -> None:
-    assert rebranding.said(LOGO_BRAND, PLAIN, ()) == [
-        f"another brand: `{LOGO_BRAND}` to `{PLAIN}`: no picture file of the piece shows, and "
-        f"`{PLAIN}` gives each picture role a part shows"
+    assert rebranding.said(named(LOGO_BRAND), named(PLAIN), ()) == [
+        f"another brand: {named(LOGO_BRAND)} to {named(PLAIN)}: no picture file of the piece "
+        f"shows, and {named(PLAIN)} gives each picture role a part shows"
     ]
 
 
@@ -457,7 +476,10 @@ def test_an_upgrade_off_a_lock_written_by_hand_onto_the_copys_brand_says_it(
 
     shown = lines(upgrade_script, root, PIECE)
 
-    assert said(shown) == [f"another brand: `{PLAIN}` to `{LOGO_BRAND}`", *files_alone(LOGO_BRAND)]
+    assert said(shown) == [
+        f"another brand: {named(PLAIN)} to {named(LOGO_BRAND)}",
+        *files_alone(LOGO_BRAND),
+    ]
     assert reading.read_yaml(root / PIECE_FILE)["lock"] == lock_of(LOGO_BRAND)
 
 
@@ -509,7 +531,10 @@ def test_marking_final_a_version_of_another_brand_says_it(tmp_path: Path) -> Non
 
     shown = lines(mark_final_script, root, PIECE, "1")
 
-    assert said(shown) == [f"another brand: `{LOGO_BRAND}` to `{PLAIN}`", *files_and_logo(PLAIN)]
+    assert said(shown) == [
+        f"another brand: {named(LOGO_BRAND)} to {named(PLAIN)}",
+        *files_and_logo(PLAIN),
+    ]
     put_back = f"lock of version 1 put back: {versions(lock_of(PLAIN))}"
     assert shown.index(put_back) + 1 == shown.index(said(shown)[0])
     assert reading.read_yaml(root / PIECE_FILE)["lock"] == lock_of(PLAIN)
@@ -531,7 +556,8 @@ def test_a_mark_whose_scenes_cannot_be_computed_says_why_and_marks(tmp_path: Pat
     shown = lines(mark_final_script, root, PIECE, "1")
 
     assert said(shown) == [
-        f"another brand: `{LOGO_BRAND}` to `{PLAIN}`, and what does not follow it cannot be told: "
+        f"another brand: {named(LOGO_BRAND)} to {named(PLAIN)}, and what does not follow it "
+        f"cannot be told: "
         f"{PIECE_FOLDER}/content.cs.yaml does not exist: the piece lists the language `cs`, so "
         f"write its content there"
     ]

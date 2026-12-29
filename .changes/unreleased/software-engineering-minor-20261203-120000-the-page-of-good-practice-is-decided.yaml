@@ -1,0 +1,14 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+body: >
+  The page of good practice is decided (DEC-007): software-engineering ships
+  a short page of rules for how code is written, and a capability for a
+  language may ship one for its language. The software-engineer builds to
+  them and the code-review panel judges by them wherever a project's own
+  conventions are silent, reading them when it runs from a list
+  software-engineering keeps of the shipped pages. A project drops a page
+  with its reason. DEC-001, DEC-002, DEC-003, DEC-005 and DEC-006 are refined
+  to match. The pages, the list and the agents' definitions follow in their
+  own changes.

@@ -19,7 +19,13 @@ pkit:
         - .pkit/capabilities/living-docs/schemas/page.schema.json
         - .pkit/capabilities/living-docs/schemas/page-kinds.yaml
         - .pkit/capabilities/living-docs/schemas/source.schema.json
-      record: ["living-docs:DEC-001", "living-docs:DEC-002", COR-023, COR-050, COR-051, COR-056]
+      record:
+        - "living-docs:DEC-001"
+        - "living-docs:DEC-002"
+        - COR-023
+        - COR-050
+        - COR-051
+        - COR-056
       artefact:
         - RS-LDOC-001
         - RS-LDOC-002

@@ -20,16 +20,48 @@ pkit:
         - .github/workflows/friction-report.yml
         - scripts/friction_report_body.py
         - scripts/friction_tracking_issue.py
-        - mise.toml
         - tests/README.md
+        - scripts/suite_selection/switch.json
         - src/project_kit/router.py
+        - src/project_kit/__init__.py
         - .pkit/rules/project.md
-      record: [COR-003, COR-004, COR-013, COR-014, COR-050, "COR-062#1", "COR-062#4", "COR-062#7", "COR-062#10", "COR-066#1", "COR-066#5", PRJ-001, PRJ-004, PRJ-009, PRJ-010, PRJ-015, ADR-019, ADR-039, ADR-055, ADR-067, ADR-068, ADR-078, "ADR-080#5", "project-management:DEC-053", "project-management:DEC-065", "software-engineering:DEC-002#1", "living-docs:DEC-002", "doc-examples:DEC-001"]
+      record:
+        - COR-003
+        - COR-004
+        - COR-013
+        - COR-014
+        - COR-050
+        - "COR-062#1"
+        - "COR-062#4"
+        - "COR-062#7"
+        - "COR-062#10"
+        - "COR-066#1"
+        - "COR-066#5"
+        - PRJ-001
+        - PRJ-004
+        - PRJ-009
+        - PRJ-010
+        - PRJ-015
+        - ADR-019
+        - ADR-039
+        - ADR-055
+        - ADR-067
+        - ADR-068
+        - ADR-078
+        - "ADR-080#5"
+        - ADR-114
+        - "project-management:DEC-053"
+        - "project-management:DEC-065"
+        - "software-engineering:DEC-002#1"
+        - "living-docs:DEC-002"
+        - "doc-examples:DEC-001"
       artefact:
         - RS-OPS-020
         - .pkit/capabilities/project-management/README.md#the-answers-a-change-wrote-in-its-pull-request-project-managementdec-055-pr-lists-answers
         - .pkit/capabilities/doc-examples/README.md
         - .pkit/capabilities/visual-communication/outputs.md#a-pipelines-drawings
+        - .pkit/cli/README.md#version
+        - .pkit/cli/README.md#standard-flags
         - .pkit/decisions/README.md
         - .pkit/decisions/README.md#checking-a-changes-numbering
         - .pkit/decisions/README.md#writing-a-record
@@ -57,10 +89,10 @@ There is one source of truth for "what must pass before this lands": **`scripts/
 The same aggregator runs in two places, so the gate can't drift:
 
 - **Pre-push hook** (`.githooks/pre-push`) — runs it before every push for fast local feedback. Opt in once per clone: `git config core.hooksPath .githooks` (bypass in a pinch with `git push --no-verify`).
-- **CI** (`.github/workflows/checks.yml`) — runs `pkit sync`, then the same aggregator, on clean Linux runners for every PR, every merge the merge queue is about to make, and every push to `main`: the unbypassable backstop plus the platform / clean-install / post-merge coverage a local hook can't give.
+- **CI** (`.github/workflows/checks.yml`) — runs `pkit sync`, then the same aggregator, on clean Linux runners for every PR into `main` or into a branch under `integration/`, every merge the merge queue is about to make, and every push to `main`: the unbypassable backstop plus the platform / clean-install / post-merge coverage a local hook can't give.
 
-**How CI splits a full run** ([ADR-078](tech-docs/architecture/decisions/ADR-078-ci-suite-parallel-jobs.md)). CI runs the aggregator as four parts side by side, each a job on a runner of its own, and the aggregator defines them:
-- **two slices,** `./scripts/check.sh --shard 1/2` and `--shard 2/2`. Each runs its share of the suite's parallel pass, cut where a committed table of measured test times balances the two.
+**How CI splits a full run** ([ADR-078](tech-docs/architecture/decisions/ADR-078-ci-suite-parallel-jobs.md)). CI runs the aggregator as five parts side by side, each a job on a runner of its own, and the aggregator defines them:
+- **three slices,** `./scripts/check.sh --shard 1/3`, `--shard 2/3` and `--shard 3/3`. Each runs its share of the suite's parallel pass, cut where a committed table of measured test times balances them. The maintainer adds one, up to five, once a slice has taken over 35 minutes, or been stopped at the 45-minute limit, in two of the last ten full runs on `main`, and a refreshed table does not bring it back under.
 - **the quick checks,** `./scripts/check.sh --quick`: every line but the test step and the console fences. They end within a few minutes, and the reviewers start on them.
 - **the remainder,** `./scripts/check.sh --rest`: the console fences, with the tests marked `serial`.
 
@@ -68,13 +100,16 @@ A job before them decides the form and pins the base every part reads. One job n
 
 Each part names its own failures in its job's summary, and a slice names each failing test and how to run the slice again. Run any part by hand with the same argument. The hook runs the aggregator whole, so it runs what the parts run. [`tests/README.md`](tests/README.md), "Running the suite", says how the suite is cut and how the table of times is kept.
 
+**Which tests a pull request's run holds** ([ADR-114](tech-docs/architecture/decisions/ADR-114-ci-test-selection.md)). While selection is on, a pull request's full run holds, of the suite, only the tests its change can reach, by a map a traced run of the whole suite on each push to `main` records. Planted faults prove the selector before it is switched on, and a change to the selector turns it off until they prove it again. While selection is off, the run holds the whole suite, naming each failing test the selection would have left out. Every doubt runs the whole suite, and so do a change to what sets up the tests or to the backbone's code, and a red `main`, which also denies the short check. A test a pull request's run left out first runs on `main` after the landing; one that fails there twice is a miss, which turns selection off until a change sets it on anew. No run follows a landing into an integration branch, so a test left out of a pull request into one first runs on that branch's pull request into `main`, whose selection holds the tests the branch's whole change from `main` can reach, or else on `main` after that landing. [`tests/README.md`](tests/README.md), "Running the suite", says how the map is made, where the selector keeps the paths that run everything, and how the proof is run.
+
 **The drawings job.** On a pull request, CI runs one more job, `drawings`, once the quick checks end. It draws each piece's HTML pages on the runner's Chrome, through `scripts/visual_drawings.py`, and keeps them as the artefact `visual-drawings-<commit>`. [The visual-communication outputs page, "A pipeline's drawings"](.pkit/capabilities/visual-communication/outputs.md#a-pipelines-drawings), says what it keeps and how an agent fetches it. `checks` does not wait on it, and `main` does not require it. A look that stops fails the job all the same, so the pull request shows a failing check.
 
-**When CI runs the short check.** On a pull request, CI runs `scripts/check.sh --short` in the remainder's job, beside the quick checks, and no slice, instead of the full run's parts in one case ([ADR-067](tech-docs/architecture/decisions/ADR-067-answers-only-short-check.md)):
+**When CI runs the short check.** On a pull request, CI runs `scripts/check.sh --short` in the remainder's job, beside the quick checks, and no slice, instead of the full run's parts only where all three hold ([ADR-067](tech-docs/architecture/decisions/ADR-067-answers-only-short-check.md)):
 - **The most recent full run on the pull request passed.** CI reads that from GitHub's own record of the workflow's runs.
 - **Only answers changed since.** `pkit friction since` says every change from that run's head lies in the answer files the change adds, where its answers to friction live (COR-062 point 1). A merge of the base counts only for what differs from git's merge of it.
+- **`main` is green.** Its newest finished full run on a push passed ([ADR-114](tech-docs/architecture/decisions/ADR-114-ci-test-selection.md) point 4).
 
-The short check runs every line of the aggregator but the test suite, and of the suite only the tests marked `answers` ([`tests/README.md`](tests/README.md), "Running the suite"). The base's copy of the decider, `scripts/short_check.py`, decides, so a pull request that changes it is decided by the copy on `main`. Every other run is full, and so is every doubt, such as a re-run or a pull request whose base was changed. A merge-queue run and a push to `main` are always full. The deciding job's summary says which form ran and why. The pre-push hook always runs the whole aggregator. The same predicate decides whether `uv run pkit pm land-work` lands a later head, with only answers changed, under the person's earlier authorisation ([project-management:DEC-055](.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md) point 3). So such a head has usually passed only the short check, and the full run on `main` after the landing is the first to run the suite on it.
+The short check runs every line of the aggregator but the test suite, and of the suite only the tests marked `answers` ([`tests/README.md`](tests/README.md), "Running the suite"). The base's copy of the decider, `scripts/short_check.py`, decides, so a pull request that changes it is decided by the copy on its base, such as `main`. Every other run is full, and so is every doubt, such as a re-run or a pull request whose base was changed. A merge-queue run and a push to `main` are always full. The deciding job's summary says which form ran and why. The pre-push hook always runs the whole aggregator. The same predicate decides whether `uv run pkit pm land-work` lands a later head, with only answers changed, under the person's earlier authorisation ([project-management:DEC-055](.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md) point 3). So such a head has usually passed only the short check, and the full run on `main` after the landing is the first to run the suite on it. Landed into an integration branch, which no push run follows, the head first meets the suite on that branch's pull request into `main`.
 
 **The full suite is the hook's and CI's, not a builder's.** The aggregator's test step runs the suite in parallel workers, then the tests marked `serial` on their own, and lets at most two full suites run on a machine at once — a third waits and says whose runs it waits for. While you build, run the test modules for the files you changed and the fast gates below instead (project rule 2, in `.pkit/rules/project.md`); [`tests/README.md`](tests/README.md) "Running the suite" has the details.
 
@@ -209,12 +244,10 @@ Name pages to run only those, such as `uv run python .pkit/capabilities/doc-exam
 
 Name pages to check only those, such as `uv run python scripts/page_contents.py README.md`. The script exits 0 when every list is fresh, when no page holds one, or when `--update` wrote every stale list. It exits 1 on any other finding, and 2 when it cannot start.
 
-**Optional task runner.** A [`mise.toml`](mise.toml) provides convenience aliases over the underlying `uv run ...` commands — `mise tasks` lists them, `mise run check` runs the lint/format/typecheck/test bundle. After cloning, run `mise trust` once to enable the task runner: mise gates untrusted config by design, so a fresh clone prints a "not trusted" error on every shell until you do. Not using mise? Run the `uv run ...` commands (or `./scripts/check.sh`) directly — mise is sugar, not a requirement.
-
 **Installing `pkit` for multi-checkout development — one install, no separate router.** If you work on several project-kit source checkouts *and* adopter projects at once, the single global install picks the right `pkit` automatically per directory: the installed binary is CWD- and pin-aware (per [ADR-039](tech-docs/architecture/decisions/ADR-039-pkit-entry-point-router.md)). Inside any project-kit source checkout it runs **that checkout's working tree** (delegating to its `.pkit/cli/pkit` dispatcher); in an adopter that pins a version different from the running binary it runs that **pinned version** under `uvx`; everywhere else it runs itself. It's a real executable on PATH, so it works in non-interactive agent shells too (a directory-env hook does *not* — testing confirmed mise's `[env]` venv-activation never applies in those shells). There is no separate shim to install and keep on PATH.
 
-1. **Install** — `mise run pkit:pinned-install` (or `uv tool install git+https://github.com/aleskalfas/project-kit.git` directly). Installs/refreshes the global pkit from main's head and puts `pkit` on PATH via `uv tool dir --bin`. That is the development install, which no version vouches for ([PRJ-004](.pkit/decisions/project/PRJ-004-distribution-channel.md)). To run a release outside your checkouts instead, add its tag, `@v<version>`.
-2. **Verify** — `command -v pkit` should resolve to that bin dir; `mise run pkit:which` reports the active binary, its version, and what bare `pkit` runs from this checkout (route 1).
+1. **Install** — `uv tool install --force git+https://github.com/aleskalfas/project-kit.git`. Installs/refreshes the global pkit from main's head and puts `pkit` on PATH via `uv tool dir --bin`. That is the development install, which no version vouches for ([PRJ-004](.pkit/decisions/project/PRJ-004-distribution-channel.md)). To run a release outside your checkouts instead, add its tag, `@v<version>`.
+2. **Verify** — `command -v pkit` should resolve to that bin dir, and [`pkit --version`](.pkit/cli/README.md#version) prints the version of what bare `pkit` runs where you are: inside a checkout, the checkout's own `.pkit/VERSION` (route 1).
 
 Routing happens *before* the CLI loads, so the common path (running self, or execing a checkout) stays cheap. An adopter pin that can't be resolved (offline, missing tag, missing auth, no `uvx`) **degrades loudly to running self** — it never hard-fails a routine command. When the binary it runs is older than the pin, the notice says so. `pkit upgrade` refuses a binary older than the project rather than take the project back to it (#1212), and under that degrade it refuses any binary, older or newer, rather than move the pin to a version it did not resolve. `pkit sync` stops under any binary that is not the project's version. Both are set out in [the lifecycle reference's upgrade flow, "Sync's guard"](.pkit/lifecycle/upgrade-flow.md#syncs-guard-no-path-down-and-no-migration-passed-over) ([ADR-065](tech-docs/architecture/decisions/ADR-065-upgrade-runs-the-transition.md) points 7 to 9). Escape hatches: `PKIT_NO_ROUTE=1` forces in-process execution; `PKIT_ROUTED=1` is the internal loop guard.
 

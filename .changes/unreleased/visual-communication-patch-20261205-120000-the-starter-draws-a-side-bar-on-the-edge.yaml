@@ -1,0 +1,16 @@
+component: visual-communication
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The starter's version being built draws a card's left bar, and an aside's
+  bar, on the card's own edge, following both rounded corners from top to
+  bottom at any width and height, in the SVG and the HTML renderers (#3752).
+  The bar is now a box in the family's line down the card's left side, as
+  tall as the card and with its corners, under the card's box, which stands
+  the bar's thickness in from the left. Before, it
+  was a box as wide as the bar with the card's corner radius, which a renderer
+  narrowed to half the bar's width, so its ends stood outside the card's
+  corners. A project's copy of that version draws so once `pkit visual add
+  starter --being-built` brings it up to date. The top bar is unchanged. The
+  starter's README names how the side bar is drawn.

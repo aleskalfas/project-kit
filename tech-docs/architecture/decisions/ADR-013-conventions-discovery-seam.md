@@ -6,6 +6,8 @@ date: 2026-06-13
 author: Ales Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [ADR-113](ADR-113-shipped-conventions-pages.md).** The pages of good practice the installed capabilities ship reach the consumers through software-engineering's point of pages, which each consumer reads beside the category. Overturned: points 3 and 4. The rest stands: the project's own conventions are found through the category, owned by the project and by no capability (points 1, 2 and 5).
+
 ## Context
 
 The `software-engineering` capability (Feature #337) ships the first *producer* agent in project-kit's review pipeline — `software-engineer`, which authors and edits code by conforming to the project's own coding conventions. The reviewer agents [COR-024](../../../.pkit/decisions/core/COR-024-critic-and-architect-agents.md) ships *check* work; this is the first agent that *produces* it, and producing to a project's opinionated standard requires the agent to read that project's conventions corpus.
@@ -24,7 +26,7 @@ This ADR records the **cross-cutting contract** — the discovery seam itself, o
 
 ### 1. The discovery mechanism is the overlay placeholder, never a path
 
-A consuming agent declares `<project-conventions>` in its frontmatter `reads.patterns` and cites it in its body; the deploy-time overlay resolution ([COR-013](../../../.pkit/decisions/core/COR-013-agent-architecture.md) rule 5) substitutes the adopter's resolved value. The agent never names a filesystem path for conventions. This is the identical machinery `architect` rides for `<architecture-docs>` / `<adr-records>` ([COR-024](../../../.pkit/decisions/core/COR-024-critic-and-architect-agents.md)).
+A consuming agent declares `<project-conventions>` in its frontmatter `reads.patterns` and cites it in its body; the deploy-time overlay resolution ([COR-013](../../../.pkit/decisions/core/COR-013-agent-architecture.md) rule 5) substitutes the adopter's resolved value into the deployed copy, and states it at the opening of the agent's instructions, where the running agent reads it (refinement per [ADR-110](ADR-110-overlay-statement-deploy.md)). The agent never names a filesystem path for conventions. This is the identical machinery `architect` rides for `<architecture-docs>` / `<adr-records>` ([COR-024](../../../.pkit/decisions/core/COR-024-critic-and-architect-agents.md)).
 
 ### 2. The category is adopter-owned and capability-independent
 

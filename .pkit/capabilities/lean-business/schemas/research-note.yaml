@@ -1,0 +1,29 @@
+# A research note (lean-business DEC-006 point 2): what a business researcher found about an
+# idea's field, such as its competitors, the alternatives people use today, its market, its
+# channels, what alternatives charge and the regulations that apply. It informs the
+# person's canvas and verdicts and never validates anything: no command reads it as an
+# experiment's result, a verdict or an assumption's outcome.
+#
+# - `id` — `<idea>--<note>`, its parts the idea's folder and the file's name:
+#   `<location>/<idea>/research/<note>.yaml`.
+# - `question` — the researcher's statement of what it looked into.
+# - `findings` — what it found, in prose, each claim citing an evidence record,
+#   `[ev:<slug>]`, that the research folder's `evidence.yaml` holds (evidence DEC-001).
+# - `when` — the day the note was saved.
+#
+# A note is written once, by `pkit lean research add`, and a later finding is a new note.
+# It is no act of the person's, so it records no one who decided it. The body below is the
+# reference instance: valid, the schema's self-test.
+
+pkit_schema: lean-business:research-note
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+id: example--meal-kit-prices
+question: What do meal kits and planning apps charge households each month today?
+findings: |
+  The meal kits deliver the food and charge for each box, from about 60 EUR a week for
+  two people [ev:kit-box-price]. A planning app with a shopping list charges 4 EUR a
+  month, and offers a free tier with fewer recipes [ev:app-monthly-price].
+when: 2026-11-30

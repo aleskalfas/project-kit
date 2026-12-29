@@ -1,0 +1,644 @@
+pkit_schema: visual-communication:content
+schema_version: 1
+
+# The deck's pages, in the order of the talk. Its text comes from the talk's slides, cut to
+# what a slide holds under project-kit's brand. The Czech file has the same ids.
+slides:
+  # The deck's cover, the talk's opening page: its name, what it is in a sentence, drawn
+  # from the README's first line, and where to find it.
+  - id: cover
+    layout: cover
+    title: project-kit
+    subtitle: A way of working with AI coding agents, installed into your project and kept current like a dependency.
+    link: github.com/aleskalfas/project-kit
+
+  # Each of the talk's parts opens with a page of its own: its number, its name and what it
+  # covers, drawn by project-kit's part page.
+  - id: part-glance
+    use: pkit-parts/part
+    label: Part 1
+    title: pkit at a glance
+    summary: Why pkit exists, how to install it, and how its parts fit together.
+
+  - id: why
+    layout: slide
+    title: Why pkit?
+    lead: Your AI agent works fast, and forgets everything your project decided.
+    visual:
+      # Four problems a project meets with an agent left alone, each beside what pkit has
+      # the project do instead, and the part of the deck that tells it. The rows are of one
+      # kind and in no order; the answers stand on raised blocks, the column the page is
+      # about, and the problems on the open page.
+      use: piece/pairs
+      before: Left alone
+      after: With pkit
+      pairs:
+        - id: decisions
+          problem: [{text: "Choices stay in chats and in people's heads\n", style: strong}, "so the agent cannot know them, and decides again"]
+          answer: [{text: "Capture each decision, with why\n", style: strong}, "you accept it, and every session reads it"]
+          part: Part 2
+        - id: conventions
+          problem: [{text: "Conventions stay unwritten\n", style: strong}, "so the agent falls back on its own habits"]
+          answer: [{text: "Write your conventions down\n", style: strong}, "sessions load them, and agents follow them"]
+          part: Part 2
+        - id: documents
+          problem: [{text: "Docs aren't tied to the code\n", style: strong}, "so they go false, and nobody notices"]
+          answer: [{text: "Tie each doc to what it depends on\n", style: strong}, "each change rechecks the docs it affects"]
+          part: Part 4
+        - id: permissions
+          problem: [{text: "What the agent may do is never said\n", style: strong}, "so the tool guesses, action by action"]
+          answer: [{text: "Write down what it may do\n", style: strong}, "decided once, the same in every session"]
+          part: Part 3
+    documents: [README.md]
+
+  - id: fits
+    layout: slide
+    title: How pkit fits together
+    lead: "Five layers, from your decisions down to your code: each carries out the ones above it."
+    visual:
+      # The lead's order runs down the levels of a stepped pyramid: decisions at the narrow
+      # top, each layer under it wider and carrying out the decisions above it, down to your
+      # code at the wide foot. The decisions are the page's focal point. Where ideas start
+      # stands above them and leads into them alone; what is carried out runs down the
+      # pyramid's left side, and what is checked runs back up its right, each note beside
+      # its arrow.
+      use: piece/governance
+      levels:
+        - {id: decisions, head: Decisions, override: {box: accent, head: background}}
+        - {id: rules, head: "Working rules · schemas · processes"}
+        - {id: skills, head: "Skills · agents · permissions"}
+        - {id: commands, head: "pkit's commands and checks"}
+        - {id: work, head: Your code and documents}
+      start: [{text: "Where ideas start. ", style: strong}, "Talk, or a scratchpad note."]
+      down: [{text: "↓ Carried out.\n", style: strong}, "An agent reads the reasons before it acts."]
+      up: [{text: "↑ Checked.\n", style: strong}, "By default, only a person, never your AI tool, changes a decision."]
+
+  - id: install
+    layout: slide
+    title: Install pkit
+    lead: Install the tool once, then add pkit to each project with one command. Upgrades replace pkit's files, never yours.
+    visual:
+      # The lead's order runs down: the tool installed once, then pkit added to each project,
+      # then what that leaves, pkit's files beside yours. So the two commands stand first,
+      # across the page, each with a comment saying when it runs, and the project's tree
+      # under them. The legend stands beside the tree's top, where the eye leaves its first
+      # line, and the tip last, as something beside the point.
+      use: starter/panels
+      panels:
+        - use: starter/code
+          text: [
+            {text: "$ ", style: prompt}, {text: "uv tool install git+https://github.com/aleskalfas/project-kit.git@latest", style: command}, {text: "  # once\n", style: comment},
+            {text: "$ ", style: prompt}, {text: "pkit init", style: command}, {text: "  # in each project", style: comment}]
+      under:
+        use: starter/panels
+        panels:
+          - use: starter/code
+            # A real tree of a new project, cut to what a slide holds: two of pkit's folders
+            # split into pkit's part and yours, a line for more of pkit's, and two of your
+            # files. Each of pkit's files starts with its concept's sign, a full circle, and
+            # each of yours with a ring, so the two differ without their colours too, under
+            # forced colours or without colour vision. The legend says what each stands for.
+            text: [
+              "your-project/\n",
+              "├── .pkit/", {text: "       # the methodology\n", style: comment},
+              "│   ├── decisions/ ", {text: "core/", concept: pkit-notation/core}, " ", {text: "project/\n", concept: pkit-notation/yours},
+              "│   ├── rules/ ", {text: "core.md", concept: pkit-notation/core}, " ", {text: "project.md\n", concept: pkit-notation/yours},
+              "│   └── ", {text: "…", concept: pkit-notation/core}, {text: "      # and more of pkit's\n", style: comment},
+              "├── ", {text: "CLAUDE.md", concept: pkit-notation/yours}, {text: "  # loads the rules\n", style: comment},
+              "└── ", {text: "src/", concept: pkit-notation/yours}, {text: "       # your code, untouched", style: comment}]
+          - use: starter/panels
+            panels:
+              - use: starter/legend
+                entries:
+                  - {id: core, concept: pkit-notation/core, label: "pkit's files, replaced by each upgrade"}
+                  - {id: yours, concept: pkit-notation/yours, label: your files}
+            under:
+              # A way to keep pkit out of the repository, beside the page's point: project-kit's
+              # callout of the kind tip, as every note beside a point in the deck is drawn.
+              use: pkit-parts/callout
+              concept: pkit-notation/tip
+              head: Don't want pkit in your repository?
+              command: [{text: "$ ", style: prompt}, {text: "pkit visibility private", style: command}]
+              text: It stays in your clone, and your agent uses it all.
+    footer: pkit status shows what pkit set up in a project. Optional parts, called capabilities, come later.
+
+  - id: part-rules
+    use: pkit-parts/part
+    label: Part 2
+    title: From idea to rule
+    summary: Where ideas start, your decisions, what every session is told, and rules a program applies.
+
+  - id: ideas
+    layout: slide
+    title: Where ideas start
+    lead: In conversation. A scratchpad note keeps what you agreed past the session, until it becomes records, issues or docs.
+    visual:
+      # The lead's order runs left to right: a conversation, the scratchpad note that keeps
+      # what it agreed, with where such a note lies, and what a done note becomes, or that
+      # it is dropped with its reason. The note is the page's subject, so it alone takes a
+      # bar; the examples of what notes became are project-kit's own.
+      use: piece/flow
+      start: {use: starter/card, head: A conversation, text: "You and the agent shape an idea, until the session ends or its context is full."}
+      keep:
+        use: starter/panels
+        panels:
+          - {id: note, use: pkit-parts/bar, concept: pkit-notation/yours, held: {use: starter/card, head: A scratchpad note, text: "Keeps what you agreed, with no deadline, for the next session.", concept: pkit-notation/yours, fill: tint}}
+        under:
+          use: starter/code
+          text: [".pkit/scratchpad/active/\n  2026-06-01-cli-design-…\n", {text: "# open since June", style: comment}]
+      becomes:
+        use: starter/card
+        head: When it is done, it becomes
+        text: [
+          {text: "Decision records: ", style: strong}, "COR-041 and ADR-040, from a note of 3 July\n",
+          {text: "Issues: ", style: strong}, "14, one big feature, planned\n",
+          {text: "Docs: ", style: strong}, "10 use cases and 2 journeys\n",
+          "Or it is dropped, with the reason why."]
+    limit: "Nothing writes the note for you: what stays only in the conversation is lost with it."
+    documents: [.pkit/decisions/core/COR-012-scratchpad-notes.md]
+
+  - id: decisions
+    layout: slide
+    title: Decision records
+    lead: A decision record keeps one choice and why it was made. Where it lives says what it is about, and who may change it.
+    visual:
+      # Two questions place each record: what it is about, how work is done or what you
+      # build, which the two groups tell, the group of one under its head through the
+      # piece's headed group, so its card ends where the row's other cards end; and whose it is, pkit's or yours, which each
+      # record's concept tells by its colour and its sign. Each record's folder is its tag.
+      use: starter/panels
+      panels:
+        - id: work
+          use: starter/list
+          span: wide
+          head: How work is done
+          items:
+            - {id: cor, head: "COR: pkit's principles", tag: .pkit/decisions/core/, text: "Upgrades replace them, so you never edit them.", concept: pkit-notation/core, fill: tint}
+            - {id: prj, head: "PRJ: your way of working", tag: .pkit/decisions/project/, text: "Yours alone: no upgrade ever writes here.", concept: pkit-notation/yours, fill: tint}
+        - id: build
+          use: piece/headed
+          head: What you build
+          body: {use: starter/card, head: "ADR: your architecture", tag: "docs/architecture/decisions/", text: "At a path you choose, kept with your system's docs.", concept: pkit-notation/yours, fill: tint}
+    limit: "Writing and reviewing a record takes time: worth it only for choices that later work builds on."
+    documents: [.pkit/decisions/README.md]
+
+  - id: found
+    layout: slide
+    title: Decided once, found later
+    lead: You accept a decision before work builds on it. Later, an agent finds the decision before changing the files it covers.
+    visual:
+      # One record, PRJ-002, through its life, in three numbered steps read left to right:
+      # the agent drafts it and ties the release guide to it, you accept it in the pull
+      # request, and a later session finds it behind the guide. Your step takes your
+      # concept, as your steps do on the capabilities deck.
+      use: starter/panels
+      panels:
+        - id: drafts
+          use: starter/panels
+          panels:
+            - {id: step, head: "1  The agent drafts it", text: "It writes the record, and ties to it the guide that carries it out."}
+          under:
+            use: starter/code
+            text: ["status: proposed\n", {text: "# release/README.md\n", style: comment}, "+ record: [PRJ-002]"]
+        - id: accept
+          use: starter/panels
+          panels:
+            - {id: step, use: pkit-parts/bar, concept: pkit-notation/yours, held: {use: starter/card, head: "2  You accept it", text: "You see it before it merges, while it is cheapest to change.", concept: pkit-notation/yours, fill: tint}}
+          under:
+            use: starter/code
+            text: [{text: "# the pull request\n", style: comment}, "- status: proposed\n+ status: accepted"]
+        - id: finds
+          use: starter/panels
+          panels:
+            - {id: step, head: "3  A later session finds it", text: "Knowing none of your reasons, it looks up the records first."}
+          under:
+            use: starter/code
+            text: [{text: "$ ", style: prompt}, {text: "pkit refs records-for \\\n", style: command}, "  .pkit/release/README.md\n  PRJ-002  Version-bump …"]
+    limit: Only records tied to a file are found, directly or through a document that depends on it.
+    documents: [.pkit/decisions/core/COR-065-records-and-projection.md]
+
+  - id: sessions
+    layout: slide
+    title: What every session is told
+    lead: A few short rules on how to work, pkit's and yours. Records are too many to load, so each rule names the one behind it.
+    visual:
+      # One rule and what stands above and below it, in their order: the decision it
+      # carries out, the rule every session is told, and what the agent then does. Beside
+      # them, what is loaded at the start of every session and what is looked up when
+      # needed.
+      use: starter/panels
+      panels:
+        - id: chain
+          use: starter/layers
+          level: {use: piece/rung}
+          levels:
+            - {id: record, head: "COR-065, a decision record", text: "Records are read to change things, not loaded."}
+            - {id: rule, head: "Rule 22, told to every session", text: "Before changing files, read their records."}
+            - {id: act, head: What the agent does, text: "Runs pkit refs records-for, reads what it lists."}
+        - id: loaded
+          use: starter/code
+          text: [
+            {text: "# loaded at the start of every session\n", style: comment},
+            ".pkit/rules/", {text: "core.md", concept: pkit-notation/core}, {text: "     # pkit's\n", style: comment},
+            ".pkit/rules/", {text: "project.md", concept: pkit-notation/yours}, {text: "  # yours\n\n", style: comment},
+            {text: "# looked up when needed\n", style: comment},
+            {text: "$ ", style: prompt}, {text: "pkit refs records-for <files>\n", style: command},
+            {text: "$ ", style: prompt}, {text: "pkit rule-sets reach <paths>", style: command}]
+    limit: "A rule is advice: an agent can still break it."
+    documents: [.pkit/rules/README.md]
+
+  - id: schemaslook
+    layout: slide
+    title: What schemas and processes look like
+    lead: "A schema is two files: the rule as data, and the shape that data must have. A process is a schema of stages and moves."
+    visual:
+      # A schema's two files side by side, in the lead's order, then a process, which is
+      # one kind of schema and comes from a capability, not from core pkit; under them,
+      # the commands core pkit brings for both, so no capability builds its own.
+      use: starter/panels
+      panels:
+        - id: data
+          use: starter/code
+          text: [{text: "# privilege-catalog.yaml\n", style: comment}, "vcs-history-rewrite:\n  guardrail: true\n  recognize: …"]
+        - id: shape
+          use: starter/code
+          text: [{text: "# ….schema.json\n", style: comment}, "\"required\": [\n  \"description\",\n  \"recognize\"],"]
+        - id: process
+          use: starter/code
+          text: [{text: "# a capability's process\n", style: comment}, "- from: review\n  to: done\n  authorisation: user"]
+      under:
+        use: starter/code
+        text: [
+          {text: "# core pkit brings these, so no capability builds its own\n", style: comment},
+          {text: "$ ", style: prompt}, {text: "pkit new schema", style: command}, "       ", {text: "$ ", style: prompt}, {text: "pkit validate", style: command}, "         ", {text: "$ ", style: prompt}, {text: "pkit data validate\n", style: command},
+          {text: "$ ", style: prompt}, {text: "pkit process new", style: command}, "      ", {text: "$ ", style: prompt}, {text: "pkit process status", style: command}, "   ", {text: "$ ", style: prompt}, {text: "pkit process move", style: command}]
+    limit: pkit validate checks that a file has its shape, not that the rule in it is right.
+    documents: [.pkit/schemas/README.md]
+
+  - id: schemas
+    layout: slide
+    title: How a capability uses a process
+    lead: project-management brings the issue workflow. pkit's engine checks every move, so the capability wrote no engine of its own.
+    visual:
+      # The issue workflow as a task board, each state headed by the move that brings work
+      # there, your moves marked by your concept; a Feature in progress tries to close and
+      # the engine refuses it, since its gate fails.
+      use: piece/board
+      at: {item: in-progress}
+      to: {item: done}
+      states:
+        - {id: todo, head: Todo}
+        - {id: backlog, head: Backlog, move: [{text: "you schedule it", style: named, concept: pkit-notation/yours}]}
+        - {id: in-progress, head: In Progress, move: the agent starts}
+        - {id: review, head: Review, move: the agent opens a pull request}
+        - {id: done, head: Done, move: [{text: "you merge it", style: named, concept: pkit-notation/yours}]}
+      work: [{text: "Feature #2270", style: strong}]
+      answer: [{text: "Refused: ", style: strong}, "7 of its boxes are unticked"]
+    limit: "pkit brings the engine, not a process: the one in use today comes with the project-management capability."
+    footer: The agent reads the same refusal from pkit process status, instead of guessing where work stands.
+    documents: [.pkit/capabilities/project-management/schemas/workflow.yaml]
+
+  - id: part-agent
+    use: pkit-parts/part
+    label: Part 3
+    title: How the agent works
+    summary: Procedures, roles, and what each agent may do.
+
+  # Where skills come from: the chain from a decision down to the file you get, read from
+  # its top down, each step with one example, decision records, the kind the next page
+  # walks, and why pkit has the step.
+  - id: skillsfrom
+    layout: slide
+    title: Where skills come from
+    lead: Each kind of file pkit's decisions define gets a skill for the choices, and a command for the exact part.
+    visual:
+      use: pkit-parts/chain
+      example-head: For example
+      why-head: Why pkit splits the work this way
+      steps:
+        - id: decision
+          head: The decision
+          text: defines a kind of file
+          example: [{text: "COR-006", style: strong}, " decision records"]
+          why: The reason lives in one place. The skill points to it and never copies it.
+        - id: skill
+          head: The skill
+          text: writes one as decided
+          example: [{text: decision-author, style: strong}]
+          why: A command cannot pick a name or write the body. Without a skill, agents skipped the writing rules.
+        - id: command
+          head: The command
+          text: creates the file
+          example: [{text: "$ ", style: prompt}, {text: "pkit new decision", style: command}]
+          why: An agent can miscount. A record written by hand once got a wrong number.
+        - id: file
+          head: What you get
+          text: a new file, ready to fill in
+          example: The next number, proposed until you accept it
+          why: Each file of a kind has one shape, whoever writes it.
+    limit: pkit's skills cover only pkit's own files. For work that keeps coming back in your project, you write your own.
+    documents: [.pkit/skills/README.md]
+
+  # One skill, step by step: decision-author's ten steps in two columns, the sixth, which
+  # runs the command, marked on the accent, and under them what the command prints.
+  - id: skills
+    layout: slide
+    title: One skill, step by step
+    lead: The agent follows the steps in order. At step 6 it runs the command, so the number and the layout are always right.
+    visual:
+      use: piece/checklist
+      head: "The skill decision-author: a new decision record"
+      first:
+        - {id: gates, number: "1", text: Check that its decisions are accepted}
+        - {id: kind, number: "2", text: Pick the kind of record}
+        - {id: rules, number: "3", text: Read the writing rules}
+        - {id: shape, number: "4", text: "Read the record's shape"}
+        - {id: name, number: "5", text: Pick a short name}
+        - {id: create, number: "6", text: Create the file, note: its command, mark: marked}
+      then:
+        - {id: body, number: "7", text: Write the body}
+        - {id: check, number: "8", text: Check it against the rules}
+        - {id: edits, number: "9", text: Name its edits to other records}
+        - {id: show, number: "10", text: Show you the draft}
+        - {id: commit, number: "11", text: "Commit, after you approve"}
+        - {id: accept, number: "12", text: "Have it accepted, then make its edits"}
+      under:
+        use: starter/code
+        text: [{text: "$ ", style: prompt}, {text: "pkit new decision project test-coverage-floor", style: command}]
+    limit: "Nothing checks that an agent used the skill: the command creates the file either way."
+    documents: [.pkit/decisions/core/COR-005-bundle-pattern.md]
+
+  # Where agents come from: the same chain as where skills come from, from a decision down
+  # to what the agent catches, each step with one example, the critic, and why pkit has it.
+  - id: agentsfrom
+    layout: slide
+    title: Where agents come from
+    lead: "When the same kind of check keeps coming back, a decision names a role for it: one job, and only the tools it needs."
+    visual:
+      use: pkit-parts/chain
+      example-head: For example
+      why-head: Why pkit has agents
+      steps:
+        - id: decision
+          head: The decision
+          text: names a role
+          example: [{text: "COR-024", style: strong}, " a second opinion"]
+          why: A decision makes each check one role's job. By default, nobody watches the whole system.
+        - id: agent
+          head: The agent
+          text: does one job
+          example: [{text: critic, style: strong}]
+          why: The agent that writes agrees with itself. A second agent does not.
+        - id: limit
+          head: Its limit
+          text: only the tools it needs
+          example: Reads only
+          why: A reviewer that cannot edit stays independent.
+        - id: catches
+          head: What it catches
+          text: so you do not have to
+          example: "A draft's gaps, before you read it"
+          why: "Caught here, a mistake costs an agent's time, not yours."
+    limit: "The AI tool enforces an agent's tools. Which files it may change is a rule it follows, not a lock."
+    documents: [.pkit/agents/README.md]
+
+  # One piece of work, and who sees it: the stops from the draft to the merge, left to
+  # right, each with what it does and, at its foot, what it may do; yours takes your concept.
+  - id: agents
+    layout: slide
+    title: One piece of work, and who sees it
+    lead: "Each role sees the work at its own moment: the critic before you, the reviewers on the change."
+    visual:
+      use: piece/stops
+      stops:
+        - {id: writer, head: Your agent, text: Writes the draft., limit: the tools you allow}
+        - {id: critic, head: Critic, text: Opposes the draft before you see it., limit: reads only, after: next}
+        - {id: architect, head: Architect, text: "When the draft touches the whole system, checks that it fits.", limit: edits only architecture docs, after: next}
+        - {id: you, head: You, text: Decide., concept: pkit-notation/yours, fill: tint, bar: left, after: next}
+        - {id: reviewers, head: Reviewers, text: "Check the change: its writing, its conventions, its rules.", limit: never edit what they check, after: next}
+    limit: Every review round costs several agent runs.
+    documents: [.pkit/decisions/core/COR-024-critic-and-architect-agents.md]
+
+  # What every agent comes with: pkit's agent plus your paths gives the agent your AI tool
+  # gets, the placeholder pkit's and the path yours, each by its concept's sign; under
+  # them, the three ties pkit keeps.
+  - id: agentswired
+    layout: slide
+    title: What every agent comes with
+    lead: Each agent arrives tied to its decisions and pointed at your folders. pkit fills in your paths and checks every tie.
+    visual:
+      use: piece/sum
+      first-head: pkit's agent
+      first:
+        use: starter/code
+        text: [{text: "# …/core/architect.md\n", style: comment}, "gates: [COR-024, …]\nowns: […, ", {text: "<adr-records>", concept: pkit-notation/core}, "]"]
+      plus-head: Your paths
+      plus:
+        use: starter/code
+        text: [{text: "# …/overlay.yaml\n", style: comment}, "adr-records:\n  - ", {text: "…/decisions/", concept: pkit-notation/yours}]
+      gives-head: The agent your AI tool gets
+      gives:
+        use: starter/code
+        text: [{text: "# .claude/…/architect.md\n", style: comment}, "gates: [COR-024, …]\nowns: […, ", {text: "…/decisions/", concept: pkit-notation/yours}, "]"]
+      under:
+        use: starter/card
+        text: [
+          {text: "Its decisions: ", style: strong}, "its first lines name the decisions it follows and the documents it reads.\n",
+          {text: "Checked: ", style: strong}, "pkit validate checks every name, and that no two agents own the same file.\n",
+          {text: "Kept current: ", style: strong}, "each upgrade deploys it again, with your paths."]
+    limit: "You never edit pkit's agents. For a different role, you write your own in .pkit/agents/project/."
+    documents: [.pkit/decisions/core/COR-013-agent-architecture.md]
+
+  - id: permissions
+    layout: slide
+    title: Where permissions come from
+    lead: "Three kinds of limit take one path: from your files, through your AI tool, to every call."
+    visual:
+      # Three kinds of limit, each its own example, share one path read from left to
+      # right: each lane named by its kind at its left, then the file the project writes
+      # it in, shown as the file holds it, an arrow into the AI tool, the tool's own file
+      # and what it does with it, an arrow out, and what happens when an agent tries
+      # something the limit stops: the attempt, as the agent would issue it, over the
+      # output it meets. The tool is one frame outlined in the accent round every lane, the
+      # page's focal point: every kind passes through the same tool. The paths and lines
+      # are the repository's, cut to the lines that write each limit; an ellipsis marks
+      # what a path or a line leaves out, and the grant's lines stand without the list's
+      # dash and indent.
+      use: pkit-brand/permission-gate
+      data-head: "1  Written in your project"
+      tool-head: "2  Your AI tool gets"
+      call-head: "3  An agent tries"
+      kinds:
+        - id: guardrails
+          kind: All agents
+          data: [{text: ".pkit/…/privilege-catalog.yaml\n", style: path}, "destructive-fs:\n  guardrail: true"]
+          tool: [{text: ".claude/settings.json\n", style: path}, "a deny of ", {text: "Bash(rm -r:*)", style: code}]
+          tries: [{text: "rm -r build/", style: code}]
+          call: [{text: "Refused\n", style: result}, "in every mode"]
+        - id: own-tools
+          kind: "One agent's tools"
+          data: [{text: ".pkit/agents/core/critic.md\n", style: path}, "tools: [Read, Glob, Grep, WebFetch]"]
+          tool: [{text: ".claude/…/critic.md\n", style: path}, "with only these tools"]
+          tries: [{text: "Edit(notes.md)", style: code}]
+          call: [{text: "Can't\n", style: result}, "it only reads"]
+        - id: one-agent
+          kind: "One agent's rule"
+          data: [{text: "…/project-management/…/grants.yaml\n", style: path}, "subject: agent:project-manager\nprivilege: '[…issue-tracker-write]'\neffect: deny"]
+          tool: [{text: "permission-hook.py\n", style: path}, "run before each call"]
+          tries: [{text: "gh issue edit …", style: code}]
+          call: [{text: "Refused\n", style: result}, "it uses pkit's\nvalidating command"]
+    # The caution about where a deny stops holding stands in the footer, the slide's line
+    # for what lies beside its point, so the lanes keep the room their kinds' names take.
+    footer: A deny stops the forms of a command pkit can tell. A command hidden behind another can slip past.
+
+  # Permissions on day one: what a fresh install writes into your AI tool's settings, and
+  # what pkit says of it, side by side; under them, the tip for agents left unwatched, its
+  # command named in its sentence.
+  - id: permday1
+    layout: slide
+    title: Permissions on day one
+    lead: A fresh install refuses destructive commands and allows routine ones, so the prompts you still see are worth reading.
+    visual:
+      use: piece/beside
+      left:
+        use: starter/code
+        text: [{text: "# .claude/settings.json, after install\n", style: comment}, "\"deny\": [\"Bash(rm -rf:*)\", \"Bash(sudo:*)\",\n  \"Bash(git push --force:*)\", …],\n\"allow\": [\"Bash(git:*)\", \"Bash(pkit:*)\", …]"]
+      right:
+        use: starter/code
+        text: [{text: "$ ", style: prompt}, {text: "pkit permissions explain\n", style: command}, "deny  destructive-fs        guardrail\ndeny  privilege-escalation  guardrail\ndeny  vcs-history-rewrite   guardrail"]
+      under:
+        use: pkit-parts/callout
+        concept: pkit-notation/tip
+        head: Agents working with nobody watching?
+        text: pkit permissions setup autonomy adds a profile, the hook and the OS sandbox, except on macOS, and checks the result.
+    limit: "Without the hook, a rule for one agent is not applied: the settings bind every agent alike."
+    documents: [.pkit/permissions/README.md]
+
+  - id: part-consistent
+    use: pkit-parts/part
+    label: Part 4
+    title: Staying consistent
+    summary: What pkit checks, and documents that stay true.
+
+  # What pkit checks, and why: the two kinds of check side by side, each under its name,
+  # its command typed at its prompt and what it finds; under them, the three reasons, each
+  # led by its name.
+  - id: checks
+    layout: slide
+    title: What pkit checks, and why
+    lead: The whole project, and each change before it merges. An agent acts on what files say, and never doubts them.
+    visual:
+      use: starter/panels
+      panels:
+        - id: whole
+          use: starter/list
+          head: The whole project
+          items:
+            - id: validate
+              use: starter/code
+              text: [
+                {text: "$ ", style: prompt}, {text: "pkit validate\n", style: command},
+                {text: "# each file against its schema, and\n# each name a skill or an agent cites", style: comment}]
+        - id: change
+          use: starter/list
+          head: Each change, before it merges
+          items:
+            - id: diff
+              use: starter/code
+              text: [
+                {text: "$ ", style: prompt}, {text: "pkit friction check\n", style: command},
+                {text: "# a document tied to what changed,\n# with no answer", style: comment}]
+      under:
+        # The three reasons, in one row of a table: no box of their own, so they read as
+        # what stands behind the two checks.
+        use: starter/table
+        inset: none
+        rows:
+          - id: why
+            cells:
+              - {id: forget, head: People forget, text: "A change updates one file. What depends on it is somewhere else."}
+              - {id: review, head: Reviews miss it, text: "A review reads the change, not the file it left stale."}
+              - {id: trust, head: Agents trust files, text: "An agent acts on what a file says, and never doubts it."}
+    limit: "A check finds what is broken or unanswered. Whether a document is still right, a reviewer judges."
+    documents: [.pkit/decisions/core/COR-050-anchors-and-friction.md]
+
+  # One tie, checked: the file a change renames on the left, tied to the three documents
+  # that name it on the right, under their head, each its name over its path, each tie an
+  # arrow from the document to the file, drawn broken; beside them, the rename and what the change check
+  # prints, the three documents named by the same paths.
+  - id: checked
+    layout: slide
+    title: One tie, checked
+    lead: Rename a file, and the documents tied to it are named before the change merges.
+    visual:
+      use: starter/panels
+      panels:
+        - id: ties
+          use: piece/dependents
+          span: wide
+          tie: {use: piece/broken-tie, arrow: end}
+          left:
+            - {id: file, path: scripts/latest_tag.py, text: ["renamed to ", {text: last_tag.py, style: code}]}
+          head: Documents that name it
+          right:
+            - {id: guide, head: The release guide, path: .pkit/release/README.md}
+            - {id: use-case, head: Use case UC-008, path: …/UC-008-release-backbone.md}
+            - {id: requirement, head: Requirement REQ-031, path: …/REQ-031-cli-from-…-url.md}
+          ties:
+            - {id: guide-file, from: {item: "right[guide]"}, to: {item: "left[file]"}}
+            - {id: use-case-file, from: {item: "right[use-case]"}, to: {item: "left[file]"}}
+            - {id: requirement-file, from: {item: "right[requirement]"}, to: {item: "left[file]"}}
+        - id: run
+          use: starter/code
+          text: [
+            {text: "$ ", style: prompt}, {text: "git mv scripts/latest_tag.py \\\n    scripts/last_tag.py\n", style: command},
+            {text: "$ ", style: prompt}, {text: "pkit friction check\n", style: command},
+            "  .pkit/release/README.md\n    dead-anchor  …/latest_tag.py\n",
+            "  …/UC-008-release-backbone.md\n    dead-anchor  …/latest_tag.py\n",
+            "  …/REQ-031-cli-from-…-url.md\n    dead-anchor  …/latest_tag.py\n",
+            "Result: failed"]
+    limit: It checks that every tie leads somewhere, not that the document is still right.
+    documents: [.pkit/decisions/core/COR-050-anchors-and-friction.md]
+
+  # Docs that know when they're wrong: what the change check prints for a document whose
+  # file changed, and beside it the three answers that clear it, each named in the strong
+  # type.
+  - id: docs
+    layout: slide
+    title: Docs that know when they're wrong
+    lead: "When something a document depends on changes, the change must answer for it: updated, still true, or fixed later."
+    visual:
+      use: starter/panels
+      panels:
+        - id: check
+          use: starter/list
+          head: The check names the document
+          items:
+            - id: run
+              use: starter/code
+              text: [
+                {text: "# the change edits .changie.yaml\n", style: comment},
+                {text: "$ ", style: prompt}, {text: "pkit friction check\n", style: command},
+                "  .pkit/release/README.md\n    friction  path .changie.yaml\n      … carries no answer\n",
+                "Result: failed"]
+        - id: answers
+          use: starter/table
+          inset: none
+          head: The change answers in one of three ways
+          rows:
+            - id: updated
+              cells: [{head: Updated, span: narrow}, {text: The change fixed the document too., span: wide}]
+            - id: unchanged
+              cells: [{head: Still true, span: narrow}, {text: "Nothing in it became wrong. The answer says why, and a reviewer checks it.", span: wide}]
+            - id: deferred
+              cells: [{head: Fixed later, span: narrow}, {text: "The answer names the issue that will fix it. Until then, pkit friction debt lists it.", span: wide}]
+    limit: Only documents you list, with what they depend on, are covered. The rest go stale as before.
+    documents: [.pkit/decisions/core/COR-050-anchors-and-friction.md]
+
+  # The closing page, drawn as the cover is: the talk ends where it began, on the deep
+  # indigo, with where to find everything it showed.
+  - id: questions
+    layout: cover
+    title: Questions?
+    subtitle: "Everything shown is in project-kit's own repository, built with pkit itself."
+    link: github.com/aleskalfas/project-kit

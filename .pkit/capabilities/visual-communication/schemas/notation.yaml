@@ -1,4 +1,4 @@
-# A notation's concepts, `libraries/<notation>/<version>/notation.yaml` in the location
+# A notation's concepts, `libraries/<place>/<version>/notation.yaml` in the location
 # (visual-communication DEC-001 point 5, DEC-004 point 10): the concepts of one subject,
 # each mapped to `{colour: <family>}`, a colour family the foundations declare, never to a
 # value. A concept may hold its icon, an outline, or map to a shape the foundations

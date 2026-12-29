@@ -1,0 +1,7 @@
+component: project-management
+kind: none
+body: >
+  Internal. A record decides that a Task may carry a discipline, such as visual,
+  that names the producer agent that builds it, and that the build command builds
+  only Tasks with none. The commands that carry it out ship later, so nothing you
+  run changes yet.

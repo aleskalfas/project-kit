@@ -24,7 +24,9 @@ pieces (DEC-002 points 1 and 2).
 The files of a folder are listed as git sees them: tracked, and untracked but not ignored.
 Outside a git repository, the folder is walked. A link is listed only where a caller asks
 for links too (`listed`), as the reading of a picture file does, to tell a name that finds a
-link from one that finds nothing. What a commit holds is read from git alone (`files_at`,
+link from one that finds nothing. The paths of the whole repository that content may name
+are listed as git lists them, without asking whether the working tree holds each
+(`repository_files`). What a commit holds is read from git alone (`files_at`,
 `file_at`). Whether a path is one git keeps is git's word too (`ignored`), and so is whether
 git hands it to a large-file store (`in_store`).
 """
@@ -277,11 +279,23 @@ def files(root: Path, folder: str) -> list[str]:
 def listed(root: Path, folder: str) -> list[str]:
     """The files under `folder` that `files` lists, and each link among them that git lists,
     or that lies there outside a git repository. In path order."""
-    if not _in_repository(root):
+    if not in_repository(root):
         return walked(root, folder, links=True)
     found = _git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", folder)
     entries = {entry for entry in found.decode("utf-8").split("\0") if entry}
     return sorted(rel for rel in entries if _plain_file(root / rel) or (root / rel).is_symlink())
+
+
+def repository_files(root: Path) -> list[str]:
+    """Every path git lists in the repository at `root`, relative to it, in path order: one
+    its index holds, whether or not the working tree holds it, as where a sparse checkout
+    leaves it out, and one not yet tracked and not ignored. The file system is never asked
+    (visual-communication DEC-056 point 2). Outside a git repository, the files that lie
+    under `root`, walked. Raises GitFailed."""
+    if not in_repository(root):
+        return walked(root, "")
+    found = _git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    return sorted({entry for entry in found.decode("utf-8").split("\0") if entry})
 
 
 def files_at(root: Path, commit: str, folder: str) -> list[str]:
@@ -301,7 +315,7 @@ def ignored(root: Path, paths: Iterable[str]) -> list[str]:
     """Those of `paths`, relative to `root`, that git ignores, whether or not a file lies
     there, so a commit would leave a file written there out: a tracked file is not one, and
     outside a git repository none is. Raises GitFailed."""
-    if not _in_repository(root):
+    if not in_repository(root):
         return []
     asked = "\0".join(paths).encode("utf-8")
     found = _git(root, "check-ignore", "-z", "--stdin", literal=False, given=asked, passes=(0, 1))
@@ -313,7 +327,7 @@ def in_store(root: Path, paths: Iterable[str]) -> list[str]:
     attribute `filter=lfs`, so a commit holds the store's pointer in their place, not their
     bytes: none outside a git repository. Raises GitFailed."""
     asked = list(paths)
-    if not asked or not _in_repository(root):
+    if not asked or not in_repository(root):
         return []
     given = "\0".join(asked).encode("utf-8")
     found = _git(root, "check-attr", "-z", "--stdin", "filter", literal=False, given=given)
@@ -345,7 +359,8 @@ def _git(
     return proc.stdout
 
 
-def _in_repository(root: Path) -> bool:
+def in_repository(root: Path) -> bool:
+    """Whether `root` lies in a git repository: it, or a folder above it, holds `.git`."""
     return any((folder / ".git").exists() for folder in (root, *root.parents))
 
 

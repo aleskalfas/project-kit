@@ -1,0 +1,5 @@
+component: living-docs
+kind: none
+body: >
+  project-kit's own documentation registers the captured results of a trial as
+  a source a page anchors. No capability behaviour changes.

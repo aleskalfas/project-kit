@@ -1,0 +1,10 @@
+component: software-engineering
+kind: patch
+custom:
+  category: Changed
+requires_backbone: release
+body: >
+  The `docs-reviewer` learns from `pkit delegation levels` whether it is the
+  project's delegate, in place of reading the backbone configuration (COR-072,
+  #3417). As before, it blocks where it is, since it would check answers it may
+  have decided. It needs the backbone this release ships.

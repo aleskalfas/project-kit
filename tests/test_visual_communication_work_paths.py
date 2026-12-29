@@ -11,11 +11,12 @@ import json
 import subprocess
 from pathlib import Path
 
-from project_kit import write_categories
+from project_kit import agent_overlay_values, write_categories
 from tests.in_process import load, run_main
 from tests.visual_communication_project import (
     CAPABILITY,
     CONFIG,
+    REPO,
     bound,
     project,
     write,
@@ -112,4 +113,5 @@ def test_the_capability_declares_the_designers_category_with_this_query() -> Non
         "work-paths",
     )
     designer = write_categories.capability_agents(CAPABILITY)["graphic-designer"]
-    assert write_categories.owned_placeholders(designer) == {"visual-communication.work"}
+    reader = agent_overlay_values.load(REPO)
+    assert write_categories.owned_placeholders(reader, designer) == {"visual-communication.work"}

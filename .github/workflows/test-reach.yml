@@ -1,0 +1,117 @@
+name: test-reach
+
+# The traced run (ADR-114 point 2): on each push to `main`, the whole suite runs with
+# the recorder in every Python process, and records the files each test reaches.
+# Once every part passed, the map is built from the records and kept with the run as
+# the artifact `test-reach-map`, never in the tree. On a pull request, the selector
+# reads the newest map such a run kept (`scripts/suite_selection/`).
+#
+# The suite runs in five parts side by side: four slices of the parallel pass, cut as
+# `checks` cuts them, and the tests marked `serial`, in one process. A part that fails
+# leaves the run with no map. The map's job runs only once every part passed.
+#
+# One traced run at a time: a push while one runs waits, and a newer push takes the
+# place of one still waiting, so the newest commit is traced next. Nothing cancels a
+# run that has started. It gates nothing, and no pull request waits on it.
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: test-reach
+  cancel-in-progress: false
+
+jobs:
+  trace:
+    name: trace ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/4", "2/4", "3/4", "4/4", "serial"]
+    steps:
+      - name: Checkout (full history, as the whole run has it)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Install project (clean resolve)
+        run: uv sync
+
+      - name: Sync (provisions the query commands)
+        run: uv run pkit sync
+
+      - name: Run the part traced
+        env:
+          PKIT_PART: ${{ matrix.part }}
+        run: |
+          records="$RUNNER_TEMP/records"
+          if [ "$PKIT_PART" = serial ]; then
+            exec uv run python -m tests.reach run --out "$records" --allow-empty -- -q -m serial
+          fi
+          exec uv run python -m tests.reach run --out "$records" -- -q -n auto -m "not serial" "--shard=$PKIT_PART"
+
+      - name: Keep the part's records
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reach-records-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/records/
+          if-no-files-found: ignore
+          retention-days: 1
+
+  map:
+    name: build the map
+    needs: trace
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Install project (clean resolve)
+        run: uv sync
+
+      - name: Fetch every part's records
+        uses: actions/download-artifact@v4
+        with:
+          pattern: test-reach-records-*
+          path: ${{ runner.temp }}/records
+
+      - name: Build the map
+        run: |
+          mkdir -p "$RUNNER_TEMP/map"
+          uv run python -m tests.reach map --records "$RUNNER_TEMP"/records/* --parts 5 --out "$RUNNER_TEMP/map/test-reach-map.json.gz"
+
+      - name: Keep the map
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reach-map
+          path: ${{ runner.temp }}/map/test-reach-map.json.gz
+          if-no-files-found: error
+          retention-days: 30

@@ -7,10 +7,16 @@ builder and its one parser. Two seams post events through it, and each keeps a
 fold of its own:
 
   * the ownership seam (``_lib/instance_ownership``, [pkit:ADR-041] point 3):
-    ``claim``, ``handoff``, ``abandon`` and ``release`` on an issue of work;
+    ``claim``, ``handoff``, ``abandon`` and ``release`` on an issue of work,
+    and, in a project with a topology, ``renew``, by which the owner's work
+    renews its claim on a Task ([project-management:DEC-059-topology-of-seats]
+    point 9);
   * the state-issue seam (``_lib/state_issues``, [pkit:ADR-071] point 5):
-    ``state-claim``, ``state-release`` and ``state-force-release`` on a state
-    issue ([project-management:DEC-058-state-issues]).
+    ``state-claim``, ``state-release``, ``state-force-release``,
+    ``state-session``, ``state-pace`` and ``state-pace-clear`` on a state issue
+    ([project-management:DEC-058-state-issues],
+    [project-management:DEC-084-seat-session-address] point 1,
+    [project-management:DEC-082-pace-of-subagents] point 6).
 
 Each seam names its event types and their payload, here in :data:`EVENT_TYPES`
 and in the capability's ``audit-log`` schema. Neither builds a stamp itself.
@@ -86,7 +92,11 @@ _OWNER_FIELDS = ("instance", "seat", "seat_number", "clone", "name", "id")
 
 #: Every event type the facility builds, by name. The ownership types keep
 #: the names DEC-043 point 3 gives them. A handoff's seat, number and key are
-#: those of the instance it goes to (ADR-041 point 7).
+#: those of the instance it goes to (ADR-041 point 7), and its reason is the one
+#: `handoff-issue --to-instance` is given, so the event is the handoff's record.
+#: A renewal names the seat, its number and the key of the claim it renews
+#: (DEC-059 point 9). Like every ownership event, it reads as one line, so the
+#: renewals a Task's work posts do not flood its timeline (DEC-044 point 4).
 EVENT_TYPES: dict[str, EventType] = {
     t.name: t
     for t in (
@@ -94,12 +104,13 @@ EVENT_TYPES: dict[str, EventType] = {
         EventType(
             "handoff",
             OWNERSHIP,
-            ("instance", "to", "seat", "seat_number", "clone", "name", "id"),
+            ("instance", "to", "seat", "seat_number", "clone", "name", "reason", "id"),
             ("instance", "to"),
             "🤝",
         ),
         EventType("abandon", OWNERSHIP, _OWNER_FIELDS, ("instance",), "🚪"),
         EventType("release", OWNERSHIP, _OWNER_FIELDS, ("instance",), "✅"),
+        EventType("renew", OWNERSHIP, _OWNER_FIELDS, ("instance",), "🔄"),
         EventType(
             "state-claim",
             STATE_ISSUE,
@@ -120,6 +131,27 @@ EVENT_TYPES: dict[str, EventType] = {
             ("key", "clone", "place", "reason", "id"),
             ("key", "clone", "place", "reason"),
             "⚠️",
+        ),
+        EventType(
+            "state-session",
+            STATE_ISSUE,
+            ("key", "clone", "name", "machine", "address", "process", "id"),
+            ("key", "clone", "name", "machine"),
+            "🪑",
+        ),
+        EventType(
+            "state-pace",
+            STATE_ISSUE,
+            ("key", "value", "setter", "seat", "clone", "forced", "id"),
+            ("key", "value", "setter"),
+            "🪑",
+        ),
+        EventType(
+            "state-pace-clear",
+            STATE_ISSUE,
+            ("key", "whose", "setter", "seat", "clone", "forced", "id"),
+            ("key", "whose", "setter"),
+            "🪑",
         ),
     )
 }
@@ -256,10 +288,35 @@ def _owner_payload(ev: Event) -> str:
 
 
 def _state_payload(ev: Event) -> str:
+    if ev.type == "state-session":
+        return (
+            f"{code(_shown(ev, 'key'))} · clone {code(_shown(ev, 'clone'))}"
+            f" · session {code(_shown(ev, 'name'))} on {code(_shown(ev, 'machine'))}"
+        )
+    if ev.type in ("state-pace", "state-pace-clear"):
+        return _pace_payload(ev)
     return (
         f"{code(_shown(ev, 'key'))} · clone {code(_shown(ev, 'clone'))}"
         f" at {_shown(ev, 'place') or 'an unnamed place'}"
     )
+
+
+def _pace_payload(ev: Event) -> str:
+    """A setting or a clear of a seat's pace, with its setter: a person, or the
+    directing seat, each with its clone's key where the event names one."""
+    if ev.type == "state-pace":
+        said = f"pace {code(_shown(ev, 'value'))}, set by "
+    elif ev.get("whose") == "person":
+        said = "the person's pace cleared by "
+    else:
+        said = "the directing seat's pace cleared by "
+    seat = _shown(ev, "seat")
+    said += f"the seat {code(seat)}" if seat else "a person"
+    if _shown(ev, "clone"):
+        said += f" · clone {code(_shown(ev, 'clone'))}"
+    if ev.get("forced"):
+        said += " · by force"
+    return f"{code(_shown(ev, 'key'))} · {said}"
 
 
 def one_line(value: str) -> str:

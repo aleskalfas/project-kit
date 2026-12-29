@@ -8,7 +8,8 @@ history (`friction_history`) and both checks build on it without a cycle
 - `run_git` runs one git command, `commit_of` resolves a name to a commit.
 - `CommitTree` is one commit's files, read from git objects — nothing is
   checked out — with each file's mode and object (`entry`), gitlinks included;
-  through an open `BlobReader` where its caller gives one.
+  through one `BlobReader`, its caller's or its own, so no git process per
+  file, and from a listing read once for the run.
 - `DiffEntry` is one path a diff or a log lists; from `git log --raw` it
   carries the file's entry after the commit and at each parent, so whether a
   commit put a file back as it stood elsewhere is told by object id, with no
@@ -25,6 +26,7 @@ from __future__ import annotations
 import functools
 import re
 import subprocess
+import weakref
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -91,28 +93,88 @@ def _tree_records(listed: bytes) -> Iterable[tuple[str, str, str, str]]:
         yield path.decode("utf-8", "surrogateescape"), mode, kind, obj
 
 
+@dataclass(frozen=True)
+class _Listing:
+    """One commit's files as `git ls-tree -r` lists them: every entry by path, gitlinks
+    included, the files among them, and their paths sorted. Never changed once read, so
+    every tree built from the commit shares it."""
+
+    entries: Mapping[str, TreeEntry]
+    blobs: Mapping[str, TreeEntry]  # the files: a submodule is a commit, not a file
+    files: tuple[str, ...]
+
+
+def _read_listing(root: Path, commit: str) -> _Listing:
+    listed = run_git(root, "ls-tree", "-r", "-z", commit).stdout
+    entries: dict[str, TreeEntry] = {}
+    blobs: dict[str, TreeEntry] = {}
+    for path, mode, kind, obj in _tree_records(listed):
+        entries[path] = (mode, obj)
+        if kind == "blob":
+            blobs[path] = (mode, obj)
+    return _Listing(entries, blobs, tuple(sorted(blobs)))
+
+
+# A commit named by its full object id: its files can never be other than they are.
+_OBJECT_ID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+
+# The listings read this run, by repository and commit (`_listing`).
+_LISTINGS: dict[tuple[Path, str], _Listing] = {}
+
+
+def _listing(root: Path, commit: str) -> _Listing:
+    """The files of `commit`, read once for the run where it is a full object id: they are
+    the same however many trees are built from it. A name, such as a branch, may come to
+    name another commit, so its files are read each time."""
+    if not _OBJECT_ID.fullmatch(commit):
+        return _read_listing(root, commit)
+    key = (root, commit)
+    found = _LISTINGS.get(key)
+    if found is None:
+        found = _LISTINGS[key] = _read_listing(root, commit)
+    return found
+
+
 class CommitTree:
     """The files of one commit, read from git objects; nothing is checked out.
 
-    With a `reader`, the files are read through that open `BlobReader`, so a
-    caller that reads a few files at a time — discovery reads the configuration
-    and each capability's package metadata one by one — starts no git process
-    per read. The bytes are the same either way: each file's object, read by its
-    id. The reader is the caller's to close, after its last read of the tree.
+    Its files are read through one `BlobReader`, so a caller that reads a few
+    files at a time — discovery reads the configuration and each capability's
+    package metadata one by one — starts no git process per read:
+
+    - **A reader the caller passes** stays the caller's, to close after its
+      last read of the tree.
+    - **Without one,** the tree opens its own at its first read, and closes it
+      at `close` or as the tree is left (`with`); a tree dropped unclosed closes
+      it as it is collected. A tree read again once closed opens another.
+
+    The bytes are the same either way: each file's object, read by its id. The
+    commit's listing is read once for the run (`_listing`).
     """
 
     def __init__(self, root: Path, commit: str, reader: BlobReader | None = None) -> None:
         self._root = root
         self.commit = commit
         self._reader = reader
-        listed = run_git(root, "ls-tree", "-r", "-z", commit).stdout
-        self._entries: dict[str, TreeEntry] = {}  # path -> (mode, object), gitlinks included
-        self._blobs: dict[str, TreeEntry] = {}  # the files: a submodule is a commit, not a file
-        for path, mode, kind, obj in _tree_records(listed):
-            self._entries[path] = (mode, obj)
-            if kind == "blob":
-                self._blobs[path] = (mode, obj)
-        self._files = tuple(sorted(self._blobs))
+        self._owned: BlobReader | None = None
+        self._closing: weakref.finalize[[], CommitTree] | None = None
+        listing = _listing(root, commit)
+        self._entries = listing.entries  # path -> (mode, object), gitlinks included
+        self._blobs = listing.blobs
+        self._files = listing.files
+
+    def __enter__(self) -> CommitTree:
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        """Close the reader the tree opened; one its caller passed stays open."""
+        if self._closing is not None:
+            self._closing()  # closes the reader once, and never again
+            self._closing = None
+            self._owned = None
 
     def files(self) -> Sequence[str]:
         return self._files
@@ -130,24 +192,19 @@ class CommitTree:
         ]
         if not wanted:
             return contents
-        if self._reader is not None:
-            for rel, obj in wanted:
-                contents[rel] = self._reader.read_object(obj)
-            return contents
-        batch = "".join(f"{obj}\n" for _rel, obj in wanted).encode()
-        out = run_git(self._root, "cat-file", "--batch", stdin=batch).stdout
-        offset = 0
-        for rel, _obj in wanted:
-            header_end = out.index(b"\n", offset)
-            header = out[offset:header_end].split(b" ")
-            if len(header) != 3:  # `<object> missing`: nothing to read
-                offset = header_end + 1
-                continue
-            start = header_end + 1
-            size = int(header[2])
-            contents[rel] = out[start : start + size]
-            offset = start + size + 1
+        reader = self._blob_reader()
+        for rel, obj in wanted:
+            contents[rel] = reader.read_object(obj)
         return contents
+
+    def _blob_reader(self) -> BlobReader:
+        """The reader the caller passed, or the tree's own, opened at its first read."""
+        if self._reader is not None:
+            return self._reader
+        if self._owned is None:
+            self._owned = BlobReader(self._root)
+            self._closing = weakref.finalize(self, self._owned.close)
+        return self._owned
 
 
 @dataclass(frozen=True)
@@ -273,6 +330,8 @@ class BlobReader:
         if self._process.stdin is not None:
             self._process.stdin.close()
         self._process.wait()
+        if self._process.stdout is not None:
+            self._process.stdout.close()
 
 
 @functools.cache

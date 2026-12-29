@@ -3,6 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = [
 #   "ruamel.yaml>=0.18",
+#   "pathspec>=0.12",
 # ]
 # ///
 """Project-management capability — seats (DEC-059 point 3).
@@ -10,10 +11,19 @@
 Lists the seats of the project's topology, as the default branch holds it at
 the commit the backbone resolves it to, and says which commit it read (point
 1). For each seat it shows its number, its name, its role, the agent definition
-it names, its scope, whether it is the organizer seat or retired, its state
-issue and its holder. The holder is read from the seat's state issue through
+it names, its scope, whether it is the organizer seat or retired, for a
+worker the seat that directs it (DEC-081 point 3), its state issue and its
+holder. The holder is read from the seat's state issue through
 the state-issue seam (`_lib/state_issues`, ADR-071): an account and a clone's
-key, with where the clone lies, or free. The seat this clone holds is marked.
+key, with where the clone lies, or free. For a held seat it shows the session
+the holder recorded as the one that runs the seat's loop, by its name, machine,
+messaging address and process, or that none is recorded (DEC-081 point 4,
+DEC-084 point 1). For each seat that is not retired it shows the pace it runs
+at, the lowest of the ceiling and the settings that count, and where that comes
+from (DEC-082 point 6, `_lib/clone_pace`). The seat this clone holds is marked.
+After the seats it says the ceiling, and, in a clone that holds no seat or a
+project with no topology, that the clone runs at it (point 8). It warns of a
+ceiling, or a setting, that does not read.
 
 It then names each open state issue of a seat that no seat of the topology
 names, such as one a change closed unmerged left, for a person to close on
@@ -33,7 +43,9 @@ Backlog and In Progress (point 7).
 The Tasks come from the same listing of open issues. Each Task's owner comes
 from the ownership seam's fold of its whole log (`_lib/instance_ownership`,
 ADR-041 point 7), judged against the seats' holders this run read. A Task's
-log is read only once a seat's state issue logs a release. The pull request is
+log is read only once a seat's state issue logs a release. It is folded so even
+where the topology records where owner summaries live, since a seat's release
+clears the summaries that named the Tasks it left (DEC-086 point 3). The pull request is
 the open one from the Task's branch, `<type>/<N>-<slug>` (DEC-013), read in one
 listing.
 
@@ -44,7 +56,9 @@ open milestone, a seat that builds and names no pool, and a milestone whose
 `Pool:` line names an undeclared pool. It counts the Tasks in Backlog in no
 pool, such as those a forced close left, and, for each seat, the Tasks in
 Backlog it owns outside the pools it serves. Such a Task's log is folded only
-where some seat could own it outside its pools.
+where some seat could own it outside its pools. Where the topology records
+where owner summaries live (DEC-086), the owner is the seat the Task's summary
+names, read in the same listing, and no log is read.
 
 Where this code cannot read the topology in full, the listing shows what it
 read and warns of what it did not understand (DEC-061 point 9).
@@ -85,6 +99,7 @@ from _lib import (
     axis_labels,
     board_status,
     bootstrap_gate,
+    clone_pace,
     instance_claims,
     instance_identity,
     issue_branch,
@@ -111,8 +126,8 @@ VERB = "seats"
 #: The fields of the one listing of open issues: the state issues no seat names,
 #: the Tasks in Review a released seat left, and the Tasks the pools hold back.
 #: `id`, the issue's node id, joins a row to its card where the board carries
-#: the state.
-LIST_FIELDS = "number,title,labels,assignees,milestone,state,id"
+#: the state. `body` holds an owner summary kept in the description (DEC-086).
+LIST_FIELDS = "number,title,labels,assignees,milestone,state,id,body"
 
 #: How many open issues, and open pull requests, one listing reads.
 LIST_LIMIT = state_issues.OPEN_LIMIT
@@ -120,9 +135,10 @@ LIST_LIMIT = state_issues.OPEN_LIMIT
 #: The state a Task waits in for its reviewers and a person (DEC-059 point 9).
 REVIEW = "review"
 
-#: Why a claim stopped counting, where its seat was released after it was made
-#: (ADR-041 point 7).
-RELEASED_SEAT = frozenset({ownership.SEAT_RELEASED, ownership.SEAT_RELEASED_SINCE})
+#: Why a claim stopped counting, where its seat was released after it was made:
+#: its clone no longer holds the seat, or made it before its current take of the
+#: seat (ADR-041 point 7).
+RELEASED_SEAT = frozenset({ownership.SEAT_RELEASED, ownership.MADE_BEFORE_TAKE})
 
 
 def main() -> int:
@@ -187,8 +203,10 @@ def list_seats(
             file=sys.stderr,
         )
         return 1
+    ceiling = clone_pace.read_ceiling(capability_root, run=run, git=git)
     if snap is None:
         print(f"{VERB}: the default branch declares no topology ({topology.TOPOLOGY_RELATIVE}).")
+        show_ceiling(ceiling, seated=False)
         return 0
     tree = snap.topology
     retired = len(tree.seats) - len(tree.active)
@@ -206,9 +224,17 @@ def list_seats(
         )
     code = 0
     for state in snap.states():
-        print(seat_line(state, mine=state.held_by(snap.clone)))
+        paced = None if state.seat.retired else clone_pace.of_seat(tree, state, ceiling)
+        print(seat_line(state, paced, mine=state.held_by(snap.clone)))
         if state.state == topology.UNREAD and state.seat.state_issue is not None:
             code = 3
+        for warning in paced.warnings() if paced is not None else ():
+            print(f"warn: {warning}", file=sys.stderr)
+    show_ceiling(
+        ceiling,
+        seated=any(state.held_by(snap.clone) for state in snap.states()),
+        took=instance_identity.read_seat_hint(capability_root),
+    )
     pool_map: pools.PoolMap | None = None
     if tree.pools is not None:
         pool_map = pools.read_map(tree.pools, gh=snap.run.gh)
@@ -280,6 +306,25 @@ def list_seats(
     return 3 if left.unread else code
 
 
+def show_ceiling(ceiling: clone_pace.Ceiling, *, seated: bool, took: str | None = None) -> None:
+    """Print the ceiling, and that this clone runs at it where it holds no seat. A clone
+    that took the seat ``took`` and is not read as its holder runs at no pace until it is
+    confirmed (DEC-082 points 7 and 8)."""
+    if ceiling.unread:
+        print(f"warn: {ceiling.said} (DEC-082 point 1).", file=sys.stderr)
+    where = "it did not read" if ceiling.unread else ceiling.said
+    line = f"ceiling: {ceiling.pace.written} ({where})"
+    if not seated and took is None:
+        line += ". This clone holds no seat, so it runs at the ceiling"
+    print(line)
+    if not seated and took is not None:
+        print(
+            f"warn: this clone took the seat {topology.shown(took)}, and is not read as its "
+            "holder, so nothing new starts here until the seat is confirmed (DEC-059 point 6).",
+            file=sys.stderr,
+        )
+
+
 def show_unplaced(rows: Iterable[Any], readers: task_pool.Readers) -> None:
     """Warn of each open issue of work whose card's Status does not place it,
     where the board carries the state: it is counted in no state below."""
@@ -320,7 +365,9 @@ def held_back(
     A Task's owner is folded from its whole log by the ownership seam, against
     the seats' holders this run read, and only where some seat could own it
     outside its pools: a Task assigned to an account, in no pool or in a pool
-    that not every seat that builds serves."""
+    that not every seat that builds serves. Where the topology records where
+    owner summaries live, the owner is the seat the Task's summary names, read
+    from the listing, and no log is read (DEC-086 point 3)."""
     tree = snap.topology
     builders = [seat for seat in tree.active if seat.builds]
     by_number = {seat.number: seat for seat in tree.seats}
@@ -340,18 +387,32 @@ def held_back(
         ):
             continue
         number = row["number"]
-        log = ownership.read_log(number, snap.run.gh)
-        if not log.complete:
-            unread.append(
-                f"the log of #{number}, in Backlog, could not be read ({log.cause}), so whether "
-                "a seat owns it outside its pools cannot be told."
+        place = tree.owner_summary
+        if place is not None:
+            summary = ownership.read_summary(
+                labels=row.get("labels") or (),
+                body=str(row.get("body") or ""),
+                place=place,
+                seats=(seat.name for seat in tree.seats),
             )
-            continue
-        owners = set()
-        for account in accounts:
-            owners |= ownership.resolve_owner(
-                comments=log.comments, labels=(), assignee_login=account, holders=holders
-            ).owners
+            owners = {
+                seat.number
+                for seat in tree.seats
+                if summary.reading == ownership.NAMED and summary.names(seat.name)
+            }
+        else:
+            log = ownership.read_log(number, snap.run.gh)
+            if not log.complete:
+                unread.append(
+                    f"the log of #{number}, in Backlog, could not be read ({log.cause}), so "
+                    "whether a seat owns it outside its pools cannot be told."
+                )
+                continue
+            owners = set()
+            for account in accounts:
+                owners |= ownership.resolve_owner(
+                    comments=log.comments, labels=(), assignee_login=account, holders=holders
+                ).owners
         for instance in sorted(owners):
             seat = by_number.get(instance)
             if seat is not None and (pool is None or pool not in (seat.pools or ())):
@@ -603,8 +664,8 @@ def _assignees(row: Mapping[str, Any]) -> list[str]:
     ]
 
 
-def seat_line(state: topology.SeatState, *, mine: bool) -> str:
-    """One seat as the listing shows it."""
+def seat_line(state: topology.SeatState, paced: clone_pace.Binding | None, *, mine: bool) -> str:
+    """One seat as the listing shows it, with the pace it runs at where one was read."""
     seat = state.seat
     marks = [seat.role, f"agent {seat.agent}"]
     if seat.organizer:
@@ -623,10 +684,27 @@ def seat_line(state: topology.SeatState, *, mine: bool) -> str:
         marks.append("scope: " + " with ".join(parts))
     if seat.pools is not None:
         marks.append("pools: " + (", ".join(seat.pools) or "none"))
+    if seat.role == topology.WORKER and not seat.retired:
+        marks.append(f"directed by {seat.directed_by or 'no seat'}")
     issue = f"#{seat.state_issue}" if seat.state_issue is not None else "no state issue"
     holder = "no state issue named" if seat.state_issue is None else state.said()
     line = f"  {seat.number}. {seat.name} ({', '.join(marks)}), {issue}: {holder}"
+    if state.state == topology.HELD:
+        line += f"; {session_said(state.session)}"
+    if paced is not None:
+        line += f"; {paced.said()}"
     return line + ("  ← this clone" if mine else "")
+
+
+def session_said(session: state_issues.Session | None) -> str:
+    """The session a held seat recorded as the one that runs its loop, in words a
+    line can carry (DEC-081 point 4), each value escaped as a holder's is."""
+    if session is None:
+        return "no session recorded"
+    shown = topology.shown
+    process = f"process {shown(session.process)}" if session.process else "no process"
+    address = shown(session.address) if session.address else "no messaging address"
+    return f"session {shown(session.name)} on {shown(session.machine)}, {address}, {process}"
 
 
 def stray_state_issues(

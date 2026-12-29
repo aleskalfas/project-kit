@@ -78,6 +78,27 @@ Side-effects:
     comment history (the gate-checker selects latest-per-agent). When the
     PR's verdicts cannot be read, every required reviewer runs.
 
+How often a reviewer reads:
+  A reviewer reads the change once, unless the capability that contributes it names
+  more readings, or the project does under `review.agents.readings` or, by a list with
+  what each looks for first, under `review.agents.focuses`
+  ([project-management:DEC-106-readings-of-one-reviewer],
+  [project-management:DEC-108-project-sets-the-focuses], `_lib.settled_readings`). The
+  project's settings count as the default branch holds them.
+  Its readings start side by side, each a run of its own that counts against
+  `--parallel`, with a folder of its own for its files (`_lib.reviewer_readings`)
+  and its focus, if any
+  ([project-management:DEC-107-focus-of-each-reading], `_lib.reading_focuses`),
+  and are posted as its one verdict, which approves only where every reading did
+  (`_lib.joined_verdict`). A reading that gave no review fails the run, and the next
+  run takes them all again: with changes asked for by another reading, the verdict
+  is posted with a `[block]` line for the missing one; otherwise nothing is posted,
+  and what the others found is printed. A setting that cannot be read in the
+  checkout's own config, or a default branch that cannot be read, stops the run; one
+  that cannot be read as the default branch holds it stops its reviewer alone. Where
+  that is the whole of `review.agents.focuses`, it stops the reviewers known to have
+  focuses, and the others run.
+
 Agent invocation:
   Each reviewer runs through the backbone's run command, `pkit agents run`,
   reached through `_lib.agent_runs` (ADR-066 point 10). The backbone starts
@@ -94,18 +115,52 @@ Agent invocation:
   configure `local_registered: name: pm-reviewer` to use it, register their
   own agent under `.claude/agents/`, or replace the default entirely.
 
+Where reviewers work:
+  In a seat's clone, each reviewer works in a clone of its own, which the
+  backbone's run command makes from the code host at the default branch's
+  head and removes once the run ends (`_lib.reviewer_clones`, ADR-102). So the
+  seat's working tree stays where the seat left it, and no reviewer works where
+  another does. The brief tells the reviewer that its working tree holds the
+  default branch's head, not the change, and that it reads the change by its
+  diff and by its files at the head's commit. Where the clone cannot be asked
+  for, its reviewers do not run, and the run exits 2. Where the backbone cannot
+  write its folder for the clone, as from inside a sandbox on Linux, each
+  reviewer's line names a review at the person's own terminal as the way out.
+  A seat's clone is one whose runtime folder names a seat, and never a linked
+  worktree; elsewhere, reviewers work in the project's root, as above.
+
 Exit codes:
   0  every required reviewer invoked + comment posted, or skipped as fresh;
      or the PR requires no local reviewer
   1  membership refusal
-  2  usage error / gh failure / required set unresolvable (fail-closed); or,
+  2  usage error / gh failure / required set unresolvable (fail-closed) / a
+     number or a list of readings that cannot be read, or a default branch that
+     cannot; or,
      called with a pinned head, the PR's head could not be read before the
      reviews, and no reviewer ran
-  3  one or more agent invocations failed (verdicts not posted); or, called
+  3  one or more agent invocations failed (verdicts not posted, or posted with
+     a missing reading named), or a reviewer's readings cannot be read as the
+     default branch holds them, so it did not run; or, called
      with a pinned head (`review(argv, pinned_head=…)`, as `land-work` calls
      it), the PR was found at another head — where its verdicts were read or
      before the reviews, and no reviewer ran; or after the reviews, and the
      verdicts they made were posted
+  4  held: the change clashes with a change ahead of it in line, so no
+     reviewer ran; run it again once that change lands (DEC-090 points 3 and 6)
+  5  the change clashes with its base, so no reviewer ran: merge the base into
+     the branch, resolve the clash, push and run it again (DEC-090 point 3)
+  6  the change clashes a third time, after two merges of the base that each
+     resolved a clash, so no reviewer ran: ask the person (DEC-090 point 8)
+
+Clashes between changes ([project-management:DEC-090-clashes-caught-before-review]):
+  Before any reviewer runs, where one would, the change is tested on its base and
+  the changes ahead of it in line (`_lib.clashes`), unless `clash_checks: false`
+  turns the checks off. A draft is outside the line. A test that cannot be made lets
+  the review go on, and says so. `--bypass-clash "<reason>"` is a person's word: on a
+  held change it lets the change go ahead of the one that holds it, and past a third
+  clash it lets the change go on, each posted on the PR as an audit comment.
+  A change ahead that clashes and is idle goes back to draft, with a comment, and the
+  test runs again without it (DEC-092); a dry run says which it would return.
 """
 
 from __future__ import annotations
@@ -114,10 +169,11 @@ import argparse
 import json
 import os
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Hashable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import TypeVar
 
 from ruamel.yaml import YAML
 
@@ -126,13 +182,19 @@ sys.path.insert(0, str(_HERE))
 from _lib import (
     agent_runs,
     bootstrap_gate,
+    change_base,
+    clashes,
     friction_answers,
     head_programs,
     issue_branch,
+    joined_verdict,
     pr_head,
+    reviewer_clones,
+    reviewer_readings,
     session_guard,
+    settled_readings,
 )
-from _lib.agent_verdicts import PATH_LOCAL, gate_candidates, stamp_verdict
+from _lib.agent_verdicts import PATH_LOCAL, gate_candidates, is_incomplete, stamp_verdict
 from _lib.audit import short_sha
 from _lib.author_delta import author_delta, base_kept
 from _lib.escaped_output import escaping
@@ -197,7 +259,8 @@ EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
 #
 # The reviewers a run invokes start together, so the run waits for the slowest
 # of them, not for their sum. Each is a subprocess of its own, so a
-# thread per reviewer is all the run holds. A cap limits how many run at once:
+# thread per reviewer is all the run holds. A reviewer that reads the change more
+# than once is a run for each reading (DEC-106 point 2). A cap limits how many run at once:
 # `1` runs them in turn, in the order of the required set. Like the timeout it
 # is one value, resolved once in `review()`. Precedence: `--parallel` flag >
 # `PKIT_REVIEW_PARALLEL` env var > the default, no cap (the whole set at once).
@@ -340,7 +403,8 @@ class ReviewRun:
     kept_bodies: dict[str, str] = field(default_factory=dict)
     #: Verdicts posted this run: name → (token, the comment as posted).
     posted: dict[str, tuple[str, str]] = field(default_factory=dict)
-    #: Reviewers that ran into a problem and posted no verdict: name → why.
+    #: Reviewers that ran into a problem: name → why. Each posted no verdict, save
+    #: one whose verdict lacks a reading, which is in `posted` too (DEC-106 point 3).
     failed: dict[str, str] = field(default_factory=dict)
     #: Reviewers a dry run would invoke.
     would_run: list[str] = field(default_factory=list)
@@ -350,6 +414,21 @@ class ReviewRun:
     #: Why the run stopped short of the reviewers (exit 1 or 2), as the line
     #: it reported that with; empty otherwise.
     reason: str = ""
+    #: What the test of the change on its base and the changes ahead of it found
+    #: before the reviewers ran (DEC-090 point 3); None where it was not made.
+    clash: clashes.Outcome | None = None
+
+
+#: The exits of a review a clash stops before any reviewer runs (DEC-090 points 3
+#: and 8): held behind a change ahead, stopped on its base, or a third clash.
+EXIT_HELD = 4
+EXIT_BASE_CLASH = 5
+EXIT_CLASHED_TWICE = 6
+_CLASH_EXITS = {
+    clashes.HELD: EXIT_HELD,
+    clashes.BASE: EXIT_BASE_CLASH,
+    clashes.ASK: EXIT_CLASHED_TWICE,
+}
 
 
 def _stopped(
@@ -374,6 +453,7 @@ def review(
     pinned_head: str = "",
     branch_reading: issue_branch.Reading | None = None,
     standing: head_programs.Standing | None = None,
+    again: str = "",
 ) -> ReviewRun:
     """Run review-pr on `argv` (default: the command line).
 
@@ -393,6 +473,9 @@ def review(
 
     `standing` is what that verb's test found of the head, and whether a person
     named it (DEC-067), so the run neither takes the test again nor asks twice.
+
+    `again` is the command a held review names to run again, that verb's own,
+    by default `pkit pm review-pr <N>` (DEC-090 point 6).
     """
     parser = argparse.ArgumentParser(
         description=(
@@ -429,7 +512,8 @@ def review(
         "--parallel",
         default=None,
         metavar="N",
-        help="How many reviewers run at once; 1 runs them in turn, in the order of "
+        help="How many reviewers run at once, each reading of a reviewer that reads the "
+        "change more than once counted as one; 1 runs them in turn, in the order of "
         f"the required set. Precedence: this flag > ${PARALLEL_ENV} env var > "
         "default, the whole set at once. Must be a positive integer.",
     )
@@ -447,6 +531,14 @@ def review(
         action="store_true",
         help="Re-run every required reviewer, including one whose latest "
         "verdict is still fresh (skipped otherwise).",
+    )
+    parser.add_argument(
+        clashes.FLAG,
+        default=None,
+        metavar="REASON",
+        help="A person's word on a clash (DEC-090 points 7 and 8): a change held behind a "
+        "change ahead goes ahead of it, and a change stopped on a third clash goes on. "
+        "Posted on the PR as an audit comment.",
     )
     session_guard.add_override_argument(parser)
     args = parser.parse_args(argv)
@@ -550,6 +642,18 @@ def review(
         return _stopped(2, _resolution_error_message(resolution), pr_number=pr_number)
     required_local = list(resolution.required_local)
     contributed_by = dict(resolution.contributed_by)
+    settled = settled_readings.settle(
+        required_local,
+        resolution.contributed_rules,
+        collect_contributions(repo_root),
+        config,
+        capability_root,
+    )
+    if settled.refusal:
+        message = "\n".join(f"error: {line}" for line in settled.refusal)
+        return _stopped(2, message, pr_number=pr_number)
+    for line in settled.warnings:
+        print(f"  [warn] {line}", file=sys.stderr)
     print(f"  agents: {', '.join(required_local) or 'none — this PR requires no local reviewer'}")
     for opt_out in resolution.opted_out:
         print(
@@ -633,8 +737,16 @@ def review(
             run.failed[name] = f"agent file not found at {agent_file}{provenance}"
             continue
 
+        if name in settled.unread:
+            say(f"  [{name}] error: not run: {settled.unread[name]}", file=sys.stderr)
+            failures += 1
+            run.failed[name] = settled.unread[name]
+            continue
+
         if args.dry_run:
-            say(f"  [{name}] (dry-run) would invoke against PR #{pr_number}")
+            count = len(settled.taken[name])
+            times = f", {count} times" if count > 1 else ""
+            say(f"  [{name}] (dry-run) would invoke against PR #{pr_number}{times}")
             run.would_run.append(name)
             continue
         to_run.append(name)
@@ -665,6 +777,17 @@ def review(
             run.moved_to = reviewed
             to_run = []
 
+    # Before any reviewer runs, the change is tested on its base and the changes
+    # ahead of it in line: a clash with a change ahead holds the review, and one
+    # with the base stops it (DEC-090 point 3).
+    if (to_run or run.would_run) and not run.reason and run.moved_to is None:
+        run.clash = _clash(args, pr, reviewed or pinned_head, capability_root, config, again)
+        if run.clash.stops:
+            for name in [*to_run, *run.would_run]:
+                blocks[name].say(f"  [{name}] not run — the clash above stops the review.")
+            to_run = []
+            run.would_run = []
+
     # Whether the reviewers are told to start nothing of the head: only they start
     # anything here, so the test is taken only where one will run (DEC-067 point 2).
     confined = False
@@ -674,12 +797,45 @@ def review(
         )
         confined = not decided.may_start
 
-    def review_one(name: str) -> tuple[str | None, str]:
-        """One reviewer's review, its lines held in its block; a failure is
-        its own and never stops the others."""
+    # The change's base, named beside the head in each brief: the merge base of the
+    # head and the base branch's head read above, which the marker keeps (DEC-098
+    # point 1). A base the code host does not give is named how to take.
+    base_read: change_base.BaseRead | None = None
+    if to_run and reviewed and reviewed_base:
+        base_read = change_base.read(reviewed, reviewed_base, config, run=gh_run)
+        if base_read.problem:
+            print(
+                f"  [warn] the change's base could not be read: {base_read.problem}; each "
+                "brief names the two commits it is the merge base of.",
+                file=sys.stderr,
+            )
+
+    # In a seat's clone, each reviewer works in a clone of its own (ADR-102): one
+    # the review can have, or none of its reviewers runs.
+    clone: agent_runs.ReviewerClone | None = None
+    if to_run and reviewer_clones.in_seat_clone(capability_root, repo_root):
+        found = reviewer_clones.read_clone(pr_number, reviewed, pr.get("baseRefName"), config)
+        if isinstance(found, str):
+            run.reason = f"no reviewer's clone can be asked for in this seat's clone: {found}"
+            for name in to_run:
+                blocks[name].say(f"  [{name}] not run — {run.reason}.", file=sys.stderr)
+            to_run = []
+        else:
+            clone = found
+            print(
+                f"  working folder: a clone of its own for each reviewer, at "
+                f"{clone.default_branch}'s head {short_sha(clone.commit)} (a seat's clone)"
+            )
+
+    readings = reviewer_readings.planned(to_run, settled.taken)
+    said = {reading: _Block() for reading in readings}
+
+    def review_one(reading: reviewer_readings.Reading) -> tuple[str | None, str]:
+        """One reading of the change by a reviewer, its lines held in its block; a
+        failure is its own and never stops the others."""
         try:
             return _invoke_agent(
-                name,
+                reading.reviewer,
                 pr_number,
                 config,
                 agent_timeout,
@@ -688,34 +844,41 @@ def review(
                 base=pr.get("baseRefName"),
                 head=branch,
                 sha=reviewed,
-                say=blocks[name].say,
+                say=said[reading].say,
                 confined=confined,
+                clone=clone,
+                issue=args.issue_number,
+                base_read=base_read,
+                own_brief=reading.own_brief,
             )
         except Exception as exc:
-            blocks[name].say(f"  [{name}] invocation error: {exc}", file=sys.stderr)
+            said[reading].say(f"  [{reading.reviewer}] invocation error: {exc}", file=sys.stderr)
             return None, ""
 
-    results: dict[str, tuple[str | None, str]] = {}
+    results: dict[str, joined_verdict.Joined] = {}
     if to_run:
         shown = short_sha(reviewed) if reviewed else "a head that could not be read"
-        print(f"  reviewing {shown}: {', '.join(to_run)}", flush=True)
-        results = _run_at_once(to_run, parallel, review_one)
+        print(f"  reviewing {shown}: {reviewer_readings.listed(to_run, settled.taken)}", flush=True)
+        results = _joined(_run_at_once(readings, parallel, review_one), said, blocks)
 
     # After the reviews, the head is read again: a verdict is posted against
     # the head its reviewer saw either way, and the native review only while
     # the PR is still at that head.
     head_now = ""
-    if any(verdict is not None for verdict, _body in results.values()):
+    if any(result.token is not None for result in results.values()):
         head_now, _base_now = _read_tips(pr_number, config)
     for name in required_local:
         blocks[name].print()
         if name not in results:
             continue
-        verdict, body = results[name]
-        if verdict is None:
-            print(f"  [{name}] invocation failed; no verdict to post.", file=sys.stderr)
+        verdict, body = results[name].token, results[name].text
+        incomplete = results[name].incomplete
+        if incomplete or verdict is None:
             failures += 1
-            run.failed[name] = "the invocation failed, so there is no verdict to post"
+            run.failed[name] = incomplete or "the invocation failed, so there is no verdict to post"
+        if verdict is None:
+            why = incomplete or "invocation failed"
+            print(f"  [{name}] {why}; no verdict to post.", file=sys.stderr)
             continue
 
         head_unchanged = _report_head_check(name, reviewed, head_now)
@@ -727,6 +890,12 @@ def review(
             continue
 
         print(f"  [{name}] posted {verdict}")
+        if incomplete:
+            print(
+                f"  [{name}] the verdict is incomplete: {incomplete}. The next run takes "
+                "every reading again.",
+                file=sys.stderr,
+            )
         run.posted[name] = (verdict, comment)
 
         # DEC-028, "Invocation command (local path)": also deliver a NATIVE
@@ -756,9 +925,39 @@ def review(
         print("  --force re-runs a reviewer whose verdict is fresh.")
     if run.reason:
         run.exit_code = 2
+    elif run.clash is not None and run.clash.stops:
+        run.exit_code = _CLASH_EXITS[run.clash.kind]
     elif failures > 0 or run.moved_to is not None:
         run.exit_code = 3
     return run
+
+
+def _clash(
+    args: argparse.Namespace,
+    pr: dict,
+    head: str,
+    capability_root: Path,
+    config: dict,
+    again: str,
+) -> clashes.Outcome:
+    """The test of the change before its reviewers run, its lines printed: on
+    standard error where it stops the review or could not be made (DEC-090 point 3).
+    A dry run hands the check no bypass, so it posts none."""
+    asked = clashes.Asked(
+        {**pr, "headRefOid": head or pr.get("headRefOid")},
+        clashes.REVIEW,
+        again or f"pkit pm review-pr {args.issue_number}",
+        None if args.dry_run else args.bypass_clash,
+        dry_run=bool(args.dry_run),
+    )
+    outcome = clashes.check(asked, capability_root, config)
+    loud = outcome.stops or outcome.kind == clashes.UNTESTED
+    for line in outcome.lines:
+        print(
+            f"  {'[warn] ' if outcome.kind == clashes.UNTESTED else ''}{line}",
+            file=sys.stderr if loud else sys.stdout,
+        )
+    return outcome
 
 
 # ---- reviewers at once (#1594) ---------------------------------------
@@ -781,27 +980,56 @@ class _Block:
             print(text, file=sys.stderr if error else sys.stdout, flush=True)
 
 
-def _run_at_once(
-    names: list[str],
-    cap: int | None,
-    review_one: Callable[[str], tuple[str | None, str]],
-) -> dict[str, tuple[str | None, str]]:
-    """`review_one` for each name, at most `cap` at once (all of them when
-    None), each result by name once every one has ended.
+_Run = TypeVar("_Run", bound=Hashable)
 
-    They start in the order of `names`, so a cap of 1 runs them in turn, in
-    that order. Each reviewer is a subprocess, so a thread that waits
-    on it is all a reviewer needs here. `review_one` holds its own failures.
+
+def _run_at_once(
+    runs: list[_Run],
+    cap: int | None,
+    review_one: Callable[[_Run], tuple[str | None, str]],
+) -> dict[_Run, tuple[str | None, str]]:
+    """`review_one` for each run, at most `cap` at once (all of them when
+    None), each result by its run once every one has ended.
+
+    They start in the order of `runs`, so a cap of 1 runs them in turn, in
+    that order. Each run is a subprocess, so a thread that waits
+    on it is all it needs here. `review_one` holds its own failures.
     """
-    workers = min(cap or len(names), len(names))
+    workers = min(cap or len(runs), len(runs))
     with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="review-pr") as pool:
-        futures = {name: pool.submit(review_one, name) for name in names}
+        futures = {run: pool.submit(review_one, run) for run in runs}
         try:
-            return {name: future.result() for name, future in futures.items()}
+            return {run: future.result() for run, future in futures.items()}
         except BaseException:
             # An interrupt starts no reviewer still waiting for a slot.
             pool.shutdown(wait=False, cancel_futures=True)
             raise
+
+
+def _joined(
+    outcomes: Mapping[reviewer_readings.Reading, tuple[str | None, str]],
+    said: Mapping[reviewer_readings.Reading, _Block],
+    blocks: Mapping[str, _Block],
+) -> dict[str, joined_verdict.Joined]:
+    """Each reviewer's one verdict, by name, from the outcome of each of its readings
+    (DEC-106 point 3). The lines each reading held, `said`, go into its reviewer's
+    block, in the readings' order; so does what the readings found, where there is no
+    verdict to post it in."""
+    given: dict[str, list[joined_verdict.Given]] = {}
+    for reading, (token, text) in outcomes.items():
+        focus = reading.focus.name if reading.focus else ""
+        given.setdefault(reading.reviewer, []).append(joined_verdict.Given(token, text, focus))
+        if reading.of > 1:
+            blocks[reading.reviewer].say(
+                f"  [{reading.reviewer}] reading {reading.number} of {reading.of}: "
+                f"{token or 'no verdict'}"
+            )
+        blocks[reading.reviewer].lines += said[reading].lines
+    results = {name: joined_verdict.join(readings) for name, readings in given.items()}
+    for name, result in results.items():
+        if result.token is None and result.text:
+            blocks[name].say(result.text)
+    return results
 
 
 # ---- which heads may start programs -----------------------------------
@@ -865,6 +1093,10 @@ def _invoke_agent(
     sha: str = "",
     say: Callable[..., None] = print,
     confined: bool = False,
+    clone: agent_runs.ReviewerClone | None = None,
+    issue: int | None = None,
+    base_read: change_base.BaseRead | None = None,
+    own_brief: str = "",
 ) -> tuple[str | None, str]:
     """Run a reviewer agent against the PR diff.
 
@@ -891,8 +1123,18 @@ def _invoke_agent(
 
     `base` and `head` are the PR's base branch and its branch, named in the
     brief's local-diff fallback (see `_review_brief`); `sha` is the PR head
-    commit the reviewer is to review, "" when it could not be read. `confined`
-    tells the reviewer to start nothing the head holds (`START_NOTHING`).
+    commit the reviewer is to review, "" when it could not be read. `base_read` is
+    the change's base read for that commit, named beside it (DEC-098 point 1).
+    `confined` tells the reviewer to start nothing the head holds (`START_NOTHING`).
+
+    `clone`, in a seat's clone, is the clone of its own the reviewer works in,
+    in place of `folder` (ADR-102). Its brief says so, and names the base through
+    the clone's remote. A refusal because the backbone cannot write its folder
+    for the clone names a review at the person's own terminal, for `issue`.
+
+    `own_brief` is what the brief says to one reading alone
+    (`reviewer_readings.Reading.own_brief`); "" for a reviewer's only reading with no
+    focus.
 
     `say` writes each line this reports, as `print` does (its default):
     `review-pr` passes the reviewer's block, so that the lines of reviewers
@@ -904,11 +1146,32 @@ def _invoke_agent(
     kit-side. A project with another harness answers through its own
     adapter's runner, not by editing this function (ADR-066 point 10).
     """
-    prompt = _review_brief(name, pr_number, base=base, head=head, sha=sha, confined=confined)
+    prompt = _review_brief(
+        name,
+        pr_number,
+        base=base,
+        head=head,
+        sha=sha,
+        confined=confined,
+        clone=clone,
+        base_read=base_read,
+        own_brief=own_brief,
+    )
 
-    run = agent_runs.run_agent(name, prompt, folder=folder, limit_seconds=timeout, effort=effort)
+    if clone is None:
+        run = agent_runs.run_agent(
+            name, prompt, folder=folder, limit_seconds=timeout, effort=effort
+        )
+    else:
+        run = agent_runs.run_in_review_clone(
+            name, prompt, clone=clone, limit_seconds=timeout, effort=effort
+        )
     if run.ending == agent_runs.REFUSED:
         say(f"  [{name}] invocation refused: {run.reason}", file=sys.stderr)
+        if clone is not None and run.refusal_cause == agent_runs.RUN_FOLDER:
+            shown = "<N>" if issue is None else str(issue)
+            way_out = reviewer_clones.RUN_FOLDER_WAY_OUT.format(issue=shown)
+            say(f"  [{name}] {way_out}.", file=sys.stderr)
         return None, ""
     if run.ending != agent_runs.FINISHED:
         say(f"  [{name}] invocation error: {run.reason}", file=sys.stderr)
@@ -976,13 +1239,18 @@ def _review_brief(
     head: str,
     sha: str = "",
     confined: bool = False,
+    clone: agent_runs.ReviewerClone | None = None,
+    base_read: change_base.BaseRead | None = None,
+    own_brief: str = "",
 ) -> str:
-    """The prompt each reviewer receives: the PR, the head under review, a
-    fallback for its diff, the verdict grammar, and the finding tags.
+    """The prompt each reviewer receives: the PR, the head under review and the
+    change's base, a fallback for its diff, the verdict grammar, and the finding tags.
 
     The brief names the head commit the reviewer is reviewing (#1179) — the
     one its verdict will be recorded against — so the reviewer can tell when
-    the PR moved under it. GitHub refuses `gh pr diff` for a PR changing more
+    the PR moved under it. Beside it, it names the change's base, `base_read`, where
+    a judged block reads the document it judges by (`change_base.brief`, DEC-098
+    point 1). GitHub refuses `gh pr diff` for a PR changing more
     than 300 files, so the brief also names the same diff in this checkout:
     the three-dot range from the PR's base branch to that head (to its branch
     when the head could not be read), which diffs from their merge base. An
@@ -991,41 +1259,72 @@ def _review_brief(
 
     The brief names DEC-028's three finding tags and what each does to the
     merge (`FINDING_TAGS`), and that they widen no remit, so every local
-    reviewer tags its findings alike (#1405).
+    reviewer tags its findings alike (#1405). It tells the reviewer where the
+    rulings on the PR are (`RULINGS`, DEC-091 point 4).
 
     For a head from elsewhere nobody named, `confined`, the brief ends by saying
     what such a head may do (`START_NOTHING`, DEC-067 point 5). The contract lives
     here, as a builder's lives in its brief, so no reviewer's definition changes.
+
+    For a reviewer in a clone of its own, `clone` (ADR-102 point 4), the brief says
+    that its working tree holds the default branch's head, not the change, and how
+    it reads the change, and names the base through the clone's remote. Unless
+    `confined`, it also names where the reviewer checks the head out in its clone
+    to run the change check (#3890).
+
+    For one reading alone, the brief adds `own_brief`: the folder for its files, what
+    the others look for and its focus. It is otherwise the one every reading has
+    (DEC-106 point 2, [project-management:DEC-108-project-sets-the-focuses] point 4).
     """
     reviewing = (
         f"You are reviewing its head commit {sha}; your verdict is recorded against that commit. "
         if sha
         else ""
     )
+    remote = "origin" if clone is None else clone.remote
+    in_clone = (
+        ""
+        if clone is None
+        else reviewer_clones.brief(clone, sha, base, may_check_out=not confined) + " "
+    )
     return (
         f"Review the diff of PR #{pr_number} in this repository. "
         f"{reviewing}"
+        f"{change_base.brief(base_read, sha, base)}"
+        f"{in_clone}"
         f"If `gh pr diff {pr_number}` refuses it as too large (GitHub stops at "
         "300 changed files), read it from this checkout instead: "
-        f"`git diff origin/{base or '<base>'}...{sha or head}`. "
+        f"`git diff {remote}/{base or '<base>'}...{sha or head}`. "
         f"Apply your usual review criteria. Output your verdict on the "
         f"VERY FIRST LINE in one of these exact forms:\n\n"
         f"  Reviewer agent (local, {name}): APPROVED\n"
         f"  Reviewer agent (local, {name}): CHANGES_REQUESTED\n\n"
         "Then add any commentary, findings, or rationale below.\n\n"
         + FINDING_TAGS
+        + "\n\n"
+        + RULINGS.format(pr=pr_number)
+        + (f"\n\n{own_brief}" if own_brief else "")
         + (f"\n\n{START_NOTHING}" if confined else "")
     )
 
 
 #: What the brief says of DEC-028's finding tags (#1405): the three tags, what
-#: each does to the merge, and that they widen no reviewer's remit.
+#: each does to the merge, and that they widen no reviewer's remit; and of
+#: DEC-091's judged block, its form and where a grade goes after it.
 FINDING_TAGS = (
     "Write each finding as a top-level item of a bulleted list that begins with one of "
     "three tags, which say what the finding does to the merge:\n\n"
-    "- `[block]` — an objective failure the change owns, one your remit settles with no "
-    "reading left to choose. It withholds your approval: request changes exactly when you "
-    "have one.\n"
+    "- `[block]` — a failure the change owns. It withholds your approval: request changes "
+    "exactly when you have one. It is an objective failure, one your remit settles with no "
+    "reading left to choose, or a judged block. A judged block judges the change against a "
+    "line that a document your instructions point you to judge by marks as blocking, such "
+    "as a page of good practice, where seeing the line's break takes a reading. Write it "
+    "`[block] (judged: <the line, as its document words it>)`, name on the diff what you "
+    "see break the line, such as the second job a function takes on, and judge the change "
+    "against the document as it stands at the change's base. Never judge a line of your "
+    "own definition this way, nor a rule of a rule set, which you cite as below. A finding "
+    "on such a line that names nothing on the diff is `[advisory]`. The builder may "
+    "contest a judged block, and the person who authorises the merge rules on it.\n"
     "- `[person]` — a finding for the person who authorises the merge. It cites by id an "
     "accepted rule that binds on an artefact the change alters or brings under a rule, and "
     "judges a passage the change owns where that rule needs a reading it does not settle, "
@@ -1034,9 +1333,32 @@ FINDING_TAGS = (
     "`[advisory] (pre-existing: <reason>)`, a point your remit settles as not blocking, or "
     "a point of taste. It withholds and holds nothing. A finding with no tag counts as "
     "one.\n\n"
-    "Write any grade of your own after the tag, as `[block] (hard-reject)`. The tags widen "
-    "no remit: judge only what your own instructions have you judge, and cite a rule in a "
-    "`[block]` or a `[person]` finding only when they have you judge that rule."
+    "Write any grade of your own after the tag, as `[block] (hard-reject)`, and after a "
+    "judged block's line, as `[block] (judged: <the line>) (hard-reject)`. The tags widen "
+    "no remit: judge only what your own instructions have you judge, cite a rule in a "
+    "`[block]` or a `[person]` finding only when they have you judge that rule, and judge "
+    "a document's line in a judged block only when they have you judge that line."
+)
+
+
+#: What the brief says of the rulings on a pull request (DEC-091 point 4): a
+#: reviewer of a later head is given them, and raises no finding one decided.
+#: The brief names where they are and the form `contest-block` and
+#: `rule-contest` post them in (`_lib.judged_blocks.render`), not their text.
+RULINGS = (
+    "A builder may have contested a judged block at an earlier head, and the person who "
+    "authorises the merge may have ruled on it. Each contest and each ruling is a comment "
+    "on the pull request that `pkit pm contest-block` or `pkit pm rule-contest` posted. It "
+    "opens with `<!-- pkit-audit -->` and a headline, which for a ruling says whether it "
+    "upheld the finding or ruled for the builder. It then names the reviewer and the head "
+    "of the verdict, the line the finding judged and the finding's first line, and gives "
+    "the builder's or the person's reason. A marker line, `<!-- pkit-judged-block v=1 "
+    "kind=contest ... -->` or `kind=ruling`, closes it with the same values. "
+    "Read them with `gh pr view {pr} --comments` before you write your findings. Raise no "
+    "finding a ruling decided for the builder. A finding a ruling upheld that the head "
+    "still breaks stays a block: raise it again and name the ruling, since no builder "
+    "contests it twice. Any other judged block you raise is a new finding, contested as "
+    "any other."
 )
 
 
@@ -1310,7 +1632,9 @@ def _local_verdict_states(
     CHANGES_REQUESTED blocks it until the author changes something. A stale
     one carries the rule's reason — a change since, a retargeted base, a
     commit that could not be fetched, a shallow checkout — for the re-run to
-    name. Only local-path verdicts are read: `review-pr` invokes local
+    name. A verdict that lacks a reading is read as stale here, fresh or not, so
+    the next run takes every reading again (DEC-106 point 3), while the gate goes
+    on counting its CHANGES_REQUESTED. Only local-path verdicts are read: `review-pr` invokes local
     reviewers, and a remote verdict is not one of theirs.
     """
     required = set(required_local)
@@ -1323,7 +1647,10 @@ def _local_verdict_states(
         if verdict.path != PATH_LOCAL:
             continue
         assessment = freshness.assess(verdict)
-        if assessment.fresh:
+        if is_incomplete(verdict.body):
+            reason = "incomplete: a reading of it gave no review"
+            states.stale[verdict.reviewer] = (verdict.token, reason)
+        elif assessment.fresh:
             states.fresh[verdict.reviewer] = verdict.token
             states.bodies[verdict.reviewer] = verdict.body
         else:

@@ -19,11 +19,16 @@ discipline. Programmatic, not AI-mediated. Never auto-chained from
 Self-contained via PEP 723 inline metadata: run via
   uv run --script .pkit/capabilities/project-management/scripts/migrate.py
 
+A migration is recorded only once a person answered each of its changes at
+a terminal. With nobody at a terminal to answer, a run that would apply
+changes refuses before it asks, and records nothing.
+
 Exit codes:
   0  success (including "no pending migrations")
   1  one or more change executions failed
   2  usage error (capability not found; refused due to pre-check failure;
-     malformed manifest)
+     malformed manifest), or refused because nobody at a terminal answered
+     a pending migration's changes
 """
 
 from __future__ import annotations
@@ -36,7 +41,7 @@ import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
@@ -55,6 +60,18 @@ RECOGNISED_KINDS = frozenset({"label-rename", "label-delete", "label-create"})
 # How many issues the check that a label is unused reads (`_label_used`).
 _LABEL_USE_PAGE = 100
 
+# The command a person runs at a terminal to answer the pending changes.
+MIGRATE_COMMAND = f"pkit {CAPABILITY_NAME} migrate"
+
+# How a person answered a change: `unanswered` where nobody did.
+Answer = Literal["confirmed", "declined", "unanswered"]
+
+# What became of a change within a migration.
+ChangeStatus = Literal["applied", "declined", "skipped", "failed"]
+
+# How `gh label create` words its refusal of a label the repository has.
+_LABEL_EXISTS = "already exists"
+
 
 @dataclass
 class Migration:
@@ -71,7 +88,7 @@ class ChangeResult:
     """Outcome of one change within a migration."""
 
     summary: str
-    status: str  # "applied" | "skipped" | "failed"
+    status: ChangeStatus
     detail: str = ""
 
 
@@ -184,6 +201,10 @@ def main() -> int:
         _refresh_bootstrap_stamp(capability_root, dry_run=args.dry_run)
         return 0
 
+    if not args.dry_run and not sys.stdin.isatty():
+        _refuse_without_a_terminal(pending)
+        return 2
+
     print(f"{len(pending)} pending migration(s):")
     for m in pending:
         print(f"  - {m.target_version} ({m.path.name})")
@@ -204,6 +225,20 @@ def main() -> int:
     if overall_status == 0:
         _refresh_bootstrap_stamp(capability_root, dry_run=args.dry_run)
     return overall_status
+
+
+def _refuse_without_a_terminal(pending: list[Migration]) -> None:
+    """Say why nothing was applied, which migrations wait, and what to run."""
+    print(
+        "error: migrate applies a change only once a person confirms it, and "
+        "nobody is at a terminal to answer. Nothing was applied or recorded, "
+        "and the bootstrap stamp is unchanged.",
+        file=sys.stderr,
+    )
+    print(f"{len(pending)} pending migration(s):", file=sys.stderr)
+    for m in pending:
+        print(f"  - {m.target_version} ({m.path.name})", file=sys.stderr)
+    print(f"Run at a terminal, to answer each change:\n  {MIGRATE_COMMAND}", file=sys.stderr)
 
 
 def _refresh_bootstrap_stamp(capability_root: Path, *, dry_run: bool) -> None:
@@ -270,12 +305,31 @@ def _apply_migration(migration: Migration, capability_root: Path, *, dry_run: bo
             )
             continue
 
-        if not _confirm_change(change, dry_run=dry_run):
+        answer = _confirm_change(change, dry_run=dry_run)
+        if answer == "unanswered" and dry_run:
             results.append(
                 ChangeResult(
                     summary=_describe_change(change),
                     status="skipped",
-                    detail="user declined",
+                    detail="(dry-run) nobody at a terminal to answer",
+                )
+            )
+            continue
+        if answer == "unanswered":
+            _print_migration_summary(results)
+            print(
+                f"\nerror: no answer to `{_describe_change(change)}`, so migration "
+                f"{migration.target_version} was not recorded. Run `{MIGRATE_COMMAND}` "
+                f"at a terminal to answer each change.",
+                file=sys.stderr,
+            )
+            return 2
+        if answer == "declined":
+            results.append(
+                ChangeResult(
+                    summary=_describe_change(change),
+                    status="declined",
+                    detail="the person declined it",
                 )
             )
             continue
@@ -303,7 +357,7 @@ def _apply_migration(migration: Migration, capability_root: Path, *, dry_run: bo
     if failed:
         return 1
 
-    # All changes either applied or skipped (no failures) — record the migration as applied.
+    # A person answered every change and none failed — record the migration.
     if not dry_run:
         _record_applied(migration, results, capability_root)
 
@@ -329,28 +383,28 @@ def _describe_change(change: dict[str, Any]) -> str:
 # ----- confirmation --------------------------------------------------
 
 
-def _confirm_change(change: dict[str, Any], *, dry_run: bool) -> bool:
-    """Per-change confirmation prompt.
+def _confirm_change(change: dict[str, Any], *, dry_run: bool) -> Answer:
+    """Ask a person at a terminal whether to apply the change.
 
-    Returns True to apply, False to skip. In non-interactive environments
-    (no TTY), defaults to False (skip) — opt-in to non-interactive via
-    a future --config file declaring pre-approvals (deferred; see DEC-017).
+    With no terminal, or input that ends before an answer, nobody answered:
+    the change is `unanswered`, never taken as declined. Pre-approvals for a
+    run with no terminal are DEC-017's future `--config` file.
     """
     prompt_suffix = " [dry-run]" if dry_run else ""
     summary = _describe_change(change)
     if not sys.stdin.isatty():
-        print(f"  ! Non-interactive shell; skipping change: {summary}")
-        print("    To apply, re-run from an interactive shell.")
-        return False
+        print(f"  ! Nobody at a terminal to answer: {summary}")
+        print(f"    To apply, run `{MIGRATE_COMMAND}` at a terminal.")
+        return "unanswered"
     while True:
         try:
             response = input(f"  Apply: {summary}{prompt_suffix} ? [y/N]: ").strip().lower()
         except EOFError:
-            return False
+            return "unanswered"
         if response in ("y", "yes"):
-            return True
+            return "confirmed"
         if response in ("", "n", "no"):
-            return False
+            return "declined"
         print("  Please answer y or n.")
 
 
@@ -470,6 +524,14 @@ def _execute_label_create(change: dict[str, Any]) -> ChangeResult:
         text=True,
         check=False,
     )
+    if proc.returncode != 0 and _LABEL_EXISTS in proc.stderr:
+        # A run that ended before its migration was recorded may have created
+        # it, so running that migration again must not fail on it.
+        return ChangeResult(
+            _describe_change(change),
+            "applied",
+            f"label `{name}` already exists; left as it is",
+        )
     if proc.returncode != 0:
         return ChangeResult(
             _describe_change(change),
@@ -529,6 +591,7 @@ def _record_applied(
     applied_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     by = _resolve_actor()
     changes_summary = [r.summary for r in results if r.status == "applied"]
+    declined = [r.summary for r in results if r.status == "declined"]
 
     data["applied"].append(
         {
@@ -536,6 +599,7 @@ def _record_applied(
             "applied_at": applied_at,
             "by": by,
             "changes": changes_summary,
+            "declined": declined,
         }
     )
 
@@ -669,11 +733,13 @@ def _resolve_capability_root(explicit: Path | None) -> Path | None:
 def _print_migration_summary(results: list[ChangeResult]) -> None:
     print()
     applied = sum(1 for r in results if r.status == "applied")
+    declined = sum(1 for r in results if r.status == "declined")
     skipped = sum(1 for r in results if r.status == "skipped")
     failed = sum(1 for r in results if r.status == "failed")
     for r in results:
         marker = {
             "applied": "[applied]",
+            "declined": "[declined]",
             "skipped": "[skipped]",
             "failed": "[failed] ",
         }[r.status]
@@ -682,7 +748,7 @@ def _print_migration_summary(results: list[ChangeResult]) -> None:
             line += f"\n            → {r.detail}"
         print(line)
     print()
-    print(f"  Summary: {applied} applied, {skipped} skipped, {failed} failed.")
+    print(f"  Summary: {applied} applied, {declined} declined, {skipped} skipped, {failed} failed.")
 
 
 if __name__ == "__main__":

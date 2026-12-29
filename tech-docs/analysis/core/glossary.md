@@ -515,11 +515,13 @@ TERM-delegate:
     friction:
       anchors:
         path:
-          - src/project_kit/config_validate.py
+          - src/project_kit/delegation/**
         record:
           - COR-064#1
           - COR-064#2
           - COR-064#3
+          - COR-072#8
+          - COR-072#10
 TERM-dependency-gate:
   name: dependency gate
   noun-forms: [dependency gates]
@@ -1292,14 +1294,18 @@ TERM-query-command:
   name: query command
   noun-forms: [query commands]
   status: active
-  definition: "script a component registers for the backbone to run and read, such as a validator, declared offline, read-only and deterministic within an enforced time bound"
+  definition: "script components register or data points' entries name, declared read-only, and offline and deterministic unless it reads over the network, within an enforced time bound"
   pkit:
     friction:
       anchors:
         path:
           - src/project_kit/command_runner.py
+          - src/project_kit/slot_commands.py
         record:
           - ADR-057#3
+          - COR-052#8
+          - COR-077#1
+          - ADR-122#1
 TERM-range:
   name: range
   status: active
@@ -1945,7 +1951,7 @@ Explained in [VIEW-parts-of-the-system](domain-model/020-parts-of-the-system.md#
 
 - **AI agent:** the runtime that runs an agent definition, or works as the main session under none (`ACT-ai-agent`). [COR-006](../../../.pkit/decisions/core/COR-006-artifact-roles.md) and [COR-013](../../../.pkit/decisions/core/COR-013-agent-architecture.md) call the definition itself an agent.
 - **Skill:** a procedure an AI agent loads for a task. An agent definition sets the remit the agent works within (COR-006).
-- **Overlay:** the project-owned file whose paths fill each [placeholder](#term-placeholder--placeholder) of an agent definition when the [adapter](#term-adapter--adapter) deploys it ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit)).
+- **Overlay:** the project-owned file whose paths fill each [placeholder](#term-placeholder--placeholder) of an agent definition when the [adapter](#term-adapter--adapter) deploys it ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit-and-through-an-agent-category-which-agents-an-agent-may-start)).
 
 ## TERM-agent-workspace — agent workspace
 
@@ -2375,7 +2381,7 @@ Explained in [VIEW-artefacts-and-friction](domain-model/070-artefacts-and-fricti
 
 ## TERM-delegate — delegate
 
-**Example:** A person names an agent under `friction.delegate`. That agent then decides an [answer](#term-answer--answer) another agent drafted for [debt](#term-debt--debt), and the person is told afterwards, as information.
+**Example:** A person names an agent as the delegate in the `delegation` setting, at the level `answer`. That agent then decides an [answer](#term-answer--answer) another agent drafted for [debt](#term-debt--debt), and the person is told afterwards, as information.
 
 **Distinctions:**
 
@@ -2391,7 +2397,7 @@ Explained in [VIEW-versions-and-copies](domain-model/040-versions-and-copies.md#
 
 **Distinctions:**
 
-- **A moving capability out of range:** refused outright, since the project controls the dependency that does not move ([ADR-065 point 6](../../architecture/decisions/ADR-065-upgrade-runs-the-transition.md#6-a-transition-settles-its-collisions-and-its-dependency-gates-before-it-writes)).
+- **A moving capability whose range excludes its dependency:** refused, since whoever runs the command controls that capability's [version](#term-version--version). The one exception is a capability the target [release](#term-release--release) ships whose new range admits the version the dependency moves from. In that case the dependency's move breaks the pair, so that capability is only warned of ([ADR-065 point 6](../../architecture/decisions/ADR-065-upgrade-runs-the-transition.md#6-a-transition-settles-its-collisions-and-its-dependency-gates-before-it-writes)).
 - **A dependent left out of range:** warned of. The transition proceeds only under `pkit upgrade --force` (ADR-065 point 6).
 - **Acceptance gate:** a condition on what work builds on. It shares only the word.
 
@@ -2813,7 +2819,7 @@ Explained in [VIEW-agents-and-permissions](domain-model/080-agents-and-permissio
 
 **Distinctions:**
 
-- **Placeholder:** a `<category>` in an agent definition's source. The deploy replaces it in the front matter with the overlay's paths for that category ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit)). In the body it stays as written.
+- **Placeholder:** a `<category>` in an agent definition's source. The deploy replaces it in the front matter with the overlay's paths for that category ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit-and-through-an-agent-category-which-agents-an-agent-may-start)). In the body it stays as written.
 - **Override:** a value under `overrides.<agent>` in the overlay. It replaces a category's value for that agent definition alone, and is never merged with it (COR-013 point 5).
 - **Optional read:** an [overlay category](#term-overlay-category--overlay-category) an agent definition reads only through `reads.patterns`. Where the overlay lacks it, the deploy drops the item rather than skipping the agent definition ([ADR-052](../../architecture/decisions/ADR-052-optional-read-category-empty-tolerance.md)).
 
@@ -2825,7 +2831,7 @@ Explained in [VIEW-agents-and-permissions](domain-model/080-agents-and-permissio
 
 **Distinctions:**
 
-- **Placeholder:** the `<category>` an [agent definition](#term-agent-definition--agent-definition) writes, which the deploy fills from the overlay category of that name ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit)).
+- **Placeholder:** the `<category>` an [agent definition](#term-agent-definition--agent-definition) writes, which the deploy fills from the overlay category of that name ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit-and-through-an-agent-category-which-agents-an-agent-may-start)).
 - **Override:** a value under `overrides.<agent>` that replaces an overlay category's value for one agent definition (COR-013 point 5).
 
 ## TERM-package-metadata — package metadata
@@ -2921,7 +2927,7 @@ Explained in [VIEW-agents-and-permissions](domain-model/080-agents-and-permissio
 
 **Distinctions:**
 
-- **In the body:** a placeholder stays as written, as text the agent reads ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit)).
+- **In the body:** a placeholder stays as written, as text the agent reads ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit-and-through-an-agent-category-which-agents-an-agent-may-start)).
 - **A stand-in in text:** something a [stamp](#term-stamp--stamp) or a person leaves to be filled, such as `<why it still holds>`. It shares only the word.
 - **An unset overlay category:** an [agent definition](#term-agent-definition--agent-definition) that needs it is skipped, never deployed with the placeholder in it ([ADR-052](../../architecture/decisions/ADR-052-optional-read-category-empty-tolerance.md)).
 
@@ -3085,9 +3091,10 @@ Explained in [VIEW-artefacts-and-friction](domain-model/070-artefacts-and-fricti
 
 **Distinctions:**
 
-- **Its three uses:** an [anchor](#term-anchor--anchor) kind's resolver, a [data point](#term-data-point--data-point)'s filler, and a validator ([ADR-057 point 3](../../architecture/decisions/ADR-057-backbone-engines-and-command-limits.md#3-query-commands-declare-the-query-contract-the-engine-that-runs-one-enforces-the-bound-and-reads-the-answer-failing-closed)).
+- **Its uses:** an [anchor](#term-anchor--anchor) kind's resolver, a [data point](#term-data-point--data-point)'s filler, a validator, and the query that gives a capability's default paths ([ADR-057 point 3](../../architecture/decisions/ADR-057-backbone-engines-and-command-limits.md#3-query-commands-declare-the-query-contract-the-engine-that-runs-one-enforces-the-bound-and-reads-the-answer-failing-closed)).
+- **The kind its provider reads:** a command an entry of a data point names, one the entry's capability registers or a file of the [project](#term-project--project)'s own. The data point's [provider](#term-provider--provider) runs it through the [backbone](#term-backbone--backbone), and reads its output itself ([COR-052 point 8](../../../.pkit/decisions/core/COR-052-slots.md#8-a-command-a-slots-entry-names-which-the-consumer-runs)). It keeps the same obligations, under the bound its entry declares. On a data point that accepts it, it may declare instead that it reads over the network ([ADR-122 point 1](../../architecture/decisions/ADR-122-networked-slot-commands.md#1-a-command-declares-the-networked-contract-with-the-declarations-second-value)).
 - **No answer:** an abnormal exit, a timeout or output that cannot be read. It is never read as empty output (ADR-057 point 3).
-- **What the declaration confines:** nothing. Its obligations are trusted, and a [project](#term-project--project) that needs a boundary confines the command where it runs it ([ADR-057 point 4](../../architecture/decisions/ADR-057-backbone-engines-and-command-limits.md#4-what-nothing-here-confines-stated)).
+- **What the declaration confines:** nothing. Its obligations are trusted, and a project that needs a boundary confines the command where it runs it ([ADR-057 point 4](../../architecture/decisions/ADR-057-backbone-engines-and-command-limits.md#4-what-nothing-here-confines-stated)).
 
 ## TERM-range — range
 

@@ -1,0 +1,9 @@
+component: project-management
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The scripts that start another under their own interpreter list the
+  libraries it needs, so `promote-issue` and `close-issue` run `move-issue`,
+  and `close-milestone` runs `edit-issue`, rather than stop it with "No module
+  named 'pathspec'" (#3794).

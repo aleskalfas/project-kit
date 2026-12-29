@@ -15,16 +15,36 @@ pkit:
         - src/project_kit/capability_plans.py
         - src/project_kit/point_questions.py
         - src/project_kit/connections.py
+        - src/project_kit/cli.py
         - .pkit/lifecycle/capability_records.py
         - .pkit/agents/definition_source.py
         - .pkit/adapters/claude-code/undeploy-capability.sh
-      record: [COR-001, COR-005, COR-007, COR-010, COR-013, COR-017, COR-030, COR-031, COR-041, "COR-051#3", "COR-053#6", COR-061, "ADR-059", "ADR-065#7", "ADR-065#11", ADR-087, "ADR-088#5"]
+      record:
+        - COR-001
+        - COR-005
+        - COR-007
+        - COR-010
+        - COR-013
+        - COR-017
+        - COR-030
+        - COR-031
+        - COR-041
+        - "COR-051#3"
+        - "COR-053#6"
+        - COR-061
+        - "ADR-059"
+        - "ADR-065#7"
+        - "ADR-065#11"
+        - ADR-087
+        - "ADR-088#5"
+        - ADR-040
       artefact:
         - .pkit/lifecycle/manifest.md#discovery-what-a-capability-would-connect-to
         - .pkit/lifecycle/manifest.md#a-data-points-question
         - .pkit/lifecycle/manifest.md#how-a-registered-command-is-run
         - .pkit/lifecycle/manifest.md#validation-the-package-schema
         - .pkit/lifecycle/manifest.md#strict-on-unknown-keys
+        - .pkit/lifecycle/manifest.md#per-component-manifest-one-per-installed-component
 ---
 
 # The component registry
@@ -39,6 +59,14 @@ The backbone manifest's `components` list is the canonical install record. The o
 - **Its entry:** it appends a `{kind, name, origin: incubated-in-repo, manifest}` entry.
 - **No copy:** it copies no subtree, and writes no per-component manifest, since the tree is the adopter's (COR-031 D2 and D3).
 - **Deploy and dependency gating:** deploy primitives and dependency gating run as for install (COR-031 D1). Only source reconciliation differs (the lifecycle README, "The incubated-origin skip-branch (COR-031 D1)").
+
+**Install an externally-sourced capability** (COR-041) → install, with the capability fetched from another git repository rather than read from the running pkit's bundle: `pkit capabilities install <name> --from <git URL> --ref <tag or commit>`.
+
+- **Availability:** whether this release offers an install from another repository is in [the CLI reference, "Capabilities — two ways in"](../cli/README.md#capabilities--two-ways-in), under "From another repository" <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->. The bullets below say what that install does.
+- **Its order:** sync's guard and the check of the name run before the fetch, which takes the subtree at `.pkit/capabilities/<name>/` whole at the ref. The other checks then read the fetched subtree and its `package.yaml`, before any file is placed ("Install pre-flight checks" below). A refusal writes nothing.
+- **A name already held:** never overwritten. What holds one, when install checks it and what it says are in [the CLI reference, "Capabilities — two ways in"](../cli/README.md#capabilities--two-ways-in), under "From another repository" <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
+- **Its entry and manifest:** it appends a `{kind, name, origin: externally-sourced, manifest}` entry. Its per-component manifest records the `pin`, its source, its ref and the commit the ref named, beside the version ([`manifest.md`, "Per-component manifest"](manifest.md#per-component-manifest-one-per-installed-component)).
+- **Deploy and dependency gating:** as for any install, the write categories' defaults and the points' questions included.
 
 **The project's choices between capabilities** (COR-017) sit beside the registry, in the backbone manifest's `agent_choices`. It maps an agent's name to the capability chosen for it, one for each name.
 
@@ -73,6 +101,7 @@ agent_choices:
 - **When it stops:** before anything is read or written, under `--dry-run` and `--plan` too. Under another pkit, both would preview another release's capability.
 - **No override:** nothing overrides it. Its message names sync's remedies for the state it finds.
 - **The methodology's source** is exempt, as it is for sync.
+- **An install from another repository** (`--from`) runs it too, in each release that offers that install. Which checks run before the fetch, and where to read whether this release offers that install, are under "Install an externally-sourced capability" above.
 
 **The six checks.** `--plan` runs after the first, since an installed capability has no install plan. It stops there, and writes nothing.
 
@@ -83,7 +112,7 @@ agent_choices:
 3. **Capability dependencies (COR-030), in both directions.**
    - **The ranges the capability declares.** Each required dependency in its `requires_capabilities` must be installed. Each installed dependency's recorded version must fall within the declared semver range. An optional dependency that is not installed passes. Refuse with an actionable hint that names what to install or upgrade first, and never install anything automatically.
    - **The ranges declared on it.** Its version must fall within each range an installed capability declares for it, whether that entry is required or optional. Outside one, warn, naming each such dependent and its range, and refuse unless `--force` is given. Under `--force` the warning is still printed and the install proceeds, as an upgrade of a dependency does ([`upgrade-flow.md`, "Per-component upgrade"](upgrade-flow.md#per-component-upgrade) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). The check is the upgrade's own, with the same range comparison.
-4. **Mandatory process connections (COR-053 point 6).** Every `depends-on` entry the capability marks mandatory must find its upstream, at an equal interface version where it names one. Refuse, one line per unmet mark with its reason ([`upgrade-flow.md`, "Mandatory process connections"](upgrade-flow.md#mandatory-process-connections-cor-053-point-6) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). Never install anything automatically.
+4. **Mandatory process connections (COR-053 point 6).** Every `depends-on` entry the capability marks mandatory must find its upstream, at an equal interface version where it names one. Every contribution it marks mandatory must find its data point, at the version it targets. Refuse, one line per unmet mark with its reason ([`upgrade-flow.md`, "Mandatory process connections"](upgrade-flow.md#mandatory-process-connections-cor-053-point-6) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). Never install anything automatically.
 5. **Rule-set names (COR-051 point 3).** No rule set the capability ships may take a name that a project rule set already declares. A set's name is in each of its rule ids, so the clash could not be undone once installed. Refuse, one line per clash, naming the set, the capability's file and the project's.
 6. **Naming collision detection.** The new capability's skills and agents must not collide with names already installed, and interactive resolution is available.
    - **An agent's collisions:** an agent collides with each definition of its name that counts, the project's, another installed capability's or core's. The agents area's picker answers which count, loaded from the release the command brings.
@@ -127,7 +156,7 @@ agent_choices:
 - **The checks it shares:**
   - backbone satisfaction
   - capability dependencies in both directions, with the same `--force`
-  - mandatory process connections
+  - mandatory connections
   - collision detection against *other* installed content
 - **The checks it skips:**
   - "exists in kit source", since the tree in the repository *is* the source
@@ -148,7 +177,7 @@ It refuses with the structural problems listed. This is self-validation, not sou
 `pkit capabilities uninstall` first runs three refusal checks, and `--force` defeats each. `--plan` runs before them and stops there, writing nothing ([`manifest.md`, "Discovery"](manifest.md#discovery-what-a-capability-would-connect-to)).
 
 1. **Declared dependents (COR-030).** If any installed capability lists this one as a required dependency in its `requires_capabilities`, refuse and name the dependents. The operator must uninstall or upgrade the dependents first. An optional dependency never blocks the uninstall. The dependent works without the capability it names, and its own runtime guard covers the absence.
-2. **Mandatory process connections (COR-053 point 6).** If the removal would leave another capability's mandatory `depends-on` mark unmet, warn and refuse. The warning names each counterpart with its mark's reason. Under `--force` the warning is still printed and the removal proceeds ([`upgrade-flow.md`, "Mandatory process connections"](upgrade-flow.md#mandatory-process-connections-cor-053-point-6) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
+2. **Mandatory process connections (COR-053 point 6).** If the removal would leave another capability's mandatory mark unmet, on a `depends-on` entry or a contribution, warn and refuse. The warning names each counterpart with its mark's reason. Under `--force` the warning is still printed and the removal proceeds ([`upgrade-flow.md`, "Mandatory process connections"](upgrade-flow.md#mandatory-process-connections-cor-053-point-6) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
 3. **References.** Refuse, and list the references, where either of these holds:
    - an adopter-authored file cites the capability, by a citation token or a path reference
    - a project rule set's `inherits` names one of its method sets, read as data whatever the list's form (COR-017). The project rule set that install created is one.
@@ -162,6 +191,7 @@ Once those pass, **what gets deleted depends on origin** — origin-blind deleti
   - **An adapter with no undeploy primitive** is named in a `warning` line, since its harness may still carry the capability's skills. It is never skipped silently.
   - **The order:** the undeploy runs before the registry entry is removed. So a failing adapter leaves the capability registered, and the uninstall can run again.
   - **`--purge`:** deleting an incubated capability's files is a separate, explicit opt-in. `--purge` confirms first, honouring the pause-before-destructive-ops discipline, and `--yes` skips the prompt for non-interactive use. The default never deletes incubated files.
+- **`externally-sourced`:** everything outside the `project/` tier is a copy of the pin's content. Uninstall deletes it, and the per-component manifest that records the pin, removes the registry entry, and re-runs deploy, as for a kit-shipped one. The rest of the `project/` tier is the project's own and stays. Where nothing of the project's is there, the capability's folder goes whole.
 - **The methodology's source repository, run by its own code:** whatever the origin, the subtree is never deleted. It is unregistered in place as an incubated one is, the adapters' undeploy primitives included.
   - **Its source, never a copy:** a kit-shipped or incubated capability's subtree is its source there. Uninstall keeps an externally-sourced one too, though it is a copy there, since uninstall reads every subtree in the source as authored.
   - **A `kit-shipped` registration,** whose uninstall would otherwise delete the subtree: the CLI first says which subtree it would have deleted, and that it unregisters instead. It then asks: `--yes` answers, and `--dry-run` asks nothing.

@@ -1,0 +1,17 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  `show-ladder` shows a person what is done and what remains (#1548): for each
+  open EPIC, or each EPIC named, its Tasks as steps in groups, one for each
+  Feature or Umbrella, each step in plain words with one state: done, running
+  now, ready now, after the steps it waits on, waiting on a person's decision, or
+  unknown where what it waits on cannot be told, which is never shown as ready.
+  Everything is read from the tracker: the groups from the EPICs and their
+  children, what each step waits on through the one reader of waits by the key
+  that turns their checks on, and each state from the issue, the open pull
+  requests and the status of the records it cites. A ready step that touches no
+  file another open step touches is marked side by side. `--numbers` adds each
+  issue's number, and a legend ends the ladder. The project-manager agent offers
+  it when a person asks what is done and what remains.

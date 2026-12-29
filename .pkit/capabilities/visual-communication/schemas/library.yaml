@@ -1,6 +1,7 @@
-# A library version's `library.yaml`, `libraries/<name>/<version>/library.yaml` in the
-# location (visual-communication DEC-001 point 5, DEC-003 points 1 and 4, DEC-004
-# points 1 and 6, DEC-014 point 1): its name, version, kind, the release of the
+# A library version's `library.yaml`, `libraries/<place>/<version>/library.yaml` in the
+# location, at its library's place (visual-communication DEC-001 point 5, DEC-003 points
+# 1 and 4, DEC-004 points 1 and 6, DEC-014 point 1, DEC-084 point 1): its name, which
+# finds the library, since its place names none, version, kind, the release of the
 # capability it needs, and what it builds on by major. A released version needs the
 # capability's version current at its release, which its release writes. A brand may mark one brand it builds on as its
 # base, `base: true`. A brand also names its DTCG version, its Resolver document and its

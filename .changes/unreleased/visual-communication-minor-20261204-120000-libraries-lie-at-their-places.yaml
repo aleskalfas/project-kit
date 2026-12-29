@@ -1,0 +1,22 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Changed
+body: >
+  The library folder keeps a location's libraries by owner and kind (DEC-084, #3775). Each
+  version of a library lies at its place, `libraries/<owner>/<kind word>/<version>/`, where
+  the kind word is `foundations`, `brand`, `notation` or `parts`, and the capability's own
+  libraries lie under the owner `standard`: `standard/foundations`, `standard/brand` and
+  `standard/parts`. Every command finds a library by the name in each version's
+  `library.yaml`, so locks, token paths and references in pieces keep the names they had,
+  and a piece draws as before. A version folder at no place, such as one of the earlier
+  layout, `libraries/<name>/<version>/`, is read by no command: each names it in a finding,
+  `library-unplaced`, and `pkit visual add` refuses while the location holds the library
+  it adds at no place. Each shipped library's record of releases names its place, an
+  optional field `place` of the format `libraries`, whose format number stays 1, and
+  `pkit visual add` copies a shipped version there; the check refuses `place` in a
+  location's list. The new command `pkit visual place-libraries` moves each library folder
+  of the earlier layout to its place, whole and unchanged, and the migration to this
+  version runs it once: it writes no byte of a library, piece, lock or list, deletes
+  nothing, leaves a folder it cannot place where it lies with why, and a second run
+  changes nothing.

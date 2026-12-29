@@ -1,0 +1,21 @@
+component: project-management
+kind: minor
+custom:
+  category: Changed
+body: >
+  A linked git worktree of a clone now shares the clone's whole identity
+  (DEC-059 point 6, DEC-035 point 1). Where the worktree has no identity file
+  of its own, every command reads and writes the clone's file in the main
+  working tree: its instance number, its key and the seat it took. So a
+  session in a worktree, such as a seat's loop or a subagent's, acts as the
+  clone, where before it acted as no instance, and its first claim on a state
+  issue writes the clone's key into the clone's file instead of making a
+  key-only file in the worktree. `set-instance` run in such a worktree sets
+  and clears the clone's number, and `--show` names the main working tree's
+  file it read, and names an identity file it cannot read. A worktree with a
+  file of its own keeps it. A worktree of a bare repository or of a clone made
+  with `--separate-git-dir`, one whose main working tree lacks the
+  capability, and one that git's own record in the clone does not name, read
+  their own file alone. A worktree in which an earlier version wrote a file,
+  such as one holding a key alone, keeps that file as its own, and
+  `set-instance --show` run there names no clone's file.

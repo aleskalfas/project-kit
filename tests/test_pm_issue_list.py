@@ -181,3 +181,156 @@ def test_the_default_runner_is_gh_run_without_check(monkeypatch) -> None:
     assert listing.rows == ()
     assert listing.returned == 1
     assert runner.calls[0][2] == {"check": False}
+
+
+def test_a_failed_listing_says_what_failed_in_gh_s_first_line() -> None:
+    """`gh` names the cause on its first line, and what helps after it: a field it
+    does not know is followed by every field it does, the last of them `url`."""
+    said = 'Unknown JSON field: "blockedBy"\nAvailable fields:\n  title\n  updatedAt\n  url\n'
+    runner = _Runner(stdout="", returncode=1, stderr=said)
+    listing = issue_list.list_issues({}, [], fields="number,blockedBy", gh_call=runner)
+    assert listing.why == 'gh exited 1 (Unknown JSON field: "blockedBy")'
+
+
+# ---- the listing made through GraphQL ----------------------------------------------
+
+
+def _node(number: int, *, body: str = "## What\n", **fields) -> dict:
+    """An issue as GitHub's GraphQL API gives it: its labels a connection, and an
+    open issue's `stateReason` null."""
+    return {
+        "number": number,
+        "title": f"[Task] work {number}",
+        "body": body,
+        "state": "OPEN",
+        "stateReason": None,
+        "url": f"https://github.com/o/r/issues/{number}",
+        "labels": {"nodes": [{"name": "type:task"}]},
+        **fields,
+    }
+
+
+def _page(nodes: list, *, more: bool = False, cursor: str | None = "c") -> dict:
+    info = {"hasNextPage": more, "endCursor": cursor}
+    return {"data": {"repository": {"issues": {"pageInfo": info, "nodes": nodes}}}}
+
+
+class _Pages:
+    """A fake `gh` that answers each GraphQL page in turn, and records each call."""
+
+    def __init__(self, *answers: subprocess.CompletedProcess) -> None:
+        self.answers = list(answers)
+        self.calls: list[list[str]] = []
+
+    def __call__(self, argv, config, **kwargs):
+        self.calls.append(list(argv))
+        return self.answers.pop(0)
+
+
+def _ok(document) -> subprocess.CompletedProcess:
+    return subprocess.CompletedProcess([], 0, json.dumps(document), "")
+
+
+def _query(argv: list[str]) -> str:
+    return next(part for part in argv if part.startswith("query=")).removeprefix("query=")
+
+
+def _nodes(runner, **kw) -> issue_list.IssueListing:
+    kw.setdefault("fields", "number,title,state,stateReason,labels,url")
+    kw.setdefault("state", "all")
+    kw.setdefault("limit", 5000)
+    return issue_list.list_issue_nodes({}, gh_call=runner, **kw)
+
+
+def test_the_graphql_listing_gives_rows_in_gh_issue_list_s_shape() -> None:
+    runner = _Pages(_ok(_page([_node(2), {**_node(1), "body": STATE_BODY}])))
+    listing = _nodes(runner)
+    assert listing.rows == (
+        {
+            "number": 2,
+            "title": "[Task] work 2",
+            "state": "OPEN",
+            "stateReason": None,
+            "url": "https://github.com/o/r/issues/2",
+            "labels": [{"name": "type:task"}],
+        },
+    )
+    assert [row["number"] for row in listing.state_rows] == [1]
+    assert listing.returned == 2
+    query = _query(runner.calls[0])
+    assert "states:[OPEN,CLOSED]" in query and "labels(first:100){nodes{name}}" in query
+    # The body is asked for, to leave state issues out, though the caller did not.
+    assert " body" in query
+
+
+def test_the_caller_s_selection_comes_back_as_graphql_gives_it() -> None:
+    links = {"totalCount": 1, "nodes": [{"number": 7, "url": "https://github.com/o/r/issues/7"}]}
+    runner = _Pages(_ok(_page([_node(2, blockedBy=links)])))
+    listing = _nodes(runner, fields="number", selection="blockedBy(first:50){totalCount}")
+    assert listing.rows == ({"number": 2, "title": "[Task] work 2", "state": "OPEN",
+                             "stateReason": None, "url": "https://github.com/o/r/issues/2",
+                             "labels": [{"name": "type:task"}], "blockedBy": links},)  # fmt: skip
+    assert "blockedBy(first:50){totalCount}" in _query(runner.calls[0])
+
+
+def test_the_graphql_listing_follows_each_page_to_the_limit() -> None:
+    runner = _Pages(
+        _ok(_page([_node(5), _node(4)], more=True, cursor="A")),
+        _ok(_page([_node(3), _node(2)], more=True, cursor="B")),
+    )
+    listing = _nodes(runner, limit=4)
+    assert [row["number"] for row in listing.rows or ()] == [5, 4, 3, 2]
+    assert listing.returned == 4
+    # It asks no page past the limit, and asks each page for what is left of it.
+    assert len(runner.calls) == 2
+    firsts = [[p for p in argv if p.startswith("first=")] for argv in runner.calls]
+    assert firsts == [["first=4"], ["first=2"]]
+    assert "after=A" in runner.calls[1]
+    assert not any(p.startswith("after=") for p in runner.calls[0])
+
+
+def test_the_graphql_listing_ends_where_github_says_no_page_follows() -> None:
+    runner = _Pages(_ok(_page([_node(1)], more=False, cursor=None)))
+    listing = _nodes(runner, limit=100)
+    assert listing.returned == 1 and len(runner.calls) == 1
+
+
+def test_a_graphql_error_names_the_page_and_what_github_said() -> None:
+    error = {"errors": [{"message": "Field 'blockedBy' doesn't exist on type 'Issue'"}]}
+    runner = _Pages(
+        _ok(_page([_node(2)], more=True, cursor="A")),
+        subprocess.CompletedProcess(
+            [], 1, json.dumps(error), "gh: Field 'blockedBy' doesn't exist on type 'Issue'\n"
+        ),
+    )
+    listing = _nodes(runner)
+    assert listing.rows is None
+    assert listing.why == (
+        "on its page 2: gh exited 1 (Field 'blockedBy' doesn't exist on type 'Issue')"
+    )
+
+
+@pytest.mark.parametrize(
+    ("stdout", "why"),
+    [
+        ("not json", "on its page 1: gh's answer was not JSON"),
+        ('{"data": {"repository": null}}', "on its page 1: gh's answer held no page of the "
+                                           "repository's issues"),
+    ],
+)  # fmt: skip
+def test_a_graphql_answer_that_holds_no_page_fails_the_listing(stdout: str, why: str) -> None:
+    listing = _nodes(_Pages(subprocess.CompletedProcess([], 0, stdout, "")))
+    assert (listing.rows, listing.why) == (None, why)
+
+
+def test_the_graphql_listing_lists_only_what_it_knows() -> None:
+    with pytest.raises(ValueError):
+        _nodes(_Pages(), fields="number,blockedBy")
+
+
+def test_errors_in_an_answer_gh_passed_fail_the_page() -> None:
+    error = {"errors": [{"message": "Timeout on validation of query"}], "data": None}
+    listing = _nodes(_Pages(_ok(error)))
+    assert listing.why == (
+        "on its page 1: GitHub's GraphQL answer held errors (Timeout on validation of query)"
+    )

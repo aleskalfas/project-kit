@@ -62,9 +62,10 @@ from typing import Any, cast
 
 from project_kit import backbone_schemas as bs
 from project_kit import capabilities as caps
-from project_kit import cli_render
+from project_kit import cli_render, validators
 from project_kit import connections as cx
 from project_kit import loaded_rules as lr
+from project_kit.command_runner import COMMANDS_KEY, command_leaves
 from project_kit.friction_discovery import (
     bare_type_collisions,
     declared_types,
@@ -194,6 +195,7 @@ class PointRef:
     kind: str
     version: int
     provider: str
+    networked: cx.Networked | None = None  # its acceptance of networked commands (ADR-122)
 
 
 @dataclass(frozen=True)
@@ -208,6 +210,7 @@ class ConnectionChange:
     after: str | None  # its status after; None when it is no longer declared
     provider_before: str | None  # the capability answering it before, when bound
     provider_after: str | None
+    networked: bool = False  # it connects to a slot that accepts networked commands (ADR-122)
 
     @property
     def made(self) -> bool:
@@ -284,6 +287,10 @@ def diff_wiring(target_root: Path, before: cx.Wiring, after: cx.Wiring) -> Wirin
             after=new.status.value if new is not None else None,
             provider_before=_answered_by(old),
             provider_after=_answered_by(new),
+            networked=any(
+                b is not None and b.point is not None and b.point.networked is not None
+                for b in (old, new)
+            ),
         )
         if (change.before, change.provider_before) != (change.after, change.provider_after):
             connections.append(change)
@@ -306,7 +313,7 @@ def _role_state(role: cx.RoleBinding) -> RoleState:
 
 
 def _point_ref(point: cx.Point) -> PointRef:
-    return PointRef(point.address, point.kind.value, point.version, point.provider)
+    return PointRef(point.address, point.kind.value, point.version, point.provider, point.networked)
 
 
 def _point_order(point: PointRef) -> tuple[str, str]:
@@ -445,6 +452,9 @@ class InstallPlan:
     needs: tuple[FindingRef, ...]  # the errors the install would put on the capability itself
     role_blocks: tuple[RoleBlockChange, ...]
     type_names: tuple[TypeNameTaken, ...] = ()  # its types whose names the project uses
+    # Each command it registers that carries the declaration's networked value
+    # (ADR-122 point 6), read from its package metadata alone.
+    networked_commands: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -498,6 +508,21 @@ def plan_install(target_root: Path, candidate: Candidate) -> InstallPlan:
         needs=needs,
         role_blocks=role_block_changes(target_root, before, after),
         type_names=_type_names_taken(target_root, candidate),
+        networked_commands=_networked_commands(candidate),
+    )
+
+
+def _networked_commands(candidate: Candidate) -> tuple[str, ...]:
+    """Each command the candidate registers that carries the declaration's
+    networked value, by its reference, in declaration order. Which entry will
+    name which is a filler's answer, which a plan never runs (COR-053 point 7)."""
+    commands = candidate.package.get(COMMANDS_KEY)
+    if not isinstance(commands, Mapping):
+        return ()
+    return tuple(
+        " ".join(tokens)
+        for tokens, leaf in command_leaves(cast("Mapping[str, Any]", commands)).items()
+        if validators.query_contract(leaf) is validators.Contract.NETWORKED
     )
 
 
@@ -592,6 +617,7 @@ class PointView:
     mandatory: str | None  # the reason, when the mark is set
     process: str | None  # an offered process's definition id
     question: str | None = None  # a data point's question, the definer's command (COR-061)
+    networked: cx.Networked | None = None  # a data point's acceptance (ADR-122 point 6)
 
 
 @dataclass(frozen=True)
@@ -705,6 +731,7 @@ def _point_view(point: cx.Point) -> PointView:
         mandatory=point.mandatory,
         process=point.process_id,
         question=point.question,
+        networked=point.networked,
     )
 
 
@@ -905,6 +932,16 @@ def render_install_plan(plan: InstallPlan) -> str:
     lines = _plan_header("Install plan", plan.capability, plan.version, plan.origin, "installed")
     lines.extend(_section("Connections it would make", [_change_text(c) for c in plan.diff.made]))
     lines.extend(_section("Connections it would break", [_change_text(c) for c in plan.diff.lost]))
+    lines.extend(
+        _section(
+            "Commands that read over the network",
+            [
+                f"{command} — declares it reads over the network; it runs online only through a "
+                f"slot that accepts that"
+                for command in plan.networked_commands
+            ],
+        )
+    )
     conflict_lines: list[str] = []
     for conflict in plan.conflicts:
         conflict_lines.append(
@@ -1033,6 +1070,8 @@ def _point_text(point: PointView) -> str:
         parts.append(f"mandatory: {point.mandatory}")
     if point.question:
         parts.append(f"question: {point.question}")
+    if point.networked is not None:
+        parts.append(_networked_text(point.networked))
     text = f"{point.address} ({', '.join(parts)})"
     return f"{text} — {point.description}" if point.description else text
 
@@ -1062,11 +1101,22 @@ def _change_text(change: ConnectionChange) -> str:
     answered = f" → {provider}" if provider else ""
     before = change.before or "not declared"
     after = change.after or "not declared"
-    return f"{change.capability} {change.kind} {change.target}{answered}: {before} → {after}"
+    networked = ", networked" if change.networked else ""
+    return (
+        f"{change.capability} {change.kind} {change.target}{answered}{networked}: "
+        f"{before} → {after}"
+    )
 
 
 def _point_ref_text(point: PointRef) -> str:
-    return f"{point.address} ({point.kind} v{point.version}, {point.provider})"
+    networked = f", {_networked_text(point.networked)}" if point.networked is not None else ""
+    return f"{point.address} ({point.kind} v{point.version}, {point.provider}{networked})"
+
+
+def _networked_text(networked: cx.Networked) -> str:
+    """A slot's acceptance of commands that read over the network, in a line."""
+    backs = "backs a" if networked.person_decision else "backs no"
+    return f"networked: its answer {backs} person's decision"
 
 
 def _finding_text(finding: FindingRef) -> str:

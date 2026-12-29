@@ -155,8 +155,11 @@ def main() -> int:
 
 def _upgrade(root: Path, args: argparse.Namespace) -> int:
     where = location.for_writing(root, args.location)
+    held = libraries.Held(root, where.path)
+    for line in libraries.unplaced_said(held):
+        print(line)
     piece = proposals.read(root, where.path, args.piece)
-    move = proposals.ahead(piece, libraries.Held(root, where.path), args.versions)
+    move = proposals.ahead(piece, held, args.versions)
     if move.settled:
         for line in proposals.settled(move):
             print(line)

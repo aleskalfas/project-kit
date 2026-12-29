@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from project_kit import agents_overlay, write_categories
+from project_kit import agent_overlay_values, agents_overlay, write_categories
 from tests.in_process import load, run_main
 from tests.visual_communication_project import (
     CAPABILITY,
@@ -24,9 +24,10 @@ from tests.visual_communication_project import (
     yaml_text,
 )
 
-grant, checks, location, files, add = load(
-    "visual-communication", "grant", "checks", "location", "files", "add.py"
+grant, checks, location, files, add, reading = load(
+    "visual-communication", "grant", "checks", "location", "files", "add.py", "reading"
 )
+ReadError = reading.ReadError
 
 BINDING = "pkit_schema: visual-communication:config\nschema_version: 1\n"
 CATEGORY = "visual-communication.work"
@@ -96,8 +97,15 @@ def test_the_grant_is_what_the_backbone_resolves_for_the_designer(
     root = project(tmp_path)
     if text is not None:
         overlay(root, text)
+    try:
+        values = agents_overlay.load_overlay_values(root)
+    except agent_overlay_values.OverlayUnread:
+        # An overlay that does not read tells nothing, to either (ADR-110 point 1).
+        with pytest.raises(ReadError, match="does not read"):
+            grant.granted(root)
+        return
     entries, undefined = agents_overlay.expand_placeholders(
-        [f"<{CATEGORY}>"], agent_name=DESIGNER, overlay=agents_overlay.load_overlay_values(root)
+        [f"<{CATEGORY}>"], agent_name=DESIGNER, overlay=values
     )
     given = grant.granted(root)
     if undefined:

@@ -1,0 +1,7 @@
+component: project-management
+kind: none
+body: >
+  The capability's reference links its guide for people at the `latest` tag,
+  `docs/capabilities/project-management/README.md`, which now leads the guide
+  to running a planner and two workers (#3871). No command, path or format
+  changes, so no surface moves.

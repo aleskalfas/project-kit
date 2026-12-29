@@ -734,56 +734,59 @@ def released_targets(
     ]
     if not judged:
         return ()
-    tree = CommitTree(target_root, tip)
-    held = tree.files()
-    held_set = set(held)
-    head_tree = CommitTree(target_root, head) if head is not None else None
-    if _FULL_COMMIT_RE.match(base):
-        base = base[:SHORT]
+    with contextlib.ExitStack() as trees:
+        tree = trees.enter_context(CommitTree(target_root, tip))
+        held = tree.files()
+        held_set = set(held)
+        head_tree = trees.enter_context(CommitTree(target_root, head)) if head is not None else None
+        if _FULL_COMMIT_RE.match(base):
+            base = base[:SHORT]
 
-    def read(rel: str) -> bytes | None:
-        return tree.read_bytes([rel])[rel]
+        def read(rel: str) -> bytes | None:
+            return tree.read_bytes([rel])[rel]
 
-    def renamed(path: str) -> bool:
-        """The tip holds the script's very content under another name in its folder."""
-        if head_tree is not None:
-            content = head_tree.read_bytes([path])[path]
-        else:
-            file = target_root / path
-            content = file.read_bytes() if file.is_file() else None
-        folder = PurePosixPath(path).parent
-        beside = [rel for rel in held if PurePosixPath(rel).parent == folder]
-        return content is not None and content in tree.read_bytes(beside).values()
+        def renamed(path: str) -> bool:
+            """The tip holds the script's very content under another name in its folder."""
+            if head_tree is not None:
+                content = head_tree.read_bytes([path])[path]
+            else:
+                file = target_root / path
+                content = file.read_bytes() if file.is_file() else None
+            folder = PurePosixPath(path).parent
+            beside = [rel for rel in held if PurePosixPath(rel).parent == folder]
+            return content is not None and content in tree.read_bytes(beside).values()
 
-    found: list[ReleasedTarget] = []
-    for path in judged:
-        if path in held_set:
-            continue
-        tier, component = _migration_path_tier(path), _migration_path_component(path)
-        folder = PurePosixPath(path).parent.name
-        label = tier + (":" + component if component else "")
-        subject = tier_subject(tier, component)
-        try:
-            released = recorded_version(tier, component, read)
-        except click.ClickException as exc:
-            said = exc.message.rstrip(".")
+        found: list[ReleasedTarget] = []
+        for path in judged:
+            if path in held_set:
+                continue
+            tier, component = _migration_path_tier(path), _migration_path_component(path)
+            folder = PurePosixPath(path).parent.name
+            label = tier + (":" + component if component else "")
+            subject = tier_subject(tier, component)
+            try:
+                released = recorded_version(tier, component, read)
+            except click.ClickException as exc:
+                said = exc.message.rstrip(".")
+                line = (
+                    f"[{label}] {path}: at {base}, {said}, so whether {folder} is released "
+                    f"cannot be told."
+                )
+                found.append(ReleasedTarget(path, tier, component, line))
+                continue
+            if released is None or minor_of(folder) > minor_of(released) or renamed(path):
+                continue
+            root = PurePosixPath(path).parent.parent.as_posix()
+            upcoming = migration_target(
+                subject, released, base, folders=version_folders(held, root)
+            )
             line = (
-                f"[{label}] {path}: at {base}, {said}, so whether {folder} is released "
-                f"cannot be told."
+                f"[{label}] {path}: targets {folder}, but {base} already records {subject} "
+                f"{released}, so a project at {released} never runs it. Move it to "
+                f"{upcoming.version}/ or a later folder."
             )
             found.append(ReleasedTarget(path, tier, component, line))
-            continue
-        if released is None or minor_of(folder) > minor_of(released) or renamed(path):
-            continue
-        root = PurePosixPath(path).parent.parent.as_posix()
-        upcoming = migration_target(subject, released, base, folders=version_folders(held, root))
-        line = (
-            f"[{label}] {path}: targets {folder}, but {base} already records {subject} "
-            f"{released}, so a project at {released} never runs it. Move it to "
-            f"{upcoming.version}/ or a later folder."
-        )
-        found.append(ReleasedTarget(path, tier, component, line))
-    return tuple(found)
+        return tuple(found)
 
 
 def script_number(name: str) -> int | None:

@@ -71,6 +71,8 @@ Capability content is not enumerated in the manifest — the directory layout co
 
 **The categories its agents write** (refinement per [COR-073](COR-073-capability-grant-defaults.md))**.** A capability's name holds no dot. A capability declares in its manifest each overlay category it introduces for its agents' writes (COR-013 point 5). Each is under the capability's name and a dot, with its one owning agent and an optional query that answers its default.
 
+**An agent point and its agent category** (refinement per [COR-079](COR-079-agent-grant-from-point.md))**.** A capability's manifest may also give an agent point's declaration and its agent category (COR-079 points 1 and 2).
+
 ### Naming convention for capability artifacts
 
 Filenames inside a capability follow the kit's existing per-type conventions:
@@ -109,6 +111,8 @@ Capabilities have an explicit install / sync / uninstall lifecycle, in contrast 
 - **No seed path.** Install writes the set by the seed operation (COR-004), but the set is no declared seed path. So no transition creates it where it is missing (COR-059 point 8).
 
 **The defaults of its agents' categories** (refinement per [COR-073](COR-073-capability-grant-defaults.md))**.** Before it deploys, install writes into the agents overlay the answer of each default the capability declares, where the category is undefined. Running install is the consent, except over a path that already holds content, where install asks. COR-073 says what every such write keeps.
+
+**Its agent categories** (refinement per [COR-079](COR-079-agent-grant-from-point.md))**.** Install writes each agent category the capability declares where the project has no value for it, as COR-079 point 8 says.
 
 **Sync** (`pkit sync`) auto-upgrades installed capabilities along with the rest of kit content. When the kit no longer ships a capability the adopter has installed, sync warns but does not auto-uninstall (adopter must explicitly remove). When sync would introduce a new collision (e.g., the upgraded capability now ships a skill that matches one the adopter authored project-side after install), sync refuses to upgrade that specific capability and instructs the adopter to run `pkit capabilities upgrade X --interactive` to resolve.
 

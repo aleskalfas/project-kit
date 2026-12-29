@@ -30,11 +30,27 @@ that key whose author may write, and folds them (:func:`fold`): the first claim
 on a free state holds, another clone's claim on a held state is void, and stays
 void after a release. The fold names the holder's take too: the id of the
 comment whose claim made it the holder, which a caller passes on to judge a
-claim made elsewhere against it. A read that finds the description's marker
-gone restores it, the one write a read makes. :func:`list_open` asks the one read of issues
-(``_lib/issue_list``) for the state issues it left out of a listing of open
-issues, and :func:`find` reads, in number order, those whose description's
-marker names the key. The issue GitHub numbered first holds the state.
+claim made elsewhere against it. Beside the holder, it names the session the
+holder last recorded as the one that runs a seat's loop, which the release
+clears (DEC-081 point 4, DEC-084 point 1). A seat's pace is folded apart from its
+holder, by ``_lib/pace`` (DEC-082 point 6): the fold gives the settings that
+stand, a release clears none, and the caller, which reads the topology, passes
+the seat's directing seat to ``Settings.counting`` for those that count. A read that
+finds the description's marker gone restores it, the one write a read makes.
+:func:`list_open` asks the one read of issues (``_lib/issue_list``) for the
+state issues it left out of a listing of open issues, and :func:`find` reads, in
+number order, those whose description's marker names the key. The issue GitHub
+numbered first holds the state.
+
+The region's machine line
+-------------------------
+The region of the description carries a hidden line, which names the holder's
+account, the clone's key and the id of its take, or says the state is free
+([pkit:ADR-108] point 7). :func:`read_region` is its one reader, and
+:func:`region_holders` gives each key's holder from the state rows a listing
+gave apart, which its caller hands over unread, or unknown where a row is
+missing. The pool and the listing of seats read it as a hint, which the take's
+check confirms: every check of a seat folds its state issue's log.
 
 Who may write is the caller's to pass (:class:`Writers`): the members, where the
 membership gate is closed, or anyone GitHub records as having write access or
@@ -49,10 +65,18 @@ Each change is one comment, built by the audit-log facility and wearing DEC-052'
 frame. A claim is a read, the claim's comment and a read again that finds who
 holds the state, and the claimant writes nothing more. A release frees the state
 its clone holds. A release by force frees whatever holds when it lands, and the
-caller checks who may release by force. After each event the seam rewrites the
-description's region whole, from the fold of its next read, through the
-provenance seam ([pkit:ADR-037]). A write to a closed state issue reopens it
-first. :func:`create` makes a new one: a title, the description, a lock of its
+caller checks who may release by force. A session's record is written only by
+the clone that holds the state, and only where the record does not already hold
+that session; whether a session may replace another is the caller's to judge
+(DEC-084 point 3). A pace's setting or clear is one event, whoever holds the seat;
+who may write it, and what value, is the caller's to check (DEC-082 point 6).
+After each event the seam rewrites the description's region whole, from the fold
+of its next read, through the provenance seam ([pkit:ADR-037]). A write to a
+closed state issue reopens it first. Where the topology records that owner
+summaries live on a seat's label, a take writes the seat's label on its state
+issue (:func:`write_label`),
+built by the ownership seam's constructor, which the caller passes (ADR-108
+points 7 and 8). :func:`create` makes a new one: a title, the description, a lock of its
 conversation to collaborators, then the marker's comment and the filing comment.
 :func:`finish` completes a creation left half done, where an author who may write
 opened the issue, and adopts no issue that one who may not write opened. The lock
@@ -64,8 +88,9 @@ What it never reads
 GitHub's search index, the description as the state, a state issue's labels,
 type, parent, assignee, milestone or board fields, GitHub's association of an
 author, a time, an issue of work, the topology, any configuration and the
-clone's runtime file. The caller passes the number, the kind and key, who may
-write, the clone's key and place, and the versions the provenance footer names.
+clone's runtime file, or a process. The caller passes the number, the kind and
+key, who may write, the clone's key and place, a session it records, and the
+versions the provenance footer names.
 
 Failure-posture neutral: every read and write reports its outcome, and the
 caller decides what it means (ADR-071 point 9). A state issue is never an input
@@ -78,18 +103,20 @@ import contextlib
 import json
 import re
 import tempfile
-from collections.abc import Callable, Iterable
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
 try:
-    from _lib import audit_log, comment_log, provenance
+    from _lib import account_kind, audit_log, comment_log, pace, provenance
     from _lib.body_rules import lines_outside_fences
 except ImportError:  # pragma: no cover - a test that puts `_lib` itself on the path
+    import account_kind  # type: ignore[no-redef]
     import audit_log  # type: ignore[no-redef]
     import comment_log  # type: ignore[no-redef]
+    import pace  # type: ignore[no-redef]
     import provenance  # type: ignore[no-redef]
     from body_rules import lines_outside_fences  # type: ignore[no-redef]
 
@@ -104,11 +131,16 @@ VIEW_END = "<!-- pkit:state-view:end -->"
 #: The kind of the marker's comment in DEC-052's roster.
 MARKER_COMMENT_KIND = "state-marker"
 
-#: The event types of a state issue, the audit-log facility's.
+#: The event types of a state issue, the audit-log facility's. A session's
+#: event records the session that runs a seat's loop (DEC-081 point 4, DEC-084
+#: point 1), and a pace's events set and clear a seat's pace (DEC-082 point 6).
 CLAIM = "state-claim"
 RELEASE = "state-release"
 FORCE_RELEASE = "state-force-release"
-EVENTS = (CLAIM, RELEASE, FORCE_RELEASE)
+SESSION = "state-session"
+PACE = "state-pace"
+PACE_CLEAR = "state-pace-clear"
+EVENTS = (CLAIM, RELEASE, FORCE_RELEASE, SESSION, PACE, PACE_CLEAR)
 
 #: Access levels GitHub records that count as write access or more.
 WRITE_LEVELS = frozenset({"admin", "maintain", "write"})
@@ -135,6 +167,8 @@ NOTHING = "nothing"
 NOT_HOLDER = "not-holder"
 CREATED = "created"
 FINISHED = "finished"
+RECORDED = "recorded"
+UNCOUNTED = "uncounted"
 
 _KIND = re.compile(r"[a-z][a-z0-9-]*")
 _MARKER = re.compile(r"<!--\s*pkit:state-issue((?:\s+[^\s>]+)*)\s*-->")
@@ -294,9 +328,25 @@ class Holder:
 
 
 @dataclass(frozen=True)
+class Session:
+    """The session that runs a seat's loop, as its event records it (DEC-081
+    point 4, DEC-084 point 1): the name the harness puts on its messages, the
+    machine it runs on, its messaging address in the form the adapter's
+    declaration gives, and its process, by the name the backbone gives it, which
+    this seam stores and passes whole ([pkit:ADR-103] point 2). The address and
+    the process are None where the session recorded none. No folder."""
+
+    name: str
+    machine: str
+    address: str | None = None
+    process: str | None = None
+
+
+@dataclass(frozen=True)
 class StateEvent:
     """One counted event of a state issue's log. ``void`` marks one that
-    changed nothing."""
+    changed nothing. ``session`` is the session a session's event records, and
+    ``pace_act`` what a pace's event sets or clears."""
 
     comment_id: int
     author: str
@@ -306,6 +356,8 @@ class StateEvent:
     reason: str | None = None
     act: str | None = None
     void: bool = False
+    session: Session | None = None
+    pace_act: pace.Act | None = None
 
 
 @dataclass(frozen=True)
@@ -315,11 +367,16 @@ class Fold:
 
     ``take`` is the id of the comment whose claim made the holder hold the
     state, its current take, or None where the state is free. A caller orders
-    another issue's comment against it by GitHub's ids (#2182)."""
+    another issue's comment against it by GitHub's ids (#2182). ``session`` is
+    the session the holder last recorded, or None where it recorded none since
+    its take. ``pace_settings`` are the settings of a seat's pace that
+    stand, whoever holds the seat (DEC-082 point 6)."""
 
     holder: Holder | None
     events: tuple[StateEvent, ...] = ()
     take: int | None = None
+    session: Session | None = None
+    pace_settings: pace.Settings = field(default_factory=pace.Settings)
 
     @property
     def free(self) -> bool:
@@ -334,10 +391,16 @@ def fold(events: Iterable[StateEvent]) -> Fold:
     state is void. A release frees the state where it names the holder's account
     and key, and any other is void. A release by force frees whatever holds when
     it lands. The claim that makes a holder is its take, and a claim by the same
-    clone after a release is a new take. The fold takes no time.
+    clone after a release is a new take. A session's event counts only from the
+    holder's account and key, under its claim, and the latest one counted is the
+    holder's session, which a release clears (DEC-081 point 4). A pace's event
+    changes the settings alone, whoever holds the seat, and no release clears
+    one (DEC-082 point 6). The fold takes no time.
     """
     holder: Holder | None = None
     take: int | None = None
+    session: Session | None = None
+    settings = pace.Settings()
     out: list[StateEvent] = []
     for ev in events:
         void = False
@@ -348,18 +411,27 @@ def fold(events: Iterable[StateEvent]) -> Fold:
                 void = True
         elif ev.type == RELEASE:
             if holder is not None and holder.is_clone(ev.author, ev.clone):
-                holder, take = None, None
+                holder, take, session = None, None, None
             else:
                 void = True
         elif ev.type == FORCE_RELEASE:
             if holder is not None:
-                holder, take = None, None
+                holder, take, session = None, None, None
             else:
                 void = True
+        elif ev.type == SESSION:
+            if holder is not None and holder.is_clone(ev.author, ev.clone) and ev.session:
+                session = ev.session
+            else:
+                void = True
+        elif ev.type in (PACE, PACE_CLEAR):
+            before = settings
+            settings = settings.after(ev.pace_act) if ev.pace_act is not None else settings
+            void = settings == before
         else:
             continue
         out.append(replace(ev, void=void))
-    return Fold(holder, tuple(out), take)
+    return Fold(holder, tuple(out), take, session, settings)
 
 
 # ---- reads (ADR-071 points 2 and 3) ---------------------------------------------
@@ -465,6 +537,9 @@ def _counted(
             return [], cause
         if not may:
             continue
+        act, cause = _pace_of(ev, comment) if ev.type in (PACE, PACE_CLEAR) else (None, None)
+        if cause is not None:
+            return [], cause
         out.append(
             StateEvent(
                 comment_id=comment.id,
@@ -474,9 +549,52 @@ def _counted(
                 place=ev.get("place") or "",
                 reason=ev.get("reason"),
                 act=ev.act,
+                session=_session_of(ev) if ev.type == SESSION else None,
+                pace_act=act,
             )
         )
     return out, None
+
+
+def _pace_of(
+    ev: audit_log.Event, comment: comment_log.LogComment
+) -> tuple[pace.Act | None, str | None]:
+    """What a pace's event sets or clears, or, last, the cause that leaves the read
+    incomplete: an act as a person's whose author is of a kind unknown, since
+    whether it counts cannot be told, and dropping it could raise a pace a person
+    lowered (DEC-083 point 1, ADR-071 point 3)."""
+    setter = ev.get("setter") or ""
+    kind = account_kind.of_record(comment.author, comment.author_type)
+    if setter == pace.PERSON and kind is None:
+        return None, (
+            f"the account {comment.author}, which set or cleared a pace as a person, is of a kind "
+            f"unknown, so a person deletes its comment {comment.id}"
+        )
+    return (
+        pace.Act(
+            setter=setter,
+            value=(ev.get("value") or "") if ev.type == PACE else None,
+            whose=ev.get("whose") if ev.type == PACE_CLEAR else None,
+            seat=ev.get("seat"),
+            clone=ev.get("clone"),
+            by_user=kind == account_kind.USER,
+        ),
+        None,
+    )
+
+
+def _session_of(ev: audit_log.Event) -> Session | None:
+    """The session a session's event records, or None where it names no name or
+    no machine."""
+    name, machine = ev.get("name"), ev.get("machine")
+    if not name or not machine:
+        return None
+    return Session(
+        name=name,
+        machine=machine,
+        address=ev.get("address") or None,
+        process=ev.get("process") or None,
+    )
 
 
 @dataclass(frozen=True)
@@ -595,9 +713,116 @@ def _view(number: int, run: StateRun) -> tuple[dict | None, str | None]:
 # ---- the description (ADR-071 point 5) ------------------------------------------
 
 
+#: The region's machine line, which names the holder and its take, or says the
+#: state is free, for the code (ADR-108 point 7). The text around it is for a
+#: person, and its wording may change.
+HOLDER_PREFIX = "pkit:state-holder"
+HOLDER_VERSION = 1
+_HOLDER_LINE = re.compile(r"<!--\s*pkit:state-holder((?:\s+[^\s>]+)*)\s*-->")
+
+#: What a region says of its holder (:func:`read_region`).
+REGION_HELD = "held"
+REGION_FREE = "free"
+REGION_UNKNOWN = "unknown"
+
+
+def holder_line(folded: Fold) -> str:
+    """The region's machine line for ``folded``: the holder's account, the
+    clone's key and the id of its take, or free."""
+    holder = folded.holder
+    if holder is None:
+        return f"<!-- {HOLDER_PREFIX} v={HOLDER_VERSION} state=free -->"
+    take = "" if folded.take is None else f" take={folded.take}"
+    return (
+        f"<!-- {HOLDER_PREFIX} v={HOLDER_VERSION} state=held"
+        f" account={audit_log.encode(holder.account)} clone={audit_log.encode(holder.clone)}"
+        f"{take} -->"
+    )
+
+
+@dataclass(frozen=True)
+class RegionHolder:
+    """A state's holder as its region's machine line gives it (ADR-108 point
+    7): held, with the account, the clone's key and the take; free; or unknown,
+    where the region holds no line the reader can read. A hint, never a check:
+    every check of a seat folds its state issue's log."""
+
+    state: str
+    account: str | None = None
+    clone: str | None = None
+    take: int | None = None
+
+
+def read_region(description: str) -> RegionHolder:
+    """The holder the machine line of ``description``'s region names, the one
+    reader of it. Reads no GitHub."""
+    text = description or ""
+    begin, end = text.find(VIEW_BEGIN), text.find(VIEW_END)
+    if begin < 0 or end < begin:
+        return RegionHolder(REGION_UNKNOWN)
+    found: RegionHolder | None = None
+    for line in text[begin + len(VIEW_BEGIN) : end].split("\n"):
+        match = _HOLDER_LINE.fullmatch(line.strip())
+        if match is None:
+            continue
+        if found is not None:
+            return RegionHolder(REGION_UNKNOWN)
+        found = _region_holder(match.group(1))
+    return found if found is not None else RegionHolder(REGION_UNKNOWN)
+
+
+def _region_holder(raw: str) -> RegionHolder:
+    attrs: dict[str, str] = {}
+    for token in raw.split():
+        name, sep, value = token.partition("=")
+        if not sep or name in attrs:
+            return RegionHolder(REGION_UNKNOWN)
+        attrs[name] = unquote(value)
+    if attrs.get("v") != str(HOLDER_VERSION):
+        return RegionHolder(REGION_UNKNOWN)
+    if attrs.get("state") == REGION_FREE:
+        return RegionHolder(REGION_FREE)
+    take = attrs.get("take", "")
+    if attrs.get("state") != REGION_HELD or not attrs.get("account") or not attrs.get("clone"):
+        return RegionHolder(REGION_UNKNOWN)
+    return RegionHolder(
+        REGION_HELD,
+        attrs["account"],
+        attrs["clone"],
+        int(take) if re.fullmatch(r"[0-9]{1,15}", take) else None,
+    )
+
+
+def region_holders(
+    rows: Iterable[Any], kind: str, numbers: Mapping[str, int]
+) -> dict[str, RegionHolder]:
+    """Each key's holder as its state issue's region shows it, from ``rows``,
+    the state rows a listing of open issues gave apart (``state_rows``), handed
+    over unread, and ``numbers``, each key's state-issue number as the caller
+    read it (ADR-108 point 7). Unknown where the key's row is missing, as for a
+    state issue a person closed, or its description's marker names another
+    state. Reads no GitHub."""
+    by_number = {
+        row["number"]: str(row.get("body") or "")
+        for row in rows
+        if isinstance(row, dict) and isinstance(row.get("number"), int)
+    }
+    out: dict[str, RegionHolder] = {}
+    for key, number in numbers.items():
+        body = by_number.get(number)
+        marker = read_marker(body) if body is not None else None
+        if body is None or marker is None or not marker.names(kind, key):
+            out[key] = RegionHolder(REGION_UNKNOWN)
+        else:
+            out[key] = read_region(body)
+    return out
+
+
 def view_text(kind: str, key: str, folded: Fold) -> str:
-    """The region of the description: the state the comments give, for a person."""
+    """The region of the description: the state the comments give, for a
+    person, and the machine line that names its holder, for the code."""
     lines = [
+        holder_line(folded),
         "> [!NOTE]",
         f"> This issue holds the state of the {kind} {_code(key)}. Its comments are the"
         " record, and this part shows the state they give.",
@@ -611,7 +836,30 @@ def view_text(kind: str, key: str, folded: Fold) -> str:
             f"> **Held** by the account {_code(holder.account)}, clone"
             f" {_code(holder.clone)}, at {audit_log.one_line(holder.place) or 'an unnamed place'}."
         )
+        session = folded.session
+        if session is not None:
+            lines += [
+                ">",
+                f"> Its loop runs in the session {_code(session.name)} on"
+                f" {_code(session.machine)}.",
+            ]
+    lines += _pace_lines(folded.pace_settings)
     return "\n".join(lines)
+
+
+def _pace_lines(settings: pace.Settings) -> list[str]:
+    """The settings of a seat's pace that stand, one to a line of the region."""
+    lines: list[str] = []
+    if settings.person is not None:
+        lines += [">", f"> **Pace:** {_code(settings.person.pace.written)}, set by a person."]
+    for setting in settings.seats:
+        lines += [
+            ">",
+            f"> **Pace:** {_code(setting.pace.written)}, set by the seat"
+            f" {_code(setting.seat or '')}, which counts while the topology has that seat direct"
+            " this one.",
+        ]
+    return lines
 
 
 def description(kind: str, key: str, folded: Fold, versions: Any) -> str:
@@ -826,6 +1074,90 @@ def force_release(
     return _post_and_reread(first, ev, clone, run, success=RELEASED, freed=holder)
 
 
+def record_session(
+    number: int,
+    kind: str,
+    key: str,
+    clone: Clone,
+    session: Session,
+    run: StateRun,
+    *,
+    act: str | None = None,
+) -> Outcome:
+    """Record ``session`` as the one that runs the loop of the state ``clone``
+    holds: a read, the session's event, a read again (DEC-081 point 4).
+
+    NOT_HOLDER, with no write, where the first read finds the state free or
+    another clone holding it, since only the holder's event counts. UNCHANGED,
+    with no write, where the holder's record already holds this session, so the
+    log grows only when the session changes. Otherwise RECORDED where the read
+    after finds the session recorded, NOT_HOLDER where the clone no longer
+    holds the state, and LOST where another of its sessions recorded after.
+    Whether the clone may replace the recorded session is the caller's to judge
+    (DEC-084 point 3), and the seam judges no process.
+    """
+    first = read(number, kind, key, run)
+    if first.outcome != READ or first.fold is None:
+        return Outcome(first.outcome, number, cause=first.cause, read=first)
+    holder = first.fold.holder
+    if holder is None or not holder.is_clone(clone.account, clone.key):
+        return Outcome(NOT_HOLDER, number, holder=holder, read=first)
+    if first.fold.session == session:
+        return Outcome(UNCHANGED, number, holder=holder, read=first)
+    ev = audit_log.event(
+        SESSION,
+        key=key,
+        clone=clone.key,
+        name=session.name,
+        machine=session.machine,
+        address=session.address,
+        process=session.process,
+        id=act,
+    )
+    return _post_and_reread(first, ev, clone, run, success=RECORDED, recorded=session)
+
+
+def record_pace(
+    number: int,
+    kind: str,
+    key: str,
+    act: pace.Act,
+    run: StateRun,
+    *,
+    forced: bool = False,
+    act_id: str | None = None,
+) -> Outcome:
+    """Set or clear the pace of the state ``key``, as ``act`` says: a read, the one
+    event and a read again (DEC-082 point 6).
+
+    The caller checks first who may write it, and its value against the ceiling
+    and the settings that stand. ``forced`` marks a person's act written by force
+    under a credential that names no user's account (DEC-083 point 2). RECORDED
+    where the read after counts the event, and UNCOUNTED where the event landed
+    and changed nothing, such as one a bot's account posted as a person's.
+    """
+    first = read(number, kind, key, run)
+    if first.outcome != READ or first.fold is None:
+        return Outcome(first.outcome, number, cause=first.cause, read=first)
+    given = {"value": act.value} if act.value is not None else {"whose": act.whose}
+    ev = audit_log.event(
+        PACE if act.value is not None else PACE_CLEAR,
+        key=key,
+        setter=act.setter,
+        seat=act.seat,
+        clone=act.clone,
+        forced="yes" if forced else None,
+        id=act_id,
+        **given,
+    )
+    after = _post_then_read(first, ev, run)
+    if after.outcome != READ or after.read is None or after.read.fold is None:
+        return after
+    folded = after.read.fold
+    counted = any(e.act == ev.act and not e.void for e in folded.events)
+    return replace(after, outcome=RECORDED if counted else UNCOUNTED, holder=folded.holder)
+
+
 def _post_and_reread(
     first: StateRead,
     ev: audit_log.Event,
@@ -834,7 +1166,31 @@ def _post_and_reread(
     *,
     success: str,
     freed: Holder | None = None,
+    recorded: Session | None = None,
 ) -> Outcome:
+    """Post ``ev``, an event of who holds the state, and judge by the read after it
+    whether ``clone`` holds the state, and its session is ``recorded``."""
+    after = _post_then_read(first, ev, run, freed=freed)
+    if after.outcome != READ or after.read is None or after.read.fold is None:
+        return after
+    folded = after.read.fold
+    holds = folded.holder is not None and folded.holder.is_clone(clone.account, clone.key)
+    outcome = success
+    if ev.type == CLAIM and not holds:
+        outcome = LOST
+    elif ev.type == SESSION and not holds:
+        outcome = NOT_HOLDER
+    elif ev.type == SESSION and folded.session != recorded:
+        outcome = LOST
+    return replace(after, outcome=outcome, holder=folded.holder)
+
+
+def _post_then_read(
+    first: StateRead, ev: audit_log.Event, run: StateRun, *, freed: Holder | None = None
+) -> Outcome:
+    """Post ``ev`` on the state issue ``first`` read, reopened where it is closed,
+    read it again and rewrite its region. READ, with that read, for the caller to
+    judge what the event did; otherwise what failed."""
     number = first.number
     if first.open is False:
         reopened = _run_write(reopen_args(number), run)
@@ -854,11 +1210,7 @@ def _post_and_reread(
             read=second,
         )
     view = rewrite_view(second, run, previous=first.fold)
-    holder = second.fold.holder
-    outcome = success
-    if ev.type == CLAIM and not (holder is not None and holder.is_clone(clone.account, clone.key)):
-        outcome = LOST
-    return Outcome(outcome, number, holder=holder, freed=freed, view=view, read=second)
+    return Outcome(READ, number, freed=freed, view=view, read=second)
 
 
 def create(kind: str, key: str, title: str, run: StateRun) -> Outcome:
@@ -976,6 +1328,28 @@ def _lock(number: int, run: StateRun) -> str | None:
 def _authored_by_writer(comment: comment_log.LogComment, run: StateRun) -> bool:
     may, _cause = run.may_write(comment.author)
     return bool(may)
+
+
+def write_label(remove: list[str], add: list[str], run: StateRun) -> Write:
+    """Write a label on a state issue: ``remove``, then ``add``, two ``gh``
+    calls the caller built (ADR-108 points 7 and 8), so the add changes the
+    issue's labels whether or not the label was there. A removal GitHub refuses
+    since the label is not on the issue counts as done. The seam reads no state
+    issue's labels. WROTE once the add lands, else FAILED, saying which write
+    failed."""
+    removed = _run_write(remove, run)
+    if removed.outcome != WROTE and not _not_there(removed.cause):
+        return Write(FAILED, f"the removal of the label failed: {removed.cause}")
+    added = _run_write(add, run)
+    if added.outcome != WROTE:
+        return Write(FAILED, f"the addition of the label failed: {added.cause}")
+    return added
+
+
+def _not_there(cause: str | None) -> bool:
+    """Whether a failed removal of a label says the label is not on the issue."""
+    said = (cause or "").lower()
+    return "not found" in said or "does not have" in said
 
 
 def close(number: int, run: StateRun) -> Write:

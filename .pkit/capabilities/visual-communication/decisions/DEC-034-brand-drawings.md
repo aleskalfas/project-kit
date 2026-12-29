@@ -65,7 +65,7 @@ Three more records bear on it:
 
 ### 5. What a field shows keeps one trace id under every drawing
 
-- **Named after the field.** In every drawing of a layout, the top's own and a brand's, each field the drawing shows is shown by a part at the drawing's top level that takes the field's name, and a part at the top level named after a field shows that field. The field is a slot of the layout, or another field of the top. A part *shows* a field where it places the component the field holds, draws the field's text or the picture file it names, or repeats over its items.
+- **Named after the field.** In every drawing of a layout, the top's own and a brand's, each field the drawing shows is shown by a part at the drawing's top level that takes the field's name, and a part at the top level named after a field shows that field. The field is a slot of the layout, or another field of the top. A part *shows* a field where it places the component the field holds, draws the field's text or the picture file it names, or repeats over its items, or, for the list a top marks as its catalogue's, repeats over `:cases` (refinement per [visual-communication:DEC-092-catalogue-of-cases]).
 - **The ids that stay.** The instance keeps its id under every drawing: the top's name, or its page's path, never the drawing's name. The path to what a field shows is the instance's id and the field's name, under the top's own drawing and a brand's. How an id is derived does not change.
 - **The drawing stays traced.** The instance's group names the drawing that drew it, with its brand's version (DEC-005 point 5), so each element traces back to its drawing through that group (DEC-009 point 2).
 - **What keeps no id.** A drawing's other parts take ids of their own, which differ between drawings, as a private part's do (DEC-005 point 11). So does a second part that shows a field, as the record of sizes accepts (DEC-021 point 4).
@@ -194,7 +194,6 @@ Three more records bear on it:
   - DEC-025 point 8, since the command that moves a piece onto another brand reads the brand the piece names.
   - DEC-031 point 2, since a top with a physical size whose layouts are its pages' forms asks for a height through it, so its pages are fixed pages, and a poster that is a page alone is none.
 - **Left open:**
-  - whether a brand may name a brand other than its base, and so place that brand's parts
+  - whether a brand may name a brand other than its base, and so place that brand's parts (refinement per [visual-communication:DEC-044-brand-own-component-tokens] points 2 and 3). That record decides outright that a brand may name a brand along its chain beyond its base, which adds only that the major it names agree with the one its base fixes, and that the brand places the parts it keeps of that brand whether or not it names it. It holds meanwhile that naming a brand outside its chain reaches none of that brand's roles, and leaves placing that brand's parts open.
   - a physical size with bleed, the margin printed past the trim and cut away
   - a frame around the top's own drawing, as a kind of drawing of its own
-  - what gives the tokens of a brand's own components their values, which DEC-035 point 7 leaves to the change that builds a brand's own components

@@ -41,6 +41,7 @@ builds-on:
           - Take in a library that another project shares, by its link, and take in its newer library versions when I choose.
           - Add a library component to a library my project owns, and mark it stable once I judge that pieces can rely on it.
           - Have a piece designed and judged by the principles of visual communication, so it says the right thing and looks right without my project writing those principles again.
+          - Hand out several pieces as one series, so their files sort in the order they are read when I put them in one folder.
       - id: ACT-adopter
         name: Adopter
         needs:
@@ -112,7 +113,7 @@ TERM-draft:
 TERM-experimental:
   name: experimental
   status: active
-  definition: "in its library and not yet marked ready by its library owner, so that any later library version may rename, reshape or remove it"
+  definition: "in its library and not yet marked ready by its releaser, so that any later library version may rename, reshape or remove it"
   pkit:
     friction:
       anchors:
@@ -177,6 +178,7 @@ TERM-library:
           - .pkit/capabilities/visual-communication/schemas/library.schema.json
         record:
           - visual-communication:DEC-001#5
+          - visual-communication:DEC-084#1
 TERM-library-component:
   name: library component
   status: active
@@ -190,15 +192,18 @@ TERM-library-component:
         record:
           - visual-communication:DEC-001#4
 TERM-library-owner:
-  name: library owner
+  name: releaser
   status: active
-  definition: "project that keeps a brand, a notation or another shared set pieces take their look from, numbers its states and marks its parts ready"
+  definition: "project that releases a brand, a notation or another shared set pieces take their look from, numbering its states and marking its parts ready"
+  replaces:
+    - library owner
   pkit:
     friction:
       anchors:
         record:
           - visual-communication:DEC-001#5
           - visual-communication:DEC-003#7
+          - visual-communication:DEC-084#1
 TERM-library-version:
   name: library version
   status: active
@@ -309,6 +314,25 @@ TERM-pinned:
           - .pkit/capabilities/visual-communication/scripts/_lib/libraries.py
         record:
           - visual-communication:DEC-003#8
+TERM-pinned-position:
+  name: pinned position
+  status: active
+  definition: "number a final piece keeps in its series, which the numbers of the other pieces go around and none takes"
+  pkit:
+    friction:
+      anchors:
+        record:
+          - visual-communication:DEC-085#4
+TERM-position:
+  name: position
+  status: active
+  definition: "place where a piece stands in the list of its series, counted from 1 and derived by the system, never written by a person"
+  pkit:
+    friction:
+      anchors:
+        record:
+          - visual-communication:DEC-085#2
+          - visual-communication:DEC-085#3
 TERM-published:
   name: published
   status: active
@@ -329,6 +353,15 @@ TERM-renderer:
           - .pkit/capabilities/visual-communication/scripts/_lib/plugins/seam.py
         record:
           - visual-communication:DEC-001#2
+TERM-series:
+  name: series
+  status: active
+  definition: "file that lists pieces in the order they are read, such as two decks that together tell one longer story"
+  pkit:
+    friction:
+      anchors:
+        record:
+          - visual-communication:DEC-085#1
 TERM-site:
   name: site
   status: active
@@ -344,7 +377,7 @@ TERM-site:
 TERM-stable:
   name: stable
   status: active
-  definition: "marked ready by its library owner, so that only a library version with a new major number may break it"
+  definition: "marked ready by its releaser, so that only a library version with a new major number may break it"
   pkit:
     friction:
       anchors:
@@ -418,6 +451,7 @@ The words of the domain and what each means. A term's id is stable, and its name
     - Take in a library that another project shares, by its link, and take in its newer library versions when I choose.
     - Add a library component to a library my project owns, and mark it stable once I judge that pieces can rely on it.
     - Have a piece designed and judged by the principles of visual communication, so it says the right thing and looks right without my project writing those principles again.
+    - Hand out several pieces as one series, so their files sort in the order they are read when I put them in one folder.
   - **Actor:** [Adopter](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/core/use-case-model/actors/ACT-adopter.md)
     - Have another capability's diagrams drawn in my libraries' look, the rest drawn that capability's own way, and see how much my libraries cover.
   - **Actor:** [AI agent](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/core/use-case-model/actors/ACT-ai-agent.md)
@@ -514,7 +548,8 @@ The words of the domain and what each means. A term's id is stable, and its name
 
 **Distinctions:**
 
-- **Capability:** a library is data that visual-communication reads, never a capability of its own. Its library owner needs no package of the system to give it a library version.
+- **Capability:** a library is data that visual-communication reads, never a capability of its own. Its releaser needs no package of the system to give it a library version.
+- **Owner:** in a project's library folder, a library lies under an owner, a folder that says whose it is. Inside the owner, it lies under the word of its kind: `foundations`, `brand`, `notation` or `parts`. Its place is its owners and that word, such as `acme/brand`, and its name stays as its files give it.
 
 ## TERM-library-component — library component
 
@@ -525,13 +560,14 @@ The words of the domain and what each means. A term's id is stable, and its name
 - **Component:** the core's word for a part of the system with a version of its own, such as a capability. A library component is no such part.
 - **Local component:** a part made inside one piece, for that piece only. It becomes a library component once it moves into a library.
 
-## TERM-library-owner — library owner
+## TERM-library-owner — releaser
 
-**Example:** project-kit is the library owner of the starter library. A project that makes a brand of its own is that brand's library owner.
+**Example:** project-kit is the releaser of the starter library. A project that makes a brand of its own is that brand's releaser.
 
 **Distinctions:**
 
-- **A file's owner:** the core gives each file one owner, the methodology or the project. A library's copy taken in is among the project's files, while its library owner is still the project that shares it.
+- **Owner:** the folder of a project's library folder that a library lies under, which says whose the library is in the project's eyes. The releaser is often the one the owner names, and need not be. A game's team may release the brand that lies under its platform's owner.
+- **A file's owner:** the core gives each file one owner, the methodology or the project. A library's copy taken in is among the project's files, while its releaser is still the project that shares it.
 
 ## TERM-library-version — library version
 
@@ -613,6 +649,26 @@ The words of the domain and what each means. A term's id is stable, and its name
 
 - **Final:** said of a piece that was handed out. Its lock never moves, while a pinned lock moves when a person moves it.
 - **Version pin:** the core's directive that names the release a project's commands run at. A pinned lock names library versions, and is no version pin.
+- **Pinned position:** the number a final piece keeps in its series, which no person moves. It holds no lock.
+
+## TERM-pinned-position — pinned position
+
+**Example:** The `capabilities` deck stands at 2 in the `pkit` series when it is marked final, so 2 becomes its pinned position. Once the `pkit` deck before it moves after it, the `capabilities` deck keeps 2, the `pkit` deck takes 3, and 1 stays free.
+
+**Distinctions:**
+
+- **Pinned:** said of a draft's lock, which then moves only when a person moves it. A pinned position belongs to a final piece and never moves, and it holds no lock.
+- **Position:** where a piece not final stands, which moves as the order of its series changes.
+
+## TERM-position — position
+
+**Example:** In the `pkit` series, the `capabilities` deck's position is 2, so the names of its numbered exports open with `02-`, such as `02-capabilities.v1.en.default.pdf`.
+
+**Distinctions:**
+
+- **Export's number:** the number of an export run, which counts a piece's own exports. A position counts the pieces along a series, and a change of order changes it without a new export.
+- **A place on a page:** where an element or a box lies, such as an element of a view of a system. That place is no position, which only a piece in a series has.
+- **The piece's name:** it never carries the position. The position comes before the name only in the names of the piece's files.
 
 ## TERM-published — published
 
@@ -630,6 +686,15 @@ The words of the domain and what each means. A term's id is stable, and its name
 
 - **Adapter:** the core's word for what fits the system to a harness. A renderer fits a piece to a medium.
 
+## TERM-series — series
+
+**Example:** The `pkit` series lists the `pkit` deck, then the `capabilities` deck, since a reader meets the project before its capabilities.
+
+**Distinctions:**
+
+- **A piece of several pages:** a deck holds its slides in order. A series orders whole pieces, each with its own content, look and exports.
+- **The folder of pieces:** it holds every piece of the project, in no order. A series lists some of them, and a piece lies in one series at most.
+
 ## TERM-site — site
 
 **Example:** A project's portal is a site of three web pages, its home, its guide and a notice. Each of the first two shows the portal's header and footer, written once.
@@ -645,7 +710,7 @@ The words of the domain and what each means. A term's id is stable, and its name
 
 **Distinctions:**
 
-- **Used widely:** how many pieces use a library component never makes it stable. Only its library owner marks it.
+- **Used widely:** how many pieces use a library component never makes it stable. Only its releaser marks it.
 - **A new look:** a stable library component may look different in a library version that keeps its major number. Breaking it means removing or renaming a field, an option or a part, or changing what one means.
 
 ## TERM-starter-library — starter library

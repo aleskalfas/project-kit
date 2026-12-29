@@ -1,0 +1,21 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+requires_backbone: release
+body: >
+  A check of libraries reads every package a change adds to a project's lock
+  files, or moves to another version, and passes only where each is safe to take
+  without a person (DEC-016 points 1 to 3, #4126). `pkit software-engineering
+  check-libraries --bounds <file>` fails a package its registry does not hold
+  under that name, one whose name is a near-spelling of a more used package's,
+  one too young, vulnerable or under a licence the bounds do not allow, one the
+  bounds keep for the person, one the project's checks run or that plugs into
+  them, and one taken from anywhere but the registry. It fails a direct
+  dependency with no line in the project's table of libraries, or that no lock
+  pins, and whatever it cannot read. `--propose <language>:<package>` judges a
+  name a design proposes. The table is one YAML file, whose form is
+  `schemas/libraries.schema.json`. Nothing starts the check on its own yet, and
+  it takes the person's bounds from a file. A bundle's answer to `ask:
+  dependencies` gives each declaration's `requirement`, and a reader's answer
+  each package's one form of its name.

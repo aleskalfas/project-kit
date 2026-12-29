@@ -1,0 +1,15 @@
+component: backbone
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The documentation check's filler and the whole-repository check make three
+  repeated readings once each: an answer entry's hash, where a deferral was
+  first carried, and the hint that names which side to bring up to date when
+  a reader of the `.pkit/` tree cannot be loaded. Their output is unchanged,
+  and a project that keeps many open deferrals checks faster. A backbone
+  manifest that cannot be read, such as one with a component without a kind,
+  no longer fails a load of the agents overlay that does not need it: a load
+  that errs reports its own error, naming the backbone's version as not
+  recorded, and the manifest's validation reports the manifest at its path
+  (ADR-115). No migration: nothing a project holds changes.

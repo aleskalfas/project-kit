@@ -1,0 +1,19 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit pm renew-claim <N>` is now the check before writing (DEC-059 point 9,
+  DEC-086 point 5). It judges this clone's claim from the Task's whole comment
+  log whatever the Task's state, never from its owner summary, and exits 4
+  where the claim no longer counts, on a Task in Review or in Backlog too.
+  Where a claim on the Task cannot be judged, this clone's or another's, it
+  writes nothing and exits 3. Where another seat's claim of a lower number
+  counts beside this clone's, it posts an abandon naming this clone's seat,
+  its number and its key, mends the owner summary to name the winner, and
+  exits 4. Where owner summaries are kept, `next-task` offers a Task In
+  Progress whose summary names another seat that holds it once GitHub last
+  changed it longer than the topology's limit before GitHub's time of
+  reading, and its take decides from the comments (DEC-086 point 7). The
+  pool's listing asks for each issue's `updatedAt`. The README and the pm
+  skill's work loop say so.

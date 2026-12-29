@@ -1,0 +1,814 @@
+answers:
+  - artefact: tech-docs/analysis/project-management/glossary.md#TERM-directing-seat
+    read:
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:02:51Z
+      outcome: unchanged
+      unchanged-because: The change adds settings.owner_summary to the topology's parse and schema; a directing seat, its directed_by key and the one level of directing are read as before.
+  - artefact: tech-docs/analysis/project-management/glossary.md#TERM-organizer-seat
+    read:
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:02:55Z
+      outcome: unchanged
+      unchanged-because: The change adds settings.owner_summary to the topology's parse and schema; the organizer seat and its release by force are read and allowed as before.
+  - artefact: tech-docs/analysis/project-management/glossary.md#TERM-owner
+    read:
+      - 20261029T002130Z-82af462f.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261128T022501Z-85398747.yaml
+      - 20261128T030516Z-5c071134.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:02:59Z
+      outcome: unchanged
+      unchanged-because: The ownership seam gains the owner summary's reader and constructors and the end events' fields; the owner is still the instance the fold of the issue's comments names, paired with its assignee, and the higher number still gives the issue up.
+  - artefact: tech-docs/analysis/project-management/glossary.md#TERM-ownership
+    read:
+      - 20261113T222453Z-06dececb.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261128T022501Z-85398747.yaml
+      - 20261128T030516Z-5c071134.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:03:03Z
+      outcome: unchanged
+      unchanged-because: An ownership still names the seat, its number and the clone's key, and stops counting at the seat's release; the change only has the events that end one name the claim they end, and adds a summary derived from the ownerships, which decides nothing.
+  - artefact: tech-docs/analysis/project-management/glossary.md#TERM-ready-task
+    read:
+      - 20261113T222453Z-06dececb.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:03:07Z
+      outcome: unchanged
+      unchanged-because: next-task and the pool now read owner summaries where the topology records them, to pass by a Task another seat holds; a ready Task is still one in Backlog with no owner whose dependencies name no open issue.
+  - artefact: tech-docs/analysis/project-management/glossary.md#TERM-recorded-session
+    revalidated:
+      at: 2026-11-29T03:03:11Z
+      outcome: unchanged
+      unchanged-because: take-seat gains the proof of a summary write and the clears at a take; the recorded session, its record on the state issue and its clearing at the release are as before.
+  - artefact: tech-docs/analysis/project-management/glossary.md#TERM-scope
+    read:
+      - 20261102T131450Z-cd4d7951.yaml
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261113T222453Z-06dececb.yaml
+      - 20261117T010941Z-d7ea213a.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:03:15Z
+      outcome: unchanged
+      unchanged-because: The topology parse gains the owner summary setting, and the pool gains summary_offers; a scope still narrows its seat's own work and its pools, and reserves nothing.
+  - artefact: tech-docs/analysis/project-management/glossary.md#TERM-seat
+    read:
+      - 20261102T131450Z-cd4d7951.yaml
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261105T111306Z-d2872d86.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T213910Z-c5b6d5a4.yaml
+      - 20261112T131241Z-2fe9141e.yaml
+      - 20261112T135407Z-115865f2.yaml
+      - 20261112T235648Z-31cd7a21.yaml
+      - 20261113T222453Z-06dececb.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:03:19Z
+      outcome: unchanged
+      unchanged-because: take-seat and release-seat gain the summary proof and the clears, and the topology a setting; a seat's name, role, agent, number and the clone's identity as its name are unchanged.
+  - artefact: tech-docs/analysis/project-management/glossary.md#TERM-state-issue
+    read:
+      - 20261102T131450Z-cd4d7951.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261123T233417Z-17aede6c.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:03:23Z
+      outcome: unchanged
+      unchanged-because: The state-issue seam gains a machine line in the region and a label write; the comments stay the record and the description the derived view, and the distinction's account of DEC-043's comment mode still holds where no summary setting is recorded, the summary being derived from the comments either way.
+  - artefact: tech-docs/analysis/project-management/glossary.md#TERM-topology
+    read:
+      - 20261029T003116Z-3df0ccea.yaml
+      - 20261102T131450Z-cd4d7951.yaml
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:03:27Z
+      outcome: unchanged
+      unchanged-because: The topology gains an optional setting, settings.owner_summary; it is still the project's committed configuration read from the default branch, and still says nothing of who holds a seat.
+  - artefact: tech-docs/analysis/project-management/requirements/functional/040-work-in-parallel/REQ-061-one-owner-per-issue.md
+    read:
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261103T031815Z-f06744e6.yaml
+      - 20261105T213812Z-344be429.yaml
+      - 20261113T222453Z-06dececb.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261126T215411Z-182da8fc.yaml
+      - 20261127T082720Z-4df0b388.yaml
+      - 20261128T022501Z-85398747.yaml
+      - 20261128T030516Z-5c071134.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:03:46Z
+      outcome: unchanged
+      unchanged-because: A take still posts its claim, reads the comments again and keeps it only where it wins by the lower number, the loser now naming its seat and key in its withdrawal; no summary allows or refuses a write, so two instances still cannot both keep one issue.
+  - artefact: tech-docs/analysis/project-management/requirements/functional/040-work-in-parallel/REQ-062-work-found-from-tracker.md
+    read:
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261103T031815Z-f06744e6.yaml
+      - 20261105T213812Z-344be429.yaml
+      - 20261105T225009Z-4b2ffcb8.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261126T215411Z-182da8fc.yaml
+      - 20261127T082720Z-4df0b388.yaml
+      - 20261128T022501Z-85398747.yaml
+      - 20261128T030516Z-5c071134.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:03:49Z
+      outcome: unchanged
+      unchanged-because: Work in flight is still found from the ownerships on the issues, the clone's number and its key; the summary is written on the issue too, and the retry list the clone keeps only names summary writes to redo, never which work is its own.
+  - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/040-work-in-parallel/UC-088-delegate-to-agent.md
+    read:
+      - 20261029T002130Z-82af462f.yaml
+      - 20261101T152616Z-c96602dc.yaml
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261105T111306Z-d2872d86.yaml
+      - 20261105T213812Z-344be429.yaml
+      - 20261107T132338Z-3c4c3246.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T213910Z-c5b6d5a4.yaml
+      - 20261112T131241Z-2fe9141e.yaml
+      - 20261112T135407Z-115865f2.yaml
+      - 20261112T235648Z-31cd7a21.yaml
+      - 20261113T222453Z-06dececb.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261126T215411Z-182da8fc.yaml
+      - 20261127T082720Z-4df0b388.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:03:53Z
+      outcome: unchanged
+      unchanged-because: start-work only gains a refusal while a take's clear of the seat's summaries stays listed; the delegation the use case describes, and the start's claim and checks, are unchanged.
+  - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/040-work-in-parallel/UC-085-leave-task-to-its-owner.md
+    read:
+      - 20261029T002130Z-82af462f.yaml
+      - 20261101T152616Z-c96602dc.yaml
+      - 20261102T131450Z-cd4d7951.yaml
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261103T031815Z-f06744e6.yaml
+      - 20261104T212906Z-76af4d6b.yaml
+      - 20261105T180856Z-0a8bab69.yaml
+      - 20261105T213023Z-24c81172.yaml
+      - 20261105T213812Z-344be429.yaml
+      - 20261106T004440Z-668c5e91.yaml
+      - 20261106T021311Z-6bc15d0b.yaml
+      - 20261107T125436Z-9442a4b6.yaml
+      - 20261107T130246Z-a00da651.yaml
+      - 20261107T132338Z-3c4c3246.yaml
+      - 20261109T004348Z-b609ed1e.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T082938Z-b6b1d9a3.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261113T104927Z-f6afe126.yaml
+      - 20261113T222453Z-06dececb.yaml
+      - 20261114T201720Z-021bd185.yaml
+      - 20261114T212806Z-aa41ed9e.yaml
+      - 20261115T180458Z-4e13664f.yaml
+      - 20261115T215333Z-1b18b920.yaml
+      - 20261115T223351Z-f0ef2d62.yaml
+      - 20261115T225419Z-956603ce.yaml
+      - 20261116T033725Z-695e2785.yaml
+      - 20261116T095840Z-547638af.yaml
+      - 20261116T112808Z-198ad446.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261117T010941Z-d7ea213a.yaml
+      - 20261117T163349Z-7822125e.yaml
+      - 20261117T173731Z-08ffa252.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261126T215411Z-182da8fc.yaml
+      - 20261127T082720Z-4df0b388.yaml
+      - 20261128T022501Z-85398747.yaml
+      - 20261128T030516Z-5c071134.yaml
+      - 20261128T033239Z-483cbbe0.yaml
+      - 20261128T050447Z-34235571.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:03:57Z
+      outcome: unchanged
+      unchanged-because: The clash guard and the claim still fold the Task's whole comment log and refuse on another seat's claim, whatever a summary says; the higher number still gives the Task up and says so, and a mend of the summary decides nothing.
+  - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/040-work-in-parallel/UC-087-hand-over-to-next-scope.md
+    read:
+      - 20261101T152616Z-c96602dc.yaml
+      - 20261102T131450Z-cd4d7951.yaml
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261103T031815Z-f06744e6.yaml
+      - 20261104T173413Z-2852fd21.yaml
+      - 20261105T111306Z-d2872d86.yaml
+      - 20261105T213812Z-344be429.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261113T104927Z-f6afe126.yaml
+      - 20261113T222453Z-06dececb.yaml
+      - 20261114T212806Z-aa41ed9e.yaml
+      - 20261115T101625Z-39c9fced.yaml
+      - 20261115T202513Z-2d70bae9.yaml
+      - 20261115T224755Z-89ab25f5.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261126T215411Z-182da8fc.yaml
+      - 20261127T082720Z-4df0b388.yaml
+      - 20261127T183743Z-856333ab.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:04:01Z
+      outcome: unchanged
+      unchanged-because: next-task's reading of the Dependencies section and of the next piece's Task is unchanged; the change only adds how the pool reads owner summaries.
+  - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/040-work-in-parallel/UC-083-plan-across-scopes.md
+    read:
+      - 20261101T152616Z-c96602dc.yaml
+      - 20261102T131450Z-cd4d7951.yaml
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261103T031815Z-f06744e6.yaml
+      - 20261103T065853Z-f03fd970.yaml
+      - 20261104T173413Z-2852fd21.yaml
+      - 20261105T111306Z-d2872d86.yaml
+      - 20261105T125441Z-87b370f0.yaml
+      - 20261105T213812Z-344be429.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T082938Z-b6b1d9a3.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261111T213910Z-c5b6d5a4.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261112T131241Z-2fe9141e.yaml
+      - 20261112T135407Z-115865f2.yaml
+      - 20261112T235648Z-31cd7a21.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261113T104927Z-f6afe126.yaml
+      - 20261113T222453Z-06dececb.yaml
+      - 20261114T135441Z-fd5c2dc0.yaml
+      - 20261114T140804Z-6f794478.yaml
+      - 20261114T212806Z-aa41ed9e.yaml
+      - 20261115T090812Z-225d76fb.yaml
+      - 20261115T101625Z-39c9fced.yaml
+      - 20261115T162304Z-326cf373.yaml
+      - 20261115T180458Z-4e13664f.yaml
+      - 20261115T202513Z-2d70bae9.yaml
+      - 20261115T215333Z-1b18b920.yaml
+      - 20261115T224755Z-89ab25f5.yaml
+      - 20261116T072033Z-1fa3401d.yaml
+      - 20261116T095840Z-547638af.yaml
+      - 20261116T103723Z-5450c4f7.yaml
+      - 20261117T010941Z-d7ea213a.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T110156Z-9a08eba0.yaml
+      - 20261118T162554Z-507129b2.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261119T000044Z-b8eeff55.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261126T220933Z-3e415435.yaml
+      - 20261126T221238Z-1f395312.yaml
+      - 20261127T082720Z-4df0b388.yaml
+      - 20261127T183743Z-856333ab.yaml
+      - 20261128T052535Z-1edaaa88.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:04:06Z
+      outcome: unchanged
+      unchanged-because: seats lists the seats, their scopes and pools as before; only its count of the Tasks a seat owns outside its pools reads the owner from the summary where one is kept.
+  - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/040-work-in-parallel/UC-086-resume-after-session-died.md
+    read:
+      - 20261029T002130Z-82af462f.yaml
+      - 20261101T152616Z-c96602dc.yaml
+      - 20261102T131450Z-cd4d7951.yaml
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261103T031815Z-f06744e6.yaml
+      - 20261105T213812Z-344be429.yaml
+      - 20261107T132338Z-3c4c3246.yaml
+      - 20261111T082938Z-b6b1d9a3.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261113T222453Z-06dececb.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T110156Z-9a08eba0.yaml
+      - 20261118T162554Z-507129b2.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261126T215411Z-182da8fc.yaml
+      - 20261127T082720Z-4df0b388.yaml
+      - 20261128T022501Z-85398747.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:04:10Z
+      outcome: unchanged
+      unchanged-because: A take of the clone's seat now proves a summary write and clears summaries left, and the owner is still read from the issue itself; the resumption from the clone key, the seat and the Task's branch holds as written.
+  - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/040-work-in-parallel/UC-082-set-up-topology.md
+    read:
+      - 20261029T002130Z-82af462f.yaml
+      - 20261101T152616Z-c96602dc.yaml
+      - 20261102T131450Z-cd4d7951.yaml
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261105T213812Z-344be429.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T082938Z-b6b1d9a3.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261113T104927Z-f6afe126.yaml
+      - 20261114T135441Z-fd5c2dc0.yaml
+      - 20261114T212806Z-aa41ed9e.yaml
+      - 20261115T215333Z-1b18b920.yaml
+      - 20261117T010941Z-d7ea213a.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T110156Z-9a08eba0.yaml
+      - 20261118T162554Z-507129b2.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261122T230042Z-201d3fa4.yaml
+      - 20261123T192706Z-a190aa12.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261127T082720Z-4df0b388.yaml
+      - 20261128T041740Z-a8de64c8.yaml
+      - 20261128T044011Z-6120b37e.yaml
+      - 20261128T050447Z-34235571.yaml
+      - 20261128T053809Z-f5edaf2f.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:04:14Z
+      outcome: unchanged
+      unchanged-because: The setup steps, the check's refusals, the label substrate's refusal and the refusal of code that cannot read the topology in full hold; create-seats gains an optional flag for owner summaries, which the use case's path does not need.
+  - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/040-work-in-parallel/UC-092-take-seat.md
+    read:
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261103T031815Z-f06744e6.yaml
+      - 20261105T111306Z-d2872d86.yaml
+      - 20261105T213812Z-344be429.yaml
+      - 20261106T004440Z-668c5e91.yaml
+      - 20261107T125436Z-9442a4b6.yaml
+      - 20261108T213649Z-c363a042.yaml
+      - 20261108T215423Z-1b5d70b9.yaml
+      - 20261108T225221Z-5bcef4af.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T175333Z-b0d8bc0a.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T082938Z-b6b1d9a3.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261111T213910Z-c5b6d5a4.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261112T131241Z-2fe9141e.yaml
+      - 20261112T135407Z-115865f2.yaml
+      - 20261112T235648Z-31cd7a21.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261113T222453Z-06dececb.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T110156Z-9a08eba0.yaml
+      - 20261118T162554Z-507129b2.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261122T230042Z-201d3fa4.yaml
+      - 20261123T192706Z-a190aa12.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261126T215411Z-182da8fc.yaml
+      - 20261126T220933Z-3e415435.yaml
+      - 20261126T221238Z-1f395312.yaml
+      - 20261127T082720Z-4df0b388.yaml
+      - 20261127T183743Z-856333ab.yaml
+      - 20261128T022501Z-85398747.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:04:18Z
+      outcome: unchanged
+      unchanged-because: A take and a release hold as written; the release still frees the clone's claims with no write needed for them to stop counting, the summary clear it makes where a setting is recorded deciding nothing, and the take's proof of a summary write is an added refusal under that setting.
+  - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/020-file-and-move/UC-061-move-issue.md
+    read:
+      - 20261026T152835Z-e6e43fac.yaml
+      - 20261031T010527Z-8e577440.yaml
+      - 20261101T152616Z-c96602dc.yaml
+      - 20261102T131450Z-cd4d7951.yaml
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261103T031815Z-f06744e6.yaml
+      - 20261104T212906Z-76af4d6b.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T180856Z-0a8bab69.yaml
+      - 20261105T213023Z-24c81172.yaml
+      - 20261105T213757Z-6263a527.yaml
+      - 20261105T213812Z-344be429.yaml
+      - 20261105T214054Z-3ec700bc.yaml
+      - 20261105T215849Z-25d2581b.yaml
+      - 20261105T221030Z-aedda51f.yaml
+      - 20261106T000405Z-f16023ec.yaml
+      - 20261106T004440Z-668c5e91.yaml
+      - 20261106T040039Z-a5583e69.yaml
+      - 20261107T123620Z-3d057b1b.yaml
+      - 20261107T125430Z-3b2db871.yaml
+      - 20261107T125436Z-9442a4b6.yaml
+      - 20261107T130246Z-a00da651.yaml
+      - 20261107T132338Z-3c4c3246.yaml
+      - 20261107T150914Z-b8b0a9c1.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T082938Z-b6b1d9a3.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261113T104927Z-f6afe126.yaml
+      - 20261113T220619Z-6d103fc1.yaml
+      - 20261113T222453Z-06dececb.yaml
+      - 20261114T113546Z-35debc4d.yaml
+      - 20261114T123314Z-f9bc9653.yaml
+      - 20261114T135441Z-fd5c2dc0.yaml
+      - 20261114T140804Z-6f794478.yaml
+      - 20261114T212806Z-aa41ed9e.yaml
+      - 20261115T010054Z-99f01df7.yaml
+      - 20261115T030556Z-b31ada15.yaml
+      - 20261115T101625Z-39c9fced.yaml
+      - 20261115T103656Z-b7cfd657.yaml
+      - 20261115T180458Z-4e13664f.yaml
+      - 20261115T202513Z-2d70bae9.yaml
+      - 20261115T215333Z-1b18b920.yaml
+      - 20261115T223351Z-f0ef2d62.yaml
+      - 20261115T224856Z-cb4ecf23.yaml
+      - 20261115T225419Z-956603ce.yaml
+      - 20261116T033725Z-695e2785.yaml
+      - 20261116T060759Z-75e99435.yaml
+      - 20261116T095840Z-547638af.yaml
+      - 20261116T112808Z-198ad446.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261117T010941Z-d7ea213a.yaml
+      - 20261117T113804Z-95a59178.yaml
+      - 20261117T163349Z-7822125e.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T110156Z-9a08eba0.yaml
+      - 20261118T162554Z-507129b2.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261118T203809Z-2a808b7c.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261118T215357Z-e7129e16.yaml
+      - 20261119T000044Z-b8eeff55.yaml
+      - 20261119T004922Z-6938dc59.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261122T230042Z-201d3fa4.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261124T095331Z-7ce7457d.yaml
+      - 20261128T022501Z-85398747.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+    revalidated:
+      at: 2026-11-29T03:04:22Z
+      outcome: unchanged
+      unchanged-because: start-work and the move back from In Progress still fold the issue's whole comment log before they write; the claim's summary write replaces the owner line only where a topology records it.
+  - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/040-work-in-parallel/UC-084-take-next-task.md
+    read:
+      - 20261029T002130Z-82af462f.yaml
+      - 20261101T152616Z-c96602dc.yaml
+      - 20261102T131450Z-cd4d7951.yaml
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261103T031815Z-f06744e6.yaml
+      - 20261105T111306Z-d2872d86.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T213812Z-344be429.yaml
+      - 20261105T214054Z-3ec700bc.yaml
+      - 20261105T215849Z-25d2581b.yaml
+      - 20261105T221030Z-aedda51f.yaml
+      - 20261106T000405Z-f16023ec.yaml
+      - 20261106T004440Z-668c5e91.yaml
+      - 20261107T123620Z-3d057b1b.yaml
+      - 20261107T125436Z-9442a4b6.yaml
+      - 20261107T132338Z-3c4c3246.yaml
+      - 20261107T144714Z-e8754301.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T082938Z-b6b1d9a3.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261111T213910Z-c5b6d5a4.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261112T131241Z-2fe9141e.yaml
+      - 20261112T135407Z-115865f2.yaml
+      - 20261112T235648Z-31cd7a21.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261113T104927Z-f6afe126.yaml
+      - 20261113T222453Z-06dececb.yaml
+      - 20261114T135441Z-fd5c2dc0.yaml
+      - 20261114T140804Z-6f794478.yaml
+      - 20261114T212806Z-aa41ed9e.yaml
+      - 20261115T010054Z-99f01df7.yaml
+      - 20261115T112500Z-53d20551.yaml
+      - 20261115T180458Z-4e13664f.yaml
+      - 20261115T202513Z-2d70bae9.yaml
+      - 20261115T224856Z-cb4ecf23.yaml
+      - 20261116T095840Z-547638af.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261117T010941Z-d7ea213a.yaml
+      - 20261117T115722Z-5da8fae5.yaml
+      - 20261117T163349Z-7822125e.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T110156Z-9a08eba0.yaml
+      - 20261118T162554Z-507129b2.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261123T005053Z-b5822da6.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261126T215411Z-182da8fc.yaml
+      - 20261127T082720Z-4df0b388.yaml
+      - 20261128T022501Z-85398747.yaml
+      - 20261128T030516Z-5c071134.yaml
+      - 20261128T033239Z-483cbbe0.yaml
+      - 20261128T035520Z-733e518b.yaml
+      - 20261128T041740Z-a8de64c8.yaml
+      - 20261128T044011Z-6120b37e.yaml
+      - 20261128T050447Z-34235571.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:04:28Z
+      outcome: unchanged
+      unchanged-because: next-task still offers the ready Tasks in Backlog with no owner and those whose claim no longer counts, and start-work's claim still reads the Task again; the pool now chooses from owner summaries where kept, and the take's check folds the whole log as before.
+  - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/040-work-in-parallel/UC-090-see-who-works-on-what.md
+    read:
+      - 20261029T002130Z-82af462f.yaml
+      - 20261101T152616Z-c96602dc.yaml
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261103T031815Z-f06744e6.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T213023Z-24c81172.yaml
+      - 20261105T213757Z-6263a527.yaml
+      - 20261105T213812Z-344be429.yaml
+      - 20261105T221030Z-aedda51f.yaml
+      - 20261106T000405Z-f16023ec.yaml
+      - 20261106T004440Z-668c5e91.yaml
+      - 20261106T040039Z-a5583e69.yaml
+      - 20261107T123620Z-3d057b1b.yaml
+      - 20261107T125436Z-9442a4b6.yaml
+      - 20261107T130246Z-a00da651.yaml
+      - 20261107T163133Z-be7e7e83.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T213910Z-c5b6d5a4.yaml
+      - 20261112T131241Z-2fe9141e.yaml
+      - 20261112T235648Z-31cd7a21.yaml
+      - 20261115T010054Z-99f01df7.yaml
+      - 20261115T223351Z-f0ef2d62.yaml
+      - 20261115T224856Z-cb4ecf23.yaml
+      - 20261116T095840Z-547638af.yaml
+      - 20261116T112808Z-198ad446.yaml
+      - 20261117T113804Z-95a59178.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261123T192706Z-a190aa12.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261123T233417Z-17aede6c.yaml
+      - 20261128T022501Z-85398747.yaml
+      - 20261128T030516Z-5c071134.yaml
+      - 20261128T033239Z-483cbbe0.yaml
+      - 20261128T041740Z-a8de64c8.yaml
+      - 20261128T044011Z-6120b37e.yaml
+      - 20261128T050447Z-34235571.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+    revalidated:
+      at: 2026-11-29T03:04:32Z
+      outcome: unchanged
+      unchanged-because: seats still reads each holder from the seat's state issue, and the owner is still read from the issue itself; the signed listing is still not built, and the summary only changes where on the issue a listing reads the owner.
+  - artefact: .pkit/capabilities/project-management/README.md
+    read:
+      - 20261026T013726Z-d41bac9b.yaml
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T145234Z-564794a2.yaml
+      - 20261026T152835Z-e6e43fac.yaml
+      - 20261027T193339Z-5bd2a791.yaml
+      - 20261029T002130Z-82af462f.yaml
+      - 20261029T003116Z-3df0ccea.yaml
+      - 20261030T004238Z-96d8bad7.yaml
+      - 20261031T010527Z-8e577440.yaml
+      - 20261104T173413Z-2852fd21.yaml
+      - 20261105T111306Z-d2872d86.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T210254Z-faa0ccce.yaml
+      - 20261105T213023Z-24c81172.yaml
+      - 20261105T213757Z-6263a527.yaml
+      - 20261105T214054Z-3ec700bc.yaml
+      - 20261105T214057Z-5a0ecd5b.yaml
+      - 20261105T215849Z-25d2581b.yaml
+      - 20261105T220309Z-d2431027.yaml
+      - 20261106T004440Z-668c5e91.yaml
+      - 20261106T040039Z-a5583e69.yaml
+      - 20261107T123620Z-3d057b1b.yaml
+      - 20261107T125430Z-3b2db871.yaml
+      - 20261107T130246Z-a00da651.yaml
+      - 20261107T132338Z-3c4c3246.yaml
+      - 20261107T134817Z-fbfbe8a0.yaml
+      - 20261107T144714Z-e8754301.yaml
+      - 20261107T150914Z-b8b0a9c1.yaml
+      - 20261107T153702Z-907fa2fc.yaml
+      - 20261107T163133Z-be7e7e83.yaml
+      - 20261107T195325Z-6b9f96fa.yaml
+      - 20261108T000436Z-9e30da30.yaml
+      - 20261108T015222Z-bdacd3c0.yaml
+      - 20261108T213649Z-c363a042.yaml
+      - 20261108T215423Z-1b5d70b9.yaml
+      - 20261108T223622Z-2a5e1da3.yaml
+      - 20261108T224001Z-9d4b108d.yaml
+      - 20261108T225221Z-5bcef4af.yaml
+      - 20261108T231141Z-f080096e.yaml
+      - 20261109T004348Z-b609ed1e.yaml
+      - 20261109T074625Z-5e6cbb22.yaml
+      - 20261109T083359Z-579a84ef.yaml
+      - 20261109T103219Z-76953beb.yaml
+      - 20261109T112020Z-9faec713.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T175333Z-b0d8bc0a.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T213910Z-c5b6d5a4.yaml
+      - 20261112T131241Z-2fe9141e.yaml
+      - 20261112T160032Z-7fd436db.yaml
+      - 20261112T163245Z-ea50e1b3.yaml
+      - 20261112T221110Z-a675de74.yaml
+      - 20261112T235648Z-31cd7a21.yaml
+      - 20261113T104927Z-f6afe126.yaml
+      - 20261113T220619Z-6d103fc1.yaml
+      - 20261113T221227Z-8ea6b98a.yaml
+      - 20261113T222453Z-06dececb.yaml
+      - 20261113T224621Z-e14c21a4.yaml
+      - 20261114T003340Z-7383c183.yaml
+      - 20261114T010735Z-06110bd1.yaml
+      - 20261114T014159Z-54a2f4af.yaml
+      - 20261114T113546Z-35debc4d.yaml
+      - 20261114T123314Z-f9bc9653.yaml
+      - 20261114T201720Z-021bd185.yaml
+      - 20261114T201738Z-88b7102c.yaml
+      - 20261114T212806Z-aa41ed9e.yaml
+      - 20261115T010054Z-99f01df7.yaml
+      - 20261115T030556Z-b31ada15.yaml
+      - 20261115T090812Z-225d76fb.yaml
+      - 20261115T091317Z-42b6403e.yaml
+      - 20261115T101625Z-39c9fced.yaml
+      - 20261115T103656Z-b7cfd657.yaml
+      - 20261115T162304Z-326cf373.yaml
+      - 20261115T180458Z-4e13664f.yaml
+      - 20261115T202513Z-2d70bae9.yaml
+      - 20261115T213811Z-fcb1a04e.yaml
+      - 20261115T215333Z-1b18b920.yaml
+      - 20261115T223351Z-f0ef2d62.yaml
+      - 20261115T224755Z-89ab25f5.yaml
+      - 20261115T224856Z-cb4ecf23.yaml
+      - 20261115T225419Z-956603ce.yaml
+      - 20261116T033725Z-695e2785.yaml
+      - 20261116T060759Z-75e99435.yaml
+      - 20261116T071501Z-ef7c72db.yaml
+      - 20261116T072033Z-1fa3401d.yaml
+      - 20261116T073934Z-de939802.yaml
+      - 20261116T075435Z-97191300.yaml
+      - 20261116T094702Z-8f6ea845.yaml
+      - 20261116T095840Z-547638af.yaml
+      - 20261116T103723Z-5450c4f7.yaml
+      - 20261116T110629Z-7871f194.yaml
+      - 20261116T112419Z-c3215b11.yaml
+      - 20261116T180023Z-57d33665.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T223221Z-8a885d2a.yaml
+      - 20261116T223818Z-0ab49eeb.yaml
+      - 20261116T225010Z-97b5aecd.yaml
+      - 20261116T225513Z-0d37c985.yaml
+      - 20261116T225522Z-83980882.yaml
+      - 20261116T225640Z-9b864975.yaml
+      - 20261116T230417Z-5d3639ec.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261116T233535Z-b44a843f.yaml
+      - 20261117T005457Z-37ce25dd.yaml
+      - 20261117T005816Z-bbf7fd59.yaml
+      - 20261117T010941Z-d7ea213a.yaml
+      - 20261117T011424Z-02e2722e.yaml
+      - 20261117T013904Z-1e19dbb0.yaml
+      - 20261117T021128Z-4bdf8d04.yaml
+      - 20261117T021240Z-547bb550.yaml
+      - 20261117T105341Z-07d093d7.yaml
+      - 20261117T113804Z-95a59178.yaml
+      - 20261117T155137Z-c5db0cd8.yaml
+      - 20261117T163349Z-7822125e.yaml
+      - 20261117T164543Z-11e32fdc.yaml
+      - 20261117T175844Z-0d920537.yaml
+      - 20261117T190214Z-f12213c3.yaml
+      - 20261117T211538Z-365d6e26.yaml
+      - 20261117T214633Z-81f6c17c.yaml
+      - 20261117T225058Z-5989be1a.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T110156Z-9a08eba0.yaml
+      - 20261118T162554Z-507129b2.yaml
+      - 20261118T163314Z-ba363845.yaml
+      - 20261118T173342Z-71c87010.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261118T203809Z-2a808b7c.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261118T215357Z-e7129e16.yaml
+      - 20261118T215800Z-85501d61.yaml
+      - 20261119T000044Z-b8eeff55.yaml
+      - 20261119T004304Z-e84ccc6b.yaml
+      - 20261119T004922Z-6938dc59.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261119T073457Z-2f27facd.yaml
+      - 20261122T230042Z-201d3fa4.yaml
+      - 20261123T005053Z-b5822da6.yaml
+      - 20261123T192706Z-a190aa12.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261124T012529Z-dee71133.yaml
+      - 20261124T024003Z-d84dbce3.yaml
+      - 20261127T101057Z-2773efc3.yaml
+      - 20261127T183743Z-856333ab.yaml
+      - 20261128T022501Z-85398747.yaml
+      - 20261128T023546Z-46195b5c.yaml
+      - 20261128T113850Z-10921002.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+      - 20261129T010843Z-0f15a3af.yaml
+    revalidated:
+      at: 2026-11-29T03:04:37Z
+      outcome: updated

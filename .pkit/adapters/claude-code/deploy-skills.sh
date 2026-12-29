@@ -89,31 +89,31 @@ list_registered_capabilities() {
 
 REGISTERED_CAPABILITIES="$(list_registered_capabilities | sort -u)"
 
-# Every folder skills ship from, one per line, in precedence order: project
+# Every folder skills ship from, in precedence order: project
 # (wins on collision), core, then the skills/ folder of each *registered*
 # capability by name — capability skills after core/project per COR-017's
 # collision rules (already-installed project skills win over capability
 # skills, surfaced at install time). The one place the registered-only rule
 # applies; every resolver below walks this list.
-skill_locations() {
-    echo "$KIT_SKILLS/project"
-    echo "$KIT_SKILLS/core"
-    local cap
-    while IFS= read -r cap; do
-        if [ -n "$cap" ] && [ -d "$KIT_CAPABILITIES/$cap/skills" ]; then
-            echo "$KIT_CAPABILITIES/$cap/skills"
-        fi
-    done <<<"$REGISTERED_CAPABILITIES"
-}
+#
+# An array, not a function piped into each resolver: a resolver that returns at
+# its first match closes the pipe while the function may still write to it, and
+# a bash that inherits SIGPIPE ignored then prints a write error (#3804).
+SKILL_LOCATIONS=("$KIT_SKILLS/project" "$KIT_SKILLS/core")
+while IFS= read -r registered; do
+    if [ -n "$registered" ] && [ -d "$KIT_CAPABILITIES/$registered/skills" ]; then
+        SKILL_LOCATIONS+=("$KIT_CAPABILITIES/$registered/skills")
+    fi
+done <<<"$REGISTERED_CAPABILITIES"
 
 # Resolve a skill name to the source that deploys: the first location in
-# skill_locations shipping it, flat form preferred over folder form within a
+# SKILL_LOCATIONS shipping it, flat form preferred over folder form within a
 # location per COR-015's atomic-is-flat bias. Prints "<form> <canonical file>",
 # form `flat` or `folder`. Returns 1 if the name is in no location.
 resolve_skill() {
     local name="$1"
     local dir
-    while IFS= read -r dir; do
+    for dir in "${SKILL_LOCATIONS[@]}"; do
         if [ -f "$dir/$name.md" ]; then
             echo "flat $dir/$name.md"
             return 0
@@ -121,7 +121,7 @@ resolve_skill() {
             echo "folder $dir/$name/$name.md"
             return 0
         fi
-    done < <(skill_locations)
+    done
     return 1
 }
 
@@ -133,7 +133,7 @@ report_suspensions() {
     local name="$1"
     local holder="$2"
     local dir shadowed
-    while IFS= read -r dir; do
+    for dir in "${SKILL_LOCATIONS[@]}"; do
         [ "$dir" = "$KIT_SKILLS/project" ] && continue
         if [ -f "$dir/$name.md" ]; then
             shadowed="$dir/$name.md"
@@ -144,7 +144,7 @@ report_suspensions() {
         fi
         status "suspended" "${shadowed#"$ROOT"/} (replaced by $holder)"
         suspended=$((suspended + 1))
-    done < <(skill_locations)
+    done
 }
 
 # Compute the relative path from .claude/skills/<name>/ to a source
@@ -175,11 +175,11 @@ source_folder_for() {
     dirname "$canonical"
 }
 
-# Deduped list of skill names across every location in skill_locations, in
+# Deduped list of skill names across every location in SKILL_LOCATIONS, in
 # either flat or folder form.
 list_kit_names() {
     local dir entry name
-    while IFS= read -r dir; do
+    for dir in "${SKILL_LOCATIONS[@]}"; do
         [ -d "$dir" ] || continue
         for entry in "$dir"/*; do
             [ -e "$entry" ] || continue
@@ -190,7 +190,7 @@ list_kit_names() {
                 echo "$name"
             fi
         done
-    done < <(skill_locations) | sort -u
+    done | sort -u
 }
 
 # Pass 0: clean up legacy `.claude/skills/<name>` directory-symlinks

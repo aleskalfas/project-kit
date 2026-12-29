@@ -78,7 +78,7 @@ def test_a_component_takes_the_keys_the_engine_reads() -> None:
 def test_each_kind_of_part_takes_the_keys_the_engine_reads(kind: str) -> None:
     part = DEFS[f"{kind}-part"]
     assert part["additionalProperties"] is False
-    assert set(part["properties"]) == {kind, "when", *engine.PART_KEYS[kind]}
+    assert set(part["properties"]) == {kind, "when", engine.LIES_OVER, *engine.PART_KEYS[kind]}
     required = set(part["required"])
     if kind == "line":
         # A line gives its ends, or connects its component's (DEC-011 point 1).
@@ -102,12 +102,12 @@ SHARED = {"marker-start": "marker", "marker-end": "marker"}
 
 @pytest.mark.parametrize("prop", sorted(engine.WORDS))
 def test_each_property_of_words_takes_the_engines_words(prop: str) -> None:
-    (words, _switch) = DEFS[f"{SHARED.get(prop, prop)}-value"]["anyOf"]
+    words = DEFS[f"{SHARED.get(prop, prop)}-value"]["anyOf"][0]
     assert words["enum"] == list(engine.WORDS[prop])
 
 
 def test_a_text_takes_the_engines_facts() -> None:
-    assert DEFS["text"]["properties"]["fact"]["enum"] == list(engine.FACTS)
+    assert DEFS["text"]["properties"]["fact"]["enum"] == list(engine.FACT_WORDS)
     assert DEFS["text"]["oneOf"] == [{"required": ["content"]}, {"required": ["fact"]}]
 
 
@@ -214,6 +214,43 @@ def test_the_schema_refuses_what_the_engine_refuses(case: str, path: str, value:
     assert engine_issues(data) != [], case
 
 
+#: Each place a component gives a name or a word of its own, as `(key path the engine finds it
+#: at, the component's data)`, each `off`, which YAML reads as false (DEC-002 point 4).
+OFF_NAMES: list[tuple[str, dict[str, Any]]] = [
+    ("values.off", changed("values.off", "=@space.1")),
+    ("options.off", changed("options.off", ["normal", "strong"])),
+    ("options.emphasis", changed("options.emphasis", ["off", "strong"])),
+    ("states.off", changed("states", {"off": {"colour": "success"}})),
+    ("parts.off", changed("parts.off", {"slot": "text"})),
+    ("fields.properties.off", changed("fields.properties.off", {"type": "string"})),
+    (
+        "fields.properties.tags.items.properties.off",
+        changed(
+            "fields.properties.tags.items",
+            {"type": "object", "properties": {"off": {"type": "string"}}},
+        ),
+    ),
+    (
+        "fields.properties.text.x-pkit-runs",
+        changed("fields.properties.text", {"type": "string", "x-pkit-runs": ["off"]}),
+    ),
+    ("layouts.off", changed("layouts", {"off": {"slots": {"text": {}}}})),
+    (
+        "layouts.frame.slots.off",
+        changed("layouts", {"frame": {"slots": {"off": {}}}}),
+    ),
+]
+
+
+@pytest.mark.parametrize(("where", "data"), OFF_NAMES, ids=[where for where, _ in OFF_NAMES])
+def test_the_engine_and_the_schema_refuse_a_name_yaml_reads_as_no_text(
+    where: str, data: dict[str, Any]
+) -> None:
+    assert problems(data) != []
+    said = [message for _, at, message in engine_issues(data) if at == where]
+    assert any("`off` (YAML reads it as false)" in message for message in said), said
+
+
 # --- a switch and a `when` by a size (DEC-021 point 3) ------------------------------------------
 
 
@@ -315,10 +352,16 @@ def repeat(**more: Any) -> dict[str, Any]:
         ("a list drawn by no component", {k: v for k, v in repeat().items() if k != "draw"}),
         ("a list drawn by no use", repeat(draw="tag")),
         ("sizes the operator does not take", repeat(row={"sizes": "fill"})),
+        ("a word of flex-wrap the operator does not take", repeat(row={"flex-wrap": "yes"})),
         ("a use passing a field that is no name", {"use": "lab/tag", "fields": {"text": "A b"}}),
         ("a use with a colour", {"use": "lab/tag", "colour": "accent"}),
         ("a use with a state", {"use": "lab/tag", "state": "done"}),
         ("a use that is no use", {"use": "tag"}),
+        (
+            "a slot that gives a width and a fallback",
+            {"slot": "text", "width": "=:width", "fallback-width": "=:width"},
+        ),
+        ("a use with a fallback width", {"use": "lab/tag", "fallback-width": "=:width"}),
         ("a line without its ends", {"line": {"stroke": "line"}, "x1": "=0", "y1": "=0"}),
         ("a line without its stroke", {"line": {}, "x1": "=0", "y1": "=0", "x2": "=0", "y2": "=0"}),
         ("an image that shows nothing", {"image": {}, "width": "=:width"}),
@@ -339,6 +382,7 @@ def repeat(**more: Any) -> dict[str, Any]:
             {"image": {"role": "picture.logo", "file": "logo.png"}, "width": "=:width"},
         ),
         ("an image of a role that is no path", {"image": {"role": "Logo"}, "width": "=:width"}),
+        ("an order's steps among the families of places", repeat(colour=["blue", ":steps"])),
     ],
     ids=lambda value: value if isinstance(value, str) else "",
 )
@@ -346,6 +390,41 @@ def test_the_schema_refuses_a_part_the_engine_refuses(case: str, part: dict[str,
     data = changed("parts.extra", part)
     assert problems(data) != [], case
     assert engine_issues(data) != [], case
+
+
+@pytest.mark.parametrize(
+    "sizes", ["own", "=@space.4 * 3", {"by": "emphasis", "normal": "own", "strong": "=@space.4"}]
+)
+def test_a_row_that_wraps_takes_own_or_a_length(sizes: Any) -> None:
+    """A row may say `flex-wrap: wrap`, and give each item that asks for no width a length
+    under `sizes` (DEC-093 points 1 and 2)."""
+    data = changed("parts.extra", repeat(row={"flex-wrap": "wrap", "sizes": sizes}))
+    assert problems(data) == []
+    assert engine_issues(data) == []
+
+
+@pytest.mark.parametrize(
+    "width", ["=:width / 2", {"by": "emphasis", "normal": "=:width", "strong": "=@space.4"}]
+)
+def test_a_slot_takes_a_fallback_width(width: Any) -> None:
+    """A slot may give a width its component gets only where it asks for none, by a formula
+    that may switch (DEC-094 point 1)."""
+    data = changed("parts.extra", {"slot": "text", "fallback-width": width})
+    assert problems(data) == []
+    assert engine_issues(data) == []
+
+
+@pytest.mark.parametrize(
+    "colour",
+    [["blue", "green"], {"by": "emphasis", "normal": None, "strong": ["blue", "green"]}],
+    ids=["alone", "under a word"],
+)
+def test_a_list_gives_a_family_for_each_place_alone_or_under_a_word(colour: Any) -> None:
+    """A `repeat` part's `colour` may name a family for each place of its list, and may
+    switch such lists on an option of words (DEC-010 point 6)."""
+    data = changed("parts.extra", repeat(colour=colour))
+    assert problems(data) == []
+    assert engine_issues(data) == []
 
 
 @pytest.mark.parametrize(
@@ -379,6 +458,8 @@ def test_a_top_components_layouts_take_one_layout_with_its_slots(
         ("a state of another shape", "states", {"done": "success"}),
         ("a slot of another shape", "layouts", {"f": {"slots": {"text": {"pages": "yes"}}}}),
         ("a colour family that is no name", "colour", "Brand Blue"),
+        ("no family for any place", "parts.extra", repeat(colour=[])),
+        ("a place given no family in a list", "parts.extra", repeat(colour=["blue", None])),
     ],
 )
 def test_format_1_is_stricter_than_the_engine_where_the_engine_reads_nothing(

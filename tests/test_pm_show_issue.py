@@ -7,9 +7,11 @@ extraction, required-section status check.
 from __future__ import annotations
 
 import importlib.util
+import json
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -323,6 +325,54 @@ def test_unknown_field_exits_nonzero_and_lists_valid_fields() -> None:
     # The error must list the valid vocabulary so the caller can self-correct.
     assert "criteria" in result.stderr
     assert "state" in result.stderr
+
+
+def _run_main(si, monkeypatch, issue: dict, *args: str) -> int:
+    """Run show-issue's main with GitHub answering `issue` to its read."""
+    monkeypatch.setattr(si, "resolve_capability_root", lambda arg: Path("/nowhere"))
+    monkeypatch.setattr(si.bootstrap_gate, "enforce", lambda *a, **k: True)
+    monkeypatch.setattr(si, "load_adopter_config", lambda root: {})
+    monkeypatch.setattr(si, "_read_members", lambda root, loader: [])
+    monkeypatch.setattr(si, "resolve_invoker_identity", lambda config: "dev")
+    monkeypatch.setattr(
+        si,
+        "check_membership",
+        lambda members, invoker: SimpleNamespace(allowed=True, refusal_message=""),
+    )
+    monkeypatch.setattr(si.axis_labels, "load_substrate_map", lambda root: None)
+    monkeypatch.setattr(si, "_gh_get_issue", lambda number, config: issue)
+    monkeypatch.setattr(sys, "argv", ["show-issue", "42", *args])
+    return si.main()
+
+
+HOSTILE_ISSUE = {
+    "title": "[Task] Clear\x1b[2J the screen\u202e",
+    "body": "Feature: #1\x1b[31m\n\n## What\nbody \u200b\r\nend\rover",
+    "labels": [],
+    "assignees": [],
+    "state": "OPEN",
+}
+
+
+def test_the_summary_prints_text_from_outside_escaped(si, monkeypatch, capsys) -> None:
+    """DEC-088 point 5: the view of an issue prints through DEC-067 point 7's escaping."""
+    assert _run_main(si, monkeypatch, HOSTILE_ISSUE) == 0
+    out = capsys.readouterr().out
+    assert out.splitlines()[0] == "issue #42: [Task] Clear\\x1b[2J the screen\\u202e"
+    assert "  parent ref:   Feature: #1\\x1b[31m" in out.splitlines()
+    assert "\x1b" not in out and "\u202e" not in out
+
+
+def test_the_body_field_prints_escaped_keeping_its_line_ends(si, monkeypatch, capsys) -> None:
+    assert _run_main(si, monkeypatch, HOSTILE_ISSUE, "--field", "body") == 0
+    assert capsys.readouterr().out == (
+        "Feature: #1\\x1b[31m\n\n## What\nbody \\u200b\r\nend\\rover\n"
+    )
+
+
+def test_json_keeps_the_bodys_bytes(si, monkeypatch, capsys) -> None:
+    assert _run_main(si, monkeypatch, HOSTILE_ISSUE, "--json") == 0
+    assert json.loads(capsys.readouterr().out)["body"] == HOSTILE_ISSUE["body"]
 
 
 def test_field_and_json_are_mutually_exclusive() -> None:

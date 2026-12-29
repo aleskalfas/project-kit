@@ -1,0 +1,6 @@
+component: software-engineering-python
+kind: none
+body: >
+  Documentation. The README lists the bundle's finder of copies among its
+  tools and says it is not built yet (#3790). The bundle reports no copy
+  finding, and nothing you run changes.

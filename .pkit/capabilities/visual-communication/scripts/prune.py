@@ -50,7 +50,7 @@ from pathlib import Path
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 
-from _lib import files, location, pruning
+from _lib import files, libraries, location, pruning
 from _lib import pipeline as pl
 from _lib.root import project_root
 
@@ -114,7 +114,10 @@ def main() -> int:
 
 def _prune(root: Path, args: argparse.Namespace) -> int:
     where = location.for_writing(root, args.location)
-    planned = pruning.plan(root, where.path)
+    held = libraries.Held(root, where.path)
+    for line in libraries.unplaced_said(held):
+        print(line)
+    planned = pruning.plan(root, where.path, held)
     for line in pruning.report(planned):
         print(line)
     if not planned.removed:

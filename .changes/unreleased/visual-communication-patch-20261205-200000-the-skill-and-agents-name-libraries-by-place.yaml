@@ -1,0 +1,15 @@
+component: visual-communication
+kind: patch
+custom:
+  category: Changed
+body: >
+  The `visual-author` skill and the agents `graphic-designer` and
+  `graphic-design-reviewer` describe the library folder by owner and kind
+  (DEC-084, #3779). The skill names `pkit visual start`, `pkit visual owners`
+  and `pkit visual move`, and its pieces name each part, top and brand by its
+  place, such as `standard/parts/list` and `standard/brand`. The designer
+  starts a library of the project's own under an owner, lists the owners, and
+  names a part by its place. The reviewer reads a brand at its place, and
+  names a library by its place and its name. Each says "releaser" for
+  whoever releases a library, and "owner" only for the folder. The README and
+  the reference pages say the same.

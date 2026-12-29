@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://project-kit/capabilities/software-engineering/floor.schema.json",
+  "title": "The floor's project file — version 1",
+  "description": "The shape of `.pkit/capabilities/software-engineering/project/floor.yaml`, in software-engineering's project tier, which sync never touches (software-engineering:DEC-005 point 8; COR-018). It holds the project's exclusions from the floor of checks, the reasons for the loosenings it makes in its tools' own configuration, and any longer time bound for a bundle. The floor's check reports each entry with its reason on every run. An entry with no reason fails the check only where the base gave it one, or did not have it. The file is YAML; the floor's check reads it through `pkit software-engineering read-floor`, which answers its content as JSON.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "exclusions": {
+      "description": "Paths left out of a bundle, or out of one of its tools, such as generated or vendored code (DEC-005 point 8). A touched file under one is reported as excluded, never as checked.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["bundle", "paths", "reason"],
+        "properties": {
+          "bundle": { "description": "The bundle's id, such as `python`.", "$ref": "#/$defs/text" },
+          "tool": {
+            "description": "The one tool of the bundle the paths are left out of; absent, every tool of it.",
+            "$ref": "#/$defs/text"
+          },
+          "paths": {
+            "description": "Path patterns relative to the repository's root: `*` matches within one folder, `**/` any number of folders, `?` one character.",
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/$defs/text" }
+          },
+          "reason": { "$ref": "#/$defs/reason" }
+        }
+      }
+    },
+    "loosenings": {
+      "description": "The reason for each loosening the project makes in a tool's own configuration: a rule of the bundle's it turns off, or a number it sets higher than the bundle's (DEC-005 point 10).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["bundle", "tool", "setting", "reason"],
+        "properties": {
+          "bundle": { "$ref": "#/$defs/text" },
+          "tool": { "description": "The tool, as the bundle names it, such as `ruff` or `counter`.", "$ref": "#/$defs/text" },
+          "setting": {
+            "description": "The setting loosened: a rule's code, such as `B904`, or a measure's name, such as `file-lines`.",
+            "$ref": "#/$defs/text"
+          },
+          "reason": { "$ref": "#/$defs/reason" }
+        }
+      }
+    },
+    "bounds": {
+      "description": "A longer time bound for one call of a bundle's command (DEC-005 point 5). The backbone's means applies the longer of this and the bundle's own.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["bundle", "seconds"],
+        "properties": {
+          "bundle": { "$ref": "#/$defs/text" },
+          "seconds": { "type": "number", "exclusiveMinimum": 0, "maximum": 3600 },
+          "reason": { "$ref": "#/$defs/reason" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1 },
+    "reason": {
+      "description": "Why, in words the project's reviewers read. A blank reason gives none.",
+      "type": "string"
+    }
+  }
+}

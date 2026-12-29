@@ -1,0 +1,6 @@
+component: project-management
+kind: none
+body: >
+  Internal. The record on parallel work, DEC-025, is in numbered points, and
+  names its build of lanes as a deferred build with its start. Nothing you
+  run changes.

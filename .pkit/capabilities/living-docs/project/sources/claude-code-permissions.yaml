@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../../schemas/source.schema.json
+title: Claude Code, configure permissions
+url: https://code.claude.com/docs/en/permissions
+version: "2026-12-04"
