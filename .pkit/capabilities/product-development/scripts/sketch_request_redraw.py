@@ -38,28 +38,24 @@ from collections.abc import Iterator, Mapping
 from datetime import date, datetime
 from typing import Any
 
-from _lib import (
-    acting,
-    ids,
-    kept_views,
-    kinds,
-    recording,
-    running,
+from _lib.application import running
+from _lib.common import ids
+from _lib.common.writes import Refused
+from _lib.records import acting, kinds, recording
+from _lib.records.acting import Context
+from _lib.records.recording import Acted
+from _lib.records.shaping.shaping_writes import quoted
+from _lib.sketches import sketch_style, sketch_versions, sketches
+from _lib.sketches.kept_views import kept_views
+from _lib.sketches.requests import (
     sketch_anew_writes,
     sketch_field_pictures,
     sketch_redraw_writes,
     sketch_request_asking,
     sketch_request_writes,
-    sketch_style,
-    sketch_versions,
-    sketches,
 )
-from _lib import sketch_requests as requests
-from _lib.acting import Context
-from _lib.recording import Acted
-from _lib.shaping_writes import quoted
-from _lib.sketch_redraw_writes import ANSWERS
-from _lib.writes import Refused
+from _lib.sketches.requests import sketch_requests as requests
+from _lib.sketches.requests.sketch_redraw_writes import ANSWERS
 
 
 def parser() -> argparse.ArgumentParser:

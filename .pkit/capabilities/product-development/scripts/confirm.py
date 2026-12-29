@@ -29,24 +29,15 @@ import sys
 from datetime import date, datetime
 from typing import Any
 
-from _lib import (
-    acting,
-    drawing_decided,
-    fingerprint,
-    ids,
-    looks,
-    model,
-    numbering,
-    recording,
-    resting,
-    running,
-    support,
-    writes,
-)
-from _lib.acting import Context
-from _lib.confirmation import KEY, Confirmation
-from _lib.reading import as_list, as_mapping
-from _lib.writes import Refused
+from _lib.application import running
+from _lib.application.status import looks
+from _lib.common import ids, model, numbering, writes
+from _lib.common.reading import as_list, as_mapping
+from _lib.common.writes import Refused
+from _lib.records import acting, fingerprint, recording, resting, support
+from _lib.records.acting import Context
+from _lib.records.confirmation import KEY, Confirmation
+from _lib.sketches import drawing_decided
 
 
 def parser() -> argparse.ArgumentParser:

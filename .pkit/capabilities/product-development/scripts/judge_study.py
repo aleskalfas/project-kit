@@ -20,10 +20,12 @@ import sys
 from datetime import date
 from typing import Any
 
-from _lib import acting, fingerprint, ids, layout, model, recording, running, support, writes
-from _lib.acting import Context
-from _lib.reading import as_list, as_mapping
-from _lib.writes import Refused
+from _lib.application import running
+from _lib.common import ids, layout, model, writes
+from _lib.common.reading import as_list, as_mapping
+from _lib.common.writes import Refused
+from _lib.records import acting, fingerprint, recording, support
+from _lib.records.acting import Context
 
 
 def parser() -> argparse.ArgumentParser:

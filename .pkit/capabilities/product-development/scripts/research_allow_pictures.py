@@ -25,21 +25,15 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import (
-    acting,
-    fingerprint,
-    ids,
-    layout,
-    notes,
-    picture_limits,
-    picture_yes,
-    recording,
-    redrawing,
-    running,
-)
-from _lib.acting import Context
-from _lib.model import Holdings
-from _lib.writes import Refused
+from _lib.application import running
+from _lib.common import ids, layout
+from _lib.common.model import Holdings
+from _lib.common.writes import Refused
+from _lib.pictures import picture_limits, picture_yes
+from _lib.pictures.taking import redrawing
+from _lib.records import acting, fingerprint, recording
+from _lib.records.acting import Context
+from _lib.research import notes
 
 
 def parser() -> argparse.ArgumentParser:

@@ -34,12 +34,14 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any
 
-from _lib import acting, field_pictures, picture_acts, picture_rights, running
-from _lib.acting import Context
-from _lib.picture_acts import Acted, quoted
-from _lib.plain_text import plain
-from _lib.reading import as_mapping
-from _lib.writes import Refused
+from _lib.application import running
+from _lib.common.plain_text import plain
+from _lib.common.reading import as_mapping
+from _lib.common.writes import Refused
+from _lib.pictures import field_pictures, picture_acts, picture_rights
+from _lib.pictures.picture_acts import Acted, quoted
+from _lib.records import acting
+from _lib.records.acting import Context
 
 
 def parser() -> argparse.ArgumentParser:

@@ -69,26 +69,15 @@ from datetime import date
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from _lib import (
-    acting,
-    config,
-    copies,
-    evidence,
-    ids,
-    layout,
-    model,
-    note_document,
-    notes,
-    numbering,
-    recording,
-    report_pictures,
-    running,
-    writes,
-)
-from _lib.acting import Context
-from _lib.note_document import Document
-from _lib.report_pictures import Chosen
-from _lib.writes import Files, Refused
+from _lib.application import running
+from _lib.common import config, ids, layout, model, numbering, writes
+from _lib.common.writes import Files, Refused
+from _lib.pictures import report_pictures
+from _lib.pictures.report_pictures import Chosen
+from _lib.records import acting, recording
+from _lib.records.acting import Context
+from _lib.research import copies, evidence, note_document, notes
+from _lib.research.note_document import Document
 
 
 def parser() -> argparse.ArgumentParser:

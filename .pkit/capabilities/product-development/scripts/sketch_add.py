@@ -48,31 +48,29 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from _lib import (
-    acting,
-    numbering,
-    recording,
-    running,
-    shaping,
+from _lib.application import running
+from _lib.common import numbering, writes
+from _lib.common.model import Holdings, Record
+from _lib.common.phrasing import count
+from _lib.common.plain_text import plain
+from _lib.common.reading import as_list, as_mapping
+from _lib.common.writes import Files, Refused
+from _lib.records import acting, recording
+from _lib.records.acting import Context
+from _lib.records.shaping import shaping
+from _lib.sketches import sketches
+from _lib.sketches.checks import sketch_whole_check
+from _lib.sketches.opening import sketch_opened_lines
+from _lib.sketches.requests import sketch_requests as requests
+from _lib.sketches.saving import (
     sketch_folder,
     sketch_handed,
-    sketch_opened_lines,
     sketch_page,
     sketch_saved,
     sketch_saving,
-    sketch_whole_check,
-    sketches,
-    writes,
 )
-from _lib import sketch_requests as requests
-from _lib.acting import Context
-from _lib.model import Holdings, Record
-from _lib.phrasing import count
-from _lib.plain_text import plain
-from _lib.reading import as_list, as_mapping
-from _lib.sketch_folder import Folder
-from _lib.sketch_handed import Handed, Request
-from _lib.writes import Files, Refused
+from _lib.sketches.saving.sketch_folder import Folder
+from _lib.sketches.saving.sketch_handed import Handed, Request
 
 
 def parser() -> argparse.ArgumentParser:

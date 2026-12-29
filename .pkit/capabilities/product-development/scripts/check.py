@@ -17,9 +17,9 @@ import argparse
 import json
 import sys
 
-from _lib import checks
-from _lib.findings import ERROR, document
-from _lib.root import project_root
+from _lib.application import checks
+from _lib.common.findings import ERROR, document
+from _lib.common.root import project_root
 
 
 def main() -> int:

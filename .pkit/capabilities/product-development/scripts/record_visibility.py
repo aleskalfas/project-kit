@@ -27,19 +27,13 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import (
-    acting,
-    config,
-    numbering,
-    picture_acts,
-    project_pictures,
-    recording,
-    running,
-    writes,
-)
-from _lib.acting import Context
-from _lib.config import Visibility
-from _lib.writes import Files, Refused
+from _lib.application import running
+from _lib.common import config, numbering, writes
+from _lib.common.config import Visibility
+from _lib.common.writes import Files, Refused
+from _lib.pictures import picture_acts, project_pictures
+from _lib.records import acting, recording
+from _lib.records.acting import Context
 
 
 def parser() -> argparse.ArgumentParser:

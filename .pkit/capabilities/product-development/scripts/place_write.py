@@ -35,26 +35,23 @@ import argparse
 import sys
 from datetime import date, datetime
 
-from _lib import (
-    acting,
-    drafts,
+from _lib.application import running
+from _lib.common import ids, numbering, writes
+from _lib.common.model import Holdings
+from _lib.common.writes import Files
+from _lib.real_use import drafts
+from _lib.real_use.drafts import Kept
+from _lib.real_use.places import (
     field_place_commits,
     field_place_document,
     field_place_draft_lines,
     field_place_drafts,
     field_place_waiting,
     field_place_writes,
-    ids,
-    numbering,
-    recording,
-    running,
-    writes,
 )
-from _lib.acting import Context
-from _lib.drafts import Kept
-from _lib.field_place_writes import Planned
-from _lib.model import Holdings
-from _lib.writes import Files
+from _lib.real_use.places.field_place_writes import Planned
+from _lib.records import acting, recording
+from _lib.records.acting import Context
 
 
 def parser() -> argparse.ArgumentParser:

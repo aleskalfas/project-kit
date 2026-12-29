@@ -23,21 +23,15 @@ import sys
 from datetime import date, datetime
 from pathlib import PurePosixPath
 
-from _lib import (
-    acting,
-    element_writes,
-    elements,
-    ids,
-    kept_views,
-    kinds,
-    layout,
-    running,
-    view_writes,
-)
-from _lib.acting import Context
-from _lib.recording import Acted
-from _lib.references import retargeted
-from _lib.shaping_writes import quoted
+from _lib.application import running
+from _lib.common import ids, layout
+from _lib.records import acting, kinds
+from _lib.records.acting import Context
+from _lib.records.elements import element_writes, elements
+from _lib.records.recording import Acted
+from _lib.records.references import retargeted
+from _lib.records.shaping.shaping_writes import quoted
+from _lib.sketches.kept_views import kept_views, view_writes
 
 
 def parser() -> argparse.ArgumentParser:

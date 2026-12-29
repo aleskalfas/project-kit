@@ -37,19 +37,17 @@ import argparse
 import sys
 from datetime import date, datetime
 
-from _lib import (
-    acting,
-    drafts,
+from _lib.application import running
+from _lib.common import numbering, writes
+from _lib.real_use import drafts
+from _lib.real_use.models import (
     field_model_document,
     field_model_draft_lines,
     field_model_drafts,
     field_model_writes,
-    numbering,
-    recording,
-    running,
-    writes,
 )
-from _lib.acting import Context
+from _lib.records import acting, recording
+from _lib.records.acting import Context
 
 EXAMPLE = """Example, the first models of a café's espresso machines:
 

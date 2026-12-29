@@ -42,28 +42,19 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from _lib import (
-    acting,
-    field_pictures,
-    kept_pictures,
-    looking_again,
-    numbering,
-    part_pictures,
-    picture_limits,
-    picture_viewer,
-    project_pictures,
-    recording,
-    running,
-    second_looks,
-    waiting_descriptions,
-    writes,
-)
-from _lib.acting import Context
-from _lib.phrasing import count
-from _lib.picture_limits import LookLimits
-from _lib.picture_viewer import NotLooked, ToLookAt
-from _lib.plain_text import one_line
-from _lib.writes import Files, Refused
+from _lib.application import running
+from _lib.application.second_look import second_looks, waiting_descriptions
+from _lib.common import numbering, writes
+from _lib.common.phrasing import count
+from _lib.common.plain_text import one_line
+from _lib.common.writes import Files, Refused
+from _lib.pictures import field_pictures, part_pictures, picture_limits, project_pictures
+from _lib.pictures.looking import looking_again, picture_viewer
+from _lib.pictures.looking.picture_viewer import NotLooked, ToLookAt
+from _lib.pictures.picture_limits import LookLimits
+from _lib.real_use import kept_pictures
+from _lib.records import acting, recording
+from _lib.records.acting import Context
 
 
 def parser() -> argparse.ArgumentParser:

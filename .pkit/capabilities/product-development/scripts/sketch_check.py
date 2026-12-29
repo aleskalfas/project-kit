@@ -30,20 +30,16 @@ from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
 
-from _lib import (
-    acting,
-    record_lines,
-    running,
-    sketch_folder,
-    sketch_handed,
-    sketch_opened_lines,
-    sketch_pictures,
-    sketch_whole_check,
-)
-from _lib.acting import Context
-from _lib.phrasing import count
-from _lib.sketch_opening import Opened
-from _lib.writes import Refused
+from _lib.application import running
+from _lib.application.status import record_lines
+from _lib.common.phrasing import count
+from _lib.common.writes import Refused
+from _lib.records import acting
+from _lib.records.acting import Context
+from _lib.sketches.checks import sketch_whole_check
+from _lib.sketches.opening import sketch_opened_lines, sketch_pictures
+from _lib.sketches.opening.sketch_opening import Opened
+from _lib.sketches.saving import sketch_folder, sketch_handed
 
 
 def parser() -> argparse.ArgumentParser:
