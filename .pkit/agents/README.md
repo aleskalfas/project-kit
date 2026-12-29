@@ -242,7 +242,10 @@ How the tool access is written:
 
 **The validator** reports as an error each definition whose tool access the reader refuses. It makes the refusals of every registered adapter that deploys agents too, and names the adapter. For those it asks the one test of a deploy's refusal ("A grant that names an agent category" below).
 
-Where that test cannot judge the tool access, the validator says so as an error. That is so for a front matter the deploy does not read, such as one whose closing `---` has a blank after it, and for a tree that lacks a module the test needs.
+Where that test cannot judge the tool access, the validator says so as an error. There are two such cases:
+
+- the deploy does not read the front matter, as where its closing `---` has a blank after it
+- the tree lacks a module the test needs, or holds an older one
 
 The validator also reports an error for such an adapter with no declaration the reader reads. It does so too for an adapter whose declaration admits a withheld entry that the adapter's support declaration does not answer as achievable.
 
