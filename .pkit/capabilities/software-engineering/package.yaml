@@ -21,9 +21,20 @@ commands:
     script: scripts/check-settings.py
     help: "The software-engineering:settings validator (DEC-005 point 9): a warning for each tool of an installed bundle that takes a line where no configuration file the repository tracks under the tool's names names the bundle's settings file, with the line to add and where, and for each entry of the floor's project file that gives no reason. Reads the text only; never runs a bundle. --json prints the findings document `pkit validate` reads. A query: read-only, offline; `pkit sync` provisions its dependencies."
     query-contract: true
+  check-briefs:
+    script: scripts/check-briefs.py
+    help: "The software-engineering:briefs validator (DEC-020 point 2): an error for each way a design brief, a decision record whose front matter carries `design-brief: true`, breaks its form. It is over three pages, counted as 1,450 words from its opening to the end of its Rationale, each picture counting as 200, or its opening holds more than 250; it lacks a section, the main picture or the line that keeps its acceptance for the person; or a picture of its is a shipped example unchanged. Reads the project's own records in the working tree, committed or not, and skips a superseded brief. Prints each brief it read with its size. Exits 1 where a brief breaks its form; --json prints the findings document `pkit validate` reads, and exits 0. A query: read-only, offline; `pkit sync` provisions its dependencies, so it needs uv on PATH."
+    query-contract: true
   read-floor:
     script: scripts/read-floor.py
     help: "Read the floor's project file (DEC-005 point 8) from its text on standard input, and answer it as JSON: {\"floor\": <its content>}, or {\"problem\": <why it cannot be read>} where the text is not YAML or holds a value JSON does not hold. The floor's check, which runs under the bare python3 to keep the active environment, reads the file through it. --json prints that answer; without it, one line. A query: read-only, offline; `pkit sync` provisions its dependencies, so it needs uv on PATH."
+    query-contract: true
+  check-libraries:
+    script: scripts/check-libraries.py
+    help: "The check of libraries (DEC-016 point 3): read every package a change adds to the project's lock files, or moves, and pass only where each is safe to take without a person. Each package must come from its registry under exactly the name the files give, with the files the registry holds, have a version old enough, free of known vulnerabilities and under an allowed licence, and be no near-spelling of a more used package's; each direct dependency it adds or moves must be pinned by a lock file and have its line in the project's table; and none may be a check tool, plug into one, or be kept for the person. --bounds names the person's bounds, a JSON file, or - for standard input. --base and --head name the change, as for `check`. --before-install leaves the plugins out, for a run before the lock is installed: its pass is not the change's. --propose <language>:<package> judges names a design proposes instead. --json prints the check's document. Reads the packages through `pkit connections run`, whose readers reach their registries over the network; installs nothing. Whatever cannot be read fails it. Exits 0 passed, 1 failed, 2 on a usage error or bounds it cannot read. Writes only its own folder in the agent workspace, removed when it ends."
+  read-libraries:
+    script: scripts/read-libraries.py
+    help: "Read the table of a project's libraries (DEC-016 point 1) from its text on standard input, hold it to schemas/libraries.schema.json, and answer it as JSON: {\"libraries\": <its lines>}, or {\"problem\": <why it cannot be read>}. The check of libraries, which runs under the bare python3, reads the table through it. --json prints that answer; without it, one line. A query: read-only, offline; `pkit sync` provisions its dependencies, so it needs uv on PATH."
     query-contract: true
   pages:
     script: scripts/pages.py
@@ -34,17 +45,23 @@ commands:
     help: "The floor's check at project-management's landing (DEC-005 point 2; project-management DEC-089 point 2): the command this capability's entry of pkit::work-tracking:landing-checks names, which the backbone's means runs from the root of the tree the landing command runs in. Reads {\"base\", \"head\"}, two full commit ids, on standard input; runs the floor's check on the head as a commit against the base's tip, with the bundles and tools installed in that tree; prints {\"findings\": [...]}, the floor's findings in the point's form, each bundle as the finding's part. Exits 0 whenever it ran the check, whatever it found; 2 on input it cannot read. Writes only its own folder in the agent workspace, as the floor's check does, and removes it when it ends."
     query-contract: true
 
-# The `software-engineering:settings` member of `pkit validate` (COR-055 point 3):
+# The members of `pkit validate` this capability registers (COR-055 point 3).
+# `software-engineering:settings`:
 # where the project's configuration does not extend a bundle's settings
 # (DEC-005 point 9), at a severity that never fails.
+# `software-engineering:briefs`: how a design brief breaks its form, which fails (DEC-020
+# point 2).
 validators:
   settings:
     command: check-settings
+  briefs:
+    command: check-briefs
 
-# Connection points (COR-053): the roles this capability provides, the floor's slot
-# it defines under the first (DEC-005 point 4), and the point of pages and the
-# declaration of kinds under the second (DEC-007 point 6, ADR-116). See the README,
-# "The floor of checks", "The point of pages" and "The kinds a project declares".
+# Connection points (COR-053): the roles this capability provides; under the first,
+# the floor's slot (DEC-005 point 4) and the readers of package registries (DEC-016
+# point 3); and under the second, the point of pages and the declaration of kinds
+# (DEC-007 point 6, ADR-116). See the README, "The floor of checks", "What the check
+# of libraries reads", "The point of pages" and "The kinds a project declares".
 connections:
   roles: [pkit::code-checks, pkit::good-practice]
   extension-points:
@@ -118,6 +135,29 @@ connections:
           the point unresolved, and the check fails.
         combination: additive
         inert: fail
+      # Its pass stands in for a person's decision, so no entry may name a project's
+      # own file (COR-077 point 1; DEC-016 point 3): the key says so, and the
+      # schema's marks admit none.
+      pkit::code-checks:registries:
+        schema_version: 1
+        schema: code-checks-registries.schema.json
+        description: >-
+          The readers of package registries the check of libraries asks (DEC-016
+          point 3): what a capability for one language brings, each keyed by the
+          id of the bundle in pkit::code-checks:bundles that says which packages
+          the project's files name. An entry names its registry, its source of
+          download counts, its list of known vulnerabilities, its command and the
+          command's time bound. The command reads them over the network, and
+          answers for each package whether it exists, when a version became
+          public, its files' digests, its licences and its known vulnerabilities,
+          or why it cannot. No entry names a project's own file. Additive, so an
+          entry leaves only through the project's removal override with its
+          reason; no default; a filler that cannot answer leaves the point
+          unresolved, and the check fails.
+        combination: additive
+        inert: fail
+        networked:
+          person-decision: true
   extensions:
     contributes:
       # The floor's warning at the merge: project-management's landing command runs

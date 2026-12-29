@@ -159,11 +159,13 @@ friction:
     - .pkit/capabilities/evidence/skills/**
     - .pkit/capabilities/software-engineering/agents/**
     - .pkit/capabilities/software-engineering/decisions/**
+    - .pkit/capabilities/software-engineering/design-brief/**
     - .pkit/capabilities/software-engineering/good-practice.md
     - .pkit/capabilities/software-engineering/good-practice/**
     - .pkit/capabilities/software-engineering/review-contributions.yaml
     - .pkit/capabilities/software-engineering/schemas/**
     - .pkit/capabilities/software-engineering/scripts/**
+    - .pkit/capabilities/software-engineering/settings/**
     - .pkit/capabilities/software-engineering/skills/**
     - .pkit/adapters/claude-code/*.py
     - .pkit/adapters/claude-code/*.sh
@@ -188,4 +190,13 @@ friction:
     # history once released: the changesets a release consumes, read as written, so
     # no citation in one is judged against today's rules (ADR-075 point 8)
     - .changes/
-  delegate: project-manager
+
+# `delegation` — how much agents decide in a person's place (COR-072; ADR-126).
+# The delegate the maintainer named under `friction` before, moved here by hand at
+# the level that hands on the same answers, as the 3.0.0 upgrade's migration does
+# for an adopter: the source repo never runs its own migrations. Only the
+# maintainer raises it, in a change of its own.
+delegation:
+  level: answer
+  declaration:
+    delegate: project-manager

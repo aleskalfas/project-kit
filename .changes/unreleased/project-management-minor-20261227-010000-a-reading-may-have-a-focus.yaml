@@ -1,0 +1,17 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  A capability may give each reading of its reviewer a focus (DEC-107). A rule of
+  its `review-contributions.yaml` takes an optional `focuses`, beside `readings`: a
+  list with a `name` and a `text` for each reading. The text is added to that
+  reading's brief and says what to look for first, and the rest of the brief stays
+  the same for every reading. The verdict heads each reading's part with its number
+  and its focus, such as `### Reading 2 of 2, "what breaks it": APPROVED`. Where
+  several rules require one reviewer, the focuses come from the rule whose number of
+  readings counts, the first of them on a tie. No reading takes a focus where the
+  reviewer reads once, or fewer times than there are focuses. A list longer or
+  shorter than `readings`, or a focus without its name or its text, stops the
+  review, naming the file and the reviewer. Without the field every reading has the
+  same brief, as before.

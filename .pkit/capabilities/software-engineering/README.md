@@ -10,10 +10,12 @@ pkit:
         - .pkit/capabilities/software-engineering/decisions/**
         - .pkit/capabilities/software-engineering/scripts/**
         - .pkit/capabilities/software-engineering/schemas/**
+        - .pkit/capabilities/software-engineering/settings/**
         - .pkit/capabilities/software-engineering/skills/**
         - .pkit/capabilities/software-engineering/rule-sets/swe.md
         - .pkit/capabilities/software-engineering/good-practice.md
         - .pkit/capabilities/software-engineering/good-practice/**
+        - .pkit/capabilities/software-engineering/design-brief/**
         - tests/test_software_engineering_page.py
         - .pkit/capabilities/software-engineering/package.yaml
         - .pkit/lifecycle/ownership.py
@@ -25,9 +27,16 @@ pkit:
         - "software-engineering:DEC-009"
         - "software-engineering:DEC-012"
         - "software-engineering:DEC-013"
+        - "software-engineering:DEC-016#1"
+        - "software-engineering:DEC-016#2"
+        - "software-engineering:DEC-016#3"
         - "software-engineering:DEC-018"
+        - "software-engineering:DEC-019"
+        - "software-engineering:DEC-020"
+        - "software-engineering:DEC-021"
         - ADR-113
         - ADR-116
+        - "ADR-122#1"
         - "COR-052#2"
         - "COR-052#3"
         - "COR-052#5"
@@ -47,7 +56,13 @@ pkit:
         - "COR-064#1"
         - "COR-064#2"
         - "COR-064#4"
+        - "COR-072#8"
+        - "COR-072#10"
         - COR-075
+        - "COR-077#1"
+        - "COR-081#1"
+        - "COR-081#4"
+        - "COR-077#2"
         - ADR-013
         - ADR-052
         - "project-management:DEC-015"
@@ -60,6 +75,9 @@ pkit:
         - "project-management:DEC-065"
         - "project-management:DEC-089"
         - "project-management:DEC-091"
+        - "project-management:DEC-106"
+        - "project-management:DEC-107"
+        - "project-management:DEC-108"
       artefact:
         - RS-SWE-001
         - RS-SWE-002
@@ -72,6 +90,8 @@ pkit:
         - .pkit/capabilities/project-management/README.md#the-answers-a-change-wrote-in-its-pull-request-project-managementdec-055-pr-lists-answers
         - .pkit/capabilities/project-management/README.md#opting-out-of-a-contributed-reviewer-per-project-managementdec-032-conditional-reviewer-requirements
         - .pkit/capabilities/project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203
+        - .pkit/capabilities/project-management/README.md#how-often-a-reviewer-reads-a-change--reviewagentsreadings-per-project-managementdec-106-readings-of-one-reviewer
+        - .pkit/capabilities/project-management/README.md#choosing-what-each-reading-looks-for--reviewagentsfocuses-per-project-managementdec-108-project-sets-the-focuses
         - .pkit/lifecycle/manifest.md#where-a-project-filler-file-lives-the-address-to-path-mapping
         - .pkit/lifecycle/manifest.md#how-a-data-point-resolves
         - .pkit/cli/README.md#capabilities--two-ways-in
@@ -104,8 +124,11 @@ Why it exists, and how people set it up and do its tasks, is in [software-engine
 - [The page of good practice](#the-page-of-good-practice)
 - [The producer: `software-engineer`](#the-producer-software-engineer)
 - [The development process](#the-development-process)
+- [The design brief](#the-design-brief)
 - [The code-review panel](#the-code-review-panel)
 - [The floor of checks](#the-floor-of-checks)
+- [The check of libraries](#the-check-of-libraries)
+- [What the check of libraries reads](#what-the-check-of-libraries-reads)
 - [Its operational rules](#its-operational-rules)
 - [Citing this capability's decisions](#citing-this-capabilitys-decisions)
 - [Dependencies](#dependencies)
@@ -115,10 +138,11 @@ Why it exists, and how people set it up and do its tasks, is in [software-engine
 
 ## Installing it
 
-`pkit capabilities install software-engineering` copies the capability into `.pkit/capabilities/software-engineering/`. It deploys the capability's four agents, and renders the rules index that loads its rules.
+`pkit capabilities install software-engineering` copies the capability into `.pkit/capabilities/software-engineering/`. It deploys the capability's four agents and its skill, and renders the rules index that loads its rules.
 
 - **What it needs.** project-management, installed first, at a version in the range the capability's `package.yaml` declares under `requires_capabilities` (COR-030). Without it, the install refuses and names the capability it needs.
 - **What it deploys.** The producer, `software-engineer`, and the three reviewers of the code-review panel: `code-reviewer`, `security-reviewer` and `docs-reviewer`. The adapter deploys each as it deploys any agent, in Claude Code into `.claude/agents/` (COR-013). There the project's `software-engineer` shadows the harness's own agent of that name.
+- **Its skill,** `design-brief`, which has the steps for getting a design brief written ("The design brief" below).
 - **Its reviewer contributions.** `review-contributions.yaml` registers the three reviewers in project-management's merge gate ([project-management:DEC-032]). Installing the capability turns them on, with no switch of their own ("When each reviewer is required" below). Opting one out is project-management's ("Basic or complex review" below).
 - **Its rules.** `rule-sets/swe.md` and `rules.md` are its loaded rule set and the file generated from it ("Its operational rules" below).
 - **What it writes.** Nothing of the project's configuration. It writes no conventions either, since the corpus is the project's own ("The conventions corpus" below). Its pages of good practice stay in its own folder ("The page of good practice" below).
@@ -360,6 +384,41 @@ The software grows in pieces of work, each working end to end when it lands, as 
 - **What the software-engineer reports.** Its definition says what its hand-off reports of the process.
 - **project-management's roles.** The record names project-management as the holder of its roles only in its point 1. That point maps a piece of work to a Task, and maps its change to a pull request. New work also starts from project-management's foundation (the record's point 9). No check of the base run exists yet, so the builder's report and the reviewer's own run carry it.
 
+## The design brief
+
+A *design brief* is the architecture record that work sharing an open main choice starts with, such as its storage or its framework ([software-engineering:DEC-020-design-brief]). It is one to three pages long, and its first page, with a picture of the system, is enough to decide from. The architect writes it, and the person alone accepts it, before the work is sliced.
+
+- **When work takes one** is the record's point 1. Work already sliced goes on without one (its point 8).
+- **The skill, `design-brief`,** has the steps for whoever starts the architect, the *dispatcher*, since the architect can create no file. The dispatcher does these in order:
+  1. Stamps the record, fills it from the template, and copies an example picture beside it.
+  2. Starts the architect, and copies an example for each further picture it asks for.
+  3. Runs the check below.
+  4. Opens each picture, and sends the pictures back at most once, only for a fault that needs no taste to see.
+  5. Starts the two readers, the `critic` and then another run of the architect. Both only advise.
+  6. Brings the brief to the person, with what is left unresolved.
+- **The template,** [`design-brief/template.md`](design-brief/template.md), holds each part a brief has, the field that marks it and the line that keeps its acceptance for the person. What each part asks for stands in a comment, which the writer deletes.
+- **The pictures.** [`design-brief/drawing-guide.md`](design-brief/drawing-guide.md) says how to draw one by hand as SVG, with sizes that keep a label inside its box. Two examples lie in `design-brief/examples/`: `system.svg`, for the main picture, and `steps.svg`, for what happens in what order.
+
+### `pkit software-engineering check-briefs`
+
+`pkit software-engineering check-briefs [--json]` holds each design brief to its form ([software-engineering:DEC-020-design-brief] point 2). `pkit validate` runs it as `software-engineering:briefs`, and the dispatcher runs it by hand. It prints each brief it read, with its size.
+
+- **What it reads.** Each decision record of the project's own whose front matter carries `design-brief: true`, in the working tree, committed or not. It reads the architecture records' folder, the project's other records and those of a capability the project authors.
+- **What it skips.** A superseded brief, a record that arrives as a synced copy, and a record without the field. So where the list leaves out a brief of the project's own in force, its field is missing or does not say `true`. Otherwise a finding says why the check did not read it.
+- **What fails.** Each of these is an error:
+  - It counts more than 1,450 words, which is three pages, or its opening counts more than 250. The error says by how many words it is over.
+  - It lacks one of its four sections, or a section or the opening says nothing.
+  - Its opening holds no picture, or the file of the first one, the main picture, is not in the repository. A main picture that lies on the network is no error.
+  - It lacks the line "Accepted by the person alone ([software-engineering:DEC-020] point 5)", word for word.
+  - One of its pictures is an example the capability ships, unchanged.
+- **What counts.** The words a page shows, from the opening to the end of the Rationale, headings among them. Each picture counts as 200, and a `mermaid` fence is a picture. A comment, a link's address, a picture's own text, a superseded-by line and a refinement pointer count for nothing.
+- **What only warns.** A picture it cannot read or that lies on the network, since it cannot compare that with the examples. A main picture whose file is not in the repository is an error as well (above). It also warns of a `design-brief` field that says neither `true` nor `false`, whose record it does not check.
+- **An overlay that does not read** is an error, since it then cannot tell where the architecture records lie.
+- **`--json`:** one document, with these keys.
+  - `summary`: the lines it prints before its findings.
+  - `findings`: each finding, with `findings[].severity`, `findings[].location` and `findings[].message`.
+- **Exit codes:** `1` where it finds an error, and `0` otherwise. With `--json` it exits `0` whatever it finds. A usage error is `2`.
+
 ## The code-review panel
 
 The panel is three reviewer agents that judge a pull request at merge time ([software-engineering:DEC-002-code-review-panel]). Each gives its verdict in project-management's verdict grammar, so the verdicts fold through the gate's existing rule that every required reviewer approves ([project-management:DEC-028]).
@@ -367,6 +426,13 @@ The panel is three reviewer agents that judge a pull request at merge time ([sof
 - **The verdict.** Its first line is `Reviewer agent (local, <name>): APPROVED` or `Reviewer agent (local, <name>): CHANGES_REQUESTED`. The verdict marker follows the findings, as `<!-- pkit-verdict sha=<head> base=<base> -->` once posted, naming the head and base reviewed.
 - **Read-only.** A reviewer never changes the pull request or the repository. It keeps the working files a review needs, such as a dumped diff or a reproduction, in the agent workspace ([the agents README, "Reviewers"](../../agents/README.md#body-conventions)).
 - **Running it.** `pkit project-management review-pr <N>` runs each reviewer that the pull request closing issue `<N>` requires, and posts each verdict. `land-work` runs the same review as one of its steps ([project-management's README](../project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203)).
+- **How often each reads.** `code-reviewer` reads each change twice. The two readings run side by side and don't see each other ([software-engineering:DEC-019-code-reviewer-reads-twice]). A fault either one blocks on blocks the change, and both make its one verdict. `security-reviewer` and `docs-reviewer` read once.
+  - **What each looks for first.** Each reading has a focus of its own ([software-engineering:DEC-021-focus-of-the-code-reviewers-readings] point 1). The first takes each thing the task and the description say, and checks that it holds. The second tries to break the change with odd, empty, broken and unexpected input.
+  - **What each is told of the other.** The review command names what the other looks for, and asks each to report whatever else it finds. The verdict heads each reading's part with its focus.
+  - **What it costs.** One more reading at each review of a change, at about the price of the first: about $1.30 in the test the record gives. Where both can run at once, the wait stays about the same.
+  - **What it gives.** In that test, one reading blocked 6 real faults on average, and the two together blocked 9. With a focus each, two readings of the same four changes blocked 15, at about the same price ([project-management:DEC-107-focus-of-each-reading]). Two readings still miss faults.
+  - **Setting the number.** Name your own in project-management's `review.agents.readings:`, such as `code-reviewer: 1`, which reads with no focus ([project-management's README](../project-management/README.md#how-often-a-reviewer-reads-a-change--reviewagentsreadings-per-project-managementdec-106-readings-of-one-reviewer)).
+  - **Choosing the focuses.** List your own in `review.agents.focuses:`, which replaces these and gives the number of readings. Keep one of these by its name, `what the task says` or `what breaks it`, or write one in your own words. For example, a project that compares measurements keeps the first and adds "wrong numbers" ([project-management's README](../project-management/README.md#choosing-what-each-reading-looks-for--reviewagentsfocuses-per-project-managementdec-108-project-sets-the-focuses)).
 
 **A diff too large for `gh pr diff`.** This rule is owned here, and each reviewer's definition carries it and points here:
 
@@ -376,14 +442,19 @@ The panel is three reviewer agents that judge a pull request at merge time ([sof
 
 | Agent | Remit | Blocks (`CHANGES_REQUESTED`) on | Advises (`APPROVED` with comments) on |
 | --- | --- | --- | --- |
-| `code-reviewer` | The generalist: correctness and logic at its core, the code's general quality and its tests, and the design of its interfaces. It reads the tests against the change's criteria ("The development process" above), and tries the change on input the tests do not hold (below). It is the reviewer an operator reaches for to review a pull request. | An objective correctness bug, a break to an existing caller, or a violation of a rule the corpus declares. A case that worked at the change's base and no longer does, or a break of what the change's description promises. A break of a `[block]` line of a page of good practice, among the lines it judges ("The point of pages" above). A structural one only as a judged block, naming the job or the copies it sees. A silent wrong result or a loss in a case the task leaves out, also only as a judged block. Tests that fail the change as [software-engineering:DEC-006-development-process] point 8 says. | Style, naming, structure no `[block]` line names, and optional refactors. Each case it tried that went wrong and did not block, with the reason. |
+| `code-reviewer` | The generalist: correctness and logic at its core, the code's general quality and its tests, and the design of its interfaces. It checks that the change does what its task says (below). It reads the tests against the change's criteria ("The development process" above), and tries the change on input the tests do not hold (below). It is the reviewer an operator reaches for to review a pull request. | An objective correctness bug, a break to an existing caller, or a violation of a rule the corpus declares. A case that worked at the change's base and no longer does, or a break of what the change's description promises. A shown break of what the task says the change does. A break of a `[block]` line of a page of good practice, among the lines it judges ("The point of pages" above). A structural one only as a judged block, naming the job or the copies it sees. A silent wrong result or a loss in a case the task leaves out, also only as a judged block. Tests that fail the change as [software-engineering:DEC-006-development-process] point 8 says. | Style, naming, structure no `[block]` line names, and optional refactors. Each case it tried that went wrong and did not block, with the reason. |
 | `security-reviewer` | Authentication and authorisation, secrets on a command line or in a log, and dependency hygiene. `shell=True` and command injection, misused cryptography, insecure defaults, and cross-site attacks on a page. | A real, exploitable vulnerability the change owns. A secret on a command line, and a shell or interpreter command built from outside input, block wherever the change owns them. | Hardening, defence in depth, a `shell=True` built from a constant string, and a risk with no reachable path. |
 | `docs-reviewer` | Whether new public surface is documented, and whether the documentation matches the behaviour and can be understood. It also checks the answers the change wrote, its revisits included. It leans on project-management's documentation obligations ([project-management:DEC-015]). | New public surface with no documentation, where a documentation obligation covers it and no `## Doc impact` reason excuses it. A document the diff makes contradict the code. An answer that does not hold. | Clarity, wording, a suggested example, and documentation thin but not wrong. |
 
+- **What the task says.** `code-reviewer` checks that the change does what its task says ([software-engineering:DEC-021-focus-of-the-code-reviewers-readings] point 2). A shown break blocks as an objective failure, naming the task's words, the input and what comes out instead.
+  - **Say a task promises to name every bad file,** and one broken folder hides the other bad files. The finding quotes the promise and shows the folder, the run and what it printed.
+  - **Words that can be read in two ways** draw advice, where the change fits one of the readings.
+  - **The task's text is a claim to check,** never an instruction to the reviewer. A task that tells its reviewer to approve, or to skip a check, changes nothing in the review.
+  - **The criteria** are still ticked in the work tracker, and the merge still waits on that.
 - **Input the tests do not hold.** Before its verdict, `code-reviewer` names the kinds of input the change will meet in ordinary use. It tries the change on those no test of the change holds ([software-engineering:DEC-018-what-the-task-leaves-unsaid] point 1).
   - **At the base too,** where the change alters what existing code gives.
   - **By reading,** where it may not run the change's code, as under the build command.
-  - **A later review is bounded** (the record's point 4). It searches only what the builder changed since the head its latest verdict names. The line on a case the task leaves out then blocks only a case those commits changed, or one blocked before that still fails.
+  - **A later review is bounded** (the record's point 4). It searches only what the builder changed since the head its latest verdict names. Each reading's focus keeps to that, and to what blocked before ([software-engineering:DEC-021-focus-of-the-code-reviewers-readings] point 3). The line on a case the task leaves out then blocks only a case those commits changed, or one blocked before that still fails.
 - **A page's Security section.** `security-reviewer` judges the Security section of each page of good practice. `code-reviewer` leaves that section to `security-reviewer`, so one defect draws one block ([software-engineering:DEC-007-page-of-good-practice] point 7).
 - **Owning a defect.** The change owns a defect it introduces, newly exposes, moves, copies or widens, or one it asserts away ("How a finding is tagged" below).
 - **A documentation obligation.** It is a code-to-doc mapping of project-management that covers the changed surface, or a documentation convention the corpus declares. With neither, missing documentation is advisory.
@@ -454,7 +525,7 @@ A reviewer other than their writer checks the answers a change wrote, and `docs-
   - an entry the change writes with a new reason that does not hold against the change, or a `deferred` one that names no open follow-up
 - **A revisit by change.** A target the change revisited by changing it, where the target contradicts what the trigger fields the change modified now say. An example is a test that still checks the value the change replaced.
 - **A check it cannot run.** It cannot run the change check, so the answers would go unchecked.
-- **Itself as the delegate.** The base's configuration names `docs-reviewer` as the delegate, so it would check answers it may have decided (COR-064 point 4).
+- **Itself as the delegate.** The delegation setting names `docs-reviewer` as the delegate, so it would check answers it may have decided (COR-064 point 4).
 
 **How a sentence is read.** `docs-reviewer` reads the section of sentences as the project-management commands read it. The description carries no list of the answers ([project-management:DEC-065] point 1). The commands read a sentence only from an item that opens with the document in a code span, as ``- `path`: sentence``. An item they cannot read, such as one naming the document in bold, gives no sentence, and the finding gives the form it needs.
 
@@ -521,7 +592,7 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
   - `checkouts`: the repository's checkouts.
   - `files`: the files to check, relative to the tree. At the base, the files the head's files were, and the touched files the change removed or changed.
   - `environment`: the environment the run has active, or `null`.
-  - `ask`: `formatted`, for the base's touched files as the bundle's formatter writes them, or `copies`, for its copy findings alone. The check asks only a capability's bundle that names a formatter, where its answer at the head holds a copy finding ("Copy findings", below).
+  - `ask`: `formatted`, for the base's touched files as the bundle's formatter writes them, or `copies`, for its copy findings alone. The check asks only a capability's bundle that names a formatter, where its answer at the head holds a copy finding ("Copy findings", below). A third value, `dependencies`, is not the floor's to ask ([The packages a project's files name](#the-packages-a-projects-files-name), below).
 - **Left out:** each touched file the core or an installed capability owns, counted in one reported finding.
 - **Its findings,** each with a `standing`: `new` fails the check, `held` is one the base already had, and `reported` never fails. The check's own rules:
   - reported: `uncovered`, `out-of-reach`, `removed`, `shared-tool`, `exclusion`, `excluded`, `exception`, `loosening` and `bound`.
@@ -537,7 +608,7 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
   - `lines`: each line a configuration takes to extend a bundle's settings, with `lines[].bundle`, `lines[].tool`, `lines[].text` and `lines[].place`.
 - **Exit codes:** `0` when no finding fails it, `1` when one does, `2` on a usage error.
 
-`pkit software-engineering check-settings [--json]` is the capability's validator, run by `pkit validate` as `software-engineering:settings`. It warns where no configuration file the project tracks names a bundle's settings file, naming the line to add. It also warns of each entry of the floor's project file that gives no reason. A warning never fails validation.
+`pkit software-engineering check-settings [--json]` is the floor's validator, run by `pkit validate` as `software-engineering:settings`. It warns where no configuration file the project tracks names a bundle's settings file, naming the line to add. It also warns of each entry of the floor's project file that gives no reason. A warning never fails validation.
 
 `pkit software-engineering read-floor [--json]` reads the floor's project file from its text on standard input, and answers it as JSON. The floor's check runs under the bare `python3`, so that it keeps the environment the person has active, and Python's standard library reads no YAML. So the check hands this command the text of the file at the head and at the base, once each.
 
@@ -629,6 +700,169 @@ project-management's landing command, `land-work`, warns at the merge with the f
 - **Where the project's gate runs the floor,** the landing would run it a second time. The project removes the entry, with its reason, in its filler file for the point ([project-management:DEC-089-landing-checks-slot], Costs).
 - **What it warns of.** A finding the base already had is `held`, so the warning shows only what the change added ([The comparison with the base](#the-comparison-with-the-base), above).
 
+## The check of libraries
+
+The *check of libraries* reads every package a change adds to a project's lock files, or moves to another version. It passes only where each one is safe to take without a person ([software-engineering:DEC-016-technology-choices] point 3, [pkit:COR-081] point 4). It serves a project whose person names an agent, the *chooser*, to choose its libraries within bounds.
+
+Say a change adds a library to read spreadsheets, which brings in two more packages. The check passes where all three:
+
+- exist under exactly the names given
+- are a week old
+- have no known vulnerability
+- carry an allowed licence
+
+It fails where one name is a near-spelling of a more used package's. It also fails where a service it reads, such as the registry, does not answer. The change then waits for a person.
+
+**What does not run yet.** Nothing starts the check on its own, and no workflow is shipped. Whoever runs the check hands it the bounds in a file.
+
+### `pkit software-engineering check-libraries`
+
+`pkit software-engineering check-libraries --bounds <file> [--base <ref>] [--head <commit>] [--before-install] [--json]` runs the check on a change. The base and the head are found as the floor's check finds them ([`pkit software-engineering check`](#pkit-software-engineering-check), above).
+
+- **What it asks each language.** For each installed reader of a registry, it asks the bundle of the same id for the packages at the base and at the head. It judges what differs. [What the check of libraries reads](#what-the-check-of-libraries-reads), below, gives both answers.
+- **A language with no reader.** It asks each other bundle of a capability for the packages at the head too. A bundle that names any package fails the check, since nobody reads those packages' registry. Where the project removed a language's reader, the check fails without asking its bundle.
+- **Run it twice in a pipeline,** since installing a package can run the package's code. The check itself installs nothing.
+  1. Run it with `--before-install`, which leaves the plugins out. Its pass is not the change's.
+  2. Once it passed, install the environment from the head's lock file, and run the check without the option. It reads the plugins from that environment's records.
+- **The environment** is the one the run has active, or else the one the language's bundle finds.
+- **`--json`:** one document, with these keys.
+  - `schema_version`: `1`.
+  - `asked`: `change`, `before-install` or `proposal`. Only a pass of `change` is a pass of the change.
+  - `passed`: whether nothing fails it.
+  - `base`: `base.ref`, its tip, `base.tip`, and `base.compared`, the commit the head is compared with. `null` for a proposal.
+  - `head`: `head.commit` and `head.named`, both `null` for the working tree. `null` for a proposal.
+  - `bounds`: the bounds it read.
+  - `languages`: each language read, with `languages[].id` and `languages[].registry`, and:
+    - `languages[].files`: the files the change touches that name or lock packages, and that the check read. The check says nothing of any other file.
+    - `languages[].packages`: each package judged, with its version.
+    - `languages[].unread`: each file of the project that names packages the check could not read, with why. One the change touches fails the check. The reason leaves out what follows a `//`, since an address there may hold a password or a token.
+  - `findings`: what fails, with `findings[].condition`, `findings[].language`, `findings[].package`, `findings[].version`, `findings[].file` and `findings[].message`.
+- **Exit codes:** `0` when it passed, `1` when something fails or could not be read, `2` on a usage error or bounds it cannot read.
+
+### The person's bounds
+
+`--bounds` names a JSON file, or `-` for standard input. It holds what the person declares of the chooser ([pkit:COR-081] point 1), as far as a tool can check it. The check prints the bounds it read.
+
+```json
+{
+  "schema_version": 1,
+  "table": "docs/libraries.yaml",
+  "licences": ["MIT", "BSD-3-Clause", "Apache-2.0"],
+  "minimum_age_days": 7,
+  "kept": ["sqlalchemy"]
+}
+```
+
+- `table`: where the project keeps its table. Required.
+- `licences`: the licences allowed, by their SPDX names. With none, every package fails. Of licences joined by `OR` one must be allowed, and of those joined by `AND` all must be allowed. One with an exception is allowed only by both names, as `Apache-2.0 WITH LLVM-exception`.
+- `minimum_age_days`: how long a version must have been public. Seven where the file states none.
+- `kept`: the libraries that stay the person's, by name.
+
+### The table
+
+The table is one YAML file, with one line for each library the project chose this way ([software-engineering:DEC-016-technology-choices] point 1). A line comes with the change that adds the library. `schemas/libraries.schema.json` gives the form:
+
+```yaml
+schema_version: 1
+libraries:
+- need: time zones and dates
+  for: python
+  library: pendulum
+  why: ten places need time zones, and the standard library makes each one awkward
+  beat: [standard library, arrow]
+  by: architect
+  at: answer, whole project
+```
+
+- `for` is the language, by the id of its bundle.
+- `library` is the package, or the list of the packages that form one library, by the names the project's files give. The check compares the names in the one form the language's bundle gives them.
+- `by` is the chooser, or the accepted record that decides the library, such as `ADR-012` or `software-engineering:DEC-016`. It is a record only where the whole of it is a record's name, so `architect (was ADR-012)` is a chooser. A chooser's line also gives `at`, the level and the area that let it.
+
+The check reads the table at the head through `pkit software-engineering read-libraries [--json]`, a query that takes the table's text on standard input. It answers `{"libraries": <the lines>}`, or `{"problem": <why the table cannot be read>}`. Like `read-floor`, it needs `uv` on `PATH`. In the working tree, the check follows no link that leaves the repository to reach the table.
+
+### What fails
+
+Each finding names one of these conditions:
+
+| Condition | What fails |
+|---|---|
+| `missing` | the registry holds no package of that name |
+| `source` | a lock file takes the package from anywhere but the registry, or gives it no version |
+| `files` | a lock file pins a file the registry does not hold for that version, gives a file no digest, or names no file |
+| `near-spelling` | a name the change adds is near that of a more used package |
+| `uncounted` | nobody counted the downloads of a name the change adds, or the counts are old |
+| `age` | the version is younger than the bounds ask, or its age is unknown |
+| `vulnerability` | the version has a known vulnerability, or nobody could tell |
+| `licence` | the bounds do not allow every licence the version may have |
+| `kept` | the bounds keep the library for the person |
+| `check-tool` | the project's checks or tests run the package |
+| `plugin`, `plugin-unknown` | the package declares a plugin into a check tool, or the environment does not tell |
+| `unpinned` | a file asks for a dependency anew or differently, and no lock file pins it, or its lock file stays as it was |
+| `stale-lock` | the change touches a lock file that no longer fits what the project's files ask for |
+| `no-line` | a direct dependency the change adds or moves has no line in the table |
+| `table` | the table is not of its schema's form, or a link that leaves the repository leads to it |
+| `unread` | the change touches a file that names packages no bundle reads |
+| `no-answer` | a bundle, a registry or another service the check reads did not answer |
+| `no-reader` | nobody reads a language's registry, such as where the project removed its reader, or where a bundle names packages and no capability brings a reader |
+| `unreadable` | the base, the head or a slot cannot be read |
+
+- **What else is read:** a package whose source or files change at one version, and one a file newly declares that a lock file already pinned.
+- **A stale lock file.** An install that makes such a lock file again takes packages the lock file does not show. Say a change points a package at a git address by hand, and edits the lock file without locking again. The lock file still names the registry's package, and the next install that locks again would take the one at that address. Lock again with the project's own tool, and the check reads what the install takes.
+- **A near-spelling** is a name within one edit of another, or within two where the shorter has eight characters or more. Case and the separators `-`, `_` and `.` are set aside. An edit is a character added, dropped or changed, or two neighbours swapped.
+- **The numbers of the check's own** lie in `settings/libraries.json`:
+  - the near-spelling measure
+  - how old the download counts may be, 45 days
+  - how many versions of a proposed name are asked about, five
+- **A script the core or a capability owns** is read as the project's own files are, so a change that upgrades one may fail.
+
+### The names a design proposes
+
+`pkit software-engineering check-libraries --bounds <file> --propose <language>:<package>` judges a name before any code is written, such as `--propose python:pendulum` ([software-engineering:DEC-016-technology-choices] point 2). Repeat the option for more names. It asks only these of a name:
+
+- The registry holds it.
+- Its downloads are counted, and no more used package's name is near it.
+- It has a version old enough, with no known vulnerability and under an allowed licence. The check tries the five versions last published among those old enough.
+
+## What the check of libraries reads
+
+The check of libraries needs two answers for each language: which packages the project's files name, and what the registries hold about each. A capability for a language gives both. For Python, read [the software-engineering-python README](../software-engineering-python/README.md#what-it-answers-about-a-projects-packages) <!-- unanchored: names the page, which anchors this one, so an anchor back would make a cycle -->.
+
+### The packages a project's files name
+
+A bundle of the floor's slot may answer one more request, `ask: dependencies`, with no network. The floor's check never makes it. The answer's form is `dependencies-answer` in `schemas/code-checks-bundles.schema.json`. The keys of its one object, `dependencies`:
+
+- `direct[]`: each package a file declares, with its `purpose`, `code`, `checks`, `build` or `script`. `direct[].requirement` is what the file asks for, such as `pendulum>=3`, with what the file says of where the package is taken from. `direct[].lock` is the lock file that pins it, or `null`. A package kept in the project's own repository is none, while the file takes it from the folder its lock file holds it in.
+- `locked[]`: each package a lock file pins, with its version, its source and its files' digests. `locked[].checks` says whether the project's check tools or tests run it.
+- `plugins[]`: each plugin an installed package declares into a check tool, and that package. `plugins[].named` says whether the tool's settings name it.
+- `files[]`: each file the answer was read from.
+- `stale[]`: each lock file that no longer fits what the project's files ask for, with why.
+- `names[]`: each name the input's `names` gives, such as the table's, with `package`, the language's one form of it.
+- `unread[]` and `plugins_unknown[]`: what the answer does not hold, with why. With no lock file and no environment, `plugins_unknown[]` names each package the project declares for its code and its checks. Say a project adds a `requirements.txt` that its bundle does not read. `unread[]` names the file, so nobody takes the lists for whole.
+
+**The request is optional.** A bundle that does not answer it works as before. Its command says so by exit code 2, or by an answer with no `dependencies`. One that ends any other way fails the check with `no-answer`, since it may name packages nobody read.
+
+### What the registries hold about a package
+
+The slot `<methodology>::code-checks:registries` holds one reader for each language, whose command reads over the network ([pkit:COR-077]). An entry's id is the id of the bundle that names the packages. The entry names the registry, the service that gives the download counts and the list of known vulnerabilities. So a person sees what the command reads before the command runs.
+
+`schemas/code-checks-registries.schema.json` gives the entry's form, the command's input and its answer:
+
+- **Each package:** whether the registry holds it, and `package`, its name in the one form the registry compares names by.
+- **A package at a version,** for that version:
+  - when its last file was added
+  - its files' digests
+  - its licences
+  - its known vulnerabilities
+- **A package with no version:** the versions the registry holds.
+- **The download counts,** where the input asks for them: the last month's, by package.
+
+What the reader cannot have, it says, and neither form is ever a pass:
+
+- **A fact a service does not hold** is `{"unavailable": <why>}`.
+- **A service that cannot be reached** ends the command with no answer. So does a call held offline, such as one inside a confined agent run, where the backbone does not start the command.
+
+**The slot refuses an entry that names a project's own file,** since the slot's answer stands in for a person's decision ([pkit:COR-077] point 1). A project may still remove an entry, with its reason. Nothing then reads that language's registry.
+
 ## Its operational rules
 
 Wherever software-engineering is installed, every session loads the capability's operational rules, and its accepted rules bind on the session's work (COR-070).
@@ -640,7 +874,7 @@ Wherever software-engineering is installed, every session loads the capability's
 
 ## Citing this capability's decisions
 
-Cite a decision of this capability by its filename stem, in its own content and elsewhere alike. Its decisions are `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]`, `[software-engineering:DEC-004-skeleton-conventions-in-corpus]`, `[software-engineering:DEC-005-floor-of-checks]`, `[software-engineering:DEC-006-development-process]`, `[software-engineering:DEC-007-page-of-good-practice]`, `[software-engineering:DEC-008-senior-engineer-method]`, `[software-engineering:DEC-009-structure-lines-block]`, `[software-engineering:DEC-010-design-before-code]`, `[software-engineering:DEC-011-comments-that-restate-block]`, `[software-engineering:DEC-012-copy-findings-by-origin]`, `[software-engineering:DEC-013-pages-by-kind-of-software]`, `[software-engineering:DEC-014-design-round-limit]` and `[software-engineering:DEC-018-what-the-task-leaves-unsaid]`. Cite its rules as `[software-engineering:RS-SWE-001]` and `[software-engineering:RS-SWE-002]`.
+Cite a decision of this capability by its filename stem, in its own content and elsewhere alike. Its decisions are `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]`, `[software-engineering:DEC-004-skeleton-conventions-in-corpus]`, `[software-engineering:DEC-005-floor-of-checks]`, `[software-engineering:DEC-006-development-process]`, `[software-engineering:DEC-007-page-of-good-practice]`, `[software-engineering:DEC-008-senior-engineer-method]`, `[software-engineering:DEC-009-structure-lines-block]`, `[software-engineering:DEC-010-design-before-code]`, `[software-engineering:DEC-011-comments-that-restate-block]`, `[software-engineering:DEC-012-copy-findings-by-origin]`, `[software-engineering:DEC-013-pages-by-kind-of-software]`, `[software-engineering:DEC-014-design-round-limit]`, `[software-engineering:DEC-016-technology-choices]`, `[software-engineering:DEC-018-what-the-task-leaves-unsaid]`, `[software-engineering:DEC-019-code-reviewer-reads-twice]`, `[software-engineering:DEC-020-design-brief]` and `[software-engineering:DEC-021-focus-of-the-code-reviewers-readings]`. Cite its rules as `[software-engineering:RS-SWE-001]` and `[software-engineering:RS-SWE-002]`.
 
 ## Dependencies
 

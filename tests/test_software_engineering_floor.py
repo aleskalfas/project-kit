@@ -118,7 +118,7 @@ def test_software_engineering_provides_the_role_and_defines_the_floors_slot() ->
     assert package["commands"]["check"]["script"] == "scripts/check.py"
     assert "query-contract" not in package["commands"]["check"]
     assert package["commands"]["check-settings"]["query-contract"] is True
-    assert package["validators"] == {"settings": {"command": "check-settings"}}
+    assert package["validators"]["settings"] == {"command": "check-settings"}
 
 
 def test_the_backbone_reads_the_marks_of_a_command_an_entry_names() -> None:
@@ -469,7 +469,7 @@ def test_a_head_that_is_a_commit_is_copied_and_checked(
     assert document["head"]["commit"] == head
     assert _findings(document) == [("python", "ruff", "F401", "src/bad.py", 1, "new")]
     runs = python_project.root / ".agent-workspace" / "software-engineering" / "check-runs"
-    assert not runs.exists() or list(runs.iterdir()) == []
+    assert not runs.parent.exists()
 
 
 @pytest.mark.process(PROCESS)
@@ -759,7 +759,7 @@ def test_the_floors_landing_entry_runs_through_the_means_and_finds_what_the_head
         for f in answer["findings"]
     ] == [("python", "ruff", "F401", "src/bad.py", 1, "new")]
     runs = python_project.root / ".agent-workspace" / "software-engineering" / "check-runs"
-    assert not runs.exists() or list(runs.iterdir()) == []
+    assert not runs.parent.exists()
 
 
 # --- `pkit software-engineering landing-check` (ADR-097 point 7) -----------------------------

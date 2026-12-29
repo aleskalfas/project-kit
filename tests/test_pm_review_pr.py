@@ -586,6 +586,9 @@ def _wire_main(
     if config is None:
         config = {"review": {"agents": {"local_registered": [{"name": "reviewer"}]}}}
     monkeypatch.setattr(rpr, "load_adopter_config", lambda root: config)
+    # The default branch holds a config that sets nothing of the readings (DEC-108 point 3).
+    held = rpr.settled_readings.waits_key.Held({}, "origin/main at 1234567")
+    monkeypatch.setattr(rpr.settled_readings.waits_key, "held_config", lambda root, key: held)
     monkeypatch.setattr(rpr, "_read_members", lambda root, loader: [])
     monkeypatch.setattr(rpr, "resolve_invoker_identity", lambda config: "dev")
     monkeypatch.setattr(
@@ -624,6 +627,7 @@ def _wire_main(
         clone=None,
         issue=None,
         base_read=None,
+        own_brief="",
     ):
         invoked.append(name)
         if briefed is not None:

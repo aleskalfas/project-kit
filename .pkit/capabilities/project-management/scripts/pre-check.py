@@ -54,11 +54,13 @@ from _lib import (
     bootstrap_gate,
     default_branch,
     issue_list,
+    project_readings,
 )
 from _lib.agents import agent_deploy_path, agent_is_deployed
 from _lib.classification_rules import title_prefix_by_value
 from _lib.label_contributions import collect_label_contributions
 from _lib.lifecycle_inference import STATE_ORDER
+from _lib.project_readings import FOCUSES_PATH, READINGS_PATH
 from _lib.review_contributions import (
     SUPPORTED_FLOORS,
     ContributionCollection,
@@ -2459,6 +2461,12 @@ def _check_review_agents(agents: dict[str, Any], repo_root: Path) -> list[CheckR
          reviewer need not be deployed) and is listed as a `skip` line naming
          the capability, the reviewer and the reason: this is the surface
          that shows a contribution is opted out.
+
+      4. **Readings** (`readings`, DEC-106 point 1, and `focuses`, DEC-108). A
+         number or a list that cannot be read fails, as the review does; one for
+         a reviewer nothing registers warns, since it applies to nothing.
+
+      5. **Unknown keys**, of this block or of a contributed rule, warn.
     """
     results: list[CheckResult] = []
 
@@ -2489,7 +2497,86 @@ def _check_review_agents(agents: dict[str, Any], repo_root: Path) -> list[CheckR
     #    → deployed file.
     results.extend(_check_resolvable_reviewer_set(baseline_names, repo_root, opt_outs))
 
+    # 4. What the project sets of a reviewer's readings.
+    results.extend(_check_readings(agents, baseline_names, repo_root, opt_outs))
+
+    # 5. Keys that mean nothing.
+    results.extend(_check_unknown_keys(agents, repo_root))
+
     return results
+
+
+def _check_readings(
+    agents: dict[str, Any], baseline_names: list[str], repo_root: Path, opt_outs: OptOuts
+) -> list[CheckResult]:
+    """Check what the project sets of its reviewers' readings, their numbers and their
+    lists of focuses (DEC-106 point 1, DEC-108 point 5). Which reviewers are registered,
+    and which focuses are shipped, is told only once the contributions are read whole:
+    where they are not, their own `fail` stands above, no plain name is looked up and no
+    reviewer is reported."""
+    installed = collect_contributions(repo_root)
+    contributed = opt_outs.apply(installed)
+    registered = {*baseline_names, *(rule.reviewer for rule in contributed.rules)}
+    settings = project_readings.read(
+        agents, installed.rules, registered if contributed.ok else set()
+    )
+    results = [
+        CheckResult(
+            f"{problem.path} valid",
+            "fail",
+            problem.said,
+            remediation="Correct the reviewer's line, or remove it for what its capability "
+            "asks for. See DEC-106 and DEC-108.",
+        )
+        for problem in settings.problems
+    ]
+    if results or not contributed.ok:
+        return results
+    results = [
+        CheckResult(
+            f"{path} names a registered reviewer",
+            "warn",
+            f"`{name}` is no reviewer `local_registered` names or an installed capability "
+            f"contributes, so its line under `{path}` applies to nothing",
+            remediation="Correct the reviewer's name, or remove its line. See DEC-106.",
+        )
+        for path, name in settings.unregistered(registered)
+    ]
+    if results:
+        return results
+    for path, listed in (
+        (READINGS_PATH, [f"{name} {number}" for name, number in settings.numbers.items()]),
+        (
+            FOCUSES_PATH,
+            [
+                f"{name} ({', '.join(focus.name for focus in focuses)})"
+                for name, focuses in settings.lists.items()
+            ],
+        ),
+    ):
+        if listed:
+            said = f"readings of each change: {', '.join(listed)}"
+            results.append(CheckResult(path, "ok", said))
+    return results
+
+
+def _check_unknown_keys(agents: dict[str, Any], repo_root: Path) -> list[CheckResult]:
+    """Name each key beside the project's settings of its reviewers, and beside those of
+    a capability's rule, that means nothing there, so a misspelt `focuses` is seen."""
+    lines = [
+        *project_readings.unknown_keys(agents),
+        *(line for rule in collect_contributions(repo_root).rules for line in rule.unknown_said),
+    ]
+    return [
+        CheckResult(
+            "review settings known",
+            "warn",
+            line,
+            remediation="Correct the key's name, or remove it. A capability's key may be one "
+            "a later project-management knows: upgrade it then.",
+        )
+        for line in lines
+    ]
 
 
 def _check_remote_registered(entries: Any) -> list[CheckResult]:

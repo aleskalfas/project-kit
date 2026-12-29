@@ -130,7 +130,7 @@ Two-segment hooks (`<topic>.<operation>`) are portable across bundles. Three-seg
 
 Before showing the draft, walk it against:
 
-- **Bidirectional reference-graph consistency.** Every frontmatter `reads.{paths,records,patterns}` / `owns` / `needs` entry must appear in the body. Every path / record-ID / hook-name in the body must be declared in frontmatter. The validator runs the same check; running it mentally first saves a rejection.
+- **Bidirectional reference-graph consistency.** Every frontmatter `reads.{paths,records,patterns}` / `owns` / `needs` entry must appear in the body. Every path / record-ID / hook-name in the body must be declared in frontmatter. The validator runs the same check, save that it passes over a hook whose topic nothing declares; running it mentally first saves a rejection.
 - **Universal applicability** (core namespace only). Would the agent read naturally, in identical form, in any project that adopts the methodology (COR-014)? If it leaks vocabulary of the methodology's own source project, such as the ids of that project's own PRJ or ADR records, demote to project namespace or generalise.
 - **Role-not-procedure.** The body should read as "what you are and how you think", not as "step 1 do this, step 2 do that". Procedures live in skills the agent invokes.
 - **Description quality.** Read the description aloud. Does it tell the harness's auto-loader exactly when this agent applies? Sharpen until yes.

@@ -1,0 +1,11 @@
+component: visual-communication
+kind: patch
+custom:
+  category: Changed
+body: >
+  The components guide, `components.md`, opens with an index of what to read to
+  write a component: its file, formulas, primitives, other components, ties and
+  connectors, and text (#4020). Each section it names is short enough for an
+  agent to read at once, and it says how to read one alone. The build loop of
+  the `visual-author` skill links straight to those sections where it has an
+  agent write a component of the piece's own.

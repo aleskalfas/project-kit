@@ -90,6 +90,12 @@ COMPARE = Contract(
     sets={"pairs[].answer": _ANSWERS},
 )
 
+BOOT = Contract(
+    name="pkit recorded-process boot --json",
+    version=1,
+    forms={"answer": Form(keys={"schema_version": "int", "boot": "str|null", "why": "str|null"})},
+)
+
 #: A declaration of a session, as an adapter of the test's own ships it.
 DECLARED = (
     "schema_version: 1\n"
@@ -200,8 +206,17 @@ def test_a_refused_request_prints_no_document(
     assert result.stdout == ""
 
 
+def test_the_boot_document_holds_its_contract(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents: list[Any] = []
+    for system in (FakeSystem(entries={1: rp.Entry(True, "100.0")}), FakeSystem()):
+        monkeypatch.setattr(rp, "this_system", lambda system=system: system)
+        documents.append(document_of(invoke("recorded-process", "boot", JSON_OPTION)))
+    check(BOOT, {"answer": documents})
+
+
 CONTRACTS: Mapping[str, tuple[Contract, ...]] = {
     "harness session": (SESSION,),
     "recorded-process read": (READ,),
     "recorded-process compare": (COMPARE,),
+    "recorded-process boot": (BOOT,),
 }

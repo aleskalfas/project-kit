@@ -63,6 +63,23 @@ builds-on:
       - {id: TERM-ruling, name: ruling}
       - {id: TERM-task, name: Task}
       - {id: TERM-verdict, name: verdict}
+TERM-check-of-libraries:
+  name: check of libraries
+  status: active
+  definition: "tool run on the packages a change adds or moves, which fails the change where one is not safe to take without a person"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/software-engineering/scripts/check-libraries.py
+          - .pkit/capabilities/software-engineering/scripts/_lib/libraries_judge.py
+        record:
+          - software-engineering:DEC-016#3
+          - COR-081#4
+          - COR-009#1
+          - COR-009#5
+          - COR-050#3
+          - COR-050#6
 TERM-code-checks:
   name: code checks
   status: active
@@ -146,6 +163,7 @@ TERM-criterion:
           - .pkit/capabilities/software-engineering/agents/code-reviewer.md
         record:
           - software-engineering:DEC-006#1
+          - software-engineering:DEC-021#2
           - project-management:DEC-007
           - project-management:DEC-004
           - project-management:DEC-006
@@ -336,6 +354,15 @@ The words of the domain and what each means. A term's id is stable, and its name
   - **Term:** [Task](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-task--task)
   - **Term:** [verdict](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-verdict--verdict)
 
+## TERM-check-of-libraries — check of libraries
+
+**Example:** a change adds a library that reads spreadsheets, which brings in two more packages. The check of libraries reads all three, and fails one published yesterday.
+
+**Distinctions:**
+
+- **The code checks:** they run tools on the files a change touches, and need no network. The check of libraries reads what the change brings in from elsewhere, and asks registries over the network ([software-engineering DEC-016 point 3](../../../.pkit/capabilities/software-engineering/decisions/DEC-016-technology-choices.md#3-the-check)).
+- **The `security-reviewer`:** it judges the change's dependencies too, and the check of libraries stands in for no review.
+
 ## TERM-code-checks — code checks
 
 **Example:** a change adds `src/report.py` with an import it never uses. The code checks run Python's checks on the file, and fail the change on ruff's finding.
@@ -371,7 +398,7 @@ The words of the domain and what each means. A term's id is stable, and its name
 **Distinctions:**
 
 - **A criterion that names no behaviour:** one a user or a caller cannot see the software do, such as a document brought up to date. It asks for no test of a real path ([DEC-006 point 1](../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#1-a-piece-of-work-and-the-roles-it-meets)).
-- **Whether a change meets its criteria:** never the `code-reviewer`'s question. The `code-reviewer` reads only whether each criterion has its test, and whether the Task names a case the change gets wrong (DEC-006 point 1).
+- **Whether a change meets its criteria:** a question for the work tracker, which ticks the criteria (DEC-006 point 1). The `code-reviewer` reads whether each criterion has its test. The `code-reviewer` also checks that the change does what its Task says, and a shown break blocks the change ([DEC-021 point 2](../../../.pkit/capabilities/software-engineering/decisions/DEC-021-focus-of-the-code-reviewers-readings.md#2-a-break-of-what-the-task-says)).
 
 ## TERM-exclusion — exclusion
 

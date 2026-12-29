@@ -24,6 +24,7 @@ import click
 # What every start runs in: the root group, how output renders, and where the
 # project is. The modules that run the commands load when a command uses them.
 from project_kit import __version__, cli_render, router
+from project_kit.delegation.commands import delegation
 from project_kit.dispatcher import CapabilityDispatchGroup
 from project_kit.install import (
     InitTargetReason,
@@ -721,6 +722,16 @@ def _stops_on_signal() -> Generator[None]:
     help="The effort level the agent reasons at. Unset: the agent's own, else the harness default.",
 )
 @click.option(
+    "--lock",
+    "lock",
+    type=click.IntRange(min=3),
+    default=None,
+    metavar="DESCRIPTOR",
+    help="The lock of the caller's entry in the register of the clone's runs: the number of an "
+    "open file descriptor this command inherits, on a regular file. The command holds the lock "
+    "until it ends, and passes it to nothing it starts.",
+)
+@click.option(
     "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
 )
 def agents_run(
@@ -739,6 +750,7 @@ def agents_run(
     clone_head: str | None,
     limit_seconds: int,
     effort: str | None,
+    lock: int | None,
     as_json: bool,
 ) -> None:
     """Run AGENT once, which nobody can answer during its run, on the brief read
@@ -771,6 +783,11 @@ def agents_run(
       checked (ADR-066 points 6 and 7). The brief's markers
       {{pkit:working-copy}}, {{pkit:workspace}}, {{pkit:temp}} and
       {{pkit:commit}} are replaced with the run's values.
+
+    With --lock, in either form, the command holds the lock its caller passes
+    until it ends, so a later command can tell that the run goes on where it
+    cannot see the process (ADR-125 point 1). A lock on no regular file, or one
+    that cannot be held, refuses the run.
 
     \b
     With --json, one line of JSON, keys sorted: `schema_version` (1), `agent`,
@@ -826,6 +843,7 @@ def agents_run(
         files_to=None if files_to is None else files_to.resolve(),
         local_settings_from=target_root if local_settings else None,
         review=review,
+        lock=lock,
     )
     problem = request.problem(target_root)
     if problem is not None:
@@ -1053,6 +1071,9 @@ def config_set(key: str, value: str, yes: bool) -> None:
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
+    refusal = project_config.delegation_refusal(key)
+    if refusal is not None:
+        raise project_config.ConsentRefused(refusal)
     try:
         schema = project_config.load_config_schema(target_root)
     except backbone_schemas.BackboneSchemaMissing as exc:
@@ -1280,6 +1301,9 @@ def _settled_base(
     return found
 
 
+main.add_command(delegation)
+
+
 @main.group("workspace")
 def workspace() -> None:
     """The agent workspace, `.agent-workspace/` at each checkout's root, where
@@ -1321,7 +1345,7 @@ def workspace_usage_command(as_json: bool) -> None:
 
     Each worktree with its branch, the branch's state, its size, its age, whether
     its work merged and what keeps it; each workspace entry; each parked copy; the
-    total against `cleanup.space-limit`; which kinds the project consents to and
+    total against `cleanup.space-limit`; which kinds are on for the project and
     whether this clone armed or stopped them; when the last unattended run was.
     Exit 0.
     """
@@ -1380,7 +1404,7 @@ def _clean_items(tokens: tuple[str, ...]) -> tuple[list[str], dict[str, list[str
     "--unattended",
     is_flag=True,
     default=False,
-    help="Remove what the project's standing consents cover, with no question.",
+    help="Remove what the kinds that are on for the project cover, with no question.",
 )
 @click.option(
     "--delete-branch",
@@ -1399,8 +1423,9 @@ def workspace_clean_command(
     named as the latest listing (within 24 hours) named it, every keep holding
     save those named after it with `--set-aside`; a worktree is parked in git
     first, and its branch is kept unless `--delete-branch` names it. With
-    `--unattended`, take no item and remove what `cleanup.standing-consents`
-    covers, as the default branch on the shared remote holds it; it never fails.
+    `--unattended`, take no item and remove what the kinds that are on cover, by
+    `cleanup.standing-consents` as the default branch on the shared remote holds
+    it: finished and untouched worktrees unless it turns them off. It never fails.
     Exit 0; 1 when a named call is refused or an item is kept; 2 on a usage error.
     """
     import json
@@ -1726,11 +1751,12 @@ def recorded_process() -> None:
     """Whether a process a part of the methodology recorded still runs, read in one
     place (ADR-103).
 
-    Each command reads a JSON request on standard input. `read` answers whether
-    each named process is running, ended, or whether pkit cannot tell, and
-    `compare` whether two names name one process. A name is the one `pkit harness
-    session` gives, stored and passed whole. Reference: `.pkit/cli/README.md`,
-    "Recorded-process commands".
+    `read` and `compare` each read a JSON request on standard input. `read`
+    answers whether each named process is running, ended, or whether pkit cannot
+    tell, and `compare` whether two names name one process. A name is the one
+    `pkit harness session` gives, stored and passed whole. `boot` gives the boot
+    this command runs in, for a record that stays in the clone. Reference:
+    `.pkit/cli/README.md`, "Recorded-process commands".
     """
 
 
@@ -1807,6 +1833,32 @@ def recorded_process_compare(as_json: bool) -> None:
     for pair in document["pairs"]:
         left, right = pair["names"]
         click.echo(f"{pair['answer']}: {left} and {right} ({pair['why']})")
+
+
+@recorded_process.command("boot")
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Write the document as one line of JSON."
+)
+def recorded_process_boot(as_json: bool) -> None:
+    """Give the boot of the system this command runs in.
+
+    Reads the same inside the harness's sandbox and outside it. A record that
+    stays in the clone keeps it whole, and a later command compares it with its
+    own (ADR-125 point 2). It is no part of a process's name, and goes on no
+    tracker. Exit 0 whenever it answered, the document saying why where the boot
+    could not be read.
+    """
+    import json
+
+    from project_kit import recorded_processes, system_boot
+
+    boot = system_boot.read(recorded_processes.this_system())
+    if as_json:
+        click.echo(json.dumps(boot.document(), sort_keys=True))
+    elif boot.value is None:
+        click.echo(f"The boot could not be read: {boot.why}.")
+    else:
+        click.echo(boot.value)
 
 
 @main.group("pull-request")

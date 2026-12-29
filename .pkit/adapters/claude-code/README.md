@@ -72,6 +72,8 @@ pkit:
         - "ADR-122#5"
         - ADR-123
         - "ADR-124#9"
+        - "ADR-125#1"
+        - "ADR-125#2"
         - "project-management:DEC-029"
         - "project-management:DEC-030"
         - "project-management:DEC-068"
@@ -120,6 +122,7 @@ Translates kit content for the [Claude Code](https://docs.claude.com/en/docs/cla
 ├── _confined_probe_planted.py         # the files that probe plants where the run's shell must read none, and what it saw of them
 ├── _confined_probe_reader.py          # the part that probe copies into its run, which reads files by paths no command names
 ├── _probe_ending.py                   # the part that has that probe clear up as it ends, on a stop signal too
+├── probe-run-lock.py                  # the probe of a run's lock and of the boot the backbone gives; a person runs it, and it starts no agent
 ├── probe-messaging.py                 # the probe of messaging between sessions; a person runs it, never a test
 ├── probe-reviewer-clone.py            # the probe of a reviewer's run in its own clone; a person runs it, never a test
 ├── probe-sign-in.py                   # the probe of how a run's programs reach the harness's sign-in; a person runs it, never a test
@@ -893,6 +896,30 @@ It runs 26 short sessions, one after another, and needs nothing of the person me
 **What it leaves.** Nothing but what this paragraph names, stopped by Ctrl-C too. The sessions run in a scratch folder under `~/.cache` (or `--root`), which it removes. For two of them it puts files of its own names in the person's agents folder, never over a file there, and removes them after each. It has the harness purge what it recorded of the scratch folder, once a dry run shows that the purge reaches that project and no other. It then removes what bears this run's own names from the harness's folder and from its cache folder, `~/Library/Caches/claude-cli-nodejs/` on macOS, and names whatever it could not remove. With `--keep` it leaves the scratch folder and the records, so that an answer can be checked against them, and says where each is. It still removes its files from the person's agents folder. The backups the harness makes of its own settings may name the scratch folder until the harness drops them. An end it cannot catch, such as `SIGKILL`, leaves all of these.
 
 `--model` sets the sessions' model, `sonnet` by default, and `--limit <seconds>` each session's limit, 300 by default.
+
+### The probe of a run's lock (`probe-run-lock.py`)
+
+The register of a clone's runs is to tell by a lock that a run goes on, where it cannot read the run's processes ([ADR-125](../../../tech-docs/architecture/decisions/ADR-125-runs-told-by-lock.md) points 1 and 2). `probe-run-lock.py` confirms on a platform what that rests on. Three commands share the work, each in a place a reading comes from. In a session, have the agent run the first in the background and then the second, each as a command of its own. Run the third in a terminal of your own. All three run from the same checkout:
+
+```sh
+python3 .pkit/adapters/claude-code/probe-run-lock.py hold
+```
+
+```sh
+python3 .pkit/adapters/claude-code/probe-run-lock.py watch --as session
+```
+
+```sh
+python3 .pkit/adapters/claude-code/probe-run-lock.py watch --as terminal
+```
+
+It starts no agent. `hold` starts a run that holds a lock and passes it to two real `pkit agents run` commands, whose runner is a stub that starts a sleeping program. It then kills the run, the first run command and the last, one at a time. At each step both watchers read the lock and the boot. `hold` ends what it started and prints a verdict on each fact:
+
+- the lock reads as taken from both places while the run or one of its run commands goes on
+- it reads as free from both once the last run command has ended, though what the run commands started goes on
+- `pkit recorded-process boot` gives one boot from both
+
+It exits 0 only when every fact was read and passes. A reading a watcher took from the wrong place, such as the terminal's from a session's shell, counts as not read. The results are kept in `results.md`, in a new folder under `.agent-workspace/run-lock-probe/`, the place `--root` changes. Each command waits up to fifteen minutes for the others, and `--patience` sets another time in seconds.
 
 ### The declaration of a session (`session.yaml`)
 

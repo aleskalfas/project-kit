@@ -63,6 +63,33 @@
             "description": "Required reviewer-agent name. Must correspond to a deployed agent file at `.claude/agents/<name>.md` (or wherever the harness deploys agents). Local-path only at v1 (per DEC-032 D2).",
             "type": "string",
             "minLength": 1
+          },
+          "readings": {
+            "description": "How many times the reviewer reads each change (DEC-106 point 1), 1 where left out. Its readings run side by side, each without the others' findings, and make its one verdict, which approves only where every reading approved. Where several rules require one reviewer of a change, the highest among them counts. A project's own number, `review.agents.readings` in its pm config, wins over it.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "focuses": {
+            "description": "What each of the rule's readings looks for first (DEC-107 point 1), in the readings' order. It holds one focus for each reading, which pm's collector checks against `readings`, 1 where left out, and no two with one name, which it checks too. A project's own list, `review.agents.focuses` in its pm config, replaces it whole (DEC-108). Where several rules require one reviewer of a change, the focuses come from the rule whose number of readings counts, the first of them on a tie. No reading takes one where the reviewer reads once, or fewer times than there are focuses, and readings past the list take none.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["name", "text"],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "description": "A few words on one line, which people see: the heading over the reading's part of the verdict names it. Once released it stays, since a project's list may name it (DEC-108 point 6).",
+                  "type": "string",
+                  "pattern": "^\\s*\\S([^\\n\\r\\v\\f\\u001c-\\u001e\\u0085\\u2028\\u2029]*\\S)?\\s*$"
+                },
+                "text": {
+                  "description": "What the reading's brief carries beside what every reading's does. It says only what to look for: the review command names what the other readings look for, and asks for anything else found.",
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            }
           }
         }
       }

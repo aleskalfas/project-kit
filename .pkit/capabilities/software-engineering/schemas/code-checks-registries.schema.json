@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://project-kit/capabilities/software-engineering/code-checks-registries.schema.json",
+  "title": "What the registries hold about a package — the value of pkit::code-checks:registries, version 1",
+  "description": "The data point's companion schema (COR-052 point 5; software-engineering:DEC-016 point 3). The value is the readers of package registries the check of libraries asks: each what one capability brings for one language. The point accepts commands that read over the network (COR-077), and its answer stands in for a person's decision, so it admits no entry that names a project's own file. It is `additive`, keyed by the entry's id. Beside the entry, under `$defs`, the schema gives the document an entry's command takes on standard input (`input`) and what it prints (`answer`). The point's version covers them all, and rises on a change that breaks any of them (COR-053 point 5).",
+  "type": "array",
+  "items": { "$ref": "#/$defs/reader" },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1 },
+    "reader": {
+      "description": "One reader: a language's registry, the sources its command reads, and the command.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "registry", "downloads", "vulnerabilities", "command", "bound"],
+      "properties": {
+        "id": {
+          "description": "The entry's id, its key in the point: the id of the bundle in `pkit::code-checks:bundles` whose command says which packages the project's files name (its request `dependencies`). A capability that adds an entry answers for that bundle too. The prefix `project.`, a project's bundle's, is no entry's.",
+          "type": "string",
+          "pattern": "^(?!project\\.)[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)*$"
+        },
+        "description": { "$ref": "#/$defs/text" },
+        "registry": {
+          "description": "The registry. A locked package whose source is another address is none this entry reads.",
+          "$ref": "#/$defs/source"
+        },
+        "downloads": {
+          "description": "The source of the download counts: the registry, or a dataset published from it.",
+          "$ref": "#/$defs/source"
+        },
+        "vulnerabilities": {
+          "description": "The list of known vulnerabilities.",
+          "$ref": "#/$defs/source"
+        },
+        "command": {
+          "description": "The command its capability registers, a reference into its `commands:` tree whose leaf declares `query-contract: networked`.",
+          "$ref": "#/$defs/text"
+        },
+        "bound": {
+          "description": "How long one call of the command may run, in seconds.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 3600
+        }
+      },
+      "oneOf": [{ "required": ["command"] }],
+      "x-pkit-entry-command": {
+        "command": "command",
+        "file": "file",
+        "declaration": "query-contract",
+        "bound": "bound",
+        "project-files": false
+      }
+    },
+    "source": {
+      "description": "A system the command reads, so a person sees which before anything runs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "address"],
+      "properties": {
+        "name": { "description": "Its name, in words.", "$ref": "#/$defs/text" },
+        "address": {
+          "description": "Its address, with no slash at its end; the registry's is the one lock files give.",
+          "type": "string",
+          "pattern": "^https://.*[^/]$"
+        }
+      }
+    },
+    "input": {
+      "description": "The document an entry's command takes on standard input.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["packages", "downloads"],
+      "properties": {
+        "packages": {
+          "description": "The packages asked about, each at one version or, with a null version, for the versions it has.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "version"],
+            "properties": {
+              "name": { "$ref": "#/$defs/text" },
+              "version": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/text" }] }
+            }
+          }
+        },
+        "downloads": {
+          "description": "Whether to give the download counts, which the check needs for a name a change adds.",
+          "type": "boolean"
+        }
+      }
+    },
+    "answer": {
+      "description": "What an entry's command prints on standard output, one JSON document, and nothing else. A source it cannot reach, or whose answer it cannot read, ends the command with a non-zero exit and no document, which is no answer (COR-077 point 2). What a source does not hold it says, as an `unavailable` fact, and neither is ever a pass.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["packages"],
+      "properties": {
+        "packages": {
+          "description": "One item for each package asked about, in the order asked.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/package" }
+        },
+        "downloads": {
+          "description": "The download counts, given where the input asks for them and only there.",
+          "$ref": "#/$defs/downloads"
+        }
+      }
+    },
+    "package": {
+      "description": "What the registry and the list of vulnerabilities hold about one package. `versions` answers a null version, and the other facts a version.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "package", "version", "exists"],
+      "properties": {
+        "name": { "description": "The name as asked.", "$ref": "#/$defs/text" },
+        "package": {
+          "description": "The name in the one form the registry compares names by, the bundle's `package`, by which the download counts are given.",
+          "$ref": "#/$defs/text"
+        },
+        "version": {
+          "description": "The version as asked, or null.",
+          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/text" }]
+        },
+        "exists": {
+          "description": "Whether the registry holds a package under exactly this name, as it compares names.",
+          "type": "boolean"
+        },
+        "versions": {
+          "description": "The final versions the registry holds, less those withdrawn, the last published first. Empty where it holds none, or no such package.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["version", "published"],
+            "properties": {
+              "version": { "$ref": "#/$defs/text" },
+              "published": { "$ref": "#/$defs/time" }
+            }
+          }
+        },
+        "published": {
+          "description": "When the version became public as it stands: when the last of its files was added, since a file may be added to an old version.",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["value"],
+              "properties": { "value": { "$ref": "#/$defs/time" } }
+            },
+            { "$ref": "#/$defs/unavailable" }
+          ]
+        },
+        "digests": {
+          "description": "The digest of each file the registry holds for the version, in the form the lock files give them.",
+          "$ref": "#/$defs/texts"
+        },
+        "licences": {
+          "description": "Each licence the registry's words for the version may mean, as SPDX expressions: one where they are exact, and more where they leave it open, as `BSD License` does. The bounds must allow every one of them.",
+          "$ref": "#/$defs/texts"
+        },
+        "vulnerabilities": {
+          "description": "Each vulnerability known at the version, by its ids. An empty value says that none is known.",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["value"],
+              "properties": {
+                "value": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["id", "aliases"],
+                    "properties": {
+                      "id": { "$ref": "#/$defs/text" },
+                      "aliases": { "type": "array", "items": { "$ref": "#/$defs/text" } }
+                    }
+                  }
+                }
+              }
+            },
+            { "$ref": "#/$defs/unavailable" }
+          ]
+        }
+      },
+      "if": { "properties": { "version": { "type": "null" } } },
+      "then": {
+        "required": ["versions"],
+        "properties": {
+          "published": false,
+          "digests": false,
+          "licences": false,
+          "vulnerabilities": false
+        }
+      },
+      "else": {
+        "required": ["published", "digests", "licences", "vulnerabilities"],
+        "properties": { "versions": false }
+      }
+    },
+    "texts": {
+      "description": "A fact that is a list of words, never an empty one, or why it cannot be had.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value"],
+          "properties": {
+            "value": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/text" } }
+          }
+        },
+        { "$ref": "#/$defs/unavailable" }
+      ]
+    },
+    "unavailable": {
+      "description": "A fact the sources do not hold, or hold in words the command cannot read, with why. It fails the check, as no answer does (DEC-016 point 3).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unavailable"],
+      "properties": { "unavailable": { "$ref": "#/$defs/text" } }
+    },
+    "time": {
+      "description": "A time in UTC, such as `2026-12-01T06:58:41Z`.",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "downloads": {
+      "description": "The downloads of the last full month the source counted.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["counted", "counts"],
+      "properties": {
+        "counted": {
+          "description": "The day the source made the counts, which cover the month before it. The command never judges its age.",
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "counts": {
+          "description": "Each package the source counts, by its name in the form the bundle's `package` takes, with its count. A source may hold only the packages most used, so every package with more downloads than one listed is listed too. One not listed has no count.",
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

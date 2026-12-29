@@ -32,6 +32,14 @@ from tests.adopter_repo import MakeAdopterRepo
 # the project is (`project_kit.cli`'s imports).
 _FRAME = ("project_kit.cli_render", "project_kit.dispatcher", "project_kit.install")
 
+# The CLI and each module that only declares commands for it, importing what runs them
+# inside each command.
+_DECLARING = {
+    "project_kit.cli",
+    "project_kit.delegation",
+    "project_kit.delegation.commands",
+}
+
 
 def _loaded_by(statements: str, cwd: Path, tmp_path: Path) -> set[str]:
     """The `project_kit` modules a fresh interpreter has loaded once it has run
@@ -98,7 +106,7 @@ def test_importing_the_cli_loads_no_module_that_runs_a_command(tmp_path: Path) -
     runs: only the frame every start runs in, never a command's own modules."""
     frame = _loaded_by(_imports(*_FRAME), tmp_path, tmp_path)
     loaded = _loaded_by(_imports("project_kit.cli"), tmp_path, tmp_path)
-    assert loaded - frame == {"project_kit.cli"}
+    assert loaded - frame == _DECLARING
 
 
 def test_a_start_of_repository_base_loads_only_the_modules_it_runs(
@@ -118,7 +126,7 @@ def test_a_start_of_repository_base_loads_only_the_modules_it_runs(
     needed = _loaded_by(runs, root, tmp_path)
     loaded = _loaded_by(start, root, tmp_path)
     assert "project_kit.default_branch" in loaded
-    assert loaded - needed == {"project_kit.cli"}
+    assert loaded - needed == _DECLARING
 
 
 def test_every_stand_in_names_a_module_or_function_that_exists() -> None:

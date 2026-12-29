@@ -38,14 +38,14 @@ The general page marks this `[block]`: for a case its task leaves out that a rea
 
 ### 3. What the line does not cover
 
-- **An objective failure stays one,** and no one contests it: each failure mode the `code-reviewer`'s definition names, a case that worked at the change's base and no longer does, and a break of what the change's description promises. The line covers only a case where what a user would meet takes a reading.
+- **An objective failure stays one,** and no one contests it: each failure mode the `code-reviewer`'s definition names, a case that worked at the change's base and no longer does, and a break of what the change's description promises, and a break of what the task says the change does (refinement per [software-engineering:DEC-021-focus-of-the-code-reviewers-readings] point 2). The line covers only a case where what a user would meet takes a reading.
 - **The security-reviewer's defects.** A case in a defect class of that reviewer's stays that reviewer's, with no judged block (DEC-009 point 2).
 - **Advice:** a finding that shows no input and result, a case refused with a plain message, and a defect the change does not own (DEC-002 point 3).
 
 ### 4. Later rounds end
 
-- **A later review is bounded.** Where the `code-reviewer` has reviewed the change before, it searches only what the author changed since, and blocks on this line only for a case those commits changed, or one it blocked on before that still fails. Another case it comes upon is advice.
-- **How it knows.** It finds its own latest verdict on the pull request, which names the head it reviewed. A verdict that could not review does not count, and a head that is unnamed or gone makes this the first review. A clean merge of the base branch is no change of the author's.
+- **A later review is bounded.** Where the `code-reviewer` has reviewed the change before, it searches only what the author changed since, and blocks on this line only for a case those commits changed, or one it blocked on before that still fails. Another case it comes upon is advice. Each reading's focus applies within this bound (refinement per [software-engineering:DEC-021-focus-of-the-code-reviewers-readings] point 3).
+- **How it knows.** It finds its own latest verdict on the pull request, which names the head it reviewed. A verdict that could not review does not count, nor does one a missing reading left incomplete (refinement per [software-engineering:DEC-019-code-reviewer-reads-twice]), and a head that is unnamed or gone makes this the first review. A clean merge of the base branch is no change of the author's.
 - **A case ruled for the builder** is not raised again (DEC-091 point 4).
 
 ## Rationale

@@ -1,0 +1,20 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  A required reviewer may read a change more than once (DEC-106). A rule of a
+  capability's `review-contributions.yaml` takes an optional `readings`, a whole
+  number of 1 or more, and a new key of the project configuration,
+  `review.agents.readings`, names the project's own number for any local
+  reviewer, which wins. `review-pr`, alone or inside `land-work`, starts the
+  readings side by side, each without the others' findings and each counted
+  against `--parallel`, and posts them as the reviewer's one verdict, which
+  approves only where every reading approved. A reading that gave no review
+  fails the run, which names it, and the next run takes every reading again: the
+  verdict is posted with a `[block]` line for it where another reading asks for
+  changes, and otherwise nothing is posted and what the others found is printed.
+  A judged block two readings word alike is contested and ruled on once. A
+  number that cannot be read stops the review, and `pre-check` fails on it and
+  warns of one for a reviewer nothing registers. Without either number each
+  reviewer reads once, as before.

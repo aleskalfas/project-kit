@@ -27,12 +27,9 @@ checks the owning records ask for:
   pass is the one owner of these findings and of the `friction.mode` enum
   (the schema); the friction pass reads the settings and reports only on the
   artefacts.
-- **The delegate** (COR-064 point 2): `friction.delegate` names an agent of the
-  project, one whose definition the project, a capability or the methodology
-  ships, the agent of its name being the picker's (ADR-087) — otherwise an
-  error naming the fix. One
-  whose definition does not declare that it reads COR-064 is a warning, since
-  it says nothing of when it decides as the delegate.
+- **The delegation setting** (COR-072 point 9): its one home judges it
+  (`delegation.validation`, ADR-126 point 6), the delegate's old place under
+  `friction` included.
 - **Types on the project's places** (COR-056 points 2 and 3): the type
   findings artefact discovery raises and names this pass to report, at the
   severity it names (`friction_discovery.TYPE_FINDINGS`; ADR-057 point 2). A
@@ -53,8 +50,8 @@ checks the owning records ask for:
 
 Findings are structured records (a JSON Pointer into the file, a severity,
 a message) in a deterministic order: shape findings by position, then the
-repository checks in a fixed order — docs, friction, the delegate, types, connections — each entry
-in written order. Only errors fail validation.
+delegation setting's, then the repository checks in a fixed order — docs, friction, types,
+connections — each entry in written order. Only errors fail validation.
 """
 
 from __future__ import annotations
@@ -74,8 +71,9 @@ from referencing.jsonschema import DRAFT202012, SchemaRegistry
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
-from project_kit import agent_definitions, backbone_schemas, validators
+from project_kit import backbone_schemas, validators
 from project_kit import connections as wiring
+from project_kit.delegation import validation as delegation_validation
 from project_kit.friction_discovery import (
     CONFIGURATION_MEMBER,
     SettingsPath,
@@ -99,9 +97,7 @@ METHODOLOGY_TREE = ".pkit"
 DOCS_KEY = "docs"
 FRICTION_KEY = "friction"
 FRICTION_PATTERN_KEYS = ("places", "surface", "exclude")
-DELEGATE_KEY = "delegate"
-# The record an agent that takes the delegate's role declares it reads (COR-064 point 2).
-DELEGATE_RECORD = "COR-064"
+DELEGATION_KEY = "delegation"
 CONNECTIONS_KEY = "connections"
 PROVIDERS_KEY = "providers"
 SELECTIONS_KEY = "selections"
@@ -211,13 +207,14 @@ def run_configuration_pass(target_root: Path) -> ConfigReport:
         )
 
     config = _string_keys(data)
-    findings = _shape_findings(config, schema)
+    findings = _with_delegation(
+        target_root, cast(Mapping[Any, Any], data), _shape_findings(config, schema)
+    )
     # A value the shape pass refused is not checked again against the
     # repository: one finding per mistake.
     flagged = frozenset(f.path for f in findings)
     findings.extend(_docs_findings(target_root, config.get(DOCS_KEY), flagged))
     findings.extend(_friction_findings(target_root, config.get(FRICTION_KEY), flagged))
-    findings.extend(_delegate_findings(target_root, config.get(FRICTION_KEY), flagged))
     findings.extend(_type_findings(target_root))
     findings.extend(_connections_findings(target_root, config.get(CONNECTIONS_KEY), flagged))
     return ConfigReport(
@@ -399,93 +396,38 @@ def _pattern_findings(
     return []
 
 
-# --- the delegate (COR-064) ----------------------------------------------------
+# --- the delegation setting (COR-072) ------------------------------------------
 
 
-def _delegate_findings(
-    target_root: Path, friction: Any, flagged: frozenset[str]
+def _with_delegation(
+    target_root: Path, config: Mapping[Any, Any], shape: Sequence[ConfigFinding]
 ) -> list[ConfigFinding]:
-    """The delegate names an agent of the project, one that knows the role (COR-064
-    point 2).
-
-    An agent of the project is the definition of its name the picker names
-    (ADR-087), of those the project, an installed capability or the methodology
-    ships. A name with no agent is an error, as is a picker the command cannot
-    reach. A definition that does not declare it reads COR-064
-    (`reads.records`, COR-013) says nothing of when it decides as the delegate,
-    so naming it makes no agent decide: a warning. A name the shape pass
-    refused is not judged again, nor one whose agent the reference validator
-    reports, since its place holds both layouts or the picker cannot tell it:
-    one finding per mistake.
-    """
-    if not isinstance(friction, Mapping):
-        return []
-    name: Any = cast("Mapping[str, Any]", friction).get(DELEGATE_KEY)
-    pointer = f"/{FRICTION_KEY}/{DELEGATE_KEY}"
-    if pointer in flagged or not isinstance(name, str) or not name:
-        return []  # absent, or the shape pass already reported it
-    try:
-        pick = agent_definitions.answer(target_root).picks.get(name)
-    except agent_definitions.Unreachable as exc:
-        return [
+    """The shape findings with the delegation's home's own (ADR-057 point 2). Where that
+    home finds a fault in a place, its finding stands for the shape pass's there: one
+    finding per mistake, in the words that say what the fault costs."""
+    found = delegation_validation.tree_findings(target_root, config)
+    places = tuple(finding.pointer for finding in found if finding.fails)
+    kept = [
+        finding
+        for finding in shape
+        if not any(_lies_in(finding.path, place) for place in places)
+        and not (places and _lies_in(finding.path, f"/{DELEGATION_KEY}"))
+    ]
+    return [
+        *kept,
+        *(
             ConfigFinding(
-                pointer, Severity.ERROR, f"cannot tell which agent {name!r} is: {exc.message}."
+                finding.pointer,
+                Severity.ERROR if finding.fails else Severity.WARNING,
+                finding.message,
             )
-        ]
-    if pick is not None and pick.agent is not None and pick.file is None:
-        return []  # both layouts: the reference validator's finding
-    if pick is not None and pick.untold is not None:
-        return []  # the reference validator's finding
-    definition = pick.file if pick is not None else None
-    if definition is None:
-        return [
-            ConfigFinding(
-                pointer,
-                Severity.ERROR,
-                f"delegate {name!r} names no agent of the project: none the project, a "
-                f"capability or the methodology ships. Name another agent, or remove the "
-                f"key, and until then nobody decides as the delegate (COR-064 point 2).",
-            )
-        ]
-    if DELEGATE_RECORD not in _records_read(definition):
-        return [
-            ConfigFinding(
-                pointer,
-                Severity.WARNING,
-                f"delegate {name!r} is an agent whose definition does not declare that it "
-                f"reads {DELEGATE_RECORD} (`reads.records`), so it says nothing of when it "
-                f"decides as the delegate, and naming it makes no agent decide. Name an "
-                f"agent whose definition takes the role (COR-064 point 2).",
-            )
-        ]
-    return []
+            for finding in found
+        ),
+    ]
 
 
-def _records_read(definition: Path) -> frozenset[str]:
-    """The records an agent's definition declares it reads, from its front matter's
-    `reads.records` (COR-013); none where the front matter cannot be read."""
-    try:
-        lines = definition.read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return frozenset()
-    if not lines or lines[0].strip() != "---":
-        return frozenset()
-    end = next((i for i, line in enumerate(lines[1:], start=1) if line.strip() == "---"), None)
-    if end is None:
-        return frozenset()
-    try:
-        data = _safe_load("\n".join(lines[1:end]))
-    except YAMLError:
-        return frozenset()
-    if not isinstance(data, Mapping):
-        return frozenset()
-    reads: Any = cast("Mapping[str, Any]", data).get("reads")
-    records: Any = (
-        cast("Mapping[str, Any]", reads).get("records") if isinstance(reads, Mapping) else None
-    )
-    if not isinstance(records, list):
-        return frozenset()
-    return frozenset(str(record) for record in cast("list[Any]", records))
+def _lies_in(pointer: str, place: str) -> bool:
+    return pointer == place or pointer.startswith(f"{place}/")
 
 
 # --- types on the project's places (COR-056) ----------------------------------
