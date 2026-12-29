@@ -203,16 +203,16 @@ def test_a_brand_built_on_another_inherits_the_width_its_base_states(
 
 
 def test_a_mode_of_any_size_axis_a_key_holds_states_the_width(tmp_path: Path) -> None:
-    """The brand's own size axis `density` states the width at `compact`, and `device` says
+    """The brand's own size axis `own-density` states the width at `compact`, and `device` says
     nothing of it, so only the projector alone draws the warning."""
     root = project(tmp_path)
-    modes = {"device": ["projector"], "density": ["roomy", "compact"]}
+    modes = {"device": ["projector"], "own-density": ["roomy", "compact"]}
     brand = talk(root, SILENT, modes=modes)
-    giving_own_axis(brand, "density", "size")
+    giving_own_axis(brand, "own-density", "size")
     path = next(brand.glob("*.resolver.json"))
     resolver = json.loads(path.read_text(encoding="utf-8"))
     compact = giving(brand, "narrow", {"size": {"slide": dimension(SLIDE)}})
-    resolver["modifiers"]["density"]["contexts"]["compact"] = compact
+    resolver["modifiers"]["own-density"]["contexts"]["compact"] = compact
     write(path, json.dumps(resolver))
     assert keys_of(found(root)) == [PROJECTOR]
 
