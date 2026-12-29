@@ -34,7 +34,6 @@ import sys
 from datetime import date
 
 from _lib import (
-    acting,
     element_lines,
     field_comparison,
     field_model_lines,
@@ -47,6 +46,7 @@ from _lib import (
     picture_models,
     project_picture_lines,
     record_lines,
+    running,
     shaping_lines,
     sketch_lines,
     sketch_request_lines,
@@ -154,7 +154,7 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

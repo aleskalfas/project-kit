@@ -34,6 +34,7 @@ from _lib import (
     layout,
     numbering,
     recording,
+    running,
     shaping,
     shaping_writes,
     sketch_style,
@@ -141,7 +142,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

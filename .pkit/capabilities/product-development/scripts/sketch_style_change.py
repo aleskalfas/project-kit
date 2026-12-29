@@ -22,7 +22,7 @@ import sys
 from dataclasses import replace
 from datetime import date, datetime
 
-from _lib import acting, layout, numbering, recording, shaping_writes, sketch_style, writes
+from _lib import acting, layout, numbering, recording, running, shaping_writes, sketch_style, writes
 from _lib.acting import Context
 from _lib.shaping_writes import quoted
 
@@ -82,7 +82,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

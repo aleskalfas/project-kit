@@ -46,7 +46,6 @@ from collections.abc import Sequence
 from datetime import date
 
 from _lib import (
-    acting,
     confirmation,
     element_lines,
     field_comparison,
@@ -66,6 +65,7 @@ from _lib import (
     notes,
     project_picture_lines,
     record_lines,
+    running,
     shaping_lines,
     sketch_lines,
     sketch_request_lines,
@@ -489,7 +489,7 @@ def _indented(text: str, indent: str) -> str:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

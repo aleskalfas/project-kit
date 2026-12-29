@@ -33,6 +33,7 @@ from pathlib import Path
 from _lib import (
     acting,
     record_lines,
+    running,
     sketch_folder,
     sketch_handed,
     sketch_opened_lines,
@@ -112,7 +113,7 @@ def _of_the_pictures(opened: Opened, pictures: str) -> Iterator[str]:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

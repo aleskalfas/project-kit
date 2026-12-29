@@ -53,6 +53,7 @@ from _lib import (
     numbering,
     record_lines,
     recording,
+    running,
     shaping,
     sketch_folder,
     sketch_handed,
@@ -225,7 +226,7 @@ def _told(head: str, words: Sequence[str]) -> Iterator[str]:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

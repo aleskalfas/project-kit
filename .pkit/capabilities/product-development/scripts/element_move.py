@@ -19,7 +19,7 @@ import argparse
 import sys
 from datetime import date, datetime
 
-from _lib import acting, element_writes, elements, kinds
+from _lib import acting, element_writes, elements, kinds, running
 from _lib.acting import Context
 from _lib.recording import Acted
 from _lib.shaping_writes import quoted
@@ -77,7 +77,7 @@ def _container(acted: Acted, given: str) -> str:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

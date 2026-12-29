@@ -55,7 +55,6 @@ from pathlib import Path
 from typing import Any
 
 from _lib import (
-    acting,
     field_picture_lines,
     field_pictures,
     ids,
@@ -70,6 +69,7 @@ from _lib import (
     recording,
     redrawing,
     report_pictures,
+    running,
     writes,
 )
 from _lib.acting import Context
@@ -266,7 +266,7 @@ def _keep(
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

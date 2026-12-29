@@ -24,7 +24,7 @@ import sys
 from datetime import date
 from typing import Any
 
-from _lib import acting, ids, kinds, layout, model, numbering, recording, writes
+from _lib import acting, ids, kinds, layout, model, numbering, recording, running, writes
 from _lib.acting import Context
 from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping, as_text
@@ -158,7 +158,7 @@ def _question(exploration_id: str, product: str, content: dict[str, Any]) -> str
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

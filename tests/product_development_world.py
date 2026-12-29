@@ -49,11 +49,11 @@ MORNING = datetime(2026, 12, 11, 9, 0, tzinfo=timezone(timedelta(hours=1)))
 #: The `_lib` modules the tests read, loaded with the commands so they share them.
 LIB_NAMES = (
     *("acting", "backbone", "browser", "checks", "emitting", "explorer_document", "fetching"),
-    *("field_comparison", "field_models", "field_pictures", "field_places", "fingerprint"),
-    *("holding", "ids", "markup", "model"),
+    *("field_comparison", "field_models", "field_pictures", "field_places", "findings"),
+    *("fingerprint", "holding", "ids", "markup", "model"),
     "numbering",
     *("part_pictures", "picture_description", "picture_limits", "picture_viewer", "redrawing"),
-    "sentences",
+    *("running", "sentences"),
     "site_turns",
     *("sketch_alone", "sketch_faults", "sketch_limits", "sketch_marks", "sketch_opening"),
     *("sketch_page", "sketch_planted"),
@@ -252,6 +252,7 @@ class World:
             out=io.StringIO(),
             err=io.StringIO(),
             whom=lambda: who,
+            check=LIB["running"].whole_check,
             at=at,
             given=lambda: given,
         )

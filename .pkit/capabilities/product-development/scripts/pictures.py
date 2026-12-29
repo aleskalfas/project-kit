@@ -37,6 +37,7 @@ from _lib import (
     model,
     record_lines,
     recording,
+    running,
     sketch_limits,
     sketch_opened_lines,
     sketch_opening,
@@ -135,7 +136,7 @@ def _said(drawing_id: str, folder: str, opened: Opened) -> Iterator[str]:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

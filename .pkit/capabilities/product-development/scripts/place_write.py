@@ -47,6 +47,7 @@ from _lib import (
     ids,
     numbering,
     recording,
+    running,
     writes,
 )
 from _lib.acting import Context
@@ -115,7 +116,7 @@ def _planned(ctx: Context, files: Files, held: Holdings, place_id: str, kept: Ke
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

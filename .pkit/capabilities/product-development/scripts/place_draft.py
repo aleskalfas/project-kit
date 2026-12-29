@@ -52,6 +52,7 @@ from _lib import (
     ids,
     numbering,
     recording,
+    running,
     writes,
 )
 from _lib.acting import Context
@@ -170,7 +171,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             field_place_drafts.remove(ctx.root, target)
             ctx.say(f"The field place `{target}` says that already: there is nothing to write.")
             return
-        acting.without_errors(files)
+        acting.without_errors(ctx, files)
         shown = field_place_draft_lines.lines(planned)
         field_place_drafts.keep(ctx.root, planned.after.id, handed, shown)
     for line in shown:
@@ -202,7 +203,7 @@ def _slug_fits(slug: str | None, *, is_place: bool) -> None:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

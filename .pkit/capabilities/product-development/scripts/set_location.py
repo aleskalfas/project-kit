@@ -17,7 +17,7 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import acting, layout, listing, writes
+from _lib import acting, layout, listing, running, writes
 from _lib import config as configuration
 from _lib import location as locations
 from _lib.acting import Context
@@ -73,7 +73,7 @@ def _files_in(ctx: Context, folder: str) -> list[str]:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

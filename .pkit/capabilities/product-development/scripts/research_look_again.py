@@ -54,6 +54,7 @@ from _lib import (
     project_pictures,
     record_lines,
     recording,
+    running,
     second_looks,
     waiting_descriptions,
     writes,
@@ -204,7 +205,7 @@ def _told(why: Mapping[str, str]) -> str:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

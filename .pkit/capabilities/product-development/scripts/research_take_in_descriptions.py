@@ -39,6 +39,7 @@ from _lib import (
     kept_pictures,
     picture_acts,
     report_pictures,
+    running,
     second_looks,
     waiting_descriptions,
 )
@@ -171,7 +172,7 @@ def _staying(found: Sorted) -> str:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

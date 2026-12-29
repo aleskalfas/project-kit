@@ -81,6 +81,7 @@ from _lib import (
     numbering,
     recording,
     report_pictures,
+    running,
     writes,
 )
 from _lib.acting import Context
@@ -331,7 +332,7 @@ def _shown(root: Path, path: Path) -> str:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

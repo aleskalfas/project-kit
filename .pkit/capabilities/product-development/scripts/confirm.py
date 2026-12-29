@@ -39,6 +39,7 @@ from _lib import (
     numbering,
     recording,
     resting,
+    running,
     support,
     writes,
 )
@@ -201,7 +202,7 @@ def _verdict(
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

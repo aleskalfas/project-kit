@@ -32,7 +32,6 @@ from pathlib import Path
 from typing import Any
 
 from _lib import (
-    acting,
     field_places,
     ids,
     kept_pictures,
@@ -44,6 +43,7 @@ from _lib import (
     picture_unnumbered,
     pictures_page,
     record_lines,
+    running,
     things_at_places,
     waiting_descriptions,
 )
@@ -129,7 +129,7 @@ def _say(ctx: Context, report_id: str, rel: str, kept: Sequence[Kept]) -> None:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":
