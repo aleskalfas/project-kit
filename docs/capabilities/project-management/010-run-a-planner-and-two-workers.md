@@ -382,7 +382,11 @@ Start one session in each worker's clone, each in a terminal of its own, so that
 PKIT_AGENT=project-manager PKIT_SESSION_NAME=worker-1 claude -p --agent project-manager --output-format json "Take the seat worker-1 and run its loop."
 ```
 
-In worker-2's clone, run the same with worker-2's name. Each worker first goes on with what its clone has in flight. It then takes the next ready Task, builds it, and opens its pull request for review ([the reference, "A seat's agent and its loop"](../../../.pkit/capabilities/project-management/README.md#a-seats-agent-and-its-loop--the-pm-skills-work-loop-per-project-managementdec-059-topology-of-seats-point-8)). A session ends once nothing is ready for it, so start it again when a merge makes more Tasks ready ([the pm skill's work loop](../../../.pkit/capabilities/project-management/skills/pm/work-loop.md)).
+In worker-2's clone, run the same with worker-2's name.
+
+Each worker first goes on with what its clone has in flight. It then takes the next ready Task, builds it, and opens its pull request. Where agents review your changes, it also starts the review, once the checks let it ([the reference, "A seat's agent and its loop"](../../../.pkit/capabilities/project-management/README.md#a-seats-agent-and-its-loop--the-pm-skills-work-loop-per-project-managementdec-059-topology-of-seats-point-8)).
+
+A session ends once nothing is ready for it and its reviews have ended. Start it again when a merge makes more Tasks ready ([the pm skill's work loop](../../../.pkit/capabilities/project-management/skills/pm/work-loop.md)).
 
 In the recorded run, worker-1 took mass and time, and worker-2 took temperature, 20 seconds apart. Both changes added code at the end of one file. worker-1 later built the temperature Task too, and its report held that pull request behind the first:
 
