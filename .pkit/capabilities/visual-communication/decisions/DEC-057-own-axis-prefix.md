@@ -4,6 +4,9 @@ title: A brand's own axes carry the prefix `own-`, so every new shared axis is a
 status: proposed
 date: 2026-11-15
 author: Aleš Kalfas <kalfas.ales@gmail.com>
+nothing-to-carry-out:
+  "4": "It decides what the promise to files written before counts, which no artefact carries."
+  "5": "It says what a brand's owner renames, and that no migration is owed."
 ---
 
 **In plain terms:** a brand may add axes of its own, such as a season, beside the shared axes the foundations declare, such as the colour scheme. If the foundations later added a shared axis by a name a brand already uses, that brand would fail, so every new shared axis would need a major release of the foundations. So the name of a brand's own axis starts with `own-`, as `own-season` does, and no shared axis's name does. The two never meet, and a new shared axis is always an addition. A brand made under a release candidate, a trial version published before a final release, with an axis named `season` fails validation, which says to rename it `own-season`. The capability promises to keep accepting only what a final release accepted.
@@ -38,14 +41,13 @@ The release's comparison reads a new shared axis of the foundations, with its de
 ### 4. The promise to files written before counts what a final release accepted
 
 - **What it counts.** The format refuses no value accepted before, and every file written before still meets it (DEC-003 point 3). That covers a value or a file only where a final release of the capability accepted it.
-- **What only a release candidate accepted** may still change, or be refused, until a final release carries it. Such a change does not raise the format number (DEC-003 point 1).
-- **A library's released version** stays as it was released all the same (DEC-003 point 6).
+- **What no final release accepted,** such as what only a release candidate did, may still change or be refused. Such a change does not raise the format number (DEC-003 point 1).
 
-### 5. A brand made under a release candidate is renamed by hand
+### 5. A brand made before the first final release is renamed by hand
 
-- **What the project renames:** the axis in the brand's Resolver document, in each brand built on it that varies the axis, in each piece that names its modes, and in code that reads it. Exports and written code that carry the old key are made again.
-- **A version of the brand released under a candidate** comes over, when the project leaves the candidate, as one not yet released, with its axis renamed. A piece locked to it comes over as a draft, or as a copy where it is final (DEC-003 points 6 and 8).
-- **No migration is owed** where this is built before a final release lets a brand hold axes of its own. A migration runs while a project moves between releases, and a project on a candidate moves to no other ([the upgrade flow, "A release candidate, only on request"](../../../lifecycle/upgrade-flow.md#a-release-candidate-only-on-request)). Where such a final release comes first, a migration is owed (COR-010), and this record is reconsidered.
+- **What its owner renames:** the axis in the brand's Resolver document, in each brand built on it that varies the axis, in each piece that names its modes, and in code that reads it. Exports and written code that carry the old key are made again.
+- **A version of the brand already released** stays as it was (DEC-003 point 6). Its content comes over as a new version, under a number not yet released, with the axis renamed. A piece locked to the old one comes over as a draft, or as a copy where it is final (DEC-003 point 8).
+- **No migration is owed,** since no final release accepted what this refuses. Where a final release that lets a brand hold axes of its own comes before this is built, this record is reconsidered.
 
 ## Rationale
 
@@ -55,7 +57,7 @@ The release's comparison reads a new shared axis of the foundations, with its de
 
 **Why from the first final release.** A brand's axes are public names, and a released brand never changes. A prefix required later would leave released brands without it, and could bind only from a new major of the foundations, the move it is meant to spare.
 
-**Why a general rule for candidates, and not one exception.** A candidate is published so that a change can be tested before it ships. Were what it accepts promised for good, a fault the test finds in it could not be mended, and an exception for these axes alone would leave the next fault to another exception. The promise still covers every file that a final release accepted. The cost falls on those who try a candidate, which a project moves onto only when someone asks.
+**Why a general rule for candidates, and not one exception.** A candidate is published so that a change can be tested before it ships. Were what it accepts promised for good, a fault the test finds in it could not be mended, and an exception for these axes alone would leave the next fault to another exception. The cost falls on those who try a candidate, which a project moves onto only when someone asks.
 
 ### Alternatives considered
 
@@ -69,20 +71,18 @@ The release's comparison reads a new shared axis of the foundations, with its de
 
 - **Edits to accepted records,** made once this record is accepted. Accepting this record accepts them (COR-066 point 5). Each but DEC-004's top line carries the pointer `(refinement per [visual-communication:DEC-057-own-axis-prefix])`.
   - **DEC-003 point 1, "The format number",** after "It rises only on a change that older files cannot follow.", comes to add: "A file counts as older only where a final release of the capability accepted it."
-  - **DEC-003 point 3, "So it waits",** after "and no value accepted before is refused.", comes to add: "Only what a final release accepted counts as written or accepted before. What only a release candidate accepted may change until a final release carries it."
+  - **DEC-003 point 3, "So it waits",** after "and no value accepted before is refused.", comes to add: "Only what a final release accepted counts as written or accepted before."
   - **DEC-004's top line** comes to read as below. The passages it names stay as they stood.
     > **Partially superseded by [visual-communication:DEC-057-own-axis-prefix].** Overturned: in point 5's "Breaking changes", "once a brand can hold an axis of its own, a new shared axis, whose name may meet that axis"; in its "Not breaking", the condition "while no brand can hold an axis of its own"; and the last two sentences of the Rationale "Why a key leaves defaults out, names each axis, and sorts by name", which have such an axis wait for a major release. A brand's own axis takes the prefix `own-`, which no shared axis's name takes, so a new shared axis with its default is an addition. The rest stands.
   - **DEC-004 point 2, "The foundations name the shared axes"** comes to say that the name of each axis a brand adds takes the prefix `own-`, and no shared axis's does.
   - **DEC-004 point 11, "Fails validation"** comes to add an axis of a brand's own whose name does not take the prefix, and an axis of the foundations whose name does or is `own` alone.
   - **DEC-021 point 3, "A marked name"** comes to add that no marked name the engine holds starts with the word `own`.
   - **DEC-021 point 9, "A new shared axis is an addition while no brand can hold an axis of its own"** comes to say that a new shared axis is an addition, since each axis of a brand's own takes the prefix and no shared axis does.
+  - **DEC-021's Implications, "Point 3's form lands with its proof",** comes to say that the next final release of the capability fixes the form.
   - **DEC-021's Rationale, "Why the axis does not hold the first release":** its sentence "The clash the record of brands guards against needs a brand's own axis, which format 1 refuses." comes to read "No brand's own axis can meet the name `device`, since each takes the prefix `own-`, which no shared axis's name takes."
   - **DEC-021's Implications, "Left open", "A brand's own axes"** comes to leave open only a mode a brand adds to a shared size axis, since it could meet a later shared mode.
 - **Left as they stand:**
   - DEC-021's Context, and its Implications on DEC-004 point 5 and its Rationale, which tell what held when it was written.
-  - [visual-communication:DEC-013-shipped-library-releases] point 6 and [visual-communication:DEC-055-smallest-text-size], which rest on DEC-003 point 3 and follow it as edited.
   - [visual-communication:DEC-091-written-token-files] point 1, since the token files and the modifiers written for an axis take its name as it is.
 - **[project-kit#3274](https://github.com/aleskalfas/project-kit/issues/3274) builds points 1 to 3,** and lands before the first final release that lets a brand hold axes of its own.
-  - **The check** refuses an axis of a brand's own without the prefix, and an axis of the foundations whose name takes it or is `own` alone.
-  - **The release's comparison** reads every new shared axis as an addition.
 - **Left open:** a mode a brand adds to a shared size axis could meet a later shared mode. The change that allows such a mode decides whether it takes a prefix too.
