@@ -281,7 +281,9 @@ pkit:
         - visual-communication:DEC-092#6
         - visual-communication:DEC-095#1
         - visual-communication:DEC-095#2
+        - visual-communication:DEC-095#3
         - visual-communication:DEC-095#5
+        - visual-communication:DEC-095#7
       artefact:
         - .pkit/cli/README.md#validate
         - .pkit/permissions/README.md#the-agent-workspace
