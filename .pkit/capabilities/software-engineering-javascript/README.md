@@ -54,11 +54,10 @@ A function goes by a name that holds the names around it, as `Board.draw`. One w
 
 ## Add it to a project
 
-The software-engineer does these steps in the first change the check fails, and the project reviews them there:
+The project installs the capability first: `pkit capabilities install software-engineering-javascript`. The software-engineer then does these steps in the first change the check fails, and the project reviews them there:
 
-1. **Install the capability:** `pkit capabilities install software-engineering-javascript`.
-2. **Add Biome,** in the folder that holds the `package.json`: `npm install --save-dev --save-exact --ignore-scripts @biomejs/biome@2.6.11`. Commit `package.json` and the lock. A project with no `package.json` gets one from `npm init --yes`.
-3. **Extend the settings,** in a `biome.json` in that same folder. In a frontend one folder below the repository's root, the path starts with `../`:
+1. **Add Biome,** in the folder that holds the `package.json`: `npm install --save-dev --save-exact --ignore-scripts @biomejs/biome@2.6.11`. Commit `package.json` and the lock. A project with no `package.json` gets one from `npm init --yes`.
+2. **Extend the settings,** in a `biome.json` in that same folder. In a frontend one folder below the repository's root, the path starts with `../`:
 
    ```json
    {
@@ -66,7 +65,7 @@ The software-engineer does these steps in the first change the check fails, and 
    }
    ```
 
-4. **Name the files that hold the colours,** in the same `package.json`, each by its own path from that folder:
+3. **Name the files that hold the colours,** in the same `package.json`, each by its own path from that folder:
 
    ```json
    "software-engineering-javascript": {
@@ -74,8 +73,8 @@ The software-engineer does these steps in the first change the check fails, and 
    }
    ```
 
-5. **Keep `node_modules/` out of git.**
-6. **Run the check:** `pkit software-engineering check`. A change to any of these files touches every file the bundle covers, so format them all in this change: `npx biome format --write .`.
+4. **Keep `node_modules/` out of git.**
+5. **Run the check:** `pkit software-engineering check`. A change to any of these files touches every file the bundle covers, so format them all in this change: `npx biome format --write .`.
 
 **In a new checkout or worktree,** install the packages first, with `npm ci --ignore-scripts`, or with `--offline` too where npm's cache holds them. Until then the check fails and gives that command. It never uses another checkout's packages.
 
@@ -90,7 +89,7 @@ Each file is checked under the nearest folder above it that holds a `biome.json`
 - **A configuration with `"root": false`** stands under the one above it. Where it says `"extends": "//"`, it takes that one's settings, the bundle's among them.
 - **A file no configuration reaches** is checked under the bundle's settings, and fails for the line it lacks.
 - **A file the project's settings leave out of Biome** fails as `left-out`. Leave it out in [the floor's project file](../software-engineering/README.md#the-floors-project-file) instead, with a reason.
-- **A project that sets its own `files.includes`** replaces the bundle's. Keep `"!!**/.agent-workspace"` and `"!!**/.claude/worktrees"` in the list, since Biome stops where it meets another `biome.json` there.
+- **A project's own `files.includes`** is added after the bundle's, and replaces nothing in it. So a `"**"` in the project's list takes back in the two folders the bundle leaves out, unless `"!!**/.agent-workspace"` and `"!!**/.claude/worktrees"` follow it. With the two taken in, a run of Biome over the whole folder, such as `npx biome format --write .`, stops where it meets another `biome.json` there.
 - **The bundle's patterns,** which find most writes into a page and most colours, run apart from the project's settings, so an editor that runs Biome does not show them. The check does.
 
 ## Loosening a rule or a number
@@ -139,4 +138,4 @@ Each is reported with its reason on every run, and one without a reason fails:
 
 - **software-engineering,** whose slot for the floor's checks it fills. Its install is refused without it.
 - **Biome,** from the project's own packages. npm, or another package manager, installs it.
-- **git and `python3`,** which the floor's check needs too.
+- **git and `python3`,** which [the floor's check](../software-engineering/README.md#pkit-software-engineering-check) needs too.
