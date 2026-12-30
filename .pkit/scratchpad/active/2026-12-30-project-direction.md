@@ -176,6 +176,22 @@ Each of the 47 serious losses was given the one change that would most likely ha
 - **Naming the kind of a change of course** (beside, instead for now, instead for good, a correction) would have saved two on its own. It costs little, and a manager asks where the words leave it open.
 - **What waits keeps its reason,** since a bare number is how things begin to be lost.
 
+## The first habit, tried on the month
+
+**The trial, 30 December.** Forty moments of the month were replayed at which something had just ended and a lost thing could still be seen. A manager with today's instructions wrote the next message, and one with the habit "look back whenever something ends" beside them. Neither was told that anything was missing. The plan and the scores were fixed first, two graders judged without knowing which was which, and half of the month's serious cases stayed unread.
+
+| | Today | With the habit |
+|---|---|---|
+| Brought back the lost thing | 16% | 43% |
+| Words in a message, in the middle | 232 | 258 |
+| Other matters raised in a message | 1.6 | 2.5 |
+| How easy to follow, from 1 to 5 | 3.5 | 3.3 |
+
+- **It helps.** It was better in 13 moments, worse in none, and the same in 27. The gain, 27 points, passed the 25 set beforehand, though so few moments leave room for 15 to 41.
+- **It costs little:** messages a tenth longer, and slightly harder to follow.
+- **It is not enough.** In half of the moments neither manager raised the thing. The habit raises two things at most, and it mostly chose others that waited too. So much waited that the right one did not come up, which points to question 6, how much may be open at once.
+- **What it leaves open:** each moment was tried once for each way. And a replayed manager has the habit fresh before it, where one in a long session may stop keeping it.
+
 ## Cases to walk each answer through
 
 - **C1. A new idea in the middle.** Three focuses run, and the person says "and this too".
