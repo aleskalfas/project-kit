@@ -2695,7 +2695,7 @@ Explained in [VIEW-capabilities-areas-and-connection-points](domain-model/030-ca
 **Distinctions:**
 
 - **Install:** the operation that adds the [capability](#term-capability--capability). An install plan writes nothing ([COR-053 point 8](../../../.pkit/decisions/core/COR-053-connection-points.md#8-discovery-a-plan-predicts-the-wiring-exactly)).
-- **Suggestion:** a capability `pkit status` names as able to fill an unfilled data point. It is never an action (COR-053 point 8).
+- **Suggestion:** a capability that `pkit status`, or the end of an [install](#term-install--install), names as able to fill an unfilled data point. It is never an action (COR-053 point 8).
 - **Release plan:** `pkit release plan`, the preview of a [release step](#term-release-step--release-step). It shares only the word.
 
 ## TERM-instruction-file — instruction file

@@ -724,6 +724,7 @@ def install_kit(target_root: Path, dry_run: bool = False, refuse_proposals: bool
     _render_runtime_ignore(ctx)
     refresh_private_region(ctx)
     ensure_agent_workspace(ctx)
+    ensure_local_folder(ctx)
     provision_query_commands(ctx)
     _record_install_completion(ctx)
     if is_candidate(version):
@@ -759,6 +760,20 @@ def ensure_agent_workspace(ctx: InstallContext) -> None:
     rather than through the merge primitive.
     """
     for verb, detail in workspace.ensure(ctx.target_root, dry_run=ctx.dry_run):
+        click.echo(f"  {verb:<12} {detail}")
+
+
+def ensure_local_folder(ctx: InstallContext) -> None:
+    """Make `.pkit-local/`, where pkit keeps the working trees it makes (ADR-127 point 4).
+
+    A core step shared by `init` and `sync`, as the agent workspace's is. A folder it
+    refuses is a line, never a failure: `pkit workspace add` refuses it again. Local
+    import: the module reads git through the cleanup's, which stays off the install
+    hot path.
+    """
+    from project_kit import local_folder
+
+    for verb, detail in local_folder.ensure(ctx.target_root, dry_run=ctx.dry_run):
         click.echo(f"  {verb:<12} {detail}")
 
 

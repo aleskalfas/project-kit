@@ -19,6 +19,7 @@ pkit:
         - src/project_kit/validators.py
         - src/project_kit/sync.py
         - src/project_kit/install.py
+        - src/project_kit/local_folder.py
         - src/project_kit/upgrade.py
         - src/project_kit/cli.py
         - src/project_kit/capabilities.py
@@ -400,7 +401,7 @@ Either way, the kit-side spec at the recorded version is the source of truth for
 
 - **The methodology's content** at the recorded release: its trees, adapters included, and each installed capability the running pkit ships at the version the project records ("The downgrade guard on capability refresh", below). A project-owned path is never overwritten.
 - **Each externally-sourced capability's copy, at its pin:** the content of the source and ref its manifest records, outside its `project/` tier ("The externally-sourced origin: match the pin", below).
-- **Derivable state:** the capabilities' rules index, the deployed skills and agents, `.pkit/.gitignore` <!-- unanchored: names the file the step reads or writes, not its content -->, pkit's region of the clone's local exclude file where the project is private, the agent workspace and its line in that file, and the query commands' environments.
+- **Derivable state:** the capabilities' rules index, the deployed skills and agents, `.pkit/.gitignore` <!-- unanchored: names the file the step reads or writes, not its content -->, pkit's region of the clone's local exclude file where the project is private, the agent workspace and its line in that file, `.pkit-local/`, and the query commands' environments.
 - **The project's own paths, through merge delivery only,** in its tier that asks nothing. For Claude Code it merges `.claude/settings.json` <!-- unanchored: names the file the step reads or writes, not its content --> and `CLAUDE.md`, adding the methodology's entries and never removing one the project wrote. A tier that asks never runs in sync. Merge delivery may create its own target file where it is missing, such as `CLAUDE.md`, as merge, not as seeding.
 
 It writes no recorded version, no manifest and no seed path, runs no migration, and asks no question a data point declares ([COR-061](../decisions/core/COR-061-point-questions.md) point 4). Before it writes, it stops on a file at the index's path that is not the index ("The capabilities' rules index", above), and after its copy it says what the copy newly binds of each loaded set ("What a step newly binds", above).

@@ -57,7 +57,7 @@ The block `delegation` of the backbone configuration, owned by COR-072, holds:
 - **`areas`:** a name for each area, with its `paths`, written as path anchors are, and its `level`, both required.
 - **`tests`:** the patterns that match the project's test files. An empty list says it has none.
 - **`packages`:** the files that name the packages the project takes from outside, lock files among them, each a path or a pattern in `file`. `keys` narrows an entry to the parts that name packages, each written as names joined by dots, with `*` for any name or list item. Without `keys`, the whole file counts. Two entries for one file add up. An empty list says the project has none.
-- **`declaration`:** the person's roles, `delegate` and `reviewers.merge`, a list of agents, and their statement on publishing, `merge-publishes`. That is `false` where no merge releases or publishes, `true` where any may, or a list, not empty, of the files, as paths or patterns, that a merge must alter to do so (COR-082 point 2). `true`, or none, hands no merge on.
+- **`declaration`:** the person's roles, `delegate` and `reviewers.merge`, a list of agents, and their statement on publishing, `merge-publishes`. That is `false` where no merge releases or publishes, `true` where any may, or a list, not empty, of the files, as paths or patterns, that a merge must alter to do so (COR-082 point 2). `true`, or none, hands no merge on. It also holds `unguarded`: `true` lets a landing run merge with both the sandbox and the hook off, and absent it means `false` (refinement per ADR-130).
 
 Any other key or value is a fault (point 2), `accept` and a review by a person as a merge reviewer among them for now.
 
@@ -92,7 +92,7 @@ Any other key or value is a fault (point 2), `accept` and a review by a person a
 ### 4. One command answers for a change
 
 - **One interface.** `pkit delegation levels` answers for named paths, or for a change by its base and head, with the tip the host holds, the checkout the run started in and `--lower`. A component reads its document ([ADR-097](ADR-097-machine-output-contract.md)) and computes none of it.
-- **The caller chooses the code that judges,** since no reading can vouch for its own. For each run the merging component makes a clean checkout of the tip, and runs there the backbone the tip records or, in the methodology's own source, that checkout's own.
+- **The caller chooses the code that judges,** since no reading can vouch for its own. For each run the merging component makes a clean checkout of the tip, and runs there the backbone the tip records or, in the methodology's own source, that checkout's own. The backbone makes that checkout (refinement per ADR-130).
 - **For a change it gives:**
   - the tip, the head and the landing state;
   - whether the merge is handed on, or each reason it is not;
@@ -148,7 +148,7 @@ Removing the whole block is a raise only where it held a role (COR-072 point 3).
 
 ### 7. Each clone shows the words once
 
-- **The words** say what COR-072 point 11 and COR-082 point 5 ask, the files `merge-publishes` names among it. Where answers are handed on, they say that these rest on the reviewer the project chose. At off, they say that undoing a change does not undo what ran meanwhile.
+- **The words** say what COR-072 point 11 and COR-082 point 5 ask, the files `merge-publishes` names among it. They say whether `unguarded` is `true` (refinement per ADR-130). Where answers are handed on, they say that these rest on the reviewer the project chose. At off, they say that undoing a change does not undo what ran meanwhile.
 - **One command.** `pkit delegation words` shows the words, leaves the mark, and says that it did. Each agent and merging component runs it before it decides in a person's place. A run that meets no mark of the current version shows the words and stops, and a later run decides.
 - **The mark** is `pkit-delegation.json` in the common git folder of the clone the run was started in, which every checkout of that clone shares. It holds the version of the words shown.
 - **The version** is the values the words state, defaults written out, with a number raised by hand when the wording changes what it says. It is never the rendered text, nor a list the words do not state, such as `packages`, so neither a mended phrase nor a new package file stops anybody.

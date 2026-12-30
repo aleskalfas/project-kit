@@ -1,39 +1,40 @@
-"""Read-only inventory of how project-kit is wired in a project.
+"""`pkit status`: how project-kit is wired in a project, read once and printed as text
+or, with `--json`, as one document.
 
-Python port of the bash dispatcher's `cmd_status`. The Python CLI is now
-authoritative (the bash dispatcher is being retired); status output follows
-the #299 output convention + the ADR-011 styling layer, so it intentionally
-diverges from the legacy bash version (no status parity test enforces a match
-— only `version` and `init` remain in `tests/test_parity.py`). Styling is
-never load-bearing: under `--color never` / pipes the structure reads plain.
+The reading is `status_reading`'s, and the document `status_document`'s. This module
+prints the text, which follows the #299 output convention and the ADR-011 styling layer.
+Styling is never load-bearing: under `--color never` / pipes the structure reads plain.
+A part that could not be read says "could not tell", with the reason, and never reads as
+empty.
 
-The bash version reports `$SCRIPT_PATH` (the resolved bash dispatcher
-path) on the "Source pkit" line. When this module is invoked through
-the shim, the bash dispatcher passes its `$SCRIPT_PATH` as the
-`PKIT_SOURCE_BIN` env var. When invoked directly (e.g., after
-`uv tool install`), we fall back to the Python module path.
+The "Source pkit" line names the resolved dispatcher. When this module is invoked through
+the shim, the bash dispatcher passes its `$SCRIPT_PATH` as the `PKIT_SOURCE_BIN` env var.
+When invoked directly (e.g., after `uv tool install`), we fall back to the Python module
+path.
 """
 
 from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass, field
-from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Any
+from collections.abc import Iterable
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 
 from project_kit import cli_render, workspace
-from project_kit.install import find_source_kit, find_target_root
-from project_kit.manifest import BackboneManifest, read_backbone_manifest, read_kit_version
+from project_kit.friction_check import printable
+from project_kit.status_backbone import Backbone, LatestRelease, ReleaseLook, Standing
+from project_kit.status_deployed import Deployed
+from project_kit.status_document import render_document
+from project_kit.status_part import Part
+from project_kit.status_reading import ProjectParts, StatusReading, read_status
 
 if TYPE_CHECKING:
-    from packaging.version import Version
-
-    from project_kit.agents_overlay import AgentFindings, StaleCopy
     from project_kit.connections import Binding, PointBinding, RoleBinding, Wiring
     from project_kit.data_points import ResolvedPoint
+    from project_kit.status_reading import InstalledCapability
     from project_kit.upgrade import ComponentMove
 
 # The indent of an entry listed under a status line's label.
@@ -47,201 +48,191 @@ _UPGRADE_PREVIEW = "run `pkit upgrade --dry-run` to preview"
 # among them. Those scripts are no commands of the installed `pkit` (#2463).
 _ADAPTER_REMEDY = "pkit sync"
 
-
-def report_status() -> None:
-    """Walk the project tree and print the status report — as one run, so every
-    section that reads the wiring reads the same resolution of it (ADR-057 point 2)."""
-    from project_kit import validators
-
-    validators.as_one_run(_report_status)
+_COULD_NOT_TELL = "could not tell"
 
 
-def _report_status() -> None:
-    target_root = find_target_root()
-    if target_root is None:
-        raise click.ClickException("not inside a project tree.")
+def report_status(*, as_json: bool = False, check_release: bool = False) -> None:
+    """Read the project once, and print it as text or, *as_json*, as the document.
 
-    source_kit = find_source_kit()
+    The latest release is looked up where *check_release* asks. The text also looks it up
+    for a project that matches its pin, whose backbone line says how the pin stands.
+    """
+    if check_release:
+        look = ReleaseLook.ASKED
+    else:
+        look = ReleaseLook.NEVER if as_json else ReleaseLook.AT_A_PIN
+    reading = read_status(look)
+    if as_json:
+        click.echo(render_document(reading))
+        return
+    for line in _lines(reading, show_release=check_release):
+        click.echo(line)
+
+
+def _lines(reading: StatusReading, *, show_release: bool) -> list[str]:
     source_pkit = os.environ.get("PKIT_SOURCE_BIN") or str(Path(__file__).resolve())
-
-    click.echo()
-    click.echo(
+    lines = [
+        "",
         cli_render.style(
             "title", "project-kit status — how the methodology is wired in this project"
-        )
-    )
-    click.echo()
-    click.echo(f"  {'Project root:':<22} {target_root}")
-    click.echo(f"  {'Source pkit:':<22} {source_pkit}")
-    click.echo(f"  {'Source kit:':<22} {source_kit}")
-
-    pkit_dir = target_root / ".pkit"
-    if not pkit_dir.is_dir():
-        click.echo()
-        click.echo(
-            "  " + cli_render.style("strong", "project-kit is NOT installed in this project.")
-        )
-        click.echo("  Run 'pkit init' from this project's root to install.")
-        click.echo()
-        return
-
-    click.echo(f"  {'Kit installed at:':<22} .pkit/")
-    _report_backbone_version(target_root, source_kit)
-    _report_workspace(target_root)
-
-    _report_claude_adapter(target_root)
-    _report_capabilities(target_root, source_kit)
-    _report_documentation(target_root)
-    _report_friction(target_root)
-    _report_rule_sets(target_root)
-    _report_connections(target_root)
-    _report_data_points(target_root)
-    _report_decisions(target_root)
-    _report_skills_inventory(target_root)
-    _report_agents_inventory(target_root)
-    click.echo()
-
-
-def _report_backbone_version(target_root: Path, source_kit: Path) -> None:
-    """Installed backbone version (from the manifest) vs. what the source ships.
-
-    The at-a-glance "am I current?" line — pairs with `pkit version` (source)
-    and points at `pkit upgrade --dry-run` for the full delta when behind. Under
-    a pin the source is the pin's own release, so a record equal to it says only
-    that the project matches its pin: the line then reads as `_pinned_gloss`
-    gives it (#3556).
-    """
-    from project_kit.install import is_self_host
-    from project_kit.migrations import public_version
-    from project_kit.router import read_version_pin
-
-    manifest = read_backbone_manifest(target_root)
-    installed = manifest.backbone_version if manifest else ""
-    try:
-        source_version = read_kit_version(source_kit)
-    except OSError:
-        source_version = ""
-
-    if manifest is None:
-        click.echo(
-            f"  {'Backbone version:':<22} unknown (no manifest — `pkit upgrade` writes it "
-            "at its version)"
-        )
-        return
-    if not installed:
-        click.echo(
-            f"  {'Backbone version:':<22} unknown (`backbone_version` is empty — "
-            "`pkit upgrade` records its version)"
-        )
-        return
-    # No transition runs in the methodology's source repository (ADR-065 point 3).
-    transitions = not is_self_host(target_root, source_kit)
-    # Nor is a pin read there: the router runs the checkout's own code before any pin
-    # (ADR-039).
-    pin = read_version_pin(target_root) if transitions else None
-    # Compared as public versions, as a transition compares them (ADR-089 point 5).
-    if source_version and public_version(installed) != public_version(source_version):
-        gloss = f"source {source_version} — {_UPGRADE_PREVIEW}"
-    elif transitions and manifest.transition_incomplete:
-        gloss = "the target of an incomplete transition"
-    elif pin is not None:
-        gloss = _pinned_gloss(installed, pin)
-    else:
-        gloss = "up to date"
-    click.echo(f"  {'Backbone version:':<22} {installed}   ({gloss})")
-    if transitions and source_version:
-        _report_transition_state(target_root, source_kit, manifest, source_version)
+        ),
+        "",
+        f"  {'Project root:':<22} {reading.project_root}",
+        f"  {'Source pkit:':<22} {source_pkit}",
+        f"  {'Source kit:':<22} {reading.source_kit}",
+    ]
+    parts = reading.parts
+    if parts is None:
+        return [
+            *lines,
+            "",
+            "  " + cli_render.style("strong", "project-kit is NOT installed in this project."),
+            "  Run 'pkit init' from this project's root to install.",
+            "",
+        ]
+    lines += [
+        f"  {'Kit installed at:':<22} .pkit/",
+        *_backbone_lines(parts.backbone, reading.latest),
+        *_transition_lines(parts),
+    ]
+    if show_release:
+        lines += _release_lines(parts.backbone, reading.latest)
+    lines += _workspace_lines(parts)
+    for heading, section in (
+        ("Adapter: claude-code", _adapter_lines(parts)),
+        ("Capabilities", _capability_lines(parts)),
+        ("Documentation", _documentation_lines(parts)),
+        ("Friction", _friction_lines(parts)),
+        ("Rule sets", _rule_set_lines(parts)),
+        ("Connections", _connection_lines(parts, reading.project_root)),
+        ("Data points", _data_points_lines(parts)),
+        ("Decisions", _decision_lines(parts)),
+        ("Skills", _skill_definition_lines(parts)),
+        ("Agents", _agent_definition_lines(parts)),
+    ):
+        if section:
+            lines += ["", "  " + cli_render.style("heading", heading), *section]
+    return [*lines, ""]
 
 
-def _pinned_gloss(installed: str, pin: str) -> str:
-    """The backbone line's gloss in a pinned project whose record, *installed*,
-    is the running pkit's release, its transition complete (#3556).
+def _untold_lines(untold: Iterable[str], label: str = "") -> list[str]:
+    """What a section could not tell, one line for each reason: under *label*, the line it
+    stands in for, or beside what the section does say. A reason may quote a file, so each
+    unprintable character is written as its escape."""
+    if label:
+        return [f"    {label:<18} {_COULD_NOT_TELL}: {printable(said)}" for said in untold]
+    return [f"    {_COULD_NOT_TELL:<18} {printable(said)}" for said in untold]
 
-    The router runs a pinned project under its pin's release, so the record
-    equals that release whatever has been released since. The gloss therefore
-    says that the project matches its pin, and then how the pin stands against
-    the latest release, looked up as `pkit upgrade` looks it up (ADR-063 point
-    1): behind it, with the release named, or up to date, which it says only
-    once the lookup found no newer release. Where the lookup fails, it says
-    that it did not check, and claims neither. Under the offline marker
-    (ADR-057 point 3) it looks nothing up, and says that it did not check
-    because the marker is set.
 
-    Where the record is not the pin, neither is the running pkit, as under the
-    router's fallback or its bypass. The gloss then names the pin, and looks
-    nothing up: a pin that names no version is said to name none, whatever the
-    record holds, and any other to differ from the record. The pin file is
-    printed with each unprintable character as its escape, so nothing in it
-    moves the cursor or adds a line on the terminal status is read on.
-    """
-    from project_kit.acting_account import OFFLINE_VARIABLE
-    from project_kit.friction_check import printable
-    from project_kit.migrations import public_version
+# --- the lines above the sections -------------------------------------------------------
 
-    pinned = public_version(pin)
-    if pinned is None:
-        return f"its pin, {printable(pin)}, names no version — {_UPGRADE_PREVIEW}"
-    if pinned != public_version(installed):
-        return f"differs from its pin, {printable(pin)} — {_UPGRADE_PREVIEW}"
-    unchecked = "matches its pin; did not check for a newer release"
-    if os.environ.get(OFFLINE_VARIABLE):
-        return f"{unchecked}: the offline marker ({OFFLINE_VARIABLE}) is set"
-    latest = _latest_release()
-    if latest is None:
-        return f"{unchecked}: the release source could not be read"
-    if latest > pinned:
+
+def _backbone_lines(part: Part[Backbone], latest: LatestRelease | None) -> list[str]:
+    """The recorded version, and how it stands (`status_backbone`): the at-a-glance "am I
+    current?" line, which points at `pkit upgrade --dry-run` for the full delta."""
+    label = f"  {'Backbone version:':<22}"
+    backbone = part.value
+    if backbone is None:
+        return [f"{label} {_COULD_NOT_TELL}: {printable(said)}" for said in part.untold]
+    untold = [f"  {'':<22} {_COULD_NOT_TELL}: {printable(said)}" for said in part.untold]
+    if backbone.standing is Standing.NO_MANIFEST:
+        return [f"{label} unknown (no manifest — `pkit upgrade` writes it at its version)", *untold]
+    if backbone.standing is Standing.NO_VERSION:
+        return [
+            f"{label} unknown (`backbone_version` is empty — `pkit upgrade` records its version)",
+            *untold,
+        ]
+    if backbone.standing is Standing.UNTOLD:
+        why = "; ".join(printable(said) for said in part.untold)
+        return [
+            f"{label} {backbone.recorded}   ({_COULD_NOT_TELL} whether it is up to date: {why})"
+        ]
+    return [f"{label} {backbone.recorded}   ({_standing_gloss(backbone, latest)})", *untold]
+
+
+def _standing_gloss(backbone: Backbone, latest: LatestRelease | None) -> str:
+    """How the recorded version stands, in words. The pin file is printed with each
+    unprintable character as its escape, so nothing in it moves the cursor or adds a line
+    on the terminal status is read on."""
+    pin = printable(backbone.pin or "")
+    match backbone.standing:
+        case Standing.OTHER_RELEASE:
+            return f"source {backbone.shipped} — {_UPGRADE_PREVIEW}"
+        case Standing.INCOMPLETE:
+            return "the target of an incomplete transition"
+        case Standing.PIN_NAMES_NONE:
+            return f"its pin, {pin}, names no version — {_UPGRADE_PREVIEW}"
+        case Standing.PIN_DIFFERS:
+            return f"differs from its pin, {pin} — {_UPGRADE_PREVIEW}"
+        case Standing.MATCHES_PIN:
+            return _pinned_gloss(backbone, latest)
+        case Standing.CURRENT:
+            return "up to date"
+        case _:  # the caller has said the others
+            return _COULD_NOT_TELL
+
+
+def _pinned_gloss(backbone: Backbone, latest: LatestRelease | None) -> str:
+    """How a pin the project matches stands against the latest release (#3556): behind it,
+    with the release named, or up to date, which it says only once the look found no newer
+    release. Where the look failed, it says that it did not check, and claims neither."""
+    if latest is None or latest.version is None:
+        unchecked = latest.unchecked if latest is not None else "no look was made"
+        return f"matches its pin; did not check for a newer release: {unchecked}"
+    if latest.newer_than(backbone.recorded):
         return (
-            f"matches its pin; the pin is behind the latest release, v{latest} — {_UPGRADE_PREVIEW}"
+            f"matches its pin; the pin is behind the latest release, v{latest.version} — "
+            f"{_UPGRADE_PREVIEW}"
         )
-    return f"matches its pin; up to date: the latest release is v{latest}"
+    return f"matches its pin; up to date: the latest release is v{latest.version}"
 
 
-def _latest_release() -> Version | None:
-    """The latest release, looked up as `pkit upgrade` looks it up (ADR-063
-    point 1), or None where the lookup fails. Status reaches the release source
-    through this function alone, so its tests answer the lookup here."""
-    from project_kit.upgrade import latest_released_version
+def _release_lines(part: Part[Backbone], latest: LatestRelease | None) -> list[str]:
+    """What the look for the latest release found, where the caller asked for it."""
+    label = f"  {'Latest release:':<22}"
+    if latest is None:
+        return []
+    if latest.version is None:
+        return [f"{label} not checked: {latest.unchecked}"]
+    newer = latest.newer_than(part.value.recorded) if part.value is not None else None
+    if newer is None:
+        return [f"{label} v{latest.version}"]
+    if newer:
+        return [f"{label} v{latest.version}   (newer than this project's — {_UPGRADE_PREVIEW})"]
+    return [f"{label} v{latest.version}   (no newer than this project's)"]
 
-    return latest_released_version()
 
-
-def _report_transition_state(
-    target_root: Path, source_kit: Path, manifest: BackboneManifest, source_version: str
-) -> None:
+def _transition_lines(parts: ProjectParts) -> list[str]:
     """Beside the backbone line: an incomplete transition, and each component a
     transition to the running pkit's release would move (ADR-065 point 8).
 
-    Its caller leaves both out in the methodology's source repository, where no
-    transition ever runs (ADR-065 point 3). Each line names `pkit upgrade`, which
-    finishes an incomplete transition and moves every component listed. A
-    completion that is no version, or beside a `backbone_version` that is no
-    version, reads as none, as upgrade reads it (`replay_lower_bound`).
+    Each line names `pkit upgrade`, which finishes an incomplete transition and moves
+    every component listed. A completion that is no version, or beside a
+    `backbone_version` that is no version, reads as none, as upgrade reads it.
     """
-    from project_kit.upgrade import component_moves, replay_lower_bound
-
-    if manifest.transition_incomplete:
-        if replay_lower_bound(manifest) is None:
+    lines: list[str] = []
+    backbone = parts.backbone.value
+    if backbone is not None and backbone.incomplete:
+        if backbone.completed is None:
             state = (
                 "incomplete — no readable completion is recorded, so `pkit upgrade` runs "
                 "every backbone migration once"
             )
         else:
             state = (
-                f"incomplete — completed_version is {manifest.completed_version}; "
+                f"incomplete — completed_version is {backbone.completed}; "
                 "`pkit upgrade` finishes it"
             )
-        click.echo(f"  {'Transition:':<22} {state}")
-    try:
-        moves = component_moves(target_root, source_kit, manifest)
-    except Exception:
-        # Defensive, as the capabilities section is: a malformed record never crashes status.
-        moves = []
-    if not moves:
-        return
+        lines.append(f"  {'Transition:':<22} {state}")
+    label = f"  {'A transition moves:':<22}"
+    if parts.moves.untold != parts.backbone.untold:  # the backbone line says the same reason
+        lines += [f"{label} {_COULD_NOT_TELL}: {printable(said)}" for said in parts.moves.untold]
+    moves = parts.moves.value
+    if not moves or backbone is None:
+        return lines
     first, *rest = moves
-    click.echo(f"  {'A transition moves:':<22} {_move_line(first)}")
-    for move in rest:
-        click.echo(f"{_LIST_INDENT}{_move_line(move)}")
+    lines.append(f"{label} {_move_line(first)}")
+    lines += [f"{_LIST_INDENT}{_move_line(move)}" for move in rest]
     # Name `pkit upgrade` only where it moves something: a record ahead of this
     # pkit's stays, since a transition never moves one down (ADR-065 point 7).
     remedy = (
@@ -249,7 +240,8 @@ def _report_transition_state(
         if all(move.ahead for move in moves)
         else "`pkit upgrade` moves each one up"
     )
-    click.echo(f"{_LIST_INDENT}(this pkit ships {source_version}; {remedy})")
+    lines.append(f"{_LIST_INDENT}(this pkit ships {backbone.shipped}; {remedy})")
+    return lines
 
 
 def _move_line(move: ComponentMove) -> str:
@@ -265,192 +257,108 @@ def _move_line(move: ComponentMove) -> str:
     return f"{move.kind} {move.name}: {recorded} -> {move.bundled}"
 
 
-def _report_workspace(target_root: Path) -> None:
+def _workspace_lines(parts: ProjectParts) -> list[str]:
     """The agent workspace (#1043): whether the folder exists and whether git
     ignores it, with `pkit sync` as the remedy when either is missing — or that
     a symlink sits where the folder belongs, which is never the workspace."""
-    state = workspace.inspect(target_root)
+    label = f"  {'Agent workspace:':<22}"
+    untold = [printable(said) for said in parts.workspace.untold]
+    state = parts.workspace.value
+    if state is None:
+        return [f"{label} {_COULD_NOT_TELL}: {said}" for said in untold]
     if state.symlinked:
-        click.echo(
-            f"  {'Agent workspace:':<22} {workspace.WORKSPACE_DIR}   (a symlink, never the "
-            "workspace — remove the link, then run `pkit sync`)"
-        )
-        return
-    parts = ["present" if state.present else "missing"]
-    if not state.in_git:
-        parts.append("not a git repository, nothing to exclude it from")
+        return [
+            f"{label} {workspace.WORKSPACE_DIR}   (a symlink, never the workspace — remove the "
+            "link, then run `pkit sync`)"
+        ]
+    glosses = ["present" if state.present else "missing"]
+    if untold:
+        glosses += [f"{_COULD_NOT_TELL} {said}" for said in untold]
+    elif not state.in_git:
+        glosses.append("not a git repository, nothing to exclude it from")
     else:
-        parts.append("excluded from git" if state.excluded else "NOT excluded from git")
-    gloss = ", ".join(parts)
+        glosses.append("excluded from git" if state.excluded else "NOT excluded from git")
+    gloss = ", ".join(glosses)
     if not state.present or (state.in_git and not state.excluded):
         gloss += " — run `pkit sync`"
-    click.echo(f"  {'Agent workspace:':<22} {workspace.WORKSPACE_DIR}/   ({gloss})")
+    return [f"{label} {workspace.WORKSPACE_DIR}/   ({gloss})"]
 
 
-def _report_claude_adapter(target_root: Path) -> None:
+# --- the adapter's section --------------------------------------------------------------
+
+
+def _adapter_lines(parts: ProjectParts) -> list[str]:
     """Settings, then the skills and agents under `.claude/`, each listed under
     where pkit deployed it from, or as the project's own (#2085). Settings not
     present, and no skill or agent deployed, name `pkit sync` (#2463). Beside the
-    skills, a warning of each deployed skill a personal skill hides (#3033)."""
-    from project_kit import agent_definitions
-
-    click.echo()
-    click.echo("  " + cli_render.style("heading", "Adapter: claude-code"))
-
-    settings = target_root / ".claude" / "settings.json"
-    pre_pkit = target_root / ".claude" / "settings.json.pre-pkit"
-    if settings.is_file():
-        if pre_pkit.is_file():
-            value = "merged (backup at .claude/settings.json.pre-pkit)"
-        else:
-            value = "merged"
-    else:
-        value = f"not present (run '{_ADAPTER_REMEDY}')"
-    click.echo(f"    {'settings.json':<18} {value}")
-
-    skills = _deployed_skills(target_root)
-    for line in (
-        *_deployed_lines("skills", skills, remedy=_ADAPTER_REMEDY),
-        *_hidden_skill_lines(target_root, skills.names, _personal_skills_folder()),
-    ):
-        click.echo(line)
-    try:
-        picked = agent_definitions.answer(target_root)
-    except agent_definitions.Unreachable as exc:
-        click.echo(f"    {'agents':<18} cannot tell which definition is each agent: {exc.message}")
-    else:
-        # The remedy is named only where something ships an agent to deploy.
-        ships_agents = any(pick.agent is not None for pick in picked.picks.values())
-        deployed = _deployed_agents(target_root, picked)
-        findings = _agent_findings(target_root)
-        if findings is not None:
-            deployed.out_of_date = [_stale_entry(s) for s in findings.stale]
-        for line in _deployed_lines(
-            "agents",
-            deployed,
-            remedy=_ADAPTER_REMEDY if ships_agents else None,
-        ):
-            click.echo(line)
-        if findings is not None and findings.unread is not None and deployed.by_owner:
-            click.echo(
-                f"    {'':<18} whether each is out of date with the overlay cannot be told: "
-                f"{findings.unread}"
-            )
-    for line in _rules_index_lines(target_root):
-        click.echo(line)
-
-
-def _rules_index_lines(target_root: Path) -> list[str]:
-    """The capabilities' rules index, beside the deployed skills and agents: where it is,
-    and the capabilities whose loaded files it includes (ADR-076 point 2). Whether it is in
-    step is `pkit validate`'s; this reads the file as it is."""
-    from project_kit import loaded_rules
-
-    path = target_root / loaded_rules.INDEX_FILE
-    shown = str(loaded_rules.INDEX_FILE)
-    if not path.is_file():
-        return [f"    {'rules index':<18} {shown} not present (run 'pkit sync')"]
-    try:
-        text = path.read_text(encoding="utf-8")
-        deliveries = loaded_rules.delivery_forms(target_root)
-    except (OSError, UnicodeDecodeError):
-        return [f"    {'rules index':<18} {shown} cannot be read"]
-    form = deliveries.forms[0] if deliveries.forms and not deliveries.differing else None
-    included: list[str] = []
-    for entry in text.splitlines()[1:]:
-        named = form.file_of(entry.strip()) if form is not None else None
-        if named is not None:
-            included.append(named.split("/")[-2])
-    if not included:
-        return [f"    {'rules index':<18} {shown}, including no capability's rules"]
+    skills, a warning of each deployed skill a personal skill hides (#3033). Last, the
+    capabilities' rules index (ADR-076 point 2)."""
     return [
-        f"    {'rules index':<18} {shown}, including {len(included)} capability file(s):",
-        *(f"{_LIST_INDENT}{name}" for name in included),
+        *_settings_lines(parts),
+        *_kind_lines("skills", parts.skills),
+        *_hidden_skill_lines(parts.hidden_skills),
+        *_kind_lines("agents", parts.agents),
+        *_rules_index_lines(parts),
     ]
 
 
-@dataclass
-class _Deployed:
-    """What `.claude/` holds of one kind, skills or agents, by who it belongs to.
-
-    `by_owner` holds what pkit deployed, by where it was deployed from: `core`,
-    `project` (the project namespace) or a capability's name — `core` and
-    `project` are reserved capability names, so the three never meet. `names`
-    holds the name of each of those, in the order they were found. `own` is
-    what the project added itself, which pkit does not deploy. `stale` is a
-    deployed copy nothing ships any longer, which the next deploy removes.
-    `untold` is a deployed agent whose name the picker cannot tell, which the
-    deploy leaves as it is until the record is mended (ADR-087 point 4).
-    `out_of_date` is a deployed agent whose copy states what the overlay no
-    longer gives, which the next deploy writes again (COR-075 point 7).
-    """
-
-    by_owner: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
-    names: list[str] = field(default_factory=list[str])
-    own: list[str] = field(default_factory=list[str])
-    stale: list[str] = field(default_factory=list[str])
-    untold: list[str] = field(default_factory=list[str])
-    out_of_date: list[str] = field(default_factory=list[str])
-
-    def add(self, owner: str, name: str, shown: str | None = None) -> None:
-        """`name` deployed from `owner`, listed as `shown`, or as its name."""
-        self.by_owner.setdefault(owner, []).append(name if shown is None else shown)
-        self.names.append(name)
+def _settings_lines(parts: ProjectParts) -> list[str]:
+    settings = parts.settings.value
+    if settings is None:
+        return _untold_lines(parts.settings.untold, "settings.json")
+    if not settings.present:
+        value = f"not present (run '{_ADAPTER_REMEDY}')"
+    elif settings.backup:
+        value = "merged (backup at .claude/settings.json.pre-pkit)"
+    else:
+        value = "merged"
+    return [f"    {'settings.json':<18} {value}"]
 
 
-def _deployed_skills(target_root: Path) -> _Deployed:
-    """The skills `.claude/skills/` holds, each under where its link leads."""
-    found = _Deployed()
-    skills_dir = target_root / ".claude" / "skills"
-    if not skills_dir.is_dir():
-        return found
-    for entry in sorted(skills_dir.iterdir()):
-        link = _skill_link(entry)
-        owner = _skill_owner(link) if link is not None else None
-        if owner is None:
-            found.own.append(entry.name)
-        else:
-            found.add(owner, entry.name, f"{entry.name} -> {link}")
-    return found
+def _kind_lines(label: str, part: Part[Deployed]) -> list[str]:
+    """The skills or the agents, with what could not be told of them."""
+    if part.value is None:
+        return _untold_lines(part.untold, label)
+    remedy = _ADAPTER_REMEDY if part.value.ships else None
+    gaps = [f"    {'':<18} {_COULD_NOT_TELL}: {printable(said)}" for said in part.untold]
+    return [*_deployed_lines(label, part.value, remedy=remedy), *gaps]
 
 
-def _deployed_agents(target_root: Path, picked: Any) -> _Deployed:
-    """The agents `.claude/agents/` holds, each under the place of the definition
-    that is the agent of its name.
-
-    Agents deploy as resolved copies, not symlinks, so the deploy-time marker
-    the adapter writes into the front matter (`# managed-by: project-kit`)
-    tells pkit's copy from the project's own — the guard the deploy primitive
-    itself uses. A marked copy belongs to the place of its name's agent, as the
-    picker answers it in *picked* (ADR-087), and a name with no agent is one the
-    next deploy removes. A name the picker cannot tell is listed apart, since
-    the deploy changes nothing for it.
-    """
-    from project_kit import agent_definitions
-    from project_kit.agents import carries_deploy_mark
-
-    found = _Deployed()
-    agents_dir = target_root / ".claude" / "agents"
-    if not agents_dir.is_dir():
-        return found
-    for entry in sorted(agents_dir.iterdir()):
-        if not (entry.is_file() and entry.suffix == ".md"):
-            continue
-        name = entry.stem
-        if not carries_deploy_mark(entry):
-            found.own.append(name)
-            continue
-        pick = picked.picks.get(name)
-        if pick is not None and pick.untold is not None:
-            found.untold.append(name)
-        elif pick is None or pick.agent is None:
-            found.stale.append(name)
-        else:
-            found.add(agent_definitions.place_owner(pick.agent.place), name)
-    return found
+def _hidden_skill_lines(part: Part[tuple[Path, ...]]) -> list[str]:
+    """A warning of each deployed skill that a personal skill of the same name hides."""
+    hidden = part.value or ()
+    lines = _untold_lines(part.untold, "hidden skills")
+    if not hidden:
+        return lines
+    head = (
+        f"⚠ {len(hidden)} hidden by a personal skill of the same name, "
+        "which Claude Code runs instead:"
+    )
+    return [
+        f"    {'hidden skills':<18} {cli_render.style('warn', head)}",
+        *(f"{_LIST_INDENT}{entry.name}, by {entry}" for entry in hidden),
+        *lines,
+    ]
 
 
-def _deployed_lines(label: str, deployed: _Deployed, *, remedy: str | None) -> list[str]:
+def _rules_index_lines(parts: ProjectParts) -> list[str]:
+    from project_kit import loaded_rules
+
+    label = f"    {'rules index':<18} {loaded_rules.INDEX_FILE}"
+    index = parts.rules_index.value
+    if index is None:
+        return _untold_lines(parts.rules_index.untold, "rules index")
+    if not index.present:
+        return [f"{label} not present (run '{_ADAPTER_REMEDY}')"]
+    if not index.capabilities:
+        return [f"{label}, including no capability's rules"]
+    return [
+        f"{label}, including {len(index.capabilities)} capability file(s):",
+        *(f"{_LIST_INDENT}{name}" for name in index.capabilities),
+    ]
+
+
+def _deployed_lines(label: str, deployed: Deployed, *, remedy: str | None) -> list[str]:
     """One group per owner — core, each capability by name, the project
     namespace — then the project's own, then what the next deploy removes.
 
@@ -511,257 +419,149 @@ def _owner_phrase(owner: str) -> str:
     return f"capability {owner}"
 
 
-def _skill_owner(link: str) -> str | None:
-    """Where a deployed skill's link leads: `core` or `project` for
-    `.pkit/skills/<namespace>/`, the capability's name for
-    `.pkit/capabilities/<name>/skills/`; None for anywhere else."""
-    parts = PurePosixPath(link).parts
-    for i, part in enumerate(parts[:-2]):
-        if part != ".pkit":
-            continue
-        area, owner = parts[i + 1], parts[i + 2]
-        if area == "skills" and owner in ("core", "project"):
-            return owner
-        if area == "capabilities" and parts[i + 3 : i + 4] == ("skills",):
-            return owner
-        return None
-    return None
+# --- the capabilities and the settings --------------------------------------------------
 
 
-def _personal_skills_folder() -> Path | None:
-    """Claude Code's personal skills folder, `~/.claude/skills/`, whose skill runs
-    in place of the project's of the same name; None where no home folder is found."""
-    try:
-        return Path.home() / ".claude" / "skills"
-    except RuntimeError:
-        return None
-
-
-def _hidden_skill_lines(target_root: Path, deployed: list[str], personal: Path | None) -> list[str]:
-    """A warning of each deployed skill that a personal skill of the same name hides:
-    a folder of that name in `personal`, which Claude Code runs instead.
-
-    Reads names only, asking whether each deployed name is a folder there, and follows
-    a link in place of that folder or of `personal` itself. A folder that is the
-    deployed skill's own, as where the project's root is the home folder, hides
-    nothing. Says nothing where `personal` is missing or hides no deployed skill.
-    """
-    if personal is None:
-        return []
-    project = target_root / ".claude" / "skills"
-    hidden: list[Path] = []
-    for name in deployed:
-        entry = personal / name
-        try:
-            if entry.is_dir() and entry.resolve() != (project / name).resolve():
-                hidden.append(entry)
-        except (OSError, RuntimeError):  # unreadable, or a link loop before Python 3.13
-            continue
-    if not hidden:
-        return []
-    head = (
-        f"⚠ {len(hidden)} hidden by a personal skill of the same name, "
-        "which Claude Code runs instead:"
-    )
-    return [
-        f"    {'hidden skills':<18} {cli_render.style('warn', head)}",
-        *(f"{_LIST_INDENT}{entry.name}, by {entry}" for entry in hidden),
-    ]
-
-
-def _report_capabilities(target_root: Path, source_kit: Path) -> None:
-    """Surface installed + available capabilities (per COR-017).
-
-    Imports `capabilities` lazily so a project pre-dating capabilities
-    (no `.pkit/capabilities/` and no capability entries in the manifest)
-    still gets a clean section, and so the heavier capabilities module
-    isn't loaded for every status invocation.
-    """
-    from project_kit import capabilities as caps
-
-    click.echo()
-    click.echo("  " + cli_render.style("heading", "Capabilities"))
-
-    try:
-        available, installed = caps.list_capabilities(target_root, source_kit)
-        origins = caps.installed_capability_origins(target_root)
-    except Exception:
-        # Defensive: missing/malformed manifest shouldn't crash status.
-        available, installed, origins = [], [], {}
-
-    available_value = ", ".join(available) if available else "(none)"
-    click.echo(f"    {'available':<18} {available_value}")
-
-    # Mark each installed capability whose origin is not the default, so that an
-    # incubated one (COR-031), the project's own source, and an externally-sourced
-    # one (COR-041), a copy of another repository's, are each told from a
-    # kit-shipped one. An externally-sourced one names its pin beside the mark
-    # (ADR-040 point 3).
-    if installed:
-        labelled: list[str] = []
-        for name in installed:
-            origin = origins.get(name, caps.KIT_SHIPPED)
-            mark = caps.origin_mark(origin)
-            pin = (
-                caps.read_capability_pin(target_root, name)
-                if origin == caps.EXTERNALLY_SOURCED
-                else None
-            )
-            if pin is not None:
-                mark = f"{mark} from {caps.pin_text(pin)}"
-            labelled.append(f"{name} ({mark})" if mark else name)
-        installed_value = ", ".join(labelled)
-    else:
-        installed_value = "(none)"
-    click.echo(f"    {'installed':<18} {installed_value}")
-    _report_suggestions(target_root, source_kit)
-
-
-def _report_suggestions(target_root: Path, source_kit: Path) -> None:
-    """Capabilities of the local catalogue that would answer an unmet need of the
-    wiring — an unfilled data point, a targeted role nobody provides, an upstream
-    not installed (COR-053 point 8). Read from package metadata on disk only;
-    nothing is fetched and nothing is installed: a suggestion is never an action.
-    Shown only when there is one. Reads forgivingly: a broken declaration is
-    validate's finding."""
+def _capability_lines(parts: ProjectParts) -> list[str]:
+    """The capabilities this pkit ships and those installed (COR-017), then those of the
+    local catalogue that would answer an unmet need of the wiring (COR-053 point 8): a
+    suggestion is never an action, and is shown only when there is one."""
     from project_kit import capability_plans as plans
 
-    try:
-        found = plans.suggest(target_root, source_kit)
-    except Exception:  # soft probe
-        return
-    if not found:
-        return
-    click.echo(f"    {'suggested':<18} {len(found)} from local catalogues (nothing is installed):")
-    for suggestion in found:
-        click.echo(f"{_LIST_INDENT}{plans.suggestion_line(suggestion)}")
+    lines: list[str] = []
+    gaps: list[str] = []
+    for label, part, names in (
+        ("available", parts.available, [c.name for c in parts.available.value or ()]),
+        ("installed", parts.installed, [_marked(c) for c in parts.installed.value or ()]),
+    ):
+        if part.value is None:
+            lines += _untold_lines(part.untold, label)
+        else:
+            lines.append(f"    {label:<18} {', '.join(names) if names else '(none)'}")
+            gaps += part.untold
+    lines += _untold_lines(gaps)
+    suggestions = parts.suggestions.value
+    if suggestions is None:
+        return [*lines, *_untold_lines(parts.suggestions.untold, "suggested")]
+    if suggestions:
+        count = f"{len(suggestions)} from local catalogues"
+        lines.append(f"    {'suggested':<18} {count} (nothing is installed):")
+        lines += [f"{_LIST_INDENT}{plans.suggestion_line(s)}" for s in suggestions]
+    return lines
 
 
-def _report_documentation(target_root: Path) -> None:
+def _marked(capability: InstalledCapability) -> str:
+    """An installed capability, marked where its origin is not the default, so that an
+    incubated one (COR-031), the project's own source, and an externally-sourced one
+    (COR-041), a copy of another repository's, are each told from a kit-shipped one. An
+    externally-sourced one names its pin beside the mark (ADR-040 point 3)."""
+    from project_kit import capabilities as caps
+
+    mark = caps.origin_mark(capability.origin)
+    if capability.pin is not None:
+        mark = f"{mark} from {caps.pin_text(capability.pin)}"
+    return f"{capability.name} ({mark})" if mark else capability.name
+
+
+def _documentation_lines(parts: ProjectParts) -> list[str]:
     """The two documentation roots with their source, then every recorded
     location — those inside the internal root, then those outside it
-    (COR-049 points 6 and 7).
+    (COR-049 points 6 and 7), in a fixed order."""
+    from project_kit import docs_roots
 
-    One line per root, one per recorded location, in a fixed order, so the
-    same repository state always renders the same lines. Reads forgivingly:
-    an unreadable configuration shows the defaults.
-    """
-    from project_kit import agent_overlay_values, docs_roots
-
-    click.echo()
-    click.echo("  " + cli_render.style("heading", "Documentation"))
-    roots = docs_roots.resolve_roots(target_root)
-    for label, audience in (
-        ("user root", docs_roots.USER_KEY),
-        ("internal root", docs_roots.INTERNAL_KEY),
-    ):
-        path, source = roots.for_audience(audience)
-        click.echo(f"    {label:<18} {path.as_posix()}/   ({source.value})")
-    try:
-        inside = docs_roots.inside_root(target_root, roots)
-        outside = docs_roots.outside_root(target_root, roots)
-    except agent_overlay_values.OverlayUnread as exc:
-        # What the overlay records cannot be told (ADR-110 point 1): said, never empty.
-        click.echo(f"    {'recorded':<18} cannot tell: {exc.message}")
-        inside, outside = [], []
-    except Exception:  # soft probe; a reader or rule it cannot reach is validate's finding
-        inside, outside = [], []
-    for label, where, recorded in (
-        ("inside root", "inside", inside),
-        ("outside root", "outside", outside),
-    ):
-        if not recorded:
-            continue
-        click.echo(
-            f"    {label:<18} {len(recorded)} recorded location(s) {where} the internal root:"
-        )
-        for rec in recorded:
-            owner = "" if rec.component == docs_roots.BACKBONE else f" ({rec.component})"
-            click.echo(f"{_LIST_INDENT}{rec.name}{owner} -> {rec.path.as_posix()}")
+    documentation = parts.documentation.value
+    lines: list[str] = []
+    if documentation is not None:
+        for label, audience in (
+            ("user root", docs_roots.USER_KEY),
+            ("internal root", docs_roots.INTERNAL_KEY),
+        ):
+            path, source = documentation.roots.for_audience(audience)
+            lines.append(f"    {label:<18} {path.as_posix()}/   ({source.value})")
+        for label, where, recorded in (
+            ("inside root", "inside", documentation.inside),
+            ("outside root", "outside", documentation.outside),
+        ):
+            if not recorded:
+                continue
+            lines.append(
+                f"    {label:<18} {len(recorded)} recorded location(s) {where} the internal root:"
+            )
+            for rec in recorded:
+                owner = "" if rec.component == docs_roots.BACKBONE else f" ({rec.component})"
+                lines.append(f"{_LIST_INDENT}{rec.name}{owner} -> {rec.path.as_posix()}")
+    return [*lines, *_untold_lines(parts.documentation.untold)]
 
 
-def _report_friction(target_root: Path) -> None:
+def _friction_lines(parts: ProjectParts) -> list[str]:
     """The friction settings discovery reads (COR-050 point 14): the mode, then
     each declared place, surface and excluded path — the project's in written
     order, then each capability's, tagged with the capability.
 
     Places are always shown, so a project sees at a glance that it declares
     none; surface and exclude only when declared. Rule-set folders are places
-    by the location rule, not by declaration, and are not listed. Reads
-    forgivingly, as discovery does; `pkit validate` reports a malformed
-    setting.
+    by the location rule, not by declaration, and are not listed.
     """
-    from project_kit.friction_discovery import read_friction_settings
-
-    click.echo()
-    click.echo("  " + cli_render.style("heading", "Friction"))
-    try:
-        settings = read_friction_settings(target_root)
-    except Exception:  # soft probe; a broken configuration is validate's finding
-        return
-    # A value the reader does not recognise falls back to the default, and says so.
-    mode_source = "explicit" if settings.mode == settings.mode_or_default else "default"
-    click.echo(f"    {'mode':<18} {settings.mode_or_default}   ({mode_source})")
-    if not settings.places:
-        click.echo(f"    {'places':<18} none declared")
-    for label, declared in (
-        ("places", settings.places),
-        ("surface", settings.surface),
-        ("exclude", settings.exclude),
-    ):
-        if not declared:
-            continue
-        click.echo(f"    {label:<18} {len(declared)} declared:")
-        for entry in declared:
-            owner = "" if entry.source == "project" else f" ({entry.source.split(':', 1)[-1]})"
-            click.echo(f"{_LIST_INDENT}{entry.resolved}{owner}")
+    settings = parts.friction.value
+    lines: list[str] = []
+    if settings is not None:
+        # A value the reader does not recognise falls back to the default, and says so.
+        mode_source = "explicit" if settings.mode == settings.mode_or_default else "default"
+        lines.append(f"    {'mode':<18} {settings.mode_or_default}   ({mode_source})")
+        if not settings.places:
+            lines.append(f"    {'places':<18} none declared")
+        for label, declared in (
+            ("places", settings.places),
+            ("surface", settings.surface),
+            ("exclude", settings.exclude),
+        ):
+            if not declared:
+                continue
+            lines.append(f"    {label:<18} {len(declared)} declared:")
+            for entry in declared:
+                owner = "" if entry.source == "project" else f" ({entry.source.split(':', 1)[-1]})"
+                lines.append(f"{_LIST_INDENT}{entry.resolved}{owner}")
+    return [*lines, *_untold_lines(parts.friction.untold)]
 
 
-def _report_rule_sets(target_root: Path) -> None:
+def _rule_set_lines(parts: ProjectParts) -> list[str]:
     """The rule sets found, then each inheritance pin whose inherited set has moved
-    to another major, with the edit that re-pins it (COR-051 point 7).
-
-    The pins are the ones `pkit validate` fails under `versions`, from the same
-    computation (`rule_sets.pin_checks`), so the two never disagree; status
-    shows each beside that failure with its fix. Reads forgivingly: a rule set
-    that cannot be read is validate's finding.
-    """
-    from project_kit import rule_sets
-
-    click.echo()
-    click.echo("  " + cli_render.style("heading", "Rule sets"))
-    try:
-        discovery = rule_sets.discover_rule_sets(target_root)
-        checks = rule_sets.pin_checks(discovery)
-    except Exception:  # soft probe; a broken rule set is validate's finding
-        return
+    to another major, with the edit that re-pins it (COR-051 point 7)."""
+    found = parts.rule_sets.value
+    untold = _untold_lines(parts.rule_sets.untold)
+    if found is None:
+        return untold
+    discovery, checks = found.discovery, found.checks
     if not discovery.rule_sets and not discovery.unreadable:
-        click.echo(f"    {'found':<18} none")
-        return
+        return [f"    {'found':<18} none", *untold]
     unreadable = f", {len(discovery.unreadable)} unreadable" if discovery.unreadable else ""
-    click.echo(
+    lines = [
         f"    {'found':<18} {len(discovery.rule_sets)} rule set(s){unreadable}, "
         f"{len(discovery.rules)} rule(s)"
-    )
+    ]
     behind = [check for check in checks if check.repinned is not None]
     if not checks:
-        click.echo(f"    {'pins':<18} none")
+        lines.append(f"    {'pins':<18} none")
     elif not behind:
-        click.echo(f"    {'pins':<18} {len(checks)} checked, all current")
+        lines.append(f"    {'pins':<18} {len(checks)} checked, all current")
     else:
-        click.echo(
+        lines.append(
             f"    {'pins':<18} {len(checks)} checked, {len(behind)} behind the inherited "
             f"set's major:"
         )
         for check in behind:
-            click.echo(
+            lines.append(
                 f"{_LIST_INDENT}{check.rule_set.citation} pins {check.pin}; "
                 f"{check.inherited.citation} is at {check.inherited.version}"
             )
-            click.echo(f"{_LIST_INDENT}  fix: {check.fix}")
+            lines.append(f"{_LIST_INDENT}  fix: {check.fix}")
+    return [*lines, *untold]
 
 
-def _report_connections(target_root: Path) -> None:
+# --- the wiring -------------------------------------------------------------------------
+
+
+def _connection_lines(parts: ProjectParts, target_root: Path) -> list[str]:
     """The resolved wiring (COR-053 point 7): who answers each role, then what
     reaches each point, then the counterparts that reach none.
 
@@ -771,26 +571,19 @@ def _report_connections(target_root: Path) -> None:
     provides it. Per point an active provider defines: the project filler and
     the counterparts bound to it, the inert ones with why, and each mandatory
     mark it leaves unmet. What a data point resolves to, and how its fillers
-    combine, is the Data points section's, below — not repeated here.
-
-    The wiring is `pkit validate`'s own (`connections.shared_wiring`), so the
-    two never disagree; its findings are validate's to report. Reads
-    forgivingly: a failure to resolve leaves the section with its heading only.
+    combine, is the Data points section's — not repeated here.
     """
-    from project_kit import connections
-
-    click.echo()
-    click.echo("  " + cli_render.style("heading", "Connections"))
-    try:
-        wiring = connections.shared_wiring(target_root)
-    except Exception:  # soft probe; a broken declaration is validate's finding
-        return
-    for line in (
-        *_role_lines(wiring),
-        *_point_lines(wiring, target_root),
-        *_unreached_lines(wiring),
-    ):
-        click.echo(line)
+    wiring = parts.connections.value
+    lines = (
+        [
+            *_role_lines(wiring),
+            *_point_lines(wiring, target_root),
+            *_unreached_lines(wiring),
+        ]
+        if wiring is not None
+        else []
+    )
+    return [*lines, *_untold_lines(parts.connections.untold)]
 
 
 def _role_lines(wiring: Wiring) -> list[str]:
@@ -936,37 +729,25 @@ def _mark(wiring: Wiring, binding: Binding) -> str:
     return " · mandatory" if binding.counterpart.mandatory is not None else ""
 
 
-def _report_data_points(target_root: Path) -> None:
+def _data_points_lines(parts: ProjectParts) -> list[str]:
     """How each data point resolved, and why (COR-052 point 7): where project
     fillers live, then per point its policy, its value or why it has none, and
-    every filler considered — taken, inert or passed over, with the reason.
-
-    The resolution is `pkit validate`'s own (`data_points`), so the two never
-    disagree; its findings are validate's to report. Command fillers run here as
-    they do there, under the query policy. Reads forgivingly: a failure to
-    resolve leaves the section with its heading only.
-    """
-    from project_kit import connections, data_points
-
-    click.echo()
-    click.echo("  " + cli_render.style("heading", "Data points"))
-    try:
-        prefix = connections.fillers_prefix(target_root)
-        resolution = data_points.shared_resolution(target_root)
-    except Exception:  # soft probe; a broken declaration is validate's finding
-        return
-    click.echo(f"    {'fillers':<18} {prefix.as_posix()}/   ({resolution.filler_files} file(s))")
+    every filler considered — taken, inert or passed over, with the reason."""
+    untold = _untold_lines(parts.data_points.untold)
+    if parts.data_points.value is None:
+        return untold
+    prefix, resolution = parts.data_points.value.prefix, parts.data_points.value.resolution
+    lines = [f"    {'fillers':<18} {prefix.as_posix()}/   ({resolution.filler_files} file(s))"]
     if not resolution.points:
-        click.echo(f"    {'points':<18} none defined")
-        return
+        return [*lines, f"    {'points':<18} none defined", *untold]
     resolved = sum(1 for p in resolution.points if p.resolved)
-    click.echo(
+    lines.append(
         f"    {'points':<18} {len(resolution.points)} defined: {resolved} resolved, "
         f"{len(resolution.points) - resolved} unresolved"
     )
     for point in resolution.points:
-        for line in _data_point_lines(point):
-            click.echo(line)
+        lines += _data_point_lines(point)
+    return [*lines, *untold]
 
 
 def _data_point_lines(point: ResolvedPoint) -> list[str]:
@@ -1039,184 +820,60 @@ def _compact(value: object, limit: int = 72) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-def _report_decisions(target_root: Path) -> None:
-    click.echo()
-    click.echo("  " + cli_render.style("heading", "Decisions"))
-    cor_count = _count_files(target_root / ".pkit" / "decisions" / "core", "COR-*.md")
-    prj_count = _count_files(target_root / ".pkit" / "decisions" / "project", "PRJ-*.md")
-    click.echo(f"    {'core':<18} {cor_count} records")
-    click.echo(f"    {'project':<18} {prj_count} records")
-
-    # ADR namespace (per COR-025). Overlay-resolved; reported only if
-    # configured and the directory exists, and said to be untold where the
-    # folder cannot be told (ADR-110 point 1).
-    from project_kit import agent_overlay_values, lifecycle_ownership
-    from project_kit.decisions import resolve_adr_records_dir
-
-    try:
-        adr_dir = resolve_adr_records_dir(target_root)
-    except (
-        agent_overlay_values.Unreachable,
-        agent_overlay_values.OverlayUnread,
-        lifecycle_ownership.Unreachable,
-    ) as exc:
-        click.echo(f"    {'adr':<18} cannot tell: {exc.message}")
-        return
-    except Exception:  # soft probe; absence is fine
-        return
-    adr_count = _count_files(adr_dir, "ADR-*.md")
-    click.echo(f"    {'adr':<18} {adr_count} records")
+# --- the counts -------------------------------------------------------------------------
 
 
-def _report_skills_inventory(target_root: Path) -> None:
-    click.echo()
-    click.echo("  " + cli_render.style("heading", "Skills"))
-    core_count = _count_artifacts(target_root / ".pkit" / "skills" / "core")
-    project_count = _count_artifacts(target_root / ".pkit" / "skills" / "project")
-    click.echo(f"    {'core':<18} {core_count}")
-    click.echo(f"    {'project':<18} {project_count}")
-
-
-def _report_agents_inventory(target_root: Path) -> None:
-    agents_root = target_root / ".pkit" / "agents"
-    if not agents_root.is_dir():
-        return
-    click.echo()
-    click.echo("  " + cli_render.style("heading", "Agents"))
-    core_count = _count_artifacts(agents_root / "core")
-    project_count = _count_artifacts(agents_root / "project")
-    click.echo(f"    {'core':<18} {core_count}")
-    click.echo(f"    {'project':<18} {project_count}")
-    for line in _optional_reads_lines(target_root):
-        click.echo(line)
-    for line in _unmatched_paths_lines(target_root):
-        click.echo(line)
-    for line in _grant_lines(target_root):
-        click.echo(line)
-
-
-def _grant_lines(target_root: Path) -> list[str]:
-    """Which agents each grant reaches through the project's choice, who can be chosen
-    and what that rests on, in `pkit agents`' words (`agent_grant_report.blocks`).
-    Nothing where no grant starts an agent so, or where the overlay does not read,
-    which the optional categories' line already says."""
-    from project_kit import agent_grant_report, agent_grants
-
-    try:
-        blocks = agent_grant_report.blocks(target_root)
-    except agent_grants.OverlayUntold:
-        return []
-    except Exception as exc:  # a soft probe: status fails on none, and says what it lacks
-        return [f"    {'grants':<18} which agents each reaches cannot be told: {exc}"]
+def _decision_lines(parts: ProjectParts) -> list[str]:
+    """The records each space holds. The ADR space (COR-025) is the overlay's to name, and
+    is reported only where the project configures it."""
+    decisions = parts.decisions.value
     lines: list[str] = []
-    for block in blocks:
+    if decisions is not None:
+        lines += [
+            f"    {'core':<18} {decisions.core} records",
+            f"    {'project':<18} {decisions.project} records",
+        ]
+        if decisions.adr is not None:
+            lines.append(f"    {'adr':<18} {decisions.adr} records")
+    return [*lines, *_untold_lines(parts.decisions.untold)]
+
+
+def _skill_definition_lines(parts: ProjectParts) -> list[str]:
+    counts = parts.skill_definitions.value
+    if counts is None:
+        return _untold_lines(parts.skill_definitions.untold)
+    return [f"    {'core':<18} {counts.core}", f"    {'project':<18} {counts.project}"]
+
+
+def _agent_definition_lines(parts: ProjectParts) -> list[str]:
+    """The counts, then each optional category the overlay leaves undefined (ADR-052
+    point 5) and each overlay path an agent reads that matches no file, in `pkit agents`'
+    own words, and last the agents each grant reaches. No section where the project's
+    tree holds no agents area."""
+    from project_kit import agents_overlay
+
+    definitions = parts.agent_definitions.value
+    untold = _untold_lines(parts.agent_definitions.untold)
+    if definitions is None:
+        return untold
+    lines = [
+        f"    {'core':<18} {definitions.counts.core}",
+        f"    {'project':<18} {definitions.counts.project}",
+    ]
+    if definitions.undefined:
+        told = agents_overlay.optional_reads_line(definitions.undefined)
+        lines.append(f"    {'overlay':<18} {told}")
+    if definitions.unmatched:
+        told = agents_overlay.unmatched_paths_line(definitions.unmatched)
+        lines.append(f"    {'paths':<18} {told}")
+    return [*lines, *untold, *_grant_lines(parts)]
+
+
+def _grant_lines(parts: ProjectParts) -> list[str]:
+    """Which agents each grant reaches through the project's choice, who can be chosen and
+    what that rests on, in `pkit agents`' words. Nothing where no grant starts an agent so."""
+    lines = _untold_lines(parts.agent_grants.untold, "grants")
+    for block in parts.agent_grants.value or ():
         lines.append(f"    {block.heading} ({block.gloss}):")
         lines += [f"      {line}" for line in block.lines]
     return lines
-
-
-def _agent_findings(target_root: Path) -> AgentFindings | None:
-    """`pkit agents`' own findings of the copies and the paths (COR-075 point 7),
-    computed once for the report, or None where they cannot be computed, such as
-    where the picker, the reader of overlay values or the rule for comparing paths
-    cannot be reached: status reads forgivingly, and leaves those lines out."""
-    from project_kit import agents_overlay, validators
-
-    def compute() -> AgentFindings | None:
-        try:
-            return agents_overlay.agent_findings(target_root)
-        except Exception:  # a soft probe, as the optional reads line's: status fails on none
-            return None
-
-    return validators.once_per_run(("agent-findings", str(target_root)), compute)
-
-
-def _stale_entry(stale: StaleCopy) -> str:
-    """An out-of-date copy as the adapter section lists it: its name, and why where
-    the copy records no mapping to hold against the overlay."""
-    return f"{stale.agent} ({stale.why})" if stale.why else stale.agent
-
-
-def _unmatched_paths_lines(target_root: Path) -> list[str]:
-    """Beside the optional categories' line: each overlay path an agent reads that
-    matches no file, in `pkit agents`' words (`agents_overlay.unmatched_paths_line`).
-    Nothing where every such path matches, or where the overlay does not read,
-    which the optional categories' line already says."""
-    from project_kit import agents_overlay
-
-    findings = _agent_findings(target_root)
-    if findings is None or not findings.unmatched:
-        return []
-    return [f"    {'paths':<18} {agents_overlay.unmatched_paths_line(findings.unmatched)}"]
-
-
-def _optional_reads_lines(target_root: Path) -> list[str]:
-    """Beside the counts: each optional category the overlay leaves undefined, with
-    the agents that deploy without it (ADR-052 point 5). Nothing where every such
-    category is defined.
-
-    The scan and the words are `pkit agents`' own (`agents_overlay`), so the two
-    never disagree. An overlay that does not read is said to be so on the line, since
-    what it leaves undefined cannot be told (ADR-110 point 1). Otherwise it reads
-    forgivingly: a picker or a reader that cannot be reached leaves the line out.
-    """
-    from project_kit import agent_overlay_values, agents_overlay
-
-    try:
-        undefined = agents_overlay.undefined_optional_reads(target_root)
-    except agent_overlay_values.OverlayUnread as exc:
-        return [f"    {'overlay':<18} cannot tell: {exc.message}"]
-    except Exception:  # soft probe; status fails on no picker or reader it cannot read
-        return []
-    if not undefined:
-        return []
-    return [f"    {'overlay':<18} {agents_overlay.optional_reads_line(undefined)}"]
-
-
-def _list_subdir_names(parent: Path) -> list[str]:
-    if not parent.is_dir():
-        return []
-    return sorted(p.name for p in parent.iterdir() if p.is_dir())
-
-
-def _count_files(parent: Path, pattern: str) -> int:
-    if not parent.is_dir():
-        return 0
-    return sum(1 for _ in parent.rglob(pattern) if _.is_file())
-
-
-def _count_artifacts(parent: Path) -> int:
-    """Count file-bearing artifacts (skills, agents) under a namespace dir.
-
-    Per COR-015 each artifact lives either as a flat `<name>.md` or as a
-    folder `<name>/<name>.md`. Both shapes count as one artifact each.
-    Ignores `.gitkeep` and similar non-artifact entries.
-    """
-    if not parent.is_dir():
-        return 0
-    count = 0
-    for entry in parent.iterdir():
-        if (entry.is_file() and entry.suffix == ".md") or (
-            entry.is_dir() and (entry / f"{entry.name}.md").is_file()
-        ):
-            count += 1
-    return count
-
-
-def _skill_link(entry: Path) -> str | None:
-    """The link a deployed skill `entry` under `.claude/skills/` carries, or None.
-
-    Pre-COR-015: `.claude/skills/<name>` is a directory-symlink to
-    `.pkit/skills/<ns>/<name>/`. Post-COR-015: `.claude/skills/<name>/`
-    is a real directory containing a `SKILL.md` symlink to the skill's file in
-    `.pkit/skills/<ns>/` or in a capability's `skills/` folder, flat
-    (`<name>.md`) or folder (`<name>/<name>.md`). Both shapes return the link
-    as written; an entry with neither returns None. Where the link leads is
-    `_skill_owner`'s question.
-    """
-    if entry.is_symlink():
-        return os.readlink(entry)
-    inner = entry / "SKILL.md"
-    if entry.is_dir() and inner.is_symlink():
-        return os.readlink(inner)
-    return None

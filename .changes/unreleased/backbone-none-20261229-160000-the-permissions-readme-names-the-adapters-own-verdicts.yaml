@@ -1,0 +1,7 @@
+component: backbone
+kind: none
+body: >
+  The permissions README says that an adapter's hook gives verdicts of its own,
+  Claude Code's deny on a file tool's write into `.pkit-local/guarded/` among
+  them. The code that gives it is the adapter's, and nothing in the backbone's
+  behaviour changes.

@@ -1,0 +1,12 @@
+component: backbone
+kind: patch
+custom:
+  category: Fixed
+body: >
+  A capability's validator that runs out of its 30 seconds no longer reads as
+  an error the validator found (#4287). `pkit validate` says that it gave no
+  answer in time, and counts it apart in its closing line: `1 validator(s) gave
+  no answer in time; 0 other error(s) found.` It still fails, since a check that
+  gave no answer is never a pass. `pkit refs lookup` with many ids at once is
+  faster too: it finds the folder of ADRs once for them all, and reads the
+  manifest once.

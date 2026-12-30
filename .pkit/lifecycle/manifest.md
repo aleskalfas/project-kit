@@ -105,6 +105,7 @@ pkit:
         - "COR-079#8"
         - "ADR-124#1"
         - "ADR-127#3"
+        - ADR-131
 ---
 
 # Manifest schema
@@ -1214,7 +1215,7 @@ Both then list the roles, points and findings that change. A plan writes nothing
 - The role blocks a plan judges are those of the artefacts in the places declared now. So a place the operation adds or removes is not walked in advance.
 - Rule-set pins are relations between rule-set files, not connections, and are left out of the difference.
 
-**Suggestions — a suggestion is never an action.** Where the live wiring has an unmet need, the status report names each capability of the local catalogue not installed whose package would answer it:
+**Suggestions — a suggestion is never an action.** Where the live wiring has an unmet need, the status report names each capability of the local catalogue not installed whose package would answer it. An install ends by naming those that would answer the capability it installed. The needs are:
 
 - a data point filled by nothing but its default, answered by a contribution at the point's version
 - a role an installed counterpart targets and no installed capability provides, answered by the role among its roles

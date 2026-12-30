@@ -1066,13 +1066,15 @@ def lookup_citations(target_root: Path, citations: Collection[str]) -> list[Look
     and an id the record neither holds nor retires is a problem. A point that resolves
     comes with its record's partial-supersession line, where the record has one
     (`Lookup.partial_supersession`). The rule sets are
-    discovered once, and each record read once, however many citations name it. Each
-    file found says whether it arrives as a synced copy (`Lookup.received`).
+    discovered once, the ADR folder found once, and each record read once, however many
+    citations name it. Each file found says whether it arrives as a synced copy
+    (`Lookup.received`).
     """
     from project_kit import document_parts, record_points
     from project_kit.decisions_validate import synced_record_test
 
     discovery: rule_sets.RuleSetDiscovery | None = None
+    adr_folder = adr_folder_once(target_root)
     texts: dict[Path, str | None] = {}
 
     def read(path: Path) -> str | None:
@@ -1131,7 +1133,7 @@ def lookup_citations(target_root: Path, citations: Collection[str]) -> list[Look
             found.append(Lookup(citation, (rule.location,), path=rule.path, anchor=anchor))
             continue
         record, point = record_points.split_anchor(citation)
-        path = resolve_record(target_root, record)
+        path = resolve_record(target_root, record, adr_folder=adr_folder)
         adr = path is None and record.startswith("ADR-") and RECORD_RE.match(record)
         untold = decisions.adr_folder_untold(target_root) if adr else None
         if untold is not None:

@@ -498,7 +498,7 @@ def test_a_reader_behind_is_told_once(repo: AdopterRepo) -> None:
         if issue.location == agent_categories.MODULE.as_posix()
     ]
     assert len(at_the_module) == 1
-    assert "cannot be told" in _says("status")
+    assert "could not tell: which agents each grant reaches" in _says("status")
 
 
 @pytest.mark.parametrize(

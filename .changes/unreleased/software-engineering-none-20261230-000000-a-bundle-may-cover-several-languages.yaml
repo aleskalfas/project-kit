@@ -1,0 +1,10 @@
+component: software-engineering
+kind: none
+body: >
+  Design-ahead. DEC-023 decides that one bundle of checks may cover several
+  languages that the same tools read, and that the floor's check links the
+  project's installed packages into the copies it compares, where a bundle's
+  entry names their folder. DEC-005 is refined to match, and DEC-009 lets a
+  language's page of good practice leave some copies to the reviewer, which
+  none does yet. The links and the entry's field come in a change of their
+  own, with its changeset. Nothing you run changes yet (#4281).
