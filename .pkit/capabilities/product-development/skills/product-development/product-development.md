@@ -232,7 +232,7 @@ What each command refuses is in the README's commands and in the command's own `
 
 A page opens in a browser on the computer the session runs on. Say a person planning a café's espresso machine follows the session from a phone, and asks to see a report's 14 pictures of brewing levers: they would see nothing there, while you see them all. So where the person asks to see something and is away from the computer, or no browser opened, send it into this conversation ([product-development:DEC-011-pages-sent]). Where you cannot tell where they are, ask. Where they sit at the computer, let the command open the page. A yes to a sketch request counts as asking to see the sketch, so send that one once it is saved (point 1).
 
-You need a tool of the harness that sends a file into the person's conversation and takes no recipient. Where you have none, say so, and name where the page lies on the computer. Where no person answers in your conversation, send nothing.
+You need a tool of the harness that sends a file into the person's conversation and takes no recipient. Look among the tools this session gave you before you ask the person about sending: a definition may grant the tool, and the session still lack it. Where you hold none, ask nothing about sending. Say so, and name where the page lies on the computer, or will lie, for a sketch still to be drawn. Where no person answers in your conversation, send nothing.
 
 1. **Build it, and take the path the command prints:**
 

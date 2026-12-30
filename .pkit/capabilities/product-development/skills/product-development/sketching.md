@@ -28,7 +28,7 @@ The statement that opens your instructions names, under `product-development.ske
 
 ## 2. Show the missing things in one list
 
-A sketch draws only things the product's element tree holds (point 3). `pkit product show <product>` lists them. Draft all that the sketch needs and the tree lacks, and show them together, each in a line:
+A sketch draws only things the product's element tree holds (point 3). `pkit product show <product>` lists them. Draft all that the sketch needs and the tree lacks, and show them together. For a storyboard, that takes in who and what its opening frame shows (step 3), such as the guest and their table. Give each a line:
 
 - **Its name,** which says what it is for, such as `order-wheel` and never `wheel`. Say where you guess at the field's own word.
 - **What it is for,** in a few words.
@@ -47,19 +47,26 @@ Where nothing is missing, go on with the next step.
 
 **A sketch, or a storyboard.** Recommend a sketch for how something looks or is laid out. Recommend a storyboard for how a control works, or for anything that happens in time. The person then sees each moment as a picture of its own.
 
-Tell a storyboard frame by frame:
+**Say the situation first.** Someone who opens the sketch by itself should see what is going on:
+
+- **A storyboard opens with a frame of the whole scene.** Its words say who is there, where, and what they want, such as "A guest sits at a café table and wants a mocha, the order wheel before them". They become the frame's caption. What it shows are things of the tree, most of them of the scene.
+- **The control the question is about stands in that frame,** in its place, before anyone touches it. So no other frame is needed for the moment when nothing has happened yet.
+- **A sketch of a single drawing** says its situation in its question, such as "How does a guest at a café table see that the order was taken?"
+
+Then tell the storyboard frame by frame:
 
 - **What the thumb does,** or whatever works the control: it presses, turns, lifts.
 - **The state of each lamp, dial or sound that answers,** in that frame.
+- **From where to where it turns or slides,** such as "from tea to mocha". Propose an arrow for each such frame, which says which way, since a still picture shows no movement. It is a mark beside the drawing, so its words name the frame: "An arrow in frame 2 that says the wheel turns from tea to mocha". The person may drop it.
 - **How late it answers,** in words, such as "half a second after the thumb lifts". A still picture cannot show time. Where it matters, offer a mark beside the drawing that says it, since the sketcher adds none unasked.
 
-**No more than fits.** The check of a page has time for about six frames of four things with three states each. For more, propose fewer states, or two storyboards.
+**No more than fits.** The check of a page has time for about six frames of four things with three states each. The opening frame is one of the six. For more, propose fewer states, or two storyboards.
 
 **Two ways of doing one thing.** Where the person asks for two sketches, propose a request for each.
 
 - **Look for each thing that stands in both,** such as the lamp. `pkit product show <element>` lists the drawings of it the person kept.
 - **Where one has none,** say before their yes that the two sketches may draw it differently.
-- **Then offer one storyboard instead,** which holds both ways, one after the other. The lamp then looks the same throughout. Recommend it where they want to compare the control and not the drawing. The choice is theirs.
+- **Then offer one storyboard instead,** which holds both ways, one after the other. One opening frame serves both, with both controls in it, which leaves about two frames for each way. The lamp then looks the same throughout. Recommend it where they want to compare the control and not the drawing. The choice is theirs.
 
 **A picture of the field.** Where they want the sketch to follow one, agree which, and what to take from it, as `research.md` says in its step 10. Settle a picture that waits for their word before you propose the request ([product-development:DEC-010-field-pictures] point 9).
 
@@ -73,16 +80,19 @@ pkit product sketch request new <product> --slug <slug> --kind sketch|storyboard
 
 `--serves` takes the shaping point or the variation the sketch is about, or the product itself. Show the person all of it, for each sketch, in this order:
 
-1. **Its question,** the one thing it answers, in their words, and what it is about.
+1. **Its question,** the one thing it answers, in their words, and what it is about. For a single drawing, the question says the situation too.
 2. **What is drawn,** as a list, with what those things contain. Say where a kept drawing is used, and where that one needs a look. Where every kept drawing of a thing was retired, ask whether it is drawn from one of them, with a change, or afresh: `--change` or `--afresh`.
-3. **For a storyboard, each frame in a line:** what happens, with the state of each thing that matters there.
-4. **Notes** on how something should work, and **marks beside the drawing,** such as an arrow, or that there are none. No sketcher adds one.
+3. **For a storyboard, each frame in a line:** what happens, with the state of each thing that matters there. The first says who is there, where, and what they want.
+4. **Notes** on how something should work, and **marks beside the drawing,** the arrow for each turn or slide among them, or that there are none. No sketcher adds one.
 5. **The pictures of the field** it follows, each with what to take from it.
 6. **Its short name,** which stands in its id.
 
 Say in a line who draws, and that the yes also starts them. The first time in a session, say too that a prompt may come from the sketcher while it draws. Tell the person to refuse one that asks to write outside the sketcher's own folder.
 
-**Ask about sending in the same message,** where they have not said yes to it in this session ([product-development:DEC-011-pages-sent] points 1 and 2). Say what leaves the computer, as "Sending the person a page" in `product-development.md` says in its step 2. A no to sending stops no sketch.
+**See whether you can send, before you ask about it.** Look for the tool that sends a file among those this session gave you, as "Sending the person a page" in `product-development.md` says:
+
+- **You hold it:** ask about sending in the same message, where they have not said yes to it in this session ([product-development:DEC-011-pages-sent] points 1 and 2). Say what leaves the computer, as its step 2 there says. A no to sending stops no sketch.
+- **You hold none:** ask nothing about sending. Say that the pages will lie in the product's folder, on the computer this session runs on.
 
 They may change anything. Run the changed command without the flag again, and show what differs.
 
@@ -127,7 +137,7 @@ Report once the last sketcher has ended, at the next pause, never in the middle 
 3. **Look at each before you send it.** Hold it against what the request says of that frame. No check does, so say where a frame lacks something its words name.
 4. **Send each page with its pictures,** in the order of the frames, as "Sending the person a page" in `product-development.md` says. Say in a line what to look at first, and which picture needs zooming, where the command named one.
    - **No picture could be made:** send the page alone, and say so.
-   - **They said no to sending, or it fails:** say where the page lies on the computer.
+   - **They said no to sending, you hold no tool for it, or it fails:** say where the page and its pictures lie on the computer.
 5. **Ask what is theirs to say,** once they have looked. It may be a detail nobody described, a mark the sketcher thinks would help, or a better name it guessed. The last two stand only in its message.
 
 **Where a sketch was saved and its request is still open,** the save was cut short at its very end. `pkit product show <sketch>` then names that request beside its latest version. The sketch is whole. Finish the save with the sketcher's own command, which marks the request fulfilled and saves nothing twice:
@@ -138,7 +148,7 @@ pkit product sketch add <request> --from .agent-workspace/product-development/sk
 
 `<folder>` is the latest one there that the request's id names, or that id itself where none is left. Run this only once the sketcher has ended, and only where `show` names the request so. Anywhere else it would save a page the sketcher may not have looked at. Then go on from number 1.
 
-**Where nothing was drawn,** no new sketch or version is listed and the request is still open. The sketcher's document says why, under `not-drawn`: `hand-back.yaml` in the latest folder of `.agent-workspace/product-development/sketches/` that the request's id names. Where there is none, take the reason from its message, or say that it gave none. Tell the person that the request stays open, and offer to start a sketcher on it again, or to withdraw it and ask otherwise.
+**Where nothing was drawn,** no new sketch or version is listed and the request is still open. The sketcher's document says why, under `not-drawn`: `hand-back.yaml` in the latest folder of `.agent-workspace/product-development/sketches/` that the request's id names. Where there is none, take the reason from its message, or say that it gave none. A sketcher that was refused its first write stops there, and can leave no document. The tool the person talks through then has to allow it to write in that `sketches/` folder before another start. Tell the person that the request stays open, and offer to start a sketcher on it again, or to withdraw it and ask otherwise.
 
 **What may follow** is theirs to choose, with your recommendation:
 
@@ -205,41 +215,41 @@ Tell the person why, in plain words, from the reason the statement gives. `pkit 
 
 A person shapes how guests order at a café's tables, and asks from a phone: "Can I see it with buttons, and with a wheel?" The statement names `product-sketcher`.
 
-The tree holds none of what is needed, so you show one list. It names the buttons, the wheel, a lamp that says the counter took the order, and the guest's thumb, which belongs to the scene. They say yes, and you run:
+The tree holds none of what is needed, so you show one list. It names the buttons, the wheel, and a lamp that says the counter took the order. For the scene, it names the guest, the table they sit at, and their thumb. They say yes, and you run:
 
 ```
-pkit product element new-together cafe --element order-buttons product "Picks the drink, one button for each" --element order-wheel product "Picks the drink by turning" --element ready-lamp product "Says that the counter took the order" --element guest-thumb scene "Works the buttons or the wheel" --how-it-works ready-lamp "Lights half a second after the choice" --person-decided
+pkit product element new-together cafe --element order-buttons product "Picks the drink, one button for each" --element order-wheel product "Picks the drink by turning" --element ready-lamp product "Says that the counter took the order" --element guest-thumb scene "Works the buttons or the wheel" --element table-guest scene "Orders from the table" --element cafe-table scene "Holds what the guest orders with" --how-it-works ready-lamp "Lights half a second after the choice" --person-decided
 ```
 
-You try both requests without the flag, then write to them:
+You try both requests without the flag, and see that you hold a tool that sends a file. Then you write to them:
 
 > I would have two storyboards drawn, three frames each.
 >
 > **With buttons:** how does a guest order with buttons?
-> 1. The thumb rests above the buttons. The lamp is dark.
+> 1. A guest sits at a café table and wants a mocha, the order buttons before them. The lamp is dark.
 > 2. The thumb presses mocha, and the button sinks. The lamp is dark.
 > 3. The thumb lifts, and half a second later the lamp lights.
 >
 > **With a wheel:** how does a guest order with a wheel?
-> 1. The thumb rests on the wheel, at tea. The lamp is dark.
-> 2. The thumb turns the wheel to mocha. The lamp is dark.
+> 1. A guest sits at a café table and wants a mocha, the order wheel before them, at tea. The lamp is dark.
+> 2. The thumb turns the wheel from tea to mocha. The lamp is dark.
 > 3. The thumb lifts, and half a second later the lamp lights.
 >
-> No notes, and no marks beside the drawings. The product sketcher draws them.
+> In the wheel's second frame I would put an arrow that says which way it turns. You may drop it. No other marks, and no notes. The product sketcher draws them.
 >
-> The lamp and the thumb have never been drawn, so the two may show them differently. To compare only how it works, I recommend one storyboard with both ways in six frames, where the lamp looks the same throughout. Which do you want?
+> The guest, the table, the thumb and the lamp have never been drawn, so the two may show them differently. To compare only how it works, I recommend one storyboard with both ways in five frames: one that opens with both on the table, then two for each way. The lamp then looks the same throughout. Which do you want?
 >
 > Shall I also send it here once it is done? It passes through the provider of the tool we talk through. How long it is kept there, whether it can be removed, and who else could open it are not documented. I cannot take it back. Your yes holds for whatever else you ask to see in this session. Pictures from the web mostly name no licence, so they are to look at, not to pass on, and this is no legal advice.
 
 They answer: "Two, please, and yes, send them." You write the wheel's request and record its start, then do the same for the buttons:
 
 ```
-pkit product sketch request new cafe --slug with-wheel --kind storyboard --serves cafe --question "How does a guest order with a wheel?" --elements cafe--el-002-order-wheel cafe--el-003-ready-lamp cafe--el-004-guest-thumb --frame 1 "The thumb rests on the wheel" cafe--el-002-order-wheel "at tea" cafe--el-003-ready-lamp "dark" cafe--el-004-guest-thumb "resting" --frame 2 "The thumb turns the wheel to mocha" cafe--el-002-order-wheel "turning" cafe--el-003-ready-lamp "dark" cafe--el-004-guest-thumb "turning" --frame 3 "The thumb lifts, and half a second later the lamp lights" cafe--el-002-order-wheel "at mocha" cafe--el-003-ready-lamp "lit" cafe--el-004-guest-thumb "lifted" --person-decided
+pkit product sketch request new cafe --slug with-wheel --kind storyboard --serves cafe --question "How does a guest order with a wheel?" --elements cafe--el-002-order-wheel cafe--el-003-ready-lamp cafe--el-004-guest-thumb cafe--el-005-table-guest cafe--el-006-cafe-table --frame 1 "A guest sits at a café table and wants a mocha, the order wheel before them" cafe--el-002-order-wheel "at tea" cafe--el-003-ready-lamp "dark" --frame 2 "The thumb turns the wheel from tea to mocha" cafe--el-002-order-wheel "between tea and mocha" cafe--el-003-ready-lamp "dark" cafe--el-004-guest-thumb "turning" --frame 3 "The thumb lifts, and half a second later the lamp lights" cafe--el-002-order-wheel "at mocha" cafe--el-003-ready-lamp "lit" cafe--el-004-guest-thumb "lifted" --annotation "An arrow in frame 2 that says the wheel turns from tea to mocha" --person-decided
 pkit product sketch request record-start cafe--rq-001-with-wheel --sketcher product-sketcher --person-decided
 ```
 
 You start two `product-sketcher` agents in the background. One is told "cafe, cafe--rq-001-with-wheel", the other the same product and its own request. You go on talking about how the guest pays.
 
-Once both have ended, `pkit product show cafe` lists two storyboards and no open request. You make the six pictures in one run and look at each. In the wheel's second frame nothing shows that the wheel turns.
+Once both have ended, `pkit product show cafe` lists two storyboards and no open request. You make the six pictures in one run and look at each. In the wheel's last frame, the lit lamp is hard to tell from the dark one.
 
-You send each page with its three pictures, say what that frame lacks, and ask which way they would try. Then you commit both.
+You send each page with its three pictures, say so of that frame, and ask which way they would try. Then you commit both.

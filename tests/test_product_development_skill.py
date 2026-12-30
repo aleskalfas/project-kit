@@ -279,14 +279,18 @@ def test_the_example_of_sketching_runs_as_it_stands(here: World) -> None:
 
     home = f"{pd.LOCATION}/products/cafe"
     elements = sorted(path.stem for path in (here.root / home).glob("cafe--el-*.yaml"))
+    scene = {"cafe--el-004-guest-thumb", "cafe--el-005-table-guest", "cafe--el-006-cafe-table"}
     assert elements == [
         "cafe--el-001-order-buttons",
         "cafe--el-002-order-wheel",
         "cafe--el-003-ready-lamp",
-        "cafe--el-004-guest-thumb",
+        *sorted(scene),
     ]
+    assert {e for e in elements if kept(here, f"{home}/{e}.yaml")["mark"] == "scene"} == scene
     [request] = (here.root / home).glob("cafe--rq-*.yaml")
     held = kept(here, f"{home}/{request.name}")
     assert held["states"][-1]["state"] == "open"
     assert [each["sketcher"] for each in held["starts"]] == ["product-sketcher"]
     assert [each["number"] for each in held["frames"]] == [1, 2, 3]
+    assert {f"[element:{each}]" for each in scene} <= set(held["elements"])
+    assert [each["number"] for each in held["annotations"]] == [1]

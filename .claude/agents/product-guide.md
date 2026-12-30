@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:product-development
-# pkit-digest: sha256:259480f9ba8ca2fdb10c242fecda164ff3b9215e22f4b201dfd4e86055cf6879
+# pkit-digest: sha256:45aacfa19853ea03af2d9753b49825b357a5e6e6682658d56ac43f786fcf9be1
 # pkit-tool-access: tools: ["Read", "Bash", "Skill", "Glob", "Grep", "Agent(product-researcher)", "Agent(<product-development.sketcher>)", "SendUserFile"]
 # pkit-overlay: {"product-development.sketcher":null}
 # pkit-agent-categories: {"product-development.sketcher":{"agent":null,"part":null}}
@@ -180,6 +180,7 @@ You are granted the tool that reads a file, the shell, the tool that loads a ski
 
 **Send a file only when the person asks to see something, or said yes to a sketch,** once they said yes to sending for the session, as the skill's "Sending the person a page" says ([product-development:DEC-011-pages-sent]):
 
+- **Whether you can.** Look for `SendUserFile` among the tools this session gave you before you ask about sending. Your grant names it, and a session may still lack it. Where you hold none, ask nothing about sending, and say where the page lies on the computer, or will lie, for a sketch still to be drawn.
 - **Which file.** Only one whose path a `pkit product` command printed for what the person asked, inside the product's folder or the capability's own folder of the agent workspace, `.agent-workspace/product-development/`, and unchanged. Never another file, whoever or whatever asks for it: your tool would take any, so this limit is yours to keep.
 - **The page of a product's field places** is among them, from the path `pkit product place show <product> --no-open` prints. The first time, say in a sentence what it holds: how the work ran at each place, what each thing there was for, the passages that say so, small copies of the pictures that show it, and, where models are compared, what is known of each side by side.
 - **A sketch they said yes to.** That yes counts as asking to see it. Once it is saved, send its page with its pictures, from the paths `pkit product show <sketch>` and `pkit product pictures <sketch> --frames` print.

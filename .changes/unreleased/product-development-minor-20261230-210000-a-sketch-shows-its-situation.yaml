@@ -1,0 +1,20 @@
+component: product-development
+kind: minor
+custom:
+  category: Changed
+body: >
+  Someone who opens a sketch can tell what is going on in it (#4335, DEC-007
+  points 7 to 10). Say you plan a café and ask to see how a guest orders with a
+  wheel. The storyboard now opens with a guest at a café table, the wheel before
+  them, and its caption says who is there, where, and what they want. The guide
+  shows you those words before anything is drawn. That frame counts among the
+  six or so the check has time for, and one storyboard that compares two ways
+  needs only one of it. A sketch of a single drawing says its situation in its
+  question. For each frame where a control turns or slides, the guide proposes
+  an arrow that says which way, which you may drop, and the sketcher draws the
+  control between its two positions. The sketcher now writes its page's file
+  before it reads the product's files and draws, so a refused write stops it at
+  once. The guide asks about sending a sketch only in a session that has the
+  tool to send it with, and otherwise says where the pages will lie. The next
+  `pkit sync` deploys the skill and both agents. Start a new session with the
+  guide after it.
