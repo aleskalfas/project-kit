@@ -580,10 +580,9 @@ def test_a_category_is_no_write_category_too(repo: AdopterRepo) -> None:
     assert "is a write category too" in _package_errors(repo)[f"{_AT}/agent-category"]
 
 
-def test_no_shipped_capability_declares_an_agent_point() -> None:
-    """Every deploy, run and report is as it was until one does."""
+def test_product_development_alone_ships_an_agent_point() -> None:
+    """Every deploy, run and report of a project without it is as it was."""
     packages = Path(__file__).parents[1] / ".pkit" / "capabilities"
     files = sorted(packages.glob("*/package.yaml"))
-    assert files
-    for file in files:
-        assert ap.CATEGORY_KEY not in file.read_text(encoding="utf-8"), file
+    declaring = [f for f in files if ap.CATEGORY_KEY in f.read_text(encoding="utf-8")]
+    assert [file.parent.name for file in declaring] == ["product-development"]

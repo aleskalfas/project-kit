@@ -409,16 +409,18 @@ def test_a_choice_is_written_into_the_deployed_grant(deploying: AdopterRepo) -> 
     assert [reach.writes for reach in grants.reaches] == [OTHER]
 
 
-def test_the_shipped_guides_deploy_as_before_and_without_a_warning(
+def test_the_shipped_guides_deploy_without_a_warning_where_nobody_is_chosen(
     make_adopter_repo: MakeAdopterRepo,
 ) -> None:
-    """`lean-coach` and `product-guide` each name one agent (ADR-124 point 9)."""
+    """`lean-coach` and `product-guide` each name one agent (ADR-124 point 9). The second
+    names the category of its sketcher too, and that entry alone is left out."""
     repo = make_adopter_repo(capabilities=("evidence", "lean-business", "product-development"))
     grants = agent_grants.read(repo.root)
     assert grants.named_starts == () and grants.stale == ()
-    for capability, guide, starts in (
-        ("lean-business", "lean-coach", "business-researcher"),
-        ("product-development", "product-guide", "product-researcher"),
+    sketcher = "Agent(<product-development.sketcher>), "
+    for capability, guide, starts, unreached in (
+        ("lean-business", "lean-coach", "business-researcher", ""),
+        ("product-development", "product-guide", "product-researcher", sketcher),
     ):
         source = repo.pkit / "capabilities" / capability / "agents" / f"{guide}.md"
         run = subprocess.run(
@@ -434,9 +436,9 @@ def test_the_shipped_guides_deploy_as_before_and_without_a_warning(
             check=False,
         )
         assert (run.returncode, run.stderr) == (0, "")
-        written = [line for line in source.read_text("utf-8").splitlines() if "tools: [" in line]
-        assert [_tools(run.stdout)] == written
-        assert f"Agent({starts})" in written[0]
+        [granted] = [ln for ln in source.read_text("utf-8").splitlines() if "tools: [" in ln]
+        assert f"Agent({starts})" in granted and unreached in granted
+        assert _tools(run.stdout) == granted.replace(unreached, "")
 
 
 # --- a run ----------------------------------------------------------------------------------------

@@ -101,6 +101,8 @@ Take each request they agreed to, and leave the others unwritten.
 
 Where a command refuses for one sketch, go on with the others, and tell the person which one waits and why. Start no sketcher on a request whose start was not recorded.
 
+**Where the harness refuses to start the sketcher,** start no other in its place. Nothing is drawn, and the request stays open with the start you recorded. It can happen where this conversation was taken up again after another sketcher was chosen. Your instructions then still name the earlier one, and `pkit status` names the one chosen now. Tell the person what was refused, and that a new conversation with the guide is needed. That one names the open request, and offers to start its sketcher.
+
 ## 6. While they draw
 
 Go on with the person as before.
