@@ -651,7 +651,7 @@ Such a file may lie at one of the paths above, as where a project's bundle check
 
 ### The installed packages in a copy
 
-A commit holds no installed package, so a copy of one has none, and a type checker finds no types there. Where the entry of a bundle that runs names a `packages-folder`, `check` links the packages into each copy it writes ([software-engineering:DEC-023-bundles-languages-and-links] point 2). With no such entry, no copy gets a link.
+Where the entry of a bundle that runs names a `packages-folder`, `check` links the installed packages into each copy it writes ([software-engineering:DEC-023-bundles-languages-and-links] point 2). A commit holds none of them, so without the links a type checker would find no types in a copy. With no such entry, no copy gets a link.
 
 Say a change gives a shared function a second parameter and forgets a caller. In the base's copy the shared package leads to the base's own function, so the caller's error is new, and the check fails.
 
@@ -662,7 +662,7 @@ Say a change gives a shared function a second parameter and forgets a caller. In
 - **Not linked:** an installed folder that is itself a link, and a package that leads out of the tree to anything but the project's own files. Each fails the check with an `unlinked` finding that names it and where it leads.
 - **When the copy goes,** its links go with it, and what they lead to stays. A bundle's command writes nothing through a link.
 
-**What a link cannot show.** The packages are those installed for the head. So where a change moves a package of the project's own, the installed link names its new path, which the base's copy does not hold. The copy lies inside the checkout, so a tool that looks for packages in the folders above then finds the head's.
+**What a link cannot show.** The packages are those installed in the tree the check runs in. Say a change that moves a package of the project's own is installed there. The installed link then names the new path, which the base's copy does not hold. The copy lies inside that tree, so a tool that looks for packages in the folders above finds the tree's.
 
 ### The comparison with the base
 
