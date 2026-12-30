@@ -70,7 +70,19 @@ from tests.test_visual_communication_svg import (
 from tests.visual_communication_producer import png
 from tests.visual_communication_project import TEST_PICTURES, importable
 
-html, html_declaration, svg, svg_declaration, seam, pl, checks, css, shipped, reading = load(
+(
+    html,
+    html_declaration,
+    svg,
+    svg_declaration,
+    seam,
+    pl,
+    checks,
+    css,
+    shipped,
+    reading,
+    scene_walk,
+) = load(
     "visual-communication",
     "plugins.html",
     "plugins.html_declaration",
@@ -82,6 +94,7 @@ html, html_declaration, svg, svg_declaration, seam, pl, checks, css, shipped, re
     "plugins.css",
     "shipped",
     "reading",
+    "scene_walk",
 )
 (tokens,) = load("visual-communication", "tokens")
 
@@ -1426,7 +1439,7 @@ def test_a_piece_the_engine_computes_is_drawn_with_every_text_it_holds(
             words = [span.text for span in marked(root, "span")]
             assert words == [
                 span["text"]
-                for node, _, _ in checks._walk(held["children"])
+                for node, _, _ in scene_walk.walk(held["children"])
                 if node.get("type") == "text"
                 for row in node.get("lines", [])
                 for span in row.get("spans", [])

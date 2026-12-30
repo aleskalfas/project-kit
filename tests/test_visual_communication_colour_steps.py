@@ -53,7 +53,7 @@ from tests.visual_communication_project import (
 )
 from tests.visual_engine import FakeEnv, Order, block, codes, draw, findings, layout, top
 
-colour_steps, svg, html, pdf, pl, checks = load(
+colour_steps, svg, html, pdf, pl, checks, contrast = load(
     "visual-communication",
     "colour_steps",
     "plugins.svg",
@@ -61,6 +61,7 @@ colour_steps, svg, html, pdf, pl, checks = load(
     "plugins.pdf",
     "pipeline",
     "checks",
+    "contrast",
 )
 
 FIRST, LAST, TEXT = Order().first, Order().last, Order().text
@@ -677,7 +678,9 @@ def test_the_check_measures_a_text_on_a_step_in_the_step_s_value(tmp_path: Path)
     project = ordered_project(tmp_path, text="{surface}")
     results = project.scenes(facts=project.piece.stand_ins)
 
-    failed = [f for f in checks.scene_findings(project, results) if f.code == checks.CONTRAST_DRAWN]
+    failed = [
+        f for f in checks.scene_findings(project, results) if f.code == contrast.CONTRAST_DRAWN
+    ]
 
     on_sink = [f.message for f in failed if f.where == "figure/body/items[sink]/name"]
     assert len(on_sink) == 2

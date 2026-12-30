@@ -108,6 +108,7 @@ from _lib.canvas import (
     shows,
     unshown,
 )
+from _lib.pdf_syntax import colour_text, number, pdf_name, pdf_string, xy
 from _lib.plugins import seam
 from _lib.plugins.pdf_declaration import DECLARATION
 
@@ -139,9 +140,6 @@ KAPPA = 0.5522847498307936
 #: How the file opens: its version, then a comment of four bytes above 127, so that a
 #: reader takes it as binary.
 HEADER = b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n"
-
-#: The regular characters a PDF name does not hold as themselves.
-_DELIMITERS = frozenset(b"()<>[]{}/%#")
 
 #: The width of a font's stems the file declares, in thousandths of an em. A reader uses
 #: it only to stand in for a font it lacks, and every font is embedded.
@@ -184,58 +182,6 @@ def render(
     return Drawn(document.written(), document.traces, document.losses)
 
 
-# --- the PDF's syntax ---------------------------------------------------------------------------
-
-
-def number(value: Any, places: int = 2) -> str:
-    """A number as the file holds it: to `places` decimals, with no trailing zero, no
-    exponent and no negative zero."""
-    rounded = round(float(value), places) + 0.0
-    if rounded == int(rounded):
-        return str(int(rounded))
-    return f"{rounded:.{places}f}".rstrip("0")
-
-
-def pdf_name(text: str) -> str:
-    """`text` as a PDF name, `/` first: its UTF-8 bytes, each regular character but `#` as
-    itself, and every other byte as `#` and its two hexadecimal digits. A name cannot hold
-    the byte 0, so U+0000 is written as U+FFFD; a lone surrogate is written as the three
-    bytes UTF-8 would give it. So any name reaches the file as one name, and ends no
-    dictionary or array it lies in."""
-    data = text.replace("\0", "�").encode("utf-8", "surrogatepass")
-    return "/" + "".join(
-        chr(byte) if 0x21 <= byte <= 0x7E and byte not in _DELIMITERS else f"#{byte:02X}"
-        for byte in data
-    )
-
-
-def pdf_string(text: str) -> str:
-    """`text` as a PDF literal string, as a text string holds it: its bytes in ASCII, or
-    UTF-16BE after its byte order mark where it holds another character; `(`, `)` and `\\`
-    with a `\\` before them, and each byte that is not printable ASCII as its octal
-    escape."""
-    data = (
-        text.encode("ascii")
-        if text.isascii()
-        else b"\xfe\xff" + text.encode("utf-16-be", "surrogatepass")
-    )
-    out = []
-    for byte in data:
-        if byte in b"()\\":
-            out.append("\\" + chr(byte))
-        elif 0x20 <= byte <= 0x7E:
-            out.append(chr(byte))
-        else:
-            out.append(f"\\{byte:03o}")
-    return "(" + "".join(out) + ")"
-
-
-def colour_text(value: Mapping[str, Any]) -> tuple[str, float]:
-    """A colour in canonical form as DeviceRGB's three components, each to 1/10 000, and
-    its alpha."""
-    return " ".join(number(c, 4) for c in value["components"]), float(value.get("alpha", 1))
-
-
 def _find(elements: Sequence[Mapping[str, Any]], trace: str) -> Mapping[str, Any] | None:
     stack = list(reversed(elements))
     while stack:
@@ -244,10 +190,6 @@ def _find(elements: Sequence[Mapping[str, Any]], trace: str) -> Mapping[str, Any
             return element
         stack.extend(reversed(element.get("children", [])))
     return None
-
-
-def _point(x: float, y: float) -> str:
-    return f"{number(x)} {number(y)}"
 
 
 # --- fonts --------------------------------------------------------------------------------------
@@ -637,7 +579,7 @@ class _Document:
         x, y = float(element.get("x", 0)), float(element.get("y", 0))
         if not inner or (number(x) == "0" and number(y) == "0"):
             return inner
-        return [f"q 1 0 0 1 {_point(x, y)} cm\n", *inner, "Q\n"]
+        return [f"q 1 0 0 1 {xy(x, y)} cm\n", *inner, "Q\n"]
 
     def _paint(self, element: Mapping[str, Any], prop: str) -> tuple[str, float] | None:
         """A paint's colour and alpha; none where it names no role, or a role the brand
@@ -779,7 +721,7 @@ class _Document:
         left = x + (width - drawn_width) / 2
         bottom = y + (height + drawn_height) / 2
         return [
-            f"q {number(drawn_width)} 0 0 {number(-drawn_height)} {_point(left, bottom)} cm "
+            f"q {number(drawn_width)} 0 0 {number(-drawn_height)} {xy(left, bottom)} cm "
             f"/{name} Do Q\n"
         ]
 
@@ -822,7 +764,7 @@ class _Document:
                         size = float(run.get("font-size", 0))
                         paint = self._paint({"id": element["id"], "fill": run.get("fill")}, "fill")
                         parts.append(look.change(self, font, size, paint))
-                        parts.append(f"1 0 0 -1 {_point(pen, baseline)} Tm\n")
+                        parts.append(f"1 0 0 -1 {xy(pen, baseline)} Tm\n")
                         parts.append(_Shown(font, glyphs, size))
                     pen += _advance(face, glyphs, run)
         if not any(isinstance(part, _Shown) for part in parts):
@@ -852,7 +794,7 @@ class _Document:
             filled = {"id": element["id"], "fill": run.get("fill")}
             shape = self._shape(filled, outline, even_odd=sign.get("fill-rule") == "evenodd")
             if shape:
-                moved = f"q 1 0 0 1 {_point(left, top + float(sign['top']))} cm\n"
+                moved = f"q 1 0 0 1 {xy(left, top + float(sign['top']))} cm\n"
                 drawn += [moved, *shape, "Q\n"]
         return drawn
 
@@ -1002,20 +944,20 @@ def _rectangle(x: float, y: float, width: float, height: float, rx: float) -> st
     each at most half the side."""
     across, down = min(rx, width / 2), min(rx, height / 2)
     if across <= 0 or down <= 0:
-        return f"{_point(x, y)} {_point(width, height)} re\n"
+        return f"{xy(x, y)} {xy(width, height)} re\n"
     kx, ky = across * (1 - KAPPA), down * (1 - KAPPA)
     right, bottom = x + width, y + height
     return (
-        f"{_point(x + across, y)} m\n"
-        f"{_point(right - across, y)} l\n"
-        f"{_point(right - kx, y)} {_point(right, y + ky)} {_point(right, y + down)} c\n"
-        f"{_point(right, bottom - down)} l\n"
-        f"{_point(right, bottom - ky)} {_point(right - kx, bottom)} "
-        f"{_point(right - across, bottom)} c\n"
-        f"{_point(x + across, bottom)} l\n"
-        f"{_point(x + kx, bottom)} {_point(x, bottom - ky)} {_point(x, bottom - down)} c\n"
-        f"{_point(x, y + down)} l\n"
-        f"{_point(x, y + ky)} {_point(x + kx, y)} {_point(x + across, y)} c\nh\n"
+        f"{xy(x + across, y)} m\n"
+        f"{xy(right - across, y)} l\n"
+        f"{xy(right - kx, y)} {xy(right, y + ky)} {xy(right, y + down)} c\n"
+        f"{xy(right, bottom - down)} l\n"
+        f"{xy(right, bottom - ky)} {xy(right - kx, bottom)} "
+        f"{xy(right - across, bottom)} c\n"
+        f"{xy(x + across, bottom)} l\n"
+        f"{xy(x + kx, bottom)} {xy(x, bottom - ky)} {xy(x, bottom - down)} c\n"
+        f"{xy(x, y + down)} l\n"
+        f"{xy(x, y + ky)} {xy(x + kx, y)} {xy(x + across, y)} c\nh\n"
     )
 
 
@@ -1044,7 +986,7 @@ def _outline(data: Any) -> str | None:
             return None
         if len(numbers) != count or not all(math.isfinite(n) for n in numbers):
             return None
-        points = [_point(numbers[i], numbers[i + 1]) for i in range(0, count, 2)]
+        points = [xy(numbers[i], numbers[i + 1]) for i in range(0, count, 2)]
         drawn.append(" ".join([*points, operator]) + "\n")
         at += 1 + count
     return "".join(drawn)
@@ -1054,27 +996,27 @@ def _ellipse(cx: float, cy: float, rx: float, ry: float) -> str:
     """An ellipse's path: four cubic Bézier curves, one for each quarter."""
     kx, ky = rx * KAPPA, ry * KAPPA
     return (
-        f"{_point(cx + rx, cy)} m\n"
-        f"{_point(cx + rx, cy + ky)} {_point(cx + kx, cy + ry)} {_point(cx, cy + ry)} c\n"
-        f"{_point(cx - kx, cy + ry)} {_point(cx - rx, cy + ky)} {_point(cx - rx, cy)} c\n"
-        f"{_point(cx - rx, cy - ky)} {_point(cx - kx, cy - ry)} {_point(cx, cy - ry)} c\n"
-        f"{_point(cx + kx, cy - ry)} {_point(cx + rx, cy - ky)} {_point(cx + rx, cy)} c\nh\n"
+        f"{xy(cx + rx, cy)} m\n"
+        f"{xy(cx + rx, cy + ky)} {xy(cx + kx, cy + ry)} {xy(cx, cy + ry)} c\n"
+        f"{xy(cx - kx, cy + ry)} {xy(cx - rx, cy + ky)} {xy(cx - rx, cy)} c\n"
+        f"{xy(cx - rx, cy - ky)} {xy(cx - kx, cy - ry)} {xy(cx, cy - ry)} c\n"
+        f"{xy(cx + kx, cy - ry)} {xy(cx + rx, cy - ky)} {xy(cx + rx, cy)} c\nh\n"
     )
 
 
 def _course(traced: Course) -> str:
     """A line's course as a path: its points joined by lines, and each turn drawn round a
     cubic Bézier curve of its arc."""
-    at = _point(*traced.points[0])
+    at = xy(*traced.points[0])
     path = [f"{at} m "]
     for place, point in enumerate(traced.points[1:], start=1):
         arc = traced.arcs.get(place)
-        towards = _point(*(arc.start if arc is not None else point))
+        towards = xy(*(arc.start if arc is not None else point))
         if towards != at:  # no line to where the path already stands
             path.append(f"{towards} l ")
         if arc is not None:
-            (one, two), towards = arc.controls, _point(*arc.end)
-            path.append(f"{_point(*one)} {_point(*two)} {towards} c ")
+            (one, two), towards = arc.controls, xy(*arc.end)
+            path.append(f"{xy(*one)} {xy(*two)} {towards} c ")
         at = towards
     return "".join(path)
 
@@ -1087,7 +1029,7 @@ def _arrowhead(head: Head, width: float) -> str:
     side = (-dy * HEAD / 2 * width, dx * HEAD / 2 * width)
     left = (bx + side[0], by + side[1])
     right = (bx - side[0], by - side[1])
-    return f"{_point(*left)} m {_point(*tip)} l {_point(*right)} l h f\n"
+    return f"{xy(*left)} m {xy(*tip)} l {xy(*right)} l h f\n"
 
 
 @dataclass(frozen=True)
