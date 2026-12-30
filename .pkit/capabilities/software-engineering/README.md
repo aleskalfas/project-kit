@@ -35,6 +35,7 @@ pkit:
         - "software-engineering:DEC-020"
         - "software-engineering:DEC-021"
         - "software-engineering:DEC-022"
+        - "software-engineering:DEC-023#2"
         - ADR-113
         - ADR-116
         - "ADR-122#1"
@@ -584,7 +585,10 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 - **The floor's project file,** `.pkit/capabilities/software-engineering/project/floor.yaml`. It holds each exclusion with its reason, the reason for each loosening, and any longer time bound for a bundle ([The floor's project file](#the-floors-project-file), below).
 - **What it reports and never fails on.** It reports each touched file no installed bundle covers, and a bundle the project removed, with its reason. It counts the touched files it left out because the core or an installed capability owns them. It reports a tool two bundles name. It reports each exclusion, each exception and each loosening with its reason, and each touched file an exclusion leaves out (DEC-005 points 3 and 8).
 - **What else fails it.** A tool a bundle could not run fails it, with how to install the tool. So does a bundle whose command crashes, overruns its time bound or answers out of form. So do a project's bundle the backbone's means would refuse, and a base, head, slot or floor's project file it cannot read. An exclusion, exception or loosening with no reason fails where the change made it so (DEC-005 points 2, 6, 7 and 8).
-- **The slot, `<methodology>::code-checks:bundles`.** Each entry is a *bundle*, in the form the companion schema, `schemas/code-checks-bundles.schema.json`, gives. A capability brings one, for one or more languages, and a project may add a script of its own in the slot's project file. Its id starts with `project.`, and it answers with its findings alone. With no bundle installed, the check runs nothing and reports each touched file.
+- **The slot, `<methodology>::code-checks:bundles`.** Each entry is a *bundle*, in the form the companion schema, `schemas/code-checks-bundles.schema.json`, gives. A capability brings one, for one language or for several that the same tools read. A project's own, a script it names in the slot's project file under an id that starts with `project.`, answers with its findings alone. With no bundle installed, the check runs nothing and reports each touched file.
+- **What a bundle's entry holds.** The files it covers, its tools, its command and the command's time bound. Where they apply, it also holds:
+  - the settings files it ships, the files of its environment and its measures
+  - `packages-folder`, the name of the folder its language's packages are installed in, such as `node_modules`. The check then links those packages into each copy of a commit it writes ([The installed packages in a copy](#the-installed-packages-in-a-copy), below).
 - **The line a change adds to each tool's configuration.** Each bundle ships its tools' settings in its own subtree. Where the settings in force for a file fall short of the bundle's, the check fails and prints the line that extends them. The software-engineer writes that line in the change it builds, with the configuration file and the tools' lock where the project has none. No install or sync writes there (DEC-005 point 9).
 - **The validator, `software-engineering:settings`.** `pkit validate` warns where no configuration file the project tracks names a bundle's settings, and names the line. A warning never fails, so a project that has just installed a bundle validates.
 - **The floor at the landing.** project-management's `land-work` runs the floor's check on the change it lands, and warns of what fails ([The floor at the landing](#the-floor-at-the-landing), below).
@@ -596,7 +600,7 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 
 - **The base:** `--base`, or the default branch where it names none. The working tree is compared with the commit where it left the base, its untracked files included. A commit `--head` names is compared with the commit where it left the base's tip.
 - **The head:** the working tree, or the commit `--head` names, which the check copies into `.agent-workspace/software-engineering/check-runs/` and removes when done.
-- **The base's side:** a copy of the commit where the head left the base, in the same folder. For each bundle that has a file to check, the head's files of its environment take the place of the base's. What the copy holds is under [What a copy of a commit holds](#what-a-copy-of-a-commit-holds), below.
+- **The base's side:** a copy of the commit where the head left the base, in the same folder. For each bundle that has a file to check, the head's files of its environment take the place of the base's. What the copy holds is under [What a copy of a commit holds](#what-a-copy-of-a-commit-holds) and [The installed packages in a copy](#the-installed-packages-in-a-copy), below.
 - **What a bundle is given:** one document on its standard input for each side, with these keys. A touched file of a bundle's environment, such as `pyproject.toml`, has the bundle check every file the bundle covers, on both sides.
   - `side`: `head` or `base`.
   - `tree`: the absolute path of the tree under check.
@@ -607,7 +611,7 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 - **Left out:** each touched file the core or an installed capability owns, counted in one reported finding.
 - **Its findings,** each with a `standing`: `new` fails the check, `held` is one the base already had, and `reported` never fails. The check's own rules:
   - reported: `uncovered`, `out-of-reach`, `removed`, `shared-tool`, `exclusion`, `excluded`, `exception`, `loosening` and `bound`.
-  - failing: `missing-tool`, `settings`, `no-answer`, `refused`, `unreadable` and `no-reason`.
+  - failing: `missing-tool`, `settings`, `unlinked`, `no-answer`, `refused`, `unreadable` and `no-reason`.
   A finding on a limit takes its measure as its rule, and adds `measure`, `limit`, `value` and `item`.
 - **`--json`:** one document, with these keys.
   - `schema_version`: `1`.
@@ -644,6 +648,21 @@ They are left out inside the sandbox and outside it, so both give one answer, sa
 - each file of the commit that a link among these leads to
 
 Such a file may lie at one of the paths above, as where a project's bundle checks `.mcp.json`. Outside the sandbox, the check judges it. Inside, it cannot be copied, so the check fails with an `unreadable` finding that names it: run the check outside the sandbox.
+
+### The installed packages in a copy
+
+A commit holds no installed package, so a copy of one has none, and a type checker finds no types there. Where the entry of a bundle that runs names a `packages-folder`, `check` links the packages into each copy it writes ([software-engineering:DEC-023-bundles-languages-and-links] point 2). With no such entry, no copy gets a link.
+
+Say a change gives a shared function a second parameter and forgets a caller. In the base's copy the shared package leads to the base's own function, so the caller's error is new, and the check fails.
+
+- **Which folders:** each one of that name in a folder that the head or the base holds, such as `node_modules/` and `frontend/node_modules/`.
+- **A package from elsewhere** leads to where it is installed in the tree the check runs in.
+- **A package of the project's own,** as in npm workspaces, leads to the same path in the copy. A link to it in another checkout of the repository counts as the project's own too.
+- **What the commit holds stays.** A link goes only into a folder the copy holds. It never goes through a link of the commit's, nor over a file or folder of its own.
+- **Not linked:** an installed folder that is itself a link, and a package that leads out of the tree to anything but the project's own files. Each fails the check with an `unlinked` finding that names it and where it leads.
+- **When the copy goes,** its links go with it, and what they lead to stays. A bundle's command writes nothing through a link.
+
+**What a link cannot show.** The packages are those installed for the head. So where a change moves a package of the project's own, the installed link names its new path, which the base's copy does not hold. The copy lies inside the checkout, so a tool that looks for packages in the folders above then finds the head's.
 
 ### The comparison with the base
 
