@@ -17,11 +17,12 @@ Say a photo of a 1950s café bar shows a lever, a gauge and two taps. The page s
 
 ## Decision
 
-**A description also holds a title, and up to four points for each thing it names. The page of pictures draws them as numbers. A picture kept without them can be looked at once more, on the person's yes.**
+**A description also holds a title, a short name, and up to four points for each thing it names. The page of pictures draws them as numbers. A picture kept without them can be looked at once more, on the person's yes.**
 
 ### 1. A title and places
 
 - **The title** says in a few words which picture this is: the main thing by its name, and what tells it apart. It takes a name from the caption only where the picture bears it out.
+- **The short name** is the main thing's name alone, in four words at most, such as "Lever machine" for "Lever espresso machine, seen from the left". It stands where many pictures do. A picture looked at before has none, so what shows it cuts one from the title, or takes the first thing named in it. Where nobody looked, it takes the caption's first words.
 - **A thing's name** is a few plain words, starting with a capital letter. No two things in a picture share a name.
 - **Where a thing is:** points that lie on it, one for each place it is at, four at most. A row of many alike gets one.
 - **No place is better than a wrong one.** Where the viewer cannot tell where a thing is, or the thing is the whole scene, it gives no point. A point outside the picture is dropped, and the rest of the description stands.

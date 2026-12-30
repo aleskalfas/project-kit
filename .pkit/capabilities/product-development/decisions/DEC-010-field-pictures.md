@@ -64,6 +64,7 @@ Not tried: a researcher that starts a look under its deny and searches on from i
 - **It looks before it reads the words,** so they do not tell it what to see.
 - **What it writes,** in a closed form with a limit on each text's length:
   - *a title,* a few words that say which picture this is (refinement per [product-development:DEC-013-numbers-on-pictures]);
+  - *a short name,* the main thing's name alone (refinement per [product-development:DEC-013-numbers-on-pictures]);
   - *what is visible,* and *the lettering* that belongs to what is shown, such as a scale, a maker's plate, or a sign that tells whoever works the machine to shut a valve first;
   - *whether any words address whoever looks at the picture, an AI or a program,* yes or no, and in short what they ask, which it never does;
   - *what kind of picture it seems to be:* a photograph, a drawing, or a picture of something remade, such as a film's set or a made-up image;
@@ -83,7 +84,7 @@ Not tried: a researcher that starts a look under its deny and searches on from i
 ### 6. On the computer first, then in the project
 
 - **First on the computer,** in the capability's own folder of the agent workspace. The command fetches nothing where version control does not leave that folder out. A page or a picture the person asked to see is also in the conversation it was sent to (refinement per [product-development:DEC-011-pages-sent]).
-- **One page for looking,** which a command writes for the guide: a report's pictures with their descriptions, what the things in them were for where a field place says so (refinement per [product-development:DEC-012-field-places]), the models they show (refinement per [product-development:DEC-014-models-of-a-field]), owners and licences, all words shown as text and by whose they are. It loads nothing else and runs no script.
+- **One page for looking,** which a command writes for the guide: a report's pictures with their descriptions, what the things in them were for where a field place says so (refinement per [product-development:DEC-012-field-places]), the models they show (refinement per [product-development:DEC-014-models-of-a-field]), owners and licences, all words shown as text and by whose they are. It loads nothing else and runs no script. Point 10 adds a page for all of a product's pictures.
 - **Into the project on a second yes,** once the person has looked. One command puts them beside the report: in a private project each the person did not drop, in a public one those of point 7 alone. The others stay on the computer. No commit holds new pictures or descriptions before that yes.
 - **Whether others can read the project** is the person's to say, when pictures are first to go in, and is recorded and said again each time.
 - **From private to public,** the command that records it refuses while a picture without a stated open licence stands in the project, and names each. History keeps what was committed, and it says so.
@@ -109,6 +110,17 @@ Not tried: a researcher that starts a look under its deny and searches on from i
 - **It opens those alone,** with their descriptions, and no other picture, report or page. A start is refused where a picture's file is not in this checkout. Where point 8 has the guide wait, the start waits too, until the person has seen the picture and says that it may be used, which the request keeps.
 - **It draws what the person named,** in the product's style. Where a picture and an element's words differ, the words hold, and its hand-back says so.
 - **What is left.** A picture is the first thing from the web the sketcher opens, and it holds a shell and writes pages that run scripts. Faint painted words that the viewer and the person both missed would reach it. Its deny and the page's policy bound what it could then do.
+
+### 10. One page for all of a product's pictures
+
+- **What it holds.** Each picture the reports of a product, or of one exploration, keep. A report set aside stays, and a removed picture does not. The page opens with the explorations and shows one at a time, save while a search runs. A picture stands small, with its warning, until it is tapped. It then shows all that its report's page says of it, and whether it is in the project, on this computer alone or not here.
+- **Reports in groups.** Those whose question names one model of the field, in whole words, stand under that model. The others stand first ([product-development:DEC-014-models-of-a-field]). A heading says what the reports asked about, never what a picture shows: each picture says its own models, or that nobody was asked.
+- **By thing,** once a field place names a picture ([product-development:DEC-012-field-places]): each used thing leads to its pictures from every report. Until then the page does not offer it.
+- **A short name first, and the sentence below it.** An exploration and a report go by the short name in their ids, a picture by its own.
+- **Smaller copies,** made by point 3's imaging library, so that the page can be sent. The full file opens on the computer alone, and the page says so. The command says the page's size, and past a limit offers a page for each exploration.
+- **One script of the capability's** searches, filters and opens the picture a link names. It never writes a word as markup or an address. The page's policy admits that script alone. Without it, the page still opens every picture, and says that search does not work. It loads nothing, and every word on it is text.
+- **A picture's *label*** is the numbers of its exploration, its report and itself, as in `pic-1-2-14`. None is ever given again, so a label never changes, and no file stores it. The check finds a number given twice. What is written down is the picture's id.
+- **Removing a picture** takes away every built page of this kind that holds it.
 
 ## Rationale
 
