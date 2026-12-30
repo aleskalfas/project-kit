@@ -15,6 +15,8 @@ pkit:
         - "software-engineering:DEC-005"
       artefact:
         - .pkit/capabilities/software-engineering/README.md#the-floors-project-file
+        - .pkit/capabilities/software-engineering/README.md#pkit-software-engineering-check
+        - .pkit/cli/README.md#capabilities--two-ways-in
 ---
 
 # software-engineering-javascript capability
