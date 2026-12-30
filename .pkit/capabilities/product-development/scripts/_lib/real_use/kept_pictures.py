@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from _lib.common import ids
+from _lib.common import ids, layout, model
 from _lib.common.model import Holdings, Record
 from _lib.common.plain_text import one_line
 from _lib.common.writes import Refused
@@ -199,6 +199,25 @@ def without_a_record(note: Mapping[str, Any], kept: Sequence[Kept]) -> list[Mapp
     return [
         each for each in notes.picture_entries(note) if CODE in each and each[CODE] not in codes
     ]
+
+
+def refuse_without_a_record(note: Record, kept: Sequence[Kept]) -> None:
+    """Raise Refused where the report `note` names a picture that is not among the `kept`, so what
+    tells of its pictures never leaves one out unsaid."""
+    if without := without_a_record(note.data, kept):
+        codes = ", ".join(str(each[CODE]) for each in without)
+        raise Refused(
+            f"the report `{note.data.get('id')}` keeps {codes}, which its record of them, "
+            f"`{layout.pictures_path(note.rel)}`, does not hold"
+        )
+
+
+def page_addresses(root: Path, note: Record) -> dict[str, str]:
+    """The address of each page the product's evidence file holds, by its slug: the file lies in the
+    folder that holds the folder of notes of the report `note`."""
+    folder = Path(note.rel).parent.as_posix()
+    records = model.evidence_records(root, layout.evidence_beside(folder)) or {}
+    return {slug: str(record.get("source_url", "")) for slug, record in records.items()}
 
 
 def not_looked_at(held: Holdings, exploration_id: str) -> dict[str, list[str]]:

@@ -1,0 +1,17 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A field picture has a label that is short enough to say, and
+  `pkit product show` leads from it to the picture (#4353, DEC-010 point 10).
+  Say two reports on a café's old espresso machines each keep a `pic-014`. The
+  label `pic-1-2-14` is picture 14 of the second report on the first
+  exploration, and `pkit product show pic-1-2-14` gives its id and its report.
+  No file stores a label, and commands that change something take the report and
+  the picture's code, as before. Where pictures of two products have the label,
+  `show` refuses and names each. `pkit product check` now finds two explorations
+  of a product, or two reports of one exploration, that have the same number, as
+  error `number`. That can happen where two branches each added one. Give one of
+  them another number, in its file, its file's name and each id and reference
+  that holds it.
