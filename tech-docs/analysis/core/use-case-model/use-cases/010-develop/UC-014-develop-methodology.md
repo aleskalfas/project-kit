@@ -25,6 +25,7 @@ pkit:
         - .pkit/cli/pkit
         - src/project_kit/sync.py
         - src/project_kit/install.py
+        - src/project_kit/local_folder.py
         - src/project_kit/upgrade.py
         - src/project_kit/status.py
         - src/project_kit/cli.py
@@ -38,6 +39,7 @@ pkit:
         - COR-005
         - ADR-034#1
         - ADR-088#5
+        - ADR-127#4
       artefact:
         - ACT-methodology-maintainer
         - ACT-ai-agent
@@ -82,6 +84,7 @@ pkit:
 7. The system runs each [adapter](../../../glossary.md#term-adapter--adapter)'s merge delivery into the files its harness reads, such as `claude-code`'s into `.claude/settings.json` and `CLAUDE.md`. Each adapter deploys the skills and agent definitions as edited. The system also does these ([ADR-065 point 11](../../../../../architecture/decisions/ADR-065-upgrade-runs-the-transition.md#11-each-writer-of-a-project-owned-path-is-named-and-each-owner-of-derivable-state)):
    - it renders `.pkit/.gitignore`
    - it makes the [agent workspace](../../../glossary.md#term-agent-workspace--agent-workspace), `.agent-workspace/`
+   - it makes `.pkit-local/` in the clone's main checkout, the folder for the linked worktrees it makes ([ADR-127 point 4](../../../../../architecture/decisions/ADR-127-cleanup-and-trees.md#4-pkit-workspace-add-name))
    - it sets up each command a [capability](../../../glossary.md#term-capability--capability) registers
 8. The system prints `Self-host sync complete (deploy primitives re-run).`
 

@@ -1,0 +1,7 @@
+component: living-docs
+kind: none
+body: >
+  The Claude Code adapter's README captures the runs that measured how Claude
+  Code reads an agent's empty `tools` (#4326) as a source in living-docs'
+  project tier. The project tier is this repository's own and never ships, so
+  no surface moves.

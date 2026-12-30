@@ -59,7 +59,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from enum import Enum
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, cast
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
@@ -799,7 +799,7 @@ def as_written(obj: Any) -> Any:
     if isinstance(obj, Mapping):
         return {_key_as_written(k): as_written(v) for k, v in obj.items()}
     if isinstance(obj, list):
-        return [as_written(x) for x in obj]
+        return [x if type(x) is str else as_written(x) for x in cast(list[Any], obj)]
     if isinstance(obj, datetime):
         if obj.tzinfo is not None and obj.utcoffset() == timedelta(0):
             seconds = obj.strftime("%Y-%m-%dT%H:%M:%S")

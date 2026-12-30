@@ -70,6 +70,25 @@ def test_front_matter_is_parsed_as_written(
         assert why is not None and reason in why
 
 
+def test_each_reader_of_one_front_matter_has_mappings_and_lists_of_its_own() -> None:
+    """One text is loaded once, and what one reader does to its reading reaches no other
+    (ADR-079 point 1)."""
+    text = "---\na: [x, {b: c}]\nd: {e: [f]}\n---\nbody\n"
+    first, _body, _why = dp.parse_front_matter(text)
+    assert first is not None
+    first["a"][1]["b"] = "changed"
+    first["a"].append("more")
+    first["d"]["e"].clear()
+    second, _body, _why = dp.parse_front_matter(text)
+    assert second == {"a": ["x", {"b": "c"}], "d": {"e": ["f"]}}
+
+
+def test_a_front_matter_that_does_not_parse_says_why_each_time() -> None:
+    text = "---\na: [x\n---\nbody\n"
+    assert dp.parse_front_matter(text) == dp.parse_front_matter(text)
+    assert dp.parse_front_matter(text)[2] is not None
+
+
 def test_the_body_opens_on_the_line_after_its_front_matter_and_the_blank_lines() -> None:
     text = "---\na: 1\n---\n\n\nbody\n"
     _front, body = dp.split_front_matter(text)

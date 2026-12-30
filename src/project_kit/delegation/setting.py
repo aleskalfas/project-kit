@@ -15,6 +15,7 @@ from pathlib import PurePosixPath
 from typing import Any, TypeVar, cast
 
 from project_kit.backbone_schemas import edit_distance, render_unknown_key
+from project_kit.delegation.letter_case import in_any_case
 from project_kit.friction_discovery import pattern_matcher
 
 BLOCK = "delegation"
@@ -65,6 +66,10 @@ class Area:
     def holds(self, path: str) -> bool:
         return any(pattern_matcher(pattern)(path) for pattern in self.paths)
 
+    def nearly_holds(self, path: str) -> bool:
+        """Whether it holds the path once letter case is set aside."""
+        return any(in_any_case(pattern)(path) for pattern in self.paths)
+
 
 @dataclass(frozen=True)
 class PackageFile:
@@ -102,12 +107,13 @@ class Setting:
 
     def level_of(self, path: str) -> tuple[Level, str | None]:
         """The level of the repository-relative file `path`, and the area that gives it:
-        the lowest among the areas that match, or the project's where none does."""
-        holding = [area for area in self.areas if area.holds(path)]
-        if not holding:
-            return self.level, None
-        lowest = min(holding, key=lambda area: area.level)
-        return lowest.level, lowest.name
+        the lowest among the areas that match, or the project's where none does. An area
+        that matches only in another letter case counts where it is lower, since `path` may
+        be one of its files on a file system that sets case aside."""
+        holding = [(area.level, area.name) for area in self.areas if area.holds(path)]
+        given = min(holding, key=lambda each: each[0]) if holding else (self.level, None)
+        nearly = [(area.level, area.name) for area in self.areas if area.nearly_holds(path)]
+        return min([given, *nearly], key=lambda each: each[0])
 
 
 #: What an absent block gives, and one at fault: ask, with nothing declared.

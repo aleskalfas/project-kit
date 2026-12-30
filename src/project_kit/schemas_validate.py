@@ -874,7 +874,9 @@ def validate_all(target_root: Path, *, resolve: bool = True) -> ValidationReport
 
     And checks each adapter's support declaration, `.pkit/adapters/<name>/
     harness-support.yaml`, against `harness-support.schema.json` (COR-047
-    point 2), likewise only here.
+    point 2), and its description of the files its harness takes permissions from,
+    `harness-permissions.json`, against `harness-permissions.schema.json` (ADR-126
+    point 5), likewise only here.
     """
     report = _run_validation(
         discover_schema_pairs(target_root),
@@ -885,12 +887,14 @@ def validate_all(target_root: Path, *, resolve: bool = True) -> ValidationReport
     backbone_checked, backbone_issues = _load_check_backbone_schemas(target_root)
     fragment_issues = _lint_fragment_grant_tokens(target_root)
     support_issues = _check_adapter_support_declarations(target_root)
+    description_issues = _check_adapter_permission_descriptions(target_root)
     return ValidationReport(
         pairs_checked=report.pairs_checked,
         issues=report.issues
         + tuple(backbone_issues)
         + tuple(fragment_issues)
-        + tuple(support_issues),
+        + tuple(support_issues)
+        + tuple(description_issues),
         instances_checked=report.instances_checked,
         backbone_schemas_checked=backbone_checked,
     )
@@ -978,6 +982,22 @@ def _check_adapter_support_declarations(target_root: Path) -> list[ValidationIss
         for pointer, message in harness_support.shape_problems(target_root, adapter):
             issues.append(ValidationIssue(location=f"{rel}{pointer}", message=message))
     return issues
+
+
+def _check_adapter_permission_descriptions(target_root: Path) -> list[ValidationIssue]:
+    """Each adapter's description of its harness's permission files (ADR-126 point 5)
+    against its schema, whether or not it names the schema itself. A missing description
+    is no finding: the reading of a change then says that nobody can tell."""
+    from project_kit.delegation.permission_signs import DESCRIPTION_FILE, DESCRIPTION_SCHEMA
+
+    schema = target_root / DESCRIPTION_SCHEMA
+    return [
+        issue
+        for path in sorted((target_root / ".pkit" / "adapters").glob(f"*/{DESCRIPTION_FILE}"))
+        for issue in validate_instance(
+            PointeredInstance(path, DESCRIPTION_SCHEMA, schema), target_root
+        )
+    ]
 
 
 def adapter_support_warnings(target_root: Path) -> list[Finding]:

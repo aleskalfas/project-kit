@@ -1,8 +1,9 @@
 """Tests for discovery (#998, COR-053 point 8): `pkit capabilities show` for
 installed and uninstalled capabilities, the install and uninstall plans — each
 checked against what the operation then does — and the suggestions the status
-report makes from local catalogues only. Also a capability's loaded rules, read
-before its install by `show` and the install's dry run (#2446, COR-070 point 3)."""
+report and an install make from local catalogues only. Also a capability's
+loaded rules, read before its install by `show` and the install's dry run
+(#2446, COR-070 point 3)."""
 
 from __future__ import annotations
 
@@ -20,8 +21,7 @@ from project_kit import capabilities as caps
 from project_kit import capability_plans as plans
 from project_kit import cli as cli_mod
 from project_kit import connections as cx
-from project_kit import install
-from project_kit import status as status_mod
+from project_kit import install, status_reading
 from project_kit.cli import main
 from project_kit.manifest import (
     ComponentRegistryEntry,
@@ -69,7 +69,7 @@ def kit_source(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.Mon
     )
     stage_picker(source)
     monkeypatch.setattr(cli_mod, "find_source_kit", lambda: source)
-    monkeypatch.setattr(status_mod, "find_source_kit", lambda: source)
+    monkeypatch.setattr(status_reading, "find_source_kit", lambda: source)
     return source
 
 
@@ -634,17 +634,26 @@ def test_the_uninstall_plan_renders_its_sections(repo: AdopterRepo, kit_source: 
 # --- suggestions and the local catalogue ----------------------------------------------
 
 
+def _block_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    def no_network(*_args: Any, **_kwargs: Any) -> None:
+        raise AssertionError("a suggestion reached for the network")
+
+    monkeypatch.setattr(socket.socket, "connect", no_network)
+    monkeypatch.setattr(socket, "create_connection", no_network)
+
+
+def _depends_on(process: str) -> dict[str, Any]:
+    """The connections of a capability whose processes depend on `process`."""
+    return {"extensions": {"depends-on": {"generated": True, "entries": [{"process": process}]}}}
+
+
 def test_status_suggests_a_catalogue_capability_for_an_unfilled_point_without_the_network(
     repo: AdopterRepo, kit_source: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _incubated(repo, _docs_provider())
     _in_source(kit_source, _consumer())
 
-    def no_network(*_args: Any, **_kwargs: Any) -> None:
-        raise AssertionError("a suggestion reached for the network")
-
-    monkeypatch.setattr(socket.socket, "connect", no_network)
-    monkeypatch.setattr(socket, "create_connection", no_network)
+    _block_network(monkeypatch)
     manifest = _manifest_text(repo)
     result = CliRunner().invoke(main, ["status"])
 
@@ -673,6 +682,106 @@ def test_suggestions_name_a_provider_for_a_role_and_an_upstream_not_installed(
         (DOCS, "role without a provider", "docs-a"),
         ("reviews", "upstream not installed", "reviews"),
     ]
+
+
+def test_an_install_ends_by_naming_the_capability_that_would_answer_the_one_installed(
+    repo: AdopterRepo, kit_source: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _in_source(kit_source, _consumer())
+    _in_source(kit_source, _docs_provider())
+    _block_network(monkeypatch)
+    result = CliRunner().invoke(main, ["capabilities", "install", "evidence"])
+
+    assert result.exit_code == 0, result.output
+    assert result.output.endswith(
+        "\n\n  suggested    docs-a (kit-shipped) would give evidence: a provider of the "
+        "documentation role — see `pkit capabilities show docs-a`\n"
+    )
+    assert caps.is_installed(repo.root, "evidence")
+    assert not caps.is_installed(repo.root, "docs-a")  # a suggestion is never an action
+
+
+def test_an_install_names_no_need_of_another_installed_capability(
+    repo: AdopterRepo, kit_source: Path
+) -> None:
+    _incubated(repo, _package("triage", _depends_on("reviews:triage")))
+    _in_source(kit_source, _package("reviews"))
+    _in_source(kit_source, _docs_provider())
+    _in_source(kit_source, _consumer())
+    _in_source(kit_source, _package("plain"))
+    runner = CliRunner()
+
+    plain = runner.invoke(main, ["capabilities", "install", "plain"])
+    assert plain.exit_code == 0, plain.output
+    assert "suggested" not in plain.output
+
+    needy = runner.invoke(main, ["capabilities", "install", "evidence"])
+    assert needy.exit_code == 0, needy.output
+    assert "pkit capabilities show docs-a" in needy.output
+    assert "pkit capabilities show reviews" not in needy.output
+    # The status report still shows the need the installs left out.
+    assert "pkit capabilities show reviews" in runner.invoke(main, ["status"]).output
+
+
+def test_an_install_names_a_shared_need_and_one_of_a_point_it_defines(
+    repo: AdopterRepo, kit_source: Path
+) -> None:
+    """A role two capabilities target, and a point the installed one accepts data at:
+    two capabilities answer them, so each has a line."""
+    _incubated(repo, _package("triage", _depends_on(f"{ANALYSIS}:review")))
+    provider = _docs_provider()
+    provider["connections"].update(_depends_on(f"{ANALYSIS}:review"))
+    _in_source(kit_source, provider)
+    _in_source(kit_source, _package("analyst", {"roles": [ANALYSIS]}))
+    _in_source(kit_source, _consumer())
+    result = CliRunner().invoke(main, ["capabilities", "install", "docs-a"])
+
+    assert result.exit_code == 0, result.output
+    assert "evidence (kit-shipped) would give docs-a: documentation readers — see" in result.output
+    assert (
+        "analyst (kit-shipped) would give docs-a: a provider of the analysis role — see"
+        in result.output
+    )
+
+
+def test_an_install_names_a_capability_that_answers_several_needs_on_one_line(
+    repo: AdopterRepo, kit_source: Path
+) -> None:
+    """`reviews` fills a point, provides a role and is the upstream of a process."""
+    provider = _docs_provider()
+    provider["connections"].update(_depends_on(f"{ANALYSIS}:review"))
+    provider["connections"]["extensions"]["depends-on"]["entries"].append(
+        {"process": "reviews:triage"}
+    )
+    _in_source(kit_source, provider)
+    contributes = _consumer()["connections"]["extensions"]["contributes"]
+    _in_source(
+        kit_source,
+        _package("reviews", {"roles": [ANALYSIS], "extensions": {"contributes": contributes}}),
+    )
+    runner = CliRunner()
+
+    result = runner.invoke(main, ["capabilities", "install", "docs-a"])
+
+    assert result.exit_code == 0, result.output
+    assert result.output.count("suggested") == 1
+    assert result.output.endswith(
+        "\n\n  suggested    reviews (kit-shipped) would give docs-a: documentation readers, "
+        "a provider of the analysis role, a process it depends on — see "
+        "`pkit capabilities show reviews`\n"
+    )
+    # The status report still shows each need on a line of its own.
+    assert runner.invoke(main, ["status"]).output.count("see `pkit capabilities show reviews`") == 3
+
+
+def test_an_install_with_nothing_to_suggest_says_nothing_of_it(
+    repo: AdopterRepo, kit_source: Path
+) -> None:
+    _in_source(kit_source, _consumer())
+    result = CliRunner().invoke(main, ["capabilities", "install", "evidence"])
+    assert result.exit_code == 0, result.output
+    assert "suggested" not in result.output
+    assert not result.output.endswith("\n\n")
 
 
 def test_an_installed_capability_or_an_incompatible_one_is_not_suggested(

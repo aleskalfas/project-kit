@@ -43,6 +43,7 @@
       "Bash(rm -rf ~:*)",
       "Bash(rm -rf $HOME:*)",
       "Bash(sudo:*)",
+      "Edit(/.pkit-local/guarded/**)",
       "Bash(pkit permissions folders name *)",
       "Bash(uv tool run * --from project-kit pkit permissions folders name *)",
       "Bash(uv tool run * --from project-kit pkit permissions folders name)",
