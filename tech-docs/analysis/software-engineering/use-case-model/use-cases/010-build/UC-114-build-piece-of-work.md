@@ -16,6 +16,7 @@ pkit:
         - .pkit/capabilities/software-engineering/rule-sets/swe.md
       record:
         - software-engineering:DEC-006
+        - software-engineering:DEC-022#8
         - software-engineering:DEC-001
         - software-engineering:DEC-002#1
         - software-engineering:DEC-002#3
@@ -78,6 +79,7 @@ pkit:
 - **2a.** The change closes no Task. Its criteria are the behaviours its title and description claim ([DEC-006 point 1](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#1-a-piece-of-work-and-the-roles-it-meets)), and the path goes on at step 3.
 - **2b.** Framing finds a choice that binds beyond the piece of work, such as a convention or an architectural choice. The piece waits until a person accepts the record that decides it, or the conventions corpus holds it ([software-engineering DEC-006 point 4](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#4-frame-a-short-design-and-one-home-for-each-choice), [COR-065 point 3](../../../../../../.pkit/decisions/core/COR-065-records-and-projection.md#3-a-choice-that-later-work-will-build-on-starts-with-its-record)). The path then rejoins at step 2.
 - **2c.** The agent cannot yet say what a path must do, or whether it can be built. It first writes code that answers that one question, and writes the answer into the short design ([software-engineering DEC-006 point 3](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#3-the-steps-of-one-piece)). That code lands as no piece of work. The path rejoins at step 2.
+- **2d.** A page of good practice that binds on the piece's files asks questions, as the one for web pages does. One is "Who opens this page, and what must they see first?". The short design answers each, if only with "does not apply" and the reason ([software-engineering DEC-022 point 8](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-022-page-looked-at-in-browser.md#8-a-short-design-answers-what-the-pages-of-good-practice-ask)). The path goes on at step 3.
 - **3a.** The change alters the project's code but no behaviour, such as a tidying. It ships no test seen failing at its base, and its description gives the reason in a line ([DEC-006 point 6](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#6-a-change-to-code-with-no-such-test-says-why)). The path goes on at step 5.
 - **3b.** The change touches no code, such as a change to documents alone. It gives no reason ([DEC-006 point 6](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#6-a-change-to-code-with-no-such-test-says-why)), and the path goes on at step 6.
 - **4a.** A test the change adds pins a behaviour the base already has, or the change only restructures tests. The test passes at the base by design, the description says so, and the path goes on at step 5 ([DEC-006 point 6](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#6-a-change-to-code-with-no-such-test-says-why)).

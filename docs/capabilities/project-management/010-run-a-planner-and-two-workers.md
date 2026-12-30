@@ -29,6 +29,7 @@ pkit:
         - "project-management:DEC-093"
         - "project-management:DEC-095"
         - "software-engineering:DEC-020#1"
+        - "software-engineering:DEC-015#4"
       artefact:
         - .pkit/capabilities/project-management/README.md#adopter-setup
         - .pkit/capabilities/project-management/README.md#2-author-the-project-side-config
@@ -359,6 +360,8 @@ In the recorded run, the planner took its seat, had the critic review its slicin
 Mass and time share one Task, since every converter adds code at the same place in one file.
 
 This setup installs software-engineering, so a plan you get today also says whether the work takes a design brief (software-engineering DEC-020 point 1). Its line reads "Design brief: yes" or "Design brief: no, because …". For this work it would say no, because the Tasks share no main choice that is still open.
+
+Such a plan also asks about each new kind of software, such as a first web page (software-engineering DEC-015 point 4). This work adds to a library already on `main`, so the plan would ask nothing.
 
 Approve the plan in the same session, by the session id the first run printed:
 
