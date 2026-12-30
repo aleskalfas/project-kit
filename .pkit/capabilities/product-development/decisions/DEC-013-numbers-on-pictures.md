@@ -17,7 +17,7 @@ Say a photo of a 1950s café bar shows a lever, a gauge and two taps. The page s
 
 ## Decision
 
-**A description also holds a title, and up to four points for each thing it names. The page of pictures draws them as numbers. A picture kept without them can be looked at once more, on the person's yes.**
+**A description also holds a title, a short name, and up to four points for each thing it names. The page of pictures draws them as numbers. A picture kept without them can be looked at once more, on the person's yes.**
 
 ### 1. A title and places
 

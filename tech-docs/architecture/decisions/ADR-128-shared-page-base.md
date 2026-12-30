@@ -11,7 +11,7 @@ nothing-to-carry-out:
 
 **In plain terms:** product-development's commands write web pages for a person shaping a product: a report's pictures, how things worked in real life, and an explorer of sketches. The explorer has its own look, and the other two share one patched page by page. This work gives them one shared *base*, so a list is mended in one place, and the next page starts from it.
 
-![The base gives its outer page, basic look and plain blocks to the pages that only show and to the sketch explorer, and its plain blocks to the subject blocks, which stand on the pages that only show. A saved sketch takes nothing from it.](ADR-128-shared-page-base-system.svg)
+![The base gives its outer page, basic look and plain blocks to the pages that only show, to the page that finds and to the sketch explorer, and its plain blocks to the subject blocks, which stand on the pages that only show. A saved sketch takes nothing from it.](ADR-128-shared-page-base-system.svg)
 
 - **Three layers,** so each thing has one place: a base that knows no product; *subject blocks*, each for one kind of thing, such as a numbered picture; and pages, which arrange them.
 - **One outer page, in three kinds,** since only the explorer is drawn by scripts, and one page needs a script to search. It brings every shared look, so no page forgets one.
@@ -19,7 +19,7 @@ nothing-to-carry-out:
 - **Nothing is shared before a second page needs it,** since one use is no pattern.
 - **A test keeps each block's look to itself,** since today's looks undo each other.
 - **Every page works on a phone,** where most are read, and what a finger presses grows there.
-- **Four steps, the explorer last,** each shown to the person before and after. They cost work and bring no new page.
+- **Four steps, the explorer last,** each shown to the person before and after.
 
 **What changes:** the explorer's text and headings grow, so less fits at once, its title shrinks, and links in sentences are underlined. The other two change slightly. Saved sketches do not change.
 
@@ -70,7 +70,6 @@ The base writes the *policy*, the line that tells the browser what to refuse, so
 - **Each plain block is written once.** The command puts an empty one, a *template*, unseen in the page. The scripts copy it and fill it in.
 - **It keeps** its columns, timeline and windows onto sketches, with their sizes.
 - **Where two values differ, the showing pages' is taken,** since larger text reads better on a phone. Where those differ, the larger size wins, or else the page of pictures' value.
-- **What changes there:** text grows from 15 to 17 pixels and headings from 17 to 21, while the title shrinks from 27 to 24. Links in sentences become underlined, not names in lists. Colours shift slightly.
 
 Chosen over writing each block again in the scripts, where the two drift apart, and over laying out every page in advance, which swells the file.
 
@@ -130,6 +129,7 @@ Each step keeps every word, and can land alone. The person sees each page it cha
   - a saved sketch's page, its policy and its own style and script ([product-development:DEC-007-sketching-elements] points 1 and 8)
   - no script and nothing loaded on the pages that only show (DEC-010 point 6, [product-development:DEC-012-field-places] point 6)
   - one model shown alone by a tap, which the style does with no script ([product-development:DEC-014-models-of-a-field] point 4)
+- **What changes in the explorer:** text grows from 15 to 17 pixels and headings from 17 to 21, while the title shrinks from 27 to 24. Links in sentences become underlined, not names in lists. Colours shift slightly.
 - **It lands no earlier than** DEC-012 and DEC-014, whose pages it moves.
 - **The first subject blocks** are the numbered picture, the picture card's frame and the statement with its sources. What a picture card says, and the small picture, are each page's own. A part shared later becomes a subject block or, if it knows no subject, a plain block.
 - **Where the parts live:**
