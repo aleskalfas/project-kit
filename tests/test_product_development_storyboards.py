@@ -228,6 +228,7 @@ def test_a_redraw_starts_from_what_was_said_of_each_frame(here: World) -> None:
     before = snapshot(here.root)
     for refused, why in (
         (("--drop-frame", "4"), "frame 4"),
+        (("--drop-frame", "3", "--frame", "3", sooner), "both dropped and told anew"),
         (("--elements", WHEEL, THUMB, BELL), LAMP),
     ):
         done = asks_again(here, *refused)

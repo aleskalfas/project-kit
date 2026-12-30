@@ -65,7 +65,7 @@ def content(
     request it comes after, but the ones `dropped`, then those `given`, each its number, what
     happens and, by twos, an element and its state, in place of what `before` says of the same
     frame. Raises Refused for a sketch that is no storyboard, one dropped that `before` does not
-    hold, one given twice, and what `_read` and `_shows` refuse."""
+    hold, one given twice or both dropped and given, and what `_read` and `_shows` refuse."""
     if (given or dropped) and not storyboard:
         raise Refused(f"only a storyboard has frames: leave `{FLAG if given else DROP_FLAG}` out")
     kept = {each[requests.NUMBER]: dict(each) for each in before}
@@ -82,6 +82,8 @@ def content(
     for number in anew:
         if sum(each[requests.NUMBER] == number for each in read) > 1:
             raise Refused(f"frame {number} is given twice to `{FLAG}`: say in one what happens")
+        if number in dropped:
+            raise Refused(f"frame {number} is both dropped and told anew: do one")
     kept |= anew
     for frame in kept.values():
         _shows(held, frame, brought)
