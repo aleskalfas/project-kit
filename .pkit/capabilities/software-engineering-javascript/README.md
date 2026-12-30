@@ -23,9 +23,6 @@ This capability brings the checks for JavaScript, TypeScript and style sheets to
 
 Say a change writes `cell.innerHTML = run.name` and `color: crimson`. Both fail. The first message says to write `cell.textContent`, since a run's name could carry a script. The second says to use a named style value, as `var(--failed)`. An old function of 60 statements fails nothing.
 
-> [!NOTE]
-> **Types and copied code are not checked yet.** Until they are, a project's own `tsc` checks its types. The record below lists the Tasks that build both.
-
 ## What it checks
 
 The floor's check runs it on the files a change touches, and fails only on what the change made worse than its base, save that each touched file must be formatted. It covers `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx` and `.css` files. It does not read HTML, templates or the scripts in them, Sass, or formats such as `.vue`, which the check reports as covered by no bundle.
@@ -47,6 +44,9 @@ The floor's check runs it on the files a change touches, and fails only on what 
 | `parameters` | 5 | a function's, a type's or a signature's |
 
 **Left to the reviewers:** an address or a property's name taken from data, a size written in place, any other colour a script sets, such as a chart's or a named one, a colour set by a class name, and a style value nobody declared.
+
+> [!NOTE]
+> **Types and copied code are not checked yet.** Until they are, a project's own `tsc` checks its types. The record below lists the Tasks that build both.
 
 A function goes by a name that holds the names around it, as `Board.draw`. One with no name is `<anonymous>` under those names. Functions of one scope that share a name, or have none, count as one, at the largest.
 
