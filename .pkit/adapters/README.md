@@ -76,6 +76,7 @@ pkit:
         - "ADR-124#4"
         - ADR-130
       artefact:
+        - .pkit/lifecycle/upgrade-flow.md#who-fills-an-agent-category
         - .pkit/adapters/claude-code/README.md
         - .pkit/adapters/claude-code/README.md#what-this-adapter-ships
         - .pkit/adapters/claude-code/README.md#deploy-skillssh
@@ -146,7 +147,7 @@ What the lifecycle relies on, for every script:
 
 - **It runs as a program.** The lifecycle starts the file itself, from the project's root. So the file is executable, and opens with an interpreter line.
 - **It is idempotent.** Run twice, it changes nothing the second time.
-- **Its exit status counts.** A script that exits with a status other than 0 stops the lifecycle command, with `adapter primitive <script> exited with status <n>`. The script's own output says what failed. One run only warns: the agents' deploy that `pkit upgrade` starts once it is done, after a person chose an agent.
+- **Its exit status counts.** A script that exits with a status other than 0 stops the lifecycle command, with `adapter primitive <script> exited with status <n>`. The script's own output says what failed. One run only warns: the agents' deploy that `pkit upgrade` starts once it is done, after a person chose an agent ([the upgrade flow, "Who fills an agent category"](../lifecycle/upgrade-flow.md#who-fills-an-agent-category)).
 
 The scripts:
 
