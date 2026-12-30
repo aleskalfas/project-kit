@@ -440,6 +440,53 @@ def test_a_file_the_settings_leave_out_of_biome_is_found(tree: Tree) -> None:
     assert all("floor's project file" in message for _, _, message in found)
 
 
+#: The folders the bundle's settings leave out, as a project's own list leaves them out again.
+LEAVES_OUT_AGAIN = ["!!**/.agent-workspace", "!!**/.claude/worktrees"]
+
+
+def _format_all(tree: Tree, includes: list[str], files: dict[str, str]) -> tuple[int, set[str]]:
+    """The exit code of `biome format --write .`, with `includes` as the project's own list,
+    and which of the `files` it wrote anew."""
+    tree.write({"biome.json": configuration(files={"includes": includes}), **files})
+    (installed,) = load(CAPABILITY, "installed")
+    ran = subprocess.run(
+        [str(installed.program(tree.root, "")), "format", "--write", "."],
+        cwd=tree.root,
+        capture_output=True,
+        check=False,
+    )
+    wrote = {f for f, text in files.items() if (tree.root / f).read_text("utf-8") != text}
+    return ran.returncode, wrote
+
+
+@pytest.mark.parametrize(
+    ("includes", "wrote"),
+    [
+        (["!src/made.js"], {"src/a.js"}),
+        (
+            ["**"],
+            {"src/a.js", "src/made.js", ".agent-workspace/a.js", ".claude/worktrees/one/a.js"},
+        ),
+        (["**", *LEAVES_OUT_AGAIN], {"src/a.js", "src/made.js"}),
+    ],
+)
+def test_a_projects_own_includes_are_added_after_the_bundles(
+    tree: Tree, includes: list[str], wrote: set[str]
+) -> None:
+    names = ("src/a.js", "src/made.js", ".agent-workspace/a.js", ".claude/worktrees/one/a.js")
+    assert _format_all(tree, includes, dict.fromkeys(names, "go( 1 )\n")) == (0, wrote)
+
+
+@pytest.mark.parametrize("folder", [".agent-workspace/one", ".claude/worktrees/one"])
+def test_biome_stops_at_another_configuration_in_a_folder_taken_back_in(
+    tree: Tree, folder: str
+) -> None:
+    files = {f"{folder}/biome.json": configuration(), "src/a.js": "go( 1 )\n"}
+    assert _format_all(tree, ["!made.js"], files) == (0, {"src/a.js"})
+    assert _format_all(tree, ["**"], files) == (1, set())
+    assert _format_all(tree, ["**", *LEAVES_OUT_AGAIN], files) == (0, {"src/a.js"})
+
+
 def test_a_file_that_does_not_parse_gives_one_finding(tree: Tree) -> None:
     broken = "export const a = ;\n// floor: allow[size]\nlet b = = 1;\n"
     assert tree.rules("src/a.ts", broken) == ["parse"]
