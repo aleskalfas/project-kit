@@ -41,8 +41,9 @@ PARTS = tuple(sorted(path.name for path in SKILL.glob("*.md") if path != MAIN))
 PRODUCT = "pkit product"
 APPOINT = "pkit agents appoint"
 
-#: The commands of `sketching.md` that take no word of the person's: the pictures and the explorer,
-#: which write nothing of the product, and the end of a save, which judges nothing (DEC-007 point 8).
+#: The commands of `sketching.md` that take no word of the person's: the pictures and the
+#: explorer, which write nothing of the product, and the end of a save, which judges nothing
+#: (DEC-007 point 8).
 WITHOUT_A_WORD = {("pictures",), ("explore",), ("sketch", "add")}
 
 FENCE = re.compile(r"^ *```\n(?P<block>.*?)^ *```$", re.MULTILINE | re.DOTALL)
