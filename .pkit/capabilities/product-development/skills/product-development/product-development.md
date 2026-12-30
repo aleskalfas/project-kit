@@ -152,7 +152,7 @@ It lists each principle with its support, and beside it the studies found to go 
 | Record a product choice and what it rests on, or change it | `principle-uses-and-choices.md` | `new-choice`, `edit-choice` |
 | See a principle use, or a product choice | `principle-uses-and-choices.md` | `show`, `status` |
 | Look again at a record that needs a look, and edit or confirm it | `looking-again.md` | `status`, `show`, `confirm`, and the record's edit command |
-| See an idea drawn, or two ways of doing one thing: write what is missing, request the sketches, start the sketcher and send what it saved | `sketching.md` | `element new-together`, `sketch request new`, `sketch request record-start`, the sketcher, `show`, `pictures` |
+| See an idea drawn, or two ways of doing one thing: write what is missing, request the sketches, start the sketcher and send what it saved | `sketching.md` | `element new-together`, `sketch request new`, `sketch request record-start`, the sketcher, `show`, `pictures`, `explore` |
 | Have a sketch drawn again | `sketching.md`, "Draw a sketch again" | `show`, `sketch request redraw`, `sketch request record-start`, the sketcher |
 | Start the sketcher on an open request, or withdraw one | `sketching.md`, "An open request, when a session starts" | `status`, `show`, `sketch request record-start`, `sketch request withdraw`, `sketch add`, the sketcher |
 | Choose who draws, where no sketcher is reached | `sketching.md`, "Where no sketcher is reached" | `pkit status`, `pkit agents appoint` |
@@ -230,9 +230,9 @@ What each command refuses is in the README's commands and in the command's own `
 
 ### Sending the person a page
 
-A page opens in a browser on the computer the session runs on. Say a person planning a café's espresso machine follows the session from a phone, and asks to see a report's 14 pictures of brewing levers: they would see nothing there, while you see them all. So where the person asks to see something and is away from the computer, or no browser opened, send it into this conversation ([product-development:DEC-011-pages-sent]). Where you cannot tell where they are, ask. Where they sit at the computer, let the command open the page. A yes to a sketch request counts as asking to see the sketch, so send that one once it is saved (point 1).
+A page opens in a browser on the computer the session runs on. Say a person planning a café's espresso machine follows the session from a phone, and asks to see a report's 14 pictures of brewing levers: they would see nothing there, while you see them all. So where the person asks to see something and is away from the computer, or no browser opened, send it into this conversation ([product-development:DEC-011-pages-sent]). Where you cannot tell where they are, ask. Where they sit at the computer, let the command open the page. A yes to a sketch request counts as asking to see the sketch, so send that one once it is saved (point 1). Send the explorer with it, once for all the sketches you report (`sketching.md`, step 7).
 
-You need a tool of the harness that sends a file into the person's conversation and takes no recipient. Where you have none, say so, and name where the page lies on the computer. Where no person answers in your conversation, send nothing.
+You need a tool of the harness that sends a file into the person's conversation and takes no recipient. Look among the tools this session gave you before you ask the person about sending: a definition may grant the tool, and the session still lack it. Where you hold none, ask nothing about sending. Say so, and name where the page lies on the computer, or will lie, for a sketch still to be drawn. Where no person answers in your conversation, send nothing.
 
 1. **Build it, and take the path the command prints:**
 

@@ -41,9 +41,10 @@ PARTS = tuple(sorted(path.name for path in SKILL.glob("*.md") if path != MAIN))
 PRODUCT = "pkit product"
 APPOINT = "pkit agents appoint"
 
-#: The commands of `sketching.md` that take no word of the person's: the pictures, which write
-#: nothing of the product, and the end of a save, which judges nothing (DEC-007 point 8).
-WITHOUT_A_WORD = {("pictures",), ("sketch", "add")}
+#: The commands of `sketching.md` that take no word of the person's: the pictures and the
+#: explorer, which write nothing of the product, and the end of a save, which judges nothing
+#: (DEC-007 point 8).
+WITHOUT_A_WORD = {("pictures",), ("explore",), ("sketch", "add")}
 
 FENCE = re.compile(r"^ *```\n(?P<block>.*?)^ *```$", re.MULTILINE | re.DOTALL)
 SPAN = re.compile(r"`([^`\n]+)`")
@@ -271,22 +272,32 @@ def here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
 
 def test_the_example_of_sketching_runs_as_it_stands(here: World) -> None:
     lines = list(_fenced(_section(_text(SKETCHING), "Example")))
-    assert len(lines) == 3
+    assert len(lines) == 4
+    said = ""
     for line in lines:
         command, _ = _run(line)
         given = shlex.split(line)[len(PRODUCT.split()) + len(command) :]
-        ok(here, REGISTERED[command], *given)
+        said = ok(here, REGISTERED[command], *given)
 
     home = f"{pd.LOCATION}/products/cafe"
     elements = sorted(path.stem for path in (here.root / home).glob("cafe--el-*.yaml"))
+    scene = {"cafe--el-004-guest-thumb", "cafe--el-005-table-guest", "cafe--el-006-cafe-table"}
     assert elements == [
         "cafe--el-001-order-buttons",
         "cafe--el-002-order-wheel",
         "cafe--el-003-ready-lamp",
-        "cafe--el-004-guest-thumb",
+        *sorted(scene),
     ]
+    assert {e for e in elements if kept(here, f"{home}/{e}.yaml")["mark"] == "scene"} == scene
     [request] = (here.root / home).glob("cafe--rq-*.yaml")
     held = kept(here, f"{home}/{request.name}")
     assert held["states"][-1]["state"] == "open"
     assert [each["sketcher"] for each in held["starts"]] == ["product-sketcher"]
     assert [each["number"] for each in held["frames"]] == [1, 2, 3]
+    assert {f"[element:{each}]" for each in scene} <= set(held["elements"])
+    assert [each["number"] for each in held["annotations"]] == [1]
+
+    # The last command is the explorer's, whose path the guide sends (DEC-011 point 1).
+    explorer = ".agent-workspace/product-development/explorer/cafe.html"
+    assert f"`{explorer}`" in said
+    assert request.stem in (here.root / explorer).read_text(encoding="utf-8")
