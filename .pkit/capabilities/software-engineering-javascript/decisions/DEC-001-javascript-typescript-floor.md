@@ -1,7 +1,7 @@
 ---
 id: DEC-001
 title: JavaScript, TypeScript and styles meet the floor through Biome, TypeScript's checker and jscpd
-status: proposed
+status: accepted
 date: 2026-12-29
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 deferred-builds:

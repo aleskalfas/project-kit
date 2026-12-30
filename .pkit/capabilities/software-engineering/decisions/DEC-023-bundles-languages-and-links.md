@@ -1,7 +1,7 @@
 ---
 id: DEC-023
 title: A bundle may cover several languages, and the floor's check links installed packages into its copies
-status: proposed
+status: accepted
 date: 2026-12-29
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
