@@ -1298,7 +1298,7 @@ A brand may give any of its colours a *gradient* beside the plain colour, in the
 - **A mode that gives the token a value replaces it whole.** So a plain colour there draws flat. Any other mode keeps the gradient, and its stops follow the mode where they alias colours it changes. Write a gradient on the token the mode's file replaces, so each mode gives its own.
 - **Nothing compares the plain colour with the gradient.** Every text, code and program that reads the brand reads the plain colour, so choose one that stands for the whole.
 
-A gradient of another shape is `token-value`, and any other key beside the two, or either on a token of another type, is `tokens-shape`. What the check measures over a gradient is under [Brands, tokens and contrast](checks.md#brands-tokens-and-contrast) and [Scenes](checks.md#scenes).
+A gradient of another shape is `token-value`, and any other key beside the two, or either on a token of another type, is `tokens-shape`, but on a font family's token it is `font-shape`. What the check measures over a gradient is under [Brands, tokens and contrast](checks.md#brands-tokens-and-contrast) and [Scenes](checks.md#scenes).
 
 ### Fonts
 

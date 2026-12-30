@@ -412,7 +412,7 @@ A *switching file* is one SVG file that holds several combinations of modes, and
 
 ### What the SVG renderer loses
 
-Before it draws, the capability compares each scene with the renderer's declaration. An element of a type the declaration does not name is `refused`, and left out of the file. A drawn property the declaration does not name for its type is `left-out`. The declaration names every primitive and drawn property a scene of format 1 holds, so this finds no loss in format 1. While it draws, the renderer reports four losses of its own. Two are `left-out`:
+Before it draws, the capability compares each scene with the renderer's declaration. An element of a type the declaration does not name is `refused`, and left out of the file. A drawn property the declaration does not name for its type is `left-out`. The declaration names every primitive and drawn property a scene of format 1 holds, so this finds no loss in format 1 but a gradient a line cannot carry, `approximated` ([The loss report](#the-loss-report)). While it draws, the renderer reports that loss again, and four of its own. Two are `left-out`:
 
 - **a fill or a stroke** whose role has no colour under the brand in the combination drawn, a run's fill included. A fill is then `none`. A library's role the brand gives no value is drawn at its default ([`roles.yaml`](files.md#rolesyaml)), so it is lost only where its chain of defaults reaches no colour.
 - **an image** with no picture for the combination drawn: a produced picture with no variant for it, or a picture file that is missing or cannot be read. The message says which.
@@ -449,9 +449,9 @@ The file is PDF 1.7. In the later version that tags it, three of the cases DEC-0
 
 ### What the PDF renderer loses
 
-Before it draws, the capability compares each scene with the renderer's declaration, as for the SVG renderer ([What the SVG renderer loses](#what-the-svg-renderer-loses)). The declaration names every primitive and drawn property a scene of format 1 holds, the image among them, so this finds no loss in format 1.
+Before it draws, the capability compares each scene with the renderer's declaration, as for the SVG renderer ([What the SVG renderer loses](#what-the-svg-renderer-loses)). The declaration names every primitive and drawn property a scene of format 1 holds, the image among them, so this finds no loss in format 1 but a gradient a line cannot carry, `approximated` ([The loss report](#the-loss-report)).
 
-While it draws, the renderer reports six losses of its own:
+While it draws, the renderer reports that loss again, and six of its own:
 
 - **a page** larger than a PDF reader holds, `approximated`, under the page's trace id. It is drawn smaller, to fit.
 - **a fill or a stroke** whose role has no colour under the brand in the combination drawn, `left-out`. It is not drawn, but a run's text is drawn unpainted, so it can still be searched.
@@ -545,7 +545,7 @@ The file carries no alternative text, no reading order and no structure such as 
 
 ### What the HTML renderer loses
 
-Before it draws, the capability compares each scene with the renderer's declaration, as for the SVG renderer. While it draws, the renderer reports that renderer's four losses, under its own name ([What the SVG renderer loses](#what-the-svg-renderer-loses)). A run whose role has no colour is written `transparent`. It never takes the browser's own colour.
+Before it draws, the capability compares each scene with the renderer's declaration, as for the SVG renderer. While it draws, the renderer reports a gradient a line cannot carry and that renderer's four losses, under its own name ([What the SVG renderer loses](#what-the-svg-renderer-loses)). A run whose role has no colour is written `transparent`. It never takes the browser's own colour.
 
 In a file of several keys, these losses lie in one key alone (`key` in [The loss report](#the-loss-report)):
 
@@ -957,7 +957,7 @@ The DTCG writer writes a brand's values as design tokens in the DTCG format, ver
 - **The engine checks the files before the writer runs.** For each combination the code holds, it merges the files as the Resolver document orders them, resolves their aliases, and checks that every token comes out exactly at the brand's value there. Where one does not, the command refuses, naming the token and the combination, and writes nothing. So code reads exactly the values a picture was made from. Say a base gives `accent` at high contrast, and the brand built on it gives it only in dark: at dark and high contrast the brand's value wins, but the contrast file, merged later, gives the base's. The command refuses until the brand gives `accent` at high contrast too.
 - **The files it owns.** The folder holds the writer's files alone. The record beside the Resolver document names each file of the folder with its hash ([The record beside the code](#the-record-beside-the-code)). A file the brand no longer gives, the command removes, where the record names it and its hash matches. It refuses, naming the path, where the folder holds a file the record does not name, where a file the record names was edited since it was written, or where the record is missing and the folder holds any file. The check fails a file in the folder the record does not name (`code-file-unrecorded`), and a file the record names that is missing or edited, as it fails code missing or edited (*Written code* in *What the check reports*).
 - **The text.** Each file's groups follow the token paths, each group's members in the order of their names. An object opens one line for each of its keys, two spaces deeper, down to a token, whose members each keep to one line in the capability's canonical text. The Resolver document opens a line for each key and each entry down to a set's sources and a modifier's contexts, each context on one line. Each file ends in one line feed. So a changed value changes one line, and the same brand gives the same files on every machine.
-- **Losses.** A picture role, such as a logo, is left out, since DTCG has no type for a file. A font family gives its names, and its files are left out. A colour with a gradient is written plain, though DTCG has a type for one, since the brand holds it beside the colour (DEC-095 point 7). Each is reported as a loss known before the writer runs ([Accepting a loss](#accepting-a-loss)).
+- **Losses.** A picture role, such as a logo, is left out, since DTCG has no type for a file. A font family gives its names, and its files are left out. A colour with a gradient is written plain, its gradient left out, as every code writer writes it (DEC-095 point 7). Each is reported as a loss known before the writer runs ([Accepting a loss](#accepting-a-loss)).
 
 The check reads this code as it reads any written code (*Written code* in *What the check reports*). The test brand gives this Resolver document, its modifiers cut short:
 
