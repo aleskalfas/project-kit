@@ -108,10 +108,12 @@ answers:
       - 20261230T074527Z-2cd3ffef.yaml
       - 20261230T161418Z-6b023559.yaml
       - 20261230T163146Z-ae24a062.yaml
+      - 20261230T204550Z-6442910e.yaml
+      - 20261230T210724Z-54ea542b.yaml
     revalidated:
-      at: 2026-12-30T22:05:01Z
+      at: 2026-12-30T23:07:58Z
       outcome: unchanged
-      unchanged-because: "DEC-002 changed in its summary and in its points 2, 3, 6, 7, 10 and 11, and gains fact reviews and readings there alone. So what the README says of where the files live, of one file for each thing, of a principle's research, of studies, of tests, and of the anchors on a principle holds as written: points 1, 4, 5, 8, 9 and 12 say what they said. Its deferrals name each passage that the changed points of DEC-001, DEC-002, DEC-004, DEC-006 and DEC-007 leave behind, with the Task that builds it."
+      unchanged-because: "Read with both sides of the join: this change's DEC-015, with its edits to DEC-001, DEC-002, DEC-004, DEC-006 and DEC-007, and the base's edits to DEC-002 point 11, DEC-010, DEC-011 and DEC-013, with what the base wrote in the README on how a control works. The two agree. The README has the guide's proposal answer the same six questions DEC-015 has the fact reviewer ask, takes a real thing from the sources and a thing of your own product from your word, as DEC-015 points 1 and 2 do, and claims no review, since none is built. The guide holding the pictures against the sources stands beside the review of DEC-015 point 6, which adds to it. DEC-002 point 11 now holds an error from each side, neither of which a check finds yet, and the README names neither. What else it says describes what the commands and the agents do today, which this change leaves alone. The deferrals of both sides name each passage the records leave behind, with the Task that builds it."
       deferred:
         - anchor:
             kind: record
@@ -128,11 +130,11 @@ answers:
         - anchor:
             kind: record
             value: product-development:DEC-002
-          reason: "The README's account of the files, the references, the errors and the status lacks fact reviews and readings, as DEC-015 has DEC-002 say. #4362 builds the readings and #4363 the reviews, and each describes its own."
+          reason: "Deferred until #4353 has the check find a number given twice, which the record's list of errors now holds. What the README says of the check stands. — also: The README's account of the files, the references, the errors and the status lacks fact reviews and readings, as DEC-015 has DEC-002 say. #4362 builds the readings and #4363 the reviews, and each describes its own."
         - anchor:
             kind: record
             value: product-development:DEC-002#11
-          reason: "The README's tables lack the error for a request of how a real thing worked with neither a review nor why there is none, and the status's sketches of a real thing not reviewed. #4363 builds the review they read, and describes what is refused without one."
+          reason: "Deferred until #4353 has the check find two explorations of a product, or two reports of one exploration, that hold the same number. No check finds them yet, and the README names none. — also: The README's tables lack the error for a request of how a real thing worked with neither a review nor why there is none, and the status's sketches of a real thing not reviewed. #4363 builds the review they read, and describes what is refused without one."
         - anchor:
             kind: record
             value: product-development:DEC-002#2
@@ -185,3 +187,39 @@ answers:
             kind: record
             value: product-development:DEC-007#9
           reason: "The README does not say that the guide shows what the fact review found before it asks for your yes. #4365 builds it and describes what you see."
+        - anchor:
+            kind: record
+            value: product-development:DEC-010
+          reason: "Deferred until #4355 describes the page of all of a product's pictures as built, #4353 a picture's label and #4354 its short name, which the record now decides. None of the three is built yet, and what the README says of field pictures today stands."
+        - anchor:
+            kind: record
+            value: product-development:DEC-010#4
+          reason: "Deferred until #4354 describes the short name a look gives a picture beside its title as built. Today a look gives a title and no short name, as the README says."
+        - anchor:
+            kind: record
+            value: product-development:DEC-010#6
+          reason: "Deferred until #4355 describes the page of all of a product's pictures as built, which the point now leads to. What the README says of the page of one report stands."
+        - anchor:
+            kind: record
+            value: product-development:DEC-011
+          reason: "Deferred until #4357 describes the guide sending the page of all of a product's pictures, which runs one script. What the README says of the pages sent today stands."
+        - anchor:
+            kind: record
+            value: product-development:DEC-011#5
+          reason: "Deferred until #4357 describes the page of all of a product's pictures as one that opens without a script and says that search then does not work. No command builds that page yet, and what the README says of the pages there are stands."
+        - anchor:
+            kind: record
+            value: product-development:DEC-013
+          reason: "Deferred until #4354 describes a picture's short name as built, which the record now puts beside its title. No look gives one yet, and what the README says of titles and numbers stands."
+        - anchor:
+            kind: record
+            value: product-development:DEC-013#1
+          reason: "Deferred until #4354 describes a picture's short name as built, and what stands in its place for a picture looked at before. No look gives one yet, and what the README says of titles stands."
+        - anchor:
+            kind: record
+            value: product-development:DEC-013#2
+          reason: "Deferred until #4354 describes a picture's short name as built, which the record's lead now names beside the title. What this point decides did not change."
+        - anchor:
+            kind: record
+            value: product-development:DEC-013#3
+          reason: "Deferred until #4354 describes a picture's short name as built, which the record's lead now names beside the title. What this point decides did not change."
