@@ -229,6 +229,7 @@ pkit:
         - visual-communication:DEC-092#2
         - visual-communication:DEC-092#4
         - visual-communication:DEC-092#5
+        - visual-communication:DEC-095#1
         - visual-communication:DEC-095#3
         - visual-communication:DEC-095#5
         - visual-communication:DEC-095#7
