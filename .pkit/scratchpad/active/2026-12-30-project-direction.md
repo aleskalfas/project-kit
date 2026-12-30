@@ -52,6 +52,59 @@ All of this is about **work**: which Task, whose, in what state. An EPIC also sa
 
 **8. The record decays unless closing is somebody's duty.** The guide of the maintainer's cognition trail warns of it: each entry can be right while the picture is stale, since nobody closed what had finished. So something must show what looks finished, forgotten or too much at once, and someone must answer it.
 
+## The units, from the highest to the lowest
+
+A first proposal, for discussion. It asks two questions apart: **what** is pursued, and **who** holds it.
+
+| Unit | The question it answers | Example | Ends when | Held by |
+|---|---|---|---|---|
+| **Goal** | Why do we do any of this? | Agents rewrite two projects almost alone, in good quality | The person says it is reached | The person |
+| **Focus** | What do we pursue now to get there, and what waits? | pkit keeps its direction without a session's memory | Its stated end is met, or the person drops it | A manager |
+| **Result** | What can somebody use that they could not before? | A fresh manager takes over and goes on | Its criteria are met | A manager |
+| **Task** | Which one change does one builder make? | The plan page lists what waits for the person | It is merged | A builder |
+| **Step** | What next, within the Task? | Write the test | It is done, and nobody needs it later | A builder |
+
+- **Only the first four are recorded.** A step lives in the builder's session, and may be lost with it: the next builder reads the Task and what is on its branch.
+- **A Result and a Task exist today,** as Feature and Task. An EPIC lies between a Focus and a Result, and which of the two it is stays open (question 3).
+
+**Three things are not levels,** and cross the units:
+
+- **An area,** today a workstream: which part of the project, such as web or project management. It says who looks after a focus.
+- **A milestone:** by when, or before which release.
+- **A session:** who is on shift now. It holds nothing that another needs.
+
+**The roles, each holding one part:**
+
+| Role | Decides alone | Asks the one above about | Never holds |
+|---|---|---|---|
+| **The person** | Goals, what is dropped, rules, money | | The state of a Task |
+| **Main manager** | The order between areas, within the goal | A change that sets aside what the person asked for | How a Task is built |
+| **Area manager** | How its focuses are cut into results and Tasks, and who builds | A focus that needs another area, or more time than agreed | Other areas' focuses |
+| **Builder** | How its Task is built | A Task that cannot be done as written | Anything beyond its Task |
+
+A small project folds the roles: one manager is both the main and the only area's.
+
+## Levels of complexity, each one testable
+
+Each level adds one difficulty to the one before. A design is tried from the lowest up, and a level counts only once its trial passes.
+
+| Level | What is new | It passes when | Today, as far as we know |
+|---|---|---|---|
+| **1. One manager, one Task** | Work outlives a session | The session is killed in the middle, and a fresh one finishes the Task | Worked in the run of 4 December |
+| **2. One Result of several Tasks** | An order | Every Task is done in an order that holds, and none is forgotten | Works |
+| **3. Several builders at once** | Work side by side | Two builders finish without undoing each other | Worked with two workers on 4 December |
+| **4. Several focuses, one manager** | A change of focus | A new focus arrives, and the old one runs on, or comes back at the right moment | **Fails.** This is where the memory test found the loss |
+| **5. The order turns over** | Reweighing | What was set aside now blocks what runs, and the whole plan is right again at once | Fails with level 4 |
+| **6. Several areas, a manager each** | Areas that affect each other | A change in one area reaches the manager of another before it breaks its work | Done by hand, by the person |
+| **7. A main manager above them** | One order across areas | The person talks to one manager, and every area follows | Not tried |
+| **8. Several projects under one goal** | Repositories, some private | A goal's focuses in two projects stand in one plan | Not tried |
+
+**Three questions are asked at every level,** so that a trial at one can be compared with the next:
+
+1. Kill any session. Does a fresh one go on, with nothing lost?
+2. Ask "where are we?". Is the answer right, and does it take a minute?
+3. Look at what has ended. Is it closed, and what was waiting for it moving?
+
 ## Cases to walk each answer through
 
 - **C1. A new idea in the middle.** Three focuses run, and the person says "and this too".
@@ -64,7 +117,7 @@ All of this is about **work**: which Task, whose, in what state. An EPIC also sa
 
 ## Questions to decide, in this order
 
-Each rests on the ones before it.
+Each rests on the ones before it. The units and the levels above come first of all.
 
 1. **What must the next shift find?** The least a fresh manager needs to go on, and no more.
 2. **What does setting a focus aside do to its work?** Its running builders, and its ready Tasks, which a worker would still take.
