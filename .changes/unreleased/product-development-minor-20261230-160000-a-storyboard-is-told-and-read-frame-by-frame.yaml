@@ -1,0 +1,20 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A storyboard is told frame by frame, and read on a phone (#4311). A request
+  for one may say what happens in each frame and how each element that matters
+  stands there, `--frame <number> <what happens> [<element> <state>]...` on
+  `pkit product sketch request new` and `redraw`. Say the lamp on a café's
+  order wheel answers late: `--frame 3 "The thumb lifts"
+  cafe--el-002-ready-lamp "lights half a second later"`. The sketcher reads it
+  in the request, `show` and the sketch explorer tell it, and the check finds a
+  frame it tells of that the page lacks. A sketch drawn again starts from those
+  words, with `--drop-frame` to leave one out. `pkit product pictures <id>
+  --frames` writes a picture of each frame by itself, as the page first shows
+  it, sharp at a phone's width, and names each whose lettering is too small to
+  read there. The sketch check goes through a state once where a page already
+  loads in it, and has 100 seconds in place of 90, so a storyboard of six
+  frames with four things of three states each fits. It writes no second
+  picture of such a state. A request written before stays valid.

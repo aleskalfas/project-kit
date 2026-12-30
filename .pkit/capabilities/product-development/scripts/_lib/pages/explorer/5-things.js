@@ -11,6 +11,9 @@ function noteAt({ request, at }, ...more) {
 const notesOf = (notes, absent) => (notes.length ? items(notes.map(each => noteAt(each, ['Names', briefly(requests[each.request].notes[each.at].elements)]))) : note(absent));
 const drawing = ({ request, at }) => [...versions.values()].filter(version => version.notes.some(each => each.request === request && each.at === at)).map(version => version.id);
 const annotations = given => items(given.map(each => item({ name: `Annotation ${each.number}` }, whole(each.words))));
+/* what a request says of each frame of its storyboard: what happens, and how each thing that matters stands */
+const framesTold = given => items(given.map(each => [item({ name: `Frame ${each.number}` }, whole(each.words)),
+  each.states.length > 0 && inside(items(each.states.map(({ element, words }) => thing(element, {}, whole(words)))))]));
 
 /* parts as they nest, each under the part whose view holds it */
 function inTree(parts) {
@@ -79,6 +82,7 @@ function sketchPage(id, at) {
       ['Drawn for', one(version.request)], ['Drawn by', version.sketcher], ['Drawn at', when(version.at)],
       ['Not opened by the check', !version.opened && version.not_opened_because], ['Its page', h('code', {}, version.file)]])),
     sketchFrame(version.id),
+    request?.frames.length > 0 && section('What was to happen, frame by frame', framesTold(request.frames)),
     at > 0 && wide(latest ? 'The version before, beside the one now' : 'The version before, beside this one', beside(version.id)),
     h('div', { class: 'explorer-two' },
       section('What it shows', version.parts.length ? partTree(version.parts) : note('It marks no part.')),
@@ -129,6 +133,7 @@ function requestPage(id) {
     it.again && again(it.again),
     section('What to draw', items(it.elements.map(each => thing(each, {}, about(each)))), it.brings.length > 0 && group('Which brings with it', items(it.brings.map(each => thing(each, {}, about(each)))))),
     it.field_pictures.length > 0 && section('Field pictures the sketcher sees', items(it.field_pictures.map(each => item({ name: capital((each.id || 'a picture').split('--').at(-1)), code: h('small', { class: 'explorer-id' }, each.id) }, whole(each.words)))), note('They are here to study, and never shown on this page.')),
+    it.frames.length > 0 && section('What happens, frame by frame', framesTold(it.frames)),
     it.annotations.length > 0 && section('Annotations asked for', annotations(it.annotations)),
     section('Behaviour notes', notesOf(it.notes.map((given, at) => ({ request: id, at })), it.again ? 'It adds none to those the sketch has.' : 'No note was given with it.')),
     it.made.length > 0 && section('What came of it', h('div', { class: 'explorer-cards' }, it.made.map(each => h('article', { class: 'explorer-card' }, thing(each), sketchFrame(each))))),

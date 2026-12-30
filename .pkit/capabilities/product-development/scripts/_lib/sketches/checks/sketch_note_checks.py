@@ -100,6 +100,11 @@ def _frames(marked: Marks, asked: Asked) -> Iterator[Fault]:
         ]
         if not any(captions):
             yield Fault(frame, f"frame {place} has no caption, `{marks.CAPTION}`", FRAME)
+    drawn = {marks.number(frame.get(marks.FRAME)) for frame in marked.frames}
+    for number in asked.frames:
+        if number not in drawn:
+            why = f"the request says what happens in frame {number}, and the page has no such frame"
+            yield Fault(marked.drawing, why, MISSING)
     for part in marked.parts:
         if part.around(marks.VIEW) is None and marks.frame_of(part) is None:
             yield Fault(part, f"the part `{called(part)}` stands in no frame", FRAME)

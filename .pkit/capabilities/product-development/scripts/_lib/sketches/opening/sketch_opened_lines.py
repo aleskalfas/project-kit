@@ -24,6 +24,20 @@ def lines(opened: Opened) -> Iterator[str]:
         f"The page was opened in {opened.by} and read in {states}, each from a load of its own, "
         f"never two at once."
     )
+    yield from _as_it_ran(opened)
+
+
+def framed(opened: Opened) -> Iterator[str]:
+    """The lines that say how the page came to be `opened` to picture each frame of it, and what it
+    wrote as it ran."""
+    yield (
+        f"The page was opened in {opened.by}, and each picture shows it as it first stands there, "
+        f"from a load of its own."
+    )
+    yield from _as_it_ran(opened)
+
+
+def _as_it_ran(opened: Opened) -> Iterator[str]:
     if opened.moving:
         yield (
             f"It never came to stand still {', '.join(opened.moving)}, so there it was read and "
