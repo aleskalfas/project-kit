@@ -26,6 +26,7 @@ from project_kit import capability_plans as plans
 from project_kit import connections as cx
 from project_kit import declared_rule_sets as drs
 from project_kit import harness_support as hs
+from project_kit.agent_category_plan import Foreseen
 from project_kit.default_branch import CHECK_BASE_ENV
 from project_kit.manifest import (
     ORIGIN_EXTERNALLY_SOURCED,
@@ -325,6 +326,13 @@ CAPABILITIES_INSTALL = Contract(
                 "type_names[].places[]": "str",
                 "networked_commands": "list",
                 "networked_commands[]": "str",
+                "agent_points": "list",
+                "agent_points[]": "object",
+                "agent_points[].point": "str",
+                "agent_points[].category": "str",
+                "agent_points[].agent": "str|null",
+                "agent_points[].held": "list|null",
+                "agent_points[].held[]": "str",
             }
         )
     },
@@ -431,6 +439,10 @@ def _install_plan(origin: str) -> plans.InstallPlan:
         role_blocks=(plans.RoleBlockChange("notes/a.md", "docs", plans.ORPHANED),),
         type_names=(plans.TypeNameTaken("docs:page", ("a.yaml:/types/0",)),),
         networked_commands=("check links",),
+        agent_points=(
+            Foreseen("docs:checker", "docs.checker", "docs-checker", None),
+            Foreseen("docs:drawer", "docs.drawer", None, ("docs-drawer",)),
+        ),
     )
 
 
