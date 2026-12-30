@@ -27,6 +27,8 @@ pkit:
         - src/project_kit/cli.py
         - src/project_kit/capabilities.py
         - src/project_kit/upgrade.py
+        - src/project_kit/upgrade_agent_choices.py
+        - src/project_kit/agent_appointments.py
         - src/project_kit/sync.py
         - src/project_kit/point_questions.py
       record:
@@ -36,6 +38,7 @@ pkit:
         - COR-031
         - COR-053#6
         - COR-061
+        - COR-079#8
         - ADR-065#1
         - ADR-065#4
         - ADR-065#6
@@ -101,6 +104,7 @@ pkit:
 - **6a.** The new version brings a new name collision, and the adopter passed no `--interactive`. The system lists each, refuses with `refusing to upgrade with unresolved collisions. Re-run with --interactive to resolve them.`, and writes nothing ([REQ-030](../../../requirements/functional/050-adopt/REQ-030-person-choice-never-silent.md)).
 - **6b.** The adopter passed `--interactive`. For each new collision, the system asks override, skip or inspect, and records each skip in the manifest ([COR-017](../../../../../../.pkit/decisions/core/COR-017-capability-pattern.md)).
 - **7a.** A [migration](../../../glossary.md#term-migration--migration) fails. The system stops, and the manifest keeps the capability's old version, so the next upgrade runs the migration again ([REQ-026](../../../requirements/quality/050-adopt/REQ-026-interrupted-transition-completes.md)).
+- **9a.** The capability lets the project choose the agent for a job, and the [overlay](../../../glossary.md#term-overlay--overlay) names none for it. The system asks nothing and writes nothing for the job. It says that no agent is chosen, and names the commands that choose one ([COR-079 point 8](../../../../../../.pkit/decisions/core/COR-079-agent-grant-from-point.md#8-who-writes-the-category)).
 - **10a.** Nobody can reply. The system runs no question, and prints each question's command for a person to run later ([COR-061](../../../../../../.pkit/decisions/core/COR-061-point-questions.md)).
 
 **Postconditions:** The [capability](../../../glossary.md#term-capability--capability) holds the [version](../../../glossary.md#term-version--version) the running CLI ships, at the [backbone](../../../glossary.md#term-backbone--backbone) version the [project](../../../glossary.md#term-project--project) records. Its [migrations](../../../glossary.md#term-migration--migration) have run, and its [manifest](../../../glossary.md#term-manifest--manifest) records that version. Its [skills](../../../glossary.md#term-skill--skill) and [agent definitions](../../../glossary.md#term-agent-definition--agent-definition) are deployed. The backbone's [recorded versions](../../../glossary.md#term-recorded-version--recorded-version) did not move.

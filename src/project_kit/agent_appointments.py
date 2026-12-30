@@ -383,9 +383,14 @@ def deploy(target_root: Path, agents: Sequence[str]) -> list[str]:
     the choice stands all the same."""
     try:
         agents_overlay.deploy_agents(target_root)
-    except click.ClickException as exc:
+    except (click.ClickException, OSError) as exc:
+        why = (
+            exc.message
+            if isinstance(exc, click.ClickException)
+            else f"the deploy could not be started: {exc.strerror or exc}"
+        )
         raise click.ClickException(
-            f"the choice stands in {_OVERLAY}, and the agents were not deployed: {exc.message}"
+            f"the choice stands in {_OVERLAY}, and the agents were not deployed: {why}"
         ) from exc
     if not agents:
         return []

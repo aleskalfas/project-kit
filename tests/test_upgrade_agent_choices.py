@@ -9,6 +9,7 @@ test records an earlier one. No upgrade here looks up a release or updates the t
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -178,6 +179,14 @@ def test_the_option_stands_in_for_the_question(
     assert _overlay(repo).splitlines()[-1] == WRITTEN and deploys == [(DEFAULT,)]
 
 
+def test_the_shipped_deploy_writes_the_agent_into_the_grant(repo: AdopterRepo) -> None:
+    """The transition brings the shipped adapter, whose own deploy ran before the choice."""
+    _behind(repo)
+    _says("upgrade", OPTION)
+    guide = (repo.root / ".claude" / "agents" / f"{GUIDE}.md").read_text(encoding="utf-8")
+    assert f"Agent({DEFAULT})" in guide
+
+
 @pytest.mark.parametrize("held", ["[]", f"[{OTHER}]"])
 def test_a_choice_already_written_is_neither_asked_about_nor_moved(
     repo: AdopterRepo, monkeypatch: pytest.MonkeyPatch, held: str
@@ -228,10 +237,19 @@ def test_an_interrupt_at_the_question_leaves_the_upgrade_a_success(
     assert _states(repo) == (_this_pkit(), _this_pkit())
 
 
+def _gone(script: Path) -> None:
+    script.unlink()
+
+
+def _not_executable(script: Path) -> None:
+    script.chmod(0o644)
+
+
+@pytest.mark.parametrize("break_it", [_gone, _not_executable])
 def test_a_deploy_that_fails_after_the_yes_leaves_the_upgrade_a_success(
-    repo: AdopterRepo,
+    repo: AdopterRepo, break_it: Callable[[Path], None]
 ) -> None:
-    (world.adapter(repo) / install.AGENT_DEPLOY_PRIMITIVE).unlink()
+    break_it(world.adapter(repo) / install.AGENT_DEPLOY_PRIMITIVE)
     said = _says("upgrade", OPTION)
     assert _chosen(repo) == (DEFAULT,)
     assert "the choice stands" in said and "`pkit sync` deploys the agents" in said

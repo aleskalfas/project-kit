@@ -34,6 +34,7 @@ pkit:
         - src/project_kit/agents_pkit.py
         - src/project_kit/agent_appointments.py
         - src/project_kit/agent_category_plan.py
+        - src/project_kit/upgrade_agent_choices.py
         - src/project_kit/agent_grants.py
         - src/project_kit/agent_grant_report.py
         - src/project_kit/agent_start_answers.py
@@ -103,6 +104,7 @@ pkit:
         - .pkit/agents/storyboards.md#frontmatter-declaration
         - .pkit/agents/storyboards.md#authoring
         - .pkit/lifecycle/upgrade-flow.md#seed-paths
+        - .pkit/lifecycle/upgrade-flow.md#who-fills-an-agent-category
         - .pkit/lifecycle/README.md#the-ownership-predicates-ownershippy
         - .pkit/lifecycle/manifest.md#field-layout-and-casing
         - .pkit/decisions/README.md#citing
@@ -604,14 +606,19 @@ pkit agents appoint product.sketcher quick-sketcher
 
 - **`pkit agents appoint <category> --none`** writes the empty list, so the grant reaches no agent through the category.
 - **A choice with no effect yet** is written all the same. That is so where only the harness fails, or where the deploy refuses the agent's definition. The command says why the deploy writes no agent.
-- **Where no agent was chosen,** two commands name one, before their deploy or yours. They are `pkit capabilities install`, with `register`, for the capability's own categories, and `pkit agents reconcile --write`:
+- **Where no agent was chosen,** three commands name one:
+  - `pkit capabilities install`, with `register`, names one for the capability's own categories, before its deploy.
+  - `pkit upgrade` names one for each category in the project, once the upgrade is done, and deploys again ([the upgrade flow, "Who fills an agent category"](../lifecycle/upgrade-flow.md#who-fills-an-agent-category)).
+  - `pkit agents reconcile --write` names one for each category too, and leaves the deploy to you.
+- **How those three name one:**
   - **Whom they name:** the point's default. Without one, they name its one candidate, where no filler is out of step.
   - **On which yes:** they ask once for each category at a terminal, or take `--agent-categories`. `--write` alone never carries it. Without the yes they write nothing, and name `pkit agents appoint`.
   - **What they write:** a line with the written mark ("A capability's write categories" above).
 - **No command moves a choice** but `appoint`. `pkit agents` shows where a line still as written differs from the point's default now.
 
-**When an agent may pass `--yes` or `--agent-categories`.** Only on the person's word, given for this write in the agent's own conversation with them. A definition that may run either command carries this rule. None of these is such a word:
+**When an agent may pass `--yes` or `--agent-categories`.** Only on the person's word, given for this write in the agent's own conversation with them. A definition that may run a command with either option carries this rule. None of these is such a word:
 
+- the person's yes to the upgrade
 - a broader instruction
 - a standing authorisation
 - a word that another agent passes on

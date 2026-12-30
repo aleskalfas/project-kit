@@ -30,6 +30,8 @@ pkit:
       path:
         - src/project_kit/cli.py
         - src/project_kit/upgrade.py
+        - src/project_kit/upgrade_agent_choices.py
+        - src/project_kit/agent_appointments.py
         - src/project_kit/sync.py
         - src/project_kit/manifest.py
         - src/project_kit/migrations.py
@@ -51,6 +53,7 @@ pkit:
         - ADR-065#14
         - ADR-059
         - COR-061
+        - COR-079#8
         - ADR-034#1
         - ADR-089#7
         - ADR-089#8
@@ -171,6 +174,8 @@ pkit:
 - **8a.** A migration exits non-zero. The system stops, records no completion and writes no version pin. The next upgrade runs that migration again (REQ-026).
 - **8b.** On the path of 1d or 1e, the move onto the candidate is cut short. The adopter runs the same command again. Run again, `pkit upgrade --pre` hands over to the candidate once more, and the candidate's own upgrade of 1e runs once more. Either finishes the move from the recorded states ([ADR-089 point 8](../../../../../architecture/decisions/ADR-089-release-candidates.md#8-the-way-into-a-candidate-and-the-way-on-refinement-per-adr-092)).
 - **11a.** The adopter passed `--no-pin`. The system writes no version pin, and the project keeps following the installed CLI until its next upgrade ([ADR-064 point 2](../../../../../architecture/decisions/ADR-064-upgrade-pins-by-default.md#2---no-pin)).
+- **11b.** An installed capability lets the project choose the agent for a job, and the [overlay](../../../glossary.md#term-overlay--overlay) names none for it. Where a person can reply, the system asks whether to name the default agent there, or the only one offered. On a yes, or with `--agent-categories`, it writes that agent's name and deploys the [agent definitions](../../../glossary.md#term-agent-definition--agent-definition) again. Otherwise it writes nothing, and names `pkit agents appoint` ([COR-079 point 8](../../../../../../.pkit/decisions/core/COR-079-agent-grant-from-point.md#8-who-writes-the-category)).
+- **11c.** On the paths of 1b and 4b, the system asks as in 11b before the use case ends. With `--dry-run`, it names the agent it would ask about, and asks nothing.
 - **12a.** Nobody can reply. The system runs no question, and prints each question's command for a person to run later ([COR-061](../../../../../../.pkit/decisions/core/COR-061-point-questions.md)).
 
 **Postconditions:** The [project](../../../glossary.md#term-project--project) holds the target [release](../../../glossary.md#term-release--release)'s content, with every [migration](../../../glossary.md#term-migration--migration) up to it run. Its [manifest](../../../glossary.md#term-manifest--manifest)'s target and [completion](../../../glossary.md#term-completion--completion) name that release, and its [version pin](../../../glossary.md#term-version-pin--version-pin) names it too, unless `--no-pin` declined it. The project's own files hold what the project wrote, beside the entries [merge delivery](../../../glossary.md#term-merge-delivery--merge-delivery) adds.
@@ -181,4 +186,5 @@ pkit:
 - An upgrade cut short reads as incomplete, and the next one finishes it ([REQ-026](../../../requirements/quality/050-adopt/REQ-026-interrupted-transition-completes.md)).
 - A failed upgrade writes no [version pin](../../../glossary.md#term-version-pin--version-pin), and a version pin is never torn ([REQ-027](../../../requirements/quality/050-adopt/REQ-027-pin-whole-written-last.md)).
 - No new name collision is settled silently ([REQ-030](../../../requirements/functional/050-adopt/REQ-030-person-choice-never-silent.md)).
-- The upgrade writes [project-owned content](../../../glossary.md#term-project-owned-content--project-owned-content) only through the writers that [ADR-065 point 11](../../../../../architecture/decisions/ADR-065-upgrade-runs-the-transition.md#11-each-writer-of-a-project-owned-path-is-named-and-each-owner-of-derivable-state) names ([REQ-002](../../../requirements/functional/REQ-002-project-owned-writers.md)).
+- No upgrade names the agent for a job without a person's yes to that write ([COR-079 point 8](../../../../../../.pkit/decisions/core/COR-079-agent-grant-from-point.md#8-who-writes-the-category) and `agent_appointments.py`).
+- The upgrade writes [project-owned content](../../../glossary.md#term-project-owned-content--project-owned-content) only through the writers that [ADR-065 point 11](../../../../../architecture/decisions/ADR-065-upgrade-runs-the-transition.md#11-each-writer-of-a-project-owned-path-is-named-and-each-owner-of-derivable-state) names ([REQ-002](../../../requirements/functional/REQ-002-project-owned-writers.md)). COR-079 point 8 names one more, the upgrade's write of the agent for a job.

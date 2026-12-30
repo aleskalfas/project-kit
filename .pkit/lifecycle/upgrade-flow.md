@@ -6,6 +6,8 @@ pkit:
     anchors:
       path:
         - src/project_kit/upgrade.py
+        - src/project_kit/upgrade_agent_choices.py
+        - src/project_kit/agent_appointments.py
         - src/project_kit/cli.py
         - src/project_kit/candidates.py
         - src/project_kit/sync.py
@@ -43,6 +45,7 @@ pkit:
         - "COR-059#9"
         - "COR-062#11"
         - "COR-070#3"
+        - "COR-079#8"
         - ADR-033
         - ADR-039
         - ADR-049
@@ -81,6 +84,7 @@ How a version transition moves a project to a release, what guards it, and how o
 
 <!-- pkit:contents -->
 - [The steps of a transition](#the-steps-of-a-transition)
+- [Who fills an agent category](#who-fills-an-agent-category)
 - [Seed paths](#seed-paths)
 - [A new collision](#a-new-collision)
 - [The capabilities' rules index](#the-capabilities-rules-index)
@@ -127,16 +131,20 @@ The upgrade command transitions an adopter project to a target backbone version.
 
    The report lists each widening the settings merge brings ("What the settings merge widens", below).
 9. **The completion is recorded.** `completed_version` becomes the target, by an edit of its own line.
-10. **The pin,** the last of the upgrade's writes.
+10. **The pin,** the last of the transition's writes.
 
-**After the transition, the questions.** Once the pin is written, the upgrade runs every question a data point declares, where a person can answer. Otherwise it prints the command for each ([`manifest.md`, "A data point's question"](manifest.md#a-data-points-question)). They are no step of the transition (COR-059 point 5).
+**After the transition, who fills an agent category.** Once the pin is written, the upgrade asks which agent fills each agent category the project gave none ("Who fills an agent category", below).
 
-Every write of the upgrade is made before the first question starts. So a question that fails or is stopped leaves nothing of the upgrade to finish.
+**Last, the questions.** The upgrade runs every question a data point declares, where a person can answer. Otherwise it prints the command for each ([`manifest.md`, "A data point's question"](manifest.md#a-data-points-question)). They are no step of the transition (COR-059 point 5).
 
-**Already current:** upgrade returns early, before step 1, writing or raising only its pin, when all of these hold:
+Every write of the transition is made before the upgrade asks either. So a question that gets a no, fails or is stopped leaves nothing of the transition to finish.
+
+**Already current:** upgrade returns early, before step 1, when all of these hold:
 
 - `backbone_version` and `completed_version` both name the target
 - every registered adapter and shipped capability records the version the target ships, each capability under its `project/`
+
+It then writes or raises only its pin, and asks who fills an agent category.
 
 Otherwise upgrade runs, to finish what is not, even at the same backbone version.
 
@@ -146,7 +154,25 @@ Otherwise upgrade runs, to finish what is not, even at the same backbone version
 - **For a release version,** the window holds the minors above the one recorded.
 - **Public versions:** every comparison of a recorded version with the version the target ships, the early return's among them, reads both as public versions. The pre-release is kept and a local segment is dropped, so `0.55.0rc1` reads below `0.55.0`, and `0.6.0+x` reads as `0.6.0`.
 
-**The report and the dry run** name the target, each component's move, and the replay where no completion is recorded. They list each component's migrations, each collision the upgrade asks about, and each question it would ask. `--dry-run` asks nothing and writes nothing.
+**The report and the dry run** name the target, each component's move, and the replay where no completion is recorded. They list each component's migrations, each collision the upgrade asks about, each agent it would ask to name, and each question it would ask. `--dry-run` asks nothing and writes nothing.
+
+## Who fills an agent category
+
+An agent category holds the one agent a project chose for a job, such as drawing sketches ([COR-079](../decisions/core/COR-079-agent-grant-from-point.md)). A release may bring one the project gave no agent. So `pkit upgrade` asks for it once the upgrade is done, and no person has to run a command for it (COR-079 point 8).
+
+1. **It asks at a terminal,** once for each such category, whether to name the agent a capability's install would name. `--agent-categories` gives the yes instead. Where an install would name none, the upgrade says why and asks nothing.
+2. **On a yes,** it writes the agent into the agents overlay and runs the agents' deploy again. Step 8's deploy ran before the choice. Where the deploy cannot write the agent into a grant yet, the upgrade says why. It also names each agent whose running session needs a restart.
+3. **Without a yes,** it writes nothing for the category. It names `pkit agents appoint`, and says that an agent allowed to run that command can make the choice with you.
+
+**The upgrade succeeds either way.** An interrupt at the question counts as a no. Where the deploy of step 2 fails, the choice stands, and the upgrade warns and names `pkit sync`.
+
+**Which run asks:**
+
+- **A run that ends in its own process** asks. It may move the project, finish a transition that was stopped, or find nothing to upgrade. In the methodology's source repository it asks too.
+- **A run that hands over to another release** asks nothing, and passes `--agent-categories` on. That release's own upgrade asks.
+- **`pkit pin` to a newer release** runs that release's own upgrade, which asks at a terminal. `pkit pin` takes no `--agent-categories`.
+- **A pkit from before this question** knows no `--agent-categories`. The release it hands over to asks at a terminal, and off one says what it left. The next `pkit upgrade` then takes the option.
+- **`pkit capabilities upgrade`** asks nothing and names no agent. It says which of the capability's agent categories have none, and which command names one.
 
 ## Seed paths
 
@@ -367,7 +393,11 @@ A project moves onto a release candidate only when someone asks, and such a move
 4. **Its migrations,** after the copy, from the version it records, then its restamp at the version it ships. One with no readable version runs none.
 5. **Its derivable state:** the capabilities' rules index rendered again, merge delivery and deploy, its query commands' provisioning, and `.pkit/.gitignore` <!-- unanchored: names the file the step reads or writes, not its content --> rendered again. The upgrade says what its copy newly binds of the capability's loaded set ("What a step newly binds", above).
 
-**After it, the questions** of the points the capability defines and of the points its contributions reach. They are asked where a person can answer, and printed otherwise ([`manifest.md`, "A data point's question"](manifest.md#a-data-points-question)). They are no step of the transition. An incubated capability's upgrade, and one in the methodology's source, end with them too.
+**After it, each agent category with no agent** that the capability declares is named, and none is asked about ("Who fills an agent category", above).
+
+**Last, the questions** of the points the capability defines and of the points its contributions reach. They are asked where a person can answer, and printed otherwise ([`manifest.md`, "A data point's question"](manifest.md#a-data-points-question)). They are no step of the transition.
+
+An incubated capability's upgrade, and one in the methodology's source, end with both too.
 
 `pkit capabilities upgrade` finishes a capability that an interrupted transition of that capability, or an untagged install, left behind. Over an interrupted transition of the backbone, sync's guard stops it and names `pkit upgrade`, which finishes that transition.
 
