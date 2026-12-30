@@ -55,6 +55,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/full_read.py
         - .pkit/capabilities/visual-communication/scripts/_lib/comparison.py
         - .pkit/capabilities/visual-communication/scripts/_lib/tokens.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/gradients.py
         - .pkit/capabilities/visual-communication/scripts/_lib/pictures.py
         - .pkit/capabilities/visual-communication/scripts/_lib/paths.py
         - .pkit/capabilities/visual-communication/scripts/_lib/notations.py
@@ -278,6 +279,9 @@ pkit:
         - visual-communication:DEC-092#4
         - visual-communication:DEC-092#5
         - visual-communication:DEC-092#6
+        - visual-communication:DEC-095#1
+        - visual-communication:DEC-095#2
+        - visual-communication:DEC-095#5
       artefact:
         - .pkit/cli/README.md#validate
         - .pkit/permissions/README.md#the-agent-workspace
@@ -1230,7 +1234,7 @@ A token file is a JSON file of the brand's version folder. It holds groups and t
 - **A token** has `$value`, and may have `$type`, `$description`, `$extensions` and `$deprecated`. A group may have the same keys but `$value`. The file's top may also have `$schema`.
 - **A group's `$type`** passes to the tokens below it, in the same file only.
 - **Each key** of a group is a segment of a token path.
-- **The types:** `color` is sRGB, `{colorSpace: srgb, components, alpha, hex}`: three `components` and an `alpha`, each from 0 to 1. `alpha` and `hex` (`#rrggbb`) may be left out. `dimension` is `{value, unit: px}`. `fontFamily` is a name, or a list of names. `fontWeight` is a number from 1 to 1000. `number` is a number. `typography` holds exactly `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing` and `lineHeight`.
+- **The types:** `color` is sRGB, `{colorSpace: srgb, components, alpha, hex}`: three `components` and an `alpha`, each from 0 to 1. `alpha` and `hex` (`#rrggbb`) may be left out. A colour may also hold [gradients](#gradients). `dimension` is `{value, unit: px}`. `fontFamily` is a name, or a list of names. `fontWeight` is a number from 1 to 1000. `number` is a number. `typography` holds exactly `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing` and `lineHeight`.
 - **An alias**, `{a.b}`, takes another token's value, of the same type. A typography's member may alias too. An alias that leads nowhere, or a loop of aliases, fails.
 - **One path,** a token in one file, is never a group in another.
 
@@ -1259,6 +1263,40 @@ The Resolver document holds `version` (`2025.10`), `sets`, `modifiers` and `reso
 - **`resolutionOrder`** names each set and each modifier once, as `{"$ref": "#/sets/<name>"}` or `{"$ref": "#/modifiers/<name>"}`. A later source wins.
 
 For each combination of modes, the capability merges the brand's sources in resolution order, over the roles' defaults, then resolves the aliases. A brand built on another merges its sources over its base's tokens instead ([Open roles](#open-roles)). Every shared role but a picture role must have a value of its declared type in every combination. The brand *exports* the shared roles, and each role of a library whose roles it reaches that it gives a value ([A library's roles](#a-librarys-roles)). It exports a picture role only where it gives it a value ([Picture roles](#picture-roles)). Its other tokens, such as a palette its roles alias, are private. They lie in groups of their own, outside the top groups of the shared roles.
+
+### Gradients
+
+A brand may give any of its colours a *gradient* beside the plain colour, in the capability's extension key on the colour's token ([visual-communication:DEC-095-brand-gradients] point 1). The plain colour stays the token's value:
+
+```json
+{
+  "accent": {
+    "$type": "color",
+    "$value": "{palette.red.600}",
+    "$extensions": {
+      "pkit.visual-communication": {
+        "gradient": {
+          "angle": 80,
+          "stops": [
+            {"color": "{palette.red.800}", "position": 0},
+            {"color": "{palette.orange.500}", "position": 1}
+          ]
+        }
+      }
+    }
+  }
+}
+```
+
+- **Two keys.** `gradient` is what a fill takes, and `line-gradient` what a line takes. A token holds either or both, and nothing else there. Which part of a drawing takes which, and what stays plain, is under [Primitives](components.md#primitives).
+- **`stops`** lists two stops or more, each a `color` at a `position` from 0 to 1, past the one before it. A stop's colour is written as a colour's value is, may be see-through by its `alpha`, and may alias a colour, whose plain colour it takes, its own token's among them. Between two stops the colour runs evenly in Oklab, as an order's steps do. Before the first and after the last it stays theirs.
+- **A `gradient` gives its direction,** one of two (DEC-095 point 2). `angle` makes it straight, in degrees clockwise from straight up, so 90 runs from left to right. Its line runs through the middle of the part, as long as CSS's `linear-gradient` makes it. `center`, `[<across>, <down>]`, makes it round, about a point in shares of the part's width and height, inside the part or outside it. It is a circle, whose position 1 falls on the part's farthest corner.
+- **A `line-gradient` holds `stops` alone,** and runs from the line's start to its end.
+- **An alias carries it.** A token that aliases the colour takes the plain colour, and each of the two keys it does not hold itself. So every role, colour family, component token and order's end that leads to the colour takes the gradient, with no library edited.
+- **A mode that gives the token a value replaces it whole.** So a plain colour there draws flat. Any other mode keeps the gradient, and its stops follow the mode where they alias colours it changes. Write a gradient on the token the mode's file replaces, so each mode gives its own.
+- **Nothing compares the plain colour with the gradient.** Every text, code and program that reads the brand reads the plain colour, so choose one that stands for the whole.
+
+A gradient of another shape is `token-value`, and any other key beside the two, or either on a token of another type, is `tokens-shape`. What the check measures over a gradient is under [Brands, tokens and contrast](checks.md#brands-tokens-and-contrast) and [Scenes](checks.md#scenes).
 
 ### Fonts
 
