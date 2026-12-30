@@ -25,6 +25,19 @@ TERM-adapter:
           - COR-005
           - COR-028
           - COR-047
+TERM-agent-category:
+  name: agent category
+  noun-forms: [agent categories]
+  status: active
+  definition: "name a capability declares, such as `product.sketcher`, under which a project-owned file gives the one candidate the project chose for a job, or none"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - src/project_kit/agent_points.py
+          - .pkit/agents/agent_categories.py
+        record:
+          - COR-079#2
 TERM-agent-definition:
   name: agent definition
   noun-forms: [agent definitions]
@@ -998,7 +1011,7 @@ TERM-operational-rule:
 TERM-overlay:
   name: overlay
   status: active
-  definition: "project-owned file that gives the paths an adapter writes in place of each placeholder of an agent definition as it deploys that agent definition"
+  definition: "project-owned file that gives the values, mostly paths, an adapter writes in place of each placeholder of an agent definition it deploys"
   pkit:
     friction:
       anchors:
@@ -1011,7 +1024,7 @@ TERM-overlay-category:
   name: overlay category
   noun-forms: [overlay categories]
   status: active
-  definition: "named kind of path, such as `adr-records`, under which a project-owned file lists the paths that fill each placeholder of that name"
+  definition: "name, such as `adr-records`, under which a project-owned file lists the values, mostly paths, that fill each placeholder of that name"
   pkit:
     friction:
       anchors:
@@ -1019,6 +1032,7 @@ TERM-overlay-category:
           - src/project_kit/agents_overlay.py
         record:
           - COR-013#5
+          - COR-079#2
 TERM-package-metadata:
   name: package metadata
   status: active
@@ -1120,7 +1134,7 @@ TERM-placeholder:
   name: placeholder
   noun-forms: [placeholders]
   status: active
-  definition: "marker `<name>` in an agent definition's source, which an adapter replaces in its front matter with the paths the overlay gives that name's overlay category"
+  definition: "marker `<name>` in an agent definition's source, which an adapter replaces in its front matter with the values the overlay gives that name's overlay category"
   pkit:
     friction:
       anchors:
@@ -1129,6 +1143,7 @@ TERM-placeholder:
           - .pkit/adapters/claude-code/deploy-agents.sh
         record:
           - COR-013#5
+          - COR-079#4
 TERM-point:
   name: point
   other-senses: [revalidation point, deferral point, extension point, entry point, observation point]
@@ -1941,6 +1956,18 @@ Explained in [VIEW-parts-of-the-system](domain-model/020-parts-of-the-system.md#
 - **Support declaration:** an adapter's grading of how far its harness meets each requirement the methodology states ([COR-047 point 2](../../../.pkit/decisions/core/COR-047-harness-requirement-declaration.md#2-each-adapter-declares-its-support-graded-and-may-bound-it-by-harness-version)).
 - **Realizer:** [COR-028](../../../.pkit/decisions/core/COR-028-permission-model-realization.md)'s name for an adapter as it enforces the [permission model](#term-permission-model--permission-model) in its harness.
 
+## TERM-agent-category — agent category
+
+Explained in [VIEW-agents-and-permissions](domain-model/080-agents-and-permissions.md#agent-category).
+
+**Example:** a [capability](#term-capability--capability) `product` declares the agent category `product.sketcher`, and a [project](#term-project--project) chooses `quick-sketcher` for it. Once the deploy's check passes that choice, the capability's guide may start `quick-sketcher`.
+
+**Distinctions:**
+
+- **Overlay category:** any name under which the [overlay](#term-overlay--overlay) lists values, most of them paths, such as `adr-records`. An agent category is the kind a capability declares for a choice of an agent, and gives no path ([COR-079 point 2](../../../.pkit/decisions/core/COR-079-agent-grant-from-point.md#2-the-category-that-holds-the-projects-choice)).
+- **Connection point:** the interface through which [components](#term-component--component) offer the candidates. It says which agents a project may choose, and the agent category holds the one it chose (COR-079 point 2).
+- **Placeholder:** the marker, such as `<product.sketcher>`, by which an [agent definition](#term-agent-definition--agent-definition)'s `tools:` list names an agent category.
+
 ## TERM-agent-definition — agent definition
 
 Explained in [VIEW-parts-of-the-system](domain-model/020-parts-of-the-system.md#agent-definition).
@@ -1951,7 +1978,7 @@ Explained in [VIEW-parts-of-the-system](domain-model/020-parts-of-the-system.md#
 
 - **AI agent:** the runtime that runs an agent definition, or works as the main session under none (`ACT-ai-agent`). [COR-006](../../../.pkit/decisions/core/COR-006-artifact-roles.md) and [COR-013](../../../.pkit/decisions/core/COR-013-agent-architecture.md) call the definition itself an agent.
 - **Skill:** a procedure an AI agent loads for a task. An agent definition sets the remit the agent works within (COR-006).
-- **Overlay:** the project-owned file whose paths fill each [placeholder](#term-placeholder--placeholder) of an agent definition when the [adapter](#term-adapter--adapter) deploys it ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit-and-through-an-agent-category-which-agents-an-agent-may-start)).
+- **Overlay:** the project-owned file whose values, mostly paths, fill each [placeholder](#term-placeholder--placeholder) of an agent definition when the [adapter](#term-adapter--adapter) deploys it ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit-and-through-an-agent-category-which-agents-an-agent-may-start)).
 
 ## TERM-agent-workspace — agent workspace
 
@@ -2819,7 +2846,7 @@ Explained in [VIEW-agents-and-permissions](domain-model/080-agents-and-permissio
 
 **Distinctions:**
 
-- **Placeholder:** a `<category>` in an agent definition's source. The deploy replaces it in the front matter with the overlay's paths for that category ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit-and-through-an-agent-category-which-agents-an-agent-may-start)). In the body it stays as written.
+- **Placeholder:** a `<category>` in an agent definition's source. The deploy replaces it in the front matter with the overlay's values for that category ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit-and-through-an-agent-category-which-agents-an-agent-may-start)). In the body it stays as written.
 - **Override:** a value under `overrides.<agent>` in the overlay. It replaces a category's value for that agent definition alone, and is never merged with it (COR-013 point 5).
 - **Optional read:** an [overlay category](#term-overlay-category--overlay-category) an agent definition reads only through `reads.patterns`. Where the overlay lacks it, the deploy drops the item rather than skipping the agent definition ([ADR-052](../../architecture/decisions/ADR-052-optional-read-category-empty-tolerance.md)).
 
@@ -2833,6 +2860,7 @@ Explained in [VIEW-agents-and-permissions](domain-model/080-agents-and-permissio
 
 - **Placeholder:** the `<category>` an [agent definition](#term-agent-definition--agent-definition) writes, which the deploy fills from the overlay category of that name ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit-and-through-an-agent-category-which-agents-an-agent-may-start)).
 - **Override:** a value under `overrides.<agent>` that replaces an overlay category's value for one agent definition (COR-013 point 5).
+- **Agent category:** an overlay category a [capability](#term-capability--capability) declares, which gives no path. It holds the name of the one agent the [project](#term-project--project) chose for a job, such as drawing sketches ([COR-079 point 2](../../../.pkit/decisions/core/COR-079-agent-grant-from-point.md#2-the-category-that-holds-the-projects-choice)).
 
 ## TERM-package-metadata — package metadata
 
@@ -2930,6 +2958,7 @@ Explained in [VIEW-agents-and-permissions](domain-model/080-agents-and-permissio
 - **In the body:** a placeholder stays as written, as text the agent reads ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit-and-through-an-agent-category-which-agents-an-agent-may-start)).
 - **A stand-in in text:** something a [stamp](#term-stamp--stamp) or a person leaves to be filled, such as `<why it still holds>`. It shares only the word.
 - **An unset overlay category:** an [agent definition](#term-agent-definition--agent-definition) that needs it is skipped, never deployed with the placeholder in it ([ADR-052](../../architecture/decisions/ADR-052-optional-read-category-empty-tolerance.md)).
+- **In a `tools:` list, given to the tool that starts an agent:** a placeholder such as `<product.sketcher>` stands for an agent, not a path. The deploy writes the agent the [project](#term-project--project) chose, or none, and never skips the agent definition for it ([COR-079 point 4](../../../.pkit/decisions/core/COR-079-agent-grant-from-point.md#4-the-deploy-resolves-it-from-the-overlay-and-checks-it-before-it-writes)).
 
 ## TERM-point — point
 

@@ -1,0 +1,79 @@
+answers:
+  - artefact: tech-docs/analysis/core/glossary.md#TERM-agent-category
+    revalidated:
+      at: 2026-12-30T03:02:53Z
+      outcome: updated
+  - artefact: tech-docs/analysis/core/glossary.md#TERM-overlay-category
+    read:
+      - 20261108T220940Z-0b404379.yaml
+      - 20261109T014028Z-33dd8c89.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T211406Z-59d1a8df.yaml
+      - 20261112T094911Z-6ef4bac4.yaml
+      - 20261128T040704Z-a5f62603.yaml
+      - 20261128T215034Z-a40f7a34.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261201T210906Z-e93d9f63.yaml
+      - 20261221T011955Z-20c541f2.yaml
+      - 20261229T180151Z-0925ded2.yaml
+      - 20261229T221258Z-bcf5a6c0.yaml
+      - 20261230T014442Z-cb6947af.yaml
+    revalidated:
+      at: 2026-12-30T03:02:59Z
+      outcome: updated
+  - artefact: tech-docs/analysis/core/glossary.md#TERM-placeholder
+    read:
+      - 20261108T220940Z-0b404379.yaml
+      - 20261108T221648Z-ac7a1532.yaml
+      - 20261109T014028Z-33dd8c89.yaml
+      - 20261109T102842Z-19c5fb4f.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T211406Z-59d1a8df.yaml
+      - 20261112T094911Z-6ef4bac4.yaml
+      - 20261112T163411Z-b652b29d.yaml
+      - 20261128T040704Z-a5f62603.yaml
+      - 20261128T215034Z-a40f7a34.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261201T210906Z-e93d9f63.yaml
+      - 20261221T011955Z-20c541f2.yaml
+      - 20261229T180151Z-0925ded2.yaml
+      - 20261229T221258Z-bcf5a6c0.yaml
+      - 20261230T014442Z-cb6947af.yaml
+    revalidated:
+      at: 2026-12-30T03:03:05Z
+      outcome: updated
+  - artefact: tech-docs/analysis/core/domain-model/080-agents-and-permissions.md
+    read:
+      - 20261027T183906Z-1bc33a6b.yaml
+      - 20261030T015800Z-03fb2099.yaml
+      - 20261102T232455Z-c8529620.yaml
+      - 20261103T031723Z-22d553b2.yaml
+      - 20261105T214520Z-1bee3213.yaml
+      - 20261107T153702Z-907fa2fc.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T205252Z-4cfa1660.yaml
+      - 20261112T091032Z-823069cd.yaml
+      - 20261114T135441Z-fd5c2dc0.yaml
+      - 20261118T110156Z-9a08eba0.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261202T003744Z-5581e7d1.yaml
+      - 20261221T011955Z-20c541f2.yaml
+      - 20261226T121845Z-cfd5c403.yaml
+      - 20261228T045659Z-5aa14c2f.yaml
+      - 20261228T173132Z-bae4ab32.yaml
+      - 20261230T014442Z-cb6947af.yaml
+      - 20261230T023557Z-ccc52410.yaml
+    revalidated:
+      at: 2026-12-30T03:03:11Z
+      outcome: updated

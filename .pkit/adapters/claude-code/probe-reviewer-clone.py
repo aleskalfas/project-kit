@@ -71,6 +71,8 @@ SEAT = HERE.parents[2]
 ADAPTER_PATH = (".pkit", "adapters", "claude-code")
 RUNNER = "run-agent.py"
 RESOLVER = "_resolve_agent.py"
+#: The modules the resolver imports from the same folder.
+RESOLVER_MODULES = ("_agent_candidates.py", "_agent_reach.py")
 #: The modules the runner loads from its own folder: its sign-in module and the one that
 #: module imports (ADR-120), the one that passes the carried rules (ADR-123), its temp
 #: link's, the one that names the folders a confined run's shell is denied (ADR-118), its
@@ -361,7 +363,7 @@ def make_scratch(root: Path, host: Host, seat: Path) -> Scratch:
     commit = make_clone(host, clone)
     adapter = clone.joinpath(*ADAPTER_PATH)
     adapter.mkdir(parents=True, exist_ok=True)
-    for name in (RUNNER, *RUNNER_MODULES, RESOLVER):
+    for name in (RUNNER, *RUNNER_MODULES, RESOLVER, *RESOLVER_MODULES):
         shutil.copy2(HERE / name, adapter / name)
     agent = clone.joinpath(".pkit", "agents", "project", AGENT, f"{AGENT}.md")
     agent.parent.mkdir(parents=True, exist_ok=True)

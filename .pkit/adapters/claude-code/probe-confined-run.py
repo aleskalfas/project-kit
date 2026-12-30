@@ -86,11 +86,12 @@ RUNNER = "run-agent.py"
 
 #: The files the probe copies from its tree into the scratch repository, each
 #: by its path from the tree's root, as the backbone's clone holds them: the
-#: runner, and the modules it imports, the deploy's resolver, the adapter's
-#: declaration of tool access and its package metadata beside it; and what the
-#: runner and the resolver load from the clone, the agents area's reader of
-#: tool access, its picker and its reader of overlay values, and the lifecycle's
-#: reader of capability records, which the picker loads.
+#: runner, and the modules it imports, the deploy's resolver with its own, the
+#: adapter's declaration of tool access and its package metadata beside it; and
+#: what the runner and the resolver load from the clone, the agents area's reader
+#: of tool access, its picker, its reader of overlay values and its check of a
+#: deploy's refusal, and the lifecycle's reader of capability records, which the
+#: picker loads.
 COPIED = (
     (".pkit", "adapters", "claude-code", RUNNER),
     (".pkit", "adapters", "claude-code", "_shared_folders.py"),
@@ -105,11 +106,14 @@ COPIED = (
     (".pkit", "adapters", "claude-code", "_held_settings.py"),
     (".pkit", "adapters", "claude-code", "_looking_run.py"),
     (".pkit", "adapters", "claude-code", "_resolve_agent.py"),
+    (".pkit", "adapters", "claude-code", "_agent_candidates.py"),
+    (".pkit", "adapters", "claude-code", "_agent_reach.py"),
     (".pkit", "adapters", "claude-code", "tool-access.json"),
     (".pkit", "adapters", "claude-code", "package.yaml"),
     (".pkit", "agents", "tool_access.py"),
     (".pkit", "agents", "definition_source.py"),
     (".pkit", "agents", "overlay_values.py"),
+    (".pkit", "agents", "agent_categories.py"),
     (".pkit", "lifecycle", "capability_records.py"),
 )
 

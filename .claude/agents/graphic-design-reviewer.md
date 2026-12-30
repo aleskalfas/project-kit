@@ -4,6 +4,7 @@
 # pkit-digest: sha256:0eebc07a4ca9ac9948398bf4ed28cce31a9939d231c494902071577165fa7b76
 # pkit-tool-access: tools: ["Read", "Glob", "Grep"]
 # pkit-overlay: {}
+# pkit-agent-categories: {}
 name: graphic-design-reviewer
 description: Reads the images `pkit visual look` draws of a piece, through the 
   SVG renderer or through a browser for the HTML renderer, with the piece, its 

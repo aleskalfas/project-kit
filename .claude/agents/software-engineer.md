@@ -4,6 +4,7 @@
 # pkit-digest: sha256:897ba42a842fa41cd3a9a28e478757c7d16c9ab189bdbc632c4318487a31fd74
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]
 # pkit-overlay: {"project-conventions":["tech-docs/coding-conventions.md"]}
+# pkit-agent-categories: {}
 name: software-engineer
 description: Producer agent — authors and edits code under the project's own 
   conventions. Takes the pages of good practice, each with the files it binds 

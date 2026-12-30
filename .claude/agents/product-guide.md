@@ -4,6 +4,7 @@
 # pkit-digest: sha256:82c92a614dd03cc3a34816607327083fd53649bedfeab0c81dade08ae451c52c
 # pkit-tool-access: tools: ["Read", "Bash", "Skill", "Glob", "Grep", "Agent(product-researcher)", "SendUserFile"]
 # pkit-overlay: {}
+# pkit-agent-categories: {}
 name: product-guide
 description: Guides a person through deciding what a product is and why it works
   for its people for a whole session, by the product-development capability's 

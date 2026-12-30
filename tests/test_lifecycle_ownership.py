@@ -329,11 +329,16 @@ def _adapter_executables() -> list[Path]:
 
 
 def test_resolver_delegates_to_the_shared_predicate() -> None:
-    """The claude-code resolver consumes the module rather than deciding itself."""
+    """The claude-code resolver consumes the module rather than deciding itself: for a
+    copy deployed before, by asking it, and for a definition, through the agents area's one
+    test of a deploy's refusal, which asks it."""
     text = _RESOLVER.read_text(encoding="utf-8")
     assert '"lifecycle"' in text and '"ownership.py"' in text  # loads the shared module
     assert "sync_managed_offences" in text  # … for the write check
-    assert "undefined_category_remediation" in text  # … and for the remediation
+    assert "deploy_refusal" in text  # … and asks the one test of a refusal
+    refusal = (REPO / ".pkit" / "agents" / "agent_categories.py").read_text(encoding="utf-8")
+    assert "sync_managed_offences" in refusal  # … which asks for the write check
+    assert "undefined_category_remediation" in refusal  # … and for the remediation
 
 
 @pytest.mark.parametrize("script", _adapter_executables(), ids=lambda p: p.name)

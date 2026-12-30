@@ -18,15 +18,11 @@ from pathlib import Path
 
 import pytest
 
+from tests.agent_definitions_support import stage_resolver
+
 SOURCE_REPO = Path(__file__).resolve().parents[1]
 DEPLOY_SCRIPT = SOURCE_REPO / ".pkit" / "adapters" / "claude-code" / "deploy-agents.sh"
 RESOLVE_SCRIPT = SOURCE_REPO / ".pkit" / "adapters" / "claude-code" / "_resolve_agent.py"
-TOOL_ACCESS_DECLARATION = SOURCE_REPO / ".pkit" / "adapters" / "claude-code" / "tool-access.json"
-OWNERSHIP_MODULE = SOURCE_REPO / ".pkit" / "lifecycle" / "ownership.py"
-TOOL_ACCESS_READER = SOURCE_REPO / ".pkit" / "agents" / "tool_access.py"
-PICKER = SOURCE_REPO / ".pkit" / "agents" / "definition_source.py"
-OVERLAY_VALUES = SOURCE_REPO / ".pkit" / "agents" / "overlay_values.py"
-RECORDS_READER = SOURCE_REPO / ".pkit" / "lifecycle" / "capability_records.py"
 
 # The one write-carrying overlay category shipped today (ADR-051). Read from the
 # real module rather than restated, so a rename can't leave these tests
@@ -38,33 +34,21 @@ WRITE_CARRYING_CATEGORY = "process-authoring-targets"
 def mock_kit(tmp_path: Path) -> Path:
     """Stage a minimal kit layout under tmp_path with the adapter scripts copied in.
 
-    Includes the propagated `.pkit/lifecycle/ownership.py` the resolver imports
-    for its write-authority check (ADR-051), the agents area's reader of tool
-    access with the adapter's declaration of it (ADR-086), and the agents area's
-    picker with the lifecycle's reader of capability records (ADR-087) — a synced
-    adopter tree always has them, so staging them is what makes this fixture a
-    faithful stand-in.
+    Includes every module of the tree the resolver loads (`stage_resolver`) — a
+    synced adopter tree always has them, so staging them is what makes this fixture
+    a faithful stand-in.
 
     Returns the project root (the directory containing `.pkit/`).
     """
     adapter_dir = tmp_path / ".pkit" / "adapters" / "claude-code"
     adapter_dir.mkdir(parents=True)
     shutil.copy2(DEPLOY_SCRIPT, adapter_dir / "deploy-agents.sh")
-    shutil.copy2(RESOLVE_SCRIPT, adapter_dir / "_resolve_agent.py")
-    shutil.copy2(TOOL_ACCESS_DECLARATION, adapter_dir / "tool-access.json")
+    stage_resolver(tmp_path / ".pkit")
     (adapter_dir / "deploy-agents.sh").chmod(0o755)
     (adapter_dir / "_resolve_agent.py").chmod(0o755)
 
-    lifecycle_dir = tmp_path / ".pkit" / "lifecycle"
-    lifecycle_dir.mkdir(parents=True)
-    shutil.copy2(OWNERSHIP_MODULE, lifecycle_dir / "ownership.py")
-    shutil.copy2(RECORDS_READER, lifecycle_dir / "capability_records.py")
-
     (tmp_path / ".pkit" / "agents" / "core").mkdir(parents=True)
     (tmp_path / ".pkit" / "agents" / "project").mkdir(parents=True)
-    shutil.copy2(TOOL_ACCESS_READER, tmp_path / ".pkit" / "agents" / "tool_access.py")
-    shutil.copy2(PICKER, tmp_path / ".pkit" / "agents" / "definition_source.py")
-    shutil.copy2(OVERLAY_VALUES, tmp_path / ".pkit" / "agents" / "overlay_values.py")
 
     return tmp_path
 
@@ -1389,7 +1373,7 @@ def test_deploy_without_the_reader_skips_and_keeps_the_earlier_copy(mock_kit: Pa
     )
     result = _run_deploy(mock_kit)
     assert result.returncode == 0, result.stderr
-    assert "cannot read the agent's tool access" in result.stdout
+    assert "cannot check the agent's tool access" in result.stdout
     assert "pkit sync" in result.stdout
     assert "removed" not in result.stdout
     assert "description: Test." in deployed.read_text(encoding="utf-8")
@@ -1399,7 +1383,7 @@ def test_deploy_without_the_reader_skips_and_keeps_the_earlier_copy(mock_kit: Pa
     ("declaration", "cause"),
     [
         (None, "tool-access.json, is not there"),
-        ('{"schema_version": 2}', "cannot be read: its schema version is 2"),
+        ('{"schema_version": 3}', "cannot be read: its schema version is 3"),
     ],
 )
 def test_deploy_without_a_declaration_it_reads_skips_and_keeps_the_earlier_copy(

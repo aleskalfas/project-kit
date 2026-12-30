@@ -321,8 +321,6 @@ A withheld list that names an agent category is refused for its tool access, sin
 
 **Before a deploy or a run,** the backbone asks the module whether a definition names an agent category. Only then does it hand the deploy or the runner a `pkit` of its own to ask. The adapters README's "Primitives the lifecycle calls" says what it hands over, and what happens where it cannot.
 
-**What does not use it yet.** The Claude Code adapter's declaration is at version 1, which names no tool as starting an agent. So no grant deployed there reaches an agent through a category.
-
 ## Body conventions
 
 A body cites what its front matter declares, in forms the validator reads without parsing free prose (COR-013 point 3). What counts as a citation:
@@ -739,22 +737,24 @@ Each adapter handles its own deploy (COR-005), and future adapters for other har
 2. It refuses, before reading its text, an agent whose place holds both layouts.
 3. It resolves the source's front matter through the overlay ("Adopter overlay" above), and carries its model and effort ("Model and effort" above).
    - It refuses an agent whose front matter gives another name than its file's.
-   - It writes the agent's tool access from the reader's answer, in the harness's keys ("Tool access" above).
+   - It writes the agent's tool access from the reader's answer, in the harness's keys ("Tool access" above). An agent category becomes the agent the check gives, in one entry with those the grant names ("A grant that names an agent category" above).
 4. It rewrites each storyboard the source names by its file name to the storyboard's path from the project's root ([`storyboards.md`](storyboards.md)).
-5. It opens the body with the statement of what the overlay names for the agent (COR-075). The statement holds three things:
+5. It opens the body with the statement of what the overlay names for the agent (COR-075). The statement holds these things:
    - a sentence that tells the agent how to read it
    - the mapping from each category the definition names to its values, as fenced JSON, `[]` for an empty list and `null` for nothing
+   - where the grant names an agent category, the agent the grant reaches through it, or `null` and why (COR-079 point 4)
    - a request to report a value it needed and could not use, in one line of its own that starts `Overlay values not used:`.
 
    A definition that names no category gets none. The mapping is made from the definition and the overlay alone ("How an overlay entry is read" above).
 6. It ends the body with one sentence, which replaces the session scratch directory the harness's environment names with `.agent-workspace/`.
-7. It writes the copy to `.claude/agents/<name>.md`, with a deploy mark as the front matter's first line: `# managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync`. Four lines beside the mark record what the copy was written from:
+7. It writes the copy to `.claude/agents/<name>.md`, with a deploy mark as the front matter's first line: `# managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync`. Five lines beside the mark record what the copy was written from:
    - `# pkit-definition:`, the definition's place
    - `# pkit-digest: sha256:…`, the digest of the text read
    - `# pkit-tool-access:`, the tool access read from that text
    - `# pkit-overlay:`, the mapping the statement states, as one line of compact JSON
+   - `# pkit-agent-categories:`, for each agent category the grant names, the agent written or none, and the part of the check that failed
 
-   So a check can say whether the copy that runs is of the current text, and whether it states what the overlay gives now.
+   So a check can say whether the copy that runs is of the current text, and whether it states what the overlay gives now. It can also say whether the grant still reaches the chosen agent.
 
 What it reports, a line for each definition, such as `created`, `updated`, `exists`, `skipped`, `removed`, `warning` or `suspended`:
 
@@ -767,10 +767,11 @@ What it reports, a line for each definition, such as `created`, `updated`, `exis
 - **A folder with no definition named after it,** such as one half written, ships none, and the rest deploy.
 - **A refused agent** never stops the others, and stays the agent: no other definition's copy stands in for it (COR-013 point 8). What becomes of the copy written earlier from its definition depends on the cause, and on what the copy's mark records:
   - **Refused for its tool access,** the earlier copy is removed. It may give tools the definition no longer gives (COR-013 point 7). The agent is missing until its definition is mended.
-  - **Refused for another cause,** such as a gap in the overlay, the earlier copy stays only where three things hold:
+  - **Refused for another cause,** such as a gap in the overlay, the earlier copy stays only where four things hold:
     - its mark's tool access gives nothing the current text's does not, each entry read whole with its argument
     - the mapping its mark records is what the overlay gives each recorded category now, compared as text
-    - each value it records passes the check of write grants.
+    - each value it records passes the check of write grants
+    - it records, for each agent category the current text names, the agent the check gives now.
 
     The deploy then says the copy is not of the current text, and otherwise removes it, naming why.
   - **Refused because its place holds both layouts,** there is no one current text, and the earlier copy is removed.

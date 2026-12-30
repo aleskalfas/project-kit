@@ -4,6 +4,7 @@
 # pkit-digest: sha256:d30b14c35c925d9d60e1833494c09351b3dea19a3799e5944d6517ae0cbf04e6
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Edit", "Write", "Bash", "Agent"]
 # pkit-overlay: {"visual-communication.work":["visual/"]}
+# pkit-agent-categories: {}
 name: graphic-designer
 description: Designs a piece of visual work from its brief, naming the content's
   structure before it chooses a form and writing a reason for each choice into 

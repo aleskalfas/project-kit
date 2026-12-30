@@ -8,8 +8,7 @@ handed is the one `pkit agents candidates` prints.
 - the chosen agent is the answer where every part holds, and each part that fails or
   cannot be told is named, one test for each;
 - an undefined category and an empty list are no failures;
-- the deploy's refusal answers as the shipped resolver does, under every version-1
-  declaration;
+- the shipped resolver refuses what the deploy's refusal does, in its words;
 - what a copy's mark records, and whether a recorded line is out of date;
 - whether a definition names an agent category at all;
 - the module loads nothing at module level, and no neutral module loads it.
@@ -31,6 +30,7 @@ from project_kit import agent_categories
 from project_kit.agent_candidates import candidates_document
 from tests import agent_point_world as world
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
+from tests.agent_definitions_support import stage_resolver
 from tests.agent_point_world import CATEGORY
 
 REPO = Path(__file__).resolve().parents[1]
@@ -405,8 +405,8 @@ DEFINITIONS: tuple[tuple[str, str, str | None], ...] = (
     ("name: b\nwithheld: [Wrokflow]\n", "", "tool-access"),
 )
 
-#: A change to the shipped adapter's declaration, still at version 1.
-VERSION_1: tuple[dict[str, Any], ...] = (
+#: A change to the shipped adapter's declaration, before it names a tool that starts an agent.
+CHANGES: tuple[dict[str, Any], ...] = (
     {},
     {"withheld_admits": []},
     {"name_forms": []},
@@ -421,30 +421,25 @@ EXITS = {None: 0, "tool-access": 3}
 
 @pytest.fixture(scope="module")
 def resolver_tree(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """The shipped resolver and the neutral modules in a tree of their own."""
+    """The shipped resolver and all it loads in a tree of their own."""
     root = tmp_path_factory.mktemp("resolver")
-    for folder, names in (
-        ("agents", ("tool_access", "definition_source", "overlay_values", "agent_categories")),
-        ("lifecycle", ("ownership", "capability_records")),
-        ("adapters/claude-code", ("_resolve_agent",)),
-    ):
-        (root / ".pkit" / folder).mkdir(parents=True)
-        for name in names:
-            source = REPO / ".pkit" / folder / f"{name}.py"
-            (root / ".pkit" / folder / f"{name}.py").write_bytes(source.read_bytes())
+    stage_resolver(root / ".pkit")
     (root / ".pkit" / "agents" / "project").mkdir()
     return root
 
 
-@pytest.mark.parametrize("change", VERSION_1, ids=lambda change: "-".join(change) or "shipped")
-def test_under_every_version_1_declaration_it_answers_as_the_resolver_does(
-    resolver_tree: Path, change: dict[str, Any], tmp_path: Path
+@pytest.mark.parametrize("change", CHANGES, ids=lambda change: "-".join(change) or "shipped")
+@pytest.mark.parametrize("version", [1, 2])
+def test_the_shipped_resolver_refuses_what_this_test_refuses(
+    resolver_tree: Path, change: dict[str, Any], version: int, tmp_path: Path
 ) -> None:
-    """The shipped resolver keeps its own refusals until it asks this test, so the two are
-    held to one answer here: the same definitions refused, for the tool access or for
-    another cause, and in the same words (ADR-124, "Safe at each cut")."""
+    """The deploy refuses a definition for no cause but this test's, and says so in its
+    words (ADR-087 point 4): the same definitions refused, for the tool access or for
+    another cause, whichever version the adapter's declaration has."""
     adapter = resolver_tree / ".pkit" / "adapters" / "claude-code"
     document = {**world.shipped_declaration(), **change}
+    if version == 2:
+        document |= {"schema_version": 2, "agent_starting_tools": []}
     (adapter / "tool-access.json").write_text(json.dumps(document), encoding="utf-8")
     module = agent_categories.load(resolver_tree, FUNCTIONS)
     overlay = resolver_tree / ".pkit" / "agents" / "project" / "overlay.yaml"
@@ -465,9 +460,9 @@ def test_under_every_version_1_declaration_it_answers_as_the_resolver_does(
         assert run.returncode == EXITS.get(answered, 1), (front, change, run.stderr)
         if not change:
             assert answered == cause, front
-        if refusal is not None and answered != "front-matter":
-            said = run.stderr.splitlines()[0]
-            assert refusal.why.replace(module.OVERLAY, str(overlay)) in said, (front, said)
+        if refusal is not None:
+            said = [f"a: {refusal.sentence}", *refusal.fix]
+            assert run.stderr.splitlines() == "\n".join(said).splitlines()
         causes.add(answered)
     assert "tool-access" in causes and "agent-name" in causes
 

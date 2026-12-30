@@ -6,7 +6,8 @@ and the report of what the project's harness leaves unmet.
   adapter's version bound on the confined run is the runner's tested range, and it answers
   a session's agent withheld tools from the measurement and leaves a helper unanswered;
   it answers that an ask reaches a person at a cost, for the version the trial measured;
-  it leaves unanswered the three requirements a grant reaching a chosen agent rests on;
+  it answers the three requirements a grant reaching a chosen agent rests on from one
+  measurement: a session's agent is held, a started helper is not;
 - each requirement resolves to exactly one of satisfied, unsatisfied or indeterminate.
   The pass reads files only, so it confirms nothing: silence, an answer for no version or
   for versions it cannot check, and a `supported` or `at-cost` answer are indeterminate,
@@ -55,16 +56,15 @@ HOOKED = Requirement("hooked", "Seen at the hooks", "interposed-runtime")
 
 #: The requirements each shipped adapter leaves unanswered until someone measures them
 #: on its harness, so they read as indeterminate (COR-047 point 3): a helper's tools are
-#: visible only inside a session (ADR-085 point 3), and nobody has yet measured whether
-#: the harness narrows the tool that starts an agent and starts the deployed copy
-#: (COR-079 point 6).
-START_REQUIREMENTS = (
-    "session-agent-start-narrowed",
-    "helper-start-narrowed",
-    "started-agent-is-deployed",
-)
-UNANSWERED: dict[str, tuple[str, ...]] = {
-    "claude-code": ("helper-withheld-tools", *START_REQUIREMENTS)
+#: visible only inside a session (ADR-085 point 3).
+UNANSWERED: dict[str, tuple[str, ...]] = {"claude-code": ("helper-withheld-tools",)}
+
+#: The requirements a grant reaching a chosen agent rests on (COR-079 point 6), each with
+#: its observation point and how Claude Code answers it.
+START_REQUIREMENTS = {
+    "session-agent-start-narrowed": ("out-of-session", SUPPORTED),
+    "helper-start-narrowed": ("in-session", NOT_ACHIEVABLE),
+    "started-agent-is-deployed": ("out-of-session", AT_COST),
 }
 
 
@@ -198,25 +198,21 @@ def test_a_sessions_messaging_address_is_answered_for_the_versions_measured() ->
     assert (result.result, result.grade) == (INDETERMINATE, AT_COST)
 
 
-def test_the_requirements_a_chosen_agents_reach_rests_on_are_declared_and_unanswered() -> None:
+def test_the_requirements_a_chosen_agents_reach_rests_on_are_answered_as_measured() -> None:
     """COR-079 point 6 names three requirements, each with its observation point: a
     session's agent is seen from outside a session, a helper only inside one, and which
-    copy a started agent runs only after the run. Claude Code answers none until they are
-    measured, so the report resolves each indeterminate, with no grade."""
+    copy a started agent runs only after the run. One run on one version answered all
+    three, and the session's agent was held to several names in one argument."""
     points = {r.id: r.observation_point for r in harness_support.requirements(REPO)}
-    assert [points[r] for r in START_REQUIREMENTS] == [
-        "out-of-session",
-        "in-session",
-        "out-of-session",
-    ]
     document = harness_support.load_declaration(REPO, "claude-code")
     assert document is not None
-    assert not set(START_REQUIREMENTS) & set(document["requirements"])
-    (report,) = harness_support.report(REPO, ["claude-code"])
-    results = {r.requirement.id: r for r in report.results}
-    for requirement in START_REQUIREMENTS:
-        assert (results[requirement].result, results[requirement].grade) == (INDETERMINATE, None)
-        assert "no declaration" in results[requirement].reason
+    answers = {name: document["requirements"][name] for name in START_REQUIREMENTS}
+    observed = {name: (points[name], answer["grade"]) for name, answer in answers.items()}
+    assert observed == START_REQUIREMENTS
+    assert {tuple(answer["harness_versions"]) for answer in answers.values()} == {
+        ("2.1.358", "2.1.358")
+    }
+    assert answers["session-agent-start-narrowed"]["agents_named"] == "several"
 
 
 # --- resolution -------------------------------------------------------------------------

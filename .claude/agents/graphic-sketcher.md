@@ -4,6 +4,7 @@
 # pkit-digest: sha256:702df53fbb8177b1584f18452242ab215b7d0cf95091e587d4d4fbb76340c551
 # pkit-tool-access: tools: ["Read", "Write"]
 # pkit-overlay: {}
+# pkit-agent-categories: {}
 name: graphic-sketcher
 description: Draws two or three sketches of every page of a piece of visual work
   by hand, outside the visual-communication capability's engine, from only the 

@@ -286,9 +286,45 @@ requirements:
       transcript the harness recorded, held the deployed copy's body whole,
       from its first line to the workspace sentence the resolver ends it
       with, and no line of its front matter.
-  # session-agent-start-narrowed, helper-start-narrowed and
-  # started-agent-is-deployed are left unanswered, so each reads as
-  # indeterminate (COR-047 point 3): COR-079 point 6 names them, and nobody has
-  # measured Claude Code against them yet (COR-079's rationale, "Why the
-  # adapter declares the narrowing measured"). Only whoever measures them
-  # answers them.
+  # The declaration of tool access, `tool-access.json`, acts on this answer: it names
+  # `Agent` and `Task` as narrowed to one agent and to several (ADR-124 point 4), and
+  # `pkit validate` holds the two to each other.
+  session-agent-start-narrowed:
+    grade: supported
+    agents_named: several
+    # The version #4060's measurement ran on. Only whoever measures another version
+    # widens the range (COR-047 point 2).
+    harness_versions: ["2.1.358", "2.1.358"]
+    evidence: >-
+      Measured on macOS in Claude Code 2.1.358 on 29 December 2026, by one run
+      of the probe of project-kit#4060, which records each session. A session's
+      agent was granted `Agent` or `Task` with one name, `Agent(a)`, or with two,
+      `Agent(a, b)` and `Agent(a,b)`. It was started from its deployed copy, and
+      from a definition passed on the command line. In each of these cases it
+      started the agents named, and Claude Code refused it a third agent and its
+      own default agent. With the tool granted whole, the same agent started
+      both. Not measured: Linux.
+  helper-start-narrowed:
+    grade: not-achievable
+    # The version #4060's measurement ran on, as above.
+    harness_versions: ["2.1.358", "2.1.358"]
+    evidence: >-
+      Measured in the same run of project-kit#4060's probe. A helper whose
+      deployed copy granted `Agent` or `Task` narrowed to one agent, or to two,
+      started an agent its grant did not name, and Claude Code's own default
+      agent. So a narrowed grant holds only the agent a whole session runs as,
+      never one that another agent started.
+  started-agent-is-deployed:
+    grade: at-cost
+    cost: >-
+      The project keeps no other file in its `.claude/agents/` whose front
+      matter gives a deployed agent's name. Claude Code runs the text of such a
+      file in place of the deployed copy, whatever the file is called.
+    # The version #4060's measurement ran on, as above.
+    harness_versions: ["2.1.358", "2.1.358"]
+    evidence: >-
+      Measured in the same run of project-kit#4060's probe. With another text of
+      the agent's name in a file of another name in the project's agents folder,
+      a session's agent, an agent it started and one that agent started each ran
+      the other text. With that text in the person's own agents folder instead,
+      all three ran the deployed copy.
