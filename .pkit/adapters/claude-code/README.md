@@ -63,6 +63,10 @@ pkit:
         - "ADR-090#4"
         - ADR-095
         - ADR-099
+        - "ADR-100#5"
+        - "ADR-100#6"
+        - "ADR-100#9"
+        - "ADR-100#11"
         - ADR-102
         - ADR-103
         - ADR-105
@@ -76,6 +80,7 @@ pkit:
         - "ADR-124#9"
         - "ADR-125#1"
         - "ADR-125#2"
+        - "ADR-125#3"
         - "ADR-126#5"
         - "ADR-130#2"
         - "ADR-130#7"
@@ -129,6 +134,9 @@ Translates kit content for the [Claude Code](https://docs.claude.com/en/docs/cla
 ├── _confined_probe_reader.py          # the part that probe copies into its run, which reads files by paths no command names
 ├── _probe_ending.py                   # the part that has that probe clear up as it ends, on a stop signal too
 ├── probe-run-lock.py                  # the probe of a run's lock and of the boot the backbone gives; a person runs it, and it starts no agent
+├── probe-session.py                   # the probe of the session a command runs in and of a recorded process; it starts a session only with `--start-claude`
+├── _session_probe_*.py                # the parts that probe is built from
+├── _probe_places.py                   # what the two probes above share: their commands' files, their calls of `pkit` and their table
 ├── probe-messaging.py                 # the probe of messaging between sessions; a person runs it, never a test
 ├── probe-reviewer-clone.py            # the probe of a reviewer's run in its own clone; a person runs it, never a test
 ├── probe-sign-in.py                   # the probe of how a run's programs reach the harness's sign-in; a person runs it, never a test
@@ -917,7 +925,7 @@ It runs 26 short sessions, one after another, and needs nothing of the person me
 
 ### The probe of a run's lock (`probe-run-lock.py`)
 
-The register of a clone's runs is to tell by a lock that a run goes on, where it cannot read the run's processes ([ADR-125](../../../tech-docs/architecture/decisions/ADR-125-runs-told-by-lock.md) points 1 and 2). `probe-run-lock.py` confirms on a platform what that rests on. Three commands share the work, each in a place a reading comes from. In a session, have the agent run the first in the background and then the second, each as a command of its own. Run the third in a terminal of your own. All three run from the same checkout:
+The register of a clone's runs tells by a lock that a run goes on, where it cannot read the run's processes ([ADR-125](../../../tech-docs/architecture/decisions/ADR-125-runs-told-by-lock.md) points 1 and 2). `probe-run-lock.py` confirms on a platform what that rests on. Three commands share the work, each in a place a reading comes from. In a session, have the agent run the first in the background and then the second, each as a command of its own. Run the third in a terminal of your own. All three run from the same checkout:
 
 ```sh
 python3 .pkit/adapters/claude-code/probe-run-lock.py hold
@@ -937,7 +945,63 @@ It starts no agent. `hold` starts a run that holds a lock and passes it to two r
 - it reads as free from both once the last run command has ended, though what the run commands started goes on
 - `pkit recorded-process boot` gives one boot from both
 
-It exits 0 only when every fact was read and passes. A reading a watcher took from the wrong place, such as the terminal's from a session's shell, counts as not read. The results are kept in `results.md`, in a new folder under `.agent-workspace/run-lock-probe/`, the place `--root` changes. Each command waits up to fifteen minutes for the others, and `--patience` sets another time in seconds.
+It exits 0 only when every fact was read and passes. A reading a watcher took from the wrong place, such as the terminal's from a session's shell, counts as not read. The results are kept in `results.md`, in a new folder under `.agent-workspace/run-lock-probe/`.
+
+Four options change how the commands run:
+
+- **`--root <folder>`** is the folder the three commands meet in and keep the results under. A watcher finds the run `hold` started only there, so give all three the same one, or none.
+- **`--pkit "<command>"`** is the `pkit` a command runs, as the shell would take it, such as `".venv/bin/python -P -m project_kit"`. Without it, a checkout of project-kit runs its own, and any other project the installed `pkit`.
+- **`--readers session`,** for `hold` alone, waits for that watcher and leaves the other out, as where you have no terminal at hand. `--readers terminal` leaves the session's out. The facts of the one left out count as not read, so `hold` exits 1.
+- **`--patience <seconds>`** is how long a command waits for the others, fifteen minutes without it.
+
+### The probe of the session (`probe-session.py`)
+
+The register of a clone's runs counts a run as the agent's where its command finds the session whose shell runs it, and tells by a process's name when a run has ended ([ADR-100](../../../tech-docs/architecture/decisions/ADR-100-runs-in-seat-clone.md) points 6, 9 and 11). `probe-session.py` confirms on a platform what that rests on. Its results hold no path, no address and no sign-in.
+
+**A process's name.** One command, run anywhere, starts no agent:
+
+```sh
+python3 .pkit/adapters/claude-code/probe-session.py names
+```
+
+It names a process it starts, ends it, and starts others until one is given the ended one's id. The name must read as running, then as ended, and still as ended once the other process has the id. On macOS the search goes through every id, which takes a few minutes. On Linux it is immediate as root in a container that may set the last id, and otherwise may find none within `--seconds`, which counts as not read.
+
+**The session, in one you have open.** Three commands share the work, started in any order, from the same checkout. Have the session's agent run the first in the background, and a helper of it run the second. Run the third in a terminal of your own:
+
+```sh
+python3 .pkit/adapters/claude-code/probe-session.py read --as session
+```
+
+```sh
+python3 .pkit/adapters/claude-code/probe-session.py read --as helper
+```
+
+```sh
+python3 .pkit/adapters/claude-code/probe-session.py watch
+```
+
+With `--until-end`, the third also waits for you to end the session, and reads that its process ended. Without it, that fact counts as not read. Each waits up to fifteen minutes for the others, or the seconds `--patience` sets.
+
+**The session, in one the probe starts.** One command in a terminal of your own does all of it, the session's end included. It starts one headless session on the haiku model, which signs in and spends, and passes the harness a limit of $0.50. The results say what the harness counted:
+
+```sh
+python3 .pkit/adapters/claude-code/probe-session.py watch --start-claude
+```
+
+**On Linux** the methodology's command runs inside the harness's sandbox, so the session the probe starts has its shell there. The machine needs bubblewrap, socat, a machine id (`/etc/machine-id`), and a checkout with its `origin` remote and its environment built by `uv sync`. Claude Code is signed in there, or `CLAUDE_CODE_OAUTH_TOKEN` is set in the environment. `--run-lock` has the same session run the probe of a run's lock too:
+
+```sh
+python3 .pkit/adapters/claude-code/probe-session.py watch --start-claude --run-lock --pkit ".venv/bin/python -P -m project_kit"
+```
+
+It prints a verdict on each fact:
+
+- the session's shell and a helper's find one session, and the person's terminal finds none
+- the session's process reads as running while the session goes on, and as ended once it has ended
+- a process that goes on reads as running from the same process space, and as *cannot tell* from another, as from outside a sandbox on Linux
+- where a command shares the session's process space, `pkit harness session` gives the session's process, once the command shows it to be the session's by more than its id ([ADR-125](../../../tech-docs/architecture/decisions/ADR-125-runs-told-by-lock.md) point 3). In another space it gives none
+
+It exits 0 only when every fact was read and passes. A reading from the wrong place counts as not read. The results are kept under `.agent-workspace/session-probe/`, the place `--root` changes: `names.md`, and `results.md`, which lies in a new folder there for a session the probe starts.
 
 ### The probe of the guarded folder (`probe-guarded-folder.py`)
 
@@ -960,11 +1024,12 @@ A fact it cannot tell fails, as where the sandbox was not on. It exits 0 only wh
 
 ### The declaration of a session (`session.yaml`)
 
-How a command finds the Claude Code session whose shell runs it, which the backbone reads as data and gives through `pkit harness session` ([the adapters README, "The declaration of a session"](../README.md#the-declaration-of-a-session) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). It rests on what the probe of messaging above measured on macOS, with Claude Code 2.1.330 and 2.1.331, recorded on [#3461](https://github.com/aleskalfas/project-kit/issues/3461) <!-- unanchored: names the Task that records the results, a pointer and no statement of the system -->:
+How a command finds the Claude Code session whose shell runs it, which the backbone reads as data and gives through `pkit harness session` ([the adapters README, "The declaration of a session"](../README.md#the-declaration-of-a-session) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). Save for the program, it rests on what the probe of messaging above measured on macOS, with Claude Code 2.1.330 and 2.1.331, recorded on [#3461](https://github.com/aleskalfas/project-kit/issues/3461) <!-- unanchored: names the Task that records the results, a pointer and no statement of the system -->:
 
 - **The session's process** is the one `CLAUDE_PID` names in each command's environment: the process the session's shell runs under, which holds the session's messaging socket and ends when the session ends (DEC-084's Context, measurement 10).
+- **The program it runs** is the one whose path `CLAUDE_CODE_EXECPATH` holds. By it, and by descending from the process, a command shows that the process is the session's and not another one under the same id ([ADR-125](../../../tech-docs/architecture/decisions/ADR-125-runs-told-by-lock.md) point 3). So `pkit harness session` gives the process on macOS outside the sandbox. Inside the sandbox on Linux, where each command has a process space of its own, it finds the session and gives no process. The probe of the session above measured both, with Claude Code 2.1.358.
 - **The messaging address** is the path `CLAUDE_CODE_MESSAGING_SOCKET` holds, a local socket named after that process, as `/tmp/cc-socks/<id>.sock`. Each message the session sends carries it as its reply address, `from="uds:<address>"` (measurement 9). The declaration admits only that form, so an address in a user's folder is not given and reaches no tracker.
-- **No platform reads a process by its id alone.** On macOS a start time reads wherever a command reads its process space whole, which a command outside the sandbox does. The methodology's command runs there only where the installed `uv` needs it ([ADR-014](../../../tech-docs/architecture/decisions/ADR-014-macos-sandbox-platform-stance.md) point 2, [ADR-027](../../../tech-docs/architecture/decisions/ADR-027-required-sandbox-exclusion-auto-apply.md) point 8). Inside the sandbox the boot does not read, so every reading there cannot tell, and the id alone would not help (ADR-103's measurements 13 and 16). Linux is not measured.
+- **No platform reads a process by its id alone.** On macOS a start time reads wherever a command reads its process space whole, which a command outside the sandbox does. The methodology's command runs there only where the installed `uv` needs it ([ADR-014](../../../tech-docs/architecture/decisions/ADR-014-macos-sandbox-platform-stance.md) point 2, [ADR-027](../../../tech-docs/architecture/decisions/ADR-027-required-sandbox-exclusion-auto-apply.md) point 8). Inside the sandbox the boot does not read, so every reading there cannot tell, and the id alone would not help (ADR-103's measurements 13 and 16). On Linux, reading by the id alone is not measured.
 
 The address and the process change when the session restarts, `--continue` and `--resume` included, while its name stays.
 
@@ -983,6 +1048,9 @@ The adapter's support declaration ([COR-047](../../decisions/core/COR-047-harnes
   - **The asks** are the permission hook's ("When the hook asks" above).
   - **What the trial saw,** in auto mode. In a turn a message in a chat channel started, the hook's ask was refused at once, and the tool returned `User refused permission to run tool`. In a run with nobody at it, the ask waited in the host's approval inbox, which expires after 24 hours.
 - **A session reads its own messaging address, which its messages carry and no other session holds** (`session-messaging-address`): `at-cost`, for 2.1.330 to 2.1.331, the versions DEC-084's measurements ran on, on macOS. A subagent's message carries its session's address and name, so the address tells one session from another, never a session from its own subagents, and the harness was seen checking an address against the sending process only on a held message. No platform reads a process by its id alone ("The declaration of a session" above).
+- **A command a session's shell runs can tell its session and name the session's process** (`command-tells-its-session`): `at-cost`, for 2.1.358, the version the probe of the session passed on, on macOS outside the sandbox and on Linux inside it ("The probe of the session" above).
+  - **The cost.** The session is found wherever its shell runs a command. Its process is named only outside the harness's sandbox, in that process's own process space. A helper entered inside the sandbox is counted until its lead ends its entry, or a person does.
+  - **What was not measured:** any other version, and a command inside the sandbox on macOS.
 - **A running agent holds the whole of its deployed instructions** (`agent-holds-instructions`): `at-cost`, for 2.1.332, the version #1731's measurement ran on, on macOS (ADR-110 point 7).
   - **The cost.** It holds for an agent started by a session's Agent tool without a name, by `--agent`, or by the runner's unconfined form, the three ways measured. The methodology dispatches its helpers without a name (project-management DEC-029).
   - **What was measured.** In every one of 30 runs, the system prompt, read afterwards from the transcript the harness recorded, held the deployed copy's body whole, from its first line to the workspace sentence, and no line of its front matter. So the statement of the overlay's values is in the body ("The statement" under `deploy-agents.sh` above).
@@ -992,6 +1060,8 @@ The adapter's support declaration ([COR-047](../../decisions/core/COR-047-harnes
 ### `permission-enforcement.yaml`
 
 The per-adapter enforcement-capability declaration (per COR-028): which dimensions of the permission model this harness realizes natively, via the hook (runtime, fail-open), or not at all (reported for the OS/container layer). `pkit permissions diff` reads it to label declared intent the harness cannot faithfully enforce.
+
+Its `members-not-mended` names code that runs outside the sandbox and still rests on what a sandboxed command can write, which no record has mended yet ([ADR-095](../../../tech-docs/architecture/decisions/ADR-095-hook-out-of-reach.md) points 1 and 7). It holds two of those ADR-100 point 5 names, beside the code the commands load: how a command finds the project-management capability's runtime folder, and the writer of a clone's identity and key there. The list is not whole yet.
 
 ### The files Claude Code takes permissions from (`harness-permissions.json`)
 

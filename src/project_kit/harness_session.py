@@ -2,21 +2,21 @@
 declares it (ADR-100 point 9, ADR-103 point 5).
 
 An adapter declares, in `session.yaml` in its folder, how a command finds the
-session whose shell runs it and that session's process, the messaging address
-the harness gives the session, how a message's reply address is brought into
-that address's form, how the harness names an address after the session's
-process, and the platforms where a null signal was measured to tell a running
-process id from a free one. The backbone reads it as data, running none of the
-adapter's code, so a command of a capability learns the session from here and
-names no harness.
+session whose shell runs it, that session's process and the program it runs, the
+messaging address the harness gives the session, how a message's reply address is
+brought into that address's form, how the harness names an address after the
+session's process, and the platforms where a null signal was measured to tell a
+running process id from a free one. The backbone reads it as data, running none
+of the adapter's code, so a command of a capability learns the session from here
+and names no harness.
 
 - :func:`declaration` finds the one declaration among the adapters the backbone
   manifest registers.
 - :func:`read` reads the session: its process, named by the backbone
-  (`recorded_processes`), only once a process with the declared id runs in this
-  command's process space and a null signal finds it there, and its messaging
-  address only where it names that process as the declaration says (ADR-103
-  point 5).
+  (`recorded_processes`), only once a null signal finds a process with the declared
+  id in this command's process space (ADR-103 point 5) and the command shows that it
+  is the session's (`session_process`, ADR-125 point 3), and its messaging address
+  only where it names that process as the declaration says (ADR-103 point 5).
 - :func:`reply` brings a message's reply address into the address's form.
 - :func:`reader` gives `recorded_processes` the command that asks: its process
   space, whether the declaration names its platform for a reading by the id
@@ -40,6 +40,7 @@ from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
 from project_kit import recorded_processes as rp
+from project_kit import session_process
 
 #: The declaration's file in an adapter's folder, and the version it is read in.
 DECLARATION = "session.yaml"
@@ -47,7 +48,7 @@ VERSION = 1
 
 #: The keys a declaration holds, and those of its two parts.
 _KEYS = frozenset({"schema_version", "process", "messaging", "id_alone_platforms"})
-_PROCESS_KEYS = frozenset({"variable"})
+_PROCESS_KEYS = frozenset({"variable", "program_variable"})
 _MESSAGING_KEYS = frozenset({"variable", "reply_prefix", "names_process"})
 _VARIABLE = re.compile(r"[A-Z_][A-Z0-9_]*")
 _PLATFORM = re.compile(r"[a-z][a-z0-9]*")
@@ -65,7 +66,9 @@ class Declaration:
     """One adapter's declaration of a session.
 
     ``process_variable`` is the environment variable that holds the session's
-    process id in a command its shell runs. ``address_variable`` holds its
+    process id in a command its shell runs. ``program_variable`` holds the path of
+    the program that process runs, None where the harness names none: no process is
+    then given as the session's. ``address_variable`` holds its
     messaging address, ``reply_prefix`` is what a message's reply address carries
     before that address, and ``names_process`` a pattern that matches the whole
     address and names the session's process id in its group ``pid``. Each is None
@@ -74,6 +77,7 @@ class Declaration:
 
     adapter: str
     process_variable: str
+    program_variable: str | None = None
     address_variable: str | None = None
     reply_prefix: str | None = None
     names_process: re.Pattern[str] | None = None
@@ -101,6 +105,7 @@ def parse(adapter: str, document: object) -> Declaration:
     process_variable = _variable(process.get("variable"), "`process.variable`")
     if process_variable is None:
         raise DeclarationError("`process.variable` is needed")
+    program_variable = _variable(process.get("program_variable"), "`process.program_variable`")
     messaging_given = fields.get("messaging")
     address_variable = reply_prefix = None
     names_process: re.Pattern[str] | None = None
@@ -133,6 +138,7 @@ def parse(adapter: str, document: object) -> Declaration:
     return Declaration(
         adapter,
         process_variable,
+        program_variable,
         address_variable,
         reply_prefix,
         names_process,
@@ -311,12 +317,11 @@ def read(
         )
     asking = reader(root, found, env, system)
     confirmed = system.signal(pid) == rp.FOUND
-    process: str | None = None
-    if not confirmed:
-        process_why = f"a null signal finds no process {pid} in this command's process space"
+    if confirmed:
+        process, process_why = _process(declared, env, pid, asking, system)
     else:
-        named = rp.name(pid, asking, system)
-        process, process_why = named.name, named.why
+        process = None
+        process_why = f"a null signal finds no process {pid} in this command's process space"
     address, address_why = _address(declared, env, pid, confirmed)
     return Session(
         declared.adapter,
@@ -330,6 +335,28 @@ def read(
         address_why,
         given,
     )
+
+
+def _process(
+    declared: Declaration, env: Mapping[str, str], pid: int, asking: rp.Reader, system: rp.System
+) -> tuple[str | None, str | None]:
+    """The name of the session's process ``pid`` where this command shows that it is the
+    session's, else None with why (ADR-125 point 3)."""
+    if declared.program_variable is None:
+        return None, (
+            f"the adapter {declared.adapter} declares no program the session's process runs, so "
+            "nothing but its id tells it"
+        )
+    program = env.get(declared.program_variable, "").strip()
+    if not program:
+        return None, f"`{declared.program_variable}` names no program"
+    # Named first: a process this command descends from started before it, so the one shown
+    # below held the id when it was named.
+    named = rp.name(pid, asking, system)
+    if named.name is None:
+        return None, named.why
+    why = session_process.why_not_shown(pid, program, system)
+    return (named.name, None) if why is None else (None, why)
 
 
 def _address(

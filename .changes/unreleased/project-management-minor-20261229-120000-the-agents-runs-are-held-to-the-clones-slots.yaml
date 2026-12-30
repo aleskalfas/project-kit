@@ -1,0 +1,22 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+requires_backbone: release
+body: >
+  A clone counts what holds its agent's slots in one register, which its
+  sessions share (DEC-082 point 7, ADR-100, ADR-106, ADR-125). Where a session
+  of the project's harness runs `pkit pm review-pr`, alone or inside
+  `land-work`, the review takes the slots free, no more than `--parallel`, and
+  runs its other reviewers in turn within them. Where none is free, no reviewer
+  runs, and the new exit code 7 says so (`land-work`'s 6). So a project that
+  sets no `subagents` runs an agent's review at most four reviewers at a time.
+  `pkit pm fix-drift` enters its fixers and refuses none. A run you start
+  yourself at a terminal is entered nowhere and held to nothing. `pkit pm
+  enter-helper "<name>" --share <N>` holds a share of the slots for a helper a
+  lead dispatches, and `pkit pm end-helper <entry>` ends it. The three commands
+  above take the entry as `--helper`, and run within the share. `pkit pm seats`
+  now shows the slots taken and free, what holds them, and whether it found the
+  session it runs in. It lists apart each entry no one can tell has ended, with
+  the way out, and exits 3 where the register cannot be read. The register's
+  files lie in the clone's runtime folder and are never committed.

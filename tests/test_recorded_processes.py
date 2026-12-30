@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from project_kit import recorded_processes as rp
-from tests.fake_processes import FakeSystem
+from tests.fake_processes import FakeSystem, project
 
 REPO = "github.com/owner/repo"
 
@@ -308,3 +308,36 @@ def test_the_commands_answer_on_standard_input(tmp_path: Path, monkeypatch: pyte
     refused = runner.invoke(main, ["recorded-process", "compare", "--json"], input="nope")
     assert refused.exit_code == 1
     assert "no JSON" in refused.output
+
+
+@pytest.mark.skipif(sys.platform not in ("darwin", "linux"), reason="read on macOS and Linux")
+def test_a_process_a_caller_started_is_named_by_its_id_and_read_until_it_ends(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """A part that starts a process hands the backbone its id, keeps the name it gets, and a
+    later command reads by that name whether the process runs (ADR-103 points 1 and 2)."""
+    from click.testing import CliRunner
+
+    from project_kit.cli import main
+
+    raw = rp.this_system().space()
+    if raw.boot is None or raw.machine is None:
+        pytest.skip(f"this command reads no whole process space here: {raw.why}")
+    monkeypatch.chdir(project(tmp_path, {}))
+    runner = CliRunner()
+
+    def answer(command: str, request: dict[str, object]) -> dict[str, list[dict[str, str]]]:
+        given = json.dumps(request)
+        result = runner.invoke(main, ["recorded-process", command, "--json"], input=given)
+        assert result.exit_code == 0, result.output
+        return json.loads(result.output)
+
+    with subprocess.Popen(["sleep", "60"]) as started:
+        try:
+            (named,) = answer("name", {"ids": [started.pid]})["names"]
+            assert named["name"], named["why"]
+            running = answer("read", {"names": [named["name"]]})["answers"]
+        finally:
+            started.kill()
+    ended = answer("read", {"names": [named["name"]]})["answers"]
+    assert [running[0]["state"], ended[0]["state"]] == [rp.RUNNING, rp.ENDED]
