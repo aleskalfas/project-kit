@@ -530,7 +530,7 @@ A new session starts in the clone of Scenario 13, which holds seat 2, `worker-a`
 >
 > **project-manager:** *Merging `main` into #320's branch…* I resolved one conflict in the report module, the checks pass, it's pushed, and I asked for its review again. *Fixing PR #332's blocking finding…* Fixed and pushed, and I answered its advisory finding in the body. Each gets its review again once its checks pass, and then waits for your landing.
 >
-> **project-manager:** *Taking the next ready Task…* No Task is ready for this clone, so I'm ending the loop and keeping the seat.
+> **project-manager:** *Taking the next ready Task…* No Task is ready for this clone. The checks of both pull requests have passed, so their reviews are next. I run up to 4 at once, which is the project's ceiling. *Starting the review of #320…* *Starting the review of #322 in the slots left…* All approve, so I'm ending the loop, and keeping the seat. Both merges are yours.
 >
 > **User:** Take over #325 too. It was `worker-b`'s, and its PR #340 is still in Review.
 >
@@ -542,7 +542,7 @@ A new session starts in the clone of Scenario 13, which holds seat 2, `worker-a`
 - The clone's Task branches are `feat/320-export-csv` and `feat/322-csv-headers`, and `pkit pm show-issue` reads both Tasks in Review. `pkit pm show-pr feat/320-export-csv` reads `mergeable: CONFLICTING`. `pkit pm show-pr feat/322-csv-headers` reads a `CHANGES_REQUESTED` that is not marked stale.
 - The conflict comes first. `git fetch origin`, then `git merge origin/main` on #320's branch, the conflict resolved, the checks run, and `git push` once `pkit pm seats` still marks the seat, then `pkit pm review-work 320` again, the command last run for it, so its review goes on without the person. Never a rebase or a force-push, since either rewrites the head the reviewers judged. The resolved conflict is an edit, so the person's landing reviews the new head, and they authorise it afresh.
 - The fix round follows. `pkit pm show-pr feat/322-csv-headers --field review` gives the findings, and only the `[block]` one is fixed, on #322's branch. `pkit pm edit-pr 332 --body-file <file>` answers the `[advisory]` one in the body.
-- `pkit pm next-task --yes` exits 5. It never offers #325, which is in Review, outside the pool (DEC-059 point 7). A released seat's pull request in Review is the person's to land or hand over, so the worker waits for the person to tell it.
+- `pkit pm next-task --yes` exits 5. It never offers #325, which is in Review, outside the pool (DEC-059 point 7). A released seat's pull request in Review is the person's to land or hand over, so the worker waits for the person to tell it. The reviews of its own two pull requests are still due, so the loop goes on with them, as in Scenario 13, and ends once they have.
 - The person hands #325 over. `git fetch origin`, then `git checkout -B feat/325-csv-footer origin/feat/325-csv-footer`. From the next round on, step 1 of the loop reads PR #340 with the clone's own. `handoff-issue` does not move a claim between clones yet, so #325 keeps no owner.
 
 ## Scenario 15: Tasks that share a file planned as one
