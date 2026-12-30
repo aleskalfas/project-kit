@@ -61,6 +61,7 @@ pkit:
         - ADR-102
         - "ADR-095#3"
         - "project-management:DEC-084#1"
+        - "COR-072#5"
         - COR-075
         - "COR-079#6"
         - "ADR-110#7"
