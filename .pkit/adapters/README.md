@@ -147,7 +147,7 @@ What the lifecycle relies on, for every script:
 
 - **It runs as a program.** The lifecycle starts the file itself, from the project's root. So the file is executable, and opens with an interpreter line.
 - **It is idempotent.** Run twice, it changes nothing the second time.
-- **Its exit status counts.** A script that exits with a status other than 0 stops the lifecycle command, with `adapter primitive <script> exited with status <n>`. The script's own output says what failed. One run only warns: the deploy of agents after a choice made at the end of an upgrade ([the upgrade flow, "Who fills an agent category"](../lifecycle/upgrade-flow.md#who-fills-an-agent-category)).
+- **Its exit status counts.** A script that exits with a status other than 0 stops the lifecycle command, with `adapter primitive <script> exited with status <n>`. The script's own output says what failed. One run only warns: the deploy after a choice of agent at the end of an upgrade ([the upgrade flow, "Who fills an agent category"](../lifecycle/upgrade-flow.md#who-fills-an-agent-category)).
 
 The scripts:
 
