@@ -95,17 +95,70 @@ Each level adds one difficulty to the one before. A design is tried from the low
 | **1. One manager, one Task** | Work outlives a session | The session is killed in the middle, and a fresh one finishes the Task | Worked in the run of 4 December |
 | **2. One Result of several Tasks** | An order | Every Task is done in an order that holds, and none is forgotten | Works |
 | **3. Several builders at once** | Work side by side | Two builders finish without undoing each other | Worked with two workers on 4 December |
-| **4. Several focuses, one manager** | A change of focus | A new focus arrives, and the old one runs on, or comes back at the right moment | **Fails.** This is where the memory test found the loss |
+| **4. Several focuses, one manager** | A change of focus | A new focus arrives, and the old one runs on, or comes back at the right moment | **Fails.** Half of the new priorities in a month went wrong |
 | **5. The order turns over** | Reweighing | What was set aside now blocks what runs, and the whole plan is right again at once | Fails with level 4 |
-| **6. Several areas, a manager each** | Areas that affect each other | A change in one area reaches the manager of another before it breaks its work | Done by hand, by the person |
+| **6. Several areas, a manager each** | Areas that affect each other | A change in one area reaches the manager of another before it breaks its work, and each hand-over is taken | Done by hand, by the person, who carries messages between sessions |
 | **7. A main manager above them** | One order across areas | The person talks to one manager, and every area follows | Not tried |
 | **8. Several projects under one goal** | Repositories, some private | A goal's focuses in two projects stand in one plan | Not tried |
+
+**The month's cases are the first tests.** Each of the 47 serious losses names the moment to replay, the question a manager is asked then, and the right answer. A design is tried on them before it is tried on live work. They hold private plans, so they stay outside this repository.
 
 **Three questions are asked at every level,** so that a trial at one can be compared with the next:
 
 1. Kill any session. Does a fresh one go on, with nothing lost?
 2. Ask "where are we?". Is the answer right, and does it take a minute?
 3. Look at what has ended. Is it closed, and what was waiting for it moving?
+
+## A month of real work, held against this
+
+To try the units before anyone accepts them, the whole month of project-kit's four sessions was mapped onto them (28 November to 30 December): some 2,000 messages from the maintainer, 285 changes merged, and 160 times that a session's history was shortened. Six readers mapped the pursuits, five judged the changes of course and the losses, and two followed each loss through the shortened histories. Each case was judged once, by an agent, so the numbers show a direction and are no measurement.
+
+**The units hold for most of it.** Of some 155 pursuits, about nine in ten were a Task, a Result or a focus. What did not fit was the same for every reader:
+
+- **Something bigger than a focus and smaller than a goal** (16 times), which held up to ten focuses. Milestones were bent to serve as it.
+- **Size changes on the way.** One Task grew into twelve, and a remark into a Feature.
+- **A question that waits for the person** is a thing of its own. Some 270 were asked. One was asked ten times and then vanished.
+- **Work that ends in an answer,** such as a trial or a comparison.
+- **What never ends:** upkeep, and agreements on what agents may decide alone.
+
+**The tracker showed the wrong state.** Of 31 pursuits set aside or waiting at the month's end, 16 still read "in progress" or "in review", and 8 had no open issue.
+
+**218 changes of course, about two in three handled right:**
+
+| The person | Right |
+|---|---|
+| replaces the old work | 90% |
+| corrects it | 78% |
+| adds something beside it | 56% |
+| sets a new priority | 50% |
+
+Ending works, and coming back does not. Where the manager said what the new topic moves, 70% went right, and where it did not, 28%. Where the person's words left the kind open, 41% went right, and the manager seldom asked.
+
+**179 losses of focus.** The person noticed 98, the manager 35, and nobody noticed 45. What was dropped stayed silent for four days in the middle case. In 49 the manager may have known, and the person lost the picture because of how it was told.
+
+**What the shortened history did,** in the 109 losses it could have touched:
+
+- 38 dropped out of it, most of them step by step: first the reason goes, a bare number stays, and then a whole list is cut at once
+- 32 stayed, but too blurred to act on
+- 34 stood there clearly, and the manager did not act on them
+- 5 were never in it
+
+**Half of the 109 had a ticket,** and were lost all the same. So a record is needed, and is not enough.
+
+**One of them stands for many.** The first unattended build, the heart of one milestone, was moved to another session's milestone, and the maintainer then gave it back by word. Neither session was told in so many words, each believed that the other had it, and each told him so. Nobody built it for nine days.
+
+## What the month changes in the concepts
+
+- **A focus may hold focuses** (concept 3). This takes the place of a level between goal and focus.
+- **A pursuit may change its size,** from Task to focus or back, and keeps its history when it does.
+- **A question for the person is a unit of its own** (concept 4), with what it holds up and since when. It ends with his answer, or when he drops it.
+- **A focus may end in an answer** instead of a Result.
+- **Standing duties and agreements stand beside the plan,** not in it: they have no end.
+- **The manager names the kind of each change of course** (concept 5): beside, instead for now, instead for good, or a correction. Where the words leave it open, it asks. It says what moves, and what brings back what waits.
+- **What waits keeps its reason.** A number alone is how things begin to be lost.
+- **A hand-over counts once the other side has taken it** (concept 7).
+- **Each end is a moment to look back** (concept 8). When something ends, the manager looks through what waited, since a clear entry was passed over in a third of the losses.
+- **The plan is told in the person's own words,** and he can see it whenever he likes. A true record that he cannot follow leaves him lost.
 
 ## Cases to walk each answer through
 
