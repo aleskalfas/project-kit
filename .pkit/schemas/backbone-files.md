@@ -59,6 +59,7 @@ pkit:
         - "ADR-068#1"
         - "ADR-112#1"
         - "ADR-112#2"
+        - "ADR-126#4"
         - "ADR-126#5"
       artefact:
         - .pkit/cli/README.md#configuration-file

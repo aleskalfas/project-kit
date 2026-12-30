@@ -70,6 +70,7 @@ pkit:
         - ADR-123
         - "ADR-125#1"
         - "ADR-125#2"
+        - "ADR-126#4"
         - "ADR-126#5"
       artefact:
         - .pkit/adapters/claude-code/README.md

@@ -51,6 +51,7 @@ pkit:
         - ADR-086#4
         - ADR-086#6
         - ADR-087#4
+        - ADR-126#4
         - ADR-126#5
       artefact:
         - ACT-component-author
