@@ -117,7 +117,7 @@ The maintainer's cognition trail is a tool he built for this in another project,
 
 **The units, then:** a **goal** the person holds, **trails** and **focuses**, each of which may hold others of its kind, and **Tasks**. "Result" goes, as a focus ends in something usable or in an answer. The twelve focuses of the tree below become twelve trails.
 
-**A trail is no EPIC, and a focus no Feature.** The first comparison said so, and the decisions do not bear it out. An EPIC cannot hold an EPIC here, where a trail may hold a trail. A focus may cut across several Features, or have no Task yet. And the two say different things: the trail says what is meant, and the tracker what is. A trail or a focus names the EPIC, the Feature or the Tasks it works through. So question 3 stays open.
+**A trail is no EPIC, and a focus no Feature.** The first comparison said so, and the decisions do not bear it out. An EPIC cannot hold an EPIC here, where a trail may hold a trail. A focus may cut across several Features, or have no Task yet. And the two say different things: the trail says what is meant, and the tracker what is. A trail or a focus names the EPIC, the Feature or the Tasks it works through. "The smallest version", below, starts from the issues all the same, and says when a trail beside them would be needed.
 
 **What was learned there, the hard way:**
 
@@ -284,31 +284,31 @@ The cognition trail ran beside a kanban board from July to October, wired into t
 
 **What a command wrote held.** Each ticket's start and end reached the trail, once five faults in the wiring were mended. **What was left to a person or an agent faded:**
 
-- **14 trails and focuses were parked, and none ever came back,** though the tool has a command for it.
+- **14 trails and focuses were parked, and none ever came back,** though the tool has a command for it. At least one was rightly given up.
 - **331 steps were planned, and 142 ever started,** half of those within hours. What was not started at once was seldom picked up.
 - **In October 212 of 251 starts hung on one focus,** since it was the nearest. The log stayed true, and the map no longer said anything.
-- **The one moment that made the manager look was the start of a ticket,** where a warning had to be answered. It was answered 98 times, nearly always with "I go on". Nothing made it look when something ended.
+- **The one moment that made the manager look was the start of a ticket,** where a warning had to be cleared. 98 times it was waved through with a reason, the last ones all in the same words. How often it was acted on instead, the trail does not say. Nothing made the manager look when something ended.
 - **A look at each session's start was decided, and never worked.** The command it runs fails, and nothing said so.
 
 So the trail failed there at what the month's losses here ask for: bringing back what was set aside.
 
 ## The smallest version worth having
 
-Five pieces, each hung on a command that runs anyway. None is built, and which of them is worth building is for the replay to say.
+**The issues carry it.** The first draft of this had five pieces and a trail beside the issues, which each Task would have to name. That repeats what faded there: a link asked of an agent for each Task, which soon points at whatever is nearest. The issues here already have parents, waits and claims. So a trail or a focus **is an issue,** the parent of its Tasks, and says a little more than it does today. A trail beside the issues would earn its place only for an order between lines of work, or for one that cuts across several EPICs.
 
-| Piece | Hung on | Loss it answers |
-|---|---|---|
-| **1. Look back at each end.** A few lines: what waited on this, what has waited longest and why, and a trail whose Tasks are all done but which nobody closed | the command that merges, and the one that closes an issue | Passed over, though it stood there clearly |
-| **2. Parking is one act.** It takes the reason and what brings the trail back, and moves its Tasks out of "in progress" | a command of its own | A ticket that reads "in progress" while its trail is parked |
-| **3. A question for the person is kept** with its age until he answers or drops it | pieces 1 and 5 show it | Questions that vanished |
-| **4. A hand-over stays "offered"** until the other side takes it | the hand-over of an issue | A hand-over nobody took |
-| **5. The plan's first page** is shown: active trails, open questions, hand-overs not taken | the start of a session, and each shortening of its history | What the shortened history dropped |
+| Piece | What it does | What exists to build on | Evidence |
+|---|---|---|---|
+| **1. A page shown when a session starts,** and each time its history is shortened | What is active, what is parked and why, the open questions, work that is scheduled and that no session has claimed, and what the person has allowed and refused | A hook that already runs at both moments | **Strongest.** Such a page took fresh managers from 24 to 47 of 59 facts |
+| **2. A trail says that it is parked,** with the reason and what brings it back | The parent issue carries it, and each view shows it over the "in progress" of its Tasks, which stay as they are | The parent issue, and the waits | 16 of 31 pursuits showed a wrong state |
+| **3. A question for the person is kept,** with its age, until he answers or drops it | It appears on the page | The escalations project-management has decided and not built, for stuck Tasks alone (DEC-099) | Nine of the 47 serious losses |
+| **4. A look back when something ends** | The command that merges or closes prints what waited on it | The waits, and a line that already says when a parent can be closed | **On trial.** See below |
 
-- **They rest on one thing:** each Task names the trail it serves, asked when the Task is filed.
-- **The first two come first.** They answer most of the losses, and need least.
-- **No gate at a Task's start.** The trail had one. It cost the most repairs, and earned mostly "I go on".
-- **What brings a parked trail back must be something a command can check,** such as an issue that closes or a date. As free text, it brought nothing back.
-- **How it is told to the person** is no piece of this, and answers ten of the 47. It stands beside it, as a habit of each message.
+- **Each pursuit has an issue.** Eight of those 31 had none, and nothing can show what is nowhere.
+- **What brings a parked trail back** is an issue that closes, a date, or the person's word with a date to ask him again.
+- **How the plan is told to the person** is no piece of this, and answers ten of the 47. It stands beside it, as a habit of each message.
+- **They depend on work that is itself among the losses:** the escalations wait on a shared way to keep notes on GitHub (#3889).
+
+**Why the look back is only on trial.** In the replay the habit was given to a manager as words. A command can print only what the tracker knows. In 26 of the 40 moments something was merged or closed, and in some 18 the lost thing had an issue to name. A command would print its lines at each merge, some ten a day, and lines that are always there stop being read. In one test on paper, what it would have printed is written down for each of the forty moments, from the tracker as it stood then. If the lost thing is among the lines in fewer than 17 of 40, which is what the habit reached alone, the piece is dropped.
 
 ## Cases to walk each answer through
 
@@ -326,7 +326,7 @@ Each rests on the ones before it. The units and the levels above come first of a
 
 1. **What must the next shift find?** The least a fresh manager needs to go on, and no more.
 2. **What does setting a focus aside do to its work?** Its running builders, and its ready Tasks, which a worker would still take.
-3. **Is a focus something of its own, or an EPIC with more fields?** A second tree beside the hierarchy of work can drift from it. The other way is an EPIC that also says what it was set aside for and what brings it back, with one record for the whole plan that holds the order and what the person has said. Yet a focus may cut across EPICs, or have no Task at all, such as a talk about a design.
+3. **Is a focus something of its own, or an EPIC with more fields?** "The smallest version" proposes the second: the issue itself. A second tree beside the hierarchy of work can drift from it. The other way is an EPIC that also says what it was set aside for and what brings it back, with one record for the whole plan that holds the order and what the person has said. Yet a focus may cut across EPICs, or have no Task at all, such as a talk about a design.
 4. **Who writes the record, and what makes them?** A rule alone does not. The task-inflation note (2026-11-16) shows filing rules that existed and did not fire, since the coordinator worked from memory after its history was shortened. The cognition trail came to the same, and hung its checks on commands that run anyway.
 5. **Which levels of managers are there, and what may each decide alone?**
 6. **How many focuses may run at once, and what happens to the next one?** Showing the excess does not stop it.
