@@ -260,7 +260,8 @@ requirements:
       with, and no line of its front matter.
   # session-agent-start-narrowed, helper-start-narrowed and
   # started-agent-is-deployed are left unanswered, so each reads as
-  # indeterminate (COR-047 point 3): COR-079 point 6 names them, and nobody has
-  # measured Claude Code against them yet (COR-079's rationale, "Why the
-  # adapter declares the narrowing measured"). Only whoever measures them
-  # answers them.
+  # indeterminate (COR-047 point 3): COR-079 point 6 names them.
+  # `probe-agent-start.py` has measured them once, on macOS in Claude Code
+  # 2.1.358, recorded on project-kit#4060. The answers are written from that
+  # record in one change with the declaration in `tool-access.json` (ADR-124
+  # point 9), so that no release carries answers the declaration does not act on.

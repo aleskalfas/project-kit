@@ -21,12 +21,14 @@ pkit:
         - "software-engineering:DEC-007"
         - "software-engineering:DEC-008"
         - "software-engineering:DEC-009"
+        - "software-engineering:DEC-015"
         - "software-engineering:DEC-018"
         - "software-engineering:DEC-019"
         - "software-engineering:DEC-020"
         - "software-engineering:DEC-021"
         - "software-engineering:DEC-022"
         - "software-engineering-python:DEC-001"
+        - "software-engineering-javascript:DEC-001"
         - "project-management:DEC-027"
         - "project-management:DEC-028"
         - "project-management:DEC-032"
@@ -71,7 +73,10 @@ pkit:
         - .pkit/capabilities/software-engineering/README.md#how-a-finding-is-tagged
         - .pkit/capabilities/software-engineering/README.md#the-reviewer-of-a-changes-answers
         - .pkit/capabilities/software-engineering/README.md#the-floor-of-checks
+        - .pkit/capabilities/software-engineering/README.md#pkit-software-engineering-check
         - .pkit/capabilities/software-engineering-python/README.md#what-a-project-needs
+        - .pkit/capabilities/software-engineering-javascript/README.md#
+        - .pkit/capabilities/software-engineering-javascript/README.md#what-it-checks
         - .pkit/cli/README.md#validate
         - .pkit/capabilities/project-management/README.md#choosing-what-each-reading-looks-for--reviewagentsfocuses-per-project-managementdec-108-project-sets-the-focuses
         - .pkit/capabilities/project-management/README.md#opting-out-of-a-contributed-reviewer-per-project-managementdec-032-conditional-reviewer-requirements
@@ -321,8 +326,16 @@ A page of good practice is a checklist of how code is written, such as "a functi
 
 A kind's page reaches your agents only where your project declares that kind ([the reference, "The kinds a project declares"](../../../.pkit/capabilities/software-engineering/README.md#the-kinds-a-project-declares)). The software-engineer builds to the pages, and the reviewers judge the change by the same pages. Your conventions win wherever they speak, and a language's page wins over the general one (software-engineering DEC-007).
 
+You never write that declaration yourself. The software-engineer writes it before the first files of a new kind, and you accept it (software-engineering DEC-015). Say your project holds only a command-line tool, and you plan a repair page:
+
+1. **You are asked as you schedule the page's Task.** Your session says that it will be the project's first web page, in `shop/`, and asks whether to declare that kind first. New work that starts from a foundation names its kinds in the plan you approve instead.
+2. **On a yes,** the software-engineer first makes a small change that holds no code. Its pull request shows the declaration, `web-frontend` covering `shop/**`. Authorising the merge accepts that text, so read it first. No delegate and no setting merges it for you.
+3. **The page is then built by the web page of good practice,** and reviewed by it. The short design in the pull request answers that page's questions, such as "Who opens this page, and what must they see first?".
+
+On a no, the page is built without that practice, and you are not asked about that kind again.
+
 - **Installing software-engineering puts its pages on the list, with no step of yours.** For each change, one command tells every agent which pages to read. It reads the list as the commit the change started from holds it ([the reference, "The answer the agents take"](../../../.pkit/capabilities/software-engineering/README.md#the-answer-the-agents-take)). The first `pkit connections resolve` in the fence below shows the list right after the install.
-- **The list must answer.** Say a language's capability is out of step with software-engineering, so the list cannot answer. The software-engineer then changes nothing and tells you why, and each reviewer requests changes. `pkit validate` names the fix.
+- **The list must answer.** Say a language's capability is out of step with software-engineering, so the list cannot answer. The software-engineer then changes nothing and tells you why, and no reviewer approves. `pkit validate` names the fix.
 - **Drop a page** by writing its id and your reason in your project's file for the list, `docs/pkit/fillers/pkit/good-practice/pages.yaml`. From the next change on, no agent reads that page, the software-engineer and every reviewer alike. Say your own conventions already hold the standard you build to:
 
 ```console
@@ -357,20 +370,29 @@ The list first holds software-engineering's general page and its pages for a com
 
 A walking skeleton is the one thin slice a foundation builds end to end, before the slices after it are planned. project-management plans one when the Tasks of new work would share a choice that nothing settles yet (project-management DEC-060). Ask the agent to build the skeleton's Task, and it also writes down the conventions the skeleton settles ([the reference, "A foundation fills the corpus"](../../../.pkit/capabilities/software-engineering/README.md#a-foundation-fills-the-corpus)):
 
+- **A new kind of software first.** Where the work brings one, such as a web page, a Task before the skeleton declares it. You accept that declaration as above.
 - **An entry for each convention.** It writes one for each convention that building the skeleton settles, such as the layout of the code and its tests. Each goes in the skeleton's change, where your corpus already keeps conventions, in the form the corpus gives them.
 - **You accept the entries,** once, with that change, having read them. In a corpus that gives entries a status, such as a rule set, you set each proposed entry accepted. Otherwise you accept them in the pull request's description, where the agent lists them. Authorising the merge accepts none, so the change waits in review until you do.
 - **No single location, no entries.** Where your corpus offers no single location your project owns, the agent writes none. Its hand-off lists each convention with the entry it would have written, so you can name a location before the slices are planned.
 
 ### The floor of checks
 
-The floor is the set of checks that tools hold on every change to your code. Today it holds a formatter, a linter, a type checker, limits on the size and complexity of code, and a finder of copies. Each language's checks come in a capability of their own, installed beside software-engineering. For Python it is `software-engineering-python`: ruff, pyright, and a counter and a finder of copies of its own ([its page, "What a project needs"](../../../.pkit/capabilities/software-engineering-python/README.md#what-a-project-needs)).
+The floor is the set of checks that tools hold on every change to your code. Today it holds a formatter, a linter, a type checker, limits on the size and complexity of code, and a finder of copies. Each language's checks come in a capability of their own, installed beside software-engineering:
+
+- **For Python** it is `software-engineering-python`: ruff, pyright, and a counter and a finder of copies of its own ([its page, "What a project needs"](../../../.pkit/capabilities/software-engineering-python/README.md#what-a-project-needs)).
+- **For JavaScript, TypeScript and style sheets** it is `software-engineering-javascript`: Biome, with limits and patterns of its own. It has no type checker or finder of copies yet ([its page, "What it checks"](../../../.pkit/capabilities/software-engineering-javascript/README.md#what-it-checks)).
+
+What the floor does on a change:
 
 - **The software-engineer runs it on each change it builds,** as `pkit software-engineering check`. It runs each language's tools on the files the change touches, at the change and at your default branch. It fails only on what the change added. Say you add `src/report.py` with an import it never uses: the check names the file, the line and ruff's rule `F401`, and fails.
 - **A caller your change breaks fails it, wherever the caller lies.** Say your change drops a parameter from `area()` in `shapes.py`, and `app/main.py` still passes two. The type checker reads the whole program, so the check fails on `app/main.py`, a file your change did not touch.
 - **What it lists and never fails on.** An unused import the file already had before your change is listed as held. A file no installed language covers, such as a `README.md`, is listed too.
+- **A web page nobody declared is warned of.** Say your change adds `shop/index.html`, and your project has not declared its web pages. The check names the file and still passes. It cannot see a page that a program of yours writes, so check for yourself that the declaration covers such a program ([the reference, "`pkit software-engineering check`"](../../../.pkit/capabilities/software-engineering/README.md#pkit-software-engineering-check)).
 - **Sizes may not grow past their limit.** Say `src/app.py` already has 1,400 lines, over Python's limit of 1,000. A change that adds a line to it fails. A change that splits it in two passes, while the two parts together are over the limit by no more than the file was. Code moved or renamed keeps its findings and sizes, and code copied does not.
 - **Comments are held to what a tool can count.** With Python's checks, a comment of more than three lines in a row fails, and so does a docstring of more than one paragraph. A comment already over its cap is held, but in each file the lines and paragraphs past the caps may not grow in number. Code left commented out fails as well, and so does a `# TODO` that names no issue, such as `#123`. A suppression's reason and a licence header at the top of a file count toward no comment ([the Python page, "How the counter holds comments"](../../../.pkit/capabilities/software-engineering-python/README.md#how-the-counter-holds-comments)).
-- **A copy fails, never the code it copied.** Say your change copies twelve statements from `orders.py` into `report.py`. The check fails on the copy in `report.py`, and names the lines in `orders.py` the copy matches, which carry no finding. Two pieces of code copied before your change are listed as held, also where your change reformats one of them.
+- **A write that could run a script in a page fails.** Say a page's script sets `cell.innerHTML = run.name`. A run's name could carry a script, so the check fails, and says to write `cell.textContent` ([the JavaScript page](../../../.pkit/capabilities/software-engineering-javascript/README.md), and ["What it checks"](../../../.pkit/capabilities/software-engineering-javascript/README.md#what-it-checks) there).
+- **A colour written in place fails.** Say a style sheet sets `color: crimson`. The check fails, unless that file is one your project names for its colours ([the JavaScript page, "What it checks"](../../../.pkit/capabilities/software-engineering-javascript/README.md#what-it-checks)).
+- **A copy fails, never the code it copied.** With Python's checks, say your change copies twelve statements from `orders.py` into `report.py`. The check fails on the copy in `report.py`, and names the lines in `orders.py` the copy matches, which carry no finding. Two pieces of code copied before your change are listed as held, also where your change reformats one of them.
 - **Every exception needs its reason,** written beside it, such as `# noqa: F401  # the plugin loader imports it`. Each path you leave out and each number you raise has its reason in the floor's project file ([the reference, "The floor's project file"](../../../.pkit/capabilities/software-engineering/README.md#the-floors-project-file)). The check lists each with its reason on every run, and fails on one without a reason that your change added.
 - **A missing tool fails it,** and the check says how to install it, such as `uv add --dev ruff`. The tools come from your project's own environment, and the capability installs nothing.
 - **One line in each tool's configuration.** Each language's capability ships its tools' settings. Until your configuration extends them, the check fails and prints the line to add, such as `extend = "…"` in `pyproject.toml`'s `[tool.ruff]` table. The software-engineer adds it in the change it builds, where you review it, and `pkit validate` warns while it is missing.
@@ -381,7 +403,7 @@ The floor is the set of checks that tools hold on every change to your code. Tod
 
 Whether the agent builds it or you do, a piece of work follows the development process (software-engineering DEC-006). Say the Task's two criteria are "`report --since <date>` prints only the entries after the date" and "`report --since` refuses a date it cannot read, naming it":
 
-1. **Frame it.** In the pull request's summary, say what the option does and where it goes in the code. Under its test plan, name a test for each criterion: `report --since 2026-01-01` prints only the later entries, and `report --since tomorrow` stops with an error naming `tomorrow`.
+1. **Frame it.** In the pull request's summary, say what the option does and where it goes in the code. Where a page of good practice for those files asks questions, as the web page's does, answer each one there too. Under its test plan, name a test for each criterion: `report --since 2026-01-01` prints only the later entries, and `report --since tomorrow` stops with an error naming `tomorrow`.
 2. **Build it, with its tests.** Each test runs `report` as a user would, on real files, with nothing of your own code replaced. Write the tests first if that suits you.
 3. **See each test fail at the base.** Revert your implementation, and run the tests with the command your project's checks use. Each fails on what it checks, since `report` does not yet take `--since`. A test that cannot run because what it calls is new gets a stub that does nothing, so it fails on its check. Then bring the implementation back, and say in the pull request how you ran them and how each test ended.
 4. **Land it.** Run the tests at your last commit, open the pull request and land it through project-management, as [Have the change reviewed, and land it](#have-the-change-reviewed-and-land-it) says. Note in the pull request anything building it taught that changes the work still to come.

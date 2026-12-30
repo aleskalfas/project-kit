@@ -50,6 +50,7 @@ pkit:
         - ADR-078
         - "ADR-080#5"
         - ADR-114
+        - "ADR-126#6"
         - "project-management:DEC-053"
         - "project-management:DEC-065"
         - "software-engineering:DEC-002#1"
@@ -78,7 +79,7 @@ If you have a project that has *adopted* project-kit and you want to record deci
 
 ## Running checks
 
-There is one source of truth for "what must pass before this lands": **`scripts/check.sh`** — the check aggregator. It runs ruff's lint and format check (`uv run ruff check .`, `uv run ruff format --check .`), the type check (`uv run python scripts/pyright_ratchet.py`), the test suite, `pkit validate` (the one umbrella over every registered check of the tree's state — the CLI reference's "validate" section lists the members), and the diff-scoped checks: `pkit migrations check-diff`, the numbering check of decision records (`pkit decisions check-diff` — a point renumbered, reused or dropped without being retired, or a point or record id the base took first: [the decisions README, "Checking a change's numbering"](.pkit/decisions/README.md#checking-a-changes-numbering)), the friction change check (`pkit friction check`), the prose lint (`uv run python scripts/prose_lint.py`, "The prose lint" below), software-analysis' number check (`pkit analysis check-numbers` — a use case or journey number the base took first, or a use case's step or variant renumbered or removed), software-analysis' pointer check (`pkit analysis check-pointers` — a commit the default branch does not hold, named by a planned revalidation record the change adds), the documentation check (`pkit pm check-doc-mapping`) and `pkit release lint`. Between `pkit validate` and the diff-scoped checks, it runs the deployed agents' check, the pages' console fences and the pages' contents lists, each described below. Run it any time:
+There is one source of truth for "what must pass before this lands": **`scripts/check.sh`** — the check aggregator. It runs ruff's lint and format check (`uv run ruff check .`, `uv run ruff format --check .`), the type check (`uv run python scripts/pyright_ratchet.py`), the test suite, `pkit validate` (the one umbrella over every registered check of the tree's state — the CLI reference's "validate" section lists the members), and the diff-scoped checks: `pkit migrations check-diff`, the numbering check of decision records (`pkit decisions check-diff` — a point renumbered, reused or dropped without being retired, or a point or record id the base took first: [the decisions README, "Checking a change's numbering"](.pkit/decisions/README.md#checking-a-changes-numbering)), the check of the delegation setting (`pkit delegation check-diff` — a raise of how much agents decide that lacks what its level needs: [the CLI reference, "Delegation commands"](.pkit/cli/README.md#delegation-commands)), the friction change check (`pkit friction check`), the prose lint (`uv run python scripts/prose_lint.py`, "The prose lint" below), software-analysis' number check (`pkit analysis check-numbers` — a use case or journey number the base took first, or a use case's step or variant renumbered or removed), software-analysis' pointer check (`pkit analysis check-pointers` — a commit the default branch does not hold, named by a planned revalidation record the change adds), the documentation check (`pkit pm check-doc-mapping`) and `pkit release lint`. Between `pkit validate` and the diff-scoped checks, it runs the deployed agents' check, the pages' console fences and the pages' contents lists, each described below. Run it any time:
 
 ```
 ./scripts/check.sh
@@ -89,7 +90,7 @@ There is one source of truth for "what must pass before this lands": **`scripts/
 The same aggregator runs in two places, so the gate can't drift:
 
 - **Pre-push hook** (`.githooks/pre-push`) — runs it before every push for fast local feedback. Opt in once per clone: `git config core.hooksPath .githooks` (bypass in a pinch with `git push --no-verify`).
-- **CI** (`.github/workflows/checks.yml`) — runs `pkit sync`, then the same aggregator, on clean Linux runners for every PR into `main` or into a branch under `integration/`, every merge the merge queue is about to make, and every push to `main`: the unbypassable backstop plus the platform / clean-install / post-merge coverage a local hook can't give.
+- **CI** (`.github/workflows/checks.yml`) — runs `pkit sync`, installs the Biome some tests run ([`tests/README.md`](tests/README.md), "The tools of the JavaScript bundle"), then runs the same aggregator, on clean Linux runners for every PR into `main` or into a branch under `integration/`, every merge the merge queue is about to make, and every push to `main`: the unbypassable backstop plus the platform / clean-install / post-merge coverage a local hook can't give.
 
 **How CI splits a full run** ([ADR-078](tech-docs/architecture/decisions/ADR-078-ci-suite-parallel-jobs.md)). CI runs the aggregator as five parts side by side, each a job on a runner of its own, and the aggregator defines them:
 - **three slices,** `./scripts/check.sh --shard 1/3`, `--shard 2/3` and `--shard 3/3`. Each runs its share of the suite's parallel pass, cut where a committed table of measured test times balances them. The maintainer adds one, up to five, once a slice has taken over 35 minutes, or been stopped at the 45-minute limit, in two of the last ten full runs on `main`, and a refreshed table does not bring it back under.
@@ -119,6 +120,7 @@ The short check runs every line of the aggregator but the test suite, and of the
 - `uv run pkit friction check`
 - `uv run pkit migrations check-diff --include-working-tree`
 - `uv run pkit decisions check-diff`
+- `uv run pkit delegation check-diff`
 - `uv run pkit release check`
 - `uv run ruff check` and `uv run ruff format --check`, on the files you changed
 - `uv run python scripts/pyright_ratchet.py`

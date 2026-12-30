@@ -170,6 +170,7 @@ friction:
     - .pkit/capabilities/software-engineering/skills/**
     - .pkit/adapters/claude-code/*.py
     - .pkit/adapters/claude-code/*.sh
+    - .pkit/adapters/claude-code/harness-permissions.json
     - .pkit/adapters/claude-code/harness-support.yaml
     - .pkit/adapters/claude-code/permission-enforcement.yaml
     - .pkit/adapters/claude-code/session.yaml

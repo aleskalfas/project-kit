@@ -671,6 +671,8 @@ This folder holds the reference's pages, the shared library, the backbone file s
 ├── harness-support.schema.json
 ├── tool-access.yaml           # the shape of each adapter's declaration of tool access (ADR-086)
 ├── tool-access.schema.json
+├── harness-permissions.yaml   # the shape of each adapter's description of its harness's permission files (ADR-126)
+├── harness-permissions.schema.json
 └── …                          # further pairs the core owns, one per namespace
 ```
 

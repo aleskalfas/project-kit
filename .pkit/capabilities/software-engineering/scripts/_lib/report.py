@@ -10,6 +10,9 @@ them for people, and as one document for programs (`document`).
 The check's own findings name no tool, and take these rules:
 
 - `uncovered`: a touched file no installed bundle covers, reported.
+- `undeclared-kind`: a page, a style or a browser script the change adds that no kind of
+  software the project declares covers, reported; and `kinds-unread`, that the declared
+  kinds could not be read to tell, reported.
 - `out-of-reach`: how many touched files the core or an installed capability owns, left
   out, reported.
 - `removed`: a bundle the project removed with its reason, reported.
@@ -53,6 +56,8 @@ REPORTED = "reported"
 
 #: The rules of the check's own findings (module docstring).
 UNCOVERED = "uncovered"
+UNDECLARED_KIND = "undeclared-kind"
+KINDS_UNREAD = "kinds-unread"
 OUT_OF_REACH = "out-of-reach"
 REMOVED = "removed"
 SHARED_TOOL = "shared-tool"
@@ -217,7 +222,8 @@ class Report:
                     f"    held     {held} finding(s) the base already had (--json lists them)"
                 )
         ran = {b.id for b in self.bundles}
-        other = [f for f in self.findings if f.bundle not in ran and f.rule != UNCOVERED]
+        listed = (UNCOVERED, UNDECLARED_KIND)
+        other = [f for f in self.findings if f.bundle not in ran and f.rule not in listed]
         if other:
             out.append("  The check itself:")
             out.extend(_finding_line(f) for f in other)
@@ -227,6 +233,18 @@ class Report:
                 f"  Covered by no installed bundle, so not checked: {len(uncovered)} file(s)"
             )
             out.extend(f"    {path}" for path in uncovered)
+        undeclared = [f.file for f in self.findings if f.rule == UNDECLARED_KIND]
+        if undeclared:
+            out.append(
+                f"  Warning: a web page's files that no kind of software the project declares "
+                f"covers: {len(undeclared)} file(s)"
+            )
+            out.extend(f"    {path}" for path in undeclared)
+            out.append(
+                "    The web frontend's page of good practice does not bind on them. This change "
+                "goes on. Name a follow-up that declares the kind `web-frontend` for them in a "
+                "change of its own, unless the person said no to it or an open issue proposes it."
+            )
         if self.lines:
             out.append("  Add to each tool's configuration, in a change the project reviews:")
             for line in self.lines:

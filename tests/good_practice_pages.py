@@ -9,6 +9,9 @@ read the pages' lines here, so all read a line's name alike:
 - **its section** is the `##` heading it sits under;
 - **its name** is the content of the brackets the line ends with, before its full stop,
   read whole where brackets nest, and `None` where the line ends with none.
+
+A page may also ask questions, under one heading (`QUESTIONS`), which a piece's short design
+answers (DEC-022 point 8). A question is no line, and `items_under` reads them.
 """
 
 from __future__ import annotations
@@ -21,6 +24,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 GENERAL_PAGE = REPO_ROOT / ".pkit/capabilities/software-engineering/good-practice.md"
 KIND_PAGES = REPO_ROOT / ".pkit/capabilities/software-engineering/good-practice"
 PYTHON_PAGE = REPO_ROOT / ".pkit/capabilities/software-engineering-python/good-practice.md"
+
+#: The heading a page asks its questions under.
+QUESTIONS = "Questions the short design answers"
 
 _MARKED_LINE = re.compile(r"^- `\[(?:block|advisory)\]` (?P<text>.+)$")
 
@@ -64,3 +70,15 @@ def sections(page: Path) -> list[str]:
         for raw in page.read_text(encoding="utf-8").splitlines()
         if raw.startswith("## ")
     ]
+
+
+def items_under(page: Path, heading: str) -> list[str]:
+    """The list items of `page`'s section `heading`, as written."""
+    items: list[str] = []
+    section = ""
+    for raw in page.read_text(encoding="utf-8").splitlines():
+        if raw.startswith("## "):
+            section = raw.removeprefix("## ").strip()
+        elif section == heading and raw.startswith("- "):
+            items.append(raw)
+    return items

@@ -1,0 +1,8 @@
+answers:
+  - artefact: .pkit/capabilities/software-engineering-javascript/README.md
+    read:
+      - 20261230T030553Z-692a7b96.yaml
+      - 20261230T030947Z-c997215a.yaml
+    revalidated:
+      at: 2026-12-30T03:17:14Z
+      outcome: updated
