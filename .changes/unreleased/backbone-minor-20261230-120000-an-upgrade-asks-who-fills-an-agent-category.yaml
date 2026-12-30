@@ -1,0 +1,21 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit upgrade` asks, once it is done, which agent fills each agent category the
+  project gave no agent (COR-079 point 8, ADR-124 point 7). So a project that
+  upgrades to a release with a new agent point needs no command of its own for
+  it. The upgrade asks at a terminal what a capability's install asks, or takes
+  `--agent-categories`. On the yes it writes the choice into the agents overlay
+  and deploys the agents. A session already running an agent whose grant this
+  changes keeps the earlier grant until it is restarted. Without a yes the
+  upgrade writes nothing for the category and still succeeds. It says that an
+  agent allowed to run `pkit agents appoint` can make the choice with you. An
+  agent passes `--agent-categories` only on the person's word for this write,
+  never on their yes to the upgrade. The question comes after the transition,
+  never inside a migration. A run that finds nothing to upgrade asks too. An
+  earlier pkit that hands over to this release does not know the option, so the
+  question comes at the terminal, or from the next `pkit upgrade`. `pkit
+  capabilities upgrade` names no agent, and says which categories have none. No
+  migration: nothing a project holds changes.

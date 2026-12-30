@@ -2,13 +2,13 @@
 (COR-079 point 8; ADR-124 point 7).
 
 An agent category is the overlay category that holds the one agent a project chose among
-an agent point's candidates. Three writers write it, each only on a person's yes to that
+an agent point's candidates. Four writers write it, each only on a person's yes to that
 one write, and all through here:
 
-- **A capability's install** (`fill_at_install`) and **the fill command**
-  (`fill_missing`, for `pkit agents reconcile`) write one the project has given no value:
-  the agent `agent_category_plan` answers, with the written mark of a capability's default.
-  They never move a value.
+- **A capability's install** and **the upgrade command**, once its transition is done
+  (`fill`), and **the fill command** (`fill_missing`, for `pkit agents reconcile`) write
+  one the project has given no value: the agent `agent_category_plan` answers, with the
+  written mark of a capability's default. They never move a value.
 - **`pkit agents appoint`** (`appoint`) writes the candidate a person names, or none,
   whatever the category holds, as the project's own value. It then deploys.
 
@@ -45,7 +45,7 @@ from project_kit import write_categories as wcat
 
 _yaml: Any = YAML(typ="safe")
 
-#: The option by which a person consents to the install's and the fill command's write.
+#: The option by which a person consents to the write of an agent category with no value.
 FILL_OPTION = "--agent-categories"
 
 #: The comment above a line these writers write as a default. It does not open with the
@@ -61,7 +61,8 @@ _OVERLAY = agents_overlay.OVERLAY_PATH.as_posix()
 Ask = Callable[[str], bool]
 
 
-def _ask_at_a_terminal(question: str) -> bool:
+def ask_at_a_terminal(question: str) -> bool:
+    """The person's yes to *question*, no by default; False where nobody can answer."""
     return upgrade.at_a_terminal() and click.confirm(question, default=False)
 
 
@@ -105,7 +106,7 @@ def missing(target_root: Path, capability: str | None = None) -> list[Missing]:
 
 
 def fill_missing(
-    target_root: Path, *, write: bool, consented: bool, ask: Ask = _ask_at_a_terminal
+    target_root: Path, *, write: bool, consented: bool, ask: Ask = ask_at_a_terminal
 ) -> list[str]:
     """`pkit agents reconcile`'s part: the lines on each agent category with no value, each
     written where *write* is given and the person agrees to that write."""
@@ -118,93 +119,140 @@ def fill_missing(
     lines: list[str] = []
     for each in found:
         if each.plan.agent is None:
-            lines.append(_left(each, each.plan.why))
+            lines += _left(each, each.plan.why).lines
         elif not write:
             lines.append(
                 f"  {each.category} = {each.plan.agent}{_reach(each)}  (`--write` asks for your "
                 f"yes at a terminal, or takes `{FILL_OPTION}`)"
             )
         else:
-            lines.append(_fill(target_root, each, consented=consented, ask=ask))
+            lines += _fill(target_root, each, consented=consented, ask=ask).lines
     return ["agent categories with no agent chosen:", *lines] if lines else []
 
 
-def fill_at_install(
+@dataclass(frozen=True)
+class Filled:
+    """What a writer did with the agent categories that had no value: the *lines* that say
+    it, those *written*, and those *left* though a person can choose an agent for them."""
+
+    lines: tuple[str, ...] = ()
+    written: tuple[Missing, ...] = ()
+    left: tuple[Missing, ...] = ()
+
+
+def fill(
     target_root: Path,
-    capability: str,
+    capability: str | None = None,
     *,
     consented: bool,
-    ask: Ask = _ask_at_a_terminal,
-) -> list[str]:
-    """What installing *capability*, now in place, says of each agent category it declares
-    that has no value, each written where the person agrees to that write. It never fails:
-    what cannot be told is said."""
+    ask: Ask = ask_at_a_terminal,
+) -> Filled:
+    """What an install of *capability*, or an upgrade of the whole project where None, does
+    with each agent category declared that has no value, each written where the person
+    agrees to that write. What cannot be told or written is said, never raised."""
+
+    def handled(each: Missing) -> Filled:
+        if each.plan.agent is None:
+            return _left(each, each.plan.why)
+        try:
+            return _fill(target_root, each, consented=consented, ask=ask)
+        except click.ClickException as exc:
+            why = exc.message
+        except OSError as exc:
+            why = f"{_OVERLAY} could not be written: {exc.strerror or exc}"
+        return Filled((f"  {each.category}, left as it is: {why}",))
+
+    return _each_missing(target_root, capability, handled)
+
+
+def unfilled(target_root: Path, capability: str) -> Filled:
+    """What a command that names no agent says of each agent category of *capability* that
+    has no value."""
+
+    def handled(each: Missing) -> Filled:
+        would = (
+            f"this command names none. `pkit agents reconcile --write` asks to name "
+            f"{each.plan.agent}"
+        )
+        return _left(each, each.plan.why if each.plan.agent is None else would)
+
+    return _each_missing(target_root, capability, handled)
+
+
+def _each_missing(
+    target_root: Path, capability: str | None, handled: Callable[[Missing], Filled]
+) -> Filled:
+    """*handled* over each agent category with no value, as one. Where they cannot be told,
+    or the overlay is missing, the lines that say so."""
     if not (target_root / agents_overlay.OVERLAY_PATH).is_file():
-        return [
-            f"  {category}: the agents overlay ({_OVERLAY}) is missing. Run `pkit agents "
-            "reconcile --write` to create it, then again to name an agent."
-            for category in agent_candidates.declared_categories(target_root, capability)
-        ]
+        return Filled(
+            tuple(
+                f"  {category}: the agents overlay ({_OVERLAY}) is missing. Run `pkit agents "
+                "reconcile --write` to create it, then again to name an agent."
+                for category in agent_candidates.declared_categories(target_root, capability)
+            )
+        )
     try:
         found = missing(target_root, capability)
     except agent_grants.Untold as exc:
-        return [f"  the agent categories, left as they are: {exc}"]
-    lines: list[str] = []
-    for each in found:
-        if each.plan.agent is None:
-            lines.append(_left(each, each.plan.why))
-            continue
-        try:
-            lines.append(_fill(target_root, each, consented=consented, ask=ask))
-        except click.ClickException as exc:
-            lines.append(f"  {each.category}, left as it is: {exc.message}")
-    return lines
+        return Filled((f"  the agent categories, left as they are: {exc}",))
+    done = [handled(each) for each in found]
+    return Filled(
+        tuple(line for each in done for line in each.lines),
+        tuple(written for each in done for written in each.written),
+        tuple(left for each in done for left in each.left),
+    )
 
 
-def at_a_dry_run(target_root: Path, component_dir: Path) -> list[str]:
-    """What an install's dry run says of each agent category the capability at
-    *component_dir* declares: nothing is in place to plan from."""
+def foreseen_at(target_root: Path, component_dir: Path) -> tuple[agent_category_plan.Foreseen, ...]:
+    """What the dry run of an install or an upgrade foresees for each agent category the
+    capability at *component_dir* declares, from its package file: its version may not be
+    in place yet."""
     try:
         text = (component_dir / "package.yaml").read_text(encoding="utf-8")
         read: Any = _yaml.load(text)
     except (OSError, UnicodeDecodeError, YAMLError):
-        return []  # package validation's finding, and the install's own gate
+        return ()  # package validation's finding, and the install's own gate
     package: Mapping[str, Any] = (
         cast("Mapping[str, Any]", read) if isinstance(read, Mapping) else {}
     )
-    return [
-        f"  {each.category}: {each.in_words}"
-        for each in agent_category_plan.foreseen(target_root, package)
-    ]
+    return agent_category_plan.foreseen(target_root, package)
 
 
-def _fill(target_root: Path, each: Missing, *, consented: bool, ask: Ask) -> str:
+def _fill(target_root: Path, each: Missing, *, consented: bool, ask: Ask) -> Filled:
     """Write the planned agent where the person agrees, and say what was done."""
     agent = str(each.plan.agent)
     path = target_root / agents_overlay.OVERLAY_PATH
     before = path.read_text(encoding="utf-8")
+    offered = "; ".join(_facts(agent, each.plan.document)).rstrip(".")
     question = (
-        f"{'; '.join(_facts(agent, each.plan.document))}.\n"
+        f"{agent} is offered {offered}.\n"
         f"Let {_who(each.reached_by)} start {agent}, by {each.category} in {_OVERLAY}?"
     )
     if not (consented or ask(question)):
-        return _left(each, "nobody agreed to this write")
+        return _left(each, f"nobody agreed to this write, which would name {agent}")
     document = _document(target_root, before)
     try:
         document.write(each.category, [agent], WRITTEN_COMMENT)
     except wcat.OverlayDoesNotRead as exc:
         return _left(each, f"it could not be written: {exc}")
     _replace(path, before, document.text)
-    return f"  wrote {each.category} = {agent}{_reach(each)} in {_OVERLAY}"
+    said = f"  wrote {each.category} = {agent}{_reach(each)} in {_OVERLAY}"
+    try:
+        notes = _notes(agent_grants.read(target_root, document.text), each.category)
+    except agent_grants.Untold as exc:
+        notes = [f"whether a deploy writes {agent} into a grant cannot be told: {exc}"]
+    return Filled((said, *(f"    note  {note}" for note in notes)), written=(each,))
 
 
-def _left(each: Missing, why: str) -> str:
+def _left(each: Missing, why: str) -> Filled:
     named = agent_category_plan.can_be_appointed(each.plan.document)
     who = f" ({', '.join(named)})" if named else ""
-    return (
+    said = (
         f"  {each.category}: left with no agent, since {why}. Choose one with "
         f"`pkit agents appoint {each.category} <agent>`{who}"
     )
+    return Filled((said,), left=(each,) if named else ())
 
 
 def _reach(each: Missing) -> str:
@@ -230,11 +278,6 @@ class Appointment:
     @property
     def changes(self) -> bool:
         return self.before != self.after
-
-    @property
-    def reaches(self) -> tuple[agent_grants.Reach, ...]:
-        """What each grant that names the category would then come to."""
-        return tuple(r for r in self.grants.reaches if r.category == self.category)
 
 
 def appointment(target_root: Path, category: str, agent: str | None) -> Appointment:
@@ -307,15 +350,8 @@ def preview(chosen: Appointment) -> list[str]:
     else:
         lines.append(f"  effect  {_who(naming)} may start {chosen.agent}")
         lines += [f"  offered {fact}" for fact in _facts(chosen.agent, chosen.document)]
-    for reach in chosen.reaches:
-        if reach.key not in (None, chosen.category):
-            lines.append(
-                f"  note    {reach.agent} keeps `{reach.key}`, its own choice, which wins over "
-                "this one"
-            )
-        elif reach.part is not None:
-            lines.append(f"  note    {agent_grant_report.no_entry(reach)}")
-    return list(dict.fromkeys(lines))
+    lines += [f"  note    {note}" for note in _notes(chosen.grants, chosen.category)]
+    return lines
 
 
 def consent(chosen: Appointment, *, yes: bool) -> None:
@@ -339,6 +375,37 @@ def write(target_root: Path, chosen: Appointment) -> None:
 
 
 # --- shared ----------------------------------------------------------------------------------
+
+
+def deploy(target_root: Path, agents: Sequence[str]) -> list[str]:
+    """Deploy after a choice was written, and say which of *agents*, whose grants name the
+    category, a running session holds back. Raises ClickException where the deploy fails:
+    the choice stands all the same."""
+    try:
+        agents_overlay.deploy_agents(target_root)
+    except click.ClickException as exc:
+        raise click.ClickException(
+            f"the choice stands in {_OVERLAY}, and the agents were not deployed: {exc.message}"
+        ) from exc
+    if not agents:
+        return []
+    return [f"  A session already running {', '.join(agents)} keeps its earlier grant: restart it."]
+
+
+def _notes(grants: agent_grants.Grants, category: str) -> list[str]:
+    """Where the overlay's choice for *category* has no effect, each once: an agent that
+    keeps a choice of its own, and a grant the deploy writes no agent into."""
+    notes: list[str] = []
+    for reach in grants.reaches:
+        if reach.category != category:
+            continue
+        if reach.key not in (None, category):
+            notes.append(
+                f"{reach.agent} keeps `{reach.key}`, its own choice, which wins over this one"
+            )
+        elif reach.part is not None:
+            notes.append(agent_grant_report.no_entry(reach))
+    return list(dict.fromkeys(notes))
 
 
 def _document(target_root: Path, text: str) -> wcat.OverlayDocument:

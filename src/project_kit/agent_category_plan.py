@@ -1,12 +1,12 @@
 """Which agent a writer would give an agent category that the project has given none, or
 why it would give none (COR-079 point 8; ADR-124 point 7).
 
-The install and the fill command write an agent category only where it is undefined, and
-then the definer's default, or else the point's one candidate where no filler is out of
-step. The name must pass every part of the deploy's check that concerns the candidate,
-and the deploy must refuse its definition for nothing. `plan` answers that for each of
-them, and for the reports, which name the command that would fill the category. It asks
-nobody and writes nothing: `agent_appointments` does.
+The install, the upgrade command and the fill command write an agent category only where it
+is undefined, and then the definer's default, or else the point's one candidate where no
+filler is out of step. The name must pass every part of the deploy's check that concerns
+the candidate, and the deploy must refuse its definition for nothing. `plan` answers that
+for each of them, and for the reports, which name the command that would fill the
+category. It asks nobody and writes nothing: `agent_appointments` does.
 """
 
 from __future__ import annotations
@@ -52,29 +52,30 @@ def plan(target_root: Path, category: str) -> Plan:
 
 @dataclass(frozen=True)
 class Foreseen:
-    """What installing a capability would do with one agent category it declares: `agent`
-    is its point's default, None where it has none, and `held` what the overlay names
-    for the category already, None where nothing."""
+    """What installing or upgrading a capability would do with one agent category it
+    declares: `agent` is its point's default, None where it has none, and `held` what the
+    overlay names for the category already, None where nothing."""
 
     point: str
     category: str
     agent: str | None
     held: tuple[str, ...] | None
 
-    @property
-    def in_words(self) -> str:
+    def in_words(self, operation: str) -> str:
+        """What *operation*, such as "the install", would do with it."""
         if self.held is not None:
             kept = ", ".join(self.held) or "no agent"
-            return f"the overlay names {kept} already, and the install leaves it"
+            return f"the overlay names {kept} already, and {operation} leaves it"
         if self.agent is not None:
-            return f"the install names {self.agent}, on your yes, where the deploy would take it"
-        return "it has no default; the install names its one candidate, on your yes, if it has one"
+            return f"{operation} names {self.agent}, on your yes, where the deploy would take it"
+        return f"it has no default; {operation} names its one candidate, on your yes, if it has one"
 
 
 def foreseen(target_root: Path, package: Mapping[str, Any]) -> tuple[Foreseen, ...]:
-    """What installing the capability whose package file reads *package* would do with each
-    agent category it declares, from that file and the overlay alone. An overlay that
-    does not read is taken as naming nothing: the install says that it does not."""
+    """What installing or upgrading the capability whose package file reads *package* would
+    do with each agent category it declares, from that file and the overlay alone. An
+    overlay that does not read is taken as naming nothing: the operation itself says that
+    it does not."""
     points = agent_points.declared_points(package)
     if not points:
         return ()

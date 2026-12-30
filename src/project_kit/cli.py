@@ -642,16 +642,8 @@ def agents_appoint(category: str, agent_name: str | None, nobody: bool, yes: boo
         click.echo(f"  wrote   {category} in {ao.OVERLAY_PATH.as_posix()}")
     else:
         click.echo("  The overlay holds this choice already; nothing to write.")
-    try:
-        ao.deploy_agents(target_root)
-    except click.ClickException as exc:
-        raise click.ClickException(
-            f"the choice stands in {ao.OVERLAY_PATH.as_posix()}, and the agents were not deployed: "
-            f"{exc.message}"
-        ) from exc
-    naming = ", ".join(chosen.grants.naming(category))
-    if naming:
-        click.echo(f"  A session already running {naming} keeps its earlier grant: restart it.")
+    for line in agent_appointments.deploy(target_root, chosen.grants.naming(category)):
+        click.echo(line)
 
 
 @agents.command("candidates")
@@ -6580,7 +6572,19 @@ def merge(targets: tuple[str, ...], dry_run: bool) -> None:
     "Where it is a final release, --pre hands over to none. It never installs a "
     "candidate as the tool. Per ADR-089 point 8 and ADR-092 point 4.",
 )
-def upgrade(dry_run: bool, no_pin: bool, no_self_update: bool, force: bool, pre: bool) -> None:
+@click.option(
+    "--agent-categories",
+    "agents_agreed",
+    is_flag=True,
+    default=False,
+    help="Consent to naming, for each agent category with no agent, the one an install would "
+    "name, which a terminal is asked otherwise once the upgrade is done. An agent passes it "
+    "only on the person's word given for this write, never on their yes to the upgrade "
+    "(COR-079 point 8). An upgrade that hands over to another release passes it on.",
+)
+def upgrade(
+    dry_run: bool, no_pin: bool, no_self_update: bool, force: bool, pre: bool, agents_agreed: bool
+) -> None:
     """Transition the project to a newer backbone (per COR-010).
 
     Moves the project to the source kit's current backbone version, running
@@ -6617,6 +6621,11 @@ def upgrade(dry_run: bool, no_pin: bool, no_self_update: bool, force: bool, pre:
     whose target is a candidate nobody asked for, by `--pre`, by a run with
     routing bypassed, or by a pin that names it, refuses before it writes. A move
     to a candidate always pins, and `--no-pin` is refused on it.
+
+    **Asks who fills each agent category with no agent** (COR-079 point 8), once
+    it is done, and where it found nothing to upgrade too. It asks at a terminal,
+    or takes `--agent-categories`, and on the yes writes the choice and deploys.
+    Without a yes it writes nothing for the category, and the upgrade succeeds.
     """
     refuse_inside_migration("upgrade")
     target_root = find_target_root()
@@ -6631,6 +6640,7 @@ def upgrade(dry_run: bool, no_pin: bool, no_self_update: bool, force: bool, pre:
         self_update=not no_self_update,
         force=force,
         pre=pre,
+        agents_agreed=agents_agreed,
     )
 
 
@@ -6887,6 +6897,7 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
     """
     refuse_inside_migration("capabilities upgrade")
     from project_kit import capabilities as caps
+    from project_kit import upgrade_agent_choices
 
     target_root = find_target_root()
     if target_root is None:
@@ -7127,6 +7138,7 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
         # `.pkit/.gitignore` again, which reads the capability's runtime-ignore
         # declarations, then provision its query commands, as sync would (#1090).
         _deploy_capability(target_root, source_kit, name)
+        upgrade_agent_choices.name_the_unfilled(target_root, name)
     # Last, the questions its points declare (COR-061).
     _ask_point_questions(target_root, name, dry_run=dry_run, source=capability_source)
 
@@ -9774,11 +9786,12 @@ def _name_chosen_agents(
     from project_kit import agent_appointments
 
     lines = (
-        agent_appointments.at_a_dry_run(target_root, capability_source.path)
+        [
+            f"  {each.category}: {each.in_words('the install')}"
+            for each in agent_appointments.foreseen_at(target_root, capability_source.path)
+        ]
         if dry_run
-        else agent_appointments.fill_at_install(
-            target_root, capability_source.name, consented=agreed
-        )
+        else agent_appointments.fill(target_root, capability_source.name, consented=agreed).lines
     )
     if lines:
         click.echo("\n".join(["  Agents you can choose:", *(f"  {line}" for line in lines)]))
@@ -10155,6 +10168,7 @@ def _upgrade_incubated_capability(
     (which would suggest the destructive uninstall) — we report it plainly.
     """
     from project_kit import capabilities as caps
+    from project_kit import upgrade_agent_choices
 
     source = caps.find_capability_in_repo(target_root, name)
     if source is None:
@@ -10177,6 +10191,7 @@ def _upgrade_incubated_capability(
 
     if not dry_run:
         _deploy_capability(target_root, source_kit, name)
+        upgrade_agent_choices.name_the_unfilled(target_root, name)
     _ask_point_questions(target_root, name, dry_run=dry_run)
 
 
@@ -10215,6 +10230,7 @@ def _upgrade_capability_in_source(
     the copy, as for an incubated capability: nothing new arrives.
     """
     from project_kit import capabilities as caps
+    from project_kit import upgrade_agent_choices
 
     source = caps.find_capability_in_source(source_kit, name)
     if source is None:
@@ -10239,6 +10255,7 @@ def _upgrade_capability_in_source(
 
     if not dry_run:
         _deploy_capability(target_root, source_kit, name)
+        upgrade_agent_choices.name_the_unfilled(target_root, name)
     _ask_point_questions(target_root, name, dry_run=dry_run)
 
 
