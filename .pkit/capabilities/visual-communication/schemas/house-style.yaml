@@ -1,0 +1,28 @@
+# A brand's house style, `house-style.yaml` in the brand's folder, beside its version folders
+# (visual-communication DEC-096): how the brand's pieces look, whichever version draws them.
+# Three keys, each optional. `finish` is how much light, depth and material the pieces show,
+# `flat`, `quiet` or `full`, as the person chose. `wishes` lists what the person said of the
+# look: each wish holds their words, word for word, under `words`; what they were looking at,
+# under `said-of`, in the writer's words, where that helps; and, for a wish of one piece, the
+# piece's name under `piece`. A wish with no `piece` holds for all the brand's pieces.
+# `way-of-drawing` is how the brand draws, in the designer's words, half a page at most. It
+# holds no other key, and no value: colours, type and space are the brand's. No version holds
+# it and no release fixes it, no command draws from it, and no review reads it.
+#
+# The body below is the reference instance: the house style of a board game's brand, whose
+# person wants its box darker than the rest.
+
+pkit_schema: visual-communication:house-style
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+finish: quiet
+wishes:
+  - words: no shiny plastic
+  - words: make it dark, like night
+    said-of: the front of the box
+    piece: game-box
+way-of-drawing: |
+  Light falls from the top left. Corners are round, and lines keep one weight.
+  Nothing tilts, and no part casts a shadow on type.
