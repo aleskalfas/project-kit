@@ -839,7 +839,7 @@ Each finding names one of these conditions:
 
 ## What the check of libraries reads
 
-The check of libraries needs two answers for each language: which packages the project's files name, and what the registries hold about each. A capability for a language gives both, and software-engineering-javascript does not yet (project-kit#4319). For Python, read [the software-engineering-python README](../software-engineering-python/README.md#what-it-answers-about-a-projects-packages) <!-- unanchored: names the page, which anchors this one, so an anchor back would make a cycle -->.
+The check of libraries needs two answers for each language: which packages the project's files name, and what the registries hold about each. A capability for a language may give both. For Python, read [the software-engineering-python README](../software-engineering-python/README.md#what-it-answers-about-a-projects-packages) <!-- unanchored: names the page, which anchors this one, so an anchor back would make a cycle -->.
 
 ### The packages a project's files name
 
