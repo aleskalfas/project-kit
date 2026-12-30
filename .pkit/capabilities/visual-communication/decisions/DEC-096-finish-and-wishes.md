@@ -1,101 +1,99 @@
 ---
 id: DEC-096
-title: A brand's brief holds its finish, the person's wishes and its way of drawing, and a piece's brief its own wishes
+title: A brand's house style, a file beside its versions, holds its finish, the person's wishes and how it draws
 status: proposed
 date: 2026-12-30
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
-**In plain terms:** a person chooses once how rich a brand looks: *flat*, *quiet* or *full*, and quiet where they choose nothing. Whatever else they want of the look, they say in their own words, for the whole brand or for one piece, and the designer writes it down, so it still holds next time. Say a board game's brand is quiet, and its person wants "no shiny plastic". The rulebook follows both. For the box they say "make the box glow", and the box glows, while the rulebook stays as it was. The designer also notes how it draws for this brand, such as "light falls from the upper left", so a scoreboard drawn next month by another session looks like part of the same game.
+**In plain terms:** a person chooses once how rich a brand looks: *flat*, *quiet* or *full*. Whatever else they want of the look, they say in their own words, for the whole brand or for one piece, and it is written down, so it still holds next time. Say a board game's brand is quiet, and its person wants "no shiny plastic". The rulebook follows both. For the box they say "make the box glow", and the box glows, while the rulebook stays as it was. The designer also notes how it draws for this brand, such as "light falls from the upper left", so a scoreboard drawn next month by another session looks like part of the same game. All but the box's own wish lies in one small file beside the brand.
 
 ## Context
 
-A new session that draws in a brand knows its colours, type and space, and little else. What the person said of the look is lost with the session that heard it, and nothing says how the brand draws. The maintainer asked for a base level that a person can still depart from in their own words, and for one style across different kinds of piece ([project-kit#4341](https://github.com/aleskalfas/project-kit/issues/4341)).
+A new session that draws in a brand knows its colours, type and space, and little else. What the person said of the look is lost with the session that heard it, and nothing says how the brand draws. The maintainer asked for a base level a person can depart from in their own words, and for one style across kinds of piece ([project-kit#4341](https://github.com/aleskalfas/project-kit/issues/4341)).
 
-A brand's brief already keeps the person's words ([visual-communication:DEC-086-brand-brief] point 2), and a piece's brief says what one piece must show ([visual-communication:DEC-029-piece-brief] point 2). *The person*, *a word of the person*, *a round* and *a hand-over* are as [visual-communication:DEC-083-variants-and-rounds] defines them (Context).
+*The person* and *a hand-over* are as in [visual-communication:DEC-083-variants-and-rounds].
 
 ## Decision
 
-**A brand's brief may also hold the brand's finish, the person's wishes about the look, and the designer's account of how the brand draws. A piece's brief may hold wishes for that piece, which win. The designer reads them all before it draws.**
+**A brand may keep a *house style*: one file beside its versions, with its finish, the person's wishes about its look, and how it draws. A piece's brief may hold wishes for that piece, which win. Whoever draws reads both first.**
 
-### 1. A brand has a finish: flat, quiet or full
+### 1. The house style is one file beside the brand's versions
+
+- **Where it lies.** `house-style.yaml`, in the brand's folder of the library folder, beside its version folders. It names its schema ([visual-communication:DEC-002-files-and-validation] point 3), and holds `finish`, `wishes` and `way-of-drawing`, each optional, and no value.
+- **Never locked or released.** No version holds it, no lock names it, and nothing that draws or checks reads what it says. So a remark costs no new version.
+- **For any brand the project draws in,** the shipped neutral brand among them. The file is the project's own.
+- **Brands above it.** A brand also follows the house style of each brand above it in the folders ([visual-communication:DEC-084-libraries-by-owner-and-kind] point 3), the nearer winning. It takes nothing from the shipped brand's.
+- **What is lost.** A brand fetched into another project does not bring its house style. A piece redrawn later follows today's wishes, not those of its time.
+
+### 2. A brand has a finish: flat, quiet or full
 
 A brand's *finish* is how much light, depth and material its pieces show:
 
-| `finish` | What the designer draws |
+| `finish` | What it aims at |
 |---|---|
-| `flat` | Even areas of colour, lines and type. No gradient, no shadow, nothing see-through. |
-| `quiet` | Refined graphic design: gentle gradients, see-through layers, fine lines, a soft shadow where one thing lies over another. Nothing imitates a material. |
+| `flat` | Even areas of colour, lines and type, with no light or depth. |
+| `quiet` | A finished look nobody has to ask for: gentle light and depth that help a page read. Nothing imitates a material. |
 | `full` | Imitated materials, such as glass, paper or metal, or pictures prepared for their look. |
 
-- **The person chooses it,** and no agent in their place, at any level of the delegation setting. The designer asks for it with the brand's brief, saying what each word means and that quiet is the default.
-- **Quiet where none is chosen,** the key left out. A brand with no brand's brief is quiet too.
-- **A guide to the designer, and nothing else.** It is no token and no mode, and no code draws from it, since the three differ in the form of a page, not only in its values.
-- **Changing it** on a brand already drawn changes that brand as a whole, so it takes variants (DEC-083 point 1).
-- **A piece has no finish of its own.** Wanting one piece richer or plainer is a wish.
+- **A new brand.** The designer asks the person before it draws the variants, as a question of its own after the brand's brief ([visual-communication:DEC-086-brand-brief] point 1). Where they choose none, the brand takes the finish of the nearest brand above it, and otherwise `quiet`.
+- **A brand already drawn, with no finish given,** by itself or above it, is not quiet by default. The designer writes down the finish it shows, tells the person, and goes on.
+- **Quiet as far as the engine draws.** Gradients ([project-kit#4340](https://github.com/aleskalfas/project-kit/issues/4340)), free shapes ([project-kit#4343](https://github.com/aleskalfas/project-kit/issues/4343)) and soft shadows ([project-kit#4344](https://github.com/aleskalfas/project-kit/issues/4344)) bring it closer. Until then no hand-over reports their lack as a shortfall of the finish.
+- **Changed on the person's word alone.** On a brand already drawn, the designer first redraws one page at the new finish and shows it. That is no change of the brand as a whole, so it takes no variants (DEC-083 point 1).
+- **A guide to whoever draws,** no token and no mode. A piece has none of its own: wanting one richer or plainer is a wish.
 
-### 2. Wishes are the person's words about the look, kept in the brand's brief or the piece's
+### 3. Wishes are the person's words about the look
 
-- **What a wish is.** What the person says of the look that the next drawing should keep too, such as "less shine". A one-off mend, such as "move this label left", is none.
-- **Where it lies.** Under `wishes`, in the brand's brief, or in the piece's brief, for the whole piece or one page. A wish belongs to the piece it was said of, unless the person says it of the brand or of all its pieces.
-- **How it is written.** `words` holds what the person said, word for word. An optional `said-of` holds, in the designer's words, what they were looking at, since "less shine" alone tells a later reader little.
-- **Who writes it, and when.** The designer, as the person says it: with either brief, or in a round before it draws the mend. It offers no sample wishes. At the hand-over it lists each wish it wrote and where, so the person can correct or move it.
-- **Changed or withdrawn** on the person's word alone. A wish that contradicts an earlier one in the same place replaces it.
-- **A value stays words,** such as "this blue" (DEC-086 point 2). In a piece, the designer takes the brand's nearest role and says so, since only a brand holds a value ([visual-communication:DEC-001-visual-communication-discipline] point 5).
+- **What a wish is.** What the person says of the look that the next drawing should keep too, such as "less shine". "Move this label left" is a mend, and no wish.
+- **Where it lies.** Under `wishes`: in the piece's brief, in its part for the whole piece, where it was said of a piece, and in the house style where it was said of the brand or of all its pieces. A piece's wish may name a page in its words.
+- **How it is written.** `words` holds what the person said, word for word. An optional `said-of` holds, in the writer's words, what they were looking at. A value stays words, such as "this blue": the drawing takes the brand's nearest role.
+- **Written as the person says it,** and changed or withdrawn on their word alone.
+- **A new wish against an older one.** In the same place, the new one replaces it. Before writing a wish for the brand, the agent reads the wishes of the brand's pieces, shows the person each one that clashes, and asks which holds there.
 
-### 3. The nearest wish wins, and none overrides what a piece must keep
+### 4. Whoever draws reads them first, and the nearest wins
 
-- **The order.** A page's wish, then the piece's, the brand's, the brand's finish, and its way of drawing (point 4). Each gives way only on what one before it names.
-- **A brand built on another.** What its own brand's brief leaves open, the nearest base that answers it gives.
-- **What no wish overrides.** What the piece says, a check, and a rule that binds. The designer draws the nearest that keeps them, and tells the person why.
-- **What the review would report.** A wish that would bring that in is treated as a mend the person names: the designer says so first, and draws it on their word (DEC-083 point 4).
-- **What the engine cannot draw.** The designer draws the part plain, never faked, and names the lack to the person. The wish stays written, so a later drawing can meet it.
+- **The designer,** before each drawing in the brand.
+- **Any other agent,** before a mend or a new page that reuses a layout ([visual-communication:DEC-090-new-piece-to-designer] point 1). It writes down each wish it was told, names it when it reports, and changes nothing else of the house style.
+- **The order.** The piece's wishes, the brand's wishes, a sketch the person chose for the piece, the finish, and the way of drawing. Each gives way only on what one before it names.
+- **What no wish overrides.** What the piece says, a check, and a rule that binds. The nearest that keeps them is drawn, and the person told why. A wish for something the review steers is handled as such a mend is (DEC-083 point 4).
+- **What the engine cannot draw** is drawn plain, never faked, and named to the person. The wish stays written.
+- **Listed at each hand-over,** a line each: the wishes followed, and those set aside, so the person can withdraw one.
 
-### 4. The brand's brief also says how the brand draws, in the designer's words
+### 5. The way of drawing says how the brand draws, in the designer's words
 
-- **What it is.** Under `way-of-drawing`, a short list of sentences that hold for every piece: where the light comes from, how lines and gradients run, what the brand never does. It holds no value.
-- **The designer's own.** The key marks these words as the designer's, as `label` does in the choice (DEC-086 point 3). The designer changes them alone, never against a wish or the finish.
-- **Read before each new drawing** in the brand, on every piece, with the finish and the wishes. Before each hand-over the designer holds its pages to them, and names each departure and why.
-- **How it grows.** The designer writes it once the person has chosen the brand's variant. It adds a sentence when a new drawing settles something other pieces will meet.
-- **No review reads or cites it,** nor the finish. The reviewer leaves the brand's brief unread (DEC-086 point 4), and rests no finding on the wishes it meets in a piece's brief.
+- **What it is.** Under `way-of-drawing`, a few sentences that hold for every piece: where the light comes from, how lines and gradients run, what the brand never does.
+- **When it starts.** With the first piece drawn in the brand, whether or not it had variants. For a brand already drawn, from what its pieces show.
+- **Kept short.** It fits on half a page. The designer rewrites it as drawings settle more, rather than only adding to it.
+- **The designer's own,** to change alone, never against a wish or the finish. It tells the person what it changed.
 
-### 5. A new part others could use goes to the project's library when it is drawn
+### 6. The designer sets new pages beside a piece the person shipped
 
-- **Look first.** Before it draws a new part, the designer looks for one in the libraries the project holds.
-- **The test.** A part that would serve another page, with other content and the same form, goes to the project's library at once. Any other part stays in its piece.
-- **Fit for others.** It takes its look from the brand's roles, and carries no words or wish of the piece.
+- **The look.** Once new pages are drawn, before any review reads them, the designer looks at them beside a piece of the same brand the person has shipped, where there is one.
+- **What it does.** It names each difference in how things are drawn that neither the content nor a wish explains. It mends its own, or tells the person at the hand-over.
+- **The reviewer stays as it is,** and reads no house style. Reconsider that once the person finds that pieces handed over so do not belong together.
 
-### 6. A released brand takes them in its next version, one version for many remarks
+### 7. A part goes to the project's library once others use it, or clearly could
 
-- **One open version.** A released version never changes. At the first wish or new sentence, the designer starts the brand's next version, and each later one joins it until it is released.
-- **Released as any version is,** at the ship call on a piece that locks it, or when the person asks ([visual-communication:DEC-079-designer-releases-own-library] point 2).
-- **The newest words are read.** The designer reads the finish, the wishes and the way of drawing from the brand's newest version in the location, released or not, within the major the piece locks. Reading them moves no lock.
-- **A brand with no brand's brief.** The designer asks for its three parts first, which the person may decline (DEC-086 point 1). Meanwhile a wish waits in the piece's brief.
-- **A brand the project may not write,** such as a shipped one, takes none. Its wishes stay with each piece, or the project starts a brand of its own on it.
+- **Look first.** Before it draws a new part, the designer looks for one in the libraries the project holds, and in the local components of its other pieces.
+- **When it goes.** When a second piece uses it, or at the person's ship call on its piece where others clearly could, with other content in the same form. Never while a variant is open.
+- **Fit for others.** It takes its look from the brand's roles, and carries no words of the piece.
+- **The first piece keeps its own part,** so its ship call stands, and takes the library's when it is next drawn, if it still may change.
 
 ## Rationale
 
-**Why quiet by default.** The maintainer asked for a professional finish that nobody has to ask for. Flat leaves it out, and full suits fewest.
+**Why beside the versions, and not in the brand's brief.** None of the three is a value, and nothing draws from them. Inside a released version, one remark would cost a new version, with its fonts judged again ([visual-communication:DEC-088-designer-stages-fonts]).
 
-**Why written guidance on drawing.** Tokens give a gradient its colours, and do not say that it runs away from the light.
-
-**Why no review holds a drawing to it.** The designer may change these sentences, and a wish may set them aside, so a finding on them would mostly be taste.
-
-**Why a part goes to the library when it is drawn.** Left in its piece, it is drawn again by a later session, differently.
+**Why the designer looks beside a shipped piece.** Its word that it kept to the brand is weak. Two pages side by side show differences the person can check.
 
 ### Alternatives considered
 
-- **The way of drawing in a file of its own.** Rejected: a few sentences would need their own schema, readers and checks.
-- **Notes from the reviewer where a drawing departs from the way of drawing.** Not taken. To revisit where the person finds that pieces of one brand do not belong together.
+- **A folder of house styles beside the library folder.** Rejected: whoever opens the brand's folder would not see it.
+- **A part goes to the library as soon as it is drawn.** Rejected: most parts serve one piece.
 
 ## Implications
 
 - **Edits to accepted records,** made once this record is accepted, and accepted with it, each with a pointer to this record:
-  - **DEC-086 point 1,** "As a request of its own": the request also asks for the finish.
-  - **DEC-086 point 2:** a brand's brief may also hold `finish` and `wishes`, the person's, and `way-of-drawing`, which the designer writes and changes alone.
-  - **DEC-086 point 5:** the schema takes these three keys, each optional.
-  - **DEC-029's opening line and point 2:** a brief may also hold the person's wishes about the look, in any of its parts. **Point 4:** they come from the person, and the designer writes them.
-  - **DEC-030 point 2,** "What it builds", and **point 4,** "Extend a library": a form other pieces *could use* goes to the project's own library when it is drawn, where they say one other pieces need.
-  - **DEC-083 point 4,** "The person's word over the review's": a wish counts as a mend the person names.
-- **Read against this record, and left as they stand:** [visual-communication:DEC-070-ship-call-and-one-round], since what each round mends stays as it is; [visual-communication:DEC-090-new-piece-to-designer], since whoever hands a piece over already quotes the person's words; [visual-communication:DEC-003-change-over-time] point 1, since an optional key is an addition.
-- **The work resting on it,** under [project-kit#4341](https://github.com/aleskalfas/project-kit/issues/4341): the two schemas with their tests, the designer's and the reviewer's definitions, `files.md`, and a changeset declaring a minor. A file without these keys reads as before, so no migration is owed.
+  - **DEC-084 points 1, 2 and 6:** a brand's folder may also hold its house style, under `standard` too, and the check does not refuse it there.
+  - **[visual-communication:DEC-029-piece-brief], the Decision's opening line, and points 2 and 4:** a brief may also hold the person's wishes, which change on their word alone.
+  - **[visual-communication:DEC-030-design-agents] point 4,** "Extend a library": also a form others clearly could use, at the ship call.
+- **The work resting on it,** under [project-kit#4341](https://github.com/aleskalfas/project-kit/issues/4341): the new schema and the brief's, with tests; the check, which refuses any file beside a brand's versions; the designer's definition; the skill `visual-author`; `files.md` and `checks.md`; and a changeset declaring a minor. A project without the file reads as before, so no migration is owed.
