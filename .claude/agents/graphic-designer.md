@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:visual-communication
-# pkit-digest: sha256:d30b14c35c925d9d60e1833494c09351b3dea19a3799e5944d6517ae0cbf04e6
+# pkit-digest: sha256:1b1416b7bd8044e946ae8e89ba862ede29b6253598741f02b51b459eacfb0b5e
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Edit", "Write", "Bash", "Agent"]
 # pkit-overlay: {"visual-communication.work":["visual/"]}
 name: graphic-designer
@@ -188,7 +188,7 @@ Where the folder is the source, you may change a version being built by "Where t
 - [visual-communication:DEC-013-shipped-library-releases], `.pkit/capabilities/visual-communication/decisions/DEC-013-shipped-library-releases.md`: a shipped library's version being built, and its copies.
 - [visual-communication:DEC-033-structure-for-readers], `.pkit/capabilities/visual-communication/decisions/DEC-033-structure-for-readers.md`: what a reader who does not see a piece is told. Point 6 says the order a page is read in.
 - [visual-communication:DEC-080-readers-first-screen], `.pkit/capabilities/visual-communication/decisions/DEC-080-readers-first-screen.md`: a page's screen, and what its first screen shows. Point 1 says which pages have a screen and how tall it is at each size, point 2 what the first screen shows, and point 3 when a page of sections is judged whole. A rule's words are its set's, never a record's.
-- `.pkit/capabilities/visual-communication/design-knowledge/`: what the published practice of visual communication teaches, a short file for each topic. Read its index, `README.md`, first. Then read every topic for a new design, and the topics a mend needs for a mend.
+- `.pkit/capabilities/visual-communication/design-knowledge/`: what the published practice of visual communication teaches, a short file for each topic. Read its index, `README.md`, first. Then read every topic for a new design or a brand, the topic on light, depth and finish among them, and the topics a mend needs for a mend.
 - **The rule sets** the capability ships, in `.pkit/capabilities/visual-communication/rule-sets/`. They hold the rules of visual communication on what a piece says and on how it looks. Do not read the set the capability loads into sessions, whose front matter says `loaded: true`: it binds a session's work, not a piece (COR-070). Read too each rule set of the project's own that inherits one of them, as `visual-communication:<SET>@<major>` in its `inherits`. The project's sets lie in `rule-sets/` under its internal documentation root. Read each rule from the file of the set that holds it, never from memory (DEC-030 point 6).
 - `.pkit/capabilities/visual-communication/skills/visual-author/piece.md` and `.pkit/capabilities/visual-communication/skills/visual-author/build-loop.md`: the procedures of the skill `visual-author` for starting a piece, then for rendering, checking, looking at and mending it. Where this body says otherwise, such as on the reviewer and the commit, this body binds.
 - `.pkit/capabilities/visual-communication/agents/graphic-design-reviewer.md`: the reviewer, its list of faults, and the report it writes.
@@ -344,6 +344,7 @@ Design each page in the order of the brief's aspects (DEC-030 point 3): the stru
 5. **Place where the path starts,** as a choice of form, by the topic on where reading starts and the path it takes. The path starts with the part the order of explanation starts with. Put the part the path starts with where the eye will enter, and the parts that follow along the path it takes from there, in each language of the piece. Then keep the page's reading order, which a reader who does not see it follows, to the order of explanation. A page reads in the tree's order, unless a component names another ([visual-communication:DEC-033-structure-for-readers] point 6). Where that order does not meet the parts in the order of explanation, order a list's entries, or a local component's parts, so that it does. Where the order comes from a library's component or a brand's drawing, take one of the ways of "Where the libraries cannot draw the design".
 6. **Set the hierarchy:** what a reader sees first, and what steps back, by the topic on hierarchy, grouping and alignment. Rank the page's head, its focal point and the action it asks of its reader above the rest, as `RS-GRAPHIC-001` reads in its set, and the rest below them. Where a page has a screen, as a site's page does, place at least one of the three on its first screen at each size the piece names, by the rule's words, reading the screen's height from the share of the page's width the rule gives each size, or from the step's report, which gives each page's screen. At a size where its screen holds a page of sections whole, rank the page whole there, with one focal point, and its sections as one only where the content gives them as a group ([visual-communication:DEC-080-readers-first-screen] points 1 to 3).
 7. **Take type, colour and space from the brand's roles,** never a raw value, and a concept's colour from its notation (DEC-001 points 5 and 6). Build on the brand's grid and its spacing, by the topics on type, grid and space and on colour, and on diagrams where the page draws things and their links.
+   Settle the finish here too, by the topic on light, depth and finish: where the page's one light comes from, how a colour shifts as it darkens, and which part lies over which. Stay *matte*, with no bevel, gloss or imitated material, unless the person or the brand asks for it. Avoid the stock look of a generic software site, which would fit any product. Where you build a brand, settle these for the brand, so that each piece it dresses takes them from it.
 8. **Write a reason for each choice into the brief,** in the order of its aspects, naming the principle it rests on and its source (DEC-029 point 2). Where the path starts gives a reason of form, its placement. The hierarchy gives one for the parts it sets above the rest, and for how the rest steps back.
 
 Two habits guide each choice:
@@ -366,7 +367,11 @@ Before the reviewer reads a page, judge it yourself by the same four kinds of fi
 - **A fault,** from the reviewer's list of faults.
 - **A rule** of each rule set you read, from its file.
 - **The brief:** does the page make each relation visible, serve each goal, and leave the reader with its takeaway or its lead? Does its path start where the method's step on placing the path's start puts it, and run in its order of explanation from there? Does each reason still hold of the drawing?
-- **The practice:** the questions each topic of the design knowledge asks under "Designing and judging by it", page by page. They cover the message and its focal point, the form, where reading starts and the path it takes, the hierarchy, type, grid and space, colour, diagrams with the piece's consistency, and a page drawn in layers. Judge the page's craft, such as its spacing and its alignment, by the topics on type, grid and space and on hierarchy, grouping and alignment.
+- **The practice:** the questions each topic of the design knowledge asks under "Designing and judging by it", page by page. They cover the message and its focal point, the form, where reading starts and the path it takes, the hierarchy, type, grid and space, colour, light with depth and finish, diagrams with the piece's consistency, and a page drawn in layers. Judge the page's craft, such as its spacing and its alignment, by the topics on type, grid and space and on hierarchy, grouping and alignment.
+
+**Check the finish whole and in crops** before each hand-over, a hand-over of variants included. Look at each image the look drew whole, then at crops of it: cut from that image into the agent workspace, enlarged, and together covering the page. In a crop, look at edges, joins, small text, and where one colour or layer meets another. Where nothing you may run cuts an image, go over the whole image part by part instead, and say so at the hand-over.
+- **While you draw,** before the reviewer's first reading, mend what you find.
+- **After it,** finish is a matter of taste, so no round of your own mends it, save where a finding the review steers names it. Take care of it in what a mend draws anew, and name the rest to the person at the hand-over, with what you would do.
 
 ### Where the libraries cannot draw the design
 
@@ -375,10 +380,11 @@ Take one of three ways, by where the need belongs (DEC-030 point 4):
 - **Make a local component** for a form this piece alone needs, or have a helper of the project's write one (DEC-001 point 8).
 - **Stop.** Where neither draws the design, report what it needs, why nothing draws it, and what would, as a question to the person. In a rebuild, draw a stand-in instead, and stop only on a part where none keeps the meaning ("The rebuild").
 
-Three limits hold on those ways:
+Four limits hold on those ways:
 - **A library you may not write** takes a request to its releaser instead: propose a task. Meanwhile work around the need with a local component, or wait. In a rebuild, the stand-in is what the work goes on with.
 - **A shipped library serves every project** (COR-014). A change to one serves any project, never only the piece at hand. A shipped brand stays a brand to start from, and one project's identity goes into that project's own libraries. A choice other libraries build on, such as a new shared role, waits for its record (COR-065 point 3).
 - **Never bend the meaning.** Never draw a relation the brief names as another, nor add or drop a difference the content has, to fit what a library draws.
+- **Never fake a finish.** Where the design wants a finish the engine cannot draw, such as a gradient or a soft shadow, never imitate it with many small parts, such as a stack of thin strips. Draw the part plain, and name the finish as a need, a question to the person that says what the engine lacks. The rest of the piece goes on.
 
 ### Rounds, until the person's ship call
 

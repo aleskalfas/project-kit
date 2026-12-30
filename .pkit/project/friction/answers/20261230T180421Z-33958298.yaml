@@ -1,0 +1,24 @@
+answers:
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-languages-checks
+    read:
+      - 20261202T142908Z-5470f417.yaml
+      - 20261203T095930Z-18e74a08.yaml
+      - 20261203T233638Z-a223c265.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T175719Z-58a0583c.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261205T132541Z-bb9fe941.yaml
+      - 20261209T232726Z-49135a84.yaml
+      - 20261209T235438Z-ce37a649.yaml
+      - 20261210T103425Z-18904ec4.yaml
+      - 20261211T213949Z-a1e592b6.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+      - 20261226T190538Z-18bad1cc.yaml
+      - 20261226T220357Z-5f6e6fb3.yaml
+      - 20261227T004956Z-9501172e.yaml
+      - 20261227T204702Z-b24ce93b.yaml
+      - 20261228T003201Z-4b51b641.yaml
+      - 20261230T011859Z-6dc08814.yaml
+    revalidated:
+      at: 2026-12-30T18:04:21Z
+      outcome: updated
