@@ -1,0 +1,16 @@
+component: backbone
+kind: minor
+custom:
+  category: Changed
+body: >
+  `pkit harness session` gives the session's process only where the command
+  can show that it is the session's by more than its id: the command descends
+  from it, it runs the program the harness names, and it is not the first
+  process of the command's process space (ADR-125 point 3). In a sandbox with a
+  process space of its own, the id a harness gives may be another process's,
+  which the command could take for the session's before. Elsewhere `process` is
+  `null` and `process_why` says why, and whether a session was found is
+  answered as before. An adapter names the variable that holds the program's
+  path in its `session.yaml`, as `process.program_variable`. Where it names
+  none, no process is given. A seat's take records the session's process the
+  same way. The CLI and adapters references say so.

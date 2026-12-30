@@ -13,5 +13,4 @@ body: >
   `pkit recorded-process boot [--json]` gives the boot of the system a command
   runs in, by a source that reads the same inside the harness's sandbox and
   outside it, or why it could not be read (ADR-103 point 1). A process's name
-  is unchanged. Nothing passes the lock or keeps the boot yet. The CLI and
-  adapters references say so.
+  is unchanged. The CLI and adapters references say so.

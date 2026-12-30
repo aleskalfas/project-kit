@@ -62,6 +62,7 @@ from typing import Any, BinaryIO
 from _lib import agent_runs, backbone, default_branch, fixers
 from _lib import agents as agent_files
 from _lib import document_keys as keys
+from _lib.entered_run import EnteredRun
 
 #: The command, and the run whose rules confine each fixer (ADR-066 point 5).
 VERB = fixers.DRIFT_VERB
@@ -1250,20 +1251,30 @@ def run_all(
     runs_folder: Path,
     bounds: Bounds,
     start: Start,
+    entered: EnteredRun | None = None,
 ) -> list[FixerRun]:
     """Start each fixer the plan dispatches, at most `bounds.parallel` at once,
     each within `bounds.timeout`. A start that failed for a cause outside the
     fixer's work, and wrote nothing, is started once more; when it fails again,
     no further fixer starts, and each that did not is reported.
 
-    `start(agent, brief, commit=, files_to=, limit_seconds=, effort=)` runs one
-    fixer and leaves its files in `files_to`: `run_watched` for a run a person
-    watches."""
+    `start(agent, brief, commit=, files_to=, limit_seconds=, effort=, entry=)` runs
+    one fixer and leaves its files in `files_to`: `run_watched` for a run a person
+    watches. Where the run is `entered` in the register of the clone's runs, `entry` is
+    its fixer's part of that entry, None otherwise, and the entry is told as each fixer is
+    over for good, retried or not."""
     agents = [a for a, cs in plan_.dispatch.items() if cs]
     stopped: list[str] = []
     guard = threading.Lock()
 
     def one(agent: str) -> FixerRun:
+        try:
+            return start_one(agent, entered.part(agent) if entered is not None else None)
+        finally:
+            if entered is not None:
+                entered.done()
+
+    def start_one(agent: str, entry: agent_runs.Entry | None) -> FixerRun:
         candidates = tuple(plan_.dispatch[agent])
         files = runs_folder / agent
         with guard:
@@ -1279,6 +1290,7 @@ def run_all(
                 files_to=files,
                 limit_seconds=bounds.timeout,
                 effort=bounds.effort,
+                entry=entry,
             )
             transient = run.ending in RETRIED and not run.breached
             if transient and not retried and wrote_nothing(files):
@@ -1311,6 +1323,7 @@ def run_watched(
     repo_root: Path,
     copy: Copy | None = None,
     start: Callable[..., agent_runs.AgentRun] | None = None,
+    entry: agent_runs.Entry | None = None,
 ) -> agent_runs.AgentRun:
     """Run one fixer watched (DEC-069 point 2): through the backbone's run
     command in the runner's unconfined form, as the review command runs its
@@ -1333,7 +1346,8 @@ def run_watched(
     backbone fills a brief's markers only for a confined run. Once the run
     ends, the workspace's files are copied into `files_to` (`copy_files`), and
     the clone is removed. An entry the copy refuses sets the run's files aside,
-    as a breach does. Nothing else checks a watched run. Never raises for what
+    as a breach does. Nothing else checks a watched run. `entry` is the drift run's in
+    the register of the clone's runs, None for a run entered nowhere. Never raises for what
     the run did; an interrupt removes the clone, then propagates."""
     copy = copy or clone_at
     start = start or agent_runs.run_agent
@@ -1352,6 +1366,7 @@ def run_watched(
                 limit_seconds=limit_seconds,
                 effort=effort,
                 local_settings=True,
+                entry=entry,
             )
             refused = copy_files(workspace, files_to)
     except Stop as stop:

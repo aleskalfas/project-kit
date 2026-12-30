@@ -20,6 +20,8 @@ The check's own findings name no tool, and take these rules:
 - `missing-tool`: a tool a bundle could not run, which fails.
 - `settings`: a file whose settings in force fall short of the bundle's, which fails and
   names the line that extends them.
+- `unlinked`: an installed folder that is itself a link, or a package that leads out of the
+  tree, which no copy links to, which fails.
 - `no-answer`: a bundle whose command gave no answer, which fails.
 - `refused`: a project's bundle the backbone's means would refuse, which fails.
 - `unreadable`: the base, the head, the point or the floor's project file that could not be
@@ -61,6 +63,7 @@ REMOVED = "removed"
 SHARED_TOOL = "shared-tool"
 MISSING_TOOL = "missing-tool"
 SETTINGS = "settings"
+UNLINKED = "unlinked"
 NO_ANSWER = "no-answer"
 REFUSED = "refused"
 UNREADABLE = "unreadable"

@@ -53,6 +53,13 @@ class Bundle:
         return [str(p) for p in self.value.get("environment", [])]
 
     @property
+    def packages_folder(self) -> str | None:
+        """The name of the folder its language's packages are installed in, where a copy
+        needs links to them."""
+        name = self.value.get("packages-folder")
+        return name if isinstance(name, str) else None
+
+    @property
     def tools(self) -> list[Mapping[str, Any]]:
         return [t for t in self.value.get("tools", []) if isinstance(t, Mapping)]
 

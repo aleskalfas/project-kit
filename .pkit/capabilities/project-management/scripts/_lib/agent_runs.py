@@ -44,7 +44,7 @@ import contextlib
 import json
 import shutil
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -136,6 +136,18 @@ class AgentRun:
         return self.check == BREACH
 
 
+@dataclass(frozen=True)
+class Entry:
+    """The caller's entry in the register of its clone's runs, as one run reaches it: the
+    descriptor of the entry's `lock`, which `pkit` inherits and holds until it ends (ADR-125
+    point 1), and what is told the id of the `pkit` this module `started`, and once it
+    `ended`, waited on."""
+
+    lock: int
+    started: Callable[[int], None]
+    ended: Callable[[int], None]
+
+
 def run_agent(
     name: str,
     brief: str,
@@ -144,6 +156,7 @@ def run_agent(
     limit_seconds: int,
     effort: str | None = None,
     local_settings: bool = False,
+    entry: Entry | None = None,
 ) -> AgentRun:
     """Run agent `name` once on `brief`, in `folder`, within `limit_seconds`, at
     `effort` where one is set. With `local_settings`, the runner first carries
@@ -154,7 +167,7 @@ def run_agent(
     argv = [*ARGV, "--folder", str(folder), "--limit", str(limit_seconds)]
     if local_settings:
         argv.append("--local-settings")
-    return _run(name, brief, argv, limit_seconds=limit_seconds, effort=effort)
+    return _run(name, brief, argv, limit_seconds=limit_seconds, effort=effort, entry=entry)
 
 
 def run_in_review_clone(
@@ -164,12 +177,13 @@ def run_in_review_clone(
     clone: ReviewerClone,
     limit_seconds: int,
     effort: str | None = None,
+    entry: Entry | None = None,
 ) -> AgentRun:
     """Run agent `name` once on `brief`, unconfined, in a clone of its own the
     backbone makes as `clone` names it, and removes once the run ends (ADR-102
     points 2 and 3). The runner carries the person's local settings in, and
-    gives the run the rules of the seat's clone `pkit` runs in. Never raises for
-    what the run did."""
+    gives the run the rules of the seat's clone `pkit` runs in. `entry` is as
+    `run_agent` takes it. Never raises for what the run did."""
     argv = [
         *ARGV,
         "--clone-at",
@@ -191,7 +205,7 @@ def run_in_review_clone(
         "--limit",
         str(limit_seconds),
     ]
-    return _run(name, brief, argv, limit_seconds=limit_seconds, effort=effort)
+    return _run(name, brief, argv, limit_seconds=limit_seconds, effort=effort, entry=entry)
 
 
 def run_confined(
@@ -224,10 +238,18 @@ def run_confined(
 
 
 def _run(
-    name: str, brief: str, argv: list[str], *, limit_seconds: int, effort: str | None
+    name: str,
+    brief: str,
+    argv: list[str],
+    *,
+    limit_seconds: int,
+    effort: str | None,
+    entry: Entry | None = None,
 ) -> AgentRun:
     if effort is not None:
         argv += ["--effort", effort]
+    if entry is not None:
+        argv += ["--lock", str(entry.lock)]
     argv += ["--json", "--", name]
     command = f"`{' '.join(ARGV)}`"
     try:
@@ -236,6 +258,7 @@ def _run(
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
+            pass_fds=(entry.lock,) if entry is not None else (),
         )
     except FileNotFoundError as exc:
         return AgentRun(NOT_STARTED, reason=f"{command}: `pkit` is not on PATH ({exc})")
@@ -243,6 +266,8 @@ def _run(
         return AgentRun(NOT_STARTED, reason=f"{command} could not be run ({exc})")
     bound = limit_seconds + MARGIN_SECONDS
     try:
+        if entry is not None:
+            entry.started(process.pid)
         raw_out, raw_err = process.communicate(brief.encode("utf-8"), timeout=bound)
     except subprocess.TimeoutExpired:
         _stop(process)
@@ -252,6 +277,10 @@ def _run(
     except BaseException:
         _stop(process)
         raise
+    finally:
+        # Each way here has waited on the process, so its end is known.
+        if entry is not None:
+            entry.ended(process.pid)
     return _read(
         command,
         process.returncode,
