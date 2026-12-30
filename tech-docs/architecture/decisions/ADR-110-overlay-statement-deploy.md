@@ -128,7 +128,7 @@ If you needed a value shown here and found it missing, or could not use it, say 
 **Where the definition names an agent category,** the statement gains fixed words and a fenced JSON block, escaped as above. They come after the block of values and before its request for a report line. It is a fact beside the mapping, not part of it (COR-075 point 2) (refinement per [ADR-124](ADR-124-agent-point-candidates.md) point 5):
 
 ````markdown
-**Agents your grant reaches through a category.** For each category below, your grant lets you start the agent shown, or `null` and the reason it lets you start none. Where a person asks for the work of such an agent and your grant reaches none, tell them the category's value, the reason, and that a person appoints another candidate with `pkit agents appoint <category> <agent>`. Never start another agent in its place.
+**Agents your grant reaches through a category.** For each category below, your grant lets you start the agent shown, or `null` and the reason it lets you start none. Where a person asks for the work of such an agent and your grant reaches none, tell them the category's value, the reason, and that another candidate is appointed with `pkit agents appoint <category> <agent>`: offer to do it on their yes, where you may run it. Never start another agent in its place.
 
 ```json
 {
