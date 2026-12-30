@@ -873,7 +873,8 @@ def _grant_lines(parts: ProjectParts) -> list[str]:
     """Which agents each grant reaches through the project's choice, who can be chosen and
     what that rests on, in `pkit agents`' words. Nothing where no grant starts an agent so."""
     lines = _untold_lines(parts.agent_grants.untold, "grants")
-    for block in parts.agent_grants.value or ():
+    grants = parts.agent_grants.value
+    for block in grants.blocks if grants is not None else ():
         lines.append(f"    {block.heading} ({block.gloss}):")
         lines += [f"      {line}" for line in block.lines]
     return lines

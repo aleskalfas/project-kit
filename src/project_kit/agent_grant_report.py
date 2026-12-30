@@ -44,19 +44,31 @@ _SEVERAL_GIVERS = "several-givers"
 _ANOTHER_DEFINITION = "another-definition"
 _DEFINITION_REFUSED = "definition-refused"
 
+#: The parts another choice of agent mends.
+_MENDED_BY_APPOINTING = (
+    _NOT_ONE_NAME,
+    _NO_CANDIDATE,
+    _SEVERAL_GIVERS,
+    _ANOTHER_DEFINITION,
+    _DEFINITION_REFUSED,
+)
+
 #: The parts a definition itself fails, whatever the overlay names.
 _OF_THE_DEFINITION = (_NOT_ITS_CATEGORY, _NO_AGENT_CATEGORY, _TOOL_NOT_DECLARED)
 
-_DEPLOY = "`pkit sync`"
+_DEPLOY_COMMAND = "pkit sync"
+_DEPLOY = f"`{_DEPLOY_COMMAND}`"
 
 
 @dataclass(frozen=True)
 class Finding:
-    """One finding of validation, an error or a warning."""
+    """One finding of validation, an error or a warning. Each of `commands` mends it by
+    itself, so several are a choice; none where no one command does."""
 
     location: str
     message: str
     error: bool = False
+    commands: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -66,6 +78,15 @@ class Block:
     heading: str
     gloss: str
     lines: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class RestsOn:
+    """What an adapter answers, in words, of one harness requirement a reach rests on."""
+
+    adapter: str
+    requirement: str
+    answer: str
 
 
 # --- validation ---------------------------------------------------------------------
@@ -83,6 +104,7 @@ def findings(target_root: Path) -> list[Finding]:
                 (agents.DEPLOYED_AGENTS / f"{stale.agent}.md").as_posix(),
                 f"the deployed copy is out of date: {_stale_why(stale)}. {_DEPLOY} writes it "
                 "again.",
+                commands=(_DEPLOY_COMMAND,),
             )
             for stale in grants.stale
         ),
@@ -146,8 +168,9 @@ def _choice_findings(target_root: Path, grants: agent_grants.Grants) -> Iterator
         who = _listed(sorted({each.agent for each in reaches}))
         yield Finding(
             OVERLAY,
-            f"{_reaches_none(reach, who)}: {_why(reach)}. {_mend(target_root, reach, document)}",
+            f"{_reaches_none(reach, who)}: {unmet(reach)}. {_mend(target_root, reach, document)}",
             error=_is_error(reach, document),
+            commands=_mending_commands(target_root, reach, document),
         )
 
 
@@ -204,10 +227,8 @@ def blocks(target_root: Path) -> list[Block]:
                 "What such a reach rests on",
                 "each adapter's answer to the harness requirements of COR-079 point 6",
                 tuple(
-                    f"{adapter}: `{requirement}` is "
-                    f"{agent_start_answers.in_words(target_root, adapter, requirement)}"
-                    for adapter in sorted({reach.adapter for reach in grants.reaches})
-                    for requirement in agent_start_answers.REQUIREMENTS
+                    f"{rest.adapter}: `{rest.requirement}` is {rest.answer}"
+                    for rest in rests_on(target_root, grants)
                 ),
             )
         )
@@ -225,6 +246,18 @@ def blocks(target_root: Path) -> list[Block]:
     return found
 
 
+def rests_on(target_root: Path, grants: agent_grants.Grants) -> tuple[RestsOn, ...]:
+    """Each adapter's answer to the harness requirements of COR-079 point 6, for the
+    adapters some reach is through."""
+    return tuple(
+        RestsOn(
+            adapter, requirement, agent_start_answers.in_words(target_root, adapter, requirement)
+        )
+        for adapter in sorted({reach.adapter for reach in grants.reaches})
+        for requirement in agent_start_answers.REQUIREMENTS
+    )
+
+
 def _reach_lines(target_root: Path, grants: agent_grants.Grants) -> Iterator[str]:
     deployed = target_root / agents.DEPLOYED_AGENTS
     for reach in grants.reaches:
@@ -237,7 +270,7 @@ def _reach_lines(target_root: Path, grants: agent_grants.Grants) -> Iterator[str
             yield f"{head}, so the grant reaches none"
         else:
             yield f"\u26a0 {head}, and the grant reaches none"
-            yield f"    why: {_why(reach)}"
+            yield f"    why: {unmet(reach)}"
             yield f"    mend: {_mend(target_root, reach, document)}"
         copy = deployed / f"{reach.agent}.md"
         if reach.adapter == agents.COPIES_ADAPTER and not agents.carries_deploy_mark(copy):
@@ -321,7 +354,8 @@ _ALIKE_ON_EVERY_HARNESS = (
 )
 
 
-def _why(reach: agent_grants.Reach) -> str:
+def unmet(reach: agent_grants.Reach) -> str:
+    """Why the grant reaches no agent through the category."""
     if reach.value is None and reach.key is not None:
         return f"`{reach.key}` in the overlay is a key with no value"
     return reach.why
@@ -361,6 +395,22 @@ def _mend(target_root: Path, reach: agent_grants.Reach, document: Mapping[str, A
         f"The choice stands. The {reach.adapter} adapter's deploy writes it once its harness is "
         "measured to hold such a grant."
     )
+
+
+def _mending_commands(
+    target_root: Path, reach: agent_grants.Reach, document: Mapping[str, Any]
+) -> tuple[str, ...]:
+    """The commands among what `_mend` says: naming the point's first choice, or each agent
+    a person may appoint instead."""
+    if reach.value is None:
+        if reach.key is not None and reach.key != reach.category:
+            return ()
+        if agent_category_plan.plan(target_root, reach.category).agent is not None:
+            return ("pkit agents reconcile --write",)
+    elif reach.part not in _MENDED_BY_APPOINTING:
+        return ()
+    names = agent_category_plan.can_be_appointed(document)
+    return tuple(f"pkit agents appoint {reach.category} {name}" for name in names)
 
 
 def _fill(target_root: Path, reach: agent_grants.Reach, document: Mapping[str, Any]) -> str:

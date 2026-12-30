@@ -23,7 +23,8 @@ from project_kit.status_deployed import Deployed, RulesIndex, Settings
 from project_kit.status_part import Part, PartName, read_part, unread_mapping, why
 
 if TYPE_CHECKING:
-    from project_kit.agent_grant_report import Block
+    from project_kit.agent_grant_report import Block, Finding, RestsOn
+    from project_kit.agent_grants import Reach
     from project_kit.agents_overlay import AgentFindings, UnmatchedPath
     from project_kit.capability_plans import Suggestion
     from project_kit.connections import Wiring
@@ -115,6 +116,17 @@ class AgentDefinitions:
 
 
 @dataclass(frozen=True)
+class AgentGrants:
+    """The agents each grant reaches through the project's choice, what a reach rests on,
+    what is wrong with one, and the text `pkit agents` shows of them all."""
+
+    reaches: tuple[Reach, ...]
+    rests_on: tuple[RestsOn, ...]
+    findings: tuple[Finding, ...]
+    blocks: tuple[Block, ...]
+
+
+@dataclass(frozen=True)
 class ProjectParts:
     """Every part read of a project that has project-kit installed."""
 
@@ -137,7 +149,7 @@ class ProjectParts:
     decisions: Part[Decisions]
     skill_definitions: Part[Definitions]
     agent_definitions: Part[AgentDefinitions | None]
-    agent_grants: Part[tuple[Block, ...]]
+    agent_grants: Part[AgentGrants]
 
     def untold(self) -> Iterator[tuple[PartName, str]]:
         """Each thing that could not be told, with the part it belongs to, in the order
@@ -531,14 +543,22 @@ def _agent_definitions(
     )
 
 
-def _agent_grants(target_root: Path) -> Part[tuple[Block, ...]]:
+def _agent_grants(target_root: Path) -> Part[AgentGrants]:
     """The agents each grant reaches through the project's choice, by `pkit agents`' own
     report (COR-079 point 8). An overlay that does not read is the agent definitions' to
     say, so nothing is said of it here."""
     from project_kit import agent_grant_report, agent_grants
 
     try:
-        return Part(tuple(agent_grant_report.blocks(target_root)))
+        grants = agent_grants.read(target_root)
+        return Part(
+            AgentGrants(
+                reaches=grants.reaches,
+                rests_on=agent_grant_report.rests_on(target_root, grants),
+                findings=tuple(agent_grant_report.findings(target_root)),
+                blocks=tuple(agent_grant_report.blocks(target_root)),
+            )
+        )
     except agent_grants.OverlayUntold:
         return Part(None)
     except Exception as exc:  # whatever the report meets, status says so and goes on

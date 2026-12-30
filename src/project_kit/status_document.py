@@ -10,6 +10,7 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
+from project_kit.agent_grant_report import unmet
 from project_kit.status_backbone import LatestRelease
 from project_kit.status_findings import status_findings
 from project_kit.status_reading import InstalledCapability, ProjectParts, StatusReading
@@ -41,6 +42,8 @@ def document(reading: StatusReading) -> dict[str, Any]:
         "upgrade_unfinished": backbone.incomplete if backbone is not None else None,
         "installed_capabilities": _installed(parts),
         "available_capabilities": _available(parts),
+        "agent_grants": _agent_grants(parts),
+        "agent_start_support": _agent_start_support(parts),
         "findings": [
             {
                 "part": finding.part.value,
@@ -91,6 +94,35 @@ def _available(parts: ProjectParts) -> list[dict[str, Any]] | None:
         {"name": c.name, "version": c.version, "purpose": c.purpose}
         for c in available
         if c.name not in held
+    ]
+
+
+def _agent_grants(parts: ProjectParts) -> list[dict[str, Any]] | None:
+    """What each agent category in a grant comes to, for each adapter that deploys agents."""
+    grants = parts.agent_grants.value
+    if grants is None:
+        return None
+    return [
+        {
+            "agent": reach.agent,
+            "category": reach.category,
+            "adapter": reach.adapter,
+            "chosen": list(reach.value) if reach.value is not None else None,
+            "reaches": reach.writes,
+            "reason": unmet(reach) if reach.writes is None else None,
+        }
+        for reach in grants.reaches
+    ]
+
+
+def _agent_start_support(parts: ProjectParts) -> list[dict[str, str]] | None:
+    """What each of those adapters declares of the requirements such a reach rests on."""
+    grants = parts.agent_grants.value
+    if grants is None:
+        return None
+    return [
+        {"adapter": rest.adapter, "requirement": rest.requirement, "answer": rest.answer}
+        for rest in grants.rests_on
     ]
 
 

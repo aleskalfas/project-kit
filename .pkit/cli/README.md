@@ -2084,6 +2084,12 @@ Last under **Agents**, and only where a grant names an agent category or rests o
   - `origin` — `kit-shipped`, `incubated-in-repo` or `externally-sourced`
   - `source` — for one pulled from another repository, its `repository` and the `ref` it is pinned at, or `null` for any other, and where its pin could not be told
 - `available_capabilities` — each capability that ships with the running pkit and is not installed, by name, with its `name`, `version` and `purpose`, the last two `null` where its package does not read. The list is `null` where either side of it could not be told.
+- `agent_grants` — each agent category an agent's grant names, for each adapter that deploys agents, or `null` where that could not be told:
+  - `agent`, `category` and `adapter`
+  - `chosen` — the agents the overlay names for the category, or `null` where it gives none a value
+  - `reaches` — the agent the deploy writes into the grant, or `null` where it writes none
+  - `reason` — why it writes none, a sentence for a person to read, or `null` where it writes one
+- `agent_start_support` — what each of those adapters declares of each harness requirement such a grant rests on, with its `adapter`, the `requirement`, and the `answer` in words for a person to read. It is `null` where `agent_grants` is.
 - `findings` — what status found wrong, in the order of the text:
   - `part` — the part it is about, from the set below
   - `sentence` — the finding, for a person to read
@@ -2095,7 +2101,7 @@ Last under **Agents**, and only where a grant names an agent category or rests o
   - `newer` — whether it is newer than `version` above, or `null` where the two could not be compared
   - `reason` — why it was not checked, or `null` where it was
 
-The set of `part` is `version`, `upgrade`, `workspace`, `settings`, `skills`, `agents`, `rules-index`, `available-capabilities`, `installed-capabilities`, `suggestions`, `documentation`, `friction`, `rule-sets`, `connections`, `data-points`, `decisions`, `skill-definitions` and `agent-definitions`. A role nothing provides, a data point nothing fills and an optional category the overlay leaves undefined are no findings: the text shows them, and none is a fault.
+The set of `part` is `version`, `upgrade`, `workspace`, `settings`, `skills`, `agents`, `rules-index`, `available-capabilities`, `installed-capabilities`, `suggestions`, `documentation`, `friction`, `rule-sets`, `connections`, `data-points`, `decisions`, `skill-definitions` and `agent-definitions`. A role nothing provides, a data point nothing fills and an optional category the overlay leaves undefined are no findings: the text shows them, and none is a fault. What `pkit validate` finds of the agents a grant reaches is a finding here too, in the same words.
 
 Makes no changes.
 

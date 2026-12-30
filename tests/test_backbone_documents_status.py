@@ -22,6 +22,7 @@ from project_kit.status_backbone import LatestRelease
 from project_kit.status_document import document
 from project_kit.status_part import Part, PartName
 from project_kit.status_reading import InstalledCapability, StatusReading, read_status
+from tests import agent_point_world as world
 from tests.adopter_repo import GitRepo, MakeAdopterRepo
 from tests.backbone_documents import JSON_OPTION, document_of, invoke
 from tests.document_contracts import Contract, Form, check
@@ -80,6 +81,20 @@ STATUS = Contract(
                 "available_capabilities[].name": "str",
                 "available_capabilities[].version": "str|null",
                 "available_capabilities[].purpose": "str|null",
+                "agent_grants": "list|null",
+                "agent_grants[]": "object",
+                "agent_grants[].agent": "str",
+                "agent_grants[].category": "str",
+                "agent_grants[].adapter": "str",
+                "agent_grants[].chosen": "list|null",
+                "agent_grants[].chosen[]": "str",
+                "agent_grants[].reaches": "str|null",
+                "agent_grants[].reason": "str|null",
+                "agent_start_support": "list|null",
+                "agent_start_support[]": "object",
+                "agent_start_support[].adapter": "str",
+                "agent_start_support[].requirement": "str",
+                "agent_start_support[].answer": "str",
                 "findings": "list",
                 "findings[]": "object",
                 "findings[].part": "str",
@@ -146,10 +161,24 @@ def test_the_status_document_holds_its_contract(
     (repo.root / ".pkit" / "manifest.yaml").write_text("broken: [\n", encoding="utf-8")
     unread = document_of(invoke("status", JSON_OPTION))
 
+    staged = make_adopter_repo(root=tmp_path / "staged")
+    world.definer(staged)
+    world.write_guide(staged, f"[Read, Agent(<{world.CATEGORY}>)]")
+    world.measured(staged)
+    world.support_answers(staged)
+    monkeypatch.chdir(staged.root)
+    world.choose(staged, "product-sketcher")
+    reached = document_of(invoke("status", JSON_OPTION))
+    world.choose(staged, "nobody")
+    unreached = document_of(invoke("status", JSON_OPTION))
+
     parts = [part.value for part in PartName]
     check(
         STATUS,
-        {"not installed": [not_installed], "installed": [installed, built, part_unread, unread]},
+        {
+            "not installed": [not_installed],
+            "installed": [installed, built, part_unread, unread, reached, unreached],
+        },
         enumerations={
             "installed_capabilities[].origin": _ORIGINS,
             "findings[].part": parts,

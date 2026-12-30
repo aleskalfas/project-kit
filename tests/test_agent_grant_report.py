@@ -123,6 +123,57 @@ def test_both_reports_show_one_text(repo: AdopterRepo) -> None:
     assert status and all(line.strip() in shown for line in status if "Agents a" not in line)
 
 
+def _document() -> dict[str, Any]:
+    document: dict[str, Any] = json.loads(_says("status", "--json"))
+    return document
+
+
+def test_the_status_document_tells_what_each_grant_reaches(repo: AdopterRepo) -> None:
+    document = _document()
+    assert document["agent_grants"] == [
+        {
+            "agent": GUIDE,
+            "category": CATEGORY,
+            "adapter": "claude-code",
+            "chosen": [CHOSEN],
+            "reaches": CHOSEN,
+            "reason": None,
+        }
+    ]
+    support = {rest["requirement"]: rest["answer"] for rest in document["agent_start_support"]}
+    assert support == {
+        "session-agent-start-narrowed": "supported on version 2.1.358, for several agents named",
+        "helper-start-narrowed": "not-achievable on version 2.1.358",
+        "started-agent-is-deployed": "unanswered",
+    }
+
+
+def test_the_status_document_finds_a_choice_nobody_offers_with_the_commands_that_mend_it(
+    repo: AdopterRepo,
+) -> None:
+    _uninstalled(repo, "quick")
+    _copies(repo, {CATEGORY: {"agent": CHOSEN, "part": None}})
+    document = _document()
+    (grant,) = document["agent_grants"]
+    assert grant["reaches"] is None and f"{CHOSEN} is no candidate" in grant["reason"]
+    found = {f["sentence"].split(",")[0]: f for f in document["findings"]}
+    assert found[f"In {OVERLAY}"]["commands"] == [f"pkit agents appoint {CATEGORY} {DEFAULT}"]
+    assert found[f"In {COPY}"]["commands"] == ["pkit sync"]
+
+
+def test_a_choice_left_open_is_mended_by_the_command_that_fills_it(repo: AdopterRepo) -> None:
+    world.write_overlay_text(repo, install.AGENTS_OVERLAY_SEED)
+    found = {f["sentence"].split(",")[0]: f for f in _document()["findings"]}
+    assert found[f"In {OVERLAY}"]["commands"] == ["pkit agents reconcile --write"]
+
+
+def test_an_overlay_that_does_not_read_leaves_the_grants_untold(repo: AdopterRepo) -> None:
+    world.write_overlay_text(repo, "broken: [\n")
+    document = _document()
+    assert document["agent_grants"] is None and document["agent_start_support"] is None
+    assert any(told["part"] == "agent-definitions" for told in document["could_not_tell"])
+
+
 # --- the overlay's choice ----------
 
 

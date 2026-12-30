@@ -19,7 +19,8 @@ body: >
   agents named. It warns of every other choice that reaches nobody, with what
   mends it, and of a deployed copy out of date with what its grant now reaches.
   `pkit agents` and `pkit status` show each such grant, who can be chosen and
-  what the reach rests on. An adapter's answer to
+  what the reach rests on, and `pkit status --json` gives programs the same. An
+  adapter's answer to
   `session-agent-start-narrowed` may say in `agents_named` whether one agent or
   several were measured; left out, one. `pkit capabilities install --plan` names
   each agent point the capability defines, with the agent its install would name.

@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from project_kit import workspace
 from project_kit.status_backbone import Backbone, Standing
 from project_kit.status_part import PartName
-from project_kit.status_reading import AgentDefinitions, ProjectParts
+from project_kit.status_reading import AgentDefinitions, AgentGrants, ProjectParts
 
 if TYPE_CHECKING:
     from project_kit.connections import RoleBinding, Wiring
@@ -50,6 +50,7 @@ def status_findings(parts: ProjectParts) -> list[StatusFinding]:
         *_connections(parts.connections.value),
         *_data_points(parts),
         *_overlay_paths(parts.agent_definitions.value),
+        *_grants(parts.agent_grants.value),
     ]
 
 
@@ -236,4 +237,14 @@ def _overlay_paths(definitions: AgentDefinitions | None) -> Iterator[StatusFindi
             PartName.AGENT_DEFINITIONS,
             f"An overlay path an agent reads matches no file, {unmatched.phrase}: "
             f"{UNMATCHED_REMEDY}.",
+        )
+
+
+def _grants(grants: AgentGrants | None) -> Iterator[StatusFinding]:
+    """What `pkit validate` finds of the agents a grant reaches, in its own words."""
+    for finding in grants.findings if grants is not None else ():
+        yield StatusFinding(
+            PartName.AGENT_DEFINITIONS,
+            f"In {finding.location}, {finding.message}",
+            finding.commands,
         )
