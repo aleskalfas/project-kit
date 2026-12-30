@@ -180,7 +180,8 @@ def test_the_option_stands_in_for_the_question(
 
 
 def test_the_shipped_deploy_writes_the_agent_into_the_grant(repo: AdopterRepo) -> None:
-    """The transition brings the shipped adapter, whose own deploy ran before the choice."""
+    """The transition brings the shipped adapter. The suite runs none of its scripts inside
+    a transition, so the copy found here is the work of the deploy after the choice."""
     _behind(repo)
     _says("upgrade", OPTION)
     guide = (repo.root / ".claude" / "agents" / f"{GUIDE}.md").read_text(encoding="utf-8")
