@@ -200,16 +200,19 @@ TERM-hand-off:
 TERM-languages-checks:
   name: language's checks
   status: active
-  definition: "bundle of tools, settings and numbers for one kind of source file, such as Python files, brought by a capability of its own"
+  definition: "bundle of tools, settings and numbers for one kind of source file, or several the same tools read, brought by a capability of its own"
   pkit:
     friction:
       anchors:
         path:
+          - .pkit/capabilities/software-engineering-javascript/scripts/**
+          - .pkit/capabilities/software-engineering-javascript/settings/**
           - .pkit/capabilities/software-engineering-python/scripts/**
           - .pkit/capabilities/software-engineering-python/settings/**
         record:
           - software-engineering:DEC-005#4
           - software-engineering:DEC-005#9
+          - software-engineering:DEC-023#1
           - COR-017
           - COR-026
           - COR-031
@@ -420,7 +423,7 @@ The words of the domain and what each means. A term's id is stable, and its name
 
 ## TERM-languages-checks — language's checks
 
-**Example:** `software-engineering-python` brings ruff and its settings for Python. A project that writes Python installs it beside software-engineering ([DEC-005 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#4-a-capability-for-each-language-fills-the-floors-slot)).
+**Example:** `software-engineering-python` brings ruff and its settings for Python. A project that writes Python installs it beside software-engineering ([DEC-005 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#4-a-capability-for-each-language-fills-the-floors-slot)). `software-engineering-javascript` brings Biome and its settings for JavaScript, TypeScript and style sheets together, since Biome reads all three.
 
 **Distinctions:**
 

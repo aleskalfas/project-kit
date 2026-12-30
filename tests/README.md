@@ -477,6 +477,16 @@ markers for the entry-point router (`_make_adopter` in `test_router.py`) — sta
 as they are. Their tests assert on the synthetic values; a real install would
 change what they test, not just how the tree is built.
 
+## The tools of the JavaScript bundle
+
+The tests of software-engineering-javascript run the real Biome, at the version
+the lock in `tests/javascript_tools/` pins. Install it once in each checkout,
+with `npm ci --ignore-scripts` in that folder. Where it is not installed, the
+tests that need it are skipped, and say so. In CI, whose workflow installs it,
+they fail instead. A new version goes into `package.json` and the lock there,
+and into `scripts/_lib/installed.py` of the capability: a test holds the two to
+one version.
+
 ## A repository a test commits in
 
 **A fixture that commits turns signing off in its temporary repository**
