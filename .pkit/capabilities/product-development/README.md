@@ -147,6 +147,7 @@ pkit:
         - .pkit/agents/README.md#appointing-an-agent
         - .pkit/lifecycle/manifest.md#a-point-whose-entries-are-candidate-agents
         - .pkit/lifecycle/manifest.md#where-a-project-filler-file-lives-the-address-to-path-mapping
+        - .pkit/lifecycle/upgrade-flow.md#who-fills-an-agent-category
         - .pkit/adapters/claude-code/README.md#harness-support-harness-supportyaml
         - .pkit/cli/README.md#agent-runs
         - .pkit/cli/README.md#merge-target
@@ -661,7 +662,7 @@ Say you plan a café and write to the guide from your phone: "Can I see ordering
 
 Your project chooses one sketcher, and it draws every sketch ([COR-079](../../decisions/core/COR-079-agent-grant-from-point.md) points 1 and 2). `product-sketcher` comes with this capability. Another capability you install may offer one too, and so may your own project.
 
-- **The first choice.** The install asks whether the guide may start `product-sketcher` ([the agents README, "Appointing an agent"](../../agents/README.md#appointing-an-agent)). Where nobody asked you, or you did not say yes, ask the guide for a sketch. It says that it reaches no sketcher, and offers to choose one with you.
+- **The first choice.** The install asks whether the guide may start `product-sketcher` ([the agents README, "Appointing an agent"](../../agents/README.md#appointing-an-agent)). An upgrade of pkit asks too, once it is done, while nobody is chosen ([the upgrade flow, "Who fills an agent category"](../../lifecycle/upgrade-flow.md#who-fills-an-agent-category)). Where nobody asked you, or you did not say yes, ask the guide for a sketch. It says that it reaches no sketcher, and offers to choose one with you.
 - **To choose another,** ask the guide who else can draw. It names each one, who offers it, and what they promise of it. On your yes to that one, it makes the choice and commits it.
 - **Then start a new session with the guide.** It learns who draws when its session starts. One you take up again keeps its old instructions.
 - **What the choice changes:** the line `product-development.sketcher` in your overlay, `.pkit/agents/project/overlay.yaml` <!-- unanchored: named as the file the choice is written to, which the agents README, linked and anchored here, states -->, and the deployed copy of the guide. No sketch you have changes.
