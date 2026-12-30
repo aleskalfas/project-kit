@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1180" font-family="Helvetica, Arial, sans-serif">
+<rect width="900" height="1180" fill="#ffffff"/>
+<text x="40" y="58" font-size="34" font-weight="700" fill="#1b1f24">From goal to task, and who holds what</text>
+<text x="40" y="104" font-size="22" fill="#57606a">What we pursue</text><text x="640" y="104" font-size="22" fill="#57606a">Who holds it</text>
+<g stroke="#8c959f" stroke-width="3" fill="none">
+<path d="M300 236 V256 M300 256 H165 V276 M300 256 H435 V276"/>
+<path d="M165 436 V456 M165 456 H105 V476 M165 456 H225 V476"/>
+<path d="M105 636 V656 M105 656 H75 V676 M105 656 H165 V676"/>
+</g>
+<g stroke-width="3">
+<rect x="40" y="126" width="520" height="110" rx="12" fill="#ddf4ff" stroke="#0969da"/>
+<rect x="40" y="276" width="250" height="160" rx="12" fill="#dafbe1" stroke="#1a7f37"/>
+<rect x="310" y="276" width="250" height="160" rx="12" fill="#f6f8fa" stroke="#8c959f" stroke-dasharray="9 7"/>
+<rect x="40" y="476" width="130" height="160" rx="12" fill="#fff8c5" stroke="#9a6700"/>
+<rect x="180" y="476" width="130" height="160" rx="12" fill="#fff8c5" stroke="#9a6700"/>
+<rect x="40" y="676" width="80" height="80" rx="10" fill="#ffffff" stroke="#57606a"/>
+<rect x="130" y="676" width="80" height="80" rx="10" fill="#ffffff" stroke="#57606a"/>
+</g>
+<g fill="#1b1f24">
+<text x="60" y="164" font-size="26" font-weight="700">Goal</text><text x="60" y="196" font-size="21">Agents rewrite two projects</text><text x="60" y="222" font-size="21">almost alone, in good quality</text>
+<text x="58" y="312" font-size="26" font-weight="700">Focus</text><text x="150" y="312" font-size="20" fill="#1a7f37">running</text><text x="58" y="346" font-size="20">Keep direction</text><text x="58" y="372" font-size="20">without a session's</text><text x="58" y="398" font-size="20">memory</text>
+<text x="328" y="312" font-size="26" font-weight="700">Focus</text><text x="420" y="312" font-size="20" fill="#57606a">set aside</text><text x="328" y="346" font-size="20">Test web apps</text><text x="328" y="372" font-size="20">Back when: we agree</text><text x="328" y="398" font-size="20">how to keep control</text>
+<text x="54" y="512" font-size="24" font-weight="700">Result</text><text x="54" y="546" font-size="18">A fresh</text><text x="54" y="570" font-size="18">manager</text><text x="54" y="594" font-size="18">takes over</text>
+<text x="194" y="512" font-size="24" font-weight="700">Result</text><text x="194" y="546" font-size="18">You see the</text><text x="194" y="570" font-size="18">whole plan</text><text x="194" y="594" font-size="18">on one page</text>
+<text x="53" y="723" font-size="22" font-weight="700">Task</text><text x="143" y="723" font-size="22" font-weight="700">Task</text>
+<text x="640" y="172" font-size="26" font-weight="700">You</text><text x="640" y="204" font-size="20">goals, rules, money</text>
+<text x="640" y="322" font-size="26" font-weight="700">Main manager</text><text x="640" y="354" font-size="20">the order between</text><text x="640" y="380" font-size="20">areas</text>
+<text x="640" y="522" font-size="26" font-weight="700">Area manager</text><text x="640" y="554" font-size="20">cuts focuses into</text><text x="640" y="580" font-size="20">results and tasks</text>
+<text x="640" y="712" font-size="26" font-weight="700">Builder</text><text x="640" y="744" font-size="20">one task</text>
+</g>
+<g stroke="#d0d7de" stroke-width="2"><path d="M610 256 H870 M610 456 H870 M610 656 H870"/></g>
+<text x="40" y="828" font-size="28" font-weight="700" fill="#1b1f24">Eight levels to test, one by one</text>
+<g font-size="21" fill="#1b1f24">
+<g><circle cx="54" cy="862" r="9" fill="#1a7f37"/><text x="78" y="869">1  One manager, one task</text></g>
+<g><circle cx="54" cy="896" r="9" fill="#1a7f37"/><text x="78" y="903">2  One result of several tasks</text></g>
+<g><circle cx="54" cy="930" r="9" fill="#1a7f37"/><text x="78" y="937">3  Several builders at once</text></g>
+<g><circle cx="54" cy="964" r="9" fill="#cf222e"/><text x="78" y="971" font-weight="700">4  Several focuses, one manager</text></g>
+<g><circle cx="54" cy="998" r="9" fill="#cf222e"/><text x="78" y="1005">5  The order turns over</text></g>
+<g><circle cx="54" cy="1032" r="9" fill="#8c959f"/><text x="78" y="1039">6  Several areas, a manager each</text></g>
+<g><circle cx="54" cy="1066" r="9" fill="#8c959f"/><text x="78" y="1073">7  A main manager above them</text></g>
+<g><circle cx="54" cy="1100" r="9" fill="#8c959f"/><text x="78" y="1107">8  Several projects under one goal</text></g>
+<circle cx="564" cy="862" r="9" fill="#1a7f37"/><text x="588" y="869">works today</text>
+<circle cx="564" cy="964" r="9" fill="#cf222e"/><text x="588" y="971">fails today: we start here</text>
+<circle cx="564" cy="1032" r="9" fill="#8c959f"/><text x="588" y="1039">you do it by hand,</text><text x="588" y="1066">or not tried</text>
+</g></svg>

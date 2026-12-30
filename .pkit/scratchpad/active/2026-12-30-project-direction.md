@@ -56,6 +56,8 @@ All of this is about **work**: which Task, whose, in what state. An EPIC also sa
 
 A first proposal, for discussion. It asks two questions apart: **what** is pursued, and **who** holds it.
 
+![A goal at the top, two focuses under it, one running and one set aside, then results and tasks, with who holds each beside it, and the eight levels to test below](2026-12-30-project-direction-units.svg)
+
 | Unit | The question it answers | Example | Ends when | Held by |
 |---|---|---|---|---|
 | **Goal** | Why do we do any of this? | Agents rewrite two projects almost alone, in good quality | The person says it is reached | The person |
