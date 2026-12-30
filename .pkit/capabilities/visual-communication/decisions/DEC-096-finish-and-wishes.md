@@ -1,7 +1,7 @@
 ---
 id: DEC-096
 title: A brand's finish, the person's wishes about its look and its way of drawing are written down, and whoever draws reads them first
-status: proposed
+status: accepted
 date: 2026-12-30
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
