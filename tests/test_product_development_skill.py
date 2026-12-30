@@ -8,7 +8,8 @@ Held here:
 - **it matches the commands it walks**: every `pkit product` command it names is one the capability
   registers. Every command `sketching.md` runs is declared in the skill's `wraps_commands`, takes
   each option it is given, and carries the person's word where it writes on that word;
-- **what one part cites in another is there,** a step or a heading;
+- **what one part cites in another is there,** a step or a heading, and each part that asks how a
+  thing was leads to the one that holds the questions;
 - **the examples of `sketching.md` run as they stand,** the one of a control that stops in between
   among them.
 
@@ -36,6 +37,7 @@ SKILL = pd.CAPABILITY / "skills" / "product-development"
 MAIN = SKILL / "product-development.md"
 DEPLOYED = REPO / ".claude" / "skills" / "product-development"
 SKETCHING = "sketching.md"
+QUESTIONS = "questions-of-a-thing.md"
 PARTS = tuple(sorted(path.name for path in SKILL.glob("*.md") if path != MAIN))
 
 #: How the skill has a command of the capability run, and the one of the backbone it has run.
@@ -258,6 +260,14 @@ def test_each_step_or_heading_a_part_cites_in_another_exists() -> None:
         for name, steps in ((MAIN.name, ITEM), *((part, STEP) for part in PARTS))
     }
     assert [each for each in sorted(cited) if each[2] not in holds.get(each[1], set())] == []
+
+
+@pytest.mark.parametrize("name", ["research.md", "field-places.md", SKETCHING])
+def test_each_part_that_asks_how_a_thing_was_leads_to_the_questions(name: str) -> None:
+    """Those three ask of a thing before it is researched, written down or sketched, and the part
+    with the questions leads back to each."""
+    assert f"`{QUESTIONS}`" in _text(name)
+    assert name in {cited for cited, _ in _cited(_text(QUESTIONS))}
 
 
 # --- the example ------------------------------------------------------------------------------
