@@ -2,7 +2,7 @@
 id: DEC-015
 title: A sketch of how a real thing worked is reviewed against the research's own passages
 status: accepted
-date: 2026-12-31
+date: 2026-12-30
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
@@ -14,9 +14,9 @@ This says how well a fact is backed, never that it is true. A wrong source still
 
 ## Context
 
-- **The person's word,** on 2026-12-31: what they need from research is the truth about how things worked. They cannot check each fact, so the capability must secure it, and a reviewer should grill the sketch or what lies beneath it.
+- **The person's word,** on 2026-12-30: what they need from research is the truth about how things worked. They cannot check each fact, so the capability must secure it, and a reviewer should grill the sketch or what lies beneath it.
 - **What went wrong.** A storyboard showed a control as a switch, open or shut. The project's own passages said that it stops anywhere in between. No sentence was false: what misled was left out. Checking each sentence against its source would not have found it.
-- **What was tried,** on 2026-12-31. An agent read 160 of the product's 914 passages, about 85,000 characters, and then that storyboard's words. The 160 were picked beforehand by a list of words for the control. Nobody told it of the fault. It put the omission first, and found five more points. Another agent accepted what held in a corrected storyboard, and named what came from another model or had no source. Each took 35 to 40 seconds.
+- **What was tried,** on 2026-12-30. An agent read 160 of the product's 914 passages, about 85,000 characters, and then that storyboard's words. The 160 were picked beforehand by a list of words for the control. Nobody told it of the fault. It put the omission first, and found five more points. Another agent accepted what held in a corrected storyboard, and named what came from another model or had no source. Each took 35 to 40 seconds.
 - **What was not tried:** all of the passages, several runs, a review of pictures, or a looking run.
 - **What exists.** A looking run gives an agent one tool, which opens a file, and only the files handed over. An answer comes back only where one of them was opened ([pkit:ADR-132] point 3).
 
