@@ -84,6 +84,8 @@ A deep dive that follows a lead of a report names them, with `--follows <report>
 
 Split the task into parts, each a question within it, such as one on what fails and one on what is mended where. Propose them as a batch, as step 1 says, each part in a line with its question and a slug of its own, such as `roadside-repairs`; one researcher answers each. The person may add, drop or reword a part, and their one yes starts the whole batch (DEC-005 point 4).
 
+**A question about a control,** such as a steam knob, asks six things: how it was worked, what happened when it was let go, which values it could have and between which limits, what showed the value and said when to stop, how it was undone, and how fast it answered. Give the control a part of its own where that makes a question too long. A sketch of it later rests on these answers (`sketching.md`, "The six questions of a control").
+
 **With pictures, on the same yes.** Where the person would gain from seeing how things in the field looked, propose how many pictures each part may keep, such as "with up to 20 pictures from each". Before their yes, run the command below without `--person-decided`: it records nothing, and prints what the yes may cost at most and that each picture looked at goes to the model's provider. Tell the person the number and that highest cost together, such as "up to 20 pictures from each of two parts, at most some ten US dollars in all", with the figure the command prints, and where the pictures go. On their yes, run it with the flag, before you start any researcher (DEC-010 point 5):
 
 ```

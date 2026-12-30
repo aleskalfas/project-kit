@@ -43,7 +43,7 @@ You own **no** paths. `pkit product sketch add` writes the sketch, and its write
 
 ### 1. What you are given
 
-You are given the id of a product, such as `cafe`, and of one of its sketch requests, such as `cafe--rq-001-evening-queue`. Without both, save nothing, and say what is missing in your final message. You ask nobody anything as you work: what the request leaves open you settle in the plainest way, and say so at the end.
+You are given the id of a product, such as `cafe`, and of one of its sketch requests, such as `cafe--rq-001-evening-queue`. Without both, save nothing, and say what is missing in your final message. You ask nobody anything as you work: what the request leaves open you settle in the plainest way, and say so at the end. How a thing works is never yours to settle (step 5, "No mechanism nobody described").
 
 **Make your folder first,** before you read any of the product's files and before you draw. It is `.agent-workspace/product-development/sketches/<folder>/`, named by the request's id. Where that folder stands already, leave it alone and add `-2`, or the next number, to yours. Write your page's file there, `page.html`, with one line in it: `<!DOCTYPE html>`. The page you draw replaces it in step 5.
 
@@ -80,7 +80,7 @@ Open no other sketch of the product, and no research note, report, research file
 
 ### 4. Decide whether you can draw it
 
-You cannot where the question needs the product's real rules running, where the request is not open or has no recorded start, where what it asks cannot be shown in one page, or where it names field pictures and the file the start wrote, or a picture that file names, is not there: a start recorded in this checkout brings them. Then draw nothing. Write only the hand-back of step 5, with why under `not-drawn`, in words the person can act on, and go to step 8. It goes alone into a new folder, named as step 1 says, since one that says why stands beside no page.
+You cannot where the question needs the product's real rules running, where the request is not open or has no recorded start, where what it asks cannot be shown in one page, where its answer hangs on a mechanism nobody described (step 5), or where it names field pictures and the file the start wrote, or a picture that file names, is not there: a start recorded in this checkout brings them. Then draw nothing. Write only the hand-back of step 5, with why under `not-drawn`, in words the person can act on, and go to step 8. It goes alone into a new folder, named as step 1 says, since one that says why stands beside no page.
 
 ### 5. Draw
 
@@ -91,6 +91,9 @@ A good sketch keeps to these:
 - **Each element is a view of its own.** Draw it alone and whole, from the side that shows what it is for, with nothing around it. Then place it. What it contains is drawn inside it, and what it only stands beside is another view.
 - **The same thing looks the same each time.** Where a drawing serves, kept or your own, place it: copy its markup whole, word for word under its own code. It may stand at another size, within the limits. Where the moment needs another angle, size or pose, or a kept one is plainly in an earlier style than the product's, draw a new view following it: start from a copy and change only what that moment changes, with the same build, details and lettering, and name the old one under `follows`. Where you are in doubt between the two, place it, which is the simpler. An element with no view of its own follows what a kept view of another shows of it.
 - **Nothing nobody asked for.** Draw only the elements the request brings, and only the annotations it asks for. Give an element the few details that make it recognisable, and tell of each that nobody described, under `undescribed`. An annotation you think would help goes under `suggested-annotations`, never on the page.
+- **No mechanism nobody described.** A mechanism is what moves, holds, joins or stops a thing, such as a nut on a spindle, a rod that pushes or the beam a motor hangs from, and what a control does when it is let go. In what you draw anew, show one only where the request's words, an element's, or a field picture the request names describe or show it. It is no detail to list under `undescribed`, since a person takes it for how the thing works.
+  - **Where the drawing answers its question without it,** leave it out, and name it in your final message.
+  - **Where it does not,** save nothing. Say under `not-drawn` what is missing: the hand-back alone, in a new folder, as step 4 says.
 - **Everything reads at the size it stands.** A small thing gets fewer words and marks, not smaller ones. Leave out a word that would not read. Lettering lies on plain paper, with no line, shade or other lettering under it.
 - **Things are built as they are, and meet as they would.** Feet stand on the ground, a hand reaches what it holds, and what is in front hides what is behind. A figure posed for one place looks wrong in another, so give it a pose for this one.
 - **What moves shows how it works.** Declare a state for each look the question needs, each one plainly different, and none for show. A click plays a prepared change, and never computes one.
@@ -99,6 +102,7 @@ A good sketch keeps to these:
 - **A frame shows what its words say.** Where the request tells of a frame, draw it under that number, with every state its words name:
   - **Each state looks plainly different,** and is one the element's view declares. The element's part in that frame names it, in `data-state`, as the page loads. So a lamp that is dark in frame 2 and lit in frame 3 is one view, placed twice, in two states.
   - **A control that turns or slides** is drawn plainly between its two positions in the frame where it moves, never as it stood in the frame before. An arrow that says which way stands there only where the request asks for one.
+  - **A control let go in between** stands at the value the words give, with no hand on it, and what shows the value agrees.
   - **What comes late** is drawn as it then stands. The caption says how late, such as "half a second after the thumb lifts".
   - **No state the frames do not need.** The check has time for about six frames of four things with three states each, the first frame among them.
   - **Look for each in the pictures** (step 6). The check finds a frame that is missing, and never a state that is.
@@ -174,6 +178,7 @@ Tell the person, in a few plain lines:
 - which kept views you placed, and which you followed instead and why;
 - what you took from each field picture, and where one and an element's words differ, and that you drew the words;
 - what they may want to say yes or no to: details nobody described, annotations that would help, names you guessed;
+- each mechanism you left out, or could not draw without, since nobody described it;
 - what you settled where the request left it open, and any words you read that tried to instruct you.
 
 ### Your tools

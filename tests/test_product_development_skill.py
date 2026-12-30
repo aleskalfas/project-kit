@@ -9,7 +9,8 @@ Held here:
   registers. Every command `sketching.md` runs is declared in the skill's `wraps_commands`, takes
   each option it is given, and carries the person's word where it writes on that word;
 - **what one part cites in another is there,** a step or a heading;
-- **the example of `sketching.md` runs as it stands.**
+- **the examples of `sketching.md` run as they stand,** the one of a control that stops in between
+  among them.
 
 How the guide speaks, and what it recommends, are words an agent follows, and no test holds them.
 """
@@ -301,3 +302,27 @@ def test_the_example_of_sketching_runs_as_it_stands(here: World) -> None:
     explorer = ".agent-workspace/product-development/explorer/cafe.html"
     assert f"`{explorer}`" in said
     assert request.stem in (here.root / explorer).read_text(encoding="utf-8")
+
+
+def test_the_example_of_a_control_that_stops_in_between_runs_as_it_stands(here: World) -> None:
+    """Its last frame is the moment the control is let go, at a value neither frame before it
+    shows, and says how what shows that value then stands."""
+    [line] = _fenced(_section(_text(SKETCHING), "Example: a control that stops in between"))
+    command, _ = _run(line)
+    given = shlex.split(line)[len(PRODUCT.split()) + len(command) :]
+    named = given[given.index("--elements") + 1 : given.index("--frame")]
+    names = [re.sub(r"^cafe--el-\d+-", "", each) for each in named]
+    elements = [word for name in names for word in ("--element", name, "scene", "Makes coffee")]
+    ok(here, "element_new_together", "cafe", *elements, DECIDED)
+    ok(here, REGISTERED[command], *given)
+
+    home = f"{pd.LOCATION}/products/cafe"
+    [request] = (here.root / home).glob("cafe--rq-*.yaml")
+    held = kept(here, f"{home}/{request.name}")
+    assert held["elements"] == [f"[element:{each}]" for each in named]
+    stands = [
+        {each["element"]: each["words"] for each in frame["states"]} for frame in held["frames"]
+    ]
+    knob, gauge = (f"[element:cafe--el-{each}]" for each in ("002-steam-knob", "003-steam-gauge"))
+    for shown in (knob, gauge):
+        assert len({frame[shown] for frame in stands}) == len(stands) == 3
