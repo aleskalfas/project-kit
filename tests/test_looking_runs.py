@@ -1,4 +1,4 @@
-"""A looking run through the run command, `pkit agents run --look` (ADR-130).
+"""A looking run through the run command, `pkit agents run --look` (ADR-132).
 
 - the agent looks in a fresh folder of the run root that holds copies of the files handed
   over, each under the name given, and nothing else; the folder is gone once the run ends;
@@ -192,7 +192,7 @@ def test_a_file_that_is_not_a_regular_file_refuses_the_run(
 
 
 def test_a_run_folder_that_cannot_be_made_refuses_the_run(project: Project) -> None:
-    """As inside a sandbox, where the run root cannot be written (ADR-130 point 1)."""
+    """As inside a sandbox, where the run root cannot be written (ADR-132 point 1)."""
     project.state.write_text("a file where the state folder would lie", encoding="utf-8")
     answer = _answer(project.look(), 1)
     assert (answer["ending"], answer["refusal_cause"]) == ("refused", "run-folder")

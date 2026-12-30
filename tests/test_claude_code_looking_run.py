@@ -1,4 +1,4 @@
-"""The looking form of the Claude Code adapter's agent runner (ADR-130 points 1 to 4).
+"""The looking form of the Claude Code adapter's agent runner (ADR-132 points 1 to 4).
 
 - it starts the harness in the folder with one tool, the confined form's settings without
   the sandbox and its environment without what a shell uses, the restricted mode, and the
@@ -139,7 +139,7 @@ def test_the_command_line_is_the_looking_closed_set(runner: ModuleType, scene: S
     agents, settings = made.flag(seen, "--agents"), made.flag(seen, "--settings")
     [(name, definition)] = json.loads(agents).items()
     assert name.startswith("pkit-run-")
-    # The body as it stands: a looking run carries no operational rules (ADR-130 point 4).
+    # The body as it stands: a looking run carries no operational rules (ADR-132 point 4).
     assert definition == {
         "description": "Looks at one picture.",
         "prompt": "\nSay what you see.\n",
@@ -177,7 +177,7 @@ def test_the_command_line_is_the_looking_closed_set(runner: ModuleType, scene: S
 def test_the_settings_hold_the_run_without_a_sandbox(runner: ModuleType, scene: Scene) -> None:
     """The confined form's fixed values but the sandbox's, no list that lifts the read
     block, the denies of the settings files left out and of the sign-in files, and the
-    release's built-in plugins off (ADR-130 point 2)."""
+    release's built-in plugins off (ADR-132 point 2)."""
     sign_in = scene.home / "elsewhere" / ".credentials.json"
     sign_in.parent.mkdir()
     sign_in.write_text("{}", encoding="utf-8")
@@ -234,7 +234,7 @@ def test_the_environment_holds_only_what_the_harness_needs(
 
 
 def test_it_starts_where_no_release_is_tested(runner: ModuleType, scene: Scene) -> None:
-    """The confined form's range holds no release as shipped, and binds no look (ADR-130
+    """The confined form's range holds no release as shipped, and binds no look (ADR-132
     point 3)."""
     assert runner.TESTED_RANGE == ()
     answer = _run(runner, scene)
@@ -467,7 +467,7 @@ def test_why_it_is_withheld_holds_no_word_of_the_agents(runner: ModuleType, scen
 
 
 def test_a_harness_that_is_not_signed_in_is_told_as_that(runner: ModuleType, scene: Scene) -> None:
-    """As Claude Code 2.1.358 reports a start with no sign-in (ADR-130 point 2)."""
+    """As Claude Code 2.1.358 reports a start with no sign-in (ADR-132 point 2)."""
     told = "Not logged in · Please run /login"
     made.make(
         scene.harness,

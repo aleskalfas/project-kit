@@ -164,7 +164,7 @@ confined-run:
       layer: out-of-harness
       enforcement: none
 
-# A looking run (ADR-130): a run a command starts for an agent's eyes on a file that
+# A looking run (ADR-132): a run a command starts for an agent's eyes on a file that
 # came from a stranger, with one tool, which opens a file, and one folder, which holds
 # the files handed over (the README, "The looking form"). The harness holds the folder,
 # not the operating system, and the runner reads each call of the run in the harness's
@@ -199,7 +199,7 @@ looking-run:
       enforcement: native
       granularity: per-run
     # What stays open. No sandbox stands behind the harness's refusal: a file it opened
-    # outside the folder and did not report would go unseen (ADR-130 point 5).
+    # outside the folder and did not report would go unseen (ADR-132 point 5).
     filesystem-confinement:
       layer: out-of-harness
       enforcement: none

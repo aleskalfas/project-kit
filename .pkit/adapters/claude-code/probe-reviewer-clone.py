@@ -77,7 +77,7 @@ RESOLVER_MODULES = ("_agent_candidates.py", "_agent_reach.py")
 #: module imports (ADR-120), the one that passes the carried rules (ADR-123), its temp
 #: link's, the one that names the folders a confined run's shell is denied (ADR-118), its
 #: reader of a run's stream, those of its answer, of the harness's release and start and of
-#: a held run's settings, and the looking form's (ADR-130).
+#: a held run's settings, and the looking form's (ADR-132).
 RUNNER_MODULES = (
     "_sign_in.py",
     "_sign_in_links.py",

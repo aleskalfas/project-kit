@@ -13,7 +13,7 @@ and nowhere in a capability.
 run a person watches, ADR-066 point 10) or `confined` (the confined form, which
 every fixer's run takes where the harness holds it) with `carried_rules`, the
 text the agent's instructions end with (ADR-123), or `looking` (the looking
-form, for eyes on a stranger's file, ADR-130). With `folder`, the request
+form, for eyes on a stranger's file, ADR-132). With `folder`, the request
 may carry `local_settings_from`, the person's checkout, and, for a run in a
 reviewer's clone, `seat_permissions` (ADR-102 point 3). A request that carries
 any other key is refused, never run without it.
@@ -80,7 +80,7 @@ harness's stream: a start report that does not match the run's settings, any
 plugin it lists among them, or a hook, ends the run at once. The adapter's
 README, "The agent runner", states each part.
 
-**The looking form** (ADR-130). The run holds one tool, which opens a file, and
+**The looking form** (ADR-132). The run holds one tool, which opens a file, and
 starts in a folder that holds only the files the request names. The runner hands
 the agent's message back only where the harness's stream shows that the run did
 nothing but open them. `_looking_run.py` holds the form.
@@ -210,7 +210,7 @@ UNCONFINED_KEYS = frozenset({"folder", "local_settings_from", "seat_permissions"
 CONFINED_REQUEST_KEYS = (REQUEST_KEYS - UNCONFINED_KEYS) | {"confined", carried_rules.KEY}
 
 #: The keys of a looking request: the unconfined form's, without `UNCONFINED_KEYS`,
-#: with `looking`. It carries no operational rules (ADR-130 point 4).
+#: with `looking`. It carries no operational rules (ADR-132 point 4).
 LOOKING_REQUEST_KEYS = (REQUEST_KEYS - UNCONFINED_KEYS) | {looking_run.KEY}
 
 #: The keys of a request's `seat_permissions`: the seat's clone whose settings

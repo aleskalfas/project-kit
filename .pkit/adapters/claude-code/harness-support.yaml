@@ -142,14 +142,14 @@ requirements:
       `CLAUDE_CONFIG_DIR`, gets no looking run, since the run leaves that
       variable out. The runner starts a looking run on any release, reads the
       harness's report of each run, and withholds the answer where it does not
-      show that the run did nothing but open the files handed over (ADR-130
+      show that the run did nothing but open the files handed over (ADR-132
       point 3). So this range says what was tried, and bounds no run.
     # The release the runs below were made on. Only an author who has tried
     # another widens it (COR-047 point 2).
     harness_versions: ["2.1.358", "2.1.358"]
     evidence: >-
       Observed on Claude Code 2.1.358 on macOS on 26 December 2026, in five
-      runs by hand (ADR-130's Context) and one through the finished run
+      runs by hand (ADR-132's Context) and one through the finished run
       command (project-kit#4142). In the last three, with the runner's
       settings and environment, the start report listed one tool, `Read`, and
       no server or plugin, no hook was reported, and each call was in the
@@ -175,7 +175,7 @@ requirements:
       same: the adapter's runner ends the agent's instructions with them
       (ADR-123). A looking run holds no layer's rules, by decision: it holds
       one tool, which opens the files it was handed, and takes no step a
-      loaded rule governs (ADR-130 point 4). Unobserved: whether a session in a worktree under
+      loaded rule governs (ADR-132 point 4). Unobserved: whether a session in a worktree under
       `.claude/worktrees/` also loads the main checkout's files beside its own,
       and whether a confined run's rules hold after the harness shortens its
       context. The adopter keeps

@@ -1,5 +1,5 @@
 """The settings of a run that loads no settings file and is held by its own: a confined
-run's (ADR-066 point 3) and a looking run's (ADR-130 point 2).
+run's (ADR-066 point 3) and a looking run's (ADR-132 point 2).
 
 - **What they always hold** (`RUN_SETTINGS_FIXED`), and an object made of it (`placed`).
 - **The denies carried over** from the settings files such a run leaves out

@@ -4,7 +4,7 @@ custom:
   category: Added
 body: >
   `pkit agents run` takes a looking run, for an agent's eyes on a file that
-  came from a stranger (ADR-130). `--look <name>=<file>`, repeatable, names
+  came from a stranger (ADR-132). `--look <name>=<file>`, repeatable, names
   each file the agent may open. The command copies them into a fresh folder,
   has the adapter's runner start an agent that holds one tool, which opens a
   file, and removes the folder once the run ends. It hands back the agent's

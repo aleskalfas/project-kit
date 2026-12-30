@@ -59,7 +59,7 @@ Not tried: a researcher that starts a look under its deny and searches on from i
 
 ### 4. A helper looks, holding one picture and one tool
 
-- **One agent, the *picture viewer*,** shipped with the capability and started only by the command, or by the one for a second look (refinement per [product-development:DEC-013-numbers-on-pictures]), as a looking run ([pkit:ADR-130]): one tool, which opens a file, and one folder. The folder holds two files, the picture, and the words: its caption, and what is looked for.
+- **One agent, the *picture viewer*,** shipped with the capability and started only by the command, or by the one for a second look (refinement per [product-development:DEC-013-numbers-on-pictures]), as a looking run ([pkit:ADR-132]): one tool, which opens a file, and one folder. The folder holds two files, the picture, and the words: its caption, and what is looked for.
 - **One run for each picture,** so what is painted in one reaches the description of no other.
 - **It looks before it reads the words,** so they do not tell it what to see.
 - **What it writes,** in a closed form with a limit on each text's length:
@@ -127,7 +127,7 @@ Not tried: a researcher that starts a look under its deny and searches on from i
 
 ## Implications
 
-- **It rests on [pkit:ADR-130],** and lands no earlier.
+- **It rests on [pkit:ADR-132],** and lands no earlier.
 - **Schemas** only gain, so every valid file stays valid.
 - **Commands,** under `pkit product`, beside the look: one each to record the yes, write the page for looking, take pictures in, state an owner or a licence, record whether others can read the project, and remove. Validation fetches nothing and decodes nothing.
 - **The researcher's deny** admits the look beside the save, in the same strict form.

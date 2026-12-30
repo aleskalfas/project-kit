@@ -71,7 +71,7 @@ What crosses the boundary is ADR-066 point 2's, in three forms:
   instructions end with (`carried_rules`, ADR-123), starts the runner the
   clone's adapter registers, checks the clone after the run, and copies the
   run's files (`agent_confinement`, ADR-066 points 6 and 7).
-- **Looking** (ADR-130): the same without the folder, and in its place the files the
+- **Looking** (ADR-132): the same without the folder, and in its place the files the
   agent may open, each with its name in the run's folder. The backbone makes the
   folder, copies the files in and removes it after the run (`looking_runs`). It hands
   the agent's message on only where the runner says that it is not withheld.
@@ -180,7 +180,7 @@ class Request:
     clone (`review`, ADR-102). A confined run names neither, and names instead
     the `commit`, the command whose run rules hold it (`rules_of`, as
     `<capability>:<command>`) and the folder its files go to (`files_to`). A looking
-    run names none of these, and names instead the files it `looks` at (ADR-130).
+    run names none of these, and names instead the files it `looks` at (ADR-132).
 
     In each form the caller may pass the `lock` of its entry in the register of
     the clone's runs, by the descriptor this process inherited (ADR-125 point 1).
@@ -334,7 +334,7 @@ class AgentRun:
     or written.
 
     A finished looking run carries why its answer is `withheld`, its output then
-    empty, or None where the run did nothing but open its files (ADR-130 point 3)."""
+    empty, or None where the run did nothing but open its files (ADR-132 point 3)."""
 
     agent: str
     ending: str
@@ -629,12 +629,12 @@ def _run_in_review_clone(target_root: Path, request: Request, review: ReviewerCl
 
 
 def _run_looking(target_root: Path, request: Request) -> AgentRun:
-    """Run a looking request (ADR-130) in a folder made for it, which holds copies of its
+    """Run a looking request (ADR-132) in a folder made for it, which holds copies of its
     files and is removed on every exit (`looking_runs.folder`). The runner, and through
     it the agent's definition, is the project's the command runs in, as a review's is.
 
     A finished run whose runner gives no word on the answer is a run with no answer, so
-    nothing of it is handed on (ADR-130 point 3)."""
+    nothing of it is handed on (ADR-132 point 3)."""
     found = _runner_of(target_root, request)
     if isinstance(found, AgentRun):
         return found
