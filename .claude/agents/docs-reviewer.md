@@ -4,6 +4,7 @@
 # pkit-digest: sha256:afd5d3124ca4f658ab5fd963a617f42f506109ce177476beae8c805603019b3f
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Bash", "Write"]
 # pkit-overlay: {"project-conventions":["tech-docs/coding-conventions.md"]}
+# pkit-agent-categories: {}
 name: docs-reviewer
 description: Documentation reviewer of the software-engineering code-review 
   panel. Reviews a PR for documentation completeness (new public surface 

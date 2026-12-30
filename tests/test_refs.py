@@ -1701,7 +1701,12 @@ def test_admitting_a_withheld_entry_the_support_declaration_does_not_answer_is_a
         )
     else:
         path.write_text("requirements: [\n", encoding="utf-8")
-    found = _access_findings(kit_target)
+    # The tools that start an agent rest on another answer of the same file.
+    found = [
+        issue
+        for issue in _access_findings(kit_target)
+        if not issue.location.endswith("/agent_starting_tools")
+    ]
     assert [i.location for i in found] == [
         ".pkit/adapters/claude-code/tool-access.json/withheld_admits"
     ]
@@ -1819,8 +1824,6 @@ def test_two_categories_in_one_entry_are_an_error_that_says_how_to_write_them(
 ) -> None:
     _adapters(kit_target, ("claude-code", "deploy"))
     access = "tools: ['Agent(<p.sketcher>, <p.painter>)']\n"
-    assert _access_findings(kit_target, access) == []  # version 1 names no such tool
-    _measured(kit_target, "claude-code", several=True)
     [found] = _access_findings(kit_target, access)
     assert found.location == ".pkit/agents/project/a.md"
     assert "give each category an entry of its own" in found.diagnosis

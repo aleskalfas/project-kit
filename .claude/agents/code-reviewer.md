@@ -4,6 +4,7 @@
 # pkit-digest: sha256:541dbdf9c7eb0a4a2420ed7633ee49029f4765e6fdb571d907b5fb6f5b3def85
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Bash", "Write"]
 # pkit-overlay: {"project-conventions":["tech-docs/coding-conventions.md"]}
+# pkit-agent-categories: {}
 name: code-reviewer
 description: Generalist code reviewer — the "review this PR" headline of the 
   software-engineering code-review panel. Reviews a PR diff for 

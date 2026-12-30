@@ -4,6 +4,7 @@
 # pkit-digest: sha256:557d70d6eddf275598a524c91121b1f7922fcdb24d99f0daa0852ac736cd3339
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Bash", "Write"]
 # pkit-overlay: {"project-conventions":["tech-docs/coding-conventions.md"]}
+# pkit-agent-categories: {}
 name: security-reviewer
 description: Security specialist of the software-engineering code-review panel. 
   Reviews a PR diff for security defects — auth flaws, secrets passed in argv, 

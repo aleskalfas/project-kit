@@ -4,6 +4,7 @@
 # pkit-digest: sha256:e888a2812548bc65df91427d97eba1423d7b0c669a7ea21a8f017823d18b9e9e
 # pkit-tool-access: tools: ["Read", "Bash", "Skill", "Glob", "Grep", "Agent(business-researcher)"]
 # pkit-overlay: {}
+# pkit-agent-categories: {}
 name: lean-coach
 description: Guides a person through the lean method of validating a business 
   idea for a whole session, by the lean-business capability's skill; start it as

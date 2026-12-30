@@ -17,7 +17,7 @@
 # - `history` — each change: what `changed`, by its key here, the name as `name`; what stood
 #   `before` under each, one that held nothing left out; `why`, `by` and `at`.
 #
-# `pkit product element new` writes it, or `element new-scene` several scene elements, and `change`,
+# `pkit product element new` writes it, or `element new-together` several, and `change`,
 # `rename`, `move`, `mark` and `retire` change it, each on the person's yes. The body below is the
 # reference instance: valid, the schema's self-test.
 

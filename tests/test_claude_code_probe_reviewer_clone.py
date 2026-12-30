@@ -54,6 +54,8 @@ RUNNER_MODULES = (
     "_temp_link.py",
     "_shared_folders.py",
 )
+# The modules the resolver imports from the same folder, which the probe copies with it.
+RESOLVER_MODULES = ("_agent_candidates.py", "_agent_reach.py")
 DECLARATION = ADAPTER / "tool-access.json"
 
 # The runner imports its sign-in module by name from its own folder, which a script's
@@ -551,6 +553,8 @@ def scene(probe: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     here.mkdir()
     shutil.copy2(RUNNER, here / RUNNER.name)
     for name in RUNNER_MODULES:
+        shutil.copy2(ADAPTER / name, here / name)
+    for name in RESOLVER_MODULES:
         shutil.copy2(ADAPTER / name, here / name)
     _script(here / "_resolve_agent.py", IDENTITY_RESOLVER)
     seat = tmp_path / "seat"

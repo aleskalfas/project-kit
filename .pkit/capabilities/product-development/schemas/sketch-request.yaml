@@ -35,6 +35,10 @@
 # - `behaviour-notes` — how something in the sketch should work, each with its `number`, its
 #   `words` and the `elements` it involves. For a sketch drawn again, only those it adds. Who gave
 #   them and when are the first state's.
+# - `frames` — for a storyboard, what happens frame by frame: each frame by its `number` on the page,
+#   with the person's `words` for what happens there and, under `states`, each `element` whose state
+#   matters in it, with the `words` for how it stands, what comes when and how late among them. In a
+#   sketch drawn again, those of the request before it that the person kept, and those given anew.
 # - `states` — `open`, as it was written, then `withdrawn`, with `why`, where it was. Each keeps who
 #   set it and the moment, under `by` and `at`. Or then `fulfilled`, once a save made a sketch from
 #   it: the `sketch`, `[sketch:<id>]`, its `version` and the moment, `at`, and no one, since a save

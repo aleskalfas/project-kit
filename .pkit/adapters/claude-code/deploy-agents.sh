@@ -38,10 +38,11 @@
 #   reports "exists"; otherwise overwrites.
 # - The mark: each copy's front matter opens with the mark line, then the
 #   definition it was written from (its place), the digest of the text read, the
-#   tool access read from it (ADR-087 point 4), and the mapping of the overlay's
-#   values the copy's statement states (ADR-110 point 3). The resolver writes
-#   them. This script reads only the first two, within the copy's first five
-#   lines.
+#   tool access read from it (ADR-087 point 4), the mapping of the overlay's
+#   values the copy's statement states (ADR-110 point 3), and which agent its
+#   grant reaches through each agent category (ADR-124 point 5). The resolver
+#   writes them. This script reads only the first two, within the copy's first
+#   five lines.
 # - The statement: each copy's body opens with what the overlay gives each
 #   category the definition names (COR-075, ADR-110 point 2). The resolver
 #   writes it. An overlay that does not read changes no copy: each name is told
@@ -66,15 +67,19 @@
 #   replaced by `.agent-workspace/`. The resolver adds it.
 # - The agent's tool access is written from the agents area's reader
 #   (.pkit/agents/tool_access.py): a grant as `tools`, a withheld list as
-#   Claude Code's `disallowedTools` (ADR-085, ADR-086).
+#   Claude Code's `disallowedTools` (ADR-085, ADR-086). An agent category in a
+#   grant is written as the agent the project chose, where the agents area's
+#   check passes it (.pkit/agents/agent_categories.py), and left out with a
+#   `warning` line where a part of the check fails (COR-079 point 4).
 # - A refused agent stays the agent, and no other definition stands in
 #   (COR-013 point 8). Refused for its tool access, its earlier copy is
 #   removed. Refused for another cause, the earlier copy written from the same
 #   definition stays only where the tool access its mark records gives nothing
 #   the current text's does not, the mapping its mark records is what the
-#   overlay gives now, and each value it records passes the check of write
-#   grants (ADR-110 point 5), and the deploy says it is not of the current
-#   text; otherwise it is removed, naming why. A winning place holding both layouts of a
+#   overlay gives now, each value it records passes the check of write grants
+#   (ADR-110 point 5), and it records for each agent category the agent the
+#   check gives now (ADR-124 point 6), and the deploy says it is not of the
+#   current text; otherwise it is removed, naming why. A winning place holding both layouts of a
 #   name has no one current text, so its earlier copy is removed.
 # - Every marked copy that is not the agent's goes: one written from another
 #   definition, or of a name with no agent or that no place ships.

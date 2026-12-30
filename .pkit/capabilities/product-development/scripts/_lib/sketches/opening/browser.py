@@ -50,7 +50,7 @@ CLOSE_SECONDS = 5.0
 
 #: How long a whole run has, every browser tried included, its close beyond it. A harness gives one
 #: command two minutes, and the caller has work of its own to do in them.
-WHOLE_SECONDS = 90.0
+WHOLE_SECONDS = 100.0
 
 #: How long an answer that a page is gone may lag behind the call it broke.
 GONE_SECONDS = 1.0

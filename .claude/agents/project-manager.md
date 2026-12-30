@@ -4,6 +4,7 @@
 # pkit-digest: sha256:007f976bb858982dfa9bb4c859b6a5785d2d7b05918be2efe02fbf0d29d42209
 # pkit-tool-access: withheld: ["Monitor", "PowerShell", "RemoteTrigger", "Workflow", "SendMessage", "ListAgents"]
 # pkit-overlay: {}
+# pkit-agent-categories: {}
 name: project-manager
 description: Project-management agent that files, validates, and transitions 
   GitHub issues per the methodology installed by the project-management 
@@ -16,8 +17,7 @@ description: Project-management agent that files, validates, and transitions
 # No grant: the agent has every tool the session gives it, less the built-in
 # tools withheld here, each of one of three kinds (project-management DEC-068
 # point 2).
-disallowedTools: [Monitor, PowerShell, RemoteTrigger, Workflow, SendMessage, 
-      ListAgents]
+disallowedTools: [Monitor, PowerShell, RemoteTrigger, Workflow, SendMessage, ListAgents]
 storyboards:
   - .pkit/capabilities/project-management/agents/project-manager/storyboard.md
 reads:

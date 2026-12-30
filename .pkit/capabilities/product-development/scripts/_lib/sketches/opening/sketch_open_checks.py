@@ -167,12 +167,13 @@ def _placed(reading: Reading, limits: Limits) -> Iterator[OpenFault]:
 
 
 def _states(reading: Reading, state: State) -> Iterator[OpenFault]:
-    """The view that was put in `state` drawing nothing, though what holds it shows; and each part
-    that names a state its view does not declare."""
-    if state.view is not None and state.view < len(reading.views):
-        view = reading.views[state.view]
-        if view.shown and not view.seen:
-            why = f"the view in `{view.called}` draws nothing in its state `{state.name}`"
+    """The view that was put in `state`, or, as the page loads, each that stands in a state it
+    declares, drawing nothing, though what holds it shows; and each part that names a state its view
+    does not declare."""
+    for at, view in enumerate(reading.views):
+        stands = view.state if state.name is None else state.name if at == state.view else None
+        if stands in view.states and view.shown and not view.seen:
+            why = f"the view in `{view.called}` draws nothing in its state `{stands}`"
             yield OpenFault(why, STATE)
     for view in reading.views:
         if view.state is not None and view.state not in view.states:

@@ -38,7 +38,8 @@ session started in that folder would. Where the request names the person's
 checkout, the runner first carries their local settings from it into the
 folder (`carry_local_settings`, ADR-066 point 10). The harness gets the runner's
 environment, less the backbone's variables for its run of this runner
-(`RUN_VARIABLES`).
+(`RUN_VARIABLES`) and what the backbone handed the resolver alone
+(`harness_environment`).
 
 **In a reviewer's clone** (ADR-102 point 3), the request's `seat_permissions`
 names the seat's clone and a settings folder beside the run's folder. The
@@ -335,14 +336,21 @@ METHODOLOGY_KEYS_FLAG = "--methodology-keys"
 #: library, and the picker's reader of the records needs one.
 PICK_FLAG = "--pick"
 
+#: What the backbone hands the resolver so that it can ask which agents may be chosen,
+#: and the harness's session never sees (ADR-124 point 1): the opening of the name of the
+#: folder on `PATH` that holds the backbone's own `pkit`, and the variable that says there
+#: is none to ask.
+RESOLVER_PKIT = "pkit-agents-run-"
+NO_CANDIDATES = "PKIT_NO_CANDIDATES"
+
 #: The agents area's reader of an agent's tool access, in the working copy
 #: (ADR-086 point 1), and the functions the runner calls in it.
 READER_PATH = (".pkit", "agents", "tool_access.py")
 READER_FUNCTIONS = (
     "tool_access",
-    "read_declaration",
+    "adapter_declaration",
     "declaration_path",
-    "harness_refusal",
+    "access_refusal",
     "BadDeclaration",
 )
 
@@ -439,14 +447,17 @@ ESCAPES = {
 ESCAPE = re.compile(r"\\(x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|.)", re.DOTALL)
 
 #: The resolver's warnings: a line with this prefix. One that drops the model
-#: or the effort refuses the run, and only the optional-read warning and the
-#: warning of an overlay value written as a list or a mapping, which the
-#: resolver deploys as its text (ADR-110 point 1), do not.
+#: or the effort refuses the run, and only three do not: the optional-read
+#: warning, the warning of an overlay value written as a list or a mapping, which
+#: the resolver deploys as its text (ADR-110 point 1), and the warning that an agent
+#: category gets no agent in the grant, or narrows it, which only takes agents away
+#: (ADR-124 point 1).
 WARNING_PREFIX = "warning: "
 DROPPED_POLICY = re.compile(r"warning: (model|effort) ")
 OPTIONAL_READ = "warning: optional category <"
 OVERLAY_VALUE = "warning: overlay value "
-PASSING_WARNINGS = (OPTIONAL_READ, OVERLAY_VALUE)
+AGENT_CATEGORY = "warning: agent category "
+PASSING_WARNINGS = (OPTIONAL_READ, OVERLAY_VALUE, AGENT_CATEGORY)
 
 # The harness, once started: what a signal to stop ends first.
 _harness: list[subprocess.Popen[bytes]] = []
@@ -1235,7 +1246,7 @@ def tool_access(
             "Run `pkit sync`, which copies it with this runner (ADR-086 point 5)"
         )
     try:
-        declaration = reader.read_declaration(ADAPTER_FOLDER)
+        declaration = reader.adapter_declaration(ADAPTER_FOLDER)
     except reader.BadDeclaration as exc:
         raise Refused(
             "the adapter's declaration of tool access cannot be read: "
@@ -1251,7 +1262,8 @@ def tool_access(
         access = reader.tool_access(text)
     except reader.Refused as exc:
         raise Refused(f"the agent's tool access is refused: {exc}") from None
-    problem = reader.harness_refusal(access, list(fields), declaration)
+    # No entry holds a placeholder: the resolver wrote each as an agent's name, or left it out.
+    problem = reader.access_refusal(access, list(fields), declaration, frozenset())
     if problem is not None:
         raise Refused(
             f"the agent's tool access is refused, since {declaration.harness} cannot enforce or "
@@ -1430,8 +1442,17 @@ def confined_command(
 
 def harness_environment(env: dict[str, str]) -> dict[str, str]:
     """The unconfined form's environment: the runner's, less the backbone's
-    variables for its run, with the marker set."""
-    kept = {key: value for key, value in env.items() if key not in RUN_VARIABLES}
+    variables for its run and what the backbone handed the resolver alone (ADR-124 point
+    1), with the marker set. That is the folder of the backbone's own `pkit` on `PATH`,
+    which a session's sandbox may not run files in, and `NO_CANDIDATES`."""
+    left_out = {*RUN_VARIABLES, NO_CANDIDATES}
+    kept = {key: value for key, value in env.items() if key not in left_out}
+    if "PATH" in kept:
+        kept["PATH"] = os.pathsep.join(
+            folder
+            for folder in kept["PATH"].split(os.pathsep)
+            if not Path(folder).name.startswith(RESOLVER_PKIT)
+        )
     return {**kept, MARKER: "1"}
 
 

@@ -4,6 +4,7 @@
 # pkit-digest: sha256:431de87c526355deb34d5ad3016563b93779377210dee3364c389782dd629b30
 # pkit-tool-access: tools: ["Read"]
 # pkit-overlay: {}
+# pkit-agent-categories: {}
 name: product-picture-viewer
 description: Looks at one picture a command took from a web page, and says what 
   it saw, in one closed form, as data for whoever asked. Started only by `pkit 

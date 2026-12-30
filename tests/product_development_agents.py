@@ -56,7 +56,7 @@ def lacks(agent: str, tool: str) -> bool:
 
 def known_tools() -> frozenset[str]:
     """The tools Claude Code's adapter knows, by that harness's names."""
-    declaration = _script("agents/tool_access.py").read_declaration(CLAUDE_CODE)
+    declaration = _script("agents/tool_access.py").adapter_declaration(CLAUDE_CODE)
     assert declaration is not None
     return frozenset(declaration.known_tools)
 

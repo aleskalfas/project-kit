@@ -4,6 +4,7 @@
 # pkit-digest: sha256:bd3a513ab82b82ae759cc4ae90c34c7828234b7c6fc045e7bf2ad15d224af51b
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Bash", "Write"]
 # pkit-overlay: {}
+# pkit-agent-categories: {}
 name: analysis-resolver
 description: Revalidation agent of the software-analysis capability, and the 
   fixer of each of its artefact types. For each analysis artefact the friction 

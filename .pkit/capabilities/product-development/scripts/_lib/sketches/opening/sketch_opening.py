@@ -88,7 +88,12 @@ def opened(
         with browser.working(root, sketch_planted.misread) as started:
             return run.through(started)
     except browser.NoBrowser as none:
-        return Opened(why_not=_why(none), why_not_kept=_why_kept(none, root))
+        return not_opened(none, root)
+
+
+def not_opened(none: browser.NoBrowser, root: Path) -> Opened:
+    """What came of a page of the project at `root` that no browser works here to open, and why."""
+    return Opened(why_not=_why(none), why_not_kept=_why_kept(none, root))
 
 
 def _why(none: browser.NoBrowser) -> str:
@@ -134,7 +139,7 @@ class _Run:
         page = markup.read(self.text)
         drawings = sketch_marks.drawings(page)
         self.marked = sketch_marks.read(page, drawings[0]) if drawings else None
-        self.visits = Visits(self.text, _window(self.marked))
+        self.visits = Visits(self.text, window(self.marked))
         self.views = (
             sketch_alone.views(self.marked, [each.code for each in self.new])
             if self.marked is not None
@@ -237,7 +242,7 @@ def _some(names: Sequence[str]) -> str:
     return "; ".join(names[:MOST_NAMED]) + more
 
 
-def _window(marked: sketch_marks.Marks | None) -> tuple[int, int]:
+def window(marked: sketch_marks.Marks | None) -> tuple[int, int]:
     """The window the whole drawing is seen in at its own size."""
     box = (marked.drawing.get("viewbox") or "") if marked is not None else ""
     try:

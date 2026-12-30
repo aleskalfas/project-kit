@@ -1,7 +1,9 @@
 """An open sketch gone through state by state (DEC-009 point 4): the page as it loads, then each
 state it declares, then each that a view on it declares, at any depth, each from a load of its own
-and never two together. In each, movement the browser lists is set to its end or held at its start,
-the check waits until the page is still, and takes a reading and a picture of one moment."""
+and never two together. A state its part names already as the page loads is the page as it loads, so
+it is gone through there and not once more. In each, movement the browser lists is set to its end or
+held at its start, the check waits until the page is still, and takes a reading and a picture of one
+moment."""
 
 from __future__ import annotations
 
@@ -72,6 +74,8 @@ def _visit(page: Page, state: State, visits: Visits) -> Visit:
             reading, unread = None, "what is to show it is not in the page"
         elif reading is None:
             unread = "the page shows no drawing"
+        elif state.name is None:
+            visits.to_reach = [each for each in visits.to_reach if not _stands(reading, each)]
     except PageGone:
         unread = "the page left"
     except AskFailed as exc:
@@ -79,18 +83,26 @@ def _visit(page: Page, state: State, visits: Visits) -> Visit:
     return Visit(state, reading, picture, still, unread, tuple(page.tried), tuple(page.messages))
 
 
-def settled(page: Page) -> tuple[Reading | None, bytes, bool]:
-    """A reading of `page` and a picture of the same moment, and whether the page had come to stand
-    still: where two pictures, a moment apart, are alike. Where they never are, both are those taken
-    first, where the state starts."""
+def _stands(reading: Reading, state: State) -> bool:
+    """Whether `reading`, the page as it loaded, shows the view of `state` in that state."""
+    at = state.view
+    return at is not None and at < len(reading.views) and reading.views[at].state == state.name
+
+
+def settled(
+    page: Page, clip: tuple[float, float, float, float] | None = None
+) -> tuple[Reading | None, bytes, bool]:
+    """A reading of `page` and a picture, of `clip` alone where given, of the same moment, and
+    whether the page had come to stand still: where two pictures, a moment apart, are alike. Where
+    they never are, both are those taken first, where the state starts."""
     sketch_reading.hold(page)
-    first = sketch_reading.read(page), page.picture()
+    first = sketch_reading.read(page), page.picture(clip)
     before = first[1]
     deadline = time.monotonic() + STILL_SECONDS
     while time.monotonic() < deadline:
         page.wait(APART_SECONDS)
         goes_on = sketch_reading.hold(page)
-        picture = page.picture()
+        picture = page.picture(clip)
         if picture == before and not goes_on:
             return sketch_reading.read(page), picture, True
         before = picture

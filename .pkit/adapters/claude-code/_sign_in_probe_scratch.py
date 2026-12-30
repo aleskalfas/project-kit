@@ -25,11 +25,11 @@ from _sign_in_probe_inside import STAND_IN_PREFIX, digest, stand_in
 from _sign_in_probe_person import StoreQuery, harness_credentials, kept, usual_copies
 
 #: The files the scratch clone copies from the checkout, as the backbone's clone holds
-#: them: the runner, and the modules it imports, the deploy's resolver and the adapter's
-#: declaration of tool access beside it; and what the runner and the resolver load from
-#: the clone, the agents area's reader of tool access, its picker and its reader of
-#: overlay values, and the lifecycle's reader of capability records, which the picker
-#: loads.
+#: them: the runner, and the modules it imports, the deploy's resolver with its own, and
+#: the adapter's declaration of tool access beside it; and what the runner and the resolver
+#: load from the clone, the agents area's reader of tool access, its picker, its reader of
+#: overlay values and its check of a deploy's refusal, and the lifecycle's reader of
+#: capability records, which the picker loads.
 ADAPTER_PATH = (".pkit", "adapters", "claude-code")
 RUNNER = "run-agent.py"
 ADAPTER_FILES = (
@@ -46,12 +46,15 @@ ADAPTER_FILES = (
     "_held_settings.py",
     "_looking_run.py",
     "_resolve_agent.py",
+    "_agent_candidates.py",
+    "_agent_reach.py",
     "tool-access.json",
 )
 TREE_FILES = (
     (".pkit", "agents", "tool_access.py"),
     (".pkit", "agents", "definition_source.py"),
     (".pkit", "agents", "overlay_values.py"),
+    (".pkit", "agents", "agent_categories.py"),
     (".pkit", "lifecycle", "capability_records.py"),
 )
 

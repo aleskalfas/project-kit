@@ -53,6 +53,7 @@ from typing import Any
 import pytest
 
 from project_kit import refs
+from tests.agent_definitions_support import stage_resolver
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ADAPTER = REPO_ROOT / ".pkit" / "adapters" / "claude-code"
@@ -1816,9 +1817,7 @@ def test_both_fixers_pass_the_check_as_they_stand(runner: ModuleType, source: st
 @_needs_uv
 def test_the_deploys_drop_of_a_model_refuses_the_run(runner: ModuleType, tmp_path: Path) -> None:
     adapter = tmp_path.joinpath(".pkit", "adapters", "claude-code")
-    adapter.mkdir(parents=True)
-    shutil.copy2(ADAPTER / "_resolve_agent.py", adapter / "_resolve_agent.py")
-    _copy_tool_access(tmp_path)
+    stage_resolver(tmp_path / ".pkit")
     agent = tmp_path.joinpath(".pkit", "agents", "project", "probe.md")
     agent.parent.mkdir(parents=True)
     agent.write_text(
@@ -1947,10 +1946,10 @@ def test_an_adapter_with_no_declaration_of_tool_access_refuses_the_run(
 def test_a_declaration_the_reader_cannot_read_refuses_the_run(
     runner: ModuleType, scene: Scene
 ) -> None:
-    (scene.adapter / DECLARATION.name).write_text('{"schema_version": 2}', encoding="utf-8")
+    (scene.adapter / DECLARATION.name).write_text('{"schema_version": 3}', encoding="utf-8")
     scene.harness([INIT, RESULT])
     reason = _refusal(runner, scene)
-    assert "the adapter's declaration of tool access cannot be read: its schema version is 2" in (
+    assert "the adapter's declaration of tool access cannot be read: its schema version is 3" in (
         reason
     )
     assert not scene.started()
@@ -1971,9 +1970,7 @@ def test_the_deploys_resolution_keeps_the_methodologys_keys_for_the_run(
     runner: ModuleType, tmp_path: Path
 ) -> None:
     adapter = tmp_path.joinpath(".pkit", "adapters", "claude-code")
-    adapter.mkdir(parents=True)
-    shutil.copy2(ADAPTER / "_resolve_agent.py", adapter / "_resolve_agent.py")
-    _copy_tool_access(tmp_path)
+    stage_resolver(tmp_path / ".pkit")
     agent = tmp_path.joinpath(".pkit", "agents", "project", "probe.md")
     agent.parent.mkdir(parents=True)
     agent.write_text(

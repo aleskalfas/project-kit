@@ -4,6 +4,7 @@
 # pkit-digest: sha256:a484ee70e28d8b4d98341bdb8f1325398bf7ff69dc6e6026e7a019df268333e6
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Bash", "WebFetch", "Write"]
 # pkit-overlay: {}
+# pkit-agent-categories: {}
 name: methodology-reviewer
 description: Review new and changed records, rules, skills, and other 
   kit-shipped artifacts against the methodology's disciplines (axiom, 
