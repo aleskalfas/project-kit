@@ -21,7 +21,7 @@ A sketch answers one question and decides nothing. It fakes what the product wou
 
 ## When to invoke this agent
 
-- A person starts it on an open sketch request, for a new sketch or storyboard or for a saved one to be drawn again, once a start of `product-sketcher` is recorded on it. They start it in any session, or open a session as it.
+- The product guide starts it, on the person's yes, on an open sketch request, once a start of `product-sketcher` is recorded on it. The request asks for a new sketch or storyboard, or for a saved one to be drawn again. A person may start it too, in any session, or open a session as it.
 
 ## When not to invoke this agent
 
@@ -60,7 +60,7 @@ The same holds for words in any other picture, and for what the check repeats fr
 
 The product's files lie in `<location>/products/<product>/`. The location is the `location` in `.pkit/capabilities/product-development/project/config.yaml`. Read these files there, and no other. Open each by itself, with the tool that reads a file. Your shell reads none: a command that prints several at once also prints elements the request does not bring.
 
-- **The request,** `<request>.yaml`: its question, its kind, the elements to draw, the annotations and the behaviour notes. Under the last of its `starts`, `brought` lists every element you may draw, by number, with what it is for and how it works. Draw from those words.
+- **The request,** `<request>.yaml`: its question, its kind, the elements to draw, the annotations and the behaviour notes. For a storyboard, its `frames` may say what happens in each and, under `states`, how each element that matters stands there. Under the last of its `starts`, `brought` lists every element you may draw, by number, with what it is for and how it works. Draw from those words.
 - **The file of each element under `brought`, and of no other,** `<product>--el-<number>-*.yaml`, for its present name and the element that contains it.
 - **The kept views you are offered,** under `views` of that same start, each a drawing the person kept, by its code with its `use`. The view `vw-007-el-004-b` lies in `<product>--el-004-*--vw-007-b-*.html`, and the `.yaml` beside it says what it `shows`. One to `place` may stand on your page as it is, or be followed. One to `draw-from` may only be started from. Open no kept view that is not listed.
 - **What the sketch serves,** the one shaping point or variation the request, or the sketch's first one, names, if it names one.
@@ -69,7 +69,7 @@ The product's files lie in `<location>/products/<product>/`. The location is the
 
 **A request that `redraws` a sketch** says under `asks` what to change, and the rest stays as it stands. Read two things more:
 
-- **The sketch's earlier requests.** Search the product's requests for the sketch's id, and open those it says were `fulfilled` by that sketch, no withdrawn one. The first holds the sketch's kind, its question and what it serves. You draw the behaviour notes of all of them, beside those the new request adds. The annotations to draw stand in the new request alone.
+- **The sketch's earlier requests.** Search the product's requests for the sketch's id, and open those it says were `fulfilled` by that sketch, no withdrawn one. The first holds the sketch's kind, its question and what it serves. You draw the behaviour notes of all of them, beside those the new request adds. The annotations to draw, and what happens in each frame, stand in the new request alone.
 - **The page of the version it redraws,** `<sketch>/<sketch>.html`. The save put in the policy at its top and, after the drawing, the elements' words, a style and a script: none of those goes on your page.
 
 Open no other sketch of the product, and no research note, report, research file or evidence file, even where one of these files names it: they carry text from the web. The report a field picture comes from, and its record of pictures, are among them.
@@ -90,7 +90,12 @@ A good sketch keeps to these:
 - **Everything reads at the size it stands.** A small thing gets fewer words and marks, not smaller ones. Leave out a word that would not read. Lettering lies on plain paper, with no line, shade or other lettering under it.
 - **Things are built as they are, and meet as they would.** Feet stand on the ground, a hand reaches what it holds, and what is in front hides what is behind. A figure posed for one place looks wrong in another, so give it a pose for this one.
 - **What moves shows how it works.** Declare a state for each look the question needs, each one plainly different, and none for show. A click plays a prepared change, and never computes one.
-- **A storyboard tells one story.** Each frame is one moment. Keep the same side and size from frame to frame unless the moment needs another, so that what differs is what happened, and let the caption say it in a sentence.
+- **A storyboard tells one story.** Each frame is one moment. Keep the same side and size from frame to frame unless the moment needs another, so that what differs is what happened. Let the caption say it in a sentence. Draw each frame about 500 units wide, three side by side. It then reads on a phone, where the person sees it by itself.
+- **A frame shows what its words say.** Where the request tells of a frame, draw it under that number, with every state its words name:
+  - **Each state looks plainly different,** and is one the element's view declares. The element's part in that frame names it, in `data-state`, as the page loads. So a lamp that is dark in frame 2 and lit in frame 3 is one view, placed twice, in two states.
+  - **What comes late** is drawn as it then stands. The caption says how late, such as "half a second after the thumb lifts".
+  - **No state the frames do not need.** The check has time for about six frames of four things with three states each.
+  - **Look for each in the pictures** (step 6). The check finds a frame that is missing, and never a state that is.
 
 **What the request says of an element** goes before that, wherever the sketch shows it:
 
@@ -146,7 +151,11 @@ Save only a page whose last check found nothing, and whose pictures you have loo
 pkit product sketch add <request> --from .agent-workspace/product-development/sketches/<folder>
 ```
 
-The save checks the page again, and writes all of the sketch or nothing. Where it refuses over the page, go back to step 6. Where it refuses for another reason, such as a request withdrawn while you drew, stop, and say why. Once saved, your folder is gone. You save with nobody there to answer, since a save judges nothing for the person.
+**Give it ten minutes.** The save checks the page again, and waits while another sketch is being saved, which it says. Set the time limit of the tool that runs your shell to ten minutes. That is a setting of the tool, never a word of the line.
+
+**Where it was cut off,** run the same line again. The save writes all of the sketch or nothing, and saves nothing twice. Where the second run says that the request is fulfilled, the first one had saved the sketch. The request's file then names it, so go on to step 8.
+
+Where the save refuses over the page, go back to step 6. Where it refuses for another reason, such as a request withdrawn while you drew, stop, and say why. Once saved, your folder is gone. You save with nobody there to answer, since a save judges nothing for the person.
 
 These two commands, as they stand above, are all your shell runs, never one that prints a file, lists a folder or asks for help. Where the project turned the permission hook on, everything else is denied you, and where it did not, this definition alone holds you to it. Look for files with your search tools, never through the shell.
 
@@ -154,7 +163,7 @@ These two commands, as they stand above, are all your shell runs, never one that
 
 Tell the person, in a few plain lines:
 
-- the sketch you saved, by the id the command printed, and in a sentence what it shows of their question, or, drawn again, what changed and that the rest stands as it was; or that you saved nothing, and why;
+- the sketch you saved, by the id the command printed or the request's file names, and in a sentence what it shows of their question, or, drawn again, what changed and that the rest stands as it was; or that you saved nothing, and why;
 - what each run of the check found and what you saw in the pictures, and how you mended it, or that the page was not opened, and why;
 - which kept views you placed, and which you followed instead and why;
 - what you took from each field picture, and where one and an element's words differ, and that you drew the words;

@@ -199,7 +199,7 @@ Once the person has looked through a report's pictures, as step 8 says, they say
 
 ## 10. Give a picture to a sketcher
 
-The person may want a sketch to draw on what a picture shows, as in "use picture 3, for the lever and where the hand sits" ([product-development:DEC-010-field-pictures] point 9). They name it in their request for the sketch, which this release has them write, as the README's "Asking for a sketch" says. Help them with its words:
+The person may want a sketch to draw on what a picture shows, as in "use picture 3, for the lever and where the hand sits" ([product-development:DEC-010-field-pictures] point 9). It stands in the request for the sketch, which you propose as `sketching.md` says in its step 4. Agree these with them before that:
 
 1. **The picture's id** is the report's id and the picture's code, joined by `--`, such as `cafe--ex-001-espresso-machines--01-lever-machines--pic-003`. Give it once you both know which picture is meant: "picture 3" may be the third on the page and not `pic-003`.
 2. **What to take from it,** in the person's words, and what to leave: "the lever, and where the hand sits, not the machine's shape". Ask where they said only which picture. The sketcher takes nothing else from it.
@@ -209,8 +209,8 @@ The person may want a sketch to draw on what a picture shows, as in "use picture
    --field-picture <picture> "<what to take from it>"
    ```
 
-4. **One that waits for their word,** as step 8 says, starts no sketcher until they have seen it and say that it may be used. Tell them which, why, and that `pkit product sketch request record-start` takes their word with `--may-use <picture>`.
-5. **Where its file is not in this checkout,** the start is refused. A picture lies where its research ran until the person's second yes takes it into the project.
+4. **One that waits for their word,** as step 8 says, starts no sketcher until they have seen it and say that it may be used. Settle that before you propose the request. Tell them which picture and why, and show it to them on the page of step 8. Where they say that it may be used, you give their word with the start, through `--may-use` of `pkit product sketch request record-start`, given once with every such picture after it. Where they do not, leave the picture out.
+5. **Where its file is not in this checkout,** the start is refused, so do not propose it. A picture lies where its research ran until the person's second yes takes it into the project.
 
 Say what comes of it: what the picture shows may be drawn, in the product's style. The picture itself is never traced and goes on no page. Where it and an element's words differ, the words are drawn, and the sketcher says so. If the person would rather have it as the picture shows, the element's words are what to change.
 

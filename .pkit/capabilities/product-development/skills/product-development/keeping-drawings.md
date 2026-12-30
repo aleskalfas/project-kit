@@ -7,7 +7,7 @@ Which views are kept, retired or confirmed, and which drawings a change broke, i
 ## 1. After a sketch the person liked, propose what to keep
 
 1. **See what is new in it.** `pkit product show <sketch>` lists under "views nobody kept" each new view with its code, what it shows, and what of it nobody described. `pkit product show <element>` lists the views the element has already.
-2. **Look at them.** `pkit product pictures <sketch>` writes pictures of the sketch, and says where. Open them. Where the person asks to see the sketch and is away from the computer, send it as "Sending the person a page" in `product-development.md` says.
+2. **Look at them.** `pkit product pictures <sketch>` writes pictures of the sketch, and says where. Open them. Where the person asks to see the sketch and is away from the computer, send its page with its pictures ("Sending the person a page" in `product-development.md`).
 3. **Propose once, for all of them,** which are worth keeping and which are not, each with why:
    - **Worth keeping:** a thing that later sketches will show again, in a pose or from a side no kept view has.
    - **Not worth it:** one posed for this scene alone, or much like one kept.
@@ -46,7 +46,7 @@ Do this at once after a change made in the session, and before you ask about any
 
    `view retire` names the views that were changed from the one retired. Look at those as well: the same fault may have been carried into them.
 
-Nothing is drawn again by itself. A sketch is, once the person asks for it (the README, "Drawing a sketch again"), and a mark or a look stays on the list until then.
+Nothing is drawn again by itself. A sketch is, once the person asks for it (`sketching.md`, "Draw a sketch again"), and a mark or a look stays on the list until then.
 
 ## Example
 
