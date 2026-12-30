@@ -572,7 +572,7 @@ A reviewer other than their writer checks the answers a change wrote, and `docs-
 
 ## The floor of checks
 
-The *floor* is the set of checks that tools hold on a project's code ([software-engineering:DEC-005-floor-of-checks]). It holds a formatter, a linter, a type checker where the language has one, and limits on the size and complexity of files and functions. A language's checks come in a capability of their own, such as [`software-engineering-python`](../software-engineering-python/README.md) <!-- unanchored: names the page, which anchors this one, so an anchor back would make a cycle -->, which a project installs beside this one.
+The *floor* is the set of checks that tools hold on a project's code ([software-engineering:DEC-005-floor-of-checks]). It holds a formatter, a linter, a type checker where the language has one, and limits on the size and complexity of files and functions. A language's checks come in a capability of their own, such as [`software-engineering-python`](../software-engineering-python/README.md) <!-- unanchored: names the page, which anchors this one, so an anchor back would make a cycle --> or [`software-engineering-javascript`](../software-engineering-javascript/README.md) <!-- unanchored: names the page, which anchors this one, so an anchor back would make a cycle -->, which a project installs beside this one.
 
 ### What runs today
 

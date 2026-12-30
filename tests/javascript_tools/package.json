@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "name": "project-kit-tests-javascript-tools",
+  "version": "0.0.0",
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11"
+  }
+}

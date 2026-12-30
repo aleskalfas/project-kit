@@ -441,6 +441,10 @@ jobs:
       - name: Sync (provisions the query commands)
         run: uv run pkit sync
 
+      - name: Install the tools of the JavaScript bundle's tests
+        run: npm ci --ignore-scripts
+        working-directory: tests/javascript_tools
+
       - name: Fetch the test selection
         if: github.event_name == 'pull_request' && needs.decide.outputs.selection != ''
         uses: actions/download-artifact@v4
@@ -503,6 +507,10 @@ jobs:
       - name: Sync (provisions the query commands)
         run: uv run pkit sync
 
+      - name: Install the tools of the JavaScript bundle's tests
+        run: npm ci --ignore-scripts
+        working-directory: tests/javascript_tools
+
       - name: Fetch the test selection
         if: github.event_name == 'pull_request' && needs.decide.outputs.selection != ''
         uses: actions/download-artifact@v4
@@ -564,6 +572,10 @@ jobs:
 
       - name: Sync (provisions the query commands)
         run: uv run pkit sync
+
+      - name: Install the tools of the JavaScript bundle's tests
+        run: npm ci --ignore-scripts
+        working-directory: tests/javascript_tools
 
       - name: Fetch the test selection
         if: github.event_name == 'pull_request' && needs.decide.outputs.selection != ''
@@ -733,6 +745,10 @@ jobs:
 
       - name: Sync (provisions the query commands)
         run: uv run pkit sync
+
+      - name: Install the tools of the JavaScript bundle's tests
+        run: npm ci --ignore-scripts
+        working-directory: tests/javascript_tools
 
       - name: Fetch the parts' test reports
         uses: actions/download-artifact@v4

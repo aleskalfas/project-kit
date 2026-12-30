@@ -1,0 +1,95 @@
+schema_version: 1
+component:
+  kind: capability
+  name: software-engineering-javascript
+  version: 0.1.0
+description: The checks for JavaScript, TypeScript and style sheets for software-engineering's floor of checks — Biome lints and formats the files a change touches and holds functions to limits on size and complexity, patterns of its own refuse writes that could run a script in a page and colours outside the files that hold them, and an adapter counts a file's lines and holds each suppression to its reason, from the project's own packages, under settings a project extends in one line.
+# The floor reads this capability's mandatory mark on its contribution, and the clone's
+# cleanup reads the folder it declares under `rebuilt`, both from the release this
+# capability first ships with; its changeset raises the floor to it (`requires_backbone:
+# release`).
+requires_backbone: ">=2.2.0,<3.0.0"
+commands:
+  check:
+    script: scripts/check.py
+    help: "The bundle of the floor of checks for JavaScript, TypeScript and style sheets (DEC-001): the command the floor's check runs through the backbone's means, one call for one side, with the point's input document on standard input; prints the point's answer. Checks each file under the settings of the nearest folder above it that holds Biome's, with the Biome installed there, which needs no Node. Runs Biome's lint, the bundle's own patterns and Biome's formatter on the files to check, and gives each function over a limit as a measure, with its name from the syntax tree Biome prints, each file's lines once formatted, the forms of suppression the files hold, Biome's settings in force beside the bundle's own, and the numbers in force beside the bundle's. Asked for the files formatted, prints each as Biome's formatter writes it. Biome not installed is a missing tool, with how to install it. A query: read-only, offline, standard library only; it installs nothing and writes no file."
+    query-contract: true
+
+# The packages a manager installs, which it brings back from the lock and its cache
+# (DEC-001 point 6).
+rebuilt:
+  - folder: node_modules
+    holds: ["*"]
+
+# Connection points (COR-053): the bundle this capability brings to software-engineering's
+# floor of checks (software-engineering:DEC-005 point 4).
+connections:
+  extensions:
+    contributes:
+      - point: pkit::code-checks:bundles
+        schema_version: 1
+        description: The bundle for JavaScript, TypeScript and style sheets — Biome's lint, format and limits on functions, the bundle's patterns, and the adapter's count of a file's lines and check of each suppression's reason.
+        # A bundle does nothing without the floor's check, so the contribution needs the
+        # point at the version whose contract it keeps (COR-053 point 6), in place of a
+        # dependency on software-engineering (software-engineering:DEC-005 point 4).
+        mandatory:
+          reason: A bundle of checks does nothing without the floor's check, which runs it through this point at the version whose contract the bundle keeps.
+        value:
+          # One bundle for the three languages its tools read
+          # (software-engineering:DEC-023 point 1), named for the main one.
+          - id: javascript
+            description: The checks for JavaScript, TypeScript and style sheets — Biome's lint, format and limits on functions, the bundle's patterns for writes into a page and for colours, and the adapter's count of a file's lines and check of each suppression's reason.
+            covers:
+              - "**/*.js"
+              - "**/*.mjs"
+              - "**/*.cjs"
+              - "**/*.jsx"
+              - "**/*.ts"
+              - "**/*.mts"
+              - "**/*.cts"
+              - "**/*.tsx"
+              - "**/*.css"
+            tools:
+              - name: biome
+                reads: file
+                line:
+                  settings: .pkit/capabilities/software-engineering-javascript/settings/biome-floor.json
+                  configuration: [biome.json, biome.jsonc, .biome.json, .biome.jsonc]
+                  text: '"extends": [".pkit/capabilities/software-engineering-javascript/settings/biome-floor.json"]'
+                  place: in the biome.json beside the package.json that holds the project's packages, with `../` before the path for each folder that one lies below the repository's root
+                format-rule: format
+              # The adapter's number takes no line: the bundle's command reads it, and the
+              # project's own from package.json (DEC-001 point 4).
+              - name: js-adapter
+                reads: file
+                line: null
+            measures:
+              - name: file-lines
+                counts: file-lines
+              - name: function-statements
+                counts: function-lines
+              - name: complexity
+                counts: complexity
+              - name: parameters
+                counts: parameters
+            settings:
+              - .pkit/capabilities/software-engineering-javascript/settings/biome-floor.json
+              - .pkit/capabilities/software-engineering-javascript/settings/biome-patterns.json
+              - .pkit/capabilities/software-engineering-javascript/settings/limits.json
+            environment:
+              - "**/package.json"
+              - "**/package-lock.json"
+              - "**/npm-shrinkwrap.json"
+              - "**/pnpm-lock.yaml"
+              - "**/yarn.lock"
+              - "**/bun.lock"
+              - "**/bun.lockb"
+              - "**/biome.json"
+              - "**/biome.jsonc"
+              - "**/.biome.json"
+              - "**/.biome.jsonc"
+              - "**/tsconfig.json"
+              - "**/tsconfig.*.json"
+              - .pkit/capabilities/software-engineering-javascript/settings/**
+            command: check
+            bound: 300
