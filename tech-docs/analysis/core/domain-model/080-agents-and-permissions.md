@@ -5,6 +5,7 @@ status: active
 explains:
   - TERM-overlay
   - TERM-overlay-category
+  - TERM-agent-category
   - TERM-placeholder
   - TERM-permission-model
   - TERM-privilege
@@ -30,8 +31,7 @@ pkit:
         - COR-013
         - COR-028
         - COR-039
-        - COR-079#2
-        - COR-079#4
+        - COR-079
         - ADR-002
         - ADR-003
         - ADR-004
@@ -46,6 +46,7 @@ pkit:
       artefact:
         - TERM-overlay
         - TERM-overlay-category
+        - TERM-agent-category
         - TERM-placeholder
         - TERM-permission-model
         - TERM-privilege
@@ -74,12 +75,14 @@ The [permission model](../glossary.md#term-permission-model--permission-model) s
 
 The [permission hook](../glossary.md#term-permission-hook--permission-hook) has the [permission code](../glossary.md#term-permission-code--permission-code) decide each tool call, and the [sandbox](../glossary.md#term-sandbox--sandbox) bounds what a shell command can reach ([ADR-003](../../../architecture/decisions/ADR-003-permission-core-code-home.md), [ADR-004](../../../architecture/decisions/ADR-004-autonomy-intent-confinement.md)). A [native deny](../glossary.md#term-native-deny--native-deny) in the harness's own settings holds even where the hook fails ([ADR-002](../../../architecture/decisions/ADR-002-permission-realizer-ownership.md)). Each adapter's [enforcement declaration](../glossary.md#term-enforcement-declaration--enforcement-declaration) says what its harness cannot enforce (COR-028). A [diagnostic session](../glossary.md#term-diagnostic-session--diagnostic-session) logs the calls the permission hook defers ([PRJ-006](../../../../.pkit/decisions/project/PRJ-006-permission-prompt-diagnostics.md)).
 
-An [overlay](../glossary.md#term-overlay--overlay) gives agent definitions the project's values, mostly paths, under the [overlay categories](../glossary.md#term-overlay-category--overlay-category) their [placeholders](../glossary.md#term-placeholder--placeholder) name (COR-013). The [agent workspace](../glossary.md#term-agent-workspace--agent-workspace) holds the agents' intermediate files ([ADR-060](../../../architecture/decisions/ADR-060-path-scoped-workspace-allow.md)). The [session anchor](../glossary.md#term-session-anchor--session-anchor) lets the [system](../glossary.md#term-system--system) tell the session's own repository from another, and the [cross-repository guard](../glossary.md#term-cross-repository-guard--cross-repository-guard) compares the two before a write ([ADR-034](../../../architecture/decisions/ADR-034-foreign-repo-mutation-guard.md)).
+An [overlay](../glossary.md#term-overlay--overlay) gives agent definitions the project's values, mostly paths, under the [overlay categories](../glossary.md#term-overlay-category--overlay-category) their [placeholders](../glossary.md#term-placeholder--placeholder) name (COR-013). An [agent category](../glossary.md#term-agent-category--agent-category) is the one that holds the agent the project chose for a job ([COR-079](../../../../.pkit/decisions/core/COR-079-agent-grant-from-point.md)).
+
+The [agent workspace](../glossary.md#term-agent-workspace--agent-workspace) holds the agents' intermediate files ([ADR-060](../../../architecture/decisions/ADR-060-path-scoped-workspace-allow.md)). The [session anchor](../glossary.md#term-session-anchor--session-anchor) lets the [system](../glossary.md#term-system--system) tell the session's own repository from another, and the [cross-repository guard](../glossary.md#term-cross-repository-guard--cross-repository-guard) compares the two before a write ([ADR-034](../../../architecture/decisions/ADR-034-foreign-repo-mutation-guard.md)).
 
 ```mermaid
 classDiagram
   accTitle: Agents and permissions
-  accDescr: The permission model holds the permission catalog, the grants and the guardrails. The permission catalog names the privileges, and a capability may add a fragment to it. A grant allows or denies one or more privileges to one grant subject, within a scope where it names one. A guardrail is a privilege denied to every grant subject. A profile holds grants and sets a posture, and grants the privilege of the agent workspace. An adapter has its harness run the permission hook, which has the permission code decide each tool call from the model. The permission code reads the permission catalog. An adapter writes native denies into its harness's settings, which hold each guardrail where the harness fails closed, and ships an enforcement declaration for the model. The permission hook logs each call it defers while a diagnostic session is on. The harness runs shell commands in the sandbox, and records the session anchor, which the cross-repository guard compares with. An adapter reads the overlay as it deploys an agent definition. The overlay holds overlay categories, and each placeholder of an agent definition names one.
+  accDescr: The permission model holds the permission catalog, the grants and the guardrails. The permission catalog names the privileges, and a capability may add a fragment to it. A grant allows or denies one or more privileges to one grant subject, within a scope where it names one. A guardrail is a privilege denied to every grant subject. A profile holds grants and sets a posture, and grants the privilege of the agent workspace. An adapter has its harness run the permission hook, which has the permission code decide each tool call from the model. The permission code reads the permission catalog. An adapter writes native denies into its harness's settings, which hold each guardrail where the harness fails closed, and ships an enforcement declaration for the model. The permission hook logs each call it defers while a diagnostic session is on. The harness runs shell commands in the sandbox, and records the session anchor, which the cross-repository guard compares with. An adapter reads the overlay as it deploys an agent definition. The overlay holds overlay categories, and each placeholder of an agent definition names one. An agent category is an overlay category, which a capability declares.
   class PermissionModel["Permission model"]
   class PermissionCatalog["Permission catalog"]
   class Privilege {
@@ -107,6 +110,7 @@ classDiagram
   class Sandbox
   class Overlay
   class OverlayCategory["Overlay category"]
+  class AgentCategory["Agent category"]
   class Placeholder
   class AgentWorkspace["Agent workspace"]
   class SessionAnchor["Session anchor"]
@@ -139,6 +143,8 @@ classDiagram
   CrossRepositoryGuard ..> SessionAnchor : compares with
   Adapter ..> Overlay : reads as it deploys
   Overlay "1" *-- "*" OverlayCategory : holds
+  AgentCategory --|> OverlayCategory
+  Capability --> AgentCategory : declares
   AgentDefinition "1" *-- "*" Placeholder : holds
   Placeholder ..> OverlayCategory : names
 ```
@@ -189,7 +195,7 @@ Defined in [TERM-overlay-category](../glossary.md#term-overlay-category--overlay
 
 **Why:** An [agent definition](../glossary.md#term-agent-definition--agent-definition) the [methodology](../glossary.md#term-methodology--methodology) ships cannot hold a [project](../glossary.md#term-project--project)'s own paths, since they differ from project to project ([COR-013 point 5](../../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit-and-through-an-agent-category-which-agents-an-agent-may-start)). So it names a kind of path instead, and each project gives its paths for that kind once, in one file (COR-013 point 5).
 
-An overlay category is a name, such as `code-paths` or `adr-records`, under which the [overlay](../glossary.md#term-overlay--overlay) lists the project's values. Each [placeholder](../glossary.md#term-placeholder--placeholder) of that name takes them as an [adapter](../glossary.md#term-adapter--adapter) deploys an agent definition. Most hold paths. An *agent category*, which a [capability](../glossary.md#term-capability--capability) declares, holds instead the name of the one agent the project chose for a job ([COR-079 point 2](../../../../.pkit/decisions/core/COR-079-agent-grant-from-point.md#2-the-category-that-holds-the-projects-choice)).
+An overlay category is a name, such as `code-paths` or `adr-records`, under which the [overlay](../glossary.md#term-overlay--overlay) lists the project's values. Each [placeholder](../glossary.md#term-placeholder--placeholder) of that name takes them as an [adapter](../glossary.md#term-adapter--adapter) deploys an agent definition. Most hold paths. An [agent category](../glossary.md#term-agent-category--agent-category) holds instead the name of the one agent the project chose for a job ([COR-079 point 2](../../../../.pkit/decisions/core/COR-079-agent-grant-from-point.md#2-the-category-that-holds-the-projects-choice)).
 
 **Attributes:**
 
@@ -207,6 +213,33 @@ An overlay category is a name, such as `code-paths` or `adr-records`, under whic
 
 - A command may fill a missing overlay category of documents. It derives the category's folder from the internal [documentation root](../glossary.md#term-documentation-root--documentation-root), and records it in the overlay (COR-013 point 5).
 
+## Agent category
+
+Defined in [TERM-agent-category](../glossary.md#term-agent-category--agent-category).
+
+**Why:** A `tools:` list may say which agents its agent may start, and its author can name only the agents they know. A [project](../glossary.md#term-project--project), or another [capability](../glossary.md#term-capability--capability), may supply one later under a name of its own ([COR-079](../../../../.pkit/decisions/core/COR-079-agent-grant-from-point.md)). So the list names an agent category instead, and each project chooses the agent it stands for (COR-079).
+
+An agent category is an [overlay category](../glossary.md#term-overlay-category--overlay-category) that a capability declares for one job, such as drawing sketches. Under its name, such as `product.sketcher`, the [overlay](../glossary.md#term-overlay--overlay) gives the one candidate the project chose for that job, or none. As an [adapter](../glossary.md#term-adapter--adapter) deploys an [agent definition](../glossary.md#term-agent-definition--agent-definition) whose `tools:` list names it, the adapter checks the choice, and writes that agent into the list.
+
+**Attributes:**
+
+- its name, which opens with the name of the capability that declares it ([COR-079 point 2](../../../../.pkit/decisions/core/COR-079-agent-grant-from-point.md#2-the-category-that-holds-the-projects-choice))
+- its value, a list that holds the chosen agent's name, or an empty list where the project wants no agent (COR-079 points 2 and [8](../../../../.pkit/decisions/core/COR-079-agent-grant-from-point.md#8-who-writes-the-category))
+
+**Relations:**
+
+- A capability declares it beside the [connection point](../glossary.md#term-connection-point--connection-point) through which [components](../glossary.md#term-component--component) offer the candidates (COR-079 point 2).
+- The overlay holds its value (COR-079 point 2).
+- A [placeholder](../glossary.md#term-placeholder--placeholder) names it, as the argument of the tool that starts an agent ([COR-079 point 3](../../../../.pkit/decisions/core/COR-079-agent-grant-from-point.md#3-a-grant-names-the-category)).
+
+**States:** None.
+
+**Always true:**
+
+- It gives no path, so no agent definition owns it (COR-079 point 2).
+- Of the [methodology](../glossary.md#term-methodology--methodology)'s agent definitions, only those of the capability that declares it may name it. A project's own may too (COR-079 point 3).
+- No command writes a choice into it without a person's yes (COR-079 point 8).
+
 ## Placeholder
 
 Defined in [TERM-placeholder](../glossary.md#term-placeholder--placeholder).
@@ -218,7 +251,7 @@ A placeholder is a marker such as `<code-paths>` in an agent definition's source
 **Attributes:**
 
 - the overlay category it names, between `<` and `>` (COR-013 point 5)
-- the key of the front matter that holds it, such as `owns`, `reads.paths` or, for an agent category, `tools` (COR-013 point 5)
+- the key of the front matter that holds it, such as `owns`, `reads.paths` or, for an [agent category](../glossary.md#term-agent-category--agent-category), `tools` (COR-013 point 5)
 
 **Relations:**
 
@@ -685,6 +718,10 @@ Each concept below lists the use cases, journeys and requirements whose text lin
 - [UC-027 — Find my agent definition deployed, with the project's paths and my grants](../use-case-model/use-cases/020-set-up/UC-027-find-agent-definition-deployed.md)
 - [UC-049 — Install the system into my project with one command](../use-case-model/use-cases/050-adopt/UC-049-install-system.md)
 - [REQ-007 · Constraint · A query command is offline, read-only and deterministic](../requirements/constraints/REQ-007-offline-same-answer.md)
+
+**Agent category:**
+
+- [UC-027 — Find my agent definition deployed, with the project's paths and my grants](../use-case-model/use-cases/020-set-up/UC-027-find-agent-definition-deployed.md)
 
 **Placeholder:**
 

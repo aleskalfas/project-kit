@@ -25,6 +25,19 @@ TERM-adapter:
           - COR-005
           - COR-028
           - COR-047
+TERM-agent-category:
+  name: agent category
+  noun-forms: [agent categories]
+  status: active
+  definition: "name a capability declares, such as `product.sketcher`, under which a project-owned file gives the one candidate the project chose for a job, or none"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - src/project_kit/agent_points.py
+          - .pkit/agents/agent_categories.py
+        record:
+          - COR-079#2
 TERM-agent-definition:
   name: agent definition
   noun-forms: [agent definitions]
@@ -1942,6 +1955,18 @@ Explained in [VIEW-parts-of-the-system](domain-model/020-parts-of-the-system.md#
 - **Harness:** the external tool an adapter serves. A [harness](#term-harness--harness) is no part of the [system](#term-system--system).
 - **Support declaration:** an adapter's grading of how far its harness meets each requirement the methodology states ([COR-047 point 2](../../../.pkit/decisions/core/COR-047-harness-requirement-declaration.md#2-each-adapter-declares-its-support-graded-and-may-bound-it-by-harness-version)).
 - **Realizer:** [COR-028](../../../.pkit/decisions/core/COR-028-permission-model-realization.md)'s name for an adapter as it enforces the [permission model](#term-permission-model--permission-model) in its harness.
+
+## TERM-agent-category — agent category
+
+Explained in [VIEW-agents-and-permissions](domain-model/080-agents-and-permissions.md#agent-category).
+
+**Example:** a [capability](#term-capability--capability) `product` declares the agent category `product.sketcher`, and a [project](#term-project--project) chooses `quick-sketcher` for it. Once the deploy's check passes that choice, the capability's guide may start `quick-sketcher`.
+
+**Distinctions:**
+
+- **Overlay category:** any name under which the [overlay](#term-overlay--overlay) lists values, most of them paths, such as `adr-records`. An agent category is the kind a capability declares for a choice of an agent, and gives no path ([COR-079 point 2](../../../.pkit/decisions/core/COR-079-agent-grant-from-point.md#2-the-category-that-holds-the-projects-choice)).
+- **Connection point:** the interface through which [components](#term-component--component) offer the candidates. It says which agents a project may choose, and the agent category holds the one it chose (COR-079 point 2).
+- **Placeholder:** the marker, such as `<product.sketcher>`, by which an [agent definition](#term-agent-definition--agent-definition)'s `tools:` list names an agent category.
 
 ## TERM-agent-definition — agent definition
 
