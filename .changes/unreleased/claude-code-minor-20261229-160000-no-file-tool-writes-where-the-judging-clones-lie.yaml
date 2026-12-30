@@ -1,0 +1,14 @@
+component: claude-code
+kind: minor
+custom:
+  category: Security
+body: >
+  No file tool of an agent's writes in `.pkit-local/guarded/`, where the clones
+  that judge a change are to lie (ADR-130 points 2 and 7). With the permission
+  hook on, it denies such a write in every mode, from any checkout and by every
+  path that leads there, save a run's write in its own clone. The settings
+  every project receives also carry the deny `Edit(/.pkit-local/guarded/**)`,
+  which Claude Code holds file tools and sandboxed commands to in a session
+  started at the project's root. A new probe, `probe-guarded-folder.py`, shows
+  on each platform what keeps agents out. It starts the real Claude Code
+  against a stand-in for the model, so it needs no account.
