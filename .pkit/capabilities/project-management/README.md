@@ -63,6 +63,12 @@ pkit:
         - ADR-121
         - "COR-084#2"
         - "COR-084#3"
+        - "software-engineering:DEC-013#1"
+        - "software-engineering:DEC-013#2"
+        - "software-engineering:DEC-013#3"
+        - "software-engineering:DEC-015#3"
+        - "software-engineering:DEC-015#4"
+        - "software-engineering:DEC-015#5"
         - "software-engineering:DEC-020#1"
         - "software-engineering:DEC-020#2"
         - "software-engineering:DEC-020#5"
@@ -1476,7 +1482,7 @@ At the start of each session, the project-manager agent lists the seats with `se
 - **In a session with no seat,** it takes only the work you gave it, and lowers its pace for that session where you say so. Asked to go past the ceiling, it names the `subagents` key instead
 - **It brings you each hold once in a session,** and again where holds leave no slot free
 
-Where the Tasks of new work would share a choice that nothing settles yet, batch planning plans in two stages ([project-management:DEC-060-foundation-before-slices]). The first plan files the EPIC, with the intent and an outline of the slices, and only the Feature of the work's foundation: a Task for the records of the shared choices, then a walking skeleton built on them. The slices are planned in a second plan, once the person closes that Feature. Where software-engineering is installed, and the conventions corpus it reads offers a location the project owns, the skeleton's change also writes the conventions it settles into that corpus. The person accepts the entries with that change, as an act of their own beside authorising its merge, and the change merges only once they have, so its pull request waits in Review until then ([project-management:DEC-060-foundation-before-slices] point 2). A Task in Review waits on its reviewers and a person, not on its owner, so its claim does not lapse while it waits ([project-management:DEC-059-topology-of-seats] point 9). The agent's storyboard walks one round of each role's loop, a worker's later round that meets each of these situations, and a worker and a session with no seat that keep their slots full.
+Where the Tasks of new work would share a choice that nothing settles yet, batch planning plans in two stages ([project-management:DEC-060-foundation-before-slices]). The first plan files the EPIC, with the intent and an outline of the slices, and only the Feature of the work's foundation: a Task for the records of the shared choices, then a walking skeleton built on them, with a Task between them that declares each new kind of software (below). The slices are planned in a second plan, once the person closes that Feature. Where software-engineering is installed, and the conventions corpus it reads offers a location the project owns, the skeleton's change also writes the conventions it settles into that corpus. The person accepts the entries with that change, as an act of their own beside authorising its merge, and the change merges only once they have, so its pull request waits in Review until then ([project-management:DEC-060-foundation-before-slices] point 2). A Task in Review waits on its reviewers and a person, not on its owner, so its claim does not lapse while it waits ([project-management:DEC-059-topology-of-seats] point 9). The agent's storyboard walks one round of each role's loop, a worker's later round that meets each of these situations, and a worker and a session with no seat that keep their slots full.
 
 A choice the work sets out to replace counts as one nothing settles yet, where its Tasks would share the new one. Say a service moves from one database to another: the record of the old database settles nothing about the new one, so the move starts with a foundation.
 
@@ -1487,6 +1493,17 @@ A choice the work sets out to replace counts as one nothing settles yet, where i
 - **"Design brief: no, because …"** in every other plan, with the reason, such as "because it settles no shared choice". Ask for a brief where you think the plan wrongly leaves one out.
 
 In a project without software-engineering, a plan carries no such line, and a foundation's first Task holds a record of each architectural choice.
+
+**A new kind of software is declared before its first files,** where software-engineering is installed ([software-engineering:DEC-015-kinds-declared-by-engineer]). A *kind of software* is what code is to those who use it, such as a web page or a command-line tool. Good practice for a kind reaches the project's agents only once the project's declaration says which files the kind covers ([software-engineering's README, "The kinds a project declares"](../software-engineering/README.md#the-kinds-a-project-declares)). So the agent brings the question to you at these moments:
+
+- **In a foundation,** the first plan names each new kind the work brings. A Task between the records and the walking skeleton declares them. Where the skeleton's code then puts the files elsewhere, a second such Task corrects the declaration before the foundation closes.
+- **Outside a foundation,** you are asked as you schedule a Task that would add the first files of a new kind. Say the Task adds a repair page: "It will be the project's first web page, in `shop/`. Declare that kind first, so that good practice for web pages applies?"
+  - **On a yes,** a Task of its own declares the kind, and the Task that asked waits on it.
+  - **On a no,** the Task is built without the declaration. The agent writes your answer on it as a comment, and does not ask about that kind again.
+- **A Task already scheduled** is not stopped. It is built as the declaration stands, and a follow-up that declares the kind is filed for you to schedule.
+- **At the merge of a declaration,** you are shown its whole text, and told that authorising the merge accepts it. No delegate accepts it for you, and no setting merges it without you. No command holds that merge yet, so the agent that lands the change does.
+
+The question and each step are the pm skill's ([`transition-state.md`](skills/pm/transition-state.md) and [`batch-plan.md`](skills/pm/batch-plan.md)). No command asks it, so a Task you schedule yourself with `promote-issue` is scheduled with no question.
 
 #### Closing, reopening and editing an issue — `close-issue` / `reopen-issue` / `edit-issue`
 
