@@ -42,7 +42,7 @@ from typing import Any, cast
 
 from ruamel.yaml import YAML
 
-from project_kit import validators
+from project_kit import validators, yaml_splice
 from project_kit.command_runner import Ending, registered_commands, resolve_command, run_command
 from project_kit.manifest import read_backbone_manifest
 
@@ -398,11 +398,11 @@ class OverlayDocument:
             return None
         return [str(item) for item in items]
 
-    def write(self, category: str, paths: Sequence[str]) -> None:
+    def write(self, category: str, paths: Sequence[str], comment: str = WRITTEN_COMMENT) -> None:
         """Write *category*'s line: over a bare top-level key's line, else at the end,
-        with the comment line above it. Leaves a commented stub as it is."""
+        with the line *comment* above it. Leaves a commented stub as it is."""
         lines = self.text.splitlines(keepends=True)
-        block = f"{WRITTEN_COMMENT}\n{written_line(category, paths)}\n"
+        block = f"{comment}\n{written_line(category, paths)}\n"
         found = self._top_line(category) if category in self.overlay().top else None
         if found is not None:
             index, _rest = found
@@ -425,6 +425,29 @@ class OverlayDocument:
         ending = lines[index][len(lines[index].rstrip("\r\n")) :] or "\n"
         lines[index] = written_line(category, paths) + ending
         self._replace("".join(lines), category, paths)
+
+    def set_by_project(self, category: str, values: Sequence[str], comment: str) -> None:
+        """Set *category* at the top level to *values* as the project's own value: a line
+        with no written mark, whatever form the value there has. The line *comment* that a
+        writer put above a written line goes with its mark. Raises `OverlayDoesNotRead`."""
+        found = self._top_line(category)
+        if found is not None and self.still_as_written(category) is not None:
+            index, _rest = found
+            lines = self.text.splitlines(keepends=True)
+            ending = lines[index][len(lines[index].rstrip("\r\n")) :] or "\n"
+            lines[index] = f"{category}: {flow(values)}{ending}"
+            if index and lines[index - 1].strip() == comment:
+                del lines[index - 1]
+            text = "".join(lines)
+        else:
+            self.overlay()
+            held: Any = yaml_splice.plain(cast("Any", YAML()).load(self.text) or {})
+            after: dict[str, Any] = {**held, category: list(values)}
+            try:
+                text = yaml_splice.splice(self.text, after)
+            except yaml_splice.SpliceRefused as exc:
+                raise OverlayDoesNotRead(str(exc)) from None
+        self._replace(text, category, values)
 
     def _replace(self, text: str, category: str, paths: Sequence[str]) -> None:
         """Take *text* only where it reads back with *category* at *paths*."""

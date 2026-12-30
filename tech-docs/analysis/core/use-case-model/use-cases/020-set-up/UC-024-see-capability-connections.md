@@ -17,12 +17,14 @@ pkit:
       path:
         - src/project_kit/cli.py
         - src/project_kit/capability_plans.py
+        - src/project_kit/agent_category_plan.py
         - src/project_kit/status.py
         - src/project_kit/capabilities.py
       record:
         - COR-053#3
         - COR-053#8
         - COR-070#3
+        - "COR-079#8"
         - ADR-065#7
         - ADR-122#6
       artefact:
@@ -58,6 +60,7 @@ pkit:
 7. The adopter runs `pkit capabilities install <name> --plan`.
 8. The system computes the [install plan](../../../glossary.md#term-install-plan--install-plan) over the project with the capability installed, by the computation that works out the live wiring (COR-053 point 8). It prints `Install plan — capability '<name>' v<version> (<origin>)`, and that nothing is written.
 9. The plan lists the [connections](../../../glossary.md#term-connection--connection) the [install](../../../glossary.md#term-install--install) would make and break, the role conflicts to resolve and what the capability needs. It also lists the [findings](../../../glossary.md#term-finding--finding) the install would add, and those it would resolve. It marks each connection to a data point that accepts commands that read over the network. It names each such command the capability registers ([ADR-122 point 6](../../../../../architecture/decisions/ADR-122-networked-slot-commands.md#6-what-a-person-sees)).
+    - **Choosing an agent.** The capability may let the project choose the agent for a job. The plan names the data point such agents fill, and the agent the install would name on the adopter's yes (COR-053 point 8).
 10. The system writes nothing ([REQ-005](../../../requirements/quality/REQ-005-reading-writes-nothing.md)).
 
 **Variants:**

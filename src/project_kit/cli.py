@@ -357,9 +357,18 @@ def _agents_report() -> None:
     is_flag=True,
     default=False,
     help="Write what the dry run shows, with no prompt: this flag is the confirmation "
-    "(COR-049 point 5). Default: dry-run, show only.",
+    "(COR-049 point 5), save for an agent category. Default: dry-run, show only.",
 )
-def agents_reconcile(write: bool) -> None:
+@click.option(
+    "--agent-categories",
+    "agents_agreed",
+    is_flag=True,
+    default=False,
+    help="With --write: consent to naming the agent the dry run shows for each agent "
+    "category, asked at a terminal otherwise. An agent passes it only on the person's word "
+    "given for this write.",
+)
+def agents_reconcile(write: bool, agents_agreed: bool) -> None:
     """Surface referenced-but-undefined overlay categories into overlay.yaml as
     commented stubs (per COR-013). Explicit + idempotent; dry-run by default.
 
@@ -373,16 +382,27 @@ def agents_reconcile(write: bool) -> None:
     A missing overlay is created from the seed first install writes, under
     `--write`, and nothing else is written in that run: the next dry run shows
     each category the seed does not define (ADR-065 point 11).
+
+    An agent category says which agent another agent may start, so `--write` alone
+    never names one. With `--write`, a terminal is asked for each that has no value,
+    or `--agent-categories` gives the person's word (COR-079 point 8). No agent
+    already chosen is moved.
     """
+    if agents_agreed and not write:
+        raise click.UsageError(
+            "--agent-categories goes with --write; without it nothing is written."
+        )
     if write:
         refuse_inside_migration("agents reconcile --write")
+    from project_kit import agent_appointments
     from project_kit import agents_overlay as ao
 
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
     try:
-        _added, report = ao.reconcile_overlay(target_root, write=write)
+        opening = agent_appointments.fill_missing(target_root, write=write, consented=agents_agreed)
+        _added, report = ao.reconcile_overlay(target_root, write=write, opening=opening)
     except FileNotFoundError as exc:
         raise click.ClickException(str(exc)) from exc
     click.echo(report, nl=False)
@@ -564,6 +584,74 @@ def agents_choose(agent_name: str, capability: str) -> None:
         )
     if written:
         click.echo("  The next deploy, at `pkit sync`, deploys it.")
+
+
+@agents.command("appoint")
+@click.argument("category", metavar="CATEGORY")
+@click.argument("agent_name", metavar="[AGENT]", required=False)
+@click.option(
+    "--none",
+    "nobody",
+    is_flag=True,
+    default=False,
+    help="Choose no agent: write the empty list, so that no agent is started through CATEGORY.",
+)
+@click.option(
+    "--yes",
+    is_flag=True,
+    default=False,
+    help="The person agreed to this choice. An agent passes it only on the person's word given "
+    "for this choice in its own conversation with them, never on a broader instruction. "
+    "Without it a terminal is asked once; a non-interactive run refuses.",
+)
+def agents_appoint(category: str, agent_name: str | None, nobody: bool, yes: bool) -> None:
+    """Choose AGENT for the agent category CATEGORY, and deploy the agents it changes.
+
+    CATEGORY (`<capability>.<word>`) holds the one agent the project chose among the
+    candidates of a capability's agent point. An agent whose grant names it may start
+    that agent. `pkit agents candidates CATEGORY` shows who can be chosen.
+
+    Shows the choice now and after, which agent may then start whom, who offers the
+    agent and what they declare of it. Then it asks once at a terminal, or takes
+    `--yes`; a non-interactive run without it refuses, exit 1. Agreed, it writes the
+    choice into `.pkit/agents/project/overlay.yaml` as the project's own and deploys.
+
+    Refused, with nothing written: a category no installed capability declares, and an
+    agent that is no candidate, naming why. Where only the harness, or a fault of the
+    agent's definition, keeps the deploy from writing the agent into the grant, the
+    choice is written and the command says why it has no effect yet.
+
+    \b
+    Example: pkit agents appoint product-development.sketcher graphic-sketcher
+    Reference: `.pkit/agents/README.md`, "Appointing an agent".
+    """
+    if (agent_name is None) != nobody:
+        raise click.UsageError("give the AGENT to choose, or --none to choose no agent.")
+    refuse_inside_migration("agents appoint")
+    from project_kit import agent_appointments
+    from project_kit import agents_overlay as ao
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    chosen = agent_appointments.appointment(target_root, category, agent_name)
+    click.echo("\n".join(agent_appointments.preview(chosen)))
+    if chosen.changes:
+        agent_appointments.consent(chosen, yes=yes)
+        agent_appointments.write(target_root, chosen)
+        click.echo(f"  wrote   {category} in {ao.OVERLAY_PATH.as_posix()}")
+    else:
+        click.echo("  The overlay holds this choice already; nothing to write.")
+    try:
+        ao.deploy_agents(target_root)
+    except click.ClickException as exc:
+        raise click.ClickException(
+            f"the choice stands in {ao.OVERLAY_PATH.as_posix()}, and the agents were not deployed: "
+            f"{exc.message}"
+        ) from exc
+    naming = ", ".join(chosen.grants.naming(category))
+    if naming:
+        click.echo(f"  A session already running {naming} keeps its earlier grant: restart it.")
 
 
 @agents.command("candidates")
@@ -7121,6 +7209,7 @@ def refs_validate() -> None:
     undeclared = [issue for issue in found if issue.kind == refs_mod.UNDECLARED_CATEGORY]
     unknown_fields = [issue for issue in found if issue.kind == refs_mod.UNKNOWN_FIELD]
     choices = [issue for issue in found if issue.kind == refs_mod.AGENT_CHOICE]
+    reaches = [issue for issue in found if issue.kind == refs_mod.AGENT_REACH]
     warnings = [
         issue
         for issue in found
@@ -7131,6 +7220,7 @@ def refs_validate() -> None:
             refs_mod.UNDECLARED_CATEGORY,
             refs_mod.UNKNOWN_FIELD,
             refs_mod.AGENT_CHOICE,
+            refs_mod.AGENT_REACH,
         )
     ]
     lines = [
@@ -7200,6 +7290,17 @@ def refs_validate() -> None:
             )
         )
         for issue in choices:
+            lines += [f"    {issue.location}", f"      → {issue.diagnosis}"]
+    if reaches:
+        lines.append(
+            "  "
+            + cli_render.style(
+                "strong",
+                f"{len(reaches)} warning(s) of the agents a grant may start, which do not fail "
+                "the check:",
+            )
+        )
+        for issue in reaches:
             lines += [f"    {issue.location}", f"      → {issue.diagnosis}"]
     click.echo("\n".join(lines) + "\n", nl=False)
     if issues:
@@ -9001,6 +9102,15 @@ def _refuse_collisions_off_terminal(
     "--json", "as_json", is_flag=True, default=False, help="With --plan: the machine form."
 )
 @click.option(
+    "--agent-categories",
+    "agents_agreed",
+    is_flag=True,
+    default=False,
+    help="Consent to naming, for each agent category the capability declares, the agent the "
+    "install would name, asked at a terminal otherwise. An agent passes it only on the "
+    "person's word given for this write (COR-079 point 8).",
+)
+@click.option(
     "--force",
     is_flag=True,
     default=False,
@@ -9015,6 +9125,7 @@ def install_capability_cmd(
     dry_run: bool,
     plan: bool,
     as_json: bool,
+    agents_agreed: bool,
     force: bool,
 ) -> None:
     """Install a capability: copy subtree into adopter, register in manifest, re-deploy.
@@ -9096,6 +9207,7 @@ def install_capability_cmd(
             dry_run=dry_run,
             plan=plan,
             as_json=as_json,
+            agents_agreed=agents_agreed,
             force=force,
         )
         return
@@ -9122,6 +9234,7 @@ def install_capability_cmd(
         dry_run=dry_run,
         plan=plan,
         as_json=as_json,
+        agents_agreed=agents_agreed,
         force=force,
     )
 
@@ -9185,6 +9298,7 @@ def _install_externally_sourced(
     dry_run: bool,
     plan: bool,
     as_json: bool,
+    agents_agreed: bool,
     force: bool,
 ) -> None:
     """Install capability *name* from another git repository, at *pin* (COR-041, ADR-040).
@@ -9253,6 +9367,7 @@ def _install_externally_sourced(
                 dry_run=dry_run,
                 plan=plan,
                 as_json=as_json,
+                agents_agreed=agents_agreed,
                 force=force,
             )
     except capability_fetch.FetchRefused as exc:
@@ -9314,6 +9429,7 @@ def _install_from(
     dry_run: bool,
     plan: bool,
     as_json: bool,
+    agents_agreed: bool,
     force: bool,
 ) -> None:
     """Gate, then install, *capability_source*: the tail every install runs.
@@ -9405,7 +9521,13 @@ def _install_from(
     # a copy would put the tree onto itself (#1107). A fetched capability never
     # gets here in the source: `_install_externally_sourced` refuses it there.
     if pin is None and caps.authored_in_source(target_root, source_kit, name):
-        _install_capability_in_source(target_root, source_kit, capability_source, dry_run=dry_run)
+        _install_capability_in_source(
+            target_root,
+            source_kit,
+            capability_source,
+            dry_run=dry_run,
+            agents_agreed=agents_agreed,
+        )
         return
 
     # Pre-flight: collision detection.
@@ -9476,6 +9598,7 @@ def _install_from(
     _echo_capability_bound(target_root, name, None, capability_source.path)
     # The defaults its write categories declare, before the deploy (ADR-088 point 5).
     _write_declared_defaults(target_root, capability_source, dry_run=dry_run, release=source_kit)
+    _name_chosen_agents(target_root, capability_source, dry_run=dry_run, agreed=agents_agreed)
 
     if not dry_run:
         # Re-run installed adapter primitives so the harness picks up
@@ -9496,6 +9619,7 @@ def _install_capability_in_source(
     capability_source: CapabilitySource,
     *,
     dry_run: bool,
+    agents_agreed: bool,
 ) -> None:
     """Install a capability whose subtree is its source: register it, copy nothing (#1107).
 
@@ -9529,6 +9653,7 @@ def _install_capability_in_source(
     _create_declared_rule_set(target_root, capability_source, dry_run=dry_run)
     _echo_capability_bound(target_root, name, None, capability_source.path)
     _write_declared_defaults(target_root, capability_source, dry_run=dry_run, release=source_kit)
+    _name_chosen_agents(target_root, capability_source, dry_run=dry_run, agreed=agents_agreed)
 
     if not dry_run:
         _deploy_capability(target_root, source_kit, name)
@@ -9641,6 +9766,24 @@ def _write_declared_defaults(
             )
 
 
+def _name_chosen_agents(
+    target_root: Path, capability_source: CapabilitySource, *, dry_run: bool, agreed: bool
+) -> None:
+    """Name an agent for each agent category the capability declares that has none, each
+    on the person's yes, before the deploy (ADR-124 point 7)."""
+    from project_kit import agent_appointments
+
+    lines = (
+        agent_appointments.at_a_dry_run(target_root, capability_source.path)
+        if dry_run
+        else agent_appointments.fill_at_install(
+            target_root, capability_source.name, consented=agreed
+        )
+    )
+    if lines:
+        click.echo("\n".join(["  Agents you can choose:", *(f"  {line}" for line in lines)]))
+
+
 def _default_states(
     document: write_categories_mod.OverlayDocument,
     categories: list[write_categories_mod.WriteCategory],
@@ -9736,6 +9879,15 @@ def _refuse_collisions_in_place(target_root: Path, capability_source: Capability
     help="Show what would be registered without writing files.",
 )
 @click.option(
+    "--agent-categories",
+    "agents_agreed",
+    is_flag=True,
+    default=False,
+    help="Consent to naming, for each agent category the capability declares, the agent the "
+    "install would name, asked at a terminal otherwise. An agent passes it only on the "
+    "person's word given for this write (COR-079 point 8).",
+)
+@click.option(
     "--force",
     is_flag=True,
     default=False,
@@ -9743,7 +9895,7 @@ def _refuse_collisions_in_place(target_root: Path, capability_source: Capability
     "capability declares for it in requires_capabilities; the warning naming each such "
     "dependent is still printed (COR-030).",
 )
-def register_capability_cmd(name: str, dry_run: bool, force: bool) -> None:
+def register_capability_cmd(name: str, dry_run: bool, agents_agreed: bool, force: bool) -> None:
     """Register + activate a capability authored in this repo (per COR-031).
 
     The capstone of capability incubation: a capability the adopter wrote
@@ -9974,6 +10126,7 @@ def register_capability_cmd(name: str, dry_run: bool, force: bool) -> None:
     )
     _echo_capability_bound(target_root, name, None, capability_source.path)
     _write_declared_defaults(target_root, capability_source, dry_run=dry_run, release=source_kit)
+    _name_chosen_agents(target_root, capability_source, dry_run=dry_run, agreed=agents_agreed)
 
     if not dry_run:
         # Run the SAME deploy primitives a kit-source install runs, so the

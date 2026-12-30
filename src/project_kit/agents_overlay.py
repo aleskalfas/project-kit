@@ -82,6 +82,7 @@ from project_kit import (
     lifecycle_ownership,
     project_config,
 )
+from project_kit import agents as agent_files
 from project_kit import write_categories as wcat
 
 # Conventional default paths for well-known overlay categories, relative to
@@ -425,9 +426,19 @@ def unknown_overrides(target_root: Path) -> list[UnknownOverride]:
         if agent not in agents:
             continue
         _ns, src = agents[agent]
-        referenced = agent_referenced_categories(target_root, src)
+        unnamed = set(values.overrides.get(agent, {})) - agent_referenced_categories(
+            target_root, src
+        )
+        if unnamed:
+            # Imported here: the grants read the wiring, whose modules read this one.
+            from project_kit import agent_grants
+
+            try:
+                unnamed -= agent_grants.categories_in_grant(target_root, src)
+            except agent_grants.Untold:  # whether its grant names a capability's category
+                unnamed = {category for category in unnamed if wcat.SEPARATOR not in category}
         source = src.relative_to(target_root).as_posix()
-        for category in sorted(set(values.overrides.get(agent, {})) - referenced):
+        for category in sorted(unnamed):
             found.append(UnknownOverride(agent=agent, category=category, source=source))
     return found
 
@@ -448,6 +459,14 @@ def undeclared_capability_categories(target_root: Path) -> list[UndeclaredCatego
     again. Warned of where an unknown override is, failing nothing."""
     declared = {category.name for category in wcat.installed(target_root)}
     values = load_overlay_values(target_root)
+    if any(
+        wcat.SEPARATOR in category
+        for block in (values.defaults, *values.overrides.values())
+        for category in block
+    ):
+        from project_kit import agent_candidates
+
+        declared |= set(agent_candidates.declared_categories(target_root))
     found = [
         UndeclaredCategory(key=category, category=category)
         for category in sorted(values.defaults)
@@ -469,8 +488,8 @@ def undeclared_capability_categories(target_root: Path) -> list[UndeclaredCatego
 # copies as they stand. It asks no capability's query and starts no process, so
 # `pkit status` can call it as it is. Neither finding fails a command.
 
-#: Where the Claude Code adapter deploys each agent's copy, relative to the root.
-DEPLOYED_AGENTS = Path(".claude") / "agents"
+#: Where the copies lie, relative to the root.
+DEPLOYED_AGENTS = agent_files.DEPLOYED_AGENTS
 
 #: The fields through which an agent reads paths: a category named in another
 #: field holds record ids (`reads.records`) or hook names (`needs`, `answers`).
@@ -580,8 +599,6 @@ def _stale_copies(
     """Each marked copy of an agent some place ships that is out of date with the
     overlay, by the reader of overlay values' one test of it, sorted by name. A
     copy of a name nothing ships is `pkit status`' own finding."""
-    from project_kit import agents as agent_files
-
     found: list[StaleCopy] = []
     for name in sorted(front_matters):
         head = agent_files.deploy_mark_head(target_root / DEPLOYED_AGENTS / f"{name}.md")
@@ -1097,6 +1114,7 @@ def render_status(target_root: Path) -> str:
                 "gloss": UNMATCHED_REMEDY,
             }
         )
+    tables += _grant_tables(target_root)
     sections = [cli_render.section(**table) for table in tables]
     # Undefined *optional* categories (ADR-052): patterns-only reads no agent
     # references hard. Their absence never skips an agent — surface them as a
@@ -1231,6 +1249,26 @@ def render_status(target_root: Path) -> str:
     )
 
 
+def _grant_tables(target_root: Path) -> list[dict[str, Any]]:
+    """What `pkit status` also shows of the agents each grant reaches
+    (`agent_grant_report.blocks`), as sections of the read-view."""
+    from project_kit import agent_grant_report, agent_grants
+
+    try:
+        found = agent_grant_report.blocks(target_root)
+    except agent_grants.Untold as exc:
+        found = [agent_grant_report.Block("Agents a grant reaches", "cannot tell", (str(exc),))]
+    return [
+        {
+            "rows": [{"line": line} for line in block.lines],
+            "columns": ["line"],
+            "header": block.heading.upper(),
+            "gloss": block.gloss,
+        }
+        for block in found
+    ]
+
+
 def _render_unread(target_root: Path, why: str) -> str:
     """The `pkit agents` read-view over an overlay that does not read: each agent,
     and that what the overlay gives it cannot be told."""
@@ -1262,8 +1300,14 @@ def _render_unread(target_root: Path, why: str) -> str:
     )
 
 
-def reconcile_overlay(target_root: Path, *, write: bool) -> tuple[list[str], str]:
+def reconcile_overlay(
+    target_root: Path, *, write: bool, opening: Sequence[str] = ()
+) -> tuple[list[str], str]:
     """Surface referenced-but-undefined categories into the overlay.
+
+    *opening* is what the command found of the agent categories (`agent_appointments`),
+    which are no reference of a definition: the report opens with it, and does not call
+    the overlay complete.
 
     A write category an installed capability declares comes first (ADR-088 point
     6): each one no value is set for, or whose line is still as written, is
@@ -1342,11 +1386,12 @@ def reconcile_overlay(target_root: Path, *, write: bool) -> tuple[list[str], str
     # A write category comes first among the states (ADR-088 point 6): each one
     # point 4 lets a writer write, or still as written, is asked of its query.
     categories = wcat.installed(target_root)
-    lines: list[str] = []
+    lines: list[str] = list(opening)
     to_add: list[str] = []
     if categories:
-        defaults, lines = _reconcile_defaults(target_root, path, categories, write=write)
+        defaults, of_defaults = _reconcile_defaults(target_root, path, categories, write=write)
         to_add += defaults
+        lines += ["", *of_defaults] if lines and of_defaults else of_defaults
     declared = {category.name for category in categories}
 
     # Undefined as the deploy reads it (#3569). Each category a value recorded at the
@@ -2065,7 +2110,13 @@ def _deploy_agent(
     """
     if deploy_fn is not None:
         return deploy_fn(target_root, agent_name)
+    deploy_agents(target_root)
+    return True
 
+
+def deploy_agents(target_root: Path) -> None:
+    """Run the Claude Code adapter's deploy of the project's agents, for a command that
+    changed what the overlay gives them. Raises ClickException on failure."""
     adapters_root = target_root / ".pkit" / "adapters"
     deploy_script = adapters_root / "claude-code" / "deploy-agents.sh"
     if not deploy_script.is_file():
@@ -2087,4 +2138,3 @@ def _deploy_agent(
             f"deploy-agents.sh exited with status {result.returncode}. "
             f"See output above for details."
         )
-    return True

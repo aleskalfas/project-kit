@@ -13,6 +13,9 @@
 #                     [] while no version is tested — required, so dropping it
 #                     never widens an answer to every version
 #   evidence:         how the author knows
+#   agents_named:     one | several — for `session-agent-start-narrowed` alone:
+#                     how many agents one argument named where the narrowing
+#                     was measured to hold; left out, one
 #
 # A requirement left out resolves indeterminate, never satisfied (COR-047
 # point 3). `pkit harness report` resolves each requirement for the project's

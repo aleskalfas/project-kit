@@ -140,7 +140,7 @@ def package_problems(
     """`(pointer, message)` for each fault of the agent points the package of
     capability *name* declares: a declaration that cannot be applied, one
     category naming two things, and a default that is no candidate."""
-    declared = _declared_points(package)
+    declared = declared_points(package)
     if not declared:
         return []
     component: Any = package.get("component")
@@ -197,7 +197,7 @@ def package_problems(
     return problems
 
 
-def _declared_points(
+def declared_points(
     package: Mapping[Any, Any],
 ) -> list[tuple[str, str, Mapping[str, Any]]]:
     """Each agent point a package declares, as `(address, pointer, declaration)`."""
@@ -218,12 +218,22 @@ def _declared_points(
     ]
 
 
+def default_agent(point: Mapping[str, Any]) -> str | None:
+    """The agent a declaration's default names; None where it has no default that names
+    one."""
+    block = point.get(_DEFAULT_KEY)
+    value = cast("Mapping[str, Any]", block).get(_VALUE_KEY) if isinstance(block, Mapping) else None
+    entry: Any = cast("list[Any]", value)[0] if isinstance(value, list) and value else None
+    agent = cast("Mapping[str, Any]", entry).get(NAME_KEY) if isinstance(entry, Mapping) else None
+    return agent if isinstance(agent, str) and agent else None
+
+
 def _default_fault(point: Mapping[str, Any], name: str, shipped: Iterable[str]) -> str | None:
     if _DEFAULT_KEY not in point:
         return None
     entry = point[_DEFAULT_KEY][_VALUE_KEY][0]
-    agent = cast("Mapping[str, Any]", entry).get(NAME_KEY) if isinstance(entry, Mapping) else None
-    if not isinstance(agent, str) or not agent:
+    agent = default_agent(point)
+    if agent is None:
         return f"it carries no `{NAME_KEY}`, the agent's name"
     agents = set(shipped)
     place = capability_place(name)

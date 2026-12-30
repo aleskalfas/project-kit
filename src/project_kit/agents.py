@@ -263,9 +263,18 @@ def carries_deploy_mark(path: Path) -> bool:
 # test holds the two equal.
 MARK_OVERLAY = "# pkit-overlay: "
 
+# The line after it, which records what the check of an agent category gave for each one
+# the copy's grant names (ADR-124 point 5).
+MARK_AGENT_CATEGORIES = "# pkit-agent-categories: "
+
 # How many lines of a copy the mark and the lines beside it lie within: the front
-# matter's opening line, the mark, and its four lines (ADR-110 point 4).
-MARK_LINES = 6
+# matter's opening line, the mark, and its five lines (ADR-124 point 5).
+MARK_LINES = 7
+
+#: Where the Claude Code adapter deploys each agent's copy, relative to the root: the one
+#: adapter whose copies the backbone reads.
+COPIES_ADAPTER = "claude-code"
+DEPLOYED_AGENTS = Path(".claude") / "agents"
 
 
 def deploy_mark_head(path: Path) -> list[str] | None:
@@ -282,9 +291,19 @@ def deploy_mark_head(path: Path) -> list[str] | None:
 def recorded_overlay_payload(head: list[str]) -> str | None:
     """The payload of the mark's overlay line among *head*, or None where the copy
     records none, as a copy deployed before the statement."""
+    return _payload(head, MARK_OVERLAY)
+
+
+def recorded_categories_payload(head: list[str]) -> str | None:
+    """The payload of the mark's line on agent categories among *head*, or None where the
+    copy records none, as a copy deployed before that line."""
+    return _payload(head, MARK_AGENT_CATEGORIES)
+
+
+def _payload(head: list[str], prefix: str) -> str | None:
     for line in head:
-        if line.startswith(MARK_OVERLAY):
-            return line[len(MARK_OVERLAY) :].strip()
+        if line.startswith(prefix):
+            return line[len(prefix) :].strip()
     return None
 
 

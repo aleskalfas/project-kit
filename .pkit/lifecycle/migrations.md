@@ -6,6 +6,7 @@ pkit:
     anchors:
       path:
         - src/project_kit/migrations.py
+        - src/project_kit/cli.py
         - src/project_kit/backbone_pkit.py
         - src/project_kit/scaffolds.py
         - src/project_kit/visibility.py
@@ -159,7 +160,7 @@ Each migration script:
     - **Never a recorded version or the completion,** as `status` shows them. While the migrations run, `backbone_version` already names the target, and `completed_version` does not name it yet ([`manifest.md`, "Backbone manifest (`<project>/.pkit/manifest.yaml`)"](manifest.md#backbone-manifest-projectpkitmanifestyaml)). A component's manifest names its old version until its own migrations end. An answer built on a recorded version or the completion mixes two releases.
     - **Which components are installed** does not move while the migrations run, so a check of it is sound. `capabilities project-rule-set` makes one before it answers.
   - **What it never runs:** a command that propagates, seeds or merges, moves a recorded version, writes the pin, or changes which components are installed.
-    - **Such commands:** `init`, `sync`, `upgrade`, `pin`, `unpin`, `merge`, `agents adopt`, `agents reconcile --write`, and `capabilities install`, `upgrade`, `register` and `uninstall`.
+    - **Such commands:** `init`, `sync`, `upgrade`, `pin`, `unpin`, `merge`, `agents adopt`, `agents appoint`, `agents reconcile --write`, and `capabilities install`, `upgrade`, `register` and `uninstall`.
     - **They refuse:** the migration runner sets `PKIT_MIGRATION=1` in the script's environment, and every process the script starts inherits it. Each such command checks it first, before it reads or writes anything, and under `--dry-run` too. Any value but an empty one refuses the command, and nothing overrides the refusal. So a script that runs one fails, and stops the transition.
     - **`upgrade`:** it refuses before it looks for a project, so it updates no tool either.
     - **The marker is the runner's:** the script never sets or unsets `PKIT_MIGRATION`. The router never reads it. It is no routing variable, since a command reads it only to refuse.

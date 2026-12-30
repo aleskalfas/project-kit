@@ -29,6 +29,7 @@ pkit:
         - src/project_kit/cli.py
         - src/project_kit/harness_session.py
         - src/project_kit/harness_support.py
+        - src/project_kit/agent_start_answers.py
         - src/project_kit/install.py
         - src/project_kit/loaded_rules.py
         - src/project_kit/permissions.py
@@ -225,6 +226,7 @@ How the fields are read:
 - **What validation also fails:**
   - an adapter that deploys agents and declares no tool access, or whose declaration the reader cannot read
   - an adapter whose declaration admits a withheld entry, while its support declaration does not answer `session-agent-withheld-tools` as achievable for some version
+  - an adapter whose `agent_starting_tools` say otherwise of a tool than its support declaration's answer to `session-agent-start-narrowed`, for one agent or for several ("Harness requirements" below)
 
 What the Claude Code adapter declares, and what it refuses, are in [its README](claude-code/README.md), "Tool access" under `deploy-agents.sh`.
 
@@ -420,7 +422,7 @@ The methodology depends on properties of the harness that hosts it, which it can
   - `in-session`: only to an agent inside a session
 - **Its evidence,** which admitted it. An entry needs a defect shown, or a design that depends on it. A transient entry names when it retires.
 
-**What an adapter owes: its support declaration.** Each adapter answers the requirements for its own harness in `harness-support.yaml`, in its folder, shaped by `.pkit/schemas/harness-support.schema.json` (COR-047 point 2). It holds one answer per requirement, keyed by the requirement's id. Each answer has four fields:
+**What an adapter owes: its support declaration.** Each adapter answers the requirements for its own harness in `harness-support.yaml`, in its folder, shaped by `.pkit/schemas/harness-support.schema.json` (COR-047 point 2). It holds one answer per requirement, keyed by the requirement's id. Each answer has these fields:
 
 - `grade`: how far the harness meets the requirement, in the vocabulary below.
 - `cost`: what an `at-cost` answer asks of the project, such as a setting, a discipline or a platform. Only an `at-cost` answer has one.
@@ -430,6 +432,7 @@ The methodology depends on properties of the harness that hosts it, which it can
   - `[]` means none yet, so the answer covers no version.
   - The field is required, so an edit that drops it never widens an answer to every version. Only an author who has tested the claim widens a bound, never a tool.
 - `evidence`: how the author knows the answer, such as a measurement, a test or the harness's documentation.
+- `agents_named`: only in an achievable answer to `session-agent-start-narrowed`, how many agents one argument named where the narrowing was measured to hold. `one` means a single agent. `several` means a single agent, and several in one argument too. Left out, the answer covers a single agent.
 
 **Silence is indeterminate.** A requirement an adapter leaves out resolves `indeterminate`, never `satisfied`, so an incomplete declaration never reads as a passing one (COR-047 point 3). An adapter's README states its answers in prose. The Claude Code adapter's are in [its README, "Harness support"](claude-code/README.md#harness-support-harness-supportyaml).
 

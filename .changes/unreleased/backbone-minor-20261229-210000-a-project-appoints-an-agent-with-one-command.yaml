@@ -1,0 +1,30 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  A project appoints the agent that fills an agent point with one command,
+  `pkit agents appoint <category> <agent>` (COR-079 points 8 and 9, ADR-124
+  points 6 to 8). It shows the choice now and after, which agent may then start
+  whom, and what the agent's supplier declares of it. It writes the choice into
+  the agents overlay only on a person's yes, at a terminal or by `--yes`, then
+  deploys. `--none` turns the reach off. A capability's install and `pkit agents
+  reconcile --write` name the point's default, or its one candidate, where the
+  project chose nobody, each on a yes of its own or `--agent-categories`; they
+  never move a choice. An agent passes either option only on the person's word
+  given for that write. `pkit validate` reports as an error a choice that is not
+  one agent's name or that nobody offers, a grant that names a category it may
+  not name, and an adapter whose `tool-access.json` says otherwise than its
+  `harness-support.yaml` how far a tool that starts an agent is held to the
+  agents named. It warns of every other choice that reaches nobody, with what
+  mends it, and of a deployed copy out of date with what its grant now reaches.
+  `pkit agents` and `pkit status` show each such grant, who can be chosen and
+  what the reach rests on. An adapter's answer to
+  `session-agent-start-narrowed` may say in `agents_named` whether one agent or
+  several were measured; left out, one. `pkit capabilities install --plan` names
+  each agent point the capability defines, with the agent its install would name.
+  No capability declares an agent point yet. Validation now warns, on an adapter
+  that does not declare a tool as starting an agent, of a grant that narrows it
+  to named agents, such as `Agent(business-researcher)`: on Claude Code, that is
+  lean-business's coach and product-development's guide. Their grants stand. No
+  migration: nothing a project holds changes.
