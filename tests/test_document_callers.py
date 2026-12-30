@@ -952,6 +952,16 @@ PROJECT_MANAGEMENT_DISCOVERY = Caller(
     nothing=lambda: pm_friction_answers.discovery_of(None, "artefacts"),
 )
 
+(pm_discovery,) = load("project-management", "discovery")
+
+PROJECT_MANAGEMENT_ROOT = Caller(
+    name="project-management's reading of the documentation root at a commit",
+    contract=documents.FRICTION_ARTEFACTS,
+    read=lambda document: pm_discovery.internal_root(document, "artefacts"),
+    untold=raises(pm_discovery.NoAnswer),
+    nothing=lambda: pm_discovery.internal_root(None, "artefacts"),
+)
+
 
 def test_project_management_reads_what_the_change_check_is_asked_about_as_its_contract_says(
     make_adopter_repo: MakeAdopterRepo,
@@ -959,6 +969,7 @@ def test_project_management_reads_what_the_change_check_is_asked_about_as_its_co
     repo = documents._evidence_adopter(make_adopter_repo)
     for document in documents._artefacts_states(repo):
         check(PROJECT_MANAGEMENT_DISCOVERY, document)
+        check(PROJECT_MANAGEMENT_ROOT, document)
 
 
 #: The head a reading of the change check is for, as the module names it.
