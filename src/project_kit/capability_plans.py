@@ -993,7 +993,10 @@ def render_install_plan(plan: InstallPlan) -> str:
     lines.extend(
         _section(
             "Agents you can choose",
-            [f"{each.point}, by <{each.category}>: {each.in_words}" for each in plan.agent_points],
+            [
+                f"{each.point}, by <{each.category}>: {each.in_words('the install')}"
+                for each in plan.agent_points
+            ],
         )
     )
     conflict_lines: list[str] = []

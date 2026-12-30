@@ -40,6 +40,7 @@ pkit:
         - src/project_kit/schemas_validate.py
         - src/project_kit/sync.py
         - src/project_kit/upgrade.py
+        - src/project_kit/upgrade_agent_choices.py
       record:
         - COR-001
         - COR-002
@@ -82,6 +83,7 @@ pkit:
         - "ADR-126#5"
         - ADR-132
       artefact:
+        - .pkit/lifecycle/upgrade-flow.md#who-fills-an-agent-category
         - .pkit/adapters/claude-code/README.md
         - .pkit/adapters/claude-code/README.md#what-this-adapter-ships
         - .pkit/adapters/claude-code/README.md#deploy-skillssh
@@ -154,7 +156,7 @@ What the lifecycle relies on, for every script:
 
 - **It runs as a program.** The lifecycle starts the file itself, from the project's root. So the file is executable, and opens with an interpreter line.
 - **It is idempotent.** Run twice, it changes nothing the second time.
-- **Its exit status counts.** A script that exits with a status other than 0 stops the lifecycle command, with `adapter primitive <script> exited with status <n>`. The script's own output says what failed.
+- **Its exit status counts.** A script that exits with a status other than 0 stops the lifecycle command, with `adapter primitive <script> exited with status <n>`. The script's own output says what failed. One run only warns: the deploy after a choice of agent at the end of an upgrade ([the upgrade flow, "Who fills an agent category"](../lifecycle/upgrade-flow.md#who-fills-an-agent-category)).
 
 The scripts:
 

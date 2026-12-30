@@ -1,6 +1,6 @@
 # Overview of the analysis of core
 
-<!-- pkit:overview reads=5 fingerprint=sha256:0071859787ca7b72d16dd140841519d6010c6e2948c21756deb5d9a893e14bb8 -->
+<!-- pkit:overview reads=5 fingerprint=sha256:1dbbae431b707d18f872d6648ed7dff1cb2182fb14755794299f0295782097c9 -->
 
 [project-kit exists so a way of working with AI agents is written once and kept current in every project that installs it](../../../../.pkit/decisions/project/PRJ-011-project-kit-purpose.md).
 

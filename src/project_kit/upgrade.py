@@ -45,11 +45,13 @@ as `completed_version`, and every migration runs inside it, in COR-010's order
      merge brings.
   9. Record the completion, then (10) the pin.
 
-Then, outside the transition, the questions the data points declare
-(COR-061; `point_questions`).
+Then, outside the transition, who fills each agent category with no agent
+(COR-079 point 8; `upgrade_agent_choices`), and last the questions the data
+points declare (COR-061; `point_questions`).
 
-When the project is current, upgrade reports it and exits: refreshing content
-at the recorded version is `sync`'s job, not upgrade's.
+When the project is current, upgrade reports it, asks who fills each agent
+category with no agent, and exits: refreshing content at the recorded version is
+`sync`'s job, not upgrade's.
 """
 
 from __future__ import annotations
@@ -160,6 +162,7 @@ def run_upgrade(
     self_update: bool = True,
     force: bool = False,
     pre: bool = False,
+    agents_agreed: bool = False,
 ) -> None:
     """Transition the project to the source kit's current backbone version.
 
@@ -183,6 +186,11 @@ def run_upgrade(
     other release (ADR-092 point 7). *pre* there names a later candidate
     published, with the ways off that lead to it.
 
+    *agents_agreed* (`pkit upgrade --agent-categories`) is the person's yes to
+    naming an agent for each agent category with none (COR-079 point 8), which
+    every run that ends in this process asks for last. A run that hands over
+    passes it on, and asks nothing: the target's own upgrade does.
+
     **Pins by default** (ADR-064): an **un-pinned** project is pinned at the
     version its content just synced to, so pinning is the norm and a project
     stays code/content-coherent without a remembered gesture. `pin=False` (the
@@ -195,6 +203,9 @@ def run_upgrade(
     """
     if not (target_root / ".pkit").is_dir():
         raise click.ClickException(f"{target_root}/.pkit/ does not exist. Run 'pkit init' first.")
+
+    # Imported here: the writers it calls read this module's test of a terminal.
+    from project_kit import upgrade_agent_choices
 
     source_kit = find_source_kit()
 
@@ -211,6 +222,7 @@ def run_upgrade(
         click.echo("Re-running deploy primitives via sync.")
         click.echo()
         run_self_host(target_root, source_kit, dry_run=dry_run)
+        upgrade_agent_choices.ask(target_root, consented=agents_agreed, dry_run=dry_run)
         return
 
     # Sync's test has said no, but the markers may still call the target the
@@ -248,6 +260,7 @@ def run_upgrade(
             force=force,
             pre=pre,
             pin=pin,
+            agents_agreed=agents_agreed,
         ):
             return
         refuse_no_pin(read_kit_version(source_kit), pin=pin)
@@ -299,6 +312,7 @@ def run_upgrade(
             dry_run=dry_run,
             force=force,
             pin=pin,
+            agents_agreed=agents_agreed,
         ):
             return
 
@@ -357,6 +371,7 @@ def run_upgrade(
             # Pin-by-default on an un-pinned project whose content is already
             # current: pin at the current content version (unless `--no-pin`).
             _pin_after_upgrade(target_root, target_version, dry_run)
+        upgrade_agent_choices.ask(target_root, consented=agents_agreed, dry_run=dry_run)
         return
 
     # The lower bound of the backbone's migration window: the last completed
@@ -510,7 +525,17 @@ def run_upgrade(
 
         click.echo(harness_support.report_at_boundary(target_root), nl=False)
 
-    # After the transition (COR-061; ADR-065 point 4): every question a data
+    # After the transition, which writes no agent category (COR-079 point 8): who fills
+    # each one with no agent. Before the data points' questions, whose commands are
+    # their definers' own and may run for as long as the person takes.
+    upgrade_agent_choices.ask(
+        target_root,
+        consented=agents_agreed,
+        dry_run=dry_run,
+        moving={plan.name: plan.source.path for plan in moving if plan.source is not None},
+    )
+
+    # After the transition too (COR-061; ADR-065 point 4): every question a data
     # point declares, once the transition is complete and the pin written, asked
     # where a person can answer and named otherwise. No step of the transition.
     # A dry run names them from the wiring with each moving capability at the
@@ -1352,7 +1377,12 @@ def _require_backbone_version(target_root: Path) -> str:
 
 
 def reconcile_forward_via_target(
-    target_root: Path, target: str, *, dry_run: bool = False, force: bool = False
+    target_root: Path,
+    target: str,
+    *,
+    dry_run: bool = False,
+    force: bool = False,
+    agents_agreed: bool = False,
 ) -> None:
     """Reconcile content forward to a NEWER `target` using that version's own code.
 
@@ -1369,12 +1399,15 @@ def reconcile_forward_via_target(
     *dry_run* and *force* are passed to the target's upgrade (ADR-065 point 9):
     a dry run lists what the target's upgrade would do, and `--force` overrides
     that upgrade's two dependency-gate warnings and nothing else (point 6).
+    *agents_agreed* passes as `--agent-categories`, since the target's upgrade is
+    the one that names an agent (COR-079 point 8).
 
     The bypass probes the target before it runs it, with git's terminal prompt
     off (ADR-090 point 2). A target that cannot be fetched runs nothing, and the
     pin stays as it was (ADR-049 point 5).
     """
-    argv = ["upgrade", *(["--dry-run"] if dry_run else []), *(["--force"] if force else [])]
+    passed = {"--dry-run": dry_run, "--force": force, "--agent-categories": agents_agreed}
+    argv = ["upgrade", *(option for option, given in passed.items() if given)]
     try:
         returncode = run_bypassed(target, argv)
     except ReleaseNotFetched:
@@ -1436,7 +1469,9 @@ def _downgrade_refusal(target: str, current: str) -> str:
     )
 
 
-def _advance_pin_to(target_root: Path, target: str, *, force: bool = False) -> None:
+def _advance_pin_to(
+    target_root: Path, target: str, *, force: bool = False, agents_agreed: bool = False
+) -> None:
     """Reconcile content forward to `target`, then flip the pin LAST (ADR-049).
 
     The shared "raise" shape both pin-forward gestures use (COR-007): `pkit pin
@@ -1453,10 +1488,10 @@ def _advance_pin_to(target_root: Path, target: str, *, force: bool = False) -> N
     and an older target writes no pin, so this flip is the load-bearing write.
     When the project *was* already pinned (the `pkit upgrade` raise), the
     bootstrapped upgrade flips the pin from inside its own OUTER path, so this
-    flip is a benign idempotent no-op. *force* passes to the target's upgrade
-    (ADR-065 point 9).
+    flip is a benign idempotent no-op. *force* and *agents_agreed* pass to the
+    target's upgrade (`reconcile_forward_via_target`).
     """
-    reconcile_forward_via_target(target_root, target, force=force)
+    reconcile_forward_via_target(target_root, target, force=force, agents_agreed=agents_agreed)
     _raise_pin_to(target_root, target, dry_run=False)
 
 
@@ -1501,6 +1536,7 @@ def _auto_advance_pinned(
     force: bool,
     pre: bool = False,
     pin: bool = True,
+    agents_agreed: bool = False,
 ) -> bool:
     """The checks of `pkit upgrade` under its pin's code, in ADR-065 point 9's order.
 
@@ -1521,9 +1557,10 @@ def _auto_advance_pinned(
     1. **A newer latest release that resolves:** it hands over to the latest
        through the router's bypass, and returns True. The latest's upgrade runs
        from the recorded states, so it finishes the pin's own interrupted
-       transition on the way. `--dry-run` and `--force` pass to it, and the pin
-       flips last (`_advance_pin_to`). A release candidate is the target only
-       under *pre*, and `--no-pin` (*pin* False) is refused on it.
+       transition on the way. `--dry-run`, `--force` and `--agent-categories`
+       pass to it, and the pin flips last (`_advance_pin_to`). A release
+       candidate is the target only under *pre*, and `--no-pin` (*pin* False) is
+       refused on it.
     2. **A recorded state ahead of the pin,** in `backbone_version` or
        `completed_version`: the older-direction check refuses, before anything
        is written. Offline its message names reconnecting, since the latest's
@@ -1590,7 +1627,15 @@ def _auto_advance_pinned(
             )
         elif newer is not None:
             refuse_no_pin(str(newer), pin=pin)
-            _hand_over(target_root, current_pin, str(newer), named, dry_run=dry_run, force=force)
+            _hand_over(
+                target_root,
+                current_pin,
+                str(newer),
+                named,
+                dry_run=dry_run,
+                force=force,
+                agents_agreed=agents_agreed,
+            )
             return True
         elif latest == pinned_version:
             click.echo(f"Already at the {named} (v{latest}); the pin stays.")
@@ -1623,6 +1668,7 @@ def _hand_over_under_pre(
     dry_run: bool,
     force: bool,
     pin: bool,
+    agents_agreed: bool,
 ) -> bool:
     """The hand-over of `pkit upgrade --pre`, in any upgrade not run under its pin's
     code (ADR-089 point 8, ADR-065 point 4).
@@ -1653,6 +1699,7 @@ def _hand_over_under_pre(
             _RECORDED_CANDIDATE,
             dry_run=dry_run,
             force=force,
+            agents_agreed=agents_agreed,
         )
         return True
     newest = _newest_release_or_candidate()
@@ -1671,7 +1718,13 @@ def _hand_over_under_pre(
         return False
     refuse_no_pin(str(newest), pin=pin)
     _hand_over(
-        target_root, current_pin, str(newest), _NEWEST_UNDER_PRE, dry_run=dry_run, force=force
+        target_root,
+        current_pin,
+        str(newest),
+        _NEWEST_UNDER_PRE,
+        dry_run=dry_run,
+        force=force,
+        agents_agreed=agents_agreed,
     )
     return True
 
@@ -1699,6 +1752,7 @@ def _hand_over(
     *,
     dry_run: bool,
     force: bool,
+    agents_agreed: bool,
 ) -> None:
     """Hand an upgrade over to the release *target*, which the upgrade found as the
     release *named*, through the router's bypass, and flip the pin last (ADR-049,
@@ -1719,13 +1773,15 @@ def _hand_over(
             f"  (dry-run) the {named}, v{target}{newer_than}: its own upgrade runs with "
             "--dry-run, through the router's bypass."
         )
-        reconcile_forward_via_target(target_root, target, dry_run=True, force=force)
+        reconcile_forward_via_target(
+            target_root, target, dry_run=True, force=force, agents_agreed=agents_agreed
+        )
         return
     click.echo(
         f"Raising the pin: {prior} -> {target} ({named}); "
         "reconciling content forward under the target's own code first."
     )
-    _advance_pin_to(target_root, target, force=force)
+    _advance_pin_to(target_root, target, force=force, agents_agreed=agents_agreed)
 
 
 def refuse_under_routers_fallback(target_root: Path) -> None:
