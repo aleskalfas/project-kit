@@ -22,6 +22,30 @@ The person may be reading on a phone.
 - **A list for what is drawn, a line for each frame,** each line short.
 - **One proposal, one question.** Show all that one yes covers, with your recommendation, and wait.
 
+## The six questions of a control
+
+Answer these for each control a sketch shows at work, such as a knob, a button or a wheel, before you draft any words about it:
+
+1. **How is it worked:** pressed once, held, turned, moved to a place?
+2. **What happens when it is let go:** does it stay, go back, or keep going?
+3. **Which values can it have:** two, a few steps, or any between limits, and which limits?
+4. **What shows the value,** and tells the person when to stop?
+5. **How is it undone?**
+6. **How fast does it answer?**
+
+What the sketch is for says where the answers come from. Where you cannot tell, ask.
+
+**A control of the person's own product** is theirs to decide, and may differ from any real one. Take what they said. Ask for what is still open in one short list, with your recommendation at each.
+
+**A real thing, to see how it worked:** only what the product's reports quote, and its field places, can answer. What you know yourself, or what seems plain, is no answer.
+
+- **Search all of it,** for the control under each name it goes by, and never only the report at hand: every report in the product's `notes/`, those set aside among them, the passages in its `evidence.yaml`, and its field places.
+- **Go by the passage,** never by a finding that says more, as `field-places.md` says in its step 2. A dial in a picture is a reason to search for what it showed, and no answer.
+- **Say where each answer comes from,** in plain words, such as "the maker's manual". Name the model where it is another one, or say that the source names none. Where two sources disagree, give both, and ask which one the sketch follows. Where none says it, the answer is *not found*.
+- **Where the sketch's question hangs on one not found,** recommend asking research first, as `research.md` says in its step 6.
+
+**The sketcher reads no research,** so put the answers into what it reads: how the thing works, what happens in each frame, what to take from a picture. An answer from another model says so there too. Leave out what was not found, and never fill it in.
+
 ## 1. See who draws
 
 The statement that opens your instructions names, under `product-development.sketcher`, the agent your grant lets you start. That agent draws every sketch, and you start no other. Where it gives `null`, or your instructions open with no such statement, read "Where no sketcher is reached" below before you propose anything.
@@ -33,7 +57,9 @@ A sketch draws only things the product's element tree holds (point 3). `pkit pro
 - **Its name,** which says what it is for, such as `order-wheel` and never `wheel`. Say where you guess at the field's own word.
 - **What it is for,** in a few words.
 - **Whether it is part of the product, or of the scene around it,** such as the guest or their thumb.
-- **What contains it, and how it works,** each only where that is known.
+- **What contains it, and how it works,** each only where that is known. How a control works holds the answers to its six questions.
+
+Where a control the tree holds already lacks such an answer, or says otherwise, propose its new words in the same list. On the yes, write them with `pkit product element change <element> --how-it-works "<words>" --why "<why>" --person-decided`.
 
 A thing that looks different in each of two ways is two things, such as `order-buttons` and `order-wheel` ([product-development:DEC-008-element-views] point 3). The person may change or drop any. Run the command without `--person-decided` first, so that it refuses what cannot hold. One yes to the list as it then stands writes all of it, or none:
 
@@ -57,8 +83,9 @@ Then tell the storyboard frame by frame:
 
 - **What the thumb does,** or whatever works the control: it presses, turns, lifts.
 - **The state of each lamp, dial or sound that answers,** in that frame.
-- **From where to where it turns or slides,** such as "from tea to mocha". Propose an arrow for each such frame, which says which way, since a still picture shows no movement. It is a mark beside the drawing, so its words name the frame: "An arrow in frame 2 that says the wheel turns from tea to mocha". The person may drop it.
-- **How late it answers,** in words, such as "half a second after the thumb lifts". A still picture cannot show time. Where it matters, offer a mark beside the drawing that says it, since the sketcher adds none unasked.
+- **The moment it is let go,** for a control that can stop in between: a frame where it stands at such a value, with what shows that value.
+- **From where to where it turns or slides,** such as "from tea to mocha". Propose an arrow for each such frame, since a still picture shows no movement. It is a mark beside the drawing, so its words name the frame: "An arrow in frame 2 that says the wheel turns from tea to mocha". The person may drop it.
+- **How late it answers,** where that is known, such as "half a second after the thumb lifts". Where it matters, offer a mark beside the drawing that says it.
 
 **No more than fits.** The check of a page has time for about six frames of four things with three states each. The opening frame is one of the six. For more, propose fewer states, or two storyboards.
 
@@ -82,10 +109,11 @@ pkit product sketch request new <product> --slug <slug> --kind sketch|storyboard
 
 1. **Its question,** the one thing it answers, in their words, and what it is about. For a single drawing, the question says the situation too.
 2. **What is drawn,** as a list, with what those things contain. Say where a kept drawing is used, and where that one needs a look. Where every kept drawing of a thing was retired, ask whether it is drawn from one of them, with a change, or afresh: `--change` or `--afresh`.
-3. **For a storyboard, each frame in a line:** what happens, with the state of each thing that matters there. The first says who is there, where, and what they want.
-4. **Notes** on how something should work, and **marks beside the drawing,** the arrow for each turn or slide among them, or that there are none. No sketcher adds one.
-5. **The pictures of the field** it follows, each with what to take from it.
-6. **Its short name,** which stands in its id.
+3. **How each control works,** a line for each of its six answers, with where it comes from. Another model and *not found* stand there in plain sight, as the last example below shows. What the person decided may share a line, "as you said". Name too what nothing describes and will not be drawn, such as what joins a knob to its valve.
+4. **For a storyboard, each frame in a line:** what happens, with the state of each thing that matters there. The first says who is there, where, and what they want.
+5. **Notes** on how something should work, and **marks beside the drawing,** the arrow for each turn or slide among them, or that there are none. No sketcher adds one.
+6. **The pictures of the field** it follows, each with what to take from it.
+7. **Its short name,** which stands in its id.
 
 Say in a line who draws, and that the yes also starts them. The first time in a session, say too that a prompt may come from the sketcher while it draws. Tell the person to refuse one that asks to write outside the sketcher's own folder.
 
@@ -134,14 +162,16 @@ Report once the last sketcher has ended, at the next pause, never in the middle 
    pkit product pictures <sketch>... --frames
    ```
 
-3. **Look at each before you send it.** Hold it against what the request says of that frame. No check does, so say where a frame lacks something its words name.
+3. **Look at each before you send it.** No check judges what it shows.
+   - **Against the request:** say where a frame lacks something its words name.
+   - **Against the sources of a control's answers:** open the passages and the field places again, since the request's words may lack what they say. For the person's own control, go by what they decided. Say where the drawing shows it otherwise, and propose to have it drawn again.
 4. **Send each page with its pictures,** in the order of the frames, as "Sending the person a page" in `product-development.md` says. Say in a line what to look at first, and which picture needs zooming, where the command named one.
    - **No picture could be made:** send the page alone, and say so.
    - **They said no to sending, you hold no tool for it, or it fails:** say where the page and its pictures lie on the computer.
 5. **Send the sketch explorer, once,** after the last page. `pkit product explore <product> --no-open` builds it and prints its path. It holds every sketch of the product, the new ones among them, so one is enough however many were drawn. The first time in a session, say in a sentence what it holds.
    - **It cannot be built:** say so in a line, and go on. The pages and the pictures are sent all the same.
    - **They said no to sending, you hold no tool for it, or it fails:** say where it lies on the computer, as you say it of the pages.
-6. **Ask what is theirs to say,** once they have looked. It may be a detail nobody described, a mark the sketcher thinks would help, or a better name it guessed. The last two stand only in its message.
+6. **Ask what is theirs to say,** once they have looked. It may be a detail nobody described, a mark the sketcher thinks would help, a better name it guessed, or how something works inside, which it left out since nobody described it. The last three stand only in its message.
 
 **Where a sketch was saved and its request is still open,** the save was cut short at its very end. `pkit product show <sketch>` then names that request beside its latest version. The sketch is whole. Finish the save with the sketcher's own command, which marks the request fulfilled and saves nothing twice:
 
@@ -218,15 +248,17 @@ Tell the person why, in plain words, from the reason the statement gives. `pkit 
 
 A person shapes how guests order at a café's tables, and asks from a phone: "Can I see it with buttons, and with a wheel?" The statement names `product-sketcher`.
 
-The tree holds none of what is needed, so you show one list. It names the buttons, the wheel, and a lamp that says the counter took the order. For the scene, it names the guest, the table they sit at, and their thumb. They say yes, and you run:
+The tree holds none of what is needed, so you show one list. It names the buttons, the wheel, and a lamp that says the counter took the order. For the scene, it names the guest, the table they sit at, and their thumb. Both controls are the café's own, so you ask in the same list how they work, with what you recommend. They say yes, and you run:
 
 ```
-pkit product element new-together cafe --element order-buttons product "Picks the drink, one button for each" --element order-wheel product "Picks the drink by turning" --element ready-lamp product "Says that the counter took the order" --element guest-thumb scene "Works the buttons or the wheel" --element table-guest scene "Orders from the table" --element cafe-table scene "Holds what the guest orders with" --how-it-works ready-lamp "Lights half a second after the choice" --person-decided
+pkit product element new-together cafe --element order-buttons product "Picks the drink, one button for each" --element order-wheel product "Picks the drink by turning" --element ready-lamp product "Says that the counter took the order" --element guest-thumb scene "Works the buttons or the wheel" --element table-guest scene "Orders from the table" --element cafe-table scene "Holds what the guest orders with" --how-it-works order-buttons "Pressed once, comes back up when let go, and orders" --how-it-works order-wheel "Clicks from drink to drink, stays where it is let go, and orders then" --how-it-works ready-lamp "Lights half a second after the choice" --person-decided
 ```
 
 You try both requests without the flag, and see that you hold a tool that sends a file. Then you write to them:
 
 > I would have two storyboards drawn, three frames each.
+>
+> **How they work,** as you said: a button is pressed once and comes back up. The wheel clicks from drink to drink and stays where it is let go. Letting go orders, and the lamp lights half a second later. A wrong drink is told to the counter.
 >
 > **With buttons:** how does a guest order with buttons?
 > 1. A guest sits at a café table and wants a mocha, the order buttons before them. The lamp is dark.
@@ -262,3 +294,31 @@ pkit product explore cafe --no-open
 ```
 
 You say that it holds every sketch of the café, with the words they asked for each in. You ask which way they would try, and then commit both sketches.
+
+## Example: a control that stops in between
+
+The person asks how the barista set the steam on the café's old machine: "It should be right, not a guess." So the reports have to say it. The one about milk says only that the knob was turned. You search the others too, also for "steam tap", as one source calls it, and find more. They say yes to the things that are missing, the knob among them: "Turned by hand, to the left to open. Stays where it is let go. Stops at any opening, as on the Faema E61." Then you write:
+
+> One storyboard, three frames: how did the barista set the steam?
+>
+> **The steam knob:**
+> - turned by hand, to the left to open (the maker's manual)
+> - let go, it stays where the hand leaves it (the maker's manual)
+> - stops at any opening (seen on another model, the Faema E61)
+> - a gauge shows the pressure, and its red mark says when to stop (a restorer's page)
+> - shut by turning it back (the maker's manual)
+> - how fast it answers: not found
+>
+> 1. A barista stands at the old machine and wants steam for the milk. The knob is shut, the needle at zero.
+> 2. The hand turns the knob to the left. The needle climbs.
+> 3. The hand lets go. The knob stays half open, as on the Faema E61, and the needle stands at the red mark.
+>
+> In the second frame I would put an arrow that says which way it turns. Nothing says what joins the knob to its valve, so that is not drawn. Shall I have it drawn?
+
+On their yes, you write it, and start its sketcher as above:
+
+```
+pkit product sketch request new cafe --slug steam-knob --kind storyboard --serves cafe --question "How did the barista set the steam?" --elements cafe--el-001-old-machine cafe--el-002-steam-knob cafe--el-003-steam-gauge cafe--el-004-barista --frame 1 "A barista stands at the old machine and wants steam for the milk" cafe--el-002-steam-knob "shut" cafe--el-003-steam-gauge "at zero" --frame 2 "The hand turns the knob to the left, and the needle climbs" cafe--el-002-steam-knob "between shut and half open" cafe--el-003-steam-gauge "between zero and the red mark" --frame 3 "The hand lets go, and the knob stays half open, as on the Faema E61" cafe--el-002-steam-knob "half open" cafe--el-003-steam-gauge "at the red mark" cafe--el-004-barista "hand off the knob" --annotation "An arrow in frame 2 that says the knob turns to the left" --person-decided
+```
+
+In the last picture the needle stands past the red mark. You read the restorer's page again, which has the barista stop at the mark. You say so as you send it, and propose to have the gauge drawn again.

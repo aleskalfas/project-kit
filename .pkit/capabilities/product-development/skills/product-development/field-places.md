@@ -43,6 +43,8 @@ Go through each report's findings, one after another. For each record a finding 
 
 **The things used.** A row is anything people worked with or went by: a control, a gauge, a tool, a paper, a spoken order. Two things that stood at a place together are two, even where they served one purpose. The same thing in another make or period is one, and its `models`, or `holds-for`, limit the statement. Where you cannot tell, ask the person: which things are one is theirs to say.
 
+**A control: six things to look for.** How it was worked, what happened when it was let go, which values it could have, what showed the value and said when to stop, how it was undone, and how fast it answered. What showed it goes under `showed-effect`, the rest under `how-worked`. Keep those no passage answers as one question at the place, so that a later sketch of the control fills none of them in.
+
 **The pictures.** Name a picture beside a thing only where what the agent that looked names in it is plainly that thing, by the name `pkit product show <report>` gives. Where that is in doubt, as with two slim levers that may be valves, ask the person, with the picture. A picture shows that a thing was there. It is no source of what the thing was for.
 
 ## 3. Hand the draft to the command
@@ -126,7 +128,7 @@ Once its report is read, change the place, as step 7 says. A question whose answ
 
 A person explores how the lever machines of 1950s cafés were worked, and has read a report with you. You offer to write down how the barista's side worked, since four of its sources quote something of it. They say yes, and agree the slug `baristas-side`.
 
-You go through the findings. One says that the barista pulled the lever down, and its passage reads "The barista would need to pull down the lever, forcing the water through the portafilter". So the lever forced the water through the coffee, and was worked by pulling it down. Another says that the machine stood on the customers' side of the bar until the 1960s. Its passage says only that the machine later "goes out of the front counter". That is a question, with what the finding claims. A dealer's list names a "pressure gauge": it showed a pressure, and nothing says which.
+You go through the findings. One says that the barista pulled the lever down, and its passage reads "The barista would need to pull down the lever, forcing the water through the portafilter". So the lever forced the water through the coffee, and was worked by pulling it down. Another says that the machine stood on the customers' side of the bar until the 1960s. Its passage says only that the machine later "goes out of the front counter". That is a question, with what the finding claims. A dealer's list names a "pressure gauge": it showed a pressure, and nothing says which. The lever is a control, and of the six things no passage says more than that it was pulled down.
 
 ```
 pkit product place draft cafe --slug baristas-side <<'DRAFT'
@@ -177,9 +179,10 @@ questions:
       report: cafe--ex-001-espresso-machines--01-the-baristas-place
       words: It stood on the customers' side of the bar until the 1960s.
   - question: Which pressure did the gauge show?
+  - question: What did the lever do when it was let go, could it stop in between, what told the barista to stop, how was a pull undone, and how fast did the water answer?
 DRAFT
 ```
 
 You run `pkit product place write cafe--fp-001-baristas-side`, which prints the draft with its question, and show them all of it. They ask "how do you know it was tiring?". You give them the sentence, "the use of the lever was difficult and weary throughout the day", with its page. They say "and the gauge showed the boiler, that is obvious". You look, and no passage says it. So you ask what makes them think so, and keep it as their guess at the second question: every machine they know has its gauge on the boiler. You draft again, show that question as it now stands, and on their yes run `place write` again with `--person-decided`.
 
-They are on a train, so you build the page and, once they said yes to sending, send it. The commit waits, since the report's pictures wait for their yes. Then you propose one more part of the exploration, `open-questions`: "On which side of the bar did the lever machine of a 1950s café stand, and which pressure did its gauge show?". Nothing in it says boiler. On their yes, one researcher starts on it.
+They are on a train, so you build the page and, once they said yes to sending, send it. The commit waits, since the report's pictures wait for their yes. Then you propose one more part of the exploration, `open-questions`: "On which side of the bar did the lever machine of a 1950s café stand, which pressure did its gauge show, and what did its lever do when it was let go?", with the rest that is open about the lever. Nothing in it says boiler. On their yes, one researcher starts on it.
