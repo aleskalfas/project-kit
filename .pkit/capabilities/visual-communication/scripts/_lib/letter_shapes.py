@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import functools
 import io
+import math
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,6 +32,9 @@ from _lib.text import Face, Faces
 #: How far a flattened curve may lie from the curve, as a share of its letter's size (DEC-053
 #: point 1).
 TOLERANCE = 0.001
+
+#: What a run's sign is, in a message that names a letter by its characters.
+A_SIGN = "a run's sign"
 
 #: How many stretches of its width a shape's segments are kept by, so that few are read at
 #: one point along it.
@@ -119,7 +123,7 @@ def sign_shape(sign: Mapping[str, Any], at: float, baseline: float, size: float)
     outline = Outline.of(rings)
     if outline is None:
         return None
-    return Shape("a run's sign", outline, at, baseline - float(sign.get("top", 0)), 1.0)
+    return Shape(A_SIGN, outline, at, baseline - float(sign.get("top", 0)), 1.0)
 
 
 class Outline:
@@ -136,6 +140,7 @@ class Outline:
         self.xs = tuple(sorted(set(xs)))
         self._stretch = (self.right - self.left) / _STRETCHES or 1.0
         self._kept: list[list[tuple[float, float, float, float]]] = [[] for _ in range(_STRETCHES)]
+        self._sampled: dict[float, tuple[tuple[tuple[float, float], ...], ...]] = {}
         for segment in self.segments:
             x0, _, x1, _ = segment
             for stretch in range(self._at(min(x0, x1)), self._at(max(x0, x1)) + 1):
@@ -151,6 +156,47 @@ class Outline:
                 if (x0, y0) != (x1, y1):
                     segments.append((x0, y0, x1, y1))
         return cls(segments) if segments else None
+
+    def sampled(self, step: float) -> tuple[tuple[tuple[float, float], ...], ...]:
+        """Points along the outline, no two that follow each other further apart than `step`, in
+        the shape's units: a ring of them for each of its parts, and its four farthest points,
+        each on its own, so that a tip counts however short it is."""
+        if step not in self._sampled:
+            rings: list[tuple[tuple[float, float], ...]] = []
+            ring: list[tuple[float, float]] = []
+            end: tuple[float, float] | None = None
+            walked = 0.0
+            for x0, y0, x1, y1 in self.segments:
+                if (x0, y0) != end:
+                    if ring:
+                        rings.append(tuple(ring))
+                    ring, walked = [(x0, y0)], 0.0
+                length = math.hypot(x1 - x0, y1 - y0)
+                while 0 < step < walked + length:
+                    share = (step - walked) / length
+                    x0, y0 = x0 + (x1 - x0) * share, y0 + (y1 - y0) * share
+                    length, walked = math.hypot(x1 - x0, y1 - y0), 0.0
+                    ring.append((x0, y0))
+                walked += length
+                end = (x1, y1)
+            rings.append(tuple(ring))
+            points = [point for x0, y0, x1, y1 in self.segments for point in ((x0, y0), (x1, y1))]
+            tips = {
+                least(points, key=lambda point: point[axis])
+                for least in (min, max)
+                for axis in (0, 1)
+            }
+            self._sampled[step] = (*rings, *((tip,) for tip in sorted(tips)))
+        return self._sampled[step]
+
+    def fills(self, x: float, y: float) -> bool:
+        """Whether the shape, filled as a font fills a glyph, by the nonzero rule, holds a
+        point."""
+        winding = 0
+        for x0, y0, x1, y1 in self.segments:
+            if (y0 <= y) != (y1 <= y) and x0 + (y - y0) * (x1 - x0) / (y1 - y0) > x:
+                winding += 1 if y1 > y0 else -1
+        return winding != 0
 
     def _at(self, x: float) -> int:
         return min(_STRETCHES - 1, max(0, int((x - self.left) / self._stretch)))

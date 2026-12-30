@@ -9,7 +9,7 @@ well-formed XML, so `ElementTree` reads it; an HTML parser reads the same elemen
 reader's signals meet is read from the file's rules (`met`), as CSS's cascade orders them, and
 so is what a reader gets around a fixed page (`around`), on screen and in print.
 
-The reference output below is pinned to the renderer's version, 1.10.0. A change that gives
+The reference output below is pinned to the renderer's version, 1.11.0. A change that gives
 another output for the same scene and values raises the version, and changes it with it
 (DEC-005 point 9). A font and a picture are pinned by what they hold, not by their bytes.
 Version 1.2.0 came with seam 5, which hands the renderer the picture each image shows, a PNG
@@ -30,7 +30,11 @@ each text its lines' grounds. Version 1.10.0 came to draw, outside forced colour
 ground by its span's `::before`, in a stacking context of each text's own (DEC-039 point 3):
 the same scene draws another file. It also came to write a text's frame, a line's ground and
 a line's strut as percentages of the box each lies in, not in `cqw`, which Firefox's print
-took from the sheet's area (project-kit#3012): every file's lengths are written so.
+took from the sheet's area (project-kit#3012): every file's lengths are written so. Version
+1.11.0 came to draw a colour's gradients, at seam 10, and to draw no fill of a see-through box
+or ellipse under forced colours, where a sign takes an opaque fill's rules whatever its alpha
+(DEC-095 points 5 and 7): a scene of neither draws as 1.10.0 drew it, but for the renderer's
+version it names.
 """
 
 from __future__ import annotations
@@ -295,7 +299,7 @@ def said(
 def test_it_is_shipped_through_the_seam_as_plain_data() -> None:
     assert seam.declaration("html", seam.RENDERER) == html_declaration.DECLARATION
     assert html.NAME == "html"
-    assert html.VERSION == "1.10.0"
+    assert html.VERSION == "1.11.0"
 
 
 def test_it_declares_what_it_draws_and_needs() -> None:
@@ -795,7 +799,7 @@ def test_the_file_names_its_piece_key_and_renderer() -> None:
     root = read(scene(TITLE))
     assert root.get("data-piece") == "flow"
     assert root.get("data-key") == "default"
-    assert root.get("data-renderer") == "html 1.10.0"
+    assert root.get("data-renderer") == "html 1.11.0"
 
 
 def test_pages_follow_each_other_in_the_middle_of_the_window_with_the_declared_gap() -> None:
@@ -1275,7 +1279,7 @@ REFERENCE_KEYS = {"default": LIGHT, "colour-scheme.dark": DARK}
 PINNED = (
     "<!DOCTYPE html>\n"
     '<html lang="en" data-piece="flow" data-key="default" data-renderer="html '
-    '1.10.0">\n'
+    '1.11.0">\n'
     "<head>\n"
     '<meta charset="utf-8"/>\n'
     '<meta name="viewport" content="width=device-width,initial-scale=1"/>\n'
@@ -1299,7 +1303,10 @@ PINNED = (
     "[data-inset]{display:none}@media print{[data-page]{break-inside:avoid;background:Canvas;"
     "-webkit-print-color-adjust:exact;print-color-adjust:exact}}"
     "@media (forced-colors:active){[data-layer] [stroke]{stroke:CanvasText}"
-    'marker path{fill:CanvasText}[data-layer] [fill="var(--surface)"]{fill:Canvas}'
+    "marker path{fill:CanvasText}"
+    '[data-layer] rect[fill="var(--accent)"],[data-layer] ellipse[fill="var(--accent)"],'
+    '[data-layer] rect[fill="var(--shade)"],[data-layer] ellipse[fill="var(--shade)"]{fill:none}'
+    '[data-layer] [fill="var(--surface)"]{fill:Canvas}'
     '[data-layer] rect[fill="var(--surface)"]:not([stroke]),'
     '[data-layer] ellipse[fill="var(--surface)"]:not([stroke]){fill:CanvasText}'
     "[data-ground]{display:block;background:Canvas}[data-line]{forced-color-adjust:none}"
@@ -1411,7 +1418,7 @@ def test_the_same_scene_and_values_give_the_same_bytes(tmp_path: Path) -> None:
 
 
 def test_the_svg_renderers_version_is_its_own() -> None:
-    assert svg.VERSION == "1.5.0"
+    assert svg.VERSION == "1.6.0"
 
 
 # --- a piece through the engine -----------------------------------------------------------------
@@ -1570,7 +1577,7 @@ def test_it_declares_what_its_shapes_take_under_forced_colours() -> None:
         "lines": "CanvasText",
         "opaque-fills": "Canvas",
         "edge": {"colour": "CanvasText", "width": 1},
-        "translucent-fills": "as drawn",
+        "translucent-fills": "none",
         "grounds": {"colour": "Canvas", "margin": 1},
     }
 
@@ -1776,7 +1783,8 @@ def forced(root: ElementTree.Element) -> str:
 
 
 def test_under_forced_colours_one_rule_gives_lines_the_text_colour_and_fills_the_ground() -> None:
-    """`accent` is opaque in light and translucent in dark, so it stays as it is drawn."""
+    """`accent` is opaque in light and translucent in dark, so its box draws no fill, and so
+    does a box of `shade`, translucent in both (DEC-095 point 5)."""
     tile = element("box", "figure/tile", x=0, y=0, width=9, height=9, fill="accent")
     back = element("box", "figure/back", x=0, y=0, width=9, height=9, fill="surface")
     framed = element(
@@ -1801,6 +1809,9 @@ def test_under_forced_colours_one_rule_gives_lines_the_text_colour_and_fills_the
     assert forced(root) == (
         "[data-layer] [stroke]{stroke:CanvasText}"
         "marker path{fill:CanvasText}"
+        '[data-layer] rect[fill="var(--accent)"],[data-layer] ellipse[fill="var(--accent)"],'
+        '[data-layer] rect[fill="var(--shade)"],[data-layer] ellipse[fill="var(--shade)"]'
+        "{fill:none}"
         '[data-layer] [fill="var(--surface)"]{fill:Canvas}'
         '[data-layer] rect[fill="var(--surface)"]:not([stroke]),'
         '[data-layer] ellipse[fill="var(--surface)"]:not([stroke]){fill:CanvasText}'
@@ -1809,14 +1820,17 @@ def test_under_forced_colours_one_rule_gives_lines_the_text_colour_and_fills_the
     assert "#" not in forced(root)
 
 
-def test_a_fill_opaque_in_every_key_takes_the_ground_and_one_translucent_in_none_stays() -> None:
+def test_a_fill_opaque_in_every_key_takes_the_ground_and_one_translucent_in_one_draws_nothing() -> (
+    None
+):
     tile = element("box", "figure/tile", x=0, y=0, width=9, height=9, fill="accent")
     root = ElementTree.fromstring(draw(scene(tile), keys=EVERY, colours=TINTED).document)
     assert '[fill="var(--accent)"]{fill:Canvas}' in forced(root)
     translucent = {key: {**TINTED[key]} for key in EVERY}
     translucent["contrast.high"]["accent"] = {"components": [0, 0, 0], "alpha": 0.5}
     root = ElementTree.fromstring(draw(scene(tile), keys=EVERY, colours=translucent).document)
-    assert "accent" not in forced(root)
+    assert '[fill="var(--accent)"]{fill:Canvas}' not in forced(root)
+    assert 'ellipse[fill="var(--accent)"]{fill:none}' in forced(root)
 
 
 # --- under forced colours: a line's ground, and a fill's edge inside the fill (DEC-039) --------

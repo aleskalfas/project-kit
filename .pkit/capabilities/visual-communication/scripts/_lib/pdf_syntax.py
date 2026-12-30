@@ -1,6 +1,6 @@
-"""How a PDF writes a number, a name, a string, a colour and a point (visual-communication DEC-005
-points 9 and 10): what the PDF renderer (`plugins/pdf.py`) and what draws a gradient for it
-(`pdf_gradients.py`) write alike.
+"""How a PDF writes a number, a name, a string, a colour, a point and a stream
+(visual-communication DEC-005 points 9 and 10): what the PDF renderer (`plugins/pdf.py`) and
+what draws a gradient for it (`pdf_gradients.py`) write alike.
 
 Standard library only.
 """
@@ -66,3 +66,8 @@ def colour_text(value: Mapping[str, Any]) -> tuple[str, float]:
 def xy(x: float, y: float) -> str:
     """A point, across and down, as an operator takes it."""
     return f"{number(x)} {number(y)}"
+
+
+def stream(data: bytes, entries: str = "") -> bytes:
+    """A stream that holds `data`, uncompressed, with `entries` in its dictionary."""
+    return f"<< /Length {len(data)}{entries} >>\nstream\n".encode("latin-1") + data + b"\nendstream"

@@ -203,6 +203,8 @@ from _lib import (
     exports,
     fingerprint,
     framing,
+    gradient_losses,
+    gradients,
     grant,
     keys,
     layout,
@@ -3106,7 +3108,7 @@ def found_in(
 
     Each scene is computed at one key over the size axes, and contrast is measured on it in
     each combination it serves, each step of an order it paints in its value there, which
-    comes with the scene (`_steps_of`, DEC-032 point 5). Content a scene draws at one key and
+    comes with the scene (`colours_of`, DEC-032 point 5). Content a scene draws at one key and
     not at another is stated at the key that hides it (`_hidden`). The checks of boxes read
     each scene's siblings, edges that nearly line up by the brand's smallest step of space at
     its key, and boxes that overlap (`_of_boxes`, DEC-046 point 3). A size at which the top is
@@ -3120,11 +3122,6 @@ def found_in(
     scene's language and key over the size axes, with what it said, and the scene gives no
     finding; one the checks that read the scenes together raise is kept for every scene.
     With no `stops`, it is raised, as on a render."""
-    colours = {
-        path: token["values"]
-        for path, token in project.values()["tokens"].items()
-        if token["type"] == "color"
-    }
     scenes = [(language, result, result.scene.to_dict()) for language, result in results]
     shown = {
         (language, result.scene.size_key): _content_shown(scene)
@@ -3135,7 +3132,7 @@ def found_in(
     found: list[Found] = []
     for language, result, scene in scenes:
         try:
-            found.extend(_in_scene(project, language, result, scene, colours, shown, steps, faces))
+            found.extend(_in_scene(project, language, result, scene, shown, steps, faces))
         except Exception as exc:
             if stops is None:
                 raise
@@ -3160,7 +3157,6 @@ def _in_scene(
     language: str,
     result: SceneResult,
     scene: Mapping[str, Any],
-    colours: Mapping[str, Mapping[str, Any]],
     shown: Mapping[tuple[str, str], set[str]],
     steps: dict[str, boxes.Step | None],
     faces: Faces,
@@ -3174,17 +3170,17 @@ def _in_scene(
     holds for (`text_size.found`)."""
     piece = project.piece
     size = result.scene.size_key
-    served = [key for key in project.keys if project.size_key(key) == size]
+    served = served_at(project, size)
     content = pl.content_file(language)
-    drawn = {**colours, **_steps_of(scene, colours, served)}
+    drawn = colours_of(project, scene)
     if size not in steps:
         steps[size] = _space_step(project, size)
     checked: list[tuple[SceneCheck, Finding]] = [
         *((ENGINE, _placed(finding, content, project)) for finding in result.findings),
         *((CONTENT_HIDDEN, finding) for finding in _hidden(language, size, shown)),
-        *((CONTRAST, finding) for finding in drawn_contrast(scene, drawn, served)),
+        *((CONTRAST, finding) for finding in drawn_contrast(scene, drawn, served, faces)),
         *((UNKNOWN_COLOUR, finding) for finding in _unknown_colours(scene, drawn)),
-        *((LOSSES, loss_finding(loss)) for loss in _unaccepted(piece, scene)),
+        *((LOSSES, loss_finding(loss)) for loss in _unaccepted(piece, scene, drawn)),
         *((STATUSES, finding) for finding in _statuses(scene, project.env)),
         *((NO_GROUND, finding) for finding in _no_ground(piece, scene, drawn, served)),
         *_of_boxes(scene, steps[size]),
@@ -3296,19 +3292,21 @@ def merged(results: Sequence[tuple[str, SceneResult]], found: Sequence[Found]) -
     return sorted(unique.values(), key=lambda f: (f.file, f.where, f.code, f.message))
 
 
-def _steps_of(
-    scene: Mapping[str, Any], colours: Mapping[str, Mapping[str, Any]], keys: Sequence[str]
-) -> dict[str, dict[str, Any]]:
-    """The value of each step of an order `scene` paints, by its name, in each combination
-    `keys` names, spread from that combination's own ends, whose values `colours` gives by
-    key (DEC-032 point 5). Each step holds every key, as each role does: None in one where
-    one of its ends has no colour (`colour_steps.values_at`)."""
-    found: dict[str, dict[str, Any]] = {}
-    for key in keys:
-        at = {role: by_key.get(key) for role, by_key in colours.items()}
-        for name, value in colour_steps.values_at(scene, at).items():
-            found.setdefault(name, dict.fromkeys(keys))[key] = value
-    return found
+def served_at(project: pl.Project, size: str) -> list[str]:
+    """The combinations the piece names that a scene at the key over the size axes `size`
+    serves."""
+    return [key for key in project.keys if project.size_key(key) == size]
+
+
+def colours_of(project: pl.Project, scene: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """The colours `scene` is painted in, by the name a paint takes, then by the key of each
+    combination it serves: each colour role of the brand (`Project.colours`), and each step
+    of an order the scene paints."""
+    served = served_at(project, str(scene["size-key"]))
+    held = {
+        role: {key: by_key.get(key) for key in served} for role, by_key in project.colours().items()
+    }
+    return {**held, **colour_steps.values_by_key(scene, held, served)}
 
 
 def _of_boxes(
@@ -3753,14 +3751,15 @@ def _placed(finding: Finding, content: str, project: pl.Project) -> Finding:
 
 def draws_ground(page: Mapping[str, Any], colours: Mapping[str, Mapping[str, Any]]) -> bool:
     """Whether `page` draws a ground of its own in the colours `colours`: a box of an opaque
-    colour over its whole frame. Where it draws none, an image of it lies on what the reader
-    of it shows around it: white through the SVG renderer's viewing step, the browser's own
-    ground through the HTML renderer's, and a page's around a switching file (DEC-015 point 5,
-    DEC-018 point 5, DEC-023 point 7). The viewing step reads it so too."""
+    colour, at every stop of a gradient it holds, over its whole frame. Where it draws none, an
+    image of it lies on what the reader of it shows around it: white through the SVG
+    renderer's viewing step, the browser's own ground through the HTML renderer's, and a
+    page's around a switching file (DEC-015 point 5, DEC-018 point 5, DEC-023 point 7). The
+    viewing step reads it so too."""
     width, height = float(page["width"]), float(page["height"])
     for element, x, y in walk(page.get("children", [])):
         colour = colours.get(element.get("fill") or "")
-        if element.get("type") == "box" and colour and float(colour.get("alpha", 1)) >= 1:
+        if element.get("type") == "box" and colour and gradients.opaque(colour):
             left, top = x + float(element.get("x", 0)), y + float(element.get("y", 0))
             right, bottom = left + float(element["width"]), top + float(element["height"])
             if left <= 0 and top <= 0 and right >= width and bottom >= height:
@@ -3894,14 +3893,20 @@ def not_drawn(prop: str, kind: str) -> bool:
     return types is None or kind in types
 
 
-def losses(scene: Mapping[str, Any], declaration: Mapping[str, Any]) -> list[seam.Loss]:
+def losses(
+    scene: Mapping[str, Any],
+    declaration: Mapping[str, Any],
+    colours: Mapping[str, Mapping[str, Any]] | None = None,
+) -> list[seam.Loss]:
     """What a renderer will lose of a scene, known from its declaration before it runs
     (DEC-005 point 9): a primitive it does not draw it refuses, and a drawn property it does
     not draw it leaves out. It passes over the tree, an element's type and a group's
     children, and over what no element draws, of which no renderer reports a loss (DEC-078
     points 1 and 2). One whose format has a physical page and does not map the physical
     size the scene's root holds onto it draws each page at its own unit, an approximation
-    it names at the top; one whose format has none loses nothing (DEC-034 point 3)."""
+    it names at the top; one whose format has none loses nothing (DEC-034 point 3). Given
+    `colours`, each colour's value in each combination the scene serves, by its name, then by
+    the key, it also finds the gradients drawn plain (`gradient_losses`)."""
     plugin = str(declaration["name"])
     draws: Mapping[str, Mapping[str, Any]] = declaration.get("draws", {})
     found: list[seam.Loss] = []
@@ -3938,7 +3943,7 @@ def losses(scene: Mapping[str, Any], declaration: Mapping[str, Any]) -> list[sea
                         f"the {plugin} renderer draws no `{prop}` of a {kind}",
                     )
                 )
-    return found
+    return found if colours is None else [*found, *gradient_losses.of(scene, declaration, colours)]
 
 
 def loss_finding(loss: seam.Loss) -> Finding:
@@ -3949,14 +3954,19 @@ def loss_finding(loss: seam.Loss) -> Finding:
     return dataclasses.replace(found, extra={"plugin": loss.plugin, "what": loss.what})
 
 
-def _unaccepted(piece: pl.Piece, scene: Mapping[str, Any]) -> list[seam.Loss]:
-    """What each renderer that draws `piece` loses of `scene`, known from its declaration
-    before it runs, that the piece does not accept (DEC-005 point 9)."""
+def _unaccepted(
+    piece: pl.Piece, scene: Mapping[str, Any], colours: Mapping[str, Mapping[str, Any]]
+) -> list[seam.Loss]:
+    """What each renderer that draws `piece` loses of `scene`, whose `colours` hold by the name
+    a paint takes and the key, known from its declaration before it runs, that the piece does
+    not accept (DEC-005 point 9)."""
     found = []
     for renderer in renderers(piece):
         declared = seam.declaration(renderer, seam.RENDERER)
         found.extend(
-            loss for loss in losses(scene, declared) if not accepted(loss, piece.accepted_losses)
+            loss
+            for loss in losses(scene, declared, colours)
+            if not accepted(loss, piece.accepted_losses)
         )
     return found
 

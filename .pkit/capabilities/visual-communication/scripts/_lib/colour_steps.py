@@ -14,12 +14,14 @@ combination, which comes with the scene.
 - **The spread** is `colour_mixing.spread`, evenly in Oklab. The share 0 is the first end as
   given, and 1 the last, so the first and last places draw the very colours a brand's check
   measured.
+- **Its gradient** mixes the two ends' (`gradients.mixed`, DEC-095 point 4), for its fill
+  alone, so a line in its colour draws plain.
 - **Its value comes with the scene** (`values_at`): each step a scene paints, in one
   combination, spread from that combination's own ends, and None where one of them has no
   colour, as a role with none there. The document of a brand's resolved values holds no
   step.
 
-Standard library, `_lib.colour_mixing` and `_lib.names` only.
+Standard library, `_lib.colour_mixing`, `_lib.gradients` and `_lib.names` only.
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any
 
+from _lib import gradients
 from _lib.colour_mixing import spread
 from _lib.names import SEGMENT
 
@@ -133,5 +136,29 @@ def values_at(scene: Mapping[str, Any], colours: Mapping[str, Any]) -> dict[str,
             continue
         first, last = colours[step.first], colours[step.last]
         unlit = first is None or last is None
-        found[step.name] = None if unlit else spread(first, last, step.share)
+        found[step.name] = None if unlit else _value(first, last, step.share)
     return found
+
+
+def values_by_key(
+    scene: Mapping[str, Any], colours: Mapping[str, Mapping[str, Any]], keys: Sequence[str]
+) -> dict[str, dict[str, Any]]:
+    """The value of each step `scene` paints, by its name, in each combination `keys` names,
+    spread from that combination's own ends, whose values `colours` gives by the role, then by
+    the key. Each step holds every key, as each role does: None in one where one of its ends
+    has no colour (`values_at`)."""
+    found: dict[str, dict[str, Any]] = {}
+    for key in keys:
+        at = {role: by_key.get(key) for role, by_key in colours.items()}
+        for name, value in values_at(scene, at).items():
+            found.setdefault(name, dict.fromkeys(keys))[key] = value
+    return found
+
+
+def _value(first: Mapping[str, Any], last: Mapping[str, Any], share: Fraction) -> dict[str, Any]:
+    """The colour of a step `share` of the way between two ends, and beside it the gradient its
+    fill takes, the mix of theirs, where either has one. A step has no gradient for a line
+    (DEC-095 point 4)."""
+    held = gradients.mixed(first, last, share)
+    colour = spread(first, last, share)
+    return colour if held is None else {**colour, gradients.FILL: held}

@@ -2137,19 +2137,20 @@ def test_the_forced_planted_files_layers_take_the_renderers_rules_under_forced_c
     """The browser forces no colour a shape's attribute holds, so the file mirrors the rules the
     renderer writes for a box opaque in every key with no stroke, from the declaration: its fill
     in the reader's text colour under its inset shape, in the reader's background colour, an
-    edge's width inside it. The translucent box takes neither (DEC-037 point 5, DEC-039 point
-    4)."""
+    edge's width inside it. The translucent box draws nothing there (DEC-037 point 5, DEC-039
+    point 4, DEC-095 point 5)."""
     (html_declaration,) = load("visual-communication", "plugins.html_declaration")
     forced = html_declaration.DECLARATION["forced-colours"]
     face = viewing_browser.PLANTED_FACE.read_bytes()
     page = viewing_browser._planted_html(face, SIGNALS, forced=True)
     box = f'[data-layer] rect[fill="{viewing_browser.BOX}"]'
+    clear = f'[data-layer] rect[fill="{viewing_browser.TRANSLUCENT}"]'
     assert (
-        f"@media (forced-colors:active){{{box}{{fill:{forced['opaque-fills']}}}"
+        f"@media (forced-colors:active){{{clear}{{fill:none}}"
+        f"{box}{{fill:{forced['opaque-fills']}}}"
         f"{box}:not([stroke]){{fill:{forced['edge']['colour']}}}"
         f"{viewing_browser.PLANTED_FORCED_SHEET}}}"
     ) in page
-    assert viewing_browser.TRANSLUCENT not in page.split("<style>")[1].split("</style>")[0]
     edge = forced["edge"]["width"]
     for shape, inset in re.findall(
         r'(<rect data-id="[^"]+"[^>]*/>)(<rect data-inset[^>]*/>)?', page

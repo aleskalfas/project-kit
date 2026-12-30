@@ -8,6 +8,8 @@ steps of an order and a brand's gradients share.
   0 is the first as given, and 1 the last. Each colour between is computed in a fixed order,
   and its components and alpha rounded to 1/10 000, half away from zero (`formula.rounded`),
   so the same two give the same colour on every machine.
+- **The average** (`average`) of a run of colours, each between two of them, in the same
+  space, weighed by how long each runs.
 
 Standard library and `_lib.formula` only.
 """
@@ -30,7 +32,9 @@ JND = 0.02
 EPSILON = 0.0001
 
 
-def spread(first: Mapping[str, Any], last: Mapping[str, Any], share: Fraction) -> dict[str, Any]:
+def spread(
+    first: Mapping[str, Any], last: Mapping[str, Any], share: float | Fraction
+) -> dict[str, Any]:
     """The colour `share` of the way from `first` to `last`, each an sRGB colour in canonical
     form, in canonical form: in Oklab, premultiplied by alpha, mapped into sRGB's range where
     it falls outside, and rounded. The share 0 is `first` as given, and 1 `last`."""
@@ -53,6 +57,30 @@ def spread(first: Mapping[str, Any], last: Mapping[str, Any], share: Fraction) -
     return {
         "colorSpace": "srgb",
         "components": [_rounded(c) for c in components],
+        "alpha": _rounded(alpha),
+    }
+
+
+def average(run: Sequence[tuple[float, Mapping[str, Any], Mapping[str, Any]]]) -> dict[str, Any]:
+    """The average of the colours `run` holds: each entry how much of the whole it is, and the
+    two colours it runs evenly between, in Oklab, premultiplied by alpha, as `spread` runs.
+    So each entry's average lies halfway between its two. In canonical form, rounded."""
+    whole = sum(share for share, _, _ in run)
+    alpha, held = 0.0, [0.0, 0.0, 0.0]
+    for share, first, last in run:
+        for colour in (first, last):
+            weight = share / whole / 2 * float(colour.get("alpha", 1))
+            alpha += weight
+            held = [
+                sum_ + component * weight
+                for sum_, component in zip(held, _oklab(colour["components"]), strict=True)
+            ]
+    if alpha <= 0:
+        return {**_canonical(run[0][1]), "alpha": 0}
+    lightness, a, b = (component / alpha for component in held)
+    return {
+        "colorSpace": "srgb",
+        "components": [_rounded(c) for c in _mapped((lightness, a, b))],
         "alpha": _rounded(alpha),
     }
 
