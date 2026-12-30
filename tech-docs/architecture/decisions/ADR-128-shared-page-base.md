@@ -14,7 +14,7 @@ nothing-to-carry-out:
 ![The base gives its outer page, basic look and plain blocks to the pages that only show and to the sketch explorer, and its plain blocks to the subject blocks, which stand on the pages that only show. A saved sketch takes nothing from it.](ADR-128-shared-page-base-system.svg)
 
 - **Three layers,** so each thing has one place: a base that knows no product; *subject blocks*, each for one kind of thing, such as a numbered picture; and pages, which arrange them.
-- **One outer page, in two kinds,** since only the explorer needs scripts. It brings every shared look, so no page forgets one.
+- **One outer page, in three kinds,** since only the explorer is drawn by scripts, and one page needs a script to search. It brings every shared look, so no page forgets one.
 - **The explorer takes the base and keeps its scripts,** since it shows too much to lay out in advance.
 - **Nothing is shared before a second page needs it,** since one use is no pattern.
 - **A test keeps each block's look to itself,** since today's looks undo each other.
@@ -55,11 +55,12 @@ Say the next page sets a home coffee machine's handle beside the real levers it 
 
 Chosen over a library, which adds a build step, and over one large style, which gathers every page's special cases.
 
-### 2. One outer page, in two kinds
+### 2. One outer page, in three kinds
 
 The base writes the *policy*, the line that tells the browser what to refuse, so no page can loosen it:
 
 - **A page that only shows** runs no script ([product-development:DEC-010-field-pictures] point 6).
+- **A page that finds,** so far only that of all a product's pictures, shows everything without a script, and runs one of the capability's own. The base works out that script's digest and puts it in the policy, which admits no other ([product-development:DEC-010-field-pictures] point 10).
 - **A page that works,** so far only the explorer, runs the capability's own scripts.
 
 **The base puts every shared block's look into each page,** used or not, since a page that named its blocks could miss one. The kind that shows sets its width. Chosen over today's two outer pages, which repeat each other.
