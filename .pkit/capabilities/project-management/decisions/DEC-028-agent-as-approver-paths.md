@@ -10,6 +10,8 @@ author: Ales Kalfas
 
 > **Partially superseded by [DEC-109](DEC-109-merges-on-the-setting.md).** Where a run may merge on the person's delegation setting, a finding for a person holds no merge, and a reviewer that could not review has not refused. Overturned there: what the `[person]` bullet and its index row say of a landing run authorised in advance; and "A reviewer that could not review the change requests changes and says why".
 
+> **Partially superseded by [DEC-110](DEC-110-small-findings-and-checked-answers.md).** At the delegation level answer or higher, a finding under an accepted rule may be marked `[advisory] (small: <file>)`, and a mark that does not count is read as `[person]`. A verdict that says how many answers its reviewer checked ends with a line such as `Answers checked: 2`. Overturned, for such a mark: "Finding tags"' "withholds nothing and holds nothing" and "only when its reviewer tags it `[person]`"; the index row's "`[advisory]` withholds and holds nothing"; and the Rationale's "and no step would bring it to anyone", since the landing command counts small findings for the person.
+
 ## Context
 
 [project-management:DEC-027-review-modes] establishes review modes (`agent` default, `human` opt-in) with three-layer per-PR override resolution. It defines *which mode applies* but defers *how an agent counts as approval* to this DEC.

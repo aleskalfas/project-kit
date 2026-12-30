@@ -6,6 +6,8 @@ date: 2026-12-28
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [DEC-110](DEC-110-small-findings-and-checked-answers.md).** An answer nobody asked for, or a reason for no anchors, on a file whose answers the setting leaves to the delegate, makes no run an ordinary one, and asks nobody once a reviewer checked it. Overturned, for such an answer: point 1's "it holds an answer nobody asked for, or a reason for no anchors".
+
 **In plain terms:** a person's delegation setting can let changes merge without them. The landing command, `pkit pm land-work`, then merges a change once its checks pass and every reviewer approves it. It asks each reviewer whether the change weakens a check or lets agents do more, and whether it always waits for a person, as a release does. It also reads *plain signs* in the files, such as a deleted test. At *few*, a change that weakens something waits on one short question. At *off*, it merges and heads the list they read afterwards. At *ask*, nothing changes: every merge is the person's.
 
 This holds in every project that installs project-management. Each project keeps its own setting, which reads ask until a person raises it, and its own reviewers, as many as its configuration and the change's files call for.
@@ -56,7 +58,7 @@ Where the setting hands merges on, and the clones and the store can be had, an o
 
 - **Who:** each reviewer the tip requires of the change, and each merge reviewer the setting declares.
 - **Whose verdicts count:** only those the command recorded itself, of reviewers a run under point 2 started (point 7). Each is still posted, but one read from the pull request approves nothing.
-- **First, what needs no reviewer:** the merge command's gates, such as open boxes, waits, claims and clashes; the answers; the checks at the landing; and every check on the pull request.
+- **First, what needs no reviewer:** the merge command's gates, such as open boxes, waits, claims and clashes; the answers, save that one [project-management:DEC-110-small-findings-and-checked-answers] point 3 may cover is read once the reviewers have finished (refinement per DEC-110); the checks at the landing; and every check on the pull request.
 - **One retry.** A reading that failed, or that lacks one of point 4's two lines, runs once more. What it still lacks is a missing answer. A reviewer that cannot review says `Could not review: <why>`, and has failed, not refused.
 
 ### 4. Two questions, asked in the brief
@@ -84,7 +86,7 @@ Each compares the tip with the landing state.
 
 ### 6. What asks, what is marked, and what goes back
 
-- **Asks, at few and off:** what always waits, by a sign, a yes or an unsure; a file kept below land; and a missing answer of a reviewer, a sign or a check at the landing.
+- **Asks, at few and off:** what always waits, by a sign, a yes or an unsure; a file kept below land; a missing answer of a reviewer, a sign or a check at the landing; and answers left to the delegate that no reviewer's number matches (refinement per DEC-110).
 - **Asks at few, merges marked at off:** what loosens, by a sign, a yes or an unsure.
 - **Back to the builder, with nobody asked:** a failed check; a conflict; a refusal; a missing or unchecked sentence ([project-management:DEC-055-pr-lists-answers] point 3); and a revalidation the merge would leave answered apart.
 - **A failing check at the landing** goes back too, but may be the start folder's fault. Its stop names that folder and the person's command, with `--expect-warning`. A builder whose change is not the cause runs again where the tools are, or hands the command on.
@@ -94,7 +96,7 @@ Each compares the tip with the landing state.
 
 - **The store** is one folder of the command's own in the person's clone, in the part of the project's folder that agents are kept out of ([pkit:ADR-130] point 2). Each entry is a small file, written whole. It is no link, and writable by nobody else.
 - **It holds:**
-  - each approval, with its head, tip, two answers, findings for a person, and a code of the title and description;
+  - each approval, with its head, tip, two answers, findings for a person, small findings, its count of the answers it checked (refinement per DEC-110), and a code of the title and description;
   - each refusal, yes and unsure of any run where the setting hands merges on, with its words, by the change's code;
   - each stop with its causes, and each finding judged.
 - **What reaches it:** a command outside the sandbox could forge an approval there.
@@ -117,7 +119,7 @@ Just before the merge, the run takes a lock in the person's clone, and holds it 
 
 ### 10. The record, and the report
 
-- **The record** ends the squash commit's body, headed *Merged without asking*. The merge request carries it, so no merge lands without it, and nothing in it closes an issue. It gives the level, area and step; who approved; what a marked change loosens; how to undo the merge, though not what ran meanwhile; each finding for a person, by rule and file; and what the answers tell the person ([project-management:DEC-065-answers-read-from-check] point 4).
+- **The record** ends the squash commit's body, headed *Merged without asking*. The merge request carries it, so no merge lands without it, and nothing in it closes an issue. It gives the level, area and step; who approved; what a marked change loosens; how to undo the merge, though not what ran meanwhile; each finding for a person, by rule and file; how many small findings there were, and on which files (refinement per DEC-110); and what the answers tell the person ([project-management:DEC-065-answers-read-from-check] point 4).
 - **The report** is `pkit pm list-merges`: the last 30 days' marked merges, then the others; each finding not yet judged, however old, in full; and the stops in the person's clone by cause. `--judged <PR>`, on the person's word, clears that pull request's findings from that clone's list, and nothing else.
 
 ## Rationale

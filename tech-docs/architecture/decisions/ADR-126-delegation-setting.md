@@ -80,6 +80,7 @@ Any other key or value is a fault (point 2), `accept` and a review by a person a
 - **A path's level** is the lowest among the areas that match it, or the project's where none does.
 - **Roles** are the tip's. A name fills a role where the agent picker finds that agent in a stand-in root of the tip ([ADR-087](ADR-087-agent-definition-picker.md)). A merge reviewer that is the delegate counts as none.
 - **An answer** is handed on where its artefact's file takes answer or higher, and a delegate is named. This reading does not check its reviewer, which the project chose.
+- **A small finding** is advice where its file takes answer or higher and point 5's reading finds that the file neither binds nor instructs agents. For a change, the command of point 4 says so for each altered file (refinement per [project-management:DEC-110-small-findings-and-checked-answers]).
 - **A merge** is handed on only where all of these hold. The reading gives each that fails:
   - the project has a remote, and the change's base is the default branch;
   - the component names the commit the host now holds as that branch's tip, and it is the tip the answer names. It asks the host just before the merge, and again after any wait;
@@ -124,6 +125,14 @@ Each sign compares the tip with the landing state, from git. The places to look 
 | A permission was added | The permission model's grants, profiles, privileges, run rules and settings, the project's and each component's |
 | The harness allows more | The files each installed adapter describes. Unread where one ships no description |
 
+- **The files that bind or instruct agents** are one named reading of this module, beside the places to look, and point 3 only calls it (refinement per [project-management:DEC-110-small-findings-and-checked-answers]). They are:
+  - the decision records, the rule sets and each loaded rules file;
+  - each agent's definition, wherever one ships, the agents overlay, and the conventions corpus it names;
+  - each skill;
+  - each file an adapter's description names, and each instruction file its harness loads, in any folder, with what it includes ([ADR-076](ADR-076-capability-rules-index.md) point 4) and what a link there leads to;
+  - the backbone's configuration.
+
+  Each comes from the reading that knows it, at the tip and at the landing state, and a file either names is one. Where one of those readings gives no answer, every file counts as one.
 - **The marks** are in the configuration's schema, on each key whose every change a person sees. Such are a consent, the cleanup's size limit, the delegate's name while the friction key holds it, and the refusal of proposals ([COR-066](../../../.pkit/decisions/core/COR-066-accepted-before-landing.md) point 4). A record that adds such a key marks it.
 - **Parts of a file** are read by its format alone, JSON, TOML, YAML or a Markdown file's front matter. The backbone cannot tell a package added from one removed, so any difference counts, at the cost of a needless question.
 - **Permissions, by what narrows.** In the permission files and the adapter's, every difference counts, a new skill's own entry among them, save a deny or an ask added, an allow without a scope removed, and a description's text. An allow with a scope also denies outside it, so removing one counts.
@@ -148,7 +157,7 @@ Removing the whole block is a raise only where it held a role (COR-072 point 3).
 
 ### 7. Each clone shows the words once
 
-- **The words** say what COR-072 point 11 and COR-082 point 5 ask, the files `merge-publishes` names among it. They say whether `unguarded` is `true` (refinement per ADR-130). Where answers are handed on, they say that these rest on the reviewer the project chose. At off, they say that undoing a change does not undo what ran meanwhile.
+- **The words** say what COR-072 point 11 and COR-082 point 5 ask, the files `merge-publishes` names among it. They say whether `unguarded` is `true` (refinement per ADR-130). Where answers are handed on, they say that these rest on the reviewer the project chose, and that one a reviewer checked stops no merge (refinement per [project-management:DEC-110-small-findings-and-checked-answers]). Where a path takes answer or higher, they say that small findings there are advice, that nobody reads one again, and where what is never small is listed (refinement per [project-management:DEC-110-small-findings-and-checked-answers]). At off, they say that undoing a change does not undo what ran meanwhile.
 - **One command.** `pkit delegation words` shows the words, leaves the mark, and says that it did. Each agent and merging component runs it before it decides in a person's place. A run that meets no mark of the current version shows the words and stops, and a later run decides.
 - **The mark** is `pkit-delegation.json` in the common git folder of the clone the run was started in, which every checkout of that clone shares. It holds the version of the words shown.
 - **The version** is the values the words state, defaults written out, with a number raised by hand when the wording changes what it says. It is never the rendered text, nor a list the words do not state, such as `packages`, so neither a mended phrase nor a new package file stops anybody.

@@ -6,6 +6,8 @@ date: 2026-11-05
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [DEC-110](DEC-110-small-findings-and-checked-answers.md).** A deferral on a file whose answers the delegation setting leaves to the delegate holds no run at a later head once a reviewer checked it. Overturned, for such a deferral: point 4's "a line on what is left out of date that the head authorised would not print holds the run".
+
 **In plain terms:** a pull request's description no longer carries a list of the answers its change wrote. Whoever needs the answers derives them from the change check at the pull request's head. The reviewer of the answers, the move to review and the landing command each do so, and one command prints them for anyone else. Away from a clean checkout of the head, that command starts nothing the head holds. So on a project whose anchors need such a program, it prints no answer on any change. The author still writes one sentence on what changed in each updated document. The other merge commands and the host's button print no answer, so on such a project a person who merges there is told only the sentences, which falls short of what that person is owed (point 6).
 
 ## Context
