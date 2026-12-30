@@ -108,7 +108,6 @@ answers:
       - 20261230T074527Z-2cd3ffef.yaml
       - 20261230T161418Z-6b023559.yaml
       - 20261230T163146Z-ae24a062.yaml
-      - 20261230T220418Z-5a8f08db.yaml
     revalidated:
       deferred:
         - anchor:
@@ -139,3 +138,19 @@ answers:
             kind: record
             value: product-development:DEC-013#1
           reason: "Deferred until #4354 describes a picture's short name as built, and what stands in its place for a picture looked at before. No look gives one yet, and what the README says of titles stands."
+        - anchor:
+            kind: record
+            value: product-development:DEC-002
+          reason: "Deferred until #4353 has the check find a number given twice, which the record's list of errors now holds. What the README says of the check stands."
+        - anchor:
+            kind: record
+            value: product-development:DEC-002#11
+          reason: "Deferred until #4353 has the check find two explorations of a product, or two reports of one exploration, that hold the same number. No check finds them yet, and the README names none."
+        - anchor:
+            kind: record
+            value: product-development:DEC-013#2
+          reason: "Deferred until #4354 describes a picture's short name as built, which the record's lead now names beside the title. What this point decides did not change."
+        - anchor:
+            kind: record
+            value: product-development:DEC-013#3
+          reason: "Deferred until #4354 describes a picture's short name as built, which the record's lead now names beside the title. What this point decides did not change."
