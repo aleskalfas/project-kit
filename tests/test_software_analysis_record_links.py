@@ -325,6 +325,33 @@ def test_one_run_asks_the_point_a_term_link_inside_its_citation_hid(tmp_path: Pa
     assert [d for d in linked.departures if d.how == links.UNRESOLVED] == []
 
 
+def test_the_pass_that_asks_the_lookup_compares_no_link() -> None:
+    """A section read with no answers yet only gathers what its citations ask: it comes back
+    as given, with no departure, so the check compares the links of an analysis once
+    (#4287)."""
+    term = links.Term("TERM-export", "export", FROM)
+    vocabulary = links.Vocabulary((term,), {term.id: ("export",)})
+    text = "Sign the export, per PRJ-001 point 2."
+    cites = links.Cites(None, None)
+    assert links.section(text, None, vocabulary, FROM, 1, cites=cites) == (text, [])
+    assert cites.asked == {"PRJ-001", "PRJ-001#2"}
+
+
+def test_a_term_s_anchor_is_made_once_however_many_documents_link_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    made: list[str] = []
+    slug = links.forms.heading_slug
+    monkeypatch.setattr(links.forms, "heading_slug", lambda t: made.append(t) or slug(t))
+    term = links.Term("TERM-export", "export", FROM)
+    vocabulary = links.Vocabulary((term,), {term.id: ("export",)})
+    for n in range(3):
+        text = "An [export](glossary.md#term-export--export) runs."
+        path = f"tech-docs/analysis/document-{n}.md"
+        assert links.terms_linked(text, path, vocabulary) == {term.id}
+    assert made == ["TERM-export — export"]
+
+
 # --- the command and the check, in an adopter ------------------------------------------------
 
 ACTOR = f"{ACTORS}/ACT-tester.md"

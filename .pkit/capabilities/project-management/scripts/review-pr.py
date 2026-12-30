@@ -78,6 +78,15 @@ Side-effects:
     comment history (the gate-checker selects latest-per-agent). When the
     PR's verdicts cannot be read, every required reviewer runs.
 
+The two questions:
+  Where the person's delegation setting hands merges on, each brief also asks whether the
+  change loosens anything, and whether it always waits for a person
+  ([project-management:DEC-109-merges-on-the-setting] point 4, `_lib.two_answers`). Each
+  reviewer's joined answers print with its lines and are in `ReviewRun.answers`. No merge
+  rests on them yet. A reviewer that says `Could not review: <why>` has failed: nothing is
+  posted for it, and the run exits 3 with its reason. Elsewhere nothing is asked, and a
+  review runs and reads as it does without the setting.
+
 How often a reviewer reads:
   A reviewer reads the change once, unless the capability that contributes it names
   more readings, or the project does under `review.agents.readings` or, by a list with
@@ -196,6 +205,7 @@ from _lib import (
     bootstrap_gate,
     change_base,
     clashes,
+    delegation_levels,
     friction_answers,
     head_programs,
     issue_branch,
@@ -206,6 +216,7 @@ from _lib import (
     session_guard,
     settled_readings,
     state_issues,
+    two_answers,
 )
 from _lib.agent_verdicts import PATH_LOCAL, gate_candidates, is_incomplete, stamp_verdict
 from _lib.audit import short_sha
@@ -434,6 +445,12 @@ class ReviewRun:
     #: Why no slot was free for a review on the agent's call, so no reviewer ran
     #: (DEC-082 point 7); empty otherwise.
     no_slot: str = ""
+    #: Whether each reviewer that ran was asked the two questions (DEC-109 point 4), and
+    #: why nobody could tell whether to ask, or "".
+    asked: bool = False
+    unasked: str = ""
+    #: Each asked reviewer's answers, joined from its readings'.
+    answers: dict[str, two_answers.Answers] = field(default_factory=dict)
 
 
 #: The exits of a review a clash stops before any reviewer runs (DEC-090 points 3
@@ -847,6 +864,11 @@ def review(
                 f"{clone.default_branch}'s head {short_sha(clone.commit)} (a seat's clone)"
             )
 
+    if to_run:
+        run.asked, run.unasked = delegation_levels.hands_merges_on(
+            str(pr.get("baseRefName") or ""), reviewed, cwd=repo_root
+        )
+
     readings = reviewer_readings.planned(to_run, settled.taken)
     entered: EnteredRun | None = None
     if readings:
@@ -892,6 +914,7 @@ def review(
                 base_read=base_read,
                 own_brief=reading.own_brief,
                 entry=entered.part(reading.reviewer) if entered is not None else None,
+                asked=run.asked,
             )
         except Exception as exc:
             said[reading].say(f"  [{reading.reviewer}] invocation error: {exc}", file=sys.stderr)
@@ -908,6 +931,12 @@ def review(
         with entered if entered is not None else contextlib.nullcontext():
             outcomes = _run_at_once(readings, cap, review_one)
         results = _joined(outcomes, said, blocks)
+        if run.asked:
+            run.answers = two_answers.by_reviewer(
+                (reading.reviewer, token, text) for reading, (token, text) in outcomes.items()
+            )
+            for name, answers in run.answers.items():
+                blocks[name].say(f"  [{name}] {answers}")
 
     # After the reviews, the head is read again: a verdict is posted against
     # the head its reviewer saw either way, and the native review only while
@@ -1148,6 +1177,7 @@ def _invoke_agent(
     base_read: change_base.BaseRead | None = None,
     own_brief: str = "",
     entry: agent_runs.Entry | None = None,
+    asked: bool = False,
 ) -> tuple[str | None, str]:
     """Run a reviewer agent against the PR diff.
 
@@ -1190,6 +1220,10 @@ def _invoke_agent(
     `entry` is the review's in the register of the clone's runs, None for a person's
     review, which is entered nowhere.
 
+    `asked` has the brief ask the two questions (`two_answers.QUESTIONS`, DEC-109 point
+    4). A reviewer that then says it could not review the change has failed: it yields no
+    verdict, and the body is all it said.
+
     `say` writes each line this reports, as `print` does (its default):
     `review-pr` passes the reviewer's block, so that the lines of reviewers
     run at once do not interleave (#1594). It is called from the thread the
@@ -1210,6 +1244,7 @@ def _invoke_agent(
         clone=clone,
         base_read=base_read,
         own_brief=own_brief,
+        asked=asked,
     )
 
     if clone is None:
@@ -1256,6 +1291,8 @@ def _invoke_agent(
     # Fail-closed: if NO line matches the grammar anywhere, return no verdict
     # so the caller posts nothing and the merge gate stays blocked.
     output = run.output
+    if asked and two_answers.could_not_review(output):
+        return None, output.strip()
     expected_approved = f"Reviewer agent (local, {name}): APPROVED"
     expected_changes = f"Reviewer agent (local, {name}): CHANGES_REQUESTED"
     lines = output.splitlines()
@@ -1296,6 +1333,7 @@ def _review_brief(
     clone: agent_runs.ReviewerClone | None = None,
     base_read: change_base.BaseRead | None = None,
     own_brief: str = "",
+    asked: bool = False,
 ) -> str:
     """The prompt each reviewer receives: the PR, the head under review and the
     change's base, a fallback for its diff, the verdict grammar, and the finding tags.
@@ -1329,6 +1367,9 @@ def _review_brief(
     For one reading alone, the brief adds `own_brief`: the folder for its files, what
     the others look for and its focus. It is otherwise the one every reading has
     (DEC-106 point 2, [project-management:DEC-108-project-sets-the-focuses] point 4).
+
+    Where the person's setting hands merges on, `asked`, it adds the two questions and how
+    to say that the change could not be reviewed (`two_answers.QUESTIONS`, DEC-109 point 4).
     """
     reviewing = (
         f"You are reviewing its head commit {sha}; your verdict is recorded against that commit. "
@@ -1358,6 +1399,7 @@ def _review_brief(
         + "\n\n"
         + RULINGS.format(pr=pr_number)
         + (f"\n\n{own_brief}" if own_brief else "")
+        + (f"\n\n{two_answers.QUESTIONS}" if asked else "")
         + (f"\n\n{START_NOTHING}" if confined else "")
     )
 

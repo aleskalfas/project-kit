@@ -51,6 +51,7 @@
       "additionalProperties": false,
       "properties": {
         "refuse-proposals": {
+          "x-pkit-person-sees": true,
           "description": "Turns on the landing check's refusal: with `true`, a record or rule that would land proposed fails a landing on the default branch (COR-066 point 4). It counts as the default branch holds it, read at the base's tip, so a change that sets it counts once it has landed. Default `false`, with the key, its block or the file absent (COR-048 point 3).",
           "type": "boolean"
         }
@@ -107,6 +108,7 @@
           "$ref": "#/$defs/repo-relative-patterns"
         },
         "delegate": {
+          "x-pkit-person-sees": true,
           "description": "Retired: the delegate's old place. The delegation setting names the delegate, as `delegation.declaration.delegate` (COR-072 point 10). A name here names nobody, and validation fails it while it stands. The backbone's upgrade moves it.",
           "$ref": "#/$defs/agent-name"
         }
@@ -343,11 +345,12 @@
     },
     "cleanup": {
       "title": "The clone's cleanup (COR-078, COR-084)",
-      "description": "Which of the kinds of removal the backbone defines run unasked, and the size past which a clone's leftovers warn, in a top-level block COR-078 owns (point 3). No other record's key sits in it. The kinds' bounds are their records' (ADR-121, ADR-127) and the backbone's code, and no key here sets one.",
+      "description": "Which of the kinds of removal the backbone defines run unasked, and the size past which a clone's worktrees go sooner, in a top-level block COR-078 owns (point 3). No other record's key sits in it. The kinds' other bounds are their records' (ADR-121, ADR-127) and the backbone's code, and no key here sets one.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "standing-consents": {
+          "x-pkit-person-sees": true,
           "title": "The standing consents (COR-078 points 3 and 4; COR-084 point 2)",
           "description": "One entry for each kind of removal, by its name, holding yes (`true`) or no (`false`) and nothing else: `finished-worktrees`, `untouched-worktrees` and `old-workspace-entries` (ADR-121 point 8). Where an entry is absent, a kind that first saves uncommitted work, each of the two of worktrees, is on for the worktrees inside the project's folder, once the default branch holds a version of the methodology with COR-084; the other is off. Read only as the default branch on the shared remote holds it, never from a working tree, and a fault turns every kind off. Written only by a person: by an edit in a change the person authorises, or by `pkit config set` at a terminal, which asks once and takes no `--yes` for it. No install, upgrade or migration writes it.",
           "type": "object",
@@ -358,7 +361,7 @@
               "type": "boolean"
             },
             "untouched-worktrees": {
-              "description": "Remove each worktree untouched for 7 days that nothing keeps, finished or not, its uncommitted work and an unfinished one's agent workspace parked in git first (ADR-121 points 3, 10 and 11; ADR-127 points 1 and 2). `false` turns it off, and `true` covers the worktrees outside the project's folder too. Default: on inside the project's folder.",
+              "description": "Remove each worktree untouched for 7 days that nothing keeps, finished or not, and past `space-limit` the rebuilt folders of worktrees untouched for a day, then unfinished ones among them, the longest untouched first (ADR-127 point 3), its uncommitted work and an unfinished one's agent workspace parked in git first (ADR-121 points 3, 10 and 11; ADR-127 points 1 and 2). `false` turns it off, and `true` covers the worktrees outside the project's folder too. Default: on inside the project's folder.",
               "type": "boolean"
             },
             "old-workspace-entries": {
@@ -368,7 +371,8 @@
           }
         },
         "space-limit": {
-          "description": "The space a clone's linked worktrees and the main checkout's agent workspace may take before the cleanup warns (COR-078 point 10; ADR-121 point 12): a size, a number then one of `B`, `KB`, `MB`, `GB` and `TB`, in powers of 1000, such as `5GB` or `750MB`. It only warns, and removes nothing. Read from the working tree, as any key is; a fault reads as the default. Default `5GB`. Written by the project, by hand or `pkit config set`.",
+          "x-pkit-person-sees": true,
+          "description": "The space a clone's worktrees may take before the cleanup removes sooner than by age, and past which it warns (COR-078 point 10; COR-084 point 3; ADR-121 point 12; ADR-127 point 3): a size, a number then one of `B`, `KB`, `MB`, `GB` and `TB`, in powers of 1000, such as `5GB` or `750MB`. The limit that removes is read as the default branch on the shared remote holds it, and one that is not a size there removes nothing. The warning reads the working tree, as any key is read, and a fault there reads as the default. A lower limit shows each clone the words of `untouched-worktrees` again. Default `5GB`. Written by the project, by hand or `pkit config set`, in a change that waits for a person as one to a standing consent does.",
           "type": "string",
           "pattern": "^[0-9]+(\\.[0-9]+)? ?(B|KB|MB|GB|TB)$"
         }

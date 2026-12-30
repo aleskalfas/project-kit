@@ -34,7 +34,7 @@ pkit:
         - RS-LDOC-003
         - .pkit/cli/README.md#validate
         - .pkit/cli/README.md#friction-check---base-ref---head-rev---json
-        - .pkit/cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---yes----dry-run
+        - .pkit/cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---settled-anchor---yes----dry-run
 ---
 
 # The living-docs agent

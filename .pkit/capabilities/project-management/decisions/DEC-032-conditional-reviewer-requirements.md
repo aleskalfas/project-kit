@@ -93,7 +93,7 @@ The gate is satisfied when **every reviewer in the resolved required set is sati
 
 ### D4 — `review-pr` invokes the resolved set
 
-`review-pr <N>` resolves the required set for the PR and invokes every required reviewer (baseline + contributed) whose latest local-path verdict the gate would not already accept — a reviewer with a verdict fresh for the PR's head is reported and not re-run unless `--force` is passed — each invoked reviewer posting its own verdict, so the developer-at-keyboard flow produces exactly the verdicts the gate needs. It starts a reviewer as many times as [project-management:DEC-106-readings-of-one-reviewer] point 1 gives, side by side, and posts one verdict for them (refinement per [project-management:DEC-106-readings-of-one-reviewer] points 1 and 3).
+`review-pr <N>` resolves the required set for the PR and invokes every required reviewer (baseline + contributed) whose latest local-path verdict the gate would not already accept — a reviewer with a verdict fresh for the PR's head is reported and not re-run unless `--force` is passed — each invoked reviewer posting its own verdict, so the developer-at-keyboard flow produces exactly the verdicts the gate needs. It starts a reviewer as many times as [project-management:DEC-106-readings-of-one-reviewer] point 1 gives, side by side, and posts one verdict for them (refinement per [project-management:DEC-106-readings-of-one-reviewer] points 1 and 3). Where a run may merge on the delegation setting, the landing command also starts each merge reviewer the setting declares (refinement per DEC-109).
 
 ### D5 — Activation is install-driven; the resolved set is recomputed at gate time
 

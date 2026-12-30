@@ -1,0 +1,7 @@
+component: software-engineering
+kind: none
+body: >
+  Decides, and builds nothing yet: DEC-015, the software-engineer writes a
+  project's declaration of kinds of software, in a change that holds no code
+  and comes before a kind's first files, and a person accepts its text in
+  authorising the merge (#3968).

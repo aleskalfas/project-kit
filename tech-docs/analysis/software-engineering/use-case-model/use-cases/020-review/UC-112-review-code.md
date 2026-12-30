@@ -37,6 +37,7 @@ pkit:
         - project-management:DEC-091#2
         - project-management:DEC-091#3
         - project-management:DEC-091#5
+        - project-management:DEC-109#3
         - software-engineering:DEC-009#2
         - software-engineering:DEC-009#3
         - software-engineering:DEC-013#11
@@ -119,7 +120,7 @@ pkit:
 
 **Variants:**
 
-- **1a.** A reviewer cannot fetch the pull request, or read its diff. Its verdict requests changes and says why, since it cannot approve what it cannot read ([project-management DEC-028](../../../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md) and `code-reviewer.md`). The path goes on at step 6.
+- **1a.** A reviewer cannot fetch the pull request, or read its diff. Its verdict requests changes and says why, since it cannot approve what it cannot read ([project-management DEC-028](../../../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md) and `code-reviewer.md`). The path goes on at step 6. Where the project's settings let agents merge without a person, the reviewer gives no verdict, and says why, as `project-management:UC-062` describes in its variant 6o.
 - **1b.** The pull request changes more than 300 files, so `gh pr diff` refuses its diff. The reviewer reads the same diff from the local checkout, and the path goes on at step 2 (`code-reviewer.md`).
 - **1c.** The project's settings name another number of runs for a reviewer, such as one for the `code-reviewer`. The reviewer reads the change that many times. A `code-reviewer` that runs once has no focus ([project-management DEC-107 point 2](../../../../../../.pkit/capabilities/project-management/decisions/DEC-107-focus-of-each-reading.md#2-which-reading-takes-which)). The path goes on at step 2 ([project-management DEC-106 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-106-readings-of-one-reviewer.md#1-the-number-of-readings)).
 - **1d.** The project's settings list what each run of a reviewer looks for first, such as wrong units and rounding for a project that compares measurements. The reviewer reads the change once for each focus listed, and the capability's focuses do not count (project-management DEC-108 points [1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-108-project-sets-the-focuses.md#1-the-projects-list) and [2](../../../../../../.pkit/capabilities/project-management/decisions/DEC-108-project-sets-the-focuses.md#2-the-list-gives-the-number-of-readings)). The path goes on at step 2.
@@ -134,8 +135,12 @@ pkit:
   - **Where the other run requests changes,** project-management posts the verdict, with a `[block]` finding that names the missing run.
   - **Where the other run approves,** project-management posts no verdict, and prints what that run found.
 - **8a.** The tests fail the change as [software-engineering DEC-006 point 8](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#8-land-passing-at-the-head-and-reviewed) says. One such case is a criterion that names a behaviour with no test of its real path. Another is a stand-in on that path within the project's own code. The `code-reviewer` tags each such finding `[block]`, and the path goes on at step 9.
-- **8b.** Whether a criterion names a behaviour, or whether the diff changes one, is unclear. The `code-reviewer` tags the finding `[advisory]`, as [software-engineering DEC-006 point 8](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#8-land-passing-at-the-head-and-reviewed) resolves a judgement, and the path goes on at step 9.
+- **8b.** It is unclear whether a criterion names a behaviour, or whether the diff changes one or changes what a person sees on a web page. The `code-reviewer` tags the finding `[advisory]`, as [software-engineering DEC-006 point 8](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#8-land-passing-at-the-head-and-reviewed) resolves a judgement, and the path goes on at step 9.
 - **8c.** The change closes no Task. The `code-reviewer` takes as its criteria the behaviours the change's title and description claim ([software-engineering DEC-006 point 1](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#1-a-piece-of-work-and-the-roles-it-meets)). It checks the change against them as step 10 does, and reads the tests against them as step 8 does.
+- **8d.** The change alters what a person sees on a web page, and its description says none of the three things below. The `code-reviewer` tags the finding `[block]` ([software-engineering DEC-006 point 8](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#8-land-passing-at-the-head-and-reviewed)), and the path goes on at step 9. A description passes that says one of them:
+  - The page was looked at in a real browser.
+  - Only pictures were taken, with nothing pressed, and why.
+  - The page was not looked at, and why.
 - **10a.** The Task's words can be read in two ways, and the change fits one. The `code-reviewer` tags the finding `[advisory]`, and the path goes on at step 8 ([software-engineering DEC-021 point 2](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-021-focus-of-the-code-reviewers-readings.md#2-a-break-of-what-the-task-says)).
 - **9a.** The `code-reviewer` may not run the change's code. It follows the input through the changed code by reading, and the path goes on at step 4 ([software-engineering DEC-018 point 1](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-018-what-the-task-leaves-unsaid.md#1-the-reviewer-looks)).
 - **9b.** The `code-reviewer` has reviewed the change before. It searches only what the developer, or the agent, changed since the head its latest verdict names ([software-engineering DEC-018 point 4](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-018-what-the-task-leaves-unsaid.md#4-later-rounds-end)). The path goes on at step 4.

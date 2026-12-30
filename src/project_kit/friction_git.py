@@ -24,6 +24,7 @@ history (`friction_history`) and both checks build on it without a cycle
 from __future__ import annotations
 
 import functools
+import hashlib
 import re
 import subprocess
 import weakref
@@ -179,6 +180,10 @@ class CommitTree:
     def files(self) -> Sequence[str]:
         return self._files
 
+    def submodules(self) -> Sequence[str]:
+        """The path of each submodule, which `files` leaves out."""
+        return [path for path in self._entries if path not in self._blobs]
+
     def entry(self, path: str) -> TreeEntry | None:
         """The mode and object at `path` — a file's, or a gitlink's — or `None`."""
         return self._entries.get(path)
@@ -332,6 +337,13 @@ class BlobReader:
         self._process.wait()
         if self._process.stdout is not None:
             self._process.stdout.close()
+
+
+def blob_id(raw: bytes) -> str:
+    """The object id git gives a blob holding `raw`, where the repository names its objects
+    by SHA-1. In one that names them by SHA-256 it is no object's id."""
+    header = b"blob %d\0" % len(raw)
+    return hashlib.sha1(header + raw, usedforsecurity=False).hexdigest()
 
 
 @functools.cache

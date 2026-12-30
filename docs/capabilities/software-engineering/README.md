@@ -25,6 +25,7 @@ pkit:
         - "software-engineering:DEC-019"
         - "software-engineering:DEC-020"
         - "software-engineering:DEC-021"
+        - "software-engineering:DEC-022"
         - "software-engineering-python:DEC-001"
         - "project-management:DEC-027"
         - "project-management:DEC-028"
@@ -80,7 +81,7 @@ pkit:
         - .pkit/agents/README.md#diagnosing--repairing-the-overlay
         - .pkit/agents/README.md#pkit-agents
         - .pkit/cli/README.md#sync
-        - .pkit/cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---yes----dry-run
+        - .pkit/cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---settled-anchor---yes----dry-run
         - .pkit/cli/README.md#friction-defer-artefact---anchor-anchor---reason-text---yes----dry-run
         - .pkit/cli/README.md#friction-revisit-artefact---target-anchor---outcome-unchangeddeferred---reason-text---yes----dry-run
         - .pkit/capabilities/project-management/README.md#opening-and-editing-a-pr--open-pr--edit-pr
@@ -321,7 +322,7 @@ A page of good practice is a checklist of how code is written, such as "a functi
 A kind's page reaches your agents only where your project declares that kind ([the reference, "The kinds a project declares"](../../../.pkit/capabilities/software-engineering/README.md#the-kinds-a-project-declares)). The software-engineer builds to the pages, and the reviewers judge the change by the same pages. Your conventions win wherever they speak, and a language's page wins over the general one (software-engineering DEC-007).
 
 - **Installing software-engineering puts its pages on the list, with no step of yours.** For each change, one command tells every agent which pages to read. It reads the list as the commit the change started from holds it ([the reference, "The answer the agents take"](../../../.pkit/capabilities/software-engineering/README.md#the-answer-the-agents-take)). The first `pkit connections resolve` in the fence below shows the list right after the install.
-- **The list must answer.** Say a language's capability is out of step with software-engineering, so the list cannot answer. The software-engineer then changes nothing and tells you why, and each reviewer requests changes. `pkit validate` names the fix.
+- **The list must answer.** Say a language's capability is out of step with software-engineering, so the list cannot answer. The software-engineer then changes nothing and tells you why, and no reviewer approves. `pkit validate` names the fix.
 - **Drop a page** by writing its id and your reason in your project's file for the list, `docs/pkit/fillers/pkit/good-practice/pages.yaml`. From the next change on, no agent reads that page, the software-engineer and every reviewer alike. Say your own conventions already hold the standard you build to:
 
 ```console
@@ -334,6 +335,7 @@ $ pkit connections resolve pkit::good-practice:pages
                          entry    software-engineering.command-line-tool — the default
                          entry    software-engineering.library — the default
                          entry    software-engineering.web-frontend — the default
+                         entry    software-engineering.web-service — the default
                          filler   default of software-engineering (always): taken
 $ mkdir -p docs/pkit/fillers/pkit/good-practice
 $ printf 'schema_version: 1\nvalue: []\nremove:\n  - id: software-engineering\n    reason: Our conventions hold the standard we build to.\n' > docs/pkit/fillers/pkit/good-practice/pages.yaml
@@ -343,12 +345,13 @@ $ pkit connections resolve pkit::good-practice:pages
                          entry    software-engineering.command-line-tool — the default
                          entry    software-engineering.library — the default
                          entry    software-engineering.web-frontend — the default
+                         entry    software-engineering.web-service — the default
                          removed  software-engineering — Our conventions hold the standard we build to. (from the default)
                          filler   project filler docs/pkit/fillers/pkit/good-practice/pages.yaml: taken
                          filler   default of software-engineering (always): taken
 ```
 
-The list first holds software-engineering's general page and its pages for a command-line tool, a library and a web frontend. Once the general page is dropped, the list leaves it out, and shows the removal with your reason. To replace a page, drop it and write what you want in your own conventions ([the reference, "The point of pages"](../../../.pkit/capabilities/software-engineering/README.md#the-point-of-pages)).
+The list first holds software-engineering's general page and its pages for a command-line tool, a library, a web frontend and a web service. Once the general page is dropped, the list leaves it out, and shows the removal with your reason. To replace a page, drop it and write what you want in your own conventions ([the reference, "The point of pages"](../../../.pkit/capabilities/software-engineering/README.md#the-point-of-pages)).
 
 ### A walking skeleton
 
@@ -424,9 +427,15 @@ pkit project-management land-work 12
   - **Where the agent holds that no reasonable user would meet the case,** it contests the block with its reason, and you rule.
   - **A case that goes wrong and does not block** is listed as `[advisory]`, with the reason.
 - **Your tests are reviewed,** as software-engineering DEC-006 point 8 says. The `code-reviewer` blocks on a criterion with no test that runs it as a user would. It also blocks on a test that replaces your own code with a stand-in, or on no reported run of the tests at the base. So does a change to code with neither a test nor a reason that holds.
+- **A change to a web page says whether the page was looked at** (software-engineering DEC-022). Say your change moves the "Save" button on a page. The pull request says one of these, and the `code-reviewer` blocks one that says none:
+  - the page was looked at in a real browser
+  - "pictures only, nothing pressed", and why
+  - the page was not looked at, and why
+- **Look at the page yourself for now.** The capability has no command that opens a page yet. So the software-engineer reports each page as not looked at, and the merge does not wait for a look.
 - **What the `docs-reviewer` blocks on.** It reads the answers from the change check's own list, never from the author's account ([the reference](../../../.pkit/capabilities/software-engineering/README.md#the-reviewer-of-a-changes-answers)). Among its `[block]` findings are these:
   - a reason why a document is still accurate that does not hold against the change
   - a deferral whose reason does not hold, or that names no open follow-up issue
+  - a deferral the change drops, while the document is still out of date in what the deferral said
   - a document updated in the change with no sentence on what changed, or with one that does not match the diff
   - a revisit of a target that does not hold against what the change modified
 - **Write the sentences.** The pull request's description holds one for each document the change updated, under `## What changed in each updated document`. Write each as an item of the form ``- `path`: sentence``, which the reviewer reads.

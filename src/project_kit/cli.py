@@ -85,6 +85,7 @@ if TYPE_CHECKING:
         release_candidate,
         scratchpads,
         session_guard,
+        workspace_add,
         workspace_cleanup,
         workspace_remove,
         workspace_statistics,
@@ -175,6 +176,7 @@ else:
     release_candidate = _OnFirstUse("project_kit.release_candidate")
     scratchpads = _OnFirstUse("project_kit.scratchpads")
     session_guard = _OnFirstUse("project_kit.session_guard")
+    workspace_add = _OnFirstUse("project_kit.workspace_add")
     workspace_cleanup = _OnFirstUse("project_kit.workspace_cleanup")
     workspace_remove = _OnFirstUse("project_kit.workspace_remove")
     workspace_statistics = _OnFirstUse("project_kit.workspace_statistics")
@@ -1311,6 +1313,7 @@ def workspace() -> None:
     agents keep their intermediate files (core rule 16).
 
     `pkit init` and `pkit sync` create it; `remove` takes files out of it.
+    `add` makes a Task's working tree in `.pkit-local/trees/` (ADR-127).
     `usage`, `clean`, `restore`, `pause` and `resume` read and clean up the
     clone's worktrees and workspace entries (ADR-121).
     Reference: `.pkit/cli/README.md`, "Workspace commands".
@@ -1336,6 +1339,48 @@ def _read_clone(root: Path, names: tuple[str, ...] | None = None) -> workspace_u
         default_problem=branch.problem,
         names=names,
     )
+
+
+@workspace.command("add")
+@click.argument("name")
+@click.option(
+    "--path",
+    "path",
+    default=None,
+    type=click.Path(path_type=Path),
+    help="Where to make the tree, in place of `.pkit-local/trees/NAME`.",
+)
+@click.option("--json", "as_json", is_flag=True, default=False, help="Write a JSON document.")
+def workspace_add_command(name: str, path: Path | None, as_json: bool) -> None:
+    """Make a Task's working tree, such as `pkit workspace add 412`.
+
+    Clear what the clone's cleanup lets go, fetch the default branch, and make the
+    tree at its tip with no branch checked out, in `.pkit-local/trees/NAME` of the
+    main checkout, or at `--path`. A cleanup that fails is a warning. Around a bare
+    repository it asks for `--path`, and inside a Linux sandbox it refuses. What the
+    cleanup says goes to standard error. Exit 0; 1 when refused, with no tree made; 2
+    on a usage error.
+    """
+    import json
+
+    root = _clone_root()
+    try:
+        where = workspace_add.place(root, name, path.resolve() if path else None, os.environ)
+        passage = session_guard.clear(root, confirmed=False)
+        if isinstance(passage, session_guard.Refusal):
+            raise workspace_add.AddRefused(workspace_add.guard_refusal(passage))
+        added = workspace_add.add(root, where, lambda line: click.echo(line, err=True))
+    except workspace_add.AddRefused as exc:
+        if as_json:
+            click.echo(json.dumps({"schema_version": 1, "added": None, "refused": str(exc)}))
+            raise SystemExit(1) from None
+        raise click.ClickException(f"{str(exc).rstrip('.')}. No tree was made.") from None
+    if as_json:
+        click.echo(json.dumps(added.as_json(), indent=2, sort_keys=True))
+        return
+    click.echo(f"made {added.path}, detached at {added.commit[:12]}, the tip of {added.tip_of}")
+    if added.registered != name:
+        click.echo(f"the cleanup lists it as {added.registered}, the name git gave it")
 
 
 @workspace.command("usage")
@@ -1426,7 +1471,9 @@ def workspace_clean_command(
     first, and its branch is kept unless `--delete-branch` names it. With
     `--unattended`, take no item and remove what the kinds that are on cover, by
     `cleanup.standing-consents` as the default branch on the shared remote holds
-    it: finished and untouched worktrees unless it turns them off. It never fails.
+    it: finished and untouched worktrees unless it turns them off. Past the size
+    limit, `cleanup.space-limit` as that branch holds it, worktrees go sooner, the
+    folders a tool rebuilds first. It never fails.
     Exit 0; 1 when a named call is refused or an item is kept; 2 on a usage error.
     """
     import json
@@ -2978,7 +3025,7 @@ def _friction_consent_options(command: Callable[..., None]) -> Callable[..., Non
 
 
 def _friction_write(
-    plan_of: Callable[[Path, bool], friction_write.Plan],
+    plan_of: Callable[[Path], friction_write.Plan],
     yes: bool,
     dry_run: bool,
     rerun: list[str],
@@ -2996,7 +3043,7 @@ def _friction_write(
     if target_root is None:
         raise click.ClickException("not in a project tree.")
     can_ask = not yes and not dry_run and friction_write.interactive()
-    plan = plan_of(target_root, can_ask)
+    plan = plan_of(target_root)
     friction_write.apply(
         plan, yes=yes, dry_run=dry_run, can_ask=can_ask, rerun=rerun, writes_answer=writes_answer
     )
@@ -3023,8 +3070,16 @@ def _friction_write(
     "keep",
     metavar="ANCHOR",
     multiple=True,
-    help="Keep the deferral of ANCHOR (`kind:value`, or a value only one deferral has). "
-    "Repeatable. A deferral not kept is removed; a terminal is asked about each.",
+    help="Keep the deferral of ANCHOR (`kind:value`, or a value only one deferral has), as "
+    "every live deferral is kept without it. Repeatable.",
+)
+@click.option(
+    "--settled",
+    "settled",
+    metavar="ANCHOR",
+    multiple=True,
+    help="Leave out the deferral of ANCHOR (named as for --keep): what it said is out of date "
+    "no longer is, or another deferral still says it. Repeatable.",
 )
 @_friction_consent_options
 def friction_revalidate_command(
@@ -3032,6 +3087,7 @@ def friction_revalidate_command(
     outcome: str,
     because: str | None,
     keep: tuple[str, ...],
+    settled: tuple[str, ...],
     yes: bool,
     dry_run: bool,
 ) -> None:
@@ -3040,25 +3096,26 @@ def friction_revalidate_command(
 
     It writes into an answer file of this change's own, which names every other
     answer file on ARTEFACT in `read` (COR-062 points 1 and 4). An ARTEFACT whose
-    block still holds answers is refused, naming the move. Re-states the deferrals
-    kept — each named with --keep or confirmed at the prompt — and drops the
-    rest (point 4). ARTEFACT is a location (`path`, or `path#id` for a
-    collection entry) or an id.
+    block still holds answers is refused, naming the move. Keeps every live
+    deferral in the same words, but each named with --settled (COR-085). ARTEFACT
+    is a location (`path`, or `path#id` for a collection entry) or an id.
     """
     rerun = ["pkit", "friction", "revalidate", artefact, "--outcome", outcome]
     if because is not None:
         rerun += ["--because", because]
     for anchor in keep:
         rerun += ["--keep", anchor]
+    for anchor in settled:
+        rerun += ["--settled", anchor]
 
-    def plan_of(target_root: Path, can_ask: bool) -> friction_write.Plan:
+    def plan_of(target_root: Path) -> friction_write.Plan:
         return friction_write.plan_revalidate(
             target_root,
             artefact,
             outcome=outcome,
             because=because,
             keep=keep,
-            confirm_keep=friction_write.ask_keep if can_ask else None,
+            settled=settled,
         )
 
     _friction_write(plan_of, yes, dry_run, rerun, writes_answer=True)
@@ -3089,7 +3146,7 @@ def friction_defer_command(
     """
     rerun = ["pkit", "friction", "defer", artefact, "--anchor", anchor, "--reason", reason]
 
-    def plan_of(target_root: Path, _can_ask: bool) -> friction_write.Plan:
+    def plan_of(target_root: Path) -> friction_write.Plan:
         return friction_write.plan_defer(target_root, artefact, anchor=anchor, reason=reason)
 
     _friction_write(plan_of, yes, dry_run, rerun, writes_answer=True)
@@ -3146,7 +3203,7 @@ def friction_revisit_command(
         reason,
     ]
 
-    def plan_of(target_root: Path, _can_ask: bool) -> friction_write.Plan:
+    def plan_of(target_root: Path) -> friction_write.Plan:
         return friction_write.plan_revisit(
             target_root, artefact, target=target, outcome=outcome, reason=reason
         )
@@ -3167,7 +3224,7 @@ def friction_record_status_command(artefact: str, yes: bool, dry_run: bool) -> N
     """
     rerun = ["pkit", "friction", "record-status", artefact]
 
-    def plan_of(target_root: Path, _can_ask: bool) -> friction_write.Plan:
+    def plan_of(target_root: Path) -> friction_write.Plan:
         return friction_write.plan_record_status(target_root, artefact)
 
     _friction_write(plan_of, yes, dry_run, rerun, writes_answer=False)
@@ -5151,9 +5208,16 @@ def init(dry_run: bool, here: bool, yes: bool, root: Path | None, refuse_proposa
 
 
 @main.command()
-def status() -> None:
-    """Show how project-kit is wired in this project (read-only)."""
-    report_status()
+@click.option("--json", "as_json", is_flag=True, default=False, help="Write a JSON document.")
+@click.option(
+    "--check-release", is_flag=True, default=False, help="Also look up the latest release."
+)
+def status(as_json: bool, check_release: bool) -> None:
+    """Show how project-kit is wired in this project (read-only).
+
+    A part that cannot be read says "could not tell", with the reason.
+    """
+    report_status(as_json=as_json, check_release=check_release)
 
 
 @main.group("report", invoke_without_command=True)
@@ -9271,8 +9335,8 @@ def _install_from(
     capability's dependencies, the ranges installed capabilities declare on it,
     its mandatory upstreams and its rule-set names — then the collisions, the
     copy and registration, the rule set, the write categories' defaults, the
-    deploy and the points' questions. Nothing is written before every gate has
-    passed.
+    deploy, the points' questions and what would answer the capability. Nothing
+    is written before every gate has passed.
     """
     from project_kit import capabilities as caps
 
@@ -9433,8 +9497,12 @@ def _install_from(
         # capability's query commands, so an offline `pkit validate` answers
         # without a `pkit sync` first (#1090).
         _deploy_capability(target_root, source_kit, name)
-    # Last, the questions its points declare (COR-061).
+    # The questions its points declare (COR-061).
     _ask_point_questions(target_root, name, dry_run=dry_run, source=capability_source)
+    if not dry_run:
+        from project_kit import capability_plans as plans
+
+        click.echo(plans.suggestions_after_install(target_root, source_kit, name), nl=False)
 
 
 def _install_capability_in_source(
@@ -9480,6 +9548,10 @@ def _install_capability_in_source(
     if not dry_run:
         _deploy_capability(target_root, source_kit, name)
     _ask_point_questions(target_root, name, dry_run=dry_run, source=capability_source)
+    if not dry_run:
+        from project_kit import capability_plans as plans
+
+        click.echo(plans.suggestions_after_install(target_root, source_kit, name), nl=False)
 
 
 def _write_declared_defaults(

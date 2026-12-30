@@ -13,7 +13,9 @@ instead, except in auto or bypass mode, where the person chose not to be asked
 commands, a deny on naming a folder where it puts no ask and the interlock's
 ask on a command that changes what judges later calls (ADR-095 point 3,
 ADR-099 point 1); it asks before a shell call that asks to leave the sandbox
-(ADR-095 point 4); and it asks on an Edit/Write to a foreign path.
+(ADR-095 point 4); it denies a file tool's write into `.pkit-local/guarded/`,
+where the clones that judge a change lie (ADR-130 point 2); and it asks on an
+Edit/Write to a foreign path.
 
 Runtime: bare system `python3` — NO uv, no PEP-723 metadata, no third-party
 deps at startup. Running under bare python3 is required so the hook can start
@@ -162,6 +164,19 @@ def _sandbox_escape(payload: object) -> str | None:
     )
 
 
+def _guarded_folder(payload: object, root: Path) -> str | None:
+    """The hook's guard on the folder of the clones that judge a change (ADR-130 point 2):
+    the reason to deny a file tool's write there, or None. A fault in it gives no verdict,
+    as in every other judgement here."""
+    try:
+        import _guarded_folder as guard  # beside this script, which Python finds it by
+
+        return guard.deny_reason(payload, str(root))
+    except Exception as exc:
+        _debug(f"guarded-folder check fault → no verdict of its own: {exc!r}")
+        return None
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -230,6 +245,12 @@ def main() -> int:
         decision, reason = "ask", own_reason
     elif own_kind == "runner" and decision == "allow":
         decision, reason = "abstain", own_reason
+
+    # The guard on the clones that judge a change holds in every mode, whatever
+    # the model allows, and rests on neither the core nor the catalog.
+    guarded = _guarded_folder(payload, root)
+    if guarded is not None:
+        decision, reason = "deny", guarded
 
     # Diagnostic capture (PRJ-006 sub-decision 2): AFTER the decision is computed,
     # gated on the deferred (abstain) verdict inside `capture`, and fail-safe-

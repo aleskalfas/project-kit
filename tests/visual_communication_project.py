@@ -384,14 +384,14 @@ COMPACT_SPACE = {"value": 6, "unit": "px"}
 
 def giving_own_axis(
     folder: Path,
-    name: str = "season",
+    name: str = "own-season",
     kind: str = "value",
     contexts: Mapping[str, Any] | None = None,
     default: str | None = None,
 ) -> Path:
     """The brand at `folder`, made to declare an axis of its own, `name`, of `kind`, as a
     modifier of its Resolver document whose kind lies in the capability's extension point
-    (visual-communication DEC-004 points 1 and 2). By default, a value axis `season` gives
+    (visual-communication DEC-004 points 1 and 2). By default, a value axis `own-season` gives
     `summer`, its default, as the brand is, and `winter` with another accent; a size axis
     gives its first mode as the brand is and its second with a smaller `space.3`. `contexts`
     and `default` replace those."""

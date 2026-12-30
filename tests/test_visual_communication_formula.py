@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests.visual_engine import formula
+from tests.visual_engine import formula, layout
 
 Engine, Path, Role, Step, Value = (
     formula.Engine,
@@ -111,6 +111,14 @@ def test_a_formula_reads_the_engine_s_names() -> None:
         "the formula `=:page-size` names `:page-size`; the engine's names are :width :height "
         ":index :count :place :places :page-width :page-height"
     )
+
+
+def test_no_marked_name_the_engine_holds_starts_with_the_word_own() -> None:
+    """An axis of a brand's own is named `own-…`, and no marked name may meet it (DEC-057
+    point 2). A measure read after a dot, such as `own-center`, is no marked name."""
+    held = [*formula.ENGINE_NAMES, layout.AS.removeprefix(layout.MARKED)]
+
+    assert [name for name in held if name.split("-")[0] == "own"] == []
 
 
 def test_a_formula_reads_a_role_and_a_value() -> None:

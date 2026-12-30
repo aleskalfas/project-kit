@@ -20,6 +20,7 @@ reads:
     - .pkit/capabilities/software-engineering/decisions/DEC-008-senior-engineer-method.md
     - .pkit/capabilities/software-engineering/decisions/DEC-009-structure-lines-block.md
     - .pkit/capabilities/software-engineering/decisions/DEC-013-pages-by-kind-of-software.md
+    - .pkit/capabilities/software-engineering/decisions/DEC-022-page-looked-at-in-browser.md
     - .pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md
     - .pkit/lifecycle/ownership.py
   patterns:
@@ -90,6 +91,7 @@ Each piece of work you build follows [software-engineering:DEC-006-development-p
 - **The short design** (DEC-006 point 4): each criterion that names a behaviour with the test of its real path, and the structure, as that point lists it.
 - **Each judgement call and restructuring** you named (the method's step 4, "How you work" above).
 - **How you ran the base, with any stub you added, and how each test ended** there and at your last commit, under the project's test command (point 5); or, for a change to code with no such test, the reason (point 6). Under the build command, give these among the checks you ran and the criteria you meet (point 1).
+- **Whether the page was looked at,** for a change to what a person sees on a web page (point 8, and [software-engineering:DEC-022-page-looked-at-in-browser] point 6). Say one of three, in these words: "looked at in a real browser"; "pictures only, nothing pressed", and why; or "not looked at", and why. A look that pressed nothing is always the second. While software-engineering ships no command that opens a page, the page is not looked at, and "no command yet" is a reason.
 - **What the piece taught** that the plan did not know, for the pieces still to come (point 2).
 - **A question, not a weaker test,** where a test cannot run where you build (point 5).
 

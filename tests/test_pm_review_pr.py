@@ -630,6 +630,7 @@ def _wire_main(
         base_read=None,
         own_brief="",
         entry=None,
+        asked=False,
     ):
         invoked.append(name)
         if briefed is not None:

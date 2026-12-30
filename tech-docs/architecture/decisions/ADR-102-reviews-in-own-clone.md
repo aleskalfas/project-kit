@@ -6,6 +6,8 @@ date: 2026-11-23
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [ADR-130](ADR-130-copies-for-judging.md).** Overturned: point 2's "outside every working tree" and "So it lies outside the default reach"; point 3's "The runner copies that snapshot into the run's settings folder", "names that snapshot as its bound" and "with no bound". For a landing run: point 1's "Not in a linked worktree of a seat's clone" and "Elsewhere", point 2's "What the run command fetches from the code host", point 3's "the allow, ask and deny rules of the seat's clone's settings file", and, as to the rules, the rejected "The bound and the rules read at the clone's commit".
+
 ## Summary
 
 **In plain terms:** a seat's clone is the clone of the repository that a seat of the project's topology works in ([project-management:DEC-059-topology-of-seats]). Its working tree stays on the default branch while the seat goes on working ([ADR-073](ADR-073-builder-runs.md) point 8). The review command runs a change's reviewers as agents of their own, unconfined, in the checkout it runs in ([ADR-066](ADR-066-unattended-agent-runner.md) point 10). In a seat's clone, that checkout is the seat's own. A reviewer that checks a change out there moves the seat's working tree onto unreviewed commits, and every command the seat runs next loads its code from them. Reviewers that run at once also write under one another there ([ADR-100](ADR-100-runs-in-seat-clone.md) point 10).

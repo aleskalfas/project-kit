@@ -1,0 +1,9 @@
+component: software-analysis
+kind: patch
+custom:
+  category: Fixed
+body: >
+  `pkit analysis validate` and `pkit analysis link` take less time on a large
+  analysis, and answer the same (#4287). They read each section once, where they
+  read it whole a second time to ask where its citations lead, and make the
+  anchor of each term once.

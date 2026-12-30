@@ -485,15 +485,21 @@ def resolve_capability_source(
     return None
 
 
+def bundled_capability_names(source_kit: Path) -> list[str]:
+    """The names of the capabilities the running pkit ships, sorted."""
+    source_caps = source_kit / "capabilities"
+    if not source_caps.is_dir():
+        return []
+    return [
+        entry.name
+        for entry in sorted(source_caps.iterdir())
+        if entry.is_dir() and (entry / "package.yaml").is_file()
+    ]
+
+
 def list_capabilities(target_root: Path, source_kit: Path) -> tuple[list[str], list[str]]:
     """Return (available_in_source, installed) capability-name lists."""
-    available: list[str] = []
-    source_caps = source_kit / "capabilities"
-    if source_caps.is_dir():
-        for entry in sorted(source_caps.iterdir()):
-            if entry.is_dir() and (entry / "package.yaml").is_file():
-                available.append(entry.name)
-
+    available = bundled_capability_names(source_kit)
     installed: list[str] = []
     backbone = read_backbone_manifest(target_root)
     if backbone is not None:

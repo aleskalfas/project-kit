@@ -250,18 +250,17 @@ requirements:
     harness_versions: ["2.1.358", "2.1.358"]
     evidence: >-
       The adapter's probe of the session, `probe-session.py`, passed every
-      fact with Claude Code 2.1.358 on macOS, outside the sandbox, on
-      28 December 2026, and in a Debian container on Linux, inside it, on
-      29 December 2026, as recorded on project-kit#4107. A command the session's
+      fact with Claude Code 2.1.358 on 29 December 2026, on macOS outside the
+      sandbox and in a Debian container on Linux inside it, as recorded on
+      project-kit#4107. A command the session's
       shell ran and one a helper's shell ran each found the session, by
       `CLAUDE_PID`, and a command in a person's terminal found none. The
       process it names read as running while the session went on and as ended
       once it had ended. On macOS each command descended from that process,
       which ran the program `CLAUDE_CODE_EXECPATH` names. On Linux it was in
       another process space, and neither command took a process for the
-      session's. The probe read the descent and the program by code of its
-      own then. The backbone now reads both, and the probe has not run with
-      that reading yet.
+      session's. The descent and the program were read by the backbone, through
+      `pkit harness session`.
   agent-holds-instructions:
     grade: at-cost
     cost: >-
@@ -288,7 +287,8 @@ requirements:
       with, and no line of its front matter.
   # session-agent-start-narrowed, helper-start-narrowed and
   # started-agent-is-deployed are left unanswered, so each reads as
-  # indeterminate (COR-047 point 3): COR-079 point 6 names them, and nobody has
-  # measured Claude Code against them yet (COR-079's rationale, "Why the
-  # adapter declares the narrowing measured"). Only whoever measures them
-  # answers them.
+  # indeterminate (COR-047 point 3): COR-079 point 6 names them.
+  # `probe-agent-start.py` has measured them once, on macOS in Claude Code
+  # 2.1.358, recorded on project-kit#4060. The answers are written from that
+  # record in one change with the declaration in `tool-access.json` (ADR-124
+  # point 9), so that no release carries answers the declaration does not act on.

@@ -72,6 +72,7 @@ def test_sync_self_host_runs_deploy_primitives_only(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(install, "_install_area", _no_propagate)
     monkeypatch.setattr(install, "_render_runtime_ignore", _spy_render)
     monkeypatch.setattr(install, "ensure_agent_workspace", _spy_workspace)
+    monkeypatch.setattr(install, "ensure_local_folder", lambda _ctx: None)
     monkeypatch.setattr(install, "provision_query_commands", _spy_provision)
 
     sync.run_sync(source_repo)  # must not raise
@@ -1936,6 +1937,7 @@ def test_sync_is_never_refused_in_the_methodology_source(
         "run_installed_adapter_primitives",
         "_render_runtime_ignore",
         "ensure_agent_workspace",
+        "ensure_local_folder",
         "provision_query_commands",
     ):
         monkeypatch.setattr(install, primitive, lambda _ctx: None)

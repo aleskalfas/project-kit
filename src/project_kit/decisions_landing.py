@@ -56,6 +56,7 @@ from project_kit import commit_contributions as contributions
 from project_kit import decisions_check_diff as numbering
 from project_kit import friction_check as fc
 from project_kit import friction_discovery as fd
+from project_kit import loaded_rule_sets as lr
 from project_kit import rule_sets as rs
 from project_kit.backbone_schemas import CONTAINER_KEY
 from project_kit.config_at_commit import KeyAtCommit, key_at
@@ -197,7 +198,11 @@ class Landing:
     - `proposals`, `accepted` and `accepted_on_base`: what the comparison found.
     - `disagreements`: each file the two readings of what the project receives disagree
       on, and `cannot_tell` why a state could not tell.
-    - `standing`: the tip's proposals, on the run whose landing turns the key on."""
+    - `standing`: the tip's proposals, on the run whose landing turns the key on.
+    - `edited`, `rule_set_files` and `budgets`: what the merge changes of what the tip
+      holds: its accepted records, its rule-set files, each side of a move, and the budgets
+      of its rules files. The delegation's signs read them (ADR-126 point 5), and the
+      check's document leaves them out."""
 
     named: str
     base: default_branch.Base
@@ -213,6 +218,9 @@ class Landing:
     disagreements: tuple[str, ...] = ()
     cannot_tell: tuple[str, ...] = ()
     standing: tuple[Proposal, ...] = ()
+    edited: tuple[numbering.ChangedRecord, ...] = ()
+    rule_set_files: tuple[str, ...] = ()
+    budgets: tuple[lr.BudgetChange, ...] = ()
 
     @property
     def refusal_on(self) -> bool:
@@ -911,7 +919,29 @@ def _check(
         disagreements=tuple(sorted(tip_skips ^ landing_skips)),
         cannot_tell=received.cannot_tell,
         standing=proposals_at(root, base.tip) if turned_on else (),
+        edited=numbering.accepted_changes(
+            {rel: record for rel, record in landing.read.records.items() if rel not in skip},
+            tip.read.records,
+            skip.__contains__,
+        ),
+        rule_set_files=_changed_rule_set_files(root, tip, landing, skip),
+        budgets=tuple(
+            change
+            for change in lr.budget_changes(
+                root, tip.rule_sets, landing.rule_sets, at_tip, at_landing
+            )
+            if change.path not in skip
+        ),
     )
+
+
+def _changed_rule_set_files(
+    root: Path, tip: _State, landing: _State, skip: frozenset[str]
+) -> tuple[str, ...]:
+    altered = {
+        path for path, _sides in contributions.raw_diff(root, tip.tree.commit, landing.tree.commit)
+    }
+    return tuple(sorted((tip.rule_files | landing.rule_files) & altered - skip))
 
 
 def _accepted(

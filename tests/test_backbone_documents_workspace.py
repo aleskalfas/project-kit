@@ -1,5 +1,5 @@
-"""The documents `pkit workspace usage`, `clean`, `restore`, `pause` and `resume` print
-hold their contracts (ADR-097 point 7; ADR-121).
+"""The documents `pkit workspace add`, `usage`, `clean`, `restore`, `pause` and `resume`
+print hold their contracts (ADR-097 point 7; ADR-121; ADR-127).
 
 Each command runs in the test's own process, in a clone of a bare remote with linked
 worktrees beside it, as `tests/test_workspace_cleanup.py` builds one. The forms and keys
@@ -16,10 +16,11 @@ from typing import Any
 
 import pytest
 
-from project_kit import merged_heads
+from project_kit import merged_heads, workspace_add
 from project_kit import workspace_cleanup as cleanup
 from project_kit import workspace_usage as usage
 from project_kit import worktree_parking as parking
+from project_kit.rebuilt_folders import Cleared
 from tests.adopter_repo import GitRepo
 from tests.backbone_documents import JSON_OPTION, document_of, invoke
 from tests.document_contracts import Contract, Form, check
@@ -161,6 +162,11 @@ CLEAN = Contract(
                 "armed[]": "str",
                 "removed": "list",
                 "removed[]": "object",
+                "cleared": "list",
+                "cleared[]": "object",
+                "cleared[].item": "str",
+                "cleared[].size": "int",
+                "cleared[].why": "str",
                 "removed_parked": "list",
                 "removed_parked[]": "str",
                 "kept": "list",
@@ -179,6 +185,23 @@ CLEAN = Contract(
     shapes={"keep": KEEP, "outcome": OUTCOME},
     refs={**_STATISTICS_REFS, "removed[]": "outcome", "kept[]": "outcome"},
     sets={**_STATISTICS_SETS, "consents[]": _KINDS, "armed[]": _KINDS},
+)
+
+ADD = Contract(
+    name="pkit workspace add --json",
+    version=1,
+    forms={
+        "added": Form(
+            keys={
+                "schema_version": "int",
+                "added": "str",
+                "commit": "str",
+                "tip_of": "str",
+                "registered": "str",
+            }
+        ),
+        "refused": Form(keys={"schema_version": "int", "added": "null", "refused": "str"}),
+    },
 )
 
 RESTORE = Contract(
@@ -255,6 +278,7 @@ def _run() -> dict[str, Any]:
     return cleanup.Run(
         removed_worktrees=[gone],
         removed_entries=[cleanup.Removed("entry:./old.txt", True, size=2)],
+        cleared=[Cleared("wt-full", 5, "cache could not be deleted: permission denied")],
         removed_parked=["parked:wt-old@1"],
         kept=[kept],
         said=["stopped finished-worktrees in this clone"],
@@ -301,6 +325,18 @@ def test_the_workspace_clean_document_holds_its_contract(
     )
 
 
+def test_the_workspace_add_document_holds_its_contract(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv(workspace_add.SANDBOX_VARIABLE, raising=False)
+    monkeypatch.setattr(workspace_add, "FIRST_PROCESS", tmp_path / "no-such-process")
+    monkeypatch.chdir(_clone(tmp_path).root)
+    added = document_of(invoke("workspace", "add", "412", JSON_OPTION))
+    refused = invoke("workspace", "add", "412", JSON_OPTION)
+    assert refused.exit_code == 1
+    check(ADD, {"added": [added], "refused": [document_of(refused)]})
+
+
 def test_the_workspace_restore_document_holds_its_contract(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -327,6 +363,7 @@ def test_the_workspace_pause_and_resume_documents_hold_their_contracts(
 
 
 CONTRACTS: Mapping[str, tuple[Contract, ...]] = {
+    "workspace add": (ADD,),
     "workspace usage": (USAGE,),
     "workspace clean": (CLEAN,),
     "workspace restore": (RESTORE,),

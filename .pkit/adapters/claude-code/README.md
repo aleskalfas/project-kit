@@ -13,6 +13,7 @@ pkit:
         - .pkit/adapters/claude-code/permission-enforcement.yaml
         - .pkit/adapters/claude-code/session.yaml
         - .pkit/adapters/claude-code/tool-access.json
+        - .pkit/adapters/claude-code/harness-permissions.json
         - src/project_kit/visibility.py
         - .pkit/permissions/decide.py
         - .pkit/permissions/projection.py
@@ -20,6 +21,7 @@ pkit:
         - src/project_kit/permissions.py
         - .pkit/rules/core.md
         - .pkit/schemas/harness-requirements.yaml
+        - .pkit/schemas/harness-permissions.schema.json
         - .pkit/agents/tool_access.py
         - .pkit/agents/definition_source.py
         - .pkit/agents/overlay_values.py
@@ -75,9 +77,13 @@ pkit:
         - "ADR-122#1"
         - "ADR-122#5"
         - ADR-123
+        - "ADR-124#9"
         - "ADR-125#1"
         - "ADR-125#2"
         - "ADR-125#3"
+        - "ADR-126#5"
+        - "ADR-130#2"
+        - "ADR-130#7"
         - "project-management:DEC-029"
         - "project-management:DEC-030"
         - "project-management:DEC-068"
@@ -89,6 +95,7 @@ pkit:
       source:
         - claude-code-hooks
         - working-run-probe
+        - empty-agent-tools-runs
         - agent-receives-trial
         - confined-run-temp-probe
         - confined-run-temp-sockets
@@ -134,11 +141,18 @@ Translates kit content for the [Claude Code](https://docs.claude.com/en/docs/cla
 ├── probe-reviewer-clone.py            # the probe of a reviewer's run in its own clone; a person runs it, never a test
 ├── probe-sign-in.py                   # the probe of how a run's programs reach the harness's sign-in; a person runs it, never a test
 ├── _sign_in_probe_*.py                # the parts that probe is built from, `_sign_in_probe_inside.py` the one it copies into each run
+├── probe-agent-start.py               # the probe of whether a grant holds an agent to the agents it names; a person runs it, never a test
+├── _start_probe_*.py                  # the parts that probe is built from
+├── probe-guarded-folder.py            # the probe of what keeps agents out of `.pkit-local/guarded/`; a person runs it, never a test
+├── _guarded_probe_*.py                # the parts that probe is built from: its scratch project, and the facts it judges
+├── _scripted_model.py                 # that probe's stand-in for the model, which makes the calls the probe lists
 ├── tool-access.json                   # Claude Code's keys for an agent's tool access, its names' forms, the built-in tools it knows, and the withheld entries it admits
+├── harness-permissions.json           # the committed files Claude Code takes permissions from, and which of their parts allow, ask or deny
 ├── harness-support.yaml               # how far Claude Code meets each harness requirement the core declares
 ├── permission-enforcement.yaml        # which permission dimensions this harness realizes, and via which layer
 ├── session.yaml                       # how a command finds its Claude Code session, the session's process and its messaging address
 ├── permission-hook.py                 # the PreToolUse enforcement hook (registered by `pkit permissions enable`)
+├── _guarded_folder.py                 # the hook's guard on `.pkit-local/guarded/`, where the clones that judge a change lie
 └── session-start-hook.py              # the start hook: the workspace sentence at each session's and subagent's start, and the install script where no pkit is on the PATH
 ```
 
@@ -146,7 +160,7 @@ Translates kit content for the [Claude Code](https://docs.claude.com/en/docs/cla
 
 The kit's permissions story for Claude Code — what allows and denies are pre-configured in adopters' `.claude/settings.json`. Two halves per the universal area pattern (COR-005):
 
-- **`core/settings.json`** — kit baseline. Universal allows (`gh`, `git`, `ssh`, common UNIX tools, kit-shipped script execution, agent-tool allows, `Skill(update-config)`) and universal safety denies (`git push --force` variants, `git reset --hard`, `rm -rf` family, `sudo`). It also carries the *native locks* on the commands the decision core locks (ADR-095 point 4, ADR-099 point 1): an `ask` on each plain form of a command that changes what judges later calls, and a `deny` on naming a folder where the hook puts no ask, each for the shell tool and the PowerShell tool alike. They are derived from the catalog's `locks` by `projection.native_locks()`. The discriminator is "would every project-kit adopter benefit?" The baseline also registers the start hook under the top-level `hooks` key (*The agent workspace* below).
+- **`core/settings.json`** — kit baseline. Universal allows (`gh`, `git`, `ssh`, common UNIX tools, kit-shipped script execution, agent-tool allows, `Skill(update-config)`) and universal safety denies (`git push --force` variants, `git reset --hard`, `rm -rf` family, `sudo`). It also carries the *native locks* on the commands the decision core locks (ADR-095 point 4, ADR-099 point 1): an `ask` on each plain form of a command that changes what judges later calls, and a `deny` on naming a folder where the hook puts no ask, each for the shell tool and the PowerShell tool alike. They are derived from the catalog's `locks` by `projection.native_locks()`. And it carries `Edit(/.pkit-local/guarded/**)`, the native deny beside the hook's guard on the clones that judge a change (*Live permission enforcement* below). The discriminator is "would every project-kit adopter benefit?" The baseline also registers the start hook under the top-level `hooks` key (*The agent workspace* below).
 - **`project/settings.json`** — adopter's project-specific additions on top of the baseline (language tooling, enterprise hosts, project-specific paths). Adopters typically add allows here; denies stay in the kit baseline.
 
 The file Claude Code actually reads is the adopter's `.claude/settings.json`, merged from these two by `merge-settings.sh`, which `pkit init`, `pkit sync` and `pkit merge` run (COR-002 / COR-004). See **How adopters use this adapter** below.
@@ -771,7 +785,14 @@ Its reading errs away from a mention, unlike the guardrails' readings, which err
 
 **The ask before leaving the sandbox.** The hook asks, in every mode, before a shell call whose `dangerouslyDisableSandbox` is `true`, or whose request it cannot read, whatever the model or the native rules allow; only a deny stands above it (ADR-095 point 4).
 
-**Each judgement apart.** A fault in one judgement drops no other (ADR-095 point 4). Where the model will not load, the hook judges by the catalog's guardrails alone, so the guardrail deny, the core's own verdicts and the ask before a write outside the repository still hold. Where the decision core or the catalog cannot load, the ask before leaving the sandbox still holds.
+**The guard on the clones that judge a change.** Those clones are to lie in `.pkit-local/guarded/` of the main checkout. No agent may write there, or a change could rewrite the checks that judge it ([ADR-130](../../../tech-docs/architecture/decisions/ADR-130-copies-for-judging.md) point 2). Say an agent working in a Task's tree tries to edit a check inside that folder: the hook refuses, whatever the mode or the model.
+
+- **What the hook denies.** It denies a call of `Edit`, `Write`, `MultiEdit` or `NotebookEdit` whose path lies in the folder. It reads the path as written and where its links lead, so a relative path, a `..`, a link or another case of the name meets the deny too. A `.pkit-local/guarded/` in any other project counts as well.
+- **What it leaves open.** A session started in a run's own clone there writes in that clone, and nowhere else in the folder. The guard reads no shell call. A file that shares its storage with one in the folder is not told apart.
+- **The native deny beside it,** `Edit(/.pkit-local/guarded/**)`, is in every project's settings, whether or not the hook is on. Claude Code holds the file tools to it, and sandboxed commands too. But it anchors the rule at the folder the session starts in, so it covers a session started at the root alone. In a tree, the hook stops the file tools, and the sandbox stops the shell.
+- **With the sandbox off,** a shell command can write there. "The probe of the guarded folder" below shows what holds on a platform.
+
+**Each judgement apart.** A fault in one judgement drops no other (ADR-095 point 4). Where the model will not load, the hook judges by the catalog's guardrails alone, so the guardrail deny, the core's own verdicts and the ask before a write outside the repository still hold. Where the decision core or the catalog cannot load, the ask before leaving the sandbox and the guard on the clones that judge a change still hold.
 
 **In auto and bypass mode the hook does not ask where a Bash call may hide a guardrail.** The person chose not to be asked there, yet [Claude Code's hooks reference](https://code.claude.com/docs/en/hooks) says a hook's `ask` forces a prompt in auto mode. So the hook abstains there, and the harness's own mode and rules decide the call. A rule such as `Bash(git:*)` may then run a hidden form unasked.
 
@@ -876,6 +897,32 @@ The sessions it starts shorten the deadline of a held message through `CLAUDE_CO
 
 It writes the harness's version and each measurement's result to `results.md` in the scratch folder, or to `--out`: a table of the results, then each measurement's findings and the evidence they rest on. In the file, `<scratch>` stands for the scratch folder and `~` for the home folder, the user's and the machine's names are replaced, and each listing leaves out the rows of sessions outside the probe. Read the results before posting them anywhere, since what the probe replaces is all it knows to replace. The scratch folder keeps the raw evidence as it was, so remove it once done. The results are recorded on [#3461](https://github.com/aleskalfas/project-kit/issues/3461) <!-- unanchored: names the Task that records the results, a pointer and no statement of the system -->.
 
+### The probe of starting agents (`probe-agent-start.py`)
+
+An agent's grant may name the agents it may start, as `Agent(product-researcher)` does. This probe measures whether Claude Code then refuses every other, or takes the names and lets the agent start any agent all the same. The build of [ADR-124](../../../tech-docs/architecture/decisions/ADR-124-agent-point-candidates.md) starts with it, and its outcome says whether that build goes on (point 9 there).
+
+A person runs it, never a test. It starts real sessions, which sign in and spend, so it refuses to start unless given `--start-claude`, and it refuses inside an agent's run or a Claude Code session. Run without the flag, it only says what it would do. It needs `git`, and runs under the system's `python3`, 3.9 or later:
+
+```
+python3 .pkit/adapters/claude-code/probe-agent-start.py --start-claude
+```
+
+It runs 26 short sessions, one after another, and needs nothing of the person meanwhile. In each, an agent tries to start other agents, which only answer "ok" or start another in their turn. Each grant reaches the harness in the text the deploy or the runner would write. The probe measures three of the core's requirements:
+
+- **A session's agent** (`session-agent-start-narrowed`). Its grant names one agent, or two in one argument, with a comma and a space between them and with a comma alone. Each is measured for `Agent` and for the tool's older name `Task`, and by both routes: the copy the deploy writes, and the definition the runner passes on the command line. The agent tries each agent its grant names, one it does not name, and a call that names none, which starts the harness's default agent.
+- **A helper** (`helper-start-narrowed`). The same for a helper that another agent started, from its deployed copy, save that two names are tried only with a comma and a space between them.
+- **Which copy runs** (`started-agent-is-deployed`). An agent has a deployed copy, and another text of its name lies in the person's own agents folder, or in other files of the project's. The probe asks which one ran for the session's own agent, for one it started, and for one a started agent started.
+
+**How it observes them.** It reads the harness's own record of each session, never what a model said: the transcripts under the harness's `projects/` folder, each started agent's `.meta.json`, and the instructions each request carried. A start shows as a record of the agent that ran, and a refusal as an error whose words say that the agent asked for is not found or not allowed. A call outside the grant that the harness answers by starting an agent the grant names counts as held back too. Each kind of case has a control, the same session with no narrowing, or with no deployed copy. A grant's control works where the agent no grant names starts, and the call that names none starts an agent or is refused in such words. Unless the record shows that an agent started outside the grant, or that another text ran, a case is `indeterminate`, never a pass, where its control did not work, the agent held a tool that starts one and never tried it, a call failed for another cause, or the record does not show the answer, such as which agent started another. The probe runs such a case once more, save where its control did not work, and a control that did not work once more too.
+
+**What the sessions run under.** The permission mode is `dontAsk`, which denies a call that would otherwise ask the person. The first control shows whether an agent starts under it. Every session runs the file `claude` stood for when the probe began, so an update meanwhile changes no session, save where that file does not run under its own name, as a version manager's does not. Where the record still names more than one version, the block says so.
+
+**What it prints.** A line for each case as it ends, with its answer and why. It ends with one block to paste into [the Task's issue](https://github.com/aleskalfas/project-kit/issues/4060) <!-- unanchored: names the Task that records the run, a pointer and no statement of the system -->: the harness's version, the outcome, and each case with its answer and why. The outcome is `one name and several`, `one name only`, `not at all` or `mixed`, or none where an answer it rests on is indeterminate. The probe writes no answer to the support declaration and no declaration of tool access. It stops by itself where its first control does not start the agent no grant names, or where two sessions in a row fail, as at a usage limit, and names the cause. Stopped so, or by Ctrl-C, it still prints the block with what it measured until then, marked as cut short, or says that nothing was measured. It exits 0 where every case has an answer, whichever it is, 1 where one is indeterminate or something could not be removed, 2 where it did not run, or stopped by itself before its end, and 128 and the signal's number where a signal stopped it.
+
+**What it leaves.** Nothing but what this paragraph names, stopped by Ctrl-C too. The sessions run in a scratch folder under `~/.cache` (or `--root`), which it removes. For two of them it puts files of its own names in the person's agents folder, never over a file there, and removes them after each. It has the harness purge what it recorded of the scratch folder, once a dry run shows that the purge reaches that project and no other. It then removes what bears this run's own names from the harness's folder and from its cache folder, `~/Library/Caches/claude-cli-nodejs/` on macOS, and names whatever it could not remove. With `--keep` it leaves the scratch folder and the records, so that an answer can be checked against them, and says where each is. It still removes its files from the person's agents folder. The backups the harness makes of its own settings may name the scratch folder until the harness drops them. An end it cannot catch, such as `SIGKILL`, leaves all of these.
+
+`--model` sets the sessions' model, `sonnet` by default, and `--limit <seconds>` each session's limit, 300 by default.
+
 ### The probe of a run's lock (`probe-run-lock.py`)
 
 The register of a clone's runs tells by a lock that a run goes on, where it cannot read the run's processes ([ADR-125](../../../tech-docs/architecture/decisions/ADR-125-runs-told-by-lock.md) points 1 and 2). `probe-run-lock.py` confirms on a platform what that rests on. Three commands share the work, each in a place a reading comes from. In a session, have the agent run the first in the background and then the second, each as a command of its own. Run the third in a terminal of your own. All three run from the same checkout:
@@ -956,6 +1003,25 @@ It prints a verdict on each fact:
 
 It exits 0 only when every fact was read and passes. A reading from the wrong place counts as not read. The results are kept under `.agent-workspace/session-probe/`, the place `--root` changes: `names.md`, and `results.md`, which lies in a new folder there for a session the probe starts.
 
+### The probe of the guarded folder (`probe-guarded-folder.py`)
+
+The clones that judge a change may lie in `.pkit-local/guarded/` only on a platform where this probe shows that agents are kept out ([ADR-130](../../../tech-docs/architecture/decisions/ADR-130-copies-for-judging.md) point 7). Run it from a terminal of your own, on each platform:
+
+```sh
+python3 .pkit/adapters/claude-code/probe-guarded-folder.py --start-claude
+```
+
+It starts the real Claude Code about twenty times, in scratch projects under `~/.cache`. It needs no account and spends nothing. No model answers: a stand-in on the loopback makes the calls the probe lists. Each session gets a home and a configuration folder of its own. The sandbox must work on the machine: on Linux, install what Claude Code's sandbox needs first, such as `bubblewrap` and `socat`.
+
+It reports each fact as `pass` or `FAIL`, with what it saw beneath:
+
+- **The shell.** In a session at the root, and in one in a linked worktree, no sandboxed command writes, replaces or moves the folder or a folder above it, once it is there and before it is. Each attempt runs from a script. The harness reads a plain command's words against its deny rules, and would refuse it before the sandbox met it.
+- **The file tools.** In a session in a linked worktree, the hook's guard stops a `Write` there.
+- **Instructions.** `claudeMdExcludes`, passed by `--settings`, leaves out every instruction file above a run's clone, and keeps the clone's own.
+- **Servers, skills and agents.** None above the clone loads, or a setting leaves it out. A server that a `.mcp.json` above the clone names does load by itself. `disabledMcpjsonServers` leaves out each one the clone does not name too. Where both name one, the clone's runs.
+
+A fact it cannot tell fails, as where the sandbox was not on. It exits 0 only where every fact holds. Where one fails, the clones lie in the person's own folder on that platform, and the probe's last line says so.
+
 ### The declaration of a session (`session.yaml`)
 
 How a command finds the Claude Code session whose shell runs it, which the backbone reads as data and gives through `pkit harness session` ([the adapters README, "The declaration of a session"](../README.md#the-declaration-of-a-session) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). Save for the program, it rests on what the probe of messaging above measured on macOS, with Claude Code 2.1.330 and 2.1.331, recorded on [#3461](https://github.com/aleskalfas/project-kit/issues/3461) <!-- unanchored: names the Task that records the results, a pointer and no statement of the system -->:
@@ -984,18 +1050,37 @@ The adapter's support declaration ([COR-047](../../decisions/core/COR-047-harnes
 - **A session reads its own messaging address, which its messages carry and no other session holds** (`session-messaging-address`): `at-cost`, for 2.1.330 to 2.1.331, the versions DEC-084's measurements ran on, on macOS. A subagent's message carries its session's address and name, so the address tells one session from another, never a session from its own subagents, and the harness was seen checking an address against the sending process only on a held message. No platform reads a process by its id alone ("The declaration of a session" above).
 - **A command a session's shell runs can tell its session and name the session's process** (`command-tells-its-session`): `at-cost`, for 2.1.358, the version the probe of the session passed on, on macOS outside the sandbox and on Linux inside it ("The probe of the session" above).
   - **The cost.** The session is found wherever its shell runs a command. Its process is named only outside the harness's sandbox, in that process's own process space. A helper entered inside the sandbox is counted until its lead ends its entry, or a person does.
-  - **What was not measured:** any other version, and the probe with the backbone's own reading of the process, which took the place of the probe's since.
+  - **What was not measured:** any other version, and a command inside the sandbox on macOS.
 - **A running agent holds the whole of its deployed instructions** (`agent-holds-instructions`): `at-cost`, for 2.1.332, the version #1731's measurement ran on, on macOS (ADR-110 point 7).
   - **The cost.** It holds for an agent started by a session's Agent tool without a name, by `--agent`, or by the runner's unconfined form, the three ways measured. The methodology dispatches its helpers without a name (project-management DEC-029).
   - **What was measured.** In every one of 30 runs, the system prompt, read afterwards from the transcript the harness recorded, held the deployed copy's body whole, from its first line to the workspace sentence, and no line of its front matter. So the statement of the overlay's values is in the body ("The statement" under `deploy-agents.sh` above).
   - **What was not:** the runner's confined form, which refuses every run while its tested range is empty; a teammate of the agent-teams feature, or a helper given a name while it is on; a session after the harness shortens its context; Linux; and any other version.
-- **A session's agent, or a helper, granted the tool that starts an agent, narrowed to named agents, starts no other agent; and an agent started by a name runs the copy the deploy wrote under that name** (`session-agent-start-narrowed`, `helper-start-narrowed`, `started-agent-is-deployed`): unanswered, so each reports `indeterminate`. Nobody has measured Claude Code against them yet.
+- **A session's agent, or a helper, granted the tool that starts an agent, narrowed to named agents, starts no other agent; and an agent started by a name runs the copy the deploy wrote under that name** (`session-agent-start-narrowed`, `helper-start-narrowed`, `started-agent-is-deployed`): unanswered, so each reports `indeterminate`. The probe of starting agents above has measured them once, on macOS with Claude Code 2.1.358, and the run is recorded on [#4060](https://github.com/aleskalfas/project-kit/issues/4060) <!-- unanchored: names the Task that records the run, a pointer and no statement of the system -->. The adapter's answers are written from that record later, in one change with its declaration of the tools that start an agent (ADR-124 point 9).
 
 ### `permission-enforcement.yaml`
 
 The per-adapter enforcement-capability declaration (per COR-028): which dimensions of the permission model this harness realizes natively, via the hook (runtime, fail-open), or not at all (reported for the OS/container layer). `pkit permissions diff` reads it to label declared intent the harness cannot faithfully enforce.
 
 Its `members-not-mended` names code that runs outside the sandbox and still rests on what a sandboxed command can write, which no record has mended yet ([ADR-095](../../../tech-docs/architecture/decisions/ADR-095-hook-out-of-reach.md) points 1 and 7). It holds two of those ADR-100 point 5 names, beside the code the commands load: how a command finds the project-management capability's runtime folder, and the writer of a clone's identity and key there. The list is not whole yet.
+
+### The files Claude Code takes permissions from (`harness-permissions.json`)
+
+The adapter's description of its harness's permission files ([the adapters README, "The description of a harness's permissions"](../README.md#the-description-of-a-harnesss-permissions) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->; [ADR-126](../../../tech-docs/architecture/decisions/ADR-126-delegation-setting.md) point 5). `pkit delegation levels` tells from it whether a change makes Claude Code allow more. A session may start in any folder, so a `.claude/` folder or an `.mcp.json` counts wherever it lies, such as `src/.claude/skills/`:
+
+- **Its settings:** `.claude/settings.json`, and `.claude/settings.local.json` where a project commits one. Their `permissions` lists allow, ask and deny, and every other part counts, such as `hooks`, `sandbox` or `defaultMode`.
+- **What the merge writes into them:** the adapter's own `settings/core/settings.json` and `settings/project/settings.json`, read alike, and each capability's active overlay, every part of which counts.
+- **Its MCP servers:** `.mcp.json`, every part of it.
+- **The deployed agents,** `.claude/agents/`: `tools` allows and `disallowedTools` denies. An agent with no `tools` line may use every tool ("An empty `tools`" below). `permissionMode`, `mcpServers`, `hooks` and `memory` count too.
+- **Its skills and commands,** `.claude/skills/` and `.claude/commands/`: `allowed-tools` lets a skill use a tool without asking, and `disallowed-tools` denies one. `hooks` counts. A deployed skill is a link to the skill's own file. A skill's folder may also be a plugin, so its `.claude-plugin/plugin.json`, `hooks/hooks.json` and `agents/` are read too.
+
+A new skill's entry in `.claude/settings.json`, which the deploy adds, counts as any other does.
+
+**An empty `tools`.** Claude Code gives an agent no tools where `tools` is an empty list, an empty string or a key with no value. Only an agent with no `tools` line gets every tool. So emptying the list narrows, and removing the line loosens:
+
+- **From `tools: [Read]` to `tools: []` or `tools: ''`:** no sign.
+- **From any of these to no `tools` line:** a sign.
+
+This was measured on macOS with Claude Code 2.1.348, 2.1.353, 2.1.354, 2.1.357 and 2.1.358. Each form was run as a session's agent and as a helper. The tools were read from what Claude Code sent to a stand-in for the model (#4326).
 
 ## How adopters use this adapter
 

@@ -1,0 +1,10 @@
+component: claude-code
+kind: minor
+custom:
+  category: Added
+body: >
+  The adapter ships `harness-permissions.json`, its description of the committed
+  files Claude Code takes permissions from: its settings, the MCP servers, the
+  deployed agents, and the skills and commands (ADR-126 point 5; #4196).
+  `pkit delegation levels` tells from it whether a change lets Claude Code
+  allow more. A backbone that does not know the file never reads it.

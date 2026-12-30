@@ -199,6 +199,11 @@ that counts at head and that the change asks an answer of, or whose content it
 changes, as unchanged. Each mark at head carries the one judgement's reasons it
 fails, where it does (`friction_marks`).
 
+**What it lists of the deferrals the change drops** (COR-085 point 2;
+`friction_dropped`): each that is live at the base and whose words no live deferral of
+its anchor holds at head, with how it went, for the reviewer of the change's answers. It
+is told from the two states, and fails nothing.
+
 **Modes** (point 12): `warning` reports and exits 0; `enforcing` exits 1 on
 friction, dead anchors, unresolved kinds, a resolver's missing answer, bumps,
 targets not revisited and answer files written against COR-062
@@ -240,7 +245,7 @@ import heapq
 import json
 import os
 import re
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import Enum
 from fnmatch import fnmatchcase
@@ -261,6 +266,7 @@ from project_kit.answer_files import (
     Liveness,
     LiveRevalidation,
     Moved,
+    ParsedFiles,
     Starts,
     StateAnswers,
     WorkingNames,
@@ -278,6 +284,7 @@ from project_kit.answer_files import (
 )
 from project_kit.artefact_parts import AnchoredPart, PartState, anchored_part, whole_target
 from project_kit.backbone_schemas import CONTAINER_KEY
+from project_kit.deferral_reasons import as_it_was
 from project_kit.friction_discovery import (
     CORE_ANCHOR_KINDS,
     NOTHING_SET_ASIDE,
@@ -309,6 +316,13 @@ from project_kit.friction_discovery import (
     standing_aside,
     unresolved_kind_reason,
 )
+from project_kit.friction_dropped import (
+    DROPPED_QUESTION,
+    Across,
+    DroppedDeferral,
+    dropped_deferrals,
+    dropped_lines,
+)
 from project_kit.friction_git import (
     SHORT,
     BlobReader,
@@ -323,7 +337,6 @@ from project_kit.friction_history import (
     BLOCK,
     Carried,
     Commit,
-    History,
     Walker,
     changed_since,
     read_history,
@@ -761,6 +774,9 @@ class ChangeCheck:
     apart_at_tip: tuple[ApartAtTip, ...] = ()
     # The marks listed for the reviewer of marks (COR-050 point 1): reported, never failed.
     marks: tuple[ListedMark, ...] = ()
+    # The deferrals live at the base that the change drops (COR-085 point 2): reported, never
+    # failed.
+    dropped: tuple[DroppedDeferral, ...] = ()
 
     def count(self, kind: FindingKind) -> int:
         return sum(1 for f in self.findings if f.kind is kind)
@@ -909,6 +925,11 @@ class Diff:
     @cached_property
     def renamed_from(self) -> dict[str, str]:
         return {e.path: e.old_path for e in self.entries if e.old_path is not None}
+
+    @cached_property
+    def index(self) -> PathIndex:
+        """`paths`, for finding those a pattern matches."""
+        return PathIndex(self.paths)
 
     @cached_property
     def by_path(self) -> dict[str, DiffEntry]:
@@ -1724,8 +1745,11 @@ def _path_reading(
     changed = tuple(
         sorted(
             rel
-            for rel in diff.paths - own
-            if stood(rel) and (stands(rel) or rel in moved.gone) and file_changed(rel, head, base)
+            for rel in diff.index.matching(anchor.value)
+            if rel not in own
+            and stood(rel)
+            and (stands(rel) or rel in moved.gone)
+            and file_changed(rel, head, base)
         )
     )
     touched = frozenset(
@@ -1963,6 +1987,7 @@ class _Behind:
         self._walker: Walker | None = None
         self._states: dict[str, tuple[Side, Diff]] = {}
         self._folder: bool | None = None
+        self._parsed: ParsedFiles | None = None
         self._answers: AnswerHistory | None = None
         self._base_answers: StateAnswers | None = None
 
@@ -1986,11 +2011,18 @@ class _Behind:
         return self._blobs
 
     @property
+    def parsed(self) -> ParsedFiles:
+        """The answer files the run has parsed, those of every state and history it reads."""
+        if self._parsed is None:
+            self._parsed = ParsedFiles(self.blobs)
+        return self._parsed
+
+    @property
     def answers(self) -> AnswerHistory:
         """The answer files through the history behind the base, beside each artefact's
         block (COR-062 point 6), read with the walk."""
         if self._answers is None:
-            self._answers = AnswerHistory(self.walker.history, self.walker, self.blobs)
+            self._answers = AnswerHistory(self.walker.history, self.walker, self.blobs, self.parsed)
         return self._answers
 
     def base_answers(self) -> StateAnswers:
@@ -2285,7 +2317,9 @@ class _Judged:
 
 #: An artefact's answers where it has none: at the base where it has no counterpart there,
 #: and at head where the change holds no answer file.
-_NO_ANSWERS = Answers(FILES_HOME, liveness=liveness((), (), lambda _reader, _named: False))
+_NO_ANSWERS = Answers(
+    FILES_HOME, liveness=liveness((), frozenset(), lambda _reader, _names: frozenset())
+)
 
 
 class _FileReading:
@@ -3041,7 +3075,8 @@ def _written_file_answers(
       diff's questions.
     - A **deferral** that replaces deferrals of its anchor it read keeps their point
       (COR-062 point 6): listed `edited` where its reason is new, else not at all,
-      as a kept entry. Any other is introduced: flagged `put_back` where it puts
+      as a kept entry, one holding the reasons of two made apart included (COR-085
+      point 1). Any other is introduced: flagged `put_back` where it puts
       back an anchor and a reason carried before, `written-back` where it then
       covers nothing. Of an anchor's deferrals introduced, the first is asked for
       where it answered a question.
@@ -3054,7 +3089,8 @@ def _written_file_answers(
 
     Each answer names the anchors the diff from the base changed that it is about
     (`changed`, read from `judged`): a revalidation every one, a deferral its own
-    anchor where it is one. What the change removed is not listed.
+    anchor where it is one. What the change removed is not listed here: each deferral
+    it drops is in a list of its own (`friction_dropped`).
     """
     changed = judged.changed
     new = before is None
@@ -3146,7 +3182,7 @@ def _written_file_answers(
                 continue
             inherited = reading.judged.inherited(entry, deferral)
             if inherited:
-                if deferral.reason not in {earlier.reason for _e, earlier in inherited}:
+                if not as_it_was(deferral.reason, [earlier.reason for _e, earlier in inherited]):
                     listed.append(
                         answer(
                             Answer.DEFERRED.value,
@@ -3242,8 +3278,7 @@ class _ChangeAnswers:
             or any(map(is_answer_file, head_side.files))
             or any(map(is_answer_file, base_side.files))
         )
-        self._head_history: History | None = None
-        self._head_names: HistoryNames | None = None
+        self._names: dict[str, HistoryNames] = {}
         self._head_starts: Starts | None = None
         self._head: StateAnswers | None = None
         self._own: StateAnswers | None = None
@@ -3254,17 +3289,25 @@ class _ChangeAnswers:
 
     # --- the states ------------------------------------------------------------------
 
-    @property
-    def head_history(self) -> History:
-        if self._head_history is None:
-            self._head_history = read_history(self.root, self.head_state.commit)
-        return self._head_history
+    def names_at(self, commit: str) -> HistoryNames:
+        """The names the history of `commit` agrees with (`HistoryNames`), each history read
+        once: the base's is the one the walk behind it reads (`_Behind.answers`)."""
+        found = self._names.get(commit)
+        if found is None:
+            if commit == self.base_state.commit:
+                found = self.behind.answers.names
+            else:
+                found = HistoryNames(
+                    read_history(self.root, commit), self.behind.blobs, self.behind.parsed
+                )
+            self._names[commit] = found
+        return found
 
     def locations(self, artefact: Artefact) -> tuple[str, ...]:
         """Every location an answer at head may name `artefact` by: under each name its
         file had in the head's history, and, where the diff renamed it in the working
         tree, under each its earlier name had (COR-062 point 10)."""
-        history = self.head_history
+        history = self.head_names.history
         names = dict.fromkeys(history.names(artefact.path))
         earlier = self.diff.renamed_from.get(artefact.path)
         if earlier is not None:
@@ -3273,30 +3316,28 @@ class _ChangeAnswers:
 
     @property
     def head_names(self) -> HistoryNames:
-        """The names the head's history agrees with (`HistoryNames`), read once."""
-        if self._head_names is None:
-            self._head_names = HistoryNames(self.head_history, self.behind.blobs)
-        return self._head_names
+        """The names the head's history agrees with."""
+        return self.names_at(self.head_state.commit)
 
     @property
     def head_starts(self) -> Starts:
         """Where each artefact starts in the head's history (`Starts`), read once."""
         if self._head_starts is None:
-            walker = Walker(self.head_history, self.behind.blobs)
+            walker = Walker(self.head_names.history, self.behind.blobs)
             self._head_starts = Starts(self.head_names, walker)
         return self._head_starts
 
     @property
     def head(self) -> StateAnswers:
         if self._head is None:
-            names = self.head_names
+            names, parsed = self.head_names, self.behind.parsed
             predates = self.head_starts.predates
             commit = CommitTree(self.root, self.head_state.commit, self.behind.blobs)
             if self.head_state.named is None:
-                honoured = WorkingNames(commit_files(commit), names).honoured
-                files = working_tree_files(self.root)
+                files = working_tree_files(self.root, parsed)
+                honoured = WorkingNames(commit_files(commit, parsed), names).honoured
             else:
-                honoured, files = names.honoured, commit_files(commit)
+                honoured, files = names.honoured, commit_files(commit, parsed)
             self._head = StateAnswers(files, honoured, self.locations, predates=predates)
         return self._head
 
@@ -3312,7 +3353,7 @@ class _ChangeAnswers:
         if self._own is None:
             tree = CommitTree(self.root, own, self.behind.blobs)
             self._own = StateAnswers(
-                commit_files(tree),
+                commit_files(tree, self.behind.parsed),
                 self.head_names.honoured,
                 self.locations,
                 predates=self.head_starts.predates,
@@ -3324,14 +3365,13 @@ class _ChangeAnswers:
         if self.base_state.tip == self.base_state.commit:
             return self.base
         if self._tip is None:
-            history = read_history(self.root, self.base_state.tip)
-            names = HistoryNames(history, self.behind.blobs)
-            starts = Starts(names, Walker(history, self.behind.blobs))
+            names = self.names_at(self.base_state.tip)
+            starts = Starts(names, Walker(names.history, self.behind.blobs))
             tree = CommitTree(self.root, self.base_state.tip, self.behind.blobs)
             self._tip = StateAnswers(
-                commit_files(tree),
+                commit_files(tree, self.behind.parsed),
                 names.honoured,
-                head_locations(history),
+                head_locations(names.history),
                 predates=starts.predates,
             )
         return self._tip
@@ -3379,6 +3419,26 @@ class _ChangeAnswers:
         """The reading of the artefact's answers: the answer files at head, against its
         answers at the base (`_FileReading`)."""
         return _FileReading(artefact, before, self, self.behind)
+
+    def across(self, pairing: Pairing) -> Iterator[Across]:
+        """Each artefact of the base with its answers there and at head, where its history
+        goes on (`_same_file`): what the deferrals the change drops are told from. Left out
+        are one received by sync, whose answers are its source's (COR-062 point 9), and one
+        whose file does not read at head, which the check names as unreadable."""
+        paired = {id(b): pairing.head[index] for index, b in pairing.counterparts.items()}
+        unreadable = {
+            self.diff.renamed_from.get(u.path, u.path) for u in self.head_side.discovery.unreadable
+        }
+        for before in pairing.base:
+            if before.received:
+                continue
+            base = self.base_answers(before)
+            after = paired.get(id(before))
+            if not base.deferrals or (after is None and before.path in unreadable):
+                continue
+            goes_on = after is not None and _same_file(after, before, self.diff)
+            head = self.head_answers(after) if after is not None and goes_on else _NO_ANSWERS
+            yield Across(before, base, after, goes_on, head)
 
     # --- what the change does wrong ---------------------------------------------------
 
@@ -3894,6 +3954,7 @@ def _change_check(
             findings.extend(change.findings(artefact, before))
         if change.active:
             findings.extend(change.file_findings())
+        dropped = dropped_deferrals(change.across(pairing), change.changed.gone)
     finally:
         behind.close()
     for unreadable in sorted(head_discovery.unreadable, key=lambda u: u.path):
@@ -3922,6 +3983,7 @@ def _change_check(
         moved=tuple(moved_out),
         apart_at_tip=tuple(apart),
         marks=_listed_marks(pairing, asked, head),
+        dropped=dropped,
     )
 
 
@@ -4119,6 +4181,7 @@ def render_json(result: ChangeCheck) -> str:
         "moved": [answer.as_json() for answer in result.moved],
         "answered_apart_at_tip": [apart.as_json() for apart in result.apart_at_tip],
         "marks": [mark.as_json() for mark in result.marks],
+        "dropped": [deferral.as_json() for deferral in result.dropped],
         "unreadable": list(result.unreadable),
         "history": (
             None if result.shallow is None else {"shallow": result.shallow, "cut": list(result.cut)}
@@ -4192,9 +4255,9 @@ _MODE_GLOSS = {
 
 def render_human(result: ChangeCheck) -> str:
     """The read view: header, findings grouped by artefact upstream first, result, legend,
-    then the answers the change wrote, word for word, and last the marks it lists for the
-    reviewer of marks — what the repository wrote shown with any character a terminal
-    would act on escaped (`printable`)."""
+    then the answers the change wrote and the deferrals it drops, word for word, and last
+    the marks it lists for the reviewer of marks — what the repository wrote shown with any
+    character a terminal would act on escaped (`printable`)."""
     title = cli_render.style("title", "Friction change check")
     if result.dormant:
         return "\n".join([f"{title} — dormant", "", *_dormant_lines(result)]) + "\n"
@@ -4243,6 +4306,7 @@ def render_human(result: ChangeCheck) -> str:
             "  pkit validate                the blocks, deferrals and cycles themselves",
             "",
             *_answers_lines(result),
+            *_dropped_lines(result),
             *_marks_lines(result),
         ]
     )
@@ -4313,6 +4377,19 @@ def _answers_lines(result: ChangeCheck) -> list[str]:
             f"(`unreadable` above)"
         )
     return lines
+
+
+def _dropped_lines(result: ChangeCheck) -> list[str]:
+    """The deferrals the change drops (COR-085 point 2), as `friction_dropped` says them.
+    Nothing where the change drops none."""
+    if not result.dropped:
+        return []
+    return [
+        "",
+        cli_render.style("heading", "Deferrals dropped in this change")
+        + cli_render.style("muted", f" — {DROPPED_QUESTION}"),
+        *(f"  {printable(line)}" for line in dropped_lines(result.dropped, _anchor_named)),
+    ]
 
 
 #: What the heading of the marks says once: each says the document carries a point out.

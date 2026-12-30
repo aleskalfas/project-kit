@@ -1,4 +1,4 @@
-"""The `pkit delegation` commands (ADR-126 points 4, 7 and 8).
+"""The `pkit delegation` commands (ADR-126 points 4, 6, 7 and 8).
 
 Every start of `pkit` imports this module, so each command imports what it runs itself.
 """
@@ -82,7 +82,8 @@ def levels_command(
 
     For each PATH, a file from the project's root: its level, and whether the delegate
     decides an answer on it that no change owes. For a change, named by --base and --head:
-    whether its merge is handed on, and each reason it is not.
+    whether its merge is handed on, each reason it is not, and each sign found in it that
+    waits for a person or, with the stops at off, is marked for the report.
 
     The setting is read at the default branch's tip, never from a change, and any fault in
     it reads ask. This command fetches nothing.
@@ -158,6 +159,56 @@ def words_command(started_in: Path | None, as_json: bool) -> None:
     _print(words.document(shown), words.render_human(shown), as_json)
     if not shown.kept:
         raise SystemExit(NO_ANSWER_EXIT)
+
+
+@delegation.command("check-diff")
+@click.option(
+    "--base",
+    "base_ref",
+    metavar="REF",
+    help="Base ref to compare with. Default: $PKIT_CHECK_BASE, else the default branch "
+    "(`pkit repository base` shows it).",
+)
+@click.option(
+    "--head",
+    "head_rev",
+    metavar="REV",
+    help="Read what the merge of commit REV into the base would leave, instead of the "
+    "working tree.",
+)
+def check_diff_command(base_ref: str | None, head_rev: str | None) -> None:
+    """Check whether a change raises the delegation setting, and whether it may.
+
+    Compares the setting the working tree holds with the one where its branch left the
+    base, and names each way it lets agents decide more: a higher level, stops towards
+    off, an area added or with other paths, a changed role, or files told otherwise. It
+    then prints the raised setting's words, for the person who authorises the change.
+
+    \b
+    Examples:
+      pkit delegation check-diff
+      pkit delegation check-diff --base origin/main --head HEAD
+
+    Exits 0 where nothing is raised, or the raised setting states what its level needs: a
+    delegate for answer; for land, a merge reviewer, what its merges publish, its tests
+    and its packages. Exits 1 where it lacks one or cannot be read, 2 on a usage error,
+    and 3 with no answer, as where the base names no commit.
+    """
+    from project_kit.decisions_landing import NoAnswer
+    from project_kit.delegation import check_diff
+
+    root = find_target_root()
+    if root is None:
+        _no_answer("not in a project tree.", as_json=False)
+    try:
+        checked = check_diff.check(root, base_ref, head_rev)
+    except NoAnswer as exc:
+        _no_answer(exc.problem, as_json=False)
+    for warning in checked.warnings:
+        click.echo(f"warning: {warning}", err=True)
+    click.echo(check_diff.render(checked), nl=False)
+    if checked.fails:
+        raise SystemExit(1)
 
 
 @delegation.command("move-plan")

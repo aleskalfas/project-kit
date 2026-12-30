@@ -1,0 +1,135 @@
+{
+  "$schema": "../../schemas/harness-permissions.schema.json",
+  "schema_version": 1,
+  "files": [
+    {
+      "file": "**/.claude/settings.json",
+      "allow": [
+        "permissions.allow"
+      ],
+      "ask": [
+        "permissions.ask"
+      ],
+      "deny": [
+        "permissions.deny"
+      ],
+      "counts": [
+        "*"
+      ]
+    },
+    {
+      "file": "**/.claude/settings.local.json",
+      "allow": [
+        "permissions.allow"
+      ],
+      "ask": [
+        "permissions.ask"
+      ],
+      "deny": [
+        "permissions.deny"
+      ],
+      "counts": [
+        "*"
+      ]
+    },
+    {
+      "file": ".pkit/adapters/claude-code/settings/*/settings.json",
+      "allow": [
+        "permissions.allow"
+      ],
+      "ask": [
+        "permissions.ask"
+      ],
+      "deny": [
+        "permissions.deny"
+      ],
+      "counts": [
+        "*"
+      ]
+    },
+    {
+      "file": ".pkit/capabilities/*/project/adapter-overlays/claude-code.json",
+      "counts": [
+        "*"
+      ]
+    },
+    {
+      "file": "**/.mcp.json",
+      "counts": [
+        "*"
+      ]
+    },
+    {
+      "file": "**/.claude/agents/**/*.md",
+      "allow": [
+        "tools"
+      ],
+      "unlisted_allowed": true,
+      "deny": [
+        "disallowedTools"
+      ],
+      "counts": [
+        "permissionMode",
+        "mcpServers",
+        "hooks",
+        "memory"
+      ]
+    },
+    {
+      "file": "**/.claude/skills/**/SKILL.md",
+      "allow": [
+        "allowed-tools",
+        "allowedTools"
+      ],
+      "deny": [
+        "disallowed-tools",
+        "disallowedTools"
+      ],
+      "counts": [
+        "hooks"
+      ]
+    },
+    {
+      "file": "**/.claude/commands/**/*.md",
+      "allow": [
+        "allowed-tools",
+        "allowedTools"
+      ],
+      "deny": [
+        "disallowed-tools",
+        "disallowedTools"
+      ],
+      "counts": [
+        "hooks"
+      ]
+    },
+    {
+      "file": "**/.claude/skills/*/.claude-plugin/plugin.json",
+      "counts": [
+        "*"
+      ]
+    },
+    {
+      "file": "**/.claude/skills/*/hooks/hooks.json",
+      "counts": [
+        "*"
+      ]
+    },
+    {
+      "file": "**/.claude/skills/*/agents/**/*.md",
+      "allow": [
+        "tools"
+      ],
+      "unlisted_allowed": true,
+      "deny": [
+        "disallowedTools"
+      ],
+      "counts": [
+        "permissionMode",
+        "mcpServers",
+        "hooks",
+        "memory"
+      ]
+    }
+  ]
+}

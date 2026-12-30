@@ -16,7 +16,8 @@
       "enum": [
         "command-line-tool",
         "library",
-        "web-frontend"
+        "web-frontend",
+        "web-service"
       ]
     },
     "pattern": {

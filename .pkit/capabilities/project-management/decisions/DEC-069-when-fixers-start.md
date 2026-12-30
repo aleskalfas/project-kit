@@ -6,6 +6,8 @@ date: 2026-11-12
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [DEC-109](DEC-109-merges-on-the-setting.md).** Where a run may merge on the person's delegation setting, turning the switch off asks too. Overturned there: point 4's "A change that turns the switch off is not held".
+
 **In plain terms:** a fixer's run takes the confined form DEC-056 decides wherever that form is built and the harness holds it. Where it does not, the drift command starts a fixer only where a person runs the command at a terminal and watches, or where the person turned on a switch of the project's. Such a run takes the unconfined form, as a reviewer's run does, under the person's and the project's settings, in a clone of the repository at the pinned commit of the default branch. Otherwise the command starts no fixer, and lists what went stale with the command to run. For example, while no harness holds the confined form, the project manager's run after a merge prints each stale page and `pkit pm fix-drift`, and the person runs that command at a terminal and sees each fixer start and end.
 
 ## Context

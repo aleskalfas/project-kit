@@ -47,11 +47,13 @@ pkit:
         - ADR-095
         - ADR-099
         - "ADR-122#1"
+        - "ADR-130#2"
         - COR-078
         - ADR-121
         - "COR-084#2"
         - "ADR-127#1"
         - "ADR-127#2"
+        - "ADR-127#3"
       artefact:
         - .pkit/cli/README.md#surface
         - .pkit/cli/README.md#agents-rules-capabilitycommand---agent-agent---json
@@ -119,6 +121,8 @@ The model grants privileges to subjects, and the decision core gives each tool c
   - **A mention meets none.** The reading errs away from a mention, so a commit message that names such a command meets nothing. Where the reading is in doubt, it gives no verdict of its own.
   - **The tools they judge.** They judge the calls of the shell tool, the PowerShell tool and the monitor tool alike. The grants and the guardrails judge the shell tool's calls alone.
   - **Apart from `decide()`.** They change no verdict of `decide()`, so `pkit permissions probe` does not report them. Only the backbone's catalog declares a lock ("Capability-contributed privilege *definitions*" below).
+- **The adapter's own verdicts** rest on no grant either, and hold whatever the model allows. `pkit permissions probe` reports none of them. [The Claude Code adapter's README, "Live permission enforcement"](../adapters/claude-code/README.md#live-permission-enforcement-permission-hookpy), names each.
+  - **The guard on the clones that judge a change.** Those clones are to lie in `.pkit-local/guarded/`. Claude Code's hook denies a file tool's write there, in every mode and from any checkout save a run's own clone.
 - **A fault** while the hook decides drops only the judgement that rests on it, and never denies, so the hook fails open. Where the model will not load, the hook judges by the guardrails alone, beside the core's own verdicts. The harness's native rules still refuse the forms of the guardrails' commands they name, ask before the locked commands' plain forms and deny naming folders. That is the double lock ([the Claude Code adapter's README, "Live permission enforcement"](../adapters/claude-code/README.md#live-permission-enforcement-permission-hookpy)).
 - **What the harness cannot enforce** is reported, never dropped (COR-028 point 3). The adapter declares what its harness enforces, and `pkit permissions diff` names the model's intent beyond it, such as network egress in Claude Code.
 - **One loader, one core.** The hook and the `pkit permissions` commands build the model through the same loader. `pkit permissions probe` decides through the same core as the hook.
@@ -414,7 +418,7 @@ Every checkout of a project has one agent workspace: `.agent-workspace/` at its 
 - **No shell command is the workspace's.** A redirect, a here-document or an `rm` into the folder is judged like any other shell write, the leading-`cd` strip included ("Compound commands" above). A remainder with a redirect into the folder still abstains. Write intermediate files with the file tools.
 - **Files leave through `pkit workspace remove`, never through `rm`.** The command tests each path after the shell expanded it, and removes nothing unless every path lies inside the folder ([the CLI README, `workspace remove`](../cli/README.md#workspace-remove-path---dry-run)). The permission model decides it as it decides any `pkit` command, so the workspace privilege does not cover it. Agents remove what they wrote through it, and what others wrote only through `pkit workspace clean`.
   - Through `pkit workspace clean`, agents remove only the items the operator names at the time. An unattended run removes only the kinds that are on for the project.
-  - That command also removes finished worktrees, worktrees untouched for 7 days and entries untouched for 14 days. An unattended run takes the worktrees unless the project turns that off. It takes the entries only where the project turns that on.
+  - That command also removes finished worktrees, worktrees untouched for 7 days, or sooner past the project's size limit, and entries untouched for 14 days. An unattended run takes the worktrees unless the project turns that off. It takes the entries only where the project turns that on.
   - Before a worktree goes, the command parks its uncommitted changes and the runtime files its components declare to park. It parks an unfinished worktree's own workspace too. `pkit workspace restore` brings all of it back.
   - What else it removes is gone for good, such as a finished worktree's workspace and a throwaway repository in any worktree's. So keep nothing in the workspace that must outlive the change. The command is no security boundary ([the CLI README, "Workspace commands"](../cli/README.md#workspace-commands)).
   - A folder entry with `.pkit-keep` at its top is never removed for its age unless the operator's word sets its marker aside by name.

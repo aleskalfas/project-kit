@@ -20,7 +20,9 @@ pkit:
         - src/project_kit/session_guard.py
         - src/project_kit/cli.py
         - src/project_kit/report.py
+        - src/project_kit/workspace_add.py
         - .pkit/permissions/decide.py
+        - .pkit/adapters/claude-code/_guarded_folder.py
         - .pkit/adapters/claude-code/permission-hook.py
         - .pkit/rules/core.md
       record:
@@ -36,6 +38,7 @@ pkit:
         - ADR-047#1
         - ADR-047#2
         - ADR-060#10
+        - ADR-130#2
       artefact:
         - ACT-operator
         - ACT-ai-agent
@@ -72,17 +75,18 @@ pkit:
 **Variants:**
 
 - **1a.** The command is one that an installed [capability](../../../glossary.md#term-capability--capability) ships. [COR-039 point 2](../../../../../../.pkit/decisions/core/COR-039-session-repo-mutation-boundary.md#2-enforced-at-the-program-that-owns-the-mutation-where-it-can-see-both-sides) puts the check in that capability's own code too, and the capability's analysis states it.
-- **1b.** The agent writes a file with a file tool at an absolute path outside the [session anchor](../../../glossary.md#term-session-anchor--session-anchor)'s directory. An [adapter](../../../glossary.md#term-adapter--adapter)'s [permission hook](../../../glossary.md#term-permission-hook--permission-hook) may ask the operator to confirm such a write, naming both paths ([ADR-034 point 2](../../../../../architecture/decisions/ADR-034-foreign-repo-mutation-guard.md#2-one-detectable-corner-at-the-intent-layer--a-small-honest-catch-not-the-lever)). Claude Code's hook asks for `Edit` and `Write` where no [grant](../../../glossary.md#term-grant--grant) decides the call, and compares paths, so it asks for a linked worktree too. Without the hook, nothing asks.
+- **1b.** The agent writes a file with a file tool at an absolute path outside the [session anchor](../../../glossary.md#term-session-anchor--session-anchor)'s directory. An [adapter](../../../glossary.md#term-adapter--adapter)'s [permission hook](../../../glossary.md#term-permission-hook--permission-hook) may ask the operator to confirm such a write, naming both paths ([ADR-034 point 2](../../../../../architecture/decisions/ADR-034-foreign-repo-mutation-guard.md#2-one-detectable-corner-at-the-intent-layer--a-small-honest-catch-not-the-lever)). Claude Code's hook asks for `Edit` and `Write` where no [grant](../../../glossary.md#term-grant--grant) decides the call, and compares paths, so it asks for a linked worktree too. It denies a write into `.pkit-local/guarded/` ([ADR-130 point 2](../../../../../architecture/decisions/ADR-130-copies-for-judging.md#2-what-keeps-agents-out)), and without the hook, nothing asks.
 - **1c.** The agent changes the other repository around the [system](../../../glossary.md#term-system--system)'s commands, such as with `git -C <path> push` or `gh -R <repository>`. No guard sees the write, the [cross-repository guard](../../../glossary.md#term-cross-repository-guard--cross-repository-guard) among them ([ADR-034 point 5](../../../../../architecture/decisions/ADR-034-foreign-repo-mutation-guard.md#5-a-discipline-grade-interlock-not-a-security-boundary)). The [permission code](../../../glossary.md#term-permission-code--permission-code) allows `cd <path> && git commit` wherever `vcs` is granted, since it strips the leading `cd` ([ADR-025 point 1](../../../../../architecture/decisions/ADR-025-segment-conservative-bash-allow.md#1-phase-1--strip-a-leading-cd-decide-on-the-remainder)).
 - **1d.** The command changes files rather than the hosting service, such as `pkit new decision` or `pkit sync`. At its entry, before it reads anything, the command compares the two repositories as step 2 does ([REQ-012](../../../requirements/functional/REQ-012-ask-before-another-repository.md)). The path goes on at step 3.
 
 > [!WARNING]
-> **Not built yet:** besides `pkit workspace remove`, only the commands that write to the hosting service run the guard. So any other command that only writes files changes the other repository with no question. The guarded commands are these:
+> **Not built yet:** besides `pkit workspace add`, `clean` and `remove`, only the commands that write to the hosting service run the guard. So any other command that only writes files changes the other repository with no question. The guarded commands are these:
 >
 > - the `pkit pull-request` verbs that write
 > - `pkit version tag` and `untag` with `--push`
 > - `release merge`
 > - `release publish-notes`
+> - `pkit workspace add` and `clean`, which take no confirmation with the call
 > - `pkit workspace remove`, which takes no confirmation with the call, so only a terminal confirms it ([ADR-060 point 10](../../../../../architecture/decisions/ADR-060-path-scoped-workspace-allow.md#10-removal-through-a-backbone-command-that-tests-its-own-paths))
 >
 > [ADR-034 point 1](../../../../../architecture/decisions/ADR-034-foreign-repo-mutation-guard.md#1-the-pkit-self-guard-is-the-honest-reliable-lever) decides that every `pkit` command that writes runs the guard, and #1765 tracks it.

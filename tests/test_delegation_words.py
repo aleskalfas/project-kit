@@ -69,7 +69,7 @@ def test_the_words_say_what_is_handed_on_to_whom_and_what_stays(repo: GitRepo) -
         "keeper decides",
         "reviewer the project chose",
         "judge, reader approve",
-        "No merge is handed on yet",
+        "only where nothing found in the change must wait for you",
         "stops are at few",
         "releases or publishes: VERSION",
         "stay yours",
@@ -128,6 +128,33 @@ def test_a_setting_that_hands_nothing_on_decides_nothing(
     monkeypatch.chdir(project(tmp_path, None).root)
     assert "Nothing is handed on" in _said()
     assert (_run()["decides"], _run()["why"]) == (False, "the setting hands nothing on")
+
+
+@pytest.mark.parametrize(
+    ("was", "now", "decides"),
+    [
+        ("    delegate: keeper\n", "", True),  # merges are handed on with no delegate
+        ("    delegate: keeper\n    merge-publishes: [VERSION]\n", "", False),
+        ("    delegate: keeper\n", "    merge-publishes: true\n", False),
+    ],
+)
+def test_a_setting_that_hands_on_merges_alone_lets_a_run_decide(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, was: str, now: str, decides: bool
+) -> None:
+    config = LAND.replace(was, now)
+    if "true" in now:
+        config = config.replace("    merge-publishes: [VERSION]\n", "")
+    monkeypatch.chdir(project(tmp_path, config).root)
+    _run()
+    assert _run()["decides"] is decides
+
+
+def test_the_words_say_what_the_setting_leaves_unsaid_for_a_merge(repo: GitRepo) -> None:
+    untold = LAND.replace('  tests: ["tests/**"]\n', "")
+    repo.commit("no tests told", {CONFIG: untold})
+    push(repo)
+    said = "does not say where the project's tests lie, so no merge is handed on"
+    assert said in _said()
 
 
 def test_in_continuous_integration_no_mark_is_left_and_nothing_decided(
