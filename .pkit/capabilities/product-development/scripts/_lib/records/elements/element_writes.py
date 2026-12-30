@@ -121,9 +121,11 @@ def write_new(
     drafts: Callable[[Holdings], Mapping[str, Mapping[str, Any]]],
     *,
     decided: bool,
+    within: Mapping[str, str] | None = None,
 ) -> None:
     """Write the new elements of `product` that `drafts`, given the location's files, names, each
-    by its name with its fields, on one word of the person's to all their words."""
+    by its name with its fields, on one word of the person's to all their words. `within` gives, by
+    the names of both, each that another of them contains."""
     with numbering.locked(ctx.root):
         files = Files(ctx.root, writes.for_writing(ctx.root))
         held = recording.held(files)
@@ -132,11 +134,13 @@ def write_new(
         first = numbering.give(
             files, held, ids.numbering_of(product, ids.ELEMENT_KIND), len(drafted)
         )
+        given = {name: ids.element_id(product, at, name) for at, name in enumerate(drafted, first)}
         written: list[str] = []
         asked: list[str] = []
-        for number, (name, fields) in enumerate(drafted.items(), first):
-            element_id = ids.element_id(product, number, name)
-            data = started(ctx, element_id, fields)
+        for name, fields in drafted.items():
+            element_id, holder = given[name], (within or {}).get(name)
+            inside = {ids.ELEMENT_NAMESPACE: [given[holder]]} if holder is not None else {}
+            data = started(ctx, element_id, {**fields, **kinds.CONTAINER.content(inside)})
             rel = layout.product_record_path(files.location, product, element_id)
             files.put_new(rel, data)
             written.append(f"`{element_id}`: `{rel}`")
