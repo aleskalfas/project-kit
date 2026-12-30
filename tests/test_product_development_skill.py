@@ -1,0 +1,292 @@
+"""product-development: the skill a session guides a person by (DEC-001 point 3), and most of all
+its sub-procedure for making sketches with them, `sketching.md` (DEC-007 point 9).
+
+Held here:
+
+- **its shape**: a composite skill (COR-020) whose `composes` is exactly the files beside its main
+  one, each of which its table leads to, clean under `pkit refs validate`, and deployed whole;
+- **it matches the commands it walks**: every `pkit product` command it names is one the capability
+  registers. Every command `sketching.md` runs is declared in the skill's `wraps_commands`, takes
+  each option it is given, and carries the person's word where it writes on that word;
+- **what one part cites in another is there,** a step or a heading;
+- **the example of `sketching.md` runs as it stands.**
+
+How the guide speaks, and what it recommends, are words an agent follows, and no test holds them.
+"""
+
+from __future__ import annotations
+
+import re
+import shlex
+from collections.abc import Iterator, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+import pytest
+from ruamel.yaml import YAML
+
+from project_kit import refs
+from project_kit.cli import agents_appoint
+from tests import product_development_world as pd
+from tests.product_development_world import DECIDED, World, kept, ok
+
+REPO = Path(__file__).resolve().parent.parent
+SKILL = pd.CAPABILITY / "skills" / "product-development"
+MAIN = SKILL / "product-development.md"
+DEPLOYED = REPO / ".claude" / "skills" / "product-development"
+SKETCHING = "sketching.md"
+PARTS = tuple(sorted(path.name for path in SKILL.glob("*.md") if path != MAIN))
+
+#: How the skill has a command of the capability run, and the one of the backbone it has run.
+PRODUCT = "pkit product"
+APPOINT = "pkit agents appoint"
+
+#: The commands of `sketching.md` that take no word of the person's: the pictures, which write
+#: nothing of the product, and the end of a save, which judges nothing (DEC-007 point 8).
+WITHOUT_A_WORD = {("pictures",), ("sketch", "add")}
+
+FENCE = re.compile(r"^ *```\n(?P<block>.*?)^ *```$", re.MULTILINE | re.DOTALL)
+SPAN = re.compile(r"`([^`\n]+)`")
+OPTION = re.compile(r"(?<![\w-])--[a-z][a-z-]*")
+HEADING = re.compile(r"^#{1,6} (?:\d+\. )?(.+)$", re.MULTILINE)
+#: A part's steps are its numbered headings, and the main file's the numbered items of its sections.
+STEP = re.compile(r"^#{2,3} (\d+)\. ", re.MULTILINE)
+ITEM = re.compile(r"^(\d+)\. ", re.MULTILINE)
+
+#: A heading or a step of a part, as another part cites it: `"Draw a sketch again" in `x.md``,
+#: `` `x.md` says under "Draw a sketch again"``, `` `x.md`, its step 10``, `` `x.md` says in its
+#: step 4``.
+HEADING_IN = re.compile(r'"([^"]+)" in `([a-z-]+\.md)`')
+CITED_IN = re.compile(
+    r"`([a-z-]+\.md)`(?: says)?,?(?: under| in| from)?(?: the end of)?(?: its)? "
+    r'(?:"([^"]+)"|step (\d+))'
+)
+
+
+def _front() -> dict[str, Any]:
+    _, front, _body = MAIN.read_text(encoding="utf-8").split("---\n", 2)
+    return YAML(typ="safe").load(front)
+
+
+def _text(name: str) -> str:
+    """The text of the skill's file `name`, without its front matter."""
+    text = (SKILL / name).read_text(encoding="utf-8")
+    return text.split("---\n", 2)[2] if text.startswith("---\n") else text
+
+
+def _section(text: str, heading: str) -> str:
+    """The text under the second-level `heading`, up to the next."""
+    _, found, rest = text.partition(f"## {heading}\n")
+    assert found, heading
+    return re.split(r"^## ", rest, maxsplit=1, flags=re.MULTILINE)[0]
+
+
+# --- the commands -----------------------------------------------------------------------------
+
+
+def _registered() -> dict[tuple[str, ...], str]:
+    """Each command the capability registers, by its words, with the name of its script."""
+    package = YAML(typ="safe").load((pd.CAPABILITY / "package.yaml").read_text(encoding="utf-8"))
+    found: dict[tuple[str, ...], str] = {}
+
+    def read(group: Mapping[str, Any], above: tuple[str, ...]) -> None:
+        for name, entry in group.items():
+            if isinstance(entry.get("script"), str):
+                found[(*above, name)] = Path(entry["script"]).stem
+            else:
+                read(entry, (*above, name))
+
+    read(package["commands"], ())
+    return found
+
+
+REGISTERED = _registered()
+GROUPS = {words[:length] for words in REGISTERED for length in range(1, len(words))}
+
+
+def _command(words: Sequence[str]) -> tuple[str, ...] | None:
+    """The registered command `words` begin with, if any."""
+    starts = (tuple(words[:length]) for length in range(1, len(words) + 1))
+    return next((each for each in starts if each in REGISTERED), None)
+
+
+def _names_a_command(words: Sequence[str]) -> bool:
+    """Whether `words` begin with a command, or are one group of them whole, as in "the `pkit
+    product element` commands"."""
+    return _command(words) is not None or tuple(words) in GROUPS
+
+
+def _fenced(text: str) -> Iterator[str]:
+    """Each command line of the fences of `text`."""
+    for found in FENCE.finditer(text):
+        yield from (line.strip() for line in found["block"].splitlines() if "pkit " in line)
+
+
+def _run(line: str) -> tuple[tuple[str, ...], str]:
+    """The command of the capability a fenced `line` runs, and all that follows it."""
+    words = line.removeprefix(f"{PRODUCT} ").split()
+    command = _command(words)
+    assert line.startswith(f"{PRODUCT} ") and command is not None, line
+    return command, " ".join(words[len(command) :])
+
+
+# --- its shape --------------------------------------------------------------------------------
+
+
+def test_the_skill_composes_each_file_beside_its_main_one() -> None:
+    composed = _front()["composes"]
+    assert SKETCHING in composed
+    assert sorted(composed) == list(PARTS)
+
+
+@pytest.mark.parametrize("name", PARTS)
+def test_the_table_leads_to_each_part_which_begins_with_its_title(name: str) -> None:
+    assert f"`{name}`" in _section(_text(MAIN.name), "Pick the operation")
+    assert (SKILL / name).read_text(encoding="utf-8").startswith("# ")
+
+
+def test_refs_find_nothing_in_the_skill() -> None:
+    folder = str(SKILL.relative_to(REPO))
+    assert [i for i in refs.validate_corpus(REPO) if i.location.startswith(folder)] == []
+
+
+def test_the_skill_is_deployed_with_each_part_beside_it() -> None:
+    assert (DEPLOYED / "SKILL.md").resolve() == MAIN.resolve()
+    assert sorted(path.name for path in DEPLOYED.iterdir()) == sorted([*PARTS, "SKILL.md"])
+    for name in PARTS:
+        assert (DEPLOYED / name).resolve() == (SKILL / name).resolve()
+
+
+# --- it matches the commands it walks ---------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", [MAIN.name, *PARTS])
+def test_every_product_command_a_file_names_is_registered(name: str) -> None:
+    text = _text(name)
+    spans = SPAN.findall(FENCE.sub("", text))
+    named = [
+        each.removeprefix(f"{PRODUCT} ").split()
+        for each in (*_fenced(text), *spans)
+        if each.startswith(f"{PRODUCT} ") and not each.startswith(f"{PRODUCT} <")
+    ]
+    assert [each for each in named if not _names_a_command(each)] == []
+
+
+def test_every_command_of_the_table_is_registered() -> None:
+    """A name is read with the group of the one before it, as `settle` after `shaping point
+    new`."""
+    rows = [
+        [cell.strip() for cell in line.strip("|").split("|")]
+        for line in _section(_text(MAIN.name), "Pick the operation").splitlines()
+        if line.startswith("| ")
+    ]
+    unknown: list[str] = []
+    for _, _, commands in rows[1:]:
+        group: tuple[str, ...] = ()
+        for named in SPAN.findall(commands):
+            words = tuple(named.removeprefix(f"{PRODUCT} ").split())
+            if words[0] == "pkit":
+                continue
+            within = [group[:length] for length in range(len(group), -1, -1)]
+            command = next(filter(None, (_command((*each, *words)) for each in within)), None)
+            if command is None:
+                unknown.append(named)
+            else:
+                group = command[:-1]
+    assert unknown == []
+
+
+def test_every_command_the_skill_declares_is_registered() -> None:
+    declared = [each.split() for each in _front()["metadata"]["wraps_commands"]]
+    own = [each[2:] for each in declared if each[:2] == PRODUCT.split()]
+    assert [each for each in own if tuple(each) not in REGISTERED] == []
+
+
+def test_the_skill_declares_every_command_sketching_runs() -> None:
+    declared = set(_front()["metadata"]["wraps_commands"])
+    lines = list(_fenced(_text(SKETCHING)))
+    run = {
+        APPOINT if line.startswith(APPOINT) else f"{PRODUCT} {' '.join(_run(line)[0])}"
+        for line in lines
+    }
+    assert {APPOINT, f"{PRODUCT} sketch request new"} <= run
+    assert run <= declared
+
+
+def _taken(line: str) -> set[str]:
+    """Each option the command of the fenced `line` takes, from its own parser."""
+    if line.startswith(APPOINT):
+        return {option for each in agents_appoint.params for option in each.opts}
+    command, _ = _run(line)
+    return set(OPTION.findall(pd.SCRIPT[REGISTERED[command]].parser().format_help()))
+
+
+def test_every_option_sketching_gives_is_one_its_command_takes() -> None:
+    lines = list(_fenced(_text(SKETCHING)))
+    assert lines
+    for line in lines:
+        assert set(OPTION.findall(line)) <= _taken(line), line
+
+
+def test_each_write_sketching_runs_carries_the_persons_word() -> None:
+    lines = list(_fenced(_text(SKETCHING)))
+    assert lines
+    for line in lines:
+        if line.startswith(APPOINT):
+            assert line.endswith(" --yes"), line
+        elif _run(line)[0] not in WITHOUT_A_WORD:
+            assert line.endswith(f" {DECIDED}"), line
+
+
+# --- what one part cites in another -----------------------------------------------------------
+
+
+def _cited(text: str) -> Iterator[tuple[str, str]]:
+    """Each part of the skill `text` cites a heading or a step of, with that heading or step."""
+    yield from ((name, heading) for heading, name in HEADING_IN.findall(text))
+    yield from ((name, heading or step) for name, heading, step in CITED_IN.findall(text))
+
+
+def test_each_step_or_heading_a_part_cites_in_another_exists() -> None:
+    cited = {(name, *each) for name in (MAIN.name, *PARTS) for each in _cited(_text(name))}
+    assert (SKETCHING, "research.md", "10") in cited
+    assert ("looking-again.md", SKETCHING, "Draw a sketch again") in cited
+    holds = {
+        name: {*HEADING.findall(_text(name)), *steps.findall(_text(name))}
+        for name, steps in ((MAIN.name, ITEM), *((part, STEP) for part in PARTS))
+    }
+    assert [each for each in sorted(cited) if each[2] not in holds.get(each[1], set())] == []
+
+
+# --- the example ------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
+    """The example's café, with no element yet."""
+    world = pd.world(tmp_path, monkeypatch)
+    pd.started(world, "cafe")
+    return world
+
+
+def test_the_example_of_sketching_runs_as_it_stands(here: World) -> None:
+    lines = list(_fenced(_section(_text(SKETCHING), "Example")))
+    assert len(lines) == 3
+    for line in lines:
+        command, _ = _run(line)
+        given = shlex.split(line)[len(PRODUCT.split()) + len(command) :]
+        ok(here, REGISTERED[command], *given)
+
+    home = f"{pd.LOCATION}/products/cafe"
+    elements = sorted(path.stem for path in (here.root / home).glob("cafe--el-*.yaml"))
+    assert elements == [
+        "cafe--el-001-order-buttons",
+        "cafe--el-002-order-wheel",
+        "cafe--el-003-ready-lamp",
+        "cafe--el-004-guest-thumb",
+    ]
+    [request] = (here.root / home).glob("cafe--rq-*.yaml")
+    held = kept(here, f"{home}/{request.name}")
+    assert held["states"][-1]["state"] == "open"
+    assert [each["sketcher"] for each in held["starts"]] == ["product-sketcher"]
+    assert [each["number"] for each in held["frames"]] == [1, 2, 3]

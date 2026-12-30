@@ -36,7 +36,7 @@ Offer both, with your recommendation, as the dispatcher's "Asking a judgement" s
 
   It takes the record's fingerprints again and keeps the reason, who confirmed it and the day. An edit made later drops the confirmation.
 
-**A sketch and a kept view** are not edited. `show` on one names each reason it needs a look, such as `el-007:words`. Look at the pictures of all of them before you ask about any, as `keeping-drawings.md` says from its step 2. For a sketch, then offer to confirm it, as above, to have it drawn again, or to set it aside with why, through `pkit product sketch set-aside`. A redraw is asked for as the README's "Drawing a sketch again" says, and takes the person's answer to each reason.
+**A sketch and a kept view** are not edited. `show` on one names each reason it needs a look, such as `el-007:words`. Look at the pictures of all of them before you ask about any, as `keeping-drawings.md` says from its step 2. For a sketch, then offer to confirm it, as above, to have it drawn again, or to set it aside with why, through `pkit product sketch set-aside`. Propose a redraw as `sketching.md` says under "Draw a sketch again". It takes the person's answer to each reason.
 
 ## 4. A verdict given on an earlier version
 

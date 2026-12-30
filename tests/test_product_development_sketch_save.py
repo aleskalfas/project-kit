@@ -492,6 +492,9 @@ def test_a_save_cut_short_once_the_sketch_stands_is_finished_by_the_same_command
     assert (here.root / DATA).is_file() and (here.root / FOLDER / "page.html").is_file()
     assert kept(here, REQUEST_FILE)["states"][-1]["state"] == "open"
     assert errors(here) == []
+    listed = ok(here, "show", PRODUCT)
+    assert f"{REQUEST}  a sketch" in listed and f"{SKETCH}  a sketch" in listed
+    assert f"for {REQUEST}, saved" in ok(here, "show", SKETCH)
     page = page_of(here)
     if folder == "gone":
         shutil.rmtree(here.root / FOLDER)

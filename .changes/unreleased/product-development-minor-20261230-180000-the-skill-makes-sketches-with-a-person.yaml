@@ -1,0 +1,19 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+requires_backbone: release
+body: >
+  The skill makes sketches with a person from start to end (#4312, DEC-007
+  point 9). Say someone who plans a café asks to see how a guest orders with
+  buttons, and with a wheel. The skill lists the things the sketches need and
+  the product lacks, and one yes writes them. It shows both requests together,
+  recommends a storyboard for how a control works, and tells it frame by frame:
+  what the thumb does, how the lamp stands, and how late it answers. One yes
+  writes the requests, records the starts and starts a sketcher on each. Once
+  the last has ended, it sends each page with a picture of each frame, or says
+  why nothing was drawn. Where no sketcher is reached, it offers to choose one
+  with `pkit agents appoint`. It never asks the person to run a command. The
+  skill has these steps in a file of their own, `sketching.md`. The sketcher now
+  draws every state a frame's words name, gives its save ten minutes, and runs
+  a save that was cut off again. The next `pkit sync` deploys both.

@@ -152,6 +152,11 @@ REDIRECTIONS = (
 #: A command the definition has the sketcher run, as a line of its own in a fence.
 FENCED = re.compile(r"^```\n(pkit .+)\n```$", re.MULTILINE)
 
+#: The minutes a definition may give a command, in words, and the most seconds Claude Code gives
+#: one.
+MINUTES = {"two": 2, "five": 5, "ten": 10, "twenty": 20}
+MOST_SECONDS = 600
+
 #: A word of a file's the definition names, such as a key of a request's.
 NAMED = re.compile(r"`([a-z]+(?:-[a-z]+)*)`")
 
@@ -240,8 +245,19 @@ def test_each_word_of_a_file_the_definition_names_is_one_the_files_use() -> None
     of_the_start = {given.FILE, given.DESCRIPTION, given.BEWARE}
     assert {"field-pictures", "words"} <= named & asked and of_the_start <= named
     assert "differs-from-pictures" in named & handed_back
-    of_the_page = {pd.LIB["sketch_marks"].ELEMENT, pd.LIB["sketch_faults"].REDRAWN}
+    assert {"frames", "states"} <= named & asked
+    marks = {pd.LIB["sketch_marks"].ELEMENT, pd.LIB["explorer_frames"].STATE}
+    of_the_page = {*marks, pd.LIB["sketch_faults"].REDRAWN}
     assert named - asked - handed_back - of_the_start - of_the_page == {"location"}
+
+
+def test_the_time_the_definition_gives_a_save_covers_a_wait_for_another() -> None:
+    saving = agents.definition(SKETCHER).partition("### 7. ")[2].partition("### 8. ")[0]
+    given = re.findall(r"\b(\w+) minutes\b", saving)
+    assert given, "step 7 gives the save no time"
+    for each in given:
+        seconds = 60 * MINUTES[each]
+        assert 2 * pd.LIB["browser"].WHOLE_SECONDS <= seconds <= MOST_SECONDS
 
 
 def test_the_definition_sends_the_sketcher_to_the_file_a_start_writes() -> None:
