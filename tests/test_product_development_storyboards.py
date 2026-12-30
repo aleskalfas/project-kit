@@ -108,7 +108,7 @@ def frames_of(here: World, request: str) -> Any:
     return kept(here, f"{HOME}/{request}.yaml").get("frames")
 
 
-FRAME_3 = {
+FRAME_3: dict[str, Any] = {
     "number": 3,
     "words": LIFTS,
     "states": [
@@ -176,7 +176,8 @@ def test_a_rename_reaches_a_frames_words_and_a_retired_element_stops_a_start(her
     board.asked(here, *TOLD)
     ok(here, "element_rename", LAMP, "--name", "taken-lamp", *WHY, DECIDED)
     renamed = f"{PRODUCT}--el-002-taken-lamp"
-    assert frames_of(here, REQUEST)[0]["states"][1]["element"] == f"[element:{renamed}]"
+    lit = {"element": f"[element:{renamed}]", "words": LIT}
+    assert frames_of(here, REQUEST) == [{**FRAME_3, "states": [FRAME_3["states"][0], lit]}, FRAME_5]
     assert errors(here) == []
     ok(here, "element_retire", renamed, *WHY, DECIDED)
     start = (REQUEST, "--sketcher", "product-sketcher", DECIDED)
@@ -320,8 +321,9 @@ def test_a_sketch_without_frames_gives_one_picture_whole_and_says_to_zoom(
     done = here.run("pictures", sketch, "--frames")
 
     assert done.code == 0, done.out + done.err
-    [picture] = (here.root / PICTURES).with_name(sketch).iterdir()
-    assert size_of(picture.read_bytes())[0] == browser.WINDOW[0]
+    written = list((here.root / PICTURES).with_name(sketch).iterdir())
+    assert [each.name for each in written] == ["01-as-it-loads.png"]
+    assert size_of(written[0].read_bytes())[0] == browser.WINDOW[0]
     assert "`01-as-it-loads.png` stands about" in done.out and "zooming in" in done.out
 
 
