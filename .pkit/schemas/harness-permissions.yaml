@@ -1,0 +1,36 @@
+# Harness permissions (ADR-126 point 5) — the shape of an adapter's description of the
+# files its harness takes permissions from,
+# `.pkit/adapters/<name>/harness-permissions.json`.
+#
+# A project may let a change merge without asking a person. Then a program must see where
+# the change lets the harness allow more, and the backbone knows no harness. So each
+# adapter describes, as data, which committed files its harness reads for that, and which
+# of their parts allow, ask, deny or otherwise count. `pkit delegation levels` compares
+# those parts at the default branch's tip with what the change's merge would leave. Where
+# a registered adapter ships no description, nobody can tell, so a person decides each
+# merge. A file's entry the change takes out of a description, or alters there, waits for a
+# person too, since it could hide what a later change does. The description is JSON, like
+# the adapter's declaration of tool access. Its fields:
+#
+#   schema_version:  the version of this shape; a reader takes none it does not know
+#   files:           each file, or an empty list where the harness takes permissions from
+#                    no committed file
+#
+# Each file holds:
+#
+#   file:              its path, or a glob, from the repository's root
+#   allow:             the parts that allow: an item added counts, one removed does not
+#   ask:               the parts that make the harness ask: an item removed counts
+#   deny:              the parts that deny: an item removed counts
+#   counts:            the parts of which every difference counts, `*` for every part the
+#                      three above do not name
+#   unlisted_allowed:  `true` where the harness allows everything once the file holds none
+#                      of the `allow` parts, as for an agent that names no tool
+#
+# A part is names joined by dots, such as `permissions.allow`, with `*` for any name or
+# list item. A `$schema` key may point an editor at this file's companion.
+#
+# Below is the description of a harness that takes permissions from no committed file.
+
+schema_version: 1
+files: []

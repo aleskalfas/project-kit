@@ -13,6 +13,7 @@ pkit:
         - .pkit/adapters/claude-code/permission-enforcement.yaml
         - .pkit/adapters/claude-code/session.yaml
         - .pkit/adapters/claude-code/tool-access.json
+        - .pkit/adapters/claude-code/harness-permissions.json
         - src/project_kit/visibility.py
         - .pkit/permissions/decide.py
         - .pkit/permissions/projection.py
@@ -20,6 +21,7 @@ pkit:
         - src/project_kit/permissions.py
         - .pkit/rules/core.md
         - .pkit/schemas/harness-requirements.yaml
+        - .pkit/schemas/harness-permissions.schema.json
         - .pkit/agents/tool_access.py
         - .pkit/agents/definition_source.py
         - .pkit/agents/overlay_values.py
@@ -73,6 +75,7 @@ pkit:
         - ADR-123
         - "ADR-125#1"
         - "ADR-125#2"
+        - "ADR-126#5"
         - "ADR-130#2"
         - "ADR-130#7"
         - "project-management:DEC-029"
@@ -86,6 +89,7 @@ pkit:
       source:
         - claude-code-hooks
         - working-run-probe
+        - empty-agent-tools-runs
         - agent-receives-trial
         - confined-run-temp-probe
         - confined-run-temp-sockets
@@ -132,6 +136,7 @@ Translates kit content for the [Claude Code](https://docs.claude.com/en/docs/cla
 ├── _guarded_probe_*.py                # the parts that probe is built from: its scratch project, and the facts it judges
 ├── _scripted_model.py                 # that probe's stand-in for the model, which makes the calls the probe lists
 ├── tool-access.json                   # Claude Code's keys for an agent's tool access, its names' forms, the built-in tools it knows, and the withheld entries it admits
+├── harness-permissions.json           # the committed files Claude Code takes permissions from, and which of their parts allow, ask or deny
 ├── harness-support.yaml               # how far Claude Code meets each harness requirement the core declares
 ├── permission-enforcement.yaml        # which permission dimensions this harness realizes, and via which layer
 ├── session.yaml                       # how a command finds its Claude Code session, the session's process and its messaging address
@@ -958,6 +963,25 @@ The adapter's support declaration ([COR-047](../../decisions/core/COR-047-harnes
 ### `permission-enforcement.yaml`
 
 The per-adapter enforcement-capability declaration (per COR-028): which dimensions of the permission model this harness realizes natively, via the hook (runtime, fail-open), or not at all (reported for the OS/container layer). `pkit permissions diff` reads it to label declared intent the harness cannot faithfully enforce.
+
+### The files Claude Code takes permissions from (`harness-permissions.json`)
+
+The adapter's description of its harness's permission files ([the adapters README, "The description of a harness's permissions"](../README.md#the-description-of-a-harnesss-permissions) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->; [ADR-126](../../../tech-docs/architecture/decisions/ADR-126-delegation-setting.md) point 5). `pkit delegation levels` tells from it whether a change makes Claude Code allow more. A session may start in any folder, so a `.claude/` folder or an `.mcp.json` counts wherever it lies, such as `src/.claude/skills/`:
+
+- **Its settings:** `.claude/settings.json`, and `.claude/settings.local.json` where a project commits one. Their `permissions` lists allow, ask and deny, and every other part counts, such as `hooks`, `sandbox` or `defaultMode`.
+- **What the merge writes into them:** the adapter's own `settings/core/settings.json` and `settings/project/settings.json`, read alike, and each capability's active overlay, every part of which counts.
+- **Its MCP servers:** `.mcp.json`, every part of it.
+- **The deployed agents,** `.claude/agents/`: `tools` allows and `disallowedTools` denies. An agent with no `tools` line may use every tool ("An empty `tools`" below). `permissionMode`, `mcpServers`, `hooks` and `memory` count too.
+- **Its skills and commands,** `.claude/skills/` and `.claude/commands/`: `allowed-tools` lets a skill use a tool without asking, and `disallowed-tools` denies one. `hooks` counts. A deployed skill is a link to the skill's own file. A skill's folder may also be a plugin, so its `.claude-plugin/plugin.json`, `hooks/hooks.json` and `agents/` are read too.
+
+A new skill's entry in `.claude/settings.json`, which the deploy adds, counts as any other does.
+
+**An empty `tools`.** Claude Code gives an agent no tools where `tools` is an empty list, an empty string or a key with no value. Only an agent with no `tools` line gets every tool. So emptying the list narrows, and removing the line loosens:
+
+- **From `tools: [Read]` to `tools: []` or `tools: ''`:** no sign.
+- **From any of these to no `tools` line:** a sign.
+
+This was measured on macOS with Claude Code 2.1.348, 2.1.353, 2.1.354, 2.1.357 and 2.1.358. Each form was run as a session's agent and as a helper. The tools were read from what Claude Code sent to a stand-in for the model (#4326).
 
 ## How adopters use this adapter
 

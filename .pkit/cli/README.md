@@ -284,6 +284,7 @@ pkit:
         - "ADR-126#2"
         - "ADR-126#3"
         - "ADR-126#4"
+        - "ADR-126#5"
         - "ADR-126#6"
         - "ADR-126#7"
         - "ADR-126#8"
@@ -508,8 +509,9 @@ curl -LsSf https://astral.sh/uv/install.sh | sh   # or: brew install uv
 | `scratchpad list` | list notes by state; reported notes resolve their refs' upstream state **live** via `gh` (pull-only, never stored; offline degrades to `state unknown`), flag divergence from the stamped hash (`modified since reported`), and print a retire prompt when every ref is closed — never auto-retiring (per COR-043) | no | yes (read-only) |
 | `workspace remove <path>... [--dry-run]` | remove each path from the agent workspace, `.agent-workspace/` at the checkout's root: a file, a link, or a folder with everything in it. Every path is tested first, and one refused path refuses the call, which then removes nothing (ADR-060 point 10; see "Workspace commands") | yes (`--dry-run`: no) | yes — a path already gone refuses nothing |
 | `delegation levels <path>... [--started-in <dir>] [--lower <word>]... [--json]` | what agents may decide in a person's place: each file's level, and whether the delegate decides an answer on it that no change owes (COR-072). |
-| `delegation levels --base <ref> --head <rev> [--host-tip <commit>] [--started-in <dir>] [--lower <word>]... [--json]` | whether a change's merge is handed on, and each reason it is not, with each altered file's level. |
+| `delegation levels --base <ref> --head <rev> [--host-tip <commit>] [--started-in <dir>] [--lower <word>]... [--json]` | whether a change's merge is handed on, and each reason it is not, with each altered file's level and each sign that holds the merge or marks it. |
 | `delegation words [--started-in <dir>] [--json]` | show the setting's words, and leave the mark that this clone showed them. An agent runs it before it decides anything in a person's place. |
+| `delegation check-diff [--base <ref>] [--head <rev>]` | whether a change raises the setting, each way it does, and what the raised level still needs. It is a line of a check gate, and fails a raise that lacks something. |
 | `delegation move-plan [--json]` | plan the upgrade's move of the delegate's name out of `friction.delegate`. It writes nothing. |
 | `workspace add <name> [--path <path>] [--json]` | make a Task's working tree at the default branch's tip, detached, in `.pkit-local/trees/<name>` of the main checkout or at `--path`, after the clone's unattended cleanup (ADR-127 point 4; see "Workspace commands") | yes | no — it refuses a place that is taken |
 | `workspace usage [--json]` | what the clone's worktrees and agent workspaces take, largest first: each worktree with its branch, the branch's state, size, age, whether its work merged and what keeps it; each workspace entry; each parked copy; the total against `cleanup.space-limit`; the consents and the clone's mark (ADR-121 point 1; see "Workspace commands") | no — it records the listing and the measurement in the common git directory | yes |
@@ -1054,7 +1056,7 @@ Only errors fail the command. The same repository state always yields the same f
 
 - **Resolution** (point 2). The remote-tracking reference of the branch's upstream (`git branch --set-upstream-to`), else `origin/<name>`, when it names a commit; else, only when there is no remote — no upstream and no `origin` — the local branch, and every reader prints `warning: the default branch 'main' is read from the local branch 'main': …`. Each is looked up by its full reference, so a tag of the same name never stands in. A remote with another name is found only as the branch's upstream.
 - **A branch named as a base** (`--base develop`, `PKIT_CHECK_BASE=integration/x`) resolves the same way. A remote-tracking reference (`origin/main`) is read as named, and so is any other revision — a commit, a tag, or `refs/heads/<name>`, the way to compare with a local branch while a remote exists.
-- **The base of a comparison** (point 3): `--base`, else `$PKIT_CHECK_BASE`, else the default branch — for `friction check`, `migrations check-diff`, [`decisions check-diff`](../decisions/README.md#checking-a-changes-numbering), `release check`, software-analysis' `check-numbers` and [`check-pointers`](../capabilities/software-analysis/README.md#commits-off-the-default-branch-pkit-analysis-check-pointers), and project-management's `check-doc-mapping`. A command that allocates from settled state reads the default branch, never `$PKIT_CHECK_BASE`. Software-analysis' stamp reads its own `--base` too, and [`new decision`](#new-decision-namespace-slug---yes) and [`new migration`](#new-migration---tier-tier---component-name---version-xy0---name-slug---scope-scope) take no base. [`decisions check-landing`](#decisions-check-landing---base-ref---head-rev---json) takes `--base`, else `$PKIT_CHECK_BASE`, and has no default.
+- **The base of a comparison** (point 3): `--base`, else `$PKIT_CHECK_BASE`, else the default branch — for `friction check`, `migrations check-diff`, [`decisions check-diff`](../decisions/README.md#checking-a-changes-numbering), `delegation check-diff`, `release check`, software-analysis' `check-numbers` and [`check-pointers`](../capabilities/software-analysis/README.md#commits-off-the-default-branch-pkit-analysis-check-pointers), and project-management's `check-doc-mapping`. A command that allocates from settled state reads the default branch, never `$PKIT_CHECK_BASE`. Software-analysis' stamp reads its own `--base` too, and [`new decision`](#new-decision-namespace-slug---yes) and [`new migration`](#new-migration---tier-tier---component-name---version-xy0---name-slug---scope-scope) take no base. [`decisions check-landing`](#decisions-check-landing---base-ref---head-rev---json) takes `--base`, else `$PKIT_CHECK_BASE`, and has no default.
 - **Nothing resolves** (point 4). The message names the references tried and the fixes — `git fetch <remote> <name>`, declare the right name, or name a base; a remote without its copy is never replaced by the local branch. Git may be unable to run, or to read the branches here, as outside a repository. Then the default branch's message says so in plain words, in place of the fixes, with git's own reason where git gives one. A comparison refuses (exit 1); one with nothing to compare reads no base.
 - **Reading is forgiving** (COR-048 point 4). A value that is not a branch name reads as `main`, with a `warning:` line from every reader; `pkit validate` fails on it.
 
@@ -1072,7 +1074,7 @@ delegation:
 ```
 
 - **`level`**, the project's: `ask`, a person decides every question; `answer`, the delegate decides the answers on artefacts that no change owes ([COR-064](../decisions/core/COR-064-answer-delegate.md) point 1); `land`, a change may also merge without asking. Absent: `ask`. Each level holds the ones below.
-- **`areas`**: by a name of yours, each with its `paths`, written as path anchors are, and its own `level`. A file takes the lowest level among the areas that match it, and the project's where none does.
+- **`areas`**: by a name of yours, each with its `paths`, written as path anchors are, and its own `level`. A file takes the lowest level among the areas that match it, and the project's where none does. An area that matches only in another letter case counts where it is lower.
 - **`declaration.delegate`**: the agent that decides those answers. None by default, and then a person decides each.
 - **What a merge without you needs**, beside `land` on every file it alters:
   - `stops`: how often it still stops, `full`, `few` or `off`. Absent: `few`. `full` hands no merge on yet.
@@ -1080,11 +1082,12 @@ delegation:
   - `declaration.merge-publishes`: `false` where no merge releases or publishes, `true` where any may, or the files a merge must alter to do so. `true`, or nothing said, hands no merge on.
   - `tests`: the paths or patterns of the project's test files, `[]` where it has none.
   - `packages`: the files that name the packages the project takes from outside, lock files among them, `[]` where there are none. Each entry is a `file`, and `keys` where only parts of the file name packages, such as `project.dependencies`. `*` stands for any name or list item.
-- **Not built yet:** no merge is handed on, whatever the setting says. The backbone does not read yet what in a change must wait for a person ([#4196](https://github.com/aleskalfas/project-kit/issues/4196)), and no component merges on the setting ([#3385](https://github.com/aleskalfas/project-kit/issues/3385)). The level `accept`, and a person's review as a merge reviewer, come later too.
+- **What a change does can still hold its merge,** whatever the setting says. The backbone reads signs in the change itself, such as an agent that gains a tool ("The signs in a change" under [`delegation levels`](#delegation-levels-path----base-ref---head-rev-options---json)).
+- **Not built yet:** no component merges on the setting ([#3385](https://github.com/aleskalfas/project-kit/issues/3385)). The level `accept`, and a person's review as a merge reviewer, come later too.
 - **It counts as the default branch's tip holds it.** With a remote, that is the strict reading of the branch ([`repository base --strict`](#repository-base---base-ref---json)). With none, it is the local branch, only where the configuration at its tip declares that branch, or declares none and it is `main`. Then only answers are handed on, never a merge.
 - **A fault reads `ask`,** for the whole setting: a configuration that does not parse or repeats a key, any key or value named nowhere above, or a top-level key that may be `delegation` misspelt.
 - **Lowering it.** A block you lower in a working tree counts at once for the runs started there, committed or not. So does one you lower in the clone's main checkout, for every run in the clone. A block that only stands as it was when the branch left the default one lowers nothing. Your word lowers it for one run (`--lower`). A merged change lowers it for everyone.
-- **Raising it** takes a change you authorise. Nothing in a working tree raises it.
+- **Raising it** takes a change you authorise. Nothing in a working tree raises it. [`delegation check-diff`](#delegation-check-diff---base-ref---head-rev) names a raise, and fails one that lacks what its level needs.
 
 **Artefact types** ([COR-056](../decisions/core/COR-056-artefact-types.md)). An artefact may have one type, a declared name for what it is. Artefact discovery resolves it, and every reader takes it from there ([ADR-057](../../tech-docs/architecture/decisions/ADR-057-backbone-engines-and-command-limits.md) point 2). Friction never reads a type.
 
@@ -1865,7 +1868,7 @@ What the `delegation` setting hands on ("The `delegation` key" above). An agent 
 
 ### `delegation levels (<path>... | --base <ref> --head <rev>) [options] [--json]`
 
-Says who decides: for files, whether the delegate decides an answer on each that no change owes; for a change, whether its merge is handed on. It reads the setting at the default branch's tip, and fetches nothing, so fetch first.
+Says who decides: for files, whether the delegate decides an answer on each that no change owes; for a change, whether its merge is handed on, what holds it and what is marked for the report. It reads the setting at the default branch's tip, and fetches nothing, so fetch first.
 
 ```
 pkit delegation levels docs/guide.md
@@ -1905,15 +1908,39 @@ A component that merges makes a clean checkout of the tip for each run, and runs
     - `merge-reviewer`, `merge-publishes`, `stops-full`, `tests`, `packages`: what the setting lacks
     - `signs`, a sign in the change holds the merge or could not be read
   - `files`: each altered file, both paths of a move: `{path, level, area, test, moved_to, own_answer}`. `test` says whether `tests` matches it, `null` where the setting does not say. `moved_to` is where git finds it moved to, else `null`. `own_answer` marks an answer file the change adds, whose level does not count for the merge.
-  - `holds`: each sign that waits for a person, or could not be read: `{sign, read, says}`. `sign` is `null` where the signs as a whole could not be read, which is every answer until [#4196](https://github.com/aleskalfas/project-kit/issues/4196) is built. `says` is one sentence a stop can show.
-  - `marked`: each sign that does not hold the merge and goes into the report, in the same form. Empty for now.
+  - `holds`: each sign that waits for a person at this step of the stops, or could not be read: `{sign, read, says, what}`. `sign` is its name in the table below, and `read` whether it was read. `says` is one sentence a stop can show. `what` lists each thing found, or each reason it could not be read. A sign found in part and unread in part comes twice.
+  - `marked`: each sign that does not hold the merge and goes into the report, in the same form. Only with the stops at `off`.
+
+**The signs in a change.** A sign is a fact the backbone reads in the change, without judging it. Say a change gives an agent the tool `WebFetch`. With the stops at `few`, its merge waits. With them at `off`, it is handed on, and `marked` holds the tool.
+
+| `sign` | What it finds | Waits |
+|---|---|---|
+| `setting-raised` | a raise of the setting, as [`delegation check-diff`](#delegation-check-diff---base-ref---head-rev) names it | always |
+| `default-branch` | another name in `repository.default-branch` | always |
+| `release` | any difference in a file `declaration.merge-publishes` names | always |
+| `consent` | another value of a key the configuration's schema marks with `x-pkit-person-sees`, or another agent chosen in the overlay where a grant leaves the choice to it | always |
+| `place-lost` | such a mark, or a file's entry in an adapter's description, taken away or altered | always |
+| `version-target` | the registry of components, a version or pin recorded for the backbone or a component, or the project's version pin | always |
+| `decision` | a record or rule that lands proposed or is made accepted, an accepted record edited or removed, a rule-set file changed, a budget raised or taken away | always |
+| `package` | a part `packages` names, by any difference, a submodule added or moved, or `.gitmodules` | always |
+| `agent-tool` | a tool a definition gains, every tool of a new one, and every tool of one that becomes the agent | not at `off` |
+| `agent-writes` | what a definition owns beyond what it did, once the overlay fills its categories | not at `off` |
+| `permission` | a difference in the permission model's grants, profiles, privileges, run rules or settings | not at `off` |
+| `harness` | a difference in what the files that each installed adapter describes allow ([the adapters reference](../adapters/README.md#the-description-of-a-harnesss-permissions)) | not at `off` |
+
+- **What is compared:** the default branch's tip with what git's merge of the change would leave. The places to look are read at both, and what either names is looked at, so a change cannot hide what it does by dropping a place.
+- **What only narrows is no sign:** in the permission files and the harness's, a deny or an ask added, an allow removed, and a description's text. The one exception is a grant in the permission files that allows within a `scope`: it also denies outside it, so removing it counts.
+- **A sign that cannot be read** keeps the merge with a person at every step: a file it opens does not parse, a reading it needs gives no answer, a record or rule set is the project's own at one state and a copy it receives at the other, `packages` is not stated, or an installed adapter ships no description. So does a change that may reach a watched file under another name:
+  - **In another letter case,** such as `.claude/Settings.json`, which some file systems open as `.claude/settings.json`.
+  - **Through a link:** an edit to the file a link at the watched place leads to, or a new link there that leads to no file the change's merge would hold. Where the watched place is in any folder, as with `**/.claude/settings.json`, so does each new link out of the repository. Only the links to a harness's files are followed.
+- **What no sign sees:** a check, a reviewer or a rule loosened in code or in words, an ordinary setting, such as another folder in `docs.internal`, a plain rules file, vendored code, a package named where `packages` does not say, such as in a script's own header, and a consent in a component's own file. The merge's reviewers answer for these.
 
 ### `delegation words [--started-in <dir>] [--json]`
 
 Shows, in plain words, what the setting hands on, to whom, what stays a person's and how to lower it, and leaves the mark that this clone showed them. Each agent and merging component runs it before it decides anything in a person's place (COR-072 point 11).
 
 - **The first run in a clone** shows the words, leaves the mark and decides nothing. A later run may decide. The last line says which this run is.
-- **New words show again.** The mark names the version of the words: the values they state, such as the level, the areas and the roles. A value they do not state, such as `packages`, changes nothing. A lowering for one run does not either.
+- **New words show again.** The mark names the version of the words: the values they state, such as the level, the areas and the roles. A value they do not state, such as which files `packages` names, changes nothing. A lowering for one run does not either.
 - **The mark** is `pkit-delegation.json` in the clone's common git directory, which every checkout of the clone shares. Another clone of the project shows the words again.
 - **`--started-in <dir>`** is the checkout the run was started in, where a component judges in another clone. The mark is kept in the clone of `<dir>`, never in the one that judges.
 - **No mark, no decision.** Where a sandbox blocks the write, the command says so, and the person runs it themselves in a terminal. In continuous integration, where `CI` is set, it leaves no mark, and the run decides nothing.
@@ -1928,6 +1955,31 @@ Shows, in plain words, what the setting hands on, to whom, what stays a person's
 - `problem`: else `null`. `words`: the words, one sentence or more each. `version`: their version.
 - `decides`: whether this run may decide in the person's place what the words hand on. `why`: why not, else `null`.
 - `mark`: the mark's path, `null` where it can have none. `mark_kept`: whether it holds these words now.
+
+### `delegation check-diff [--base <ref>] [--head <rev>]`
+
+Names each way a change raises the delegation setting, and fails a raise that lacks what its level needs. A line of a check gate, beside `decisions check-diff`. It then prints the raised setting's words, for whoever brings the change to show the person who authorises it.
+
+- **What a raise is.** The two settings are compared by value, whatever files exist:
+  - a higher level, the project's or an area's, or the stops moved towards `off`;
+  - an area added above the level the project had, or removed below a level the project or another area now has;
+  - an area with other paths. One that only gains paths at a level no higher than the project's is no raise, nor one that only loses paths at a level no lower than the project's and every other area's;
+  - any change of the declaration, or the whole setting removed where it named a role;
+  - `tests` or `packages` told otherwise, save by entries added to a list.
+- **What it needs.** For `answer`, a delegate. For `land`, a merge reviewer other than the delegate, `merge-publishes` as `false` or a list, `tests` and `packages`. What a level below needs may come later.
+- **What it compares.** The working tree with the commit where its branch left the base, `--base`, else `$PKIT_CHECK_BASE`, else the default branch. With `--head <rev>`, what that commit's merge into the base would leave, with the base's tip.
+
+```
+pkit delegation check-diff
+pkit delegation check-diff --base origin/main --head HEAD
+```
+
+| Exit | Meaning |
+|---|---|
+| 0 | Nothing is raised, or the raised setting states what its level needs. |
+| 1 | A raise lacks something, or the change's setting cannot be read, so nobody can tell. |
+| 2 | A usage error. |
+| 3 | No answer: the base or the head names no commit, or the merge conflicts. |
 
 ### `delegation move-plan [--json]`
 
@@ -2039,7 +2091,7 @@ The backbone's members, in the order they run. A member comes after those that c
 | Member | What it checks | Focused surface |
 |---|---|---|
 | `manifests` | the backbone manifest is present, parseable and at schema_version 1; each registered component's per-component manifest, where one exists at the declared path, parses and carries its required fields and a matching name and kind; a missing one is skipped (no code writes an adapter's yet, and an incubated capability has none) | — |
-| `schemas` | every schema pair (YAML against its JSON Schema companion, cross-file references resolved), every pointered instance, the backbone file schemas load, the capability grants' privilege tokens resolve, each adapter's support declaration (`harness-support.yaml`) against its schema, with the warnings [the adapters README](../adapters/README.md#harness-requirements) gives | `schemas validate` (the declarations' shape) |
+| `schemas` | every schema pair (YAML against its JSON Schema companion, cross-file references resolved), every pointered instance, the backbone file schemas load, the capability grants' privilege tokens resolve, each adapter's support declaration (`harness-support.yaml`) against its schema, with the warnings [the adapters README](../adapters/README.md#harness-requirements) gives, and each adapter's description of its harness's permissions (`harness-permissions.json`) against its schema | `schemas validate` (the declarations' shape) |
 | `configuration` | `.pkit/project/config.yaml` against `config.schema.json`, then the repository checks its records ask for (the delegation setting, documentation roots, friction patterns, the types on the project's places, connection selections) — see "Configuration file" | — |
 | `packages` | every registered component's `package.yaml` against `package.schema.json`, then the repository checks (name matches directory, versions and ranges parse, command scripts exist, each validator, each command filler and each anchor kind's resolver names a `commands:` leaf that declares `query-contract: true`, a leaf that declares what it reads beyond the working tree (`reads`) declares `query-contract: true` too, connection points under a provided role with their schemas and commands, a contribution naming `command` or `value` but not both, document locations, friction places and held folders relative, a held folder naming its location, with no `**` and no glob in its last segment); an unknown key is an error naming the nearest known key; a `runtime_ignore` entry that declares the process journals, whose ignore line the backbone owns, is a warning while the project commits its journals (when the render drops the entry), whose fix follows the component's origin; an installed capability's `aliases` entry another name shadows — a backbone command, another capability's name, or the same alias a capability earlier in the manifest declares — is a warning naming what holds it, from the table the dispatcher binds, and pointing at the canonical `pkit <capability> …`; a capability registered under a reserved name (`core`, `project`, `adr`, `backbone` — see `new capability`) is an error at its `component.name` giving the reason and the rename, whose fix follows the component's origin, and so is an adapter registered under `backbone` (see `new adapter`); an adapter and a capability registered under one name are an error at each one's `component.name` (see `new adapter`), naming that one's rename, whose fix follows the component's origin for the capability; a capability that ships a `commands:` block under the name of a backbone command — read from the dispatcher when the check runs, so an upgrade that adds the command reports it — is an error at its `component.name`, since `pkit <capability> …` runs the backbone command, naming the rename, whose fix follows the component's origin; and a capability's folder of held documents that equals or encloses a documentation root or any declaration's place, its own included, shares a file with another component's held folder or a rule-set folder, or equals, encloses or lies within another of its own held folders, is an error at its `friction.held` entry (COR-050 point 1); a capability's place naming a type its own registry does not declare, a tie between places only components declare, and one capability's typed place taking precedence over another's place are reports at the place (COR-056 point 3; "Artefact types" above) — see the lifecycle reference's manifest schema, "Validation: the package schema" and "Strict on unknown keys" | — |
 | `connections` | the wiring the installed packages and the configuration's selections resolve to — the active provider of each role, each active role's points, every counterpart against its point; fails on a role provided twice with no selection (naming `pkit connections providers set <role> <capability>` for each provider), an unmet mandatory mark, a mandatory cycle, disagreeing companion schemas, a `single` point with several contributors and no selection; warns on an unselected provider, an inert counterpart, a counterpart naming a point its role does not define — see the lifecycle reference's manifest schema, "How the wiring is resolved". Then how each data point resolves from its project filler, contributions and default by its policy, running each command filler once, offline-marked, bounded and with the base override removed — once for the whole run: of this member and a capability's validator that reads a point through `pkit connections resolve`, whichever asks first resolves it, and the other reads that resolution from the run cache rather than starting the fillers again. For each command filler that declares what it reads beyond the working tree (COR-052 point 6) and was taken or went inert, one line names the state and the commit it was read at — `<address>: <capability> (command '<ref>') reads history (HEAD <sha12>[, shallow clone])`, `… reads the default branch (<ref> at <sha12>)`, `(<ref>, no commit yet)` where there is none yet, `history (git cannot read HEAD here)` where HEAD names a commit git cannot read, and `the default branch (it resolves to no commit here)` for a filler not started because the default branch cannot be read — since the answer depends on what the clone has fetched; a filler that declares it reads the default branch is not started while that branch resolves to no commit, and is inert with the fetch and the declaration as the fixes, never a base. It fails on a project filler file that does not parse, is malformed, or holds a value its point refuses, on colliding entries, and on an inert filler of a `fail` point; warns on an inert filler of a `fallback` point and on a file under the fillers prefix that names no point; reports a filler whose point no active provider defines — see the lifecycle reference's manifest schema, "How a data point resolves" | — |
@@ -2091,7 +2143,7 @@ Each installed component's validators follow (a capability's or an adapter's —
 
 **What is not a validator.** Validation is not every check of the project's state: a check stays outside when failing on it would fail the project for what it cannot correct in its own files, or when its own record puts it elsewhere (COR-055 point 1). Outside it:
 
-- the checks that compare with a base and answer about a *change* — `friction check`, `migrations check-diff`, `decisions check-diff`, `release lint` — each its own line of the check aggregator (`scripts/check.sh`), which calls `pkit validate` once beside them and drops the lines it subsumes;
+- the checks that compare with a base and answer about a *change* — `friction check`, `migrations check-diff`, `decisions check-diff`, `delegation check-diff`, `release lint` — each its own line of the check aggregator (`scripts/check.sh`), which calls `pkit validate` once beside them and drops the lines it subsumes;
 - the landing check, `decisions check-landing`, which answers about a change too and is never a line of the check aggregator ([its section below](#decisions-check-landing---base-ref---head-rev---json));
 - the whole-repository friction check, which reports and never fails and needs every artefact's full history; its findings reach `pkit validate` only as the obligations a filler reads from it;
 - the process engine's check of one subject against a process's invariants, `process validate <address>`;

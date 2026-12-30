@@ -40,7 +40,8 @@
 #   - the diff-scoped checks — migration coverage, the numbering check of
 #     decision records (a point renumbered, reused or dropped, or a point or
 #     record id the base took first: `pkit decisions check-diff`, COR-058 point
-#     8), the friction change check, the prose lint (the mechanical parts of
+#     8), the check of the delegation setting (a raise that lacks what its level
+#     needs: `pkit delegation check-diff`, ADR-126 point 6), the friction change check, the prose lint (the mechanical parts of
 #     the writing rules, in the text the change adds: `scripts/prose_lint.py`,
 #     #1415), software-analysis' number check (a use case or journey number the
 #     base took first), its pointer check (a commit off the default branch,
@@ -136,7 +137,7 @@ slow_line() {
   if [ "${form}" != quick ]; then run "$@"; fi
 }
 
-# The diff-scoped checks (migration coverage, record numbering, friction, the
+# The diff-scoped checks (migration coverage, record numbering, delegation, friction, the
 # prose lint, analysis numbers and pointers, doc check) and the type check's guard on its
 # baseline each read their base themselves, one way (COR-054): $PKIT_CHECK_BASE
 # when it is set — CI sets it to the pull request's target — else the project's
@@ -305,6 +306,7 @@ else
   quick_line "contents lists"     uv run python scripts/page_contents.py
   quick_line "migrations check"   uv run pkit migrations check-diff
   quick_line "record numbering"   uv run pkit decisions check-diff
+  quick_line "delegation raise"   uv run pkit delegation check-diff
   quick_line "friction check"     uv run pkit friction check
   quick_line "prose lint"         uv run python scripts/prose_lint.py
   quick_line "analysis numbers"   uv run pkit analysis check-numbers

@@ -17,8 +17,10 @@ from project_kit import answer_files
 from project_kit import commit_contributions as contributions
 from project_kit import default_branch as db
 from project_kit.decisions_landing import NoAnswer, landing_tree
+from project_kit.delegation import signs
 from project_kit.delegation.reading import Lowering, Reading, Role, said, tip_named
 from project_kit.delegation.setting import Level, Stops
+from project_kit.delegation.signs import Sign
 from project_kit.friction_check import printable
 from project_kit.friction_discovery import pattern_matcher
 from project_kit.friction_git import (
@@ -87,16 +89,6 @@ class Altered:
 @dataclass(frozen=True)
 class Reason:
     reason: str
-    says: str
-
-
-@dataclass(frozen=True)
-class Sign:
-    """A sign that holds or marks a merge; `sign` is `None` where the signs as a whole
-    could not be read, and `read` says whether this one was."""
-
-    sign: str | None
-    read: bool
     says: str
 
 
@@ -173,24 +165,16 @@ def _change(
         )
     landing = landing_tree(root, tip, head)
     files = _altered(root, reading, tip, landing)
-    holds = (_SIGNS_UNREAD,)
+    found = signs.read(root, tip, landing, head)
+    holds = tuple(sign for sign in found if signs.holds(sign, reading.stops))
     reasons = (
-        *_setting_reasons(reading),
+        *setting_reasons(reading),
         *_tip_reasons(root, reading, tip, base, host_tip),
         *_file_reasons(files),
         *(Reason(SIGNS, sign.says) for sign in holds),
     )
-    return Change(base, head, landing, files, reasons, holds, marked=())
-
-
-#: Until the backbone reads the signs of ADR-126 point 5, it can tell none of them, and a
-#: sign that cannot be read keeps the merge with a person (project-kit#4196).
-_SIGNS_UNREAD = Sign(
-    None,
-    False,
-    "This backbone cannot read yet what in a change waits for a person or loosens a guard, "
-    "so a person decides the merge.",
-)
+    marked = tuple(sign for sign in found if sign not in holds)
+    return Change(base, head, landing, files, reasons, holds, marked)
 
 
 def _altered(root: Path, reading: Reading, tip: str, landing: str) -> tuple[Altered, ...]:
@@ -219,7 +203,7 @@ def _altered(root: Path, reading: Reading, tip: str, landing: str) -> tuple[Alte
     return tuple(found)
 
 
-def _setting_reasons(reading: Reading) -> list[Reason]:
+def setting_reasons(reading: Reading) -> list[Reason]:
     """What the setting itself lacks for any merge to be handed on (point 3)."""
     if reading.faults:
         faults = " ".join(said(fault) for fault in reading.faults)
@@ -337,8 +321,11 @@ def paths_document(reading: Reading, placed: Sequence[Placed]) -> dict[str, Any]
 
 
 def change_document(reading: Reading, found: Change) -> dict[str, Any]:
-    def signs(listed: Sequence[Sign]) -> list[dict[str, Any]]:
-        return [{"sign": each.sign, "read": each.read, "says": each.says} for each in listed]
+    def entries(listed: Sequence[Sign]) -> list[dict[str, Any]]:
+        return [
+            {"sign": each.sign, "read": each.read, "says": each.says, "what": list(each.what)}
+            for each in listed
+        ]
 
     return {
         **_document(reading),
@@ -359,8 +346,8 @@ def change_document(reading: Reading, found: Change) -> dict[str, Any]:
                 }
                 for each in found.files
             ],
-            "holds": signs(found.holds),
-            "marked": signs(found.marked),
+            "holds": entries(found.holds),
+            "marked": entries(found.marked),
         },
     }
 

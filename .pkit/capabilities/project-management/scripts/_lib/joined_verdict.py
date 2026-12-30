@@ -34,6 +34,11 @@ It makes the verdict incomplete, and an incomplete verdict never approves:
   and the reviewer itself tell it.
 - Where every finished reading approved, there is no verdict to post.
 
+Where the reviewers are asked the two questions of
+[project-management:DEC-109-merges-on-the-setting], a reading that cannot review the
+change says so and gives no verdict (`_lib.two_answers.could_not_review`). It is missing
+with that reason, a reviewer's only reading too, and what it said is in the text.
+
 Pure: it reads and writes text alone.
 """
 
@@ -53,12 +58,14 @@ from _lib.agent_verdicts import (
     tagged,
 )
 from _lib.body_rules import lines_outside_fences
+from _lib.two_answers import could_not_review
 
 
 @dataclass(frozen=True)
 class Given:
     """What one reading gave: its verdict token, None where it gave none, and its text
-    under the verdict line; and the name of its focus, "" for none."""
+    under the verdict line, or all it said where it could not review the change; and the
+    name of its focus, "" for none."""
 
     token: str | None
     text: str = ""
@@ -68,7 +75,8 @@ class Given:
     def missing(self) -> str:
         """Why this reading is missing, or "" for one that reviewed the change."""
         if self.token is None:
-            return "it ended with no verdict"
+            why = could_not_review(self.text)
+            return f"it could not review the change: {why}" if why else "it ended with no verdict"
         if self.token == CHANGES_REQUESTED and not tagged(
             f"Reviewer agent: {self.token}\n\n{self.text}", TAG_BLOCK
         ):
@@ -114,7 +122,9 @@ def join(readings: Sequence[Given]) -> Joined:
 
 def _alone(one: Given) -> Joined:
     """The verdict of a reviewer's only reading."""
-    if one.token is None or not one.focus:
+    if one.token is None:
+        return Joined(None, one.text, one.missing if one.text else "")
+    if not one.focus:
         return Joined(one.token, one.text)
     heading = reading_heading(1, 1, one.token, one.focus)
     return Joined(one.token, f"{heading}\n\n{one.text.strip()}")
