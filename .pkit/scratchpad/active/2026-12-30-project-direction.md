@@ -92,6 +92,37 @@ A first proposal, for discussion. It asks two questions apart: **what** is pursu
 
 A small project folds the roles: one manager is both the main and the only area's.
 
+## The words, and those the cognition trail already has
+
+The maintainer's cognition trail has named most of these things before, and used the names for months. This compares its words with the note's, and proposes which to take. **Until he agrees, the rest of the note keeps the words it has.**
+
+| In this note | In the cognition trail | Proposal |
+|---|---|---|
+| Goal | goal | The same word |
+| *a big focus that holds focuses* | **Trail:** a longer way to a goal, which holds focuses. Several are open at once | **Take Trail.** The note had no word for it, and every reader of the month missed one |
+| Focus | **Focus:** one directed pursuit within a trail | The same word |
+| Result | *none* | **Drop it.** A focus ends in something usable, or in an answer |
+| Task | dispatch: one piece of work sent off | Keep Task, pkit's own word |
+| Why it was opened | **Intention:** the "why now", written before the work | **Take Intention** |
+| running, waiting, set aside, planned, ended | **active, paused, parked, planned, closed** | **Take them.** Paused waits on something, and parked was set aside on purpose |
+| A hand-over that the other side has taken | delegate and **adopt** | **Take adopt.** Not "delegate": in pkit that is the agent who decides in the person's place |
+| Pursuit | used, never defined | **Define it, below** |
+
+**A pursuit** is anything on the tree that somebody is after, whatever its size: a trail, a focus or a Task. It is the word for when the size does not matter, or is not known yet. "165 pursuits in a month" counts them all.
+
+**What that would leave: four units, each with one holder.**
+
+| Unit | Example | Held by | In pkit today |
+|---|---|---|---|
+| **Goal** | Agents rewrite two projects almost alone | The person | *nothing* |
+| **Trail** | Agents write good code | The main manager, who orders the trails | EPIC |
+| **Focus** | JavaScript, TypeScript and styles are checked | An area's manager | Feature |
+| **Task** | Wrong types fail a change (#4316) | A builder | Task |
+
+- **It fits the month.** The twelve focuses of the tree below become twelve trails. The 124 pursuits the readers sized as a focus or a Result become focuses, and the 25 Tasks stay.
+- **It speaks for the EPIC and the Feature with more fields** (question 3), rather than a second tree beside them. What they lack is the intention, the state paused or parked with what brings it back, and the goal above.
+- **What it does not settle** is where the trail is kept, in the tracker or in the maintainer's tool (question 10). Taking its words does not decide on taking the tool.
+
 ## Levels of complexity, each one testable
 
 Each level adds one difficulty to the one before. A design is tried from the lowest up, and a level counts only once its trial passes.
@@ -159,6 +190,54 @@ Ending the old work goes well: 86% where it should have ended. Keeping it runnin
 **Half of the 109 had a ticket,** and were lost all the same. So a record alone is not enough.
 
 **One of them stands for many.** The first unattended build, the heart of one milestone, was moved to another session's milestone, and a day later the maintainer agreed with one session that it was the other's. That other session was never told. Each believed that the other had it, and each told him so. Nobody built it for nine days.
+
+## The month's work, placed in the tree
+
+Every pursuit the readers found was given one place: 165 in all, some ten of them seen by two readers. **The three goals are the manager's guess,** put together from what the maintainer said, and wait for his word.
+
+![Three goals with their focuses, how many pursuits belong to each and whether it runs, waits or is set aside; 27 pursuits with no goal; and one branch followed from its goal down to seven tasks](2026-12-30-project-direction-month.svg)
+
+### Goal 1. Agents rewrite two projects almost alone, in good quality
+
+| Focus | Now | Its results | Where the tracker has it today |
+|---|---|---|---|
+| **Agents write good code** (23) | set aside, until this note is agreed | **Done:** Python's checks, pages of good practice, a design brief first, a code reviewer that finds more. **Open:** JavaScript's checks, libraries agents may choose, boundaries between parts, a regular cleanup | EPIC #129, Milestones 13 and 14, Housekeeping |
+| **Agents build good web apps** (5) | set aside, for the same | **Done:** the engineer builds a page by its rules. **Open:** a look at each page in a browser, one start page for all apps, a trial against others | EPIC #129, Milestone 14, two nowhere |
+| **Agents build with nobody watching** (13) | running in another session | **Done:** a safe run, with sign-in and rules. **Open:** a count of an agent's runs, and the first task built end to end (#2290), which nobody has | EPIC #2287, Milestones 9, 12 and 14 |
+| **Changes merge without the person** (4) | set aside, for the same | **Done:** the setting, and signs that hold a merge back. **Open:** the merge itself (#3385), and small questions that no longer reach him (#4308) | EPIC #2630, Milestone 14, Housekeeping |
+| **Several sessions work on one project** (23) | waiting, for a shared way to keep data on GitHub (#3889) | **Done:** waits between tasks, clashes caught early, a planner with two workers. **Open:** a stuck task that reaches the person | Eight EPICs, Milestones 9, 10 and 12, Housekeeping |
+| **Direction survives the end of a session** (2) | running: this note | **Open:** all of it | EPIC #943, Housekeeping |
+| **The architecture of the rewrite** (3) | set aside, until pkit is ready | **Done:** its first section agreed. **Open:** the rest, and waits between repositories | Milestone 14, two nowhere |
+
+### Goal 2. A person turns an idea into a product with pkit
+
+| Focus | Now | Its results | Where the tracker has it today |
+|---|---|---|---|
+| **Validate a business idea** (10) | waiting, for a trial with people | **Done:** the first loop, a researcher, a hand-over to what builds it. **Open:** its outputs drawn | Milestone 10 |
+| **Shape the product, up to its hand-over** (29) | running in another session | **Done:** sketches, a page to explore them, research with pictures. **Open:** the whole process on one page and the link to project management, both silent since 26 December, and the release that rests on them | One Feature (#3908) with its tasks flat under it, seven nowhere |
+
+### Goal 3. What pkit draws looks professional
+
+| Focus | Now | Its results | Where the tracker has it today |
+|---|---|---|---|
+| **Version 1 of the drawing tool** (11) | running in another session | **Done:** checks that tell a fault from a choice, a design loop the person steers. **Open:** the rest of its milestone | Milestone 7 |
+| **Show pkit to others** (8) | waiting, behind the tool | **Done:** the deck on pkit, its brand. **Open:** the deck on capabilities, and where they are published | Milestones 7 and 11, two nowhere |
+| **Ready for the first big product** (7) | running in another session | **Done:** a design reaches code. **Open:** a professional finish by default (#4338), the design process | Milestone 7, two nowhere |
+
+### No goal
+
+Twenty-seven pursuits, one in six: tests that are too slow (seven of them), a full disk, old drafts that block new work, upgrades of old projects, and command references. Each was needed. None was ever weighed against a goal.
+
+### One branch, down to its tasks
+
+**Goal:** agents rewrite two projects almost alone. **Focus:** agents write good code. **Result:** JavaScript, TypeScript and styles are checked (#3841). **Tasks:** #4314 and #4315 are done, #4316 is next, #4317, #4319 and #4320 are planned, and #4321 waits on two of them. The levels below the focus are what the tracker holds today. The two above it are what it lacks.
+
+### What the tree shows
+
+- **Twelve focuses hold the month.** That is few enough to see on one page, where the tracker shows some 650 open issues.
+- **No focus matches one EPIC or one Milestone.** "Agents write good code" lies in two Milestones and in Housekeeping. Milestone 14 holds parts of five focuses.
+- **Five focuses run at once, three wait and four are set aside,** with four sessions and one person to steer them. Goal 1 alone has seven.
+- **Goals 2 and 3 hold nearly as many pursuits as goal 1** (65 against 73), though the maintainer calls goal 1 the ultimate one. Nobody chose that split, since nothing showed it.
 
 ## Four habits that carry most of it
 
