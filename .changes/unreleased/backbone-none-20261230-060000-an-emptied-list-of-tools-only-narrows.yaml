@@ -1,0 +1,8 @@
+component: backbone
+kind: none
+body: >
+  Internal. Mends the reading of an adapter's `harness-permissions.json`, which
+  no release has shipped yet (#4326). A part emptied to an empty text now only
+  narrows, as one emptied to an empty list does. A key with no value whose line
+  then goes is a sign, where the harness allows all without it. An empty item a
+  list gains is named in quotes.
