@@ -14,6 +14,8 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/add.py
         - .pkit/capabilities/visual-communication/scripts/_lib/checks.py
         - .pkit/capabilities/visual-communication/scripts/_lib/contrast.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/gradient_contrast.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/wcag.py
         - .pkit/capabilities/visual-communication/scripts/_lib/ground_under.py
         - .pkit/capabilities/visual-communication/scripts/_lib/letter_shapes.py
         - .pkit/capabilities/visual-communication/scripts/_lib/briefs.py

@@ -48,6 +48,7 @@ from _lib.scene import line_left
 from _lib.scene_checks import Reach, SceneCheck
 from _lib.scene_walk import pages, walk
 from _lib.text import MEASURED, Faces
+from _lib.wcag import contrast_ratio
 
 #: WCAG's large text: at least 24 px, or 18.66 px and bold (DEC-004 point 8).
 LARGE = 24.0
@@ -333,7 +334,7 @@ def _text_contrast(
             for why in lies.unmeasured:
                 unmeasured.setdefault(key, {})[why] = None
             for ground, under, shape in lies.grounds:
-                ratio = tokens.contrast_ratio(ink, ground)
+                ratio = contrast_ratio(ink, ground)
                 held = measured.setdefault((look, under if shape is None else None), {})
                 if key not in held or ratio < held[key].ratio:
                     held[key] = _Ratio(ratio, under, shape)
@@ -528,7 +529,7 @@ def _sign_contrast(
             found.append(_unmeasured(where, "the sign", key, each.unmeasured))
         worst: tuple[float, list[float], str, bool] | None = None
         for ground, under, shape in each.grounds:
-            ratios = [tokens.contrast_ratio(colour, ground) for _, colour in drawn]
+            ratios = [contrast_ratio(colour, ground) for _, colour in drawn]
             if worst is None or max(ratios) < worst[0]:
                 worst = (max(ratios), ratios, under, shape is not None)
         if worst is None or worst[0] >= minimum:

@@ -218,12 +218,12 @@ from __future__ import annotations
 import hashlib
 import math
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from _lib import gradients, keys, pictures, places
+from _lib import gradient_contrast, gradients, keys, pictures, places
 from _lib.env import MissingFont, UnvaluedRole
 from _lib.files import FileError, read_bound
 from _lib.findings import ATTENTION, FACT, FAILS, Finding
@@ -242,6 +242,7 @@ from _lib.names import (
 )
 from _lib.outlines import CLOSE_IT, SIGN_OUTLINE, Outline, read_outline
 from _lib.reading import ReadError, read_json, read_yaml
+from _lib.wcag import contrast_ratio
 
 #: The capability's extension key in DTCG files (DEC-004 point 1).
 EXTENSION = "pkit.visual-communication"
@@ -304,10 +305,6 @@ TIGHT_LINES = "tight-lines"
 #: The call for attention on `tight-lines` in a group's `$extensions`, where it says nothing
 #: (DEC-053 point 4).
 TIGHT_LINES_REFUSED = "tight-lines-refused"
-
-#: The fact a brand's version states of a declared pair whose text falls short on some of the
-#: colours a gradient runs through, and not on all (DEC-095 point 6).
-PAIR_GRADIENT = "pair-gradient"
 
 _ALIAS = re.compile(r"^\{([^{}]+)\}$")
 _HASH = re.compile(r"^sha256:[0-9a-f]{64}$")
@@ -3773,37 +3770,10 @@ class _BrandReader:
                         pair.text,
                     )
                 elif held is not None:
-                    self._check_pair_over(pair, key, text, held)
-
-    def _check_pair_over(
-        self, pair: Pair, key: str, text: gradients.Colour, under: gradients.Gradient
-    ) -> None:
-        """A pair whose plain colours pass, over the gradient `under` of its lower colour: it
-        fails where no colour the gradient runs through passes, and where only some fall
-        short the version states the weakest ratio, since the check as drawn decides there
-        (DEC-095 point 6)."""
-        weakest, strongest = contrast_over(text, under)
-        if strongest < pair.minimum:
-            self._keep(
-                "pair-contrast",
-                f"`{pair.text}` on the gradient of `{pair.under}` has at most the contrast "
-                f"{strongest:.2f} in the combination `{key}`, below the {pair.minimum} its level "
-                f"`{pair.level}` needs at every colour the gradient runs through",
-                "",
-                pair.text,
-            )
-        elif weakest < pair.minimum:
-            self.stated.append(
-                self._finding(
-                    PAIR_GRADIENT,
-                    f"`{pair.text}` on the gradient of `{pair.under}` falls to the contrast "
-                    f"{weakest:.2f} in the combination `{key}`, below the {pair.minimum} its "
-                    f"level `{pair.level}` needs, on some of the colours the gradient runs "
-                    f"through: the check of contrast as drawn measures each text where it lies",
-                    where=pair.under,
-                    level=FACT,
-                )
-            )
+                    short = gradient_contrast.pair_shortfall(pair, key, text, held)
+                    if short is not None:
+                        found = self.stated if short.level == FACT else self.kept
+                        found.append(replace(short, file=self.shown, library=self.label))
 
     def _check_order(
         self,
@@ -3848,20 +3818,12 @@ class _BrandReader:
         luminance, each end laid over the ground and the text over each end, as drawn: an
         end's plain colour, and every colour its gradient runs through (DEC-095 point 6).
         Else a step between the ends may come as light as the text."""
-        sides: list[list[float]] = []
-        for end in ends:
-            held = gradients.of(end)
-            found: list[float] = []
-            for colour in (end, *(run_through(held) if held is not None else ())):
-                under = _laid_over(colour, ground)
-                drawn = _laid_over(text, under)
-                found.append(_luminance(drawn["components"]) - _luminance(under["components"]))
-            sides.append(found)
+        sides = [gradient_contrast.sides(text, end, ground) for end in ends]
         every = [side for found in sides for side in found]
         if all(side > 0 for side in every) or all(side < 0 for side in every):
             return
         said = " and ".join(
-            f"{_compared_all(found)} `{role}`"
+            f"{gradient_contrast.compared(found)} `{role}`"
             for found, role in zip(sides, (order.first, order.last), strict=True)
         )
         self._keep(
@@ -4099,69 +4061,6 @@ def _number(value: Any) -> bool:
 
 def _unit(value: Any) -> bool:
     return _number(value) and 0 <= value <= 1
-
-
-def contrast_ratio(text: Mapping[str, Any], under: Mapping[str, Any]) -> float:
-    """The WCAG contrast of the colour `text` drawn on the opaque colour `under`, both in
-    canonical form: a translucent text is laid over `under` first."""
-    drawn = _laid_over(text, under)["components"]
-    lighter, darker = sorted((_luminance(drawn), _luminance(under["components"])), reverse=True)
-    return (lighter + 0.05) / (darker + 0.05)
-
-
-def run_through(gradient: gradients.Gradient) -> list[dict[str, Any]]:
-    """The colours `gradient` runs through, as near each other as a renderer is handed them,
-    each in canonical form."""
-    return [
-        {"colorSpace": "srgb", "components": list(components), "alpha": alpha}
-        for components, alpha in gradients.Ramp(gradient).colours
-    ]
-
-
-def contrast_over(text: Mapping[str, Any], under: gradients.Gradient) -> tuple[float, float]:
-    """The least and the greatest WCAG contrast of the colour `text` on the colours the opaque
-    gradient `under` runs through: the least is 1 where the gradient passes the text's own
-    luminance."""
-    ratios, sides = [], []
-    for colour in run_through(under):
-        ratios.append(contrast_ratio(text, colour))
-        drawn = _laid_over(text, colour)
-        sides.append(_luminance(drawn["components"]) - _luminance(colour["components"]))
-    passes = min(sides) <= 0 <= max(sides)
-    return 1.0 if passes else min(ratios), max(ratios)
-
-
-def _laid_over(top: Mapping[str, Any], under: Mapping[str, Any]) -> dict[str, Any]:
-    """The colour `top` laid over the opaque colour `under`, both in canonical form, as the
-    opaque colour drawn, in canonical form."""
-    alpha = top["alpha"]
-    components = [
-        t * alpha + u * (1 - alpha)
-        for t, u in zip(top["components"], under["components"], strict=True)
-    ]
-    return {"colorSpace": "srgb", "components": components, "alpha": 1}
-
-
-def _compared(side: float) -> str:
-    """How a colour's relative luminance stands to another's, `side` their difference."""
-    if side > 0:
-        return "lighter than"
-    return "darker than" if side < 0 else "as light as"
-
-
-def _compared_all(sides: Sequence[float]) -> str:
-    """How a colour's relative luminance stands to each of several, `sides` its differences."""
-    if min(sides) < 0 < max(sides):
-        return "lighter than some colours and darker than others of"
-    return _compared(next((side for side in sides if side), 0.0))
-
-
-def _luminance(components: Iterable[float]) -> float:
-    def linear(c: float) -> float:
-        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-
-    r, g, b = (linear(c) for c in components)
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
 class _Problems:
