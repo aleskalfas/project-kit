@@ -278,6 +278,38 @@ Each of the 47 serious losses was given the one change that would most likely ha
 - **It is not enough.** In half of the moments neither manager raised the thing. The habit raises two things at most, and it mostly chose others that waited too. So much waited that the right one did not come up, which points to question 6, how much may be open at once.
 - **What it leaves open:** each moment was tried once for each way. And a replayed manager has the habit fresh before it, where one in a long session may stop keeping it.
 
+## What three months of a real trail show
+
+The cognition trail ran beside a kanban board from July to October, wired into the commands that start and finish a ticket. The board there is what GitHub's issues are here. Its 2,537 events show which part of the wiring held.
+
+**What a command wrote held.** Each ticket's start and end reached the trail, once five faults in the wiring were mended. **What was left to a person or an agent faded:**
+
+- **14 trails and focuses were parked, and none ever came back,** though the tool has a command for it.
+- **331 steps were planned, and 142 ever started,** half of those within hours. What was not started at once was seldom picked up.
+- **In October 212 of 251 starts hung on one focus,** since it was the nearest. The log stayed true, and the map no longer said anything.
+- **The one moment that made the manager look was the start of a ticket,** where a warning had to be answered. It was answered 98 times, nearly always with "I go on". Nothing made it look when something ended.
+- **A look at each session's start was decided, and never worked.** The command it runs fails, and nothing said so.
+
+So the trail failed there at what the month's losses here ask for: bringing back what was set aside.
+
+## The smallest version worth having
+
+Five pieces, each hung on a command that runs anyway. None is built, and which of them is worth building is for the replay to say.
+
+| Piece | Hung on | Loss it answers |
+|---|---|---|
+| **1. Look back at each end.** A few lines: what waited on this, what has waited longest and why, and a trail whose Tasks are all done but which nobody closed | the command that merges, and the one that closes an issue | Passed over, though it stood there clearly |
+| **2. Parking is one act.** It takes the reason and what brings the trail back, and moves its Tasks out of "in progress" | a command of its own | A ticket that reads "in progress" while its trail is parked |
+| **3. A question for the person is kept** with its age until he answers or drops it | pieces 1 and 5 show it | Questions that vanished |
+| **4. A hand-over stays "offered"** until the other side takes it | the hand-over of an issue | A hand-over nobody took |
+| **5. The plan's first page** is shown: active trails, open questions, hand-overs not taken | the start of a session, and each shortening of its history | What the shortened history dropped |
+
+- **They rest on one thing:** each Task names the trail it serves, asked when the Task is filed.
+- **The first two come first.** They answer most of the losses, and need least.
+- **No gate at a Task's start.** The trail had one. It cost the most repairs, and earned mostly "I go on".
+- **What brings a parked trail back must be something a command can check,** such as an issue that closes or a date. As free text, it brought nothing back.
+- **How it is told to the person** is no piece of this, and answers ten of the 47. It stands beside it, as a habit of each message.
+
 ## Cases to walk each answer through
 
 - **C1. A new idea in the middle.** Three focuses run, and the person says "and this too".
