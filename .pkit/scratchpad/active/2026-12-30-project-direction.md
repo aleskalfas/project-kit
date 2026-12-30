@@ -42,7 +42,7 @@ All of this is about **work**: which Task, whose, in what state. An EPIC also sa
 
 **3. The plan is the tree of focuses, with an order.** The goal is the root, and a focus stands under the one it **serves**. Nothing else makes the tree. Three other links cross it: what a focus **grew out of**, what it **waits on**, and what it was **set aside for**. At any moment each focus is running, set aside, waiting, planned or ended.
 
-**4. What the person has said is part of the plan.** The questions that wait for an answer, the permissions given and how long each holds, and what was refused. Some bind on one focus, and some on all of them. A next shift that lacks them asks again, proposes what was refused, or takes a permission it does not have.
+**4. What the person has said is recorded beside the plan.** The questions that wait for an answer, the permissions given and how long each holds, and what was refused. Some bind on one focus, and some on all of them. A next shift that lacks them asks again, proposes what was refused, or takes a permission it does not have.
 
 **5. Changing the plan is an act of its own.** Nothing new starts until its place in the tree is recorded, with what it displaces. The person sees that before the work moves: "this sets the start page aside; the merges go on". So a change of focus never silently drops the old one.
 
@@ -66,8 +66,14 @@ A first proposal, for discussion. It asks two questions apart: **what** is pursu
 | **Task** | Which one change does one builder make? | The plan page lists what waits for the person | It is merged | A builder |
 | **Step** | What next, within the Task? | Write the test | It is done, and nobody needs it later | A builder |
 
-- **Only the first four are recorded.** A step lives in the builder's session, and may be lost with it: the next builder reads the Task and what is on its branch.
+- **A step is not recorded.** It lives in the builder's session, and may be lost with it: the next builder reads the Task and what is on its branch.
+- **A focus may hold focuses,** so nothing needs a level between goal and focus. It may end in an answer instead of a Result, as a trial does. A pursuit may change its size, from Task to focus or back, and keeps its history when it does.
 - **A Result and a Task exist today,** as Feature and Task. An EPIC lies between a Focus and a Result, and which of the two it is stays open (question 3).
+
+**Two things stand beside the tree,** recorded as well:
+
+- **A question for the person:** what it asks, what it holds up, and since when. It ends with his answer, or when he drops it.
+- **What stands until he changes it:** permissions, refusals, and upkeep that never ends.
 
 **Three things are not levels,** and cross the units:
 
@@ -101,7 +107,14 @@ Each level adds one difficulty to the one before. A design is tried from the low
 | **7. A main manager above them** | One order across areas | The person talks to one manager, and every area follows | Not tried |
 | **8. Several projects under one goal** | Repositories, some private | A goal's focuses in two projects stand in one plan | Not tried |
 
-**The month's cases are the first tests.** Each of the 47 serious losses names the moment to replay, the question a manager is asked then, and the right answer. A design is tried on them before it is tried on live work. They hold private plans, so they stay outside this repository.
+**The month's cases are the first tests.** Each of the 47 serious losses names the moment to replay, a question and the right answer. Some describe one event twice, so they are fewer than 47 separate events.
+
+- **First, unasked.** The history is played up to the event that should have brought the thing back, and the test is whether the manager's next message raises it. A question would give the trigger away.
+- **Then, asked.** The easier score: does it know when asked?
+- **Half are kept back** and not looked at while the design is made, since the design was drawn from them.
+- **By hand on one live session beside it,** as "Questions to decide" says, since replays cannot show whether a busy manager keeps the habits.
+
+They hold private plans, so they stay outside this repository.
 
 **Three questions are asked at every level,** so that a trial at one can be compared with the next:
 
@@ -127,12 +140,12 @@ To try the units before anyone accepts them, the whole month of project-kit's fo
 
 | The person | Right |
 |---|---|
-| replaces the old work | 90% |
+| replaces the old work | 91% |
 | corrects it | 78% |
 | adds something beside it | 56% |
 | sets a new priority | 50% |
 
-Ending works, and coming back does not. Where the manager said what the new topic moves, 70% went right, and where it did not, 28%. Where the person's words left the kind open, 41% went right, and the manager seldom asked.
+Ending the old work goes well: 86% where it should have ended. Keeping it running beside the new often does not (57%), nor does bringing it back (64%). Where the manager said what the new topic moves, 70% went right, and where it did not, 28%. Yet three in four of the failures had been announced, so saying it is not enough. Where the person's words left the kind of change open, 42% went right.
 
 **179 losses of focus.** The person noticed 98, the manager 35, and nobody noticed 45. What was dropped stayed silent for four days in the middle case. In 49 the manager may have known, and the person lost the picture because of how it was told.
 
@@ -143,22 +156,25 @@ Ending works, and coming back does not. Where the manager said what the new topi
 - 34 stood there clearly, and the manager did not act on them
 - 5 were never in it
 
-**Half of the 109 had a ticket,** and were lost all the same. So a record is needed, and is not enough.
+**Half of the 109 had a ticket,** and were lost all the same. So a record alone is not enough.
 
-**One of them stands for many.** The first unattended build, the heart of one milestone, was moved to another session's milestone, and the maintainer then gave it back by word. Neither session was told in so many words, each believed that the other had it, and each told him so. Nobody built it for nine days.
+**One of them stands for many.** The first unattended build, the heart of one milestone, was moved to another session's milestone, and a day later the maintainer agreed with one session that it was the other's. That other session was never told. Each believed that the other had it, and each told him so. Nobody built it for nine days.
 
-## What the month changes in the concepts
+## Four habits that carry most of it
 
-- **A focus may hold focuses** (concept 3). This takes the place of a level between goal and focus.
-- **A pursuit may change its size,** from Task to focus or back, and keeps its history when it does.
-- **A question for the person is a unit of its own** (concept 4), with what it holds up and since when. It ends with his answer, or when he drops it.
-- **A focus may end in an answer** instead of a Result.
-- **Standing duties and agreements stand beside the plan,** not in it: they have no end.
-- **The manager names the kind of each change of course** (concept 5): beside, instead for now, instead for good, or a correction. Where the words leave it open, it asks. It says what moves, and what brings back what waits.
-- **What waits keeps its reason.** A number alone is how things begin to be lost.
-- **A hand-over counts once the other side has taken it** (concept 7).
-- **Each end is a moment to look back** (concept 8). When something ends, the manager looks through what waited, since a clear entry was passed over in a third of the losses.
-- **The plan is told in the person's own words,** and he can see it whenever he likes. A true record that he cannot follow leaves him lost.
+Each of the 47 serious losses was given the one change that would most likely have saved it, by one reader's judgement. Four cover 39 of them:
+
+| Habit | Losses it answers |
+|---|---|
+| **1. Look back at each end.** When something ends, whoever holds the plan goes through what waited, and asks whether what still runs serves its goal | 15 |
+| **2. Tell the plan in the person's own words.** He can see it whenever he likes, and understand it without the files | 10 |
+| **3. Keep his questions as things of their own,** until he answers or drops them | 9 |
+| **4. A hand-over counts once the other side has taken it** | 5 |
+
+- **The first is the weightiest.** A third of the losses that ran through a shortened history stood there clearly, and were passed over. No richer record mends that, only a moment at which somebody must look.
+- **In five of its fifteen nothing was forgotten.** The work had left its aim, and nobody asked.
+- **Naming the kind of a change of course** (beside, instead for now, instead for good, a correction) would have saved two on its own. It costs little, and a manager asks where the words leave it open.
+- **What waits keeps its reason,** since a bare number is how things begin to be lost.
 
 ## Cases to walk each answer through
 
