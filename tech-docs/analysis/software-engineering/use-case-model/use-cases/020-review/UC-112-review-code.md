@@ -41,6 +41,7 @@ pkit:
         - software-engineering:DEC-009#2
         - software-engineering:DEC-009#3
         - software-engineering:DEC-013#11
+        - software-engineering:DEC-022#8
         - software-engineering:DEC-018#1
         - software-engineering:DEC-018#2
         - software-engineering:DEC-018#3
@@ -141,6 +142,7 @@ pkit:
   - The page was looked at in a real browser.
   - Only pictures were taken, with nothing pressed, and why.
   - The page was not looked at, and why.
+- **8e.** The short design leaves out a question of a page of good practice that binds on the change's files. The `code-reviewer` tags the finding `[advisory]` ([software-engineering DEC-022 point 8](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-022-page-looked-at-in-browser.md#8-a-short-design-answers-what-the-pages-of-good-practice-ask)), and the path goes on at step 9.
 - **10a.** The Task's words can be read in two ways, and the change fits one. The `code-reviewer` tags the finding `[advisory]`, and the path goes on at step 8 ([software-engineering DEC-021 point 2](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-021-focus-of-the-code-reviewers-readings.md#2-a-break-of-what-the-task-says)).
 - **9a.** The `code-reviewer` may not run the change's code. It follows the input through the changed code by reading, and the path goes on at step 4 ([software-engineering DEC-018 point 1](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-018-what-the-task-leaves-unsaid.md#1-the-reviewer-looks)).
 - **9b.** The `code-reviewer` has reviewed the change before. It searches only what the developer, or the agent, changed since the head its latest verdict names ([software-engineering DEC-018 point 4](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-018-what-the-task-leaves-unsaid.md#4-later-rounds-end)). The path goes on at step 4.

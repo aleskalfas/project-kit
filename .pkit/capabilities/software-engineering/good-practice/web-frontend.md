@@ -2,7 +2,16 @@
 
 **The bar.** A web frontend lets a person do what they came for in the browser they have, by pointer, keyboard or screen reader, on a small screen or a slow network: it always shows what it is doing and what went wrong, keeps what they typed and where they were, looks alike from page to page, and is built knowing that whoever holds the browser can read and change everything sent to it.
 
-This page holds only what a web frontend adds to software-engineering's general page: what those who use a page in a browser rely on in it, and how its pages are put together. It binds on the files the project declares a web frontend's, whatever language they are written in. What it holds, and what each line's mark means, is [software-engineering:DEC-007-page-of-good-practice]'s, [software-engineering:DEC-008-senior-engineer-method]'s and [software-engineering:DEC-013-pages-by-kind-of-software]'s. Each line ends with its name in brackets, which no other line of this page uses.
+This page holds only what a web frontend adds to software-engineering's general page: what those who use a page in a browser rely on in it, and how its pages are put together. It binds on the files the project declares a web frontend's, whatever language they are written in. What it holds, and what each line's mark means, is [software-engineering:DEC-007-page-of-good-practice]'s, [software-engineering:DEC-008-senior-engineer-method]'s and [software-engineering:DEC-013-pages-by-kind-of-software]'s. Each line ends with its name in brackets, which no other line of this page uses. The questions are no lines, so they carry neither a mark nor a name.
+
+## Questions the short design answers
+
+The short design of a piece that adds or changes a page answers each question for that page in a sentence or two, if only with "does not apply" and the reason ([software-engineering:DEC-022-page-looked-at-in-browser] point 8).
+
+- Who opens this page, and what must they see first?
+- How does it fit a phone, held upright and sideways, and what does a finger press there?
+- What does the person see while it loads, when there is nothing to show, and when something fails?
+- What does the project already have that looks or works like this, and what will the two share?
 
 ## How pages are put together
 

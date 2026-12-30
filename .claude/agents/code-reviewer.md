@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:software-engineering
-# pkit-digest: sha256:702c6cafb47bdb81b7b745ee80eff110a172cea1ac1e82c95b656d2e5d24ab5e
+# pkit-digest: sha256:453936d8a83807ef0c6bd6142a6efe3a71d54678e52884108ef01c5fded23fe0
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Bash", "Write"]
 # pkit-overlay: {"project-conventions":["tech-docs/coding-conventions.md"]}
 name: code-reviewer
@@ -42,6 +42,7 @@ reads:
     - .pkit/capabilities/software-engineering/decisions/DEC-013-pages-by-kind-of-software.md
     - .pkit/capabilities/software-engineering/decisions/DEC-018-what-the-task-leaves-unsaid.md
     - .pkit/capabilities/software-engineering/decisions/DEC-021-focus-of-the-code-reviewers-readings.md
+    - .pkit/capabilities/software-engineering/decisions/DEC-022-page-looked-at-in-browser.md
     - .pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md
     - .pkit/capabilities/project-management/decisions/DEC-032-conditional-reviewer-requirements.md
     - .pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md
@@ -124,7 +125,7 @@ Where the project runs the floor of checks, `pkit software-engineering check` ([
 
 ## The tests
 
-Read a change's tests as [software-engineering:DEC-006-development-process] point 8 has the `code-reviewer` read them, against the criteria of the work the change closes, as DEC-006 point 1 says, and its short design. Block where that point says a change fails, and give the rest as advisory. Run the tests at the base only where you may run the change's code (point 1).
+Read a change's tests as [software-engineering:DEC-006-development-process] point 8 has the `code-reviewer` read them, against the criteria of the work the change closes, as DEC-006 point 1 says, and its short design. Block where that point says a change fails, and give the rest as advisory. A question of a page of good practice that binds on the change's files, left with no answer in the short design, is `[advisory]` ([software-engineering:DEC-022-page-looked-at-in-browser] point 8). Run the tests at the base only where you may run the change's code (point 1).
 
 ## What the task says
 
