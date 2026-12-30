@@ -9,12 +9,11 @@ be read says so, since nobody knows what it hides. The backbone reads the others
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any
 
-from _lib import project_readings, reviewer_signs, sync_switch, workflow_signs
+from _lib import discovery, project_readings, reviewer_signs, sync_switch, workflow_signs
 from _lib.delegation_levels import Levels
 from _lib.tree_state import TreeState, Unread, written
 
@@ -25,12 +24,9 @@ CHECK_GONE = "check-gone"
 CONSENT_CHANGED = "consent-changed"
 KINDS_CHANGED = "kinds-changed"
 
-#: The backbone's configuration, and where a project's file for the declaration of kinds
-#: lies under the internal documentation root it names (the lifecycle reference, "Where a
-#: project filler file lives").
-_BACKBONE_CONFIG = ".pkit/project/config.yaml"
-_KINDS = "pkit/fillers/pkit/good-practice/kinds.yaml"
-_DEFAULT_ROOT = "docs"
+#: The data point a project's declaration of kinds answers, by its address, which holds
+#: whichever capability provides it.
+_KINDS_POINT = "pkit::good-practice:kinds"
 
 #: How many things found a sentence names before it counts the rest.
 _NAMED = 5
@@ -140,11 +136,25 @@ def _kinds_changed(change: _Change) -> Iterator[str]:
 
 
 def _declared_kinds(state: TreeState) -> str | None:
-    docs = state.mapping(_BACKBONE_CONFIG).get("docs")
-    root: Any = docs.get("internal") if isinstance(docs, Mapping) else None
-    usable = isinstance(root, str) and root.strip() and not root.startswith("/")
-    folder = PurePosixPath(root.strip() if usable else _DEFAULT_ROOT)
-    return state.text((folder / _KINDS).as_posix())
+    commit = state.commit()
+    try:
+        document = discovery.document_at(commit, cwd=state.root)
+        root = discovery.internal_root(document, discovery.command_at(commit))
+    except discovery.NoAnswer as exc:
+        raise Unread(
+            f"where the project's own files lie is not known, at {state.name}: {exc}"
+        ) from exc
+    return state.text(_answer_file(root, _KINDS_POINT))
+
+
+def _answer_file(internal_root: str, point: str) -> str:
+    """The project's own file for the data point at the address `point` (the lifecycle
+    reference, "Where a project filler file lives")."""
+    publisher, rest = point.split("::")
+    role, name = rest.split(":")
+    return PurePosixPath(
+        internal_root, "pkit", "fillers", publisher, role, f"{name}.yaml"
+    ).as_posix()
 
 
 _KINDS_OF_SIGN = (

@@ -357,6 +357,25 @@ def test_the_declaration_of_kinds_is_read_under_the_root_the_project_names(found
     assert list(found({under: "value: {}\n"}, before=before)) == [signs.KINDS_CHANGED]
 
 
+def test_a_moved_root_alone_leaves_the_declaration_of_kinds_behind(found: Found) -> None:
+    signed = found({CONFIG: LAND + "docs: {internal: tech/}\n"})
+    assert _what(signed, signs.KINDS_CHANGED)
+
+
+def test_a_declaration_of_kinds_moved_whole_with_its_root_is_no_change(found: Found) -> None:
+    under = KINDS.replace("docs/", "tech/", 1)
+    moved = {CONFIG: LAND + "docs: {internal: tech/}\n", KINDS: None, under: BASE[KINDS]}
+    assert signs.KINDS_CHANGED not in found(moved)
+
+
+def test_where_the_declaration_of_kinds_lies_is_unread_where_the_configuration_is(
+    found: Found,
+) -> None:
+    sign = found({CONFIG: "docs: [\n"})[signs.KINDS_CHANGED]
+    assert not sign.read
+    assert "the state its merge would leave" in sign.says
+
+
 # --- the sentence ------------------------------------------------------------------------
 
 

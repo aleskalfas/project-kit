@@ -8,6 +8,7 @@ keeps the merge with a person.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from collections.abc import Mapping
 from functools import cached_property
@@ -20,6 +21,14 @@ from ruamel.yaml.error import YAMLError
 TIMEOUT = 60
 _LINK = "120000"
 
+#: Who and when a commit made for a reading names: nobody, and one moment, so that one
+#: tree always gives the same commit.
+_NOBODY = {
+    f"GIT_{role}_{what}": value
+    for role in ("AUTHOR", "COMMITTER")
+    for what, value in (("NAME", "pkit"), ("EMAIL", "pkit@localhost"), ("DATE", "@0 +0000"))
+}
+
 
 class Unread(Exception):
     """A file or a tree cannot be read, and the message says why."""
@@ -30,7 +39,7 @@ class TreeState:
     is what a sentence calls it."""
 
     def __init__(self, root: Path, tree: str, name: str) -> None:
-        self._root = root
+        self.root = root
         self._tree = tree
         self.name = name
 
@@ -45,6 +54,13 @@ class TreeState:
                 mode, _kind, oid = entry.split(" ")
                 found[path] = (mode, oid)
         return found
+
+    def commit(self) -> str:
+        """A commit that holds this tree, on no branch, for a command that reads only
+        commits."""
+        tree = f"{self._tree}^{{tree}}"
+        made = self._git("commit-tree", "--no-gpg-sign", "-m", self.name, tree)
+        return made.decode("ascii").strip()
 
     def text(self, path: str) -> str | None:
         """The file's text, None where the tree holds no such file."""
@@ -81,7 +97,12 @@ class TreeState:
     def _git(self, *args: str) -> bytes:
         try:
             done = subprocess.run(
-                ["git", *args], cwd=self._root, capture_output=True, check=False, timeout=TIMEOUT
+                ["git", *args],
+                cwd=self.root,
+                env={**os.environ, **_NOBODY},
+                capture_output=True,
+                check=False,
+                timeout=TIMEOUT,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise Unread(f"git could not read {self.name}: {exc}") from exc
