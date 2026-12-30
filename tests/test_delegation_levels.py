@@ -103,11 +103,10 @@ def test_what_names_no_file_and_no_change_is_a_usage_error(args: tuple[str, ...]
 # --- a change --------------------------------------------------------------------------
 
 
-def test_a_merge_that_meets_every_condition_waits_on_the_signs_alone(land: GitRepo) -> None:
-    """The backbone reads no sign yet, so it hands no merge on (project-kit#4196)."""
+def test_a_merge_that_meets_every_condition_is_handed_on(land: GitRepo) -> None:
     change = _changed(land, {"src/app.py": "app = 2\n"})
-    assert (change["handed_on"], _reasons(change)) == (False, [levels.SIGNS])
-    assert [(sign["sign"], sign["read"]) for sign in change["holds"]] == [(None, False)]
+    assert (change["handed_on"], change["reasons"]) == (True, [])
+    assert (change["holds"], change["marked"]) == ([], [])
 
 
 def test_each_altered_file_comes_with_its_level_and_both_paths_of_a_move(land: GitRepo) -> None:
@@ -125,7 +124,7 @@ def test_each_altered_file_comes_with_its_level_and_both_paths_of_a_move(land: G
         "src/pay.py": ("land", False, None),
         "tests/test_app.py": ("land", True, None),
     }
-    assert _reasons(change) == [levels.BELOW_LAND, levels.SIGNS]
+    assert _reasons(change) == [levels.BELOW_LAND]
 
 
 def test_the_answer_file_a_change_adds_takes_no_level_of_the_merge(land: GitRepo) -> None:
@@ -166,7 +165,8 @@ def test_each_thing_the_setting_lacks_keeps_the_merge_with_a_person(
     assert was in LAND
     repo = _entered(project(tmp_path, LAND.replace(was, now)), monkeypatch)
     change = _changed(repo, {"src/app.py": "app = 2\n"})
-    assert _reasons(change) == [reason, levels.SIGNS]
+    also = [levels.SIGNS] if reason == levels.PACKAGES else []  # that sign is then unread
+    assert _reasons(change) == [reason, *also]
 
 
 def test_a_fault_hands_nothing_on_and_the_answer_names_it(
@@ -174,7 +174,9 @@ def test_a_fault_hands_nothing_on_and_the_answer_names_it(
 ) -> None:
     repo = _entered(project(tmp_path, LAND.replace("land", "high")), monkeypatch)
     change = _changed(repo, {"src/app.py": "app = 2\n"})
-    assert _reasons(change) == [levels.FAULT, levels.BELOW_LAND, levels.SIGNS]
+    # Nor can a raise, a release or a package be told from a setting that does not read.
+    signs = [levels.SIGNS] * 3
+    assert _reasons(change) == [levels.FAULT, levels.BELOW_LAND, *signs]
     assert "delegation/level" in change["reasons"][0]["says"]
 
 
@@ -183,10 +185,7 @@ def test_a_project_with_no_remote_hands_on_answers_and_no_merge(
 ) -> None:
     repo = _entered(project(tmp_path, LAND, remote=False), monkeypatch)
     assert _paths("src/app.py")["src/app.py"]["answers_handed_on"]
-    assert _reasons(_changed(repo, {"src/app.py": "app = 2\n"})) == [
-        levels.NO_REMOTE,
-        levels.SIGNS,
-    ]
+    assert _reasons(_changed(repo, {"src/app.py": "app = 2\n"})) == [levels.NO_REMOTE]
 
 
 def test_the_tip_must_be_the_one_the_host_holds(land: GitRepo) -> None:
@@ -194,9 +193,9 @@ def test_the_tip_must_be_the_one_the_host_holds(land: GitRepo) -> None:
     land.checkout("work", create=True)
     head = land.commit("a change", {"src/app.py": "app = 2\n"})
     named = ("--base", "origin/main", "--head", head)
-    assert _reasons(_of_change(*named, "--host-tip", tip)) == [levels.SIGNS]
+    assert _reasons(_of_change(*named, "--host-tip", tip)) == []
     for wrong in ((), ("--host-tip", head), ("--host-tip", tip[:12])):
-        assert _reasons(_of_change(*named, *wrong)) == [levels.HOST_TIP, levels.SIGNS]
+        assert _reasons(_of_change(*named, *wrong)) == [levels.HOST_TIP]
 
 
 @pytest.mark.parametrize("base", ["release", "no-such-branch", "HEAD"])
@@ -204,7 +203,7 @@ def test_a_merge_into_another_branch_is_never_handed_on(land: GitRepo, base: str
     land.git("branch", "release")
     tip = land.head()
     change = _of_change("--base", base, "--head", "main", "--host-tip", tip)
-    assert _reasons(change) == [levels.OTHER_BASE, levels.SIGNS]
+    assert _reasons(change) == [levels.OTHER_BASE]
 
 
 def test_the_change_is_judged_as_its_merge_into_the_tip_lands(land: GitRepo) -> None:

@@ -8,6 +8,8 @@ author: Ales Kalfas
 
 > **Partially superseded by [project-management:DEC-091-judged-blocks].** A reviewer may block on a judgement it names on the diff, against a line that a document its instructions point to marks as blocking, and its builder may contest that block to the person who authorises the merge. Overturned: "Finding tags", the `[block]` bullet's "It names an objective failure the change owns, one the reviewer's remit settles with no reading left to choose.", and the sub-decisions index's "`[block]` is an objective failure the change owns", each as the only ground of a block; and the Rationale's "So does a judgement call within the reviewer's remit that no rule backs, since the reviewer's own reading binds the change to nothing.", for a judged block. The rest stands.
 
+> **Partially superseded by [DEC-109](DEC-109-merges-on-the-setting.md).** Where a run may merge on the person's delegation setting, a finding for a person holds no merge, and a reviewer that could not review has not refused. Overturned there: what the `[person]` bullet and its index row say of a landing run authorised in advance; and "A reviewer that could not review the change requests changes and says why".
+
 ## Context
 
 [project-management:DEC-027-review-modes] establishes review modes (`agent` default, `human` opt-in) with three-layer per-PR override resolution. It defines *which mode applies* but defers *how an agent counts as approval* to this DEC.
@@ -224,7 +226,7 @@ When only one path is configured, step 7 reduces to "that path's satisfaction". 
 
 ### Stale-verdict handling
 
-A verdict stays fresh until the author changes something its reviewer checks. The gate-checker judges only each reviewer's latest verdict (step 4) and accepts it only when it is a fresh `APPROVED`. **A superseded verdict never counts**: freshness decides whether a reviewer's current verdict stands, never which verdict is current, so an `APPROVED` its own later `CHANGES_REQUESTED` overrode does not count again when that rejection goes stale.
+A verdict stays fresh until the author changes something its reviewer checks. The gate-checker judges only each reviewer's latest verdict (step 4) and accepts it only when it is a fresh `APPROVED`. **A superseded verdict never counts**: freshness decides whether a reviewer's current verdict stands, never which verdict is current, so an `APPROVED` its own later `CHANGES_REQUESTED` overrode does not count again when that rejection goes stale. Where a run may merge on the delegation setting, only verdicts the landing command recorded itself count (refinement per DEC-109).
 
 **The verdict names the head it reviewed and the base it reviewed it against.** `review-pr` reads the PR's head commit and the base branch's head before it invokes a reviewer, names the head in the reviewer's brief, and stamps both into the verdict marker: `<!-- pkit-verdict sha=<oid> base=<oid> -->`. It names beside the head, in the brief, the change's base, the merge base of that head and the base branch's head it read; the marker keeps that base branch's head (refinement per [project-management:DEC-098-change-base] point 1). Before posting, it reads the head again. If the head moved while the reviewer ran, the verdict is still posted against the head the reviewer saw, and the rule below judges the commits that arrived meanwhile like any later push; the native review is skipped, since GitHub would attach it to a head the reviewer never saw.
 

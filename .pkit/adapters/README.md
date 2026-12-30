@@ -12,6 +12,8 @@ pkit:
         - .pkit/schemas/harness-support.schema.json
         - .pkit/schemas/tool-access.yaml
         - .pkit/schemas/tool-access.schema.json
+        - .pkit/schemas/harness-permissions.yaml
+        - .pkit/schemas/harness-permissions.schema.json
         - .pkit/adapters/claude-code/permission-enforcement.yaml
         - .pkit/adapters/claude-code/session.yaml
         - .pkit/agents/tool_access.py
@@ -25,6 +27,8 @@ pkit:
         - src/project_kit/capabilities.py
         - src/project_kit/carried_rules.py
         - src/project_kit/cli.py
+        - src/project_kit/delegation/permission_signs.py
+        - src/project_kit/delegation/narrowing.py
         - src/project_kit/harness_session.py
         - src/project_kit/harness_support.py
         - src/project_kit/install.py
@@ -57,6 +61,7 @@ pkit:
         - ADR-102
         - "ADR-095#3"
         - "project-management:DEC-084#1"
+        - "COR-072#5"
         - COR-075
         - "COR-079#6"
         - "ADR-110#7"
@@ -65,6 +70,8 @@ pkit:
         - ADR-123
         - "ADR-125#1"
         - "ADR-125#2"
+        - "ADR-126#4"
+        - "ADR-126#5"
       artefact:
         - .pkit/adapters/claude-code/README.md
         - .pkit/adapters/claude-code/README.md#what-this-adapter-ships
@@ -73,6 +80,7 @@ pkit:
         - .pkit/adapters/claude-code/README.md#the-agent-runner-run-agentpy
         - .pkit/adapters/claude-code/README.md#harness-support-harness-supportyaml
         - .pkit/adapters/claude-code/README.md#permission-enforcementyaml
+        - .pkit/adapters/claude-code/README.md#the-files-claude-code-takes-permissions-from-harness-permissionsjson
         - .pkit/lifecycle/manifest.md#how-a-registered-command-is-run
         - .pkit/capabilities/project-management/README.md#starting-the-fixers--fix-drift
 ---
@@ -111,6 +119,7 @@ Each adapter is one folder under `.pkit/adapters/`, named after its harness:
     ├── harness-support.yaml         # its support declaration
     ├── permission-enforcement.yaml  # its enforcement declaration
     ├── tool-access.json             # its declaration of tool access, where it deploys agents
+    ├── harness-permissions.json     # its description of the files its harness takes permissions from
     ├── <scripts>                    # the scripts the lifecycle calls, and the files they read
     └── settings/
         ├── core/                    # a settings baseline, merged into its harness's settings
@@ -170,6 +179,7 @@ Beside its scripts, an adapter states what its harness does in declarations, fil
   - **Its form:** no schema shapes it, so it follows the Claude Code adapter's file. Under `dimensions`, each dimension names its `layer` and its `enforcement`, which is `native`, `runtime` or `none`.
   - **Who reads it:** `pkit permissions diff` reads the declaration of each adapter the backbone manifest registers, in that adapter's folder, and names each dimension one declares enforced `none`. Where more than one adapter is registered, it names each such dimension under its adapter's name. It names a registered adapter that has no declaration, or one that declares no dimension, as declaring nothing, never as enforcing every dimension.
 - **Its declaration of tool access,** `tool-access.json`: its harness's terms for an agent's tool access. An adapter that deploys agents declares it ("The declaration of tool access" below).
+- **Its description of its harness's permissions,** `harness-permissions.json`: the committed files its harness takes permissions from ("The description of a harness's permissions" below). It says which of their parts allow, ask or deny.
 - **Its declaration of a session,** `session.yaml`: how a command finds its session, with that session's process and address ("The declaration of a session" below).
 - **How its harness reaches a capability's rules:** `loaded_rules:`, a key of its `package.yaml` ("How a capability's rules reach a session" below).
 - **Its agent runner:** the command its `package.yaml` registers as `run-agent` ("The agent runner" below).
@@ -205,6 +215,30 @@ How the fields are read:
   - an adapter whose declaration admits a withheld entry, while its support declaration does not answer `session-agent-withheld-tools` as achievable for some version
 
 What the Claude Code adapter declares, and what it refuses, are in [its README](claude-code/README.md), "Tool access" under `deploy-agents.sh`.
+
+### The description of a harness's permissions
+
+An adapter describes, in `harness-permissions.json`, the committed files its harness takes permissions from, the deployed agents' among them. For example, [Claude Code's description](claude-code/README.md#the-files-claude-code-takes-permissions-from-harness-permissionsjson) says that an item added under `permissions.allow` of `.claude/settings.json` allows more. A person may let a change merge without asking them ([COR-072](../decisions/core/COR-072-delegation-levels.md)). A program must then see where a change lets the harness allow more, and the backbone knows no harness.
+
+- **Which adapter ships it:** each one. Where a registered adapter ships none, or one not in its shape, nobody can tell what a change allows, so a person decides each merge.
+- **Its format:** JSON. Its shape is `.pkit/schemas/harness-permissions.schema.json`, and `.pkit/schemas/harness-permissions.yaml` says what each field holds. `pkit validate` fails one that does not fit it.
+
+Its fields:
+
+- `schema_version`: the version of the shape, `1`.
+- `files`: each file, or an empty list where the harness takes permissions from no committed file. Each holds:
+  - `file`: a path or a glob from the project's root. It is read by its format: JSON, TOML, YAML, or a Markdown file's front matter. A link is followed to the file it leads to. Where a change writes one that leads to no file it can read, nobody can tell what the change allows, so a person decides.
+  - `allow`: the parts that allow. An item added counts, and one removed does not.
+  - `ask`: the parts that make the harness ask. An item removed counts, and one added does not.
+  - `deny`: the parts that make the harness deny. An item removed counts, and one added does not.
+  - `counts`: the parts of which every difference counts, such as a hook or a sandbox's settings. `*` names every part the three above do not.
+  - `unlisted_allowed`: `true` where the harness allows everything once the file holds none of the `allow` parts, as for an agent with no `tools` key. A part with an empty list or an empty string is held, and allows nothing. A harness may read a key with no value as an empty list or as no key. Such a key counts as whichever of the two loosens.
+
+A part is names joined by dots, such as `permissions.allow`, with `*` for any name or list item.
+
+**Who reads it.** `pkit delegation levels` reads it for a change ([the CLI reference, "The signs in a change"](../cli/README.md#delegation-levels-path----base-ref---head-rev-options---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). It reads the description twice: at the default branch's tip, and at what the change's merge would leave.
+
+**What a person sees of the description itself.** A change that drops or alters a file's entry waits for a person too, since it could hide what a later change does. For example, a part added to `deny` is no longer one that `counts: ["*"]` covers. A new entry does not wait.
 
 ### The declaration of a session
 
@@ -435,4 +469,4 @@ The methodology depends on properties of the harness that hosts it, which it can
 - `helper-start-narrowed`: a helper granted that tool so narrowed starts no agent outside those names, or starts none at all. It is observed only inside a session.
 - `started-agent-is-deployed`: an agent started by a name runs the copy the deploy wrote under that name. It runs no other text the harness holds of that name. That holds too for the agents a started agent starts in turn. It is observed after a run, in what the harness records of the instructions it gave that run.
 
-The Claude Code adapter answers the first five, the seventh, the eighth and the ninth. It leaves `helper-withheld-tools` and the last three unanswered until Claude Code is measured against them, so the report resolves each `indeterminate`.
+The Claude Code adapter answers the first five, the seventh, the eighth and the ninth. It leaves `helper-withheld-tools` unanswered until Claude Code is measured against it. The last three have been measured once, and [its README, "Harness support"](claude-code/README.md#harness-support-harness-supportyaml), says what their answers wait on. So the report resolves each of the four `indeterminate`.

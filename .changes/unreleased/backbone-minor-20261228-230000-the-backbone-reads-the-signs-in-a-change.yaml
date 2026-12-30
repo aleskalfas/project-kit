@@ -1,0 +1,21 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  The backbone reads in a change what must wait for you, and what loosens a
+  guard (ADR-126 points 5 and 6; #4196). `pkit delegation levels` now says for
+  a change whether its merge is handed on, and gives each sign it found: a raise
+  of the delegation setting, another default branch, a release, a consent, a
+  version's target, a decision, code from outside, a tool or a write path an
+  agent gains, and a permission added. With the stops at `few` each holds the
+  merge. At `off`, those that only loosen a guard are marked for the report. A
+  sign that cannot be read keeps the merge with you. No component merges on the
+  setting yet. `pkit delegation check-diff` is new: it names each way a change
+  raises the setting, fails a raise that lacks what its level needs, and prints
+  the words to show the person who authorises it. Add it to your check gate.
+  The configuration's schema marks each key whose every change a person sees
+  (`x-pkit-person-sees`). An adapter describes the files its harness takes
+  permissions from in `harness-permissions.json`, which `pkit validate` checks.
+  With an adapter of your own that ships none, a person decides each merge. The
+  setting's words changed, so each clone shows them once more.

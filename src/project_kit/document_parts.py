@@ -128,7 +128,7 @@ def parse_front_matter(text: str) -> tuple[Mapping[str, Any] | None, str, str | 
     if front_matter is None:
         return None, body, None
     try:
-        data = block_yaml.load(front_matter, lambda: _yaml.load(io.StringIO(front_matter)))
+        data = _loaded(front_matter)
     except YAMLError as exc:
         return None, body, yaml_reason(exc)
     except (TypeError, ValueError, KeyError) as exc:
@@ -136,6 +136,14 @@ def parse_front_matter(text: str) -> tuple[Mapping[str, Any] | None, str, str | 
     if not isinstance(data, Mapping):
         return None, body, None
     return cast("Mapping[str, Any]", as_written(data)), body, None
+
+
+@functools.lru_cache(maxsize=1 << 10)
+def _loaded(front_matter: str) -> Any:
+    """The front matter's YAML, each text loaded once: a run reads one document at its head,
+    at its base and in its history, most often alike. Shared, so a caller changes none of
+    it; `as_written` gives each reader mappings and lists of its own."""
+    return block_yaml.load(front_matter, lambda: _yaml.load(io.StringIO(front_matter)))
 
 
 def _unbuilt(exc: Exception) -> str:

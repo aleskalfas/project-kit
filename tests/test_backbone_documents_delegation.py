@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from project_kit.delegation import levels, move
+from project_kit.delegation import levels, move, signs
 from project_kit.delegation.setting import Level, Stops
 from tests.adopter_repo import GitRepo
 from tests.backbone_documents import JSON_OPTION, document_of, invoke
@@ -18,7 +18,7 @@ from tests.delegation_project import CONFIG, LAND, project
 from tests.document_contracts import Contract, Form, check
 
 _ROLE = Form(keys={"name": "str", "fills": "bool", "why": "str|null"})
-_SIGN = Form(keys={"sign": "str|null", "read": "bool", "says": "str"})
+_SIGN = Form(keys={"sign": "str", "read": "bool", "says": "str", "what": "list", "what[]": "str"})
 _NO_ANSWER = Form(keys={"schema_version": "int", "problem": "str"})
 
 _SETTING = {
@@ -99,6 +99,22 @@ LEVELS = Contract(
         "change.marked[]": "sign",
     },
     sets={
+        "sign:sign": frozenset(
+            {
+                "setting-raised",
+                "default-branch",
+                "release",
+                "consent",
+                "place-lost",
+                "version-target",
+                "decision",
+                "package",
+                "agent-tool",
+                "agent-writes",
+                "permission",
+                "harness",
+            }
+        ),
         "setting.level": _LEVELS,
         "paths[].level": _LEVELS,
         "change.files[].level": _LEVELS,
@@ -177,7 +193,7 @@ CONTRACTS: Mapping[str, tuple[Contract, ...]] = {
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> GitRepo:
     monkeypatch.delenv("CI", raising=False)
-    made = project(tmp_path, LAND)
+    made = project(tmp_path, LAND.replace("  tests:", "  stops: off\n  tests:"))
     monkeypatch.chdir(made.root)
     return made
 
@@ -192,11 +208,10 @@ def test_the_levels_document_holds_its_contract(
     files = ("src/app.py", "notes/one.md", "src/payments/pay.py")
     repo.checkout("work", create=True)
     moved = {"src/payments/pay.py": None, "src/pay.py": "pay = 1\n", "notes/one.md": "# Two\n"}
-    repo.commit("a move", moved)
+    grown = {".pkit/agents/project/new.md": "---\nname: new\ntools: [Read]\n---\n"}
+    repo.commit("a move, a release and a new agent", {**moved, **grown, "VERSION": "2.0.0\n"})
     of_change = ("--base", "main", "--head", "work")
     whole, change = _levels(*files), _levels(*of_change)
-    marked = change["change"]["holds"]  # no sign is read yet, so none is marked
-    change["change"]["marked"] = [{**marked[0], "sign": "tool-gained", "read": True}]
     repo.write({CONFIG: "delegation: {level: ask, stop: few}\n"})
     lowered = ("--lower", "ask")
     (tmp_path / "other").mkdir()
@@ -225,6 +240,7 @@ def test_the_levels_document_holds_its_contract(
         documents,
         enumerations={
             "change.reasons[].reason": levels.REASONS,
+            "sign:sign": signs.SIGNS,
             "setting.stops": [stops.word for stops in Stops],
         },
     )
