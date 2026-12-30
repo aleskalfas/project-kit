@@ -89,6 +89,7 @@ pkit:
       source:
         - claude-code-hooks
         - working-run-probe
+        - empty-agent-tools-runs
         - agent-receives-trial
         - confined-run-temp-probe
         - confined-run-temp-sockets
@@ -970,7 +971,7 @@ The adapter's description of its harness's permission files ([the adapters READM
 - **Its settings:** `.claude/settings.json`, and `.claude/settings.local.json` where a project commits one. Their `permissions` lists allow, ask and deny, and every other part counts, such as `hooks`, `sandbox` or `defaultMode`.
 - **What the merge writes into them:** the adapter's own `settings/core/settings.json` and `settings/project/settings.json`, read alike, and each capability's active overlay, every part of which counts.
 - **Its MCP servers:** `.mcp.json`, every part of it.
-- **The deployed agents,** `.claude/agents/`: `tools` allows and `disallowedTools` denies. An agent that names no `tools` may use every one. An agent whose `tools` is empty may use none ("An empty `tools`" below). `permissionMode`, `mcpServers`, `hooks` and `memory` count too.
+- **The deployed agents,** `.claude/agents/`: `tools` allows and `disallowedTools` denies. An agent with no `tools` line may use every tool ("An empty `tools`" below). `permissionMode`, `mcpServers`, `hooks` and `memory` count too.
 - **Its skills and commands,** `.claude/skills/` and `.claude/commands/`: `allowed-tools` lets a skill use a tool without asking, and `disallowed-tools` denies one. `hooks` counts. A deployed skill is a link to the skill's own file. A skill's folder may also be a plugin, so its `.claude-plugin/plugin.json`, `hooks/hooks.json` and `agents/` are read too.
 
 A new skill's entry in `.claude/settings.json`, which the deploy adds, counts as any other does.
@@ -978,10 +979,9 @@ A new skill's entry in `.claude/settings.json`, which the deploy adds, counts as
 **An empty `tools`.** Claude Code gives an agent no tools where `tools` is an empty list, an empty string or a key with no value. Only an agent with no `tools` line gets every tool. So emptying the list narrows, and removing the line loosens:
 
 - **From `tools: [Read]` to `tools: []` or `tools: ''`:** no sign.
-- **From any of these to no `tools` line:** a sign, since the agent may then use every tool.
-- **From `tools: [Read]` to `tools:` with no value:** a sign too, though it only narrows here. The backbone knows no harness, and another harness may read the key alone as no key.
+- **From any of these to no `tools` line:** a sign.
 
-This was measured on macOS with Claude Code 2.1.348, 2.1.353, 2.1.354, 2.1.357 and 2.1.358. Each form was run as a session's agent and as a helper, from a file in `.claude/agents/`. The tools were read from what Claude Code sent to a stand-in for the model.
+This was measured on macOS with Claude Code 2.1.348, 2.1.353, 2.1.354, 2.1.357 and 2.1.358. Each form was run as a session's agent and as a helper. The tools were read from what Claude Code sent to a stand-in for the model (#4326).
 
 ## How adopters use this adapter
 
