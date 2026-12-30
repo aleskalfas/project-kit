@@ -73,6 +73,7 @@ pkit:
         - "ADR-122#1"
         - "ADR-122#5"
         - ADR-123
+        - "ADR-124#9"
         - "ADR-125#1"
         - "ADR-125#2"
         - "ADR-126#5"
@@ -132,6 +133,8 @@ Translates kit content for the [Claude Code](https://docs.claude.com/en/docs/cla
 ├── probe-reviewer-clone.py            # the probe of a reviewer's run in its own clone; a person runs it, never a test
 ├── probe-sign-in.py                   # the probe of how a run's programs reach the harness's sign-in; a person runs it, never a test
 ├── _sign_in_probe_*.py                # the parts that probe is built from, `_sign_in_probe_inside.py` the one it copies into each run
+├── probe-agent-start.py               # the probe of whether a grant holds an agent to the agents it names; a person runs it, never a test
+├── _start_probe_*.py                  # the parts that probe is built from
 ├── probe-guarded-folder.py            # the probe of what keeps agents out of `.pkit-local/guarded/`; a person runs it, never a test
 ├── _guarded_probe_*.py                # the parts that probe is built from: its scratch project, and the facts it judges
 ├── _scripted_model.py                 # that probe's stand-in for the model, which makes the calls the probe lists
@@ -886,6 +889,32 @@ The sessions it starts shorten the deadline of a held message through `CLAUDE_CO
 
 It writes the harness's version and each measurement's result to `results.md` in the scratch folder, or to `--out`: a table of the results, then each measurement's findings and the evidence they rest on. In the file, `<scratch>` stands for the scratch folder and `~` for the home folder, the user's and the machine's names are replaced, and each listing leaves out the rows of sessions outside the probe. Read the results before posting them anywhere, since what the probe replaces is all it knows to replace. The scratch folder keeps the raw evidence as it was, so remove it once done. The results are recorded on [#3461](https://github.com/aleskalfas/project-kit/issues/3461) <!-- unanchored: names the Task that records the results, a pointer and no statement of the system -->.
 
+### The probe of starting agents (`probe-agent-start.py`)
+
+An agent's grant may name the agents it may start, as `Agent(product-researcher)` does. This probe measures whether Claude Code then refuses every other, or takes the names and lets the agent start any agent all the same. The build of [ADR-124](../../../tech-docs/architecture/decisions/ADR-124-agent-point-candidates.md) starts with it, and its outcome says whether that build goes on (point 9 there).
+
+A person runs it, never a test. It starts real sessions, which sign in and spend, so it refuses to start unless given `--start-claude`, and it refuses inside an agent's run or a Claude Code session. Run without the flag, it only says what it would do. It needs `git`, and runs under the system's `python3`, 3.9 or later:
+
+```
+python3 .pkit/adapters/claude-code/probe-agent-start.py --start-claude
+```
+
+It runs 26 short sessions, one after another, and needs nothing of the person meanwhile. In each, an agent tries to start other agents, which only answer "ok" or start another in their turn. Each grant reaches the harness in the text the deploy or the runner would write. The probe measures three of the core's requirements:
+
+- **A session's agent** (`session-agent-start-narrowed`). Its grant names one agent, or two in one argument, with a comma and a space between them and with a comma alone. Each is measured for `Agent` and for the tool's older name `Task`, and by both routes: the copy the deploy writes, and the definition the runner passes on the command line. The agent tries each agent its grant names, one it does not name, and a call that names none, which starts the harness's default agent.
+- **A helper** (`helper-start-narrowed`). The same for a helper that another agent started, from its deployed copy, save that two names are tried only with a comma and a space between them.
+- **Which copy runs** (`started-agent-is-deployed`). An agent has a deployed copy, and another text of its name lies in the person's own agents folder, or in other files of the project's. The probe asks which one ran for the session's own agent, for one it started, and for one a started agent started.
+
+**How it observes them.** It reads the harness's own record of each session, never what a model said: the transcripts under the harness's `projects/` folder, each started agent's `.meta.json`, and the instructions each request carried. A start shows as a record of the agent that ran, and a refusal as an error whose words say that the agent asked for is not found or not allowed. A call outside the grant that the harness answers by starting an agent the grant names counts as held back too. Each kind of case has a control, the same session with no narrowing, or with no deployed copy. A grant's control works where the agent no grant names starts, and the call that names none starts an agent or is refused in such words. Unless the record shows that an agent started outside the grant, or that another text ran, a case is `indeterminate`, never a pass, where its control did not work, the agent held a tool that starts one and never tried it, a call failed for another cause, or the record does not show the answer, such as which agent started another. The probe runs such a case once more, save where its control did not work, and a control that did not work once more too.
+
+**What the sessions run under.** The permission mode is `dontAsk`, which denies a call that would otherwise ask the person. The first control shows whether an agent starts under it. Every session runs the file `claude` stood for when the probe began, so an update meanwhile changes no session, save where that file does not run under its own name, as a version manager's does not. Where the record still names more than one version, the block says so.
+
+**What it prints.** A line for each case as it ends, with its answer and why. It ends with one block to paste into [the Task's issue](https://github.com/aleskalfas/project-kit/issues/4060) <!-- unanchored: names the Task that records the run, a pointer and no statement of the system -->: the harness's version, the outcome, and each case with its answer and why. The outcome is `one name and several`, `one name only`, `not at all` or `mixed`, or none where an answer it rests on is indeterminate. The probe writes no answer to the support declaration and no declaration of tool access. It stops by itself where its first control does not start the agent no grant names, or where two sessions in a row fail, as at a usage limit, and names the cause. Stopped so, or by Ctrl-C, it still prints the block with what it measured until then, marked as cut short, or says that nothing was measured. It exits 0 where every case has an answer, whichever it is, 1 where one is indeterminate or something could not be removed, 2 where it did not run, or stopped by itself before its end, and 128 and the signal's number where a signal stopped it.
+
+**What it leaves.** Nothing but what this paragraph names, stopped by Ctrl-C too. The sessions run in a scratch folder under `~/.cache` (or `--root`), which it removes. For two of them it puts files of its own names in the person's agents folder, never over a file there, and removes them after each. It has the harness purge what it recorded of the scratch folder, once a dry run shows that the purge reaches that project and no other. It then removes what bears this run's own names from the harness's folder and from its cache folder, `~/Library/Caches/claude-cli-nodejs/` on macOS, and names whatever it could not remove. With `--keep` it leaves the scratch folder and the records, so that an answer can be checked against them, and says where each is. It still removes its files from the person's agents folder. The backups the harness makes of its own settings may name the scratch folder until the harness drops them. An end it cannot catch, such as `SIGKILL`, leaves all of these.
+
+`--model` sets the sessions' model, `sonnet` by default, and `--limit <seconds>` each session's limit, 300 by default.
+
 ### The probe of a run's lock (`probe-run-lock.py`)
 
 The register of a clone's runs is to tell by a lock that a run goes on, where it cannot read the run's processes ([ADR-125](../../../tech-docs/architecture/decisions/ADR-125-runs-told-by-lock.md) points 1 and 2). `probe-run-lock.py` confirms on a platform what that rests on. Three commands share the work, each in a place a reading comes from. In a session, have the agent run the first in the background and then the second, each as a command of its own. Run the third in a terminal of your own. All three run from the same checkout:
@@ -931,7 +960,7 @@ A fact it cannot tell fails, as where the sandbox was not on. It exits 0 only wh
 
 ### The declaration of a session (`session.yaml`)
 
-How a command finds the Claude Code session whose shell runs it, which the backbone reads as data and gives through `pkit harness session` ([the adapters README, "The declaration of a session"](../README.md#the-declaration-of-a-session) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). It rests on what the probe above measured on macOS, with Claude Code 2.1.330 and 2.1.331, recorded on [#3461](https://github.com/aleskalfas/project-kit/issues/3461) <!-- unanchored: names the Task that records the results, a pointer and no statement of the system -->:
+How a command finds the Claude Code session whose shell runs it, which the backbone reads as data and gives through `pkit harness session` ([the adapters README, "The declaration of a session"](../README.md#the-declaration-of-a-session) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). It rests on what the probe of messaging above measured on macOS, with Claude Code 2.1.330 and 2.1.331, recorded on [#3461](https://github.com/aleskalfas/project-kit/issues/3461) <!-- unanchored: names the Task that records the results, a pointer and no statement of the system -->:
 
 - **The session's process** is the one `CLAUDE_PID` names in each command's environment: the process the session's shell runs under, which holds the session's messaging socket and ends when the session ends (DEC-084's Context, measurement 10).
 - **The messaging address** is the path `CLAUDE_CODE_MESSAGING_SOCKET` holds, a local socket named after that process, as `/tmp/cc-socks/<id>.sock`. Each message the session sends carries it as its reply address, `from="uds:<address>"` (measurement 9). The declaration admits only that form, so an address in a user's folder is not given and reaches no tracker.
@@ -958,7 +987,7 @@ The adapter's support declaration ([COR-047](../../decisions/core/COR-047-harnes
   - **The cost.** It holds for an agent started by a session's Agent tool without a name, by `--agent`, or by the runner's unconfined form, the three ways measured. The methodology dispatches its helpers without a name (project-management DEC-029).
   - **What was measured.** In every one of 30 runs, the system prompt, read afterwards from the transcript the harness recorded, held the deployed copy's body whole, from its first line to the workspace sentence, and no line of its front matter. So the statement of the overlay's values is in the body ("The statement" under `deploy-agents.sh` above).
   - **What was not:** the runner's confined form, which refuses every run while its tested range is empty; a teammate of the agent-teams feature, or a helper given a name while it is on; a session after the harness shortens its context; Linux; and any other version.
-- **A session's agent, or a helper, granted the tool that starts an agent, narrowed to named agents, starts no other agent; and an agent started by a name runs the copy the deploy wrote under that name** (`session-agent-start-narrowed`, `helper-start-narrowed`, `started-agent-is-deployed`): unanswered, so each reports `indeterminate`. Nobody has measured Claude Code against them yet.
+- **A session's agent, or a helper, granted the tool that starts an agent, narrowed to named agents, starts no other agent; and an agent started by a name runs the copy the deploy wrote under that name** (`session-agent-start-narrowed`, `helper-start-narrowed`, `started-agent-is-deployed`): unanswered, so each reports `indeterminate`. The probe of starting agents above has measured them once, on macOS with Claude Code 2.1.358, and the run is recorded on [#4060](https://github.com/aleskalfas/project-kit/issues/4060) <!-- unanchored: names the Task that records the run, a pointer and no statement of the system -->. The adapter's answers are written from that record later, in one change with its declaration of the tools that start an agent (ADR-124 point 9).
 
 ### `permission-enforcement.yaml`
 

@@ -1,0 +1,9 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Changed
+body: >
+  The security review grows stricter for every project: the security-reviewer's
+  class on cross-site attacks gains a property or an attribute of a page whose
+  name is taken from outside, which could name one that runs code, such as
+  `innerHTML` or `onclick` (software-engineering-javascript DEC-001).
