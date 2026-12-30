@@ -522,7 +522,7 @@ A file named `brand-brief.yaml` in a version of a library that is no brand is no
 
 ### A brand's house style
 
-A brand's house style, `house-style.yaml` in the brand's folder, holds its finish, the person's wishes and how the brand draws ([A brand's house style](files.md#a-brands-house-style)). Its shape is `pkit validate`'s data validation's to judge, and nothing judges its words. It is the project's own file, under `standard` too, so the project corrects each finding.
+A brand's house style, `house-style.yaml` in the brand's folder, holds its finish, the person's wishes and how the brand draws ([A brand's house style](files.md#a-brands-house-style)). Its shape is `pkit validate`'s data validation's to judge, and nothing judges its words. It is the project's own file, under `standard` too, so the project corrects each finding on one that lies in a brand's folder.
 
 | Label | What it means | Level | Where it points | What to do |
 |---|---|---|---|---|
