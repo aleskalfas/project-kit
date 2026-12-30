@@ -1,6 +1,6 @@
 ---
 id: DEC-095
-title: A brand may give a colour a gradient, which fills take and all else leaves
+title: A brand may give a colour a gradient, for the fills or the lines painted in it
 status: proposed
 date: 2026-12-30
 author: Aleš Kalfas <kalfas.ales@gmail.com>
@@ -8,19 +8,19 @@ nothing-to-carry-out:
   "8": "It says what does not break, so no migration and no major release is owed."
 ---
 
-**In plain terms:** a brand may give any of its colours a gradient beside the plain colour: a soft change from one colour to the next, straight or round. Say a brand gives its accent, a red, a gradient from deep red to orange. Every box painted in the accent then runs from deep red to orange, in every library's components, with no component edited. A title, an arrow or a thin line in the accent stays the plain red. The check of contrast reads a text against the gradient where the text lies, so white words over the pale orange end are reported, even where they would read well on the plain red. A brand that gives no gradient draws as before.
+**In plain terms:** a brand may give any of its colours a gradient beside the plain colour: a soft change from one colour to the next. Say its accent, a red, takes one from deep red to orange. Every box painted in the accent then runs from one to the other, with no component edited. A title or an arrow in the accent stays the plain red. An arrow with a colour of its own may take a gradient made for lines, which fades it from its tail. The check of contrast reads a text against the gradient under its letters, so white words over the pale orange end are reported, even where they read well on the plain red. Without a gradient, a brand draws as before.
 
 ## Context
 
-A component paints a part by naming a role of the type `color`, and a brand gives the role its value, one flat colour ([visual-communication:DEC-004-brands-and-notations] point 1). [project-kit#4340](https://github.com/aleskalfas/project-kit/issues/4340) asks that a brand can give a gradient there, with no edit to a library's component.
+A component paints a part by naming a role of the type `color`, and a brand gives the role its value, one flat colour ([visual-communication:DEC-004-brands-and-notations] point 1). [project-kit#4340](https://github.com/aleskalfas/project-kit/issues/4340) asks that it can give a gradient there, with no component edited.
 
-A throwaway trial drew two pages and the starter's `layers` with gradients held inside a colour's value. The starter's stack took them by two changed values. The trial also showed what goes wrong. One gradient did not suit a box and an arrow in the same colour. "Decisions" passed the check on the plain colour, at 5.73 to 1, while the gradient's light end would give 3.15. And see-through shapes kept the brand's colours under *forced colours*, where a reader's system replaces a page's colours with its own.
+A throwaway trial drew two pages and the starter's `layers` with gradients inside a colour's value. The starter's stack took them by two changed values. But one gradient did not suit a box and an arrow in the same colour. "Decisions" passed the check on the plain colour, at 5.73 to 1, while the gradient's light end would give 3.15. And see-through shapes kept the brand's colours under *forced colours*, where a reader's system replaces a page's colours with its own.
 
 DTCG, the format of a brand's files, has a type `gradient`: a list of *stops*, each a colour with its position from 0 to 1. It holds no direction and no shape ([format](https://www.designtokens.org/tr/2025.10/format/)).
 
 ## Decision
 
-**A brand may write a gradient beside the plain colour, in the colour's own value, with its direction. The fill of a box or an ellipse draws the gradient, and everything else draws the plain colour. The check of contrast measures the gradient where a text lies on it.**
+**A brand may write a gradient beside the plain colour, in the colour's own value, with its direction, for fills or for lines. All else draws the plain colour. The check of contrast measures the gradient under a text's letters.**
 
 ### 1. A gradient lies beside the plain colour, in the colour's own token
 
@@ -40,92 +40,99 @@ DTCG, the format of a brand's files, has a type `gradient`: a list of *stops*, e
   }
   ```
 
-- **Its stops** take the form of DTCG's `gradient`: two or more, each position greater than the one before. A stop's colour may be see-through. It may alias a colour, and takes that colour's plain colour.
-- **An alias carries it.** A token that aliases this one takes the plain colour and the gradient, unless it holds a gradient of its own. So roles, colour families, component tokens and an order's ends take one with no edit to a library.
-- **The plain colour stands for the gradient** wherever none is drawn. The brand's owner chooses it, and no check compares the two.
+- **Its stops** take the form of DTCG's `gradient`: two or more, each position greater than the one before. A stop's colour may be see-through, and may alias a colour, whose plain colour it takes.
+- **An alias carries it.** A token that aliases this one takes the plain colour and the gradient, unless it holds a gradient of its own. So every role, family, component token and order's end takes one with no library edited.
+- **The plain colour stands for the gradient** wherever none is drawn. No check compares the two.
 
-### 2. The brand gives the direction, as CSS does
+### 2. The brand gives the direction, by one of three keys
 
-- **A straight gradient gives `angle`,** in degrees clockwise from straight up. Its line runs through the middle of the part's frame, as long as CSS's `linear-gradient` makes it. The angle is the one seen on the page, so a wide box and a square one are lit alike.
-- **A round gradient gives `center`** in place of `angle`: a point in shares of the part's width and height, which may lie outside the part. It is a circle, and its position 1 falls on the part's farthest corner.
+- **`angle`, a straight gradient for fills,** in degrees clockwise from straight up. Its line runs through the middle of the part's frame, as long as CSS's `linear-gradient` makes it. So a wide box and a square one share a direction.
+- **`center`, a round gradient for fills:** a point in shares of the part's width and height, which may lie outside the part. It is a circle, whose position 1 falls on the farthest corner.
+- **`along: true`, a gradient for lines,** straight from the line's start to its end.
 - **Between two stops** the colour runs as an order's steps do, evenly in Oklab ([visual-communication:DEC-032-ordered-colour-steps] point 4). Before the first stop and after the last, the colour stays theirs.
 
-### 3. The fill of a box or an ellipse takes the gradient, and all else the plain colour
+### 3. A fill takes a gradient made for fills, a line one made for lines, and all else the plain colour
 
-- **Each part is filled across its own frame.**
-- **The plain colour paints** a text, a sign, the ground behind a run, a line, an arrowhead, an edge and a picture's tint. A thin rule that must fade is drawn as a thin box.
+- **The fill of a box or an ellipse** takes `angle` or `center`, across the part's own frame.
+- **Its edge takes the fill's gradient,** over the same frame, where the edge's colour is the fill's own, gradient included. A step's always is (DEC-032 point 4), so a level of `layers` shows no outline. Any other edge is plain.
+- **A line or a connector** takes `along`, and an arrowhead the colour at its end of the line. A connector that bends takes the same straight gradient, which SVG, HTML and PDF each draw as one paint. Where a stretch of it runs back against that way, or its two ends meet, it is drawn plain, and the renderer reports it as approximated.
+- **The plain colour paints** a text, a sign, the ground behind a run, a picture's tint, and a fill or a line whose gradient is made for the other.
 
 ### 4. An order's steps mix the two ends' gradients
 
-- **At each position a stop of either end holds,** a step's gradient takes the mix of the two ends' colours there, by the step's share. So the ends may have different numbers of stops. The step's plain colour is mixed as before.
-- **An end with no gradient** counts as one of its plain colour throughout.
-- **Two ends that both have one give the same `angle` or the same `center`,** in every combination of modes. Otherwise the brand fails validation, and its steps are drawn plain.
+- **At each position a stop of either end holds,** a step's gradient takes the mix of the two ends' colours there, by the step's share. The step's plain colour is mixed as before.
+- **An end with no gradient** counts as its plain colour throughout.
+- **The direction** is the first end's, or the last's where the first has no gradient.
 
-### 5. A mode treats a gradient as part of the colour, and forced colours drop every see-through fill
+### 5. A mode treats a gradient as part of the colour, and forced colours drop see-through boxes
 
-- **Dark, high contrast and any other mode.** A mode that gives the token a value replaces it whole, so a plain colour there draws flat. A mode that does not name the token keeps its gradient, whose stops follow the mode where they alias colours the mode changes. No mode flattens a gradient by itself.
-- **Forced colours, in the HTML page.** A fill with a gradient is opaque where all its stops are, and then takes the reader's background colour and an edge, as a flat one does ([visual-communication:DEC-023-html-page-modes] point 7). A fill that is see-through in any mode the file holds, flat or gradient, draws nothing. A stroke of its own still takes the reader's text colour.
+- **Dark, high contrast and any other mode.** A mode that gives the token a value replaces it whole, so a plain colour there draws flat. Any other keeps its gradient, whose stops follow the mode where they alias colours it changes.
+- **Forced colours, in the HTML page.** A fill with a gradient is opaque where all its stops are, and then takes the reader's background colour and an edge, as a flat one does ([visual-communication:DEC-023-html-page-modes] point 7). The fill of a box or an ellipse that is see-through in any mode the file holds, flat or gradient, draws nothing. A stroke of its own still takes the reader's text colour.
+- **A see-through sign** takes there what an opaque one does, since its outline is what still tells concepts apart ([visual-communication:DEC-036-concept-signs]).
 
-### 6. Contrast is measured on the gradient, where the text lies
+### 6. Contrast is measured on the gradient, under the letters
 
-- **As drawn.** Where a gradient or a see-through fill lies under any of a run's span on a line, the check measures the span at points spread over its whole box, its corners among them, no further apart than half the run's size. At each point it takes the colour of every fill there, down to the first opaque one, laid over each other as drawn. The worst point decides. A sign is measured the same way over its square.
+- **As drawn.** Where a gradient or a see-through fill lies under a span of a run on a line, the check measures the span on its letters' outlines, read as the check of letters across lines reads them ([visual-communication:DEC-053-letters-across-lines] point 1). Its points lie no further apart than half the run's size, with one wherever a gradient's stop falls between two. At each it lays every fill there over each other, down to the first opaque one. The worst point decides. A sign is measured so on its own outline.
+- **Every fill that meets the span counts, however many,** save one thinner than an eighth of the run's size, or of a sign's square, such as a rule under a title, which hides no letter.
+- **Never passed over in silence.** Where nothing opaque lies under a see-through fill, or a letter has no outline to read, the check states at the text, as a fact, that it could not measure it ([visual-communication:DEC-063-where-a-check-measures] point 2).
 - **Elsewhere,** over flat opaque fills alone, a span is measured at its middle, as before. A text over a picture stays a reviewer's to judge.
-- **A brand's declared pairs.** The upper colour of a pair is read as its plain colour. The lower is read at every colour its gradient runs through, and the worst decides, since the pair promises the text anywhere on that ground. A see-through one is left to the check as drawn, as before.
-- **An order's text** lies on one side of every colour of both ends' gradients. Which end stands out most is read from the plain colours.
+- **A brand's declared pairs.** The upper colour is read plain. The lower is read plain and at every colour its gradient for fills runs through, and the worst decides. A see-through one is left to the check as drawn, as before.
+- **An order's ends.** The text lies on one side of both ends, plain and at every colour of their gradients. Which end stands out most is read from the average colour, in Oklab, of each end's gradient and of the ground's, from position 0 to 1. So no order drawn reversed passes by its plain colours.
 
 ### 7. Each renderer draws a gradient, and code gets the plain colour
 
-- **The SVG, HTML and PDF renderers draw it alike,** see-through stops included, as vectors. The engine hands them plain sRGB stops, cut finely enough that none mixes colours of its own. The SVG file and the HTML page that switch modes hold each mode's gradient. A renderer whose medium has no gradient draws the plain colour, and reports the loss.
-- **A gradient comes with the scene's values,** as an order's step does. The document of a brand's resolved values holds the plain colour alone, so its version stays, and the seam's rises once ([visual-communication:DEC-005-engine-and-plugins] points 7 and 8).
-- **Every code writer writes the plain colour,** the CSS, JSON and DTCG writers alike, and each role whose gradient is left out is reported as approximated. A program that makes a picture gets the plain colour too.
-- **An export goes stale when a gradient it draws changes.** A colour with no gradient counts as it did.
+- **The SVG, HTML and PDF renderers draw it alike,** see-through stops included, as vectors. The engine hands them plain sRGB stops, cut finely enough that none mixes colours of its own. A file that switches modes holds each mode's gradient. A renderer whose medium has no gradient draws the plain colour, and reports the loss.
+- **A gradient comes with the scene's values,** as an order's step does, so the seam's version rises once. The document of a brand's resolved values holds the plain colour alone, and its version stays ([visual-communication:DEC-005-engine-and-plugins] points 7 and 8).
+- **Every code writer writes the plain colour,** and reports each role whose gradient is left out as approximated. A program that makes a picture gets the plain colour too.
+- **An export goes stale when a gradient it draws changes.**
 
 ### 8. No released brand, library or file breaks
 
-A gradient given, changed or dropped is a changed value, which breaks no released brand (DEC-004 point 5). The key is an addition, so the format number stays ([visual-communication:DEC-003-change-over-time] points 1 and 3). A piece whose brand gives no gradient draws as before, but for its see-through fills under forced colours (point 5). A text over a see-through fill may meet a finding it did not meet at its middle alone (point 6).
+A changed gradient is a changed value, which breaks no released brand (DEC-004 point 5), and the key is an addition, so the format number stays ([visual-communication:DEC-003-change-over-time] points 1 and 3). A piece whose brand gives no gradient draws as before, but for see-through fills under forced colours (point 5), and a text over one may meet a new finding (point 6). No shipped library or committed brand holds a see-through colour today.
 
 ## Rationale
 
-**Why inside the colour.** Every role, alias, family and default that leads to a colour today leads to its gradient with nothing added, which is what the trial showed. A mode may change only colours and pictures, and this is a colour. The cost is a form of our own: another DTCG tool reads the plain colour and passes the gradient by.
+**Why inside the colour.** All that leads to a colour today leads to its gradient with nothing added. The cost: another DTCG tool reads the plain colour alone.
 
-**Why the brand gives the direction, as an angle.** A library's component stays unedited, and the light is part of a brand's look. The trial gave two points in shares of the frame, which lights a wide box and a square one at different angles. An angle is one number and does not. CSS's meaning is documented, known to designers, and could be written out as code one day.
+**Why the brand gives the direction, as an angle.** The light is part of a brand's look, and no component is edited. The trial's two points in the frame gave a wide box and a square one different angles.
 
-**Why only fills.** One role paints boxes, lines and letters, and one gradient does not suit all three. The plain colour is the safe reading for a thin mark, which must be seen along its whole length. The cost: an arrow that fades from its tail, as on one of the trial's pages, is not drawn yet.
+**Why a gradient is made for fills or for lines.** One role paints boxes, lines and letters, and one gradient does not suit all three. So an accent with an angle leaves every connector alone, and the trial's fading arrow takes a token of its own. No check measures a line, so its brand answers for a tail too faint to see.
 
-**Why see-through fills vanish under forced colours.** The reader asked for their own colours, and a see-through shape painted in one of those would either hide what lies under it or tint it. The cost: a see-through shape that carries meaning, a sign included, is lost there unless it has a stroke.
+**Why a bent connector's gradient is straight.** Neither SVG nor PDF has a paint that follows a bend, so it would be cut into pieces, whose joins may show.
 
-**Why flat opaque fills are measured as before.** Points spread everywhere would judge every flat piece anew, for a fault this record does not concern.
+**Why see-through boxes vanish under forced colours.** In one of the reader's colours, such a box would hide or tint what lies under it. The cost: one that carries meaning is lost unless it has a stroke.
+
+**Why the letters' outlines.** A line's box has corners outside an ellipse or a tight tag that holds every letter, and would fail falsely. Counting only the fill under its middle would miss a word that runs off its box. The cost: many thin fills side by side can make a ground the check leaves out.
+
+**Why a pair is judged at its worst colour.** The pair promises the text anywhere on that ground. The price: a fill must hold its text even where none lies. The trial's "Decisions" reads at 5.08 where it stands, yet its brand would fail for the 3.15 at its light end.
 
 ### Alternatives considered
 
-- **DTCG's `gradient` type for the token.** Rejected: a default and an alias keep their role's type, so no role typed `color` could take one, and each library's component would need an edit. It also holds no direction. Its stops are used as they are.
-- **Roles of their own for gradients,** beside the colour roles. Rejected: every component would have to name them, and a new top group of shared roles breaks the foundations (DEC-004 point 5).
-- **The component gives the direction,** or the page one light. Rejected for now: the first edits every component, and the second adds a setting to do what a brand does by using one angle.
-- **A line takes the gradient along itself,** as in the trial. Rejected for now: the trial's arrow then needed a role of its own, and every library's connector would change with a brand's accent.
-- **The nearer end's gradient, where two ends differ in stops.** Rejected: the steps would jump halfway down the stack.
-- **A pair judged on the plain colour alone.** Rejected: it would pass a ground whose light end fails.
-- **Gradients written out to code now.** Rejected for now: no design with one has been handed to code.
+- **DTCG's `gradient` type for the token.** Rejected: no role typed `color` could take one, so every component would need an edit.
+- **Roles of their own for gradients.** Rejected: every component would have to name them.
+- **The component gives the direction,** or the page one light. Rejected for now: the first edits every component, and a brand does the second by using one angle.
 
 ## Implications
 
 - **Edits to accepted records,** made once this record is accepted, and accepted with it. Each but DEC-023's top line ends "(refinement per [visual-communication:DEC-095-brand-gradients])", with the point named here.
-  - **DEC-023's top line** comes to read: "**Partially superseded by [visual-communication:DEC-095-brand-gradients].** Overturned: point 7's "A translucent fill stays", and that a line over such a fill may fade. Under forced colours a fill that is translucent in some key the file holds draws nothing. The rest stands."
-  - **DEC-023 point 3, "One custom property for each colour role the file paints",** adds: "A fill whose role has a gradient in some mode reads a property of its own, which holds each mode's gradient, or the plain colour where that mode has none" (point 7).
+  - **DEC-023's top line** comes to read: "**Partially superseded by [visual-communication:DEC-095-brand-gradients].** Overturned: point 7's "A translucent fill stays", and that a line over such a fill may fade. Under forced colours, a box or an ellipse whose fill is translucent in some key the file holds draws no fill, and a sign takes what an opaque one does. The rest stands."
+  - **DEC-023 point 3, "One custom property for each colour role the file paints",** adds: "A paint that draws a gradient in some mode reads a property of its own, which holds each mode's gradient or plain colour" (point 7).
+  - **DEC-027 point 6, "What it is evidence of", and its Rationale, "Why both forced palettes for every file",** each drop the translucent fill, and keep the picture (point 5).
+  - **DEC-036 point 4** adds: "A translucent sign takes what an opaque one does" (point 5).
+  - **DEC-037 point 5, "Its rule under forced colours is the renderer's",** ends: "and the translucent fill draws nothing" (point 5).
+  - **DEC-039 point 4's** first sentence adds: "and for each sign, whatever its alpha" (point 5).
   - **DEC-004 point 1, "What the format cannot say",** adds: "A colour's gradient, beside its plain colour, is another" (point 1).
-  - **DEC-004 point 8, "Declared pairs",** adds: "A gradient under a pair is read at every colour it runs through" (point 6).
-  - **DEC-004 point 8, "Checked as drawn",** adds: "Where a gradient or a see-through fill lies under a text or a sign, it is measured at points spread over its whole box, and the worst decides" (point 6).
-  - **DEC-004 point 8, "An order's ends",** adds: "Where an end has a gradient, the text lies on that side of every colour the gradient runs through, the ends' contrast with the ground is read from their plain colours, and two ends that both have one give it the same direction" (points 4 and 6).
-  - **DEC-005 point 6, "One scene for each language",** after "which the engine spreads at the scene's size", adds: ", and the gradient of each colour that has one" (point 7).
-  - **DEC-005 point 7, "What it holds",** adds: "Of a colour with a gradient it holds the plain colour alone. The gradient comes with the scene, and a code writer reports it as a loss" (point 7).
-  - **DEC-032 point 2** gains a bullet: "**Ends with gradients.** The text's rules hold on every colour of both ends' gradients, and the first end's on the plain colours" (point 6).
-  - **DEC-032 point 4** gains a bullet: "**Ends with gradients.** A step mixes the two ends' gradients position by position, and its plain colour as any step's" (point 4).
-  - **DEC-089 point 2, "In the DTCG format",** adds: "A colour's gradient is left out and reported, and code reads its plain colour" (point 7).
-  - **DEC-091 point 5** gains a bullet: "**A colour's gradient** is left out, the token keeping its plain colour, and is reported the same way" (point 7).
-- **Read against this record, and left as they stand:**
-  - DEC-003 point 3, since every file written before still reads as it did.
-  - [visual-communication:DEC-008-library-role-defaults] point 3 and [visual-communication:DEC-035-component-tokens] point 4: a default aliases a role of its own type and never holds a value, so a library but a brand writes no gradient.
-  - [visual-communication:DEC-025-picture-files] and [visual-communication:DEC-057-own-axis-prefix]: a picture takes none, and an axis of a brand's own changes one as it changes a colour.
-  - [visual-communication:DEC-039-forced-colours-grounds-and-edges] points 1 to 4: an opaque gradient takes the edge they give an opaque fill.
-- **#4340 builds this record,** with a `minor` changeset, the capability's pages and the reach the check of contrast states. Before it closes, a person looks at a PDF with see-through stops in macOS's reader, where the trial's first form lost them, and in Chrome's.
-- **Left to later records:** free shapes, repetition, shadow, blur and grain. The record that adds a free shape says whether its fill takes a gradient.
-- **Revisit this record** if a brand needs a line or an edge that fades, a component must turn the light on one of its parts, a design with gradients is handed to code, or a see-through shape lost under forced colours turns out to carry meaning.
+  - **DEC-004 point 8** adds three sentences (point 6):
+    - "Declared pairs": "A fill's gradient under a pair is read at every colour it runs through."
+    - "Checked as drawn": "Over a gradient or a see-through fill, a text or a sign is measured on its outlines, and the worst point decides."
+    - "An order's ends": "Where an end has a gradient, the text lies on that side of every colour it runs through, and the ends' contrast with the ground is read from average colours."
+  - **DEC-005 point 6, "One scene for each language",** adds: "So does the gradient of each colour that has one" (point 7).
+  - **DEC-005 point 7, "What it holds",** adds: "Of a colour with a gradient it holds the plain colour alone" (point 7).
+  - **DEC-032 point 2** gains a bullet: "**Ends with gradients.** The text's rules hold on every colour of both, and the first end's on average colours" (point 6).
+  - **DEC-032 point 4** gains a bullet: "**Ends with gradients.** A step mixes them position by position, in the first end's direction, and its line takes its fill's" (points 3 and 4).
+  - **DEC-089 point 2, "In the DTCG format",** adds: "A colour's gradient is left out, and reported" (point 7).
+  - **DEC-091 point 5** gains a bullet: "**A colour's gradient** is left out, and reported the same way" (point 7).
+- **Left as they stand:** [visual-communication:DEC-008-library-role-defaults] point 3 and [visual-communication:DEC-035-component-tokens] point 4. A default holds no value, so only a brand writes a gradient.
+- **#4340 builds this record,** with a `minor` changeset, the capability's pages and the check's reach. Before it closes, a person looks at a bent connector with a gradient, and at a PDF with see-through stops in Chrome's reader and in macOS's, where the trial's first form lost them.
+- **Left to later records:** free shapes, repetition, shadow, blur, grain, and ornament, whose record may replace the rule for see-through fills under forced colours.
+- **Revisit this record** if a component must turn the light on a part, a design with gradients is handed to code, or thin fills side by side lie under a text.
