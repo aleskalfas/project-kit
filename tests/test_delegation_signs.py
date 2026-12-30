@@ -372,6 +372,33 @@ def test_what_only_narrows_and_what_says_nothing_of_a_guard_is_handed_on(repo: G
     assert change["handed_on"]
 
 
+@pytest.mark.parametrize("emptied", ["tools: []\n", "tools: ''\n", "tools: ' '\n"])
+def test_an_agent_s_tools_emptied_only_narrow_and_their_line_then_removed_allows_all(
+    repo: GitRepo, emptied: str
+) -> None:
+    worker = ".acme/agents/worker.md"
+    assert _of_change(repo, {worker: _agent("worker", emptied)})["handed_on"]
+    push(repo)
+    change = _of_change(repo, {worker: _agent("worker", "")})
+    assert f"{worker} no longer says what it allows, so it allows all" in signs_found(
+        change["holds"]
+    ).get("harness", "")
+
+
+def test_a_tools_key_with_no_value_removed_may_allow_all(repo: GitRepo) -> None:
+    """A harness may read the key alone as no tool, and its line gone as every tool."""
+    worker = ".acme/agents/worker.md"
+    repo.commit("a key alone", {worker: _agent("worker", "tools:\n")})
+    push(repo)
+    change = _of_change(repo, {worker: _agent("worker", "")})
+    assert "no longer says what it allows" in signs_found(change["holds"]).get("harness", "")
+
+
+def test_an_empty_item_a_list_gains_is_named(repo: GitRepo) -> None:
+    change = _of_change(repo, {SETTINGS: _settings(allow=["Run(ls)", "Run(cat)", ""])})
+    assert f"{SETTINGS} allows ''" in signs_found(change["holds"]).get("harness", "")
+
+
 @pytest.mark.parametrize(
     "after", ["cleanup: {space-limit: 1GB}\n", "cleanup: {space-limit: 9GB}\n", ""]
 )

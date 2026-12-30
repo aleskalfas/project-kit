@@ -232,7 +232,7 @@ Its fields:
   - `ask`: the parts that make the harness ask. An item removed counts, and one added does not.
   - `deny`: the parts that make the harness deny. An item removed counts, and one added does not.
   - `counts`: the parts of which every difference counts, such as a hook or a sandbox's settings. `*` names every part the three above do not.
-  - `unlisted_allowed`: `true` where the harness allows everything once the file holds none of the `allow` parts, as for an agent that names no tool.
+  - `unlisted_allowed`: `true` where the harness allows everything once the file holds none of the `allow` parts, as for an agent that names no tool. A part with an empty list or an empty string is held, and allows nothing. A key with no value may mean either, so it counts as whichever loosens.
 
 A part is names joined by dots, such as `permissions.allow`, with `*` for any name or list item.
 

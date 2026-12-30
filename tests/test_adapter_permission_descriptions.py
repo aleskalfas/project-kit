@@ -137,6 +137,10 @@ def claude_code(tmp_path_factory: pytest.TempPathFactory) -> GitRepo:
         (".claude/skills/p/hooks/hooks.json", {"hooks": {"Stop": []}}, "in `hooks`"),
         (".claude/skills/p/agents/x.md", "---\nname: x\n---\n", "allows all"),
         (".claude/skills/p/.mcp.json", {"mcpServers": {"x": {"command": "x"}}}, "`mcpServers`"),
+        # Only an agent with no `tools` line gets every tool: one with an empty list gets none.
+        (".claude/agents/one.md", "---\nname: one\n---\n", "so it allows all"),
+        (".claude/agents/one.md", "---\nname: one\ntools: []\n---\n", None),
+        (".claude/agents/one.md", "---\nname: one\ntools: ''\n---\n", None),
         # Nothing of these allows more.
         (
             ".claude/agents/one.md",

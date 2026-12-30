@@ -152,17 +152,26 @@ def harness_changes(described: Described, before: Any, after: Any) -> list[str]:
     was: Any = empty if before is NO_FILE else before
     now: Any = empty if after is NO_FILE else after
     found = [f"allows {item}" for item in _items_gained(was, now, described.allow)]
-    if described.unlisted_allowed and after is not NO_FILE and not _found(now, described.allow):
-        if before is NO_FILE or _found(was, described.allow):
+    if described.unlisted_allowed and after is not NO_FILE:
+        if _may_now_allow_all(was, now, described.allow, new=before is NO_FILE):
             found.append("no longer says what it allows, so it allows all")
     found += [f"no longer asks before {item}" for item in _items_gained(now, was, described.ask)]
     found += [f"no longer denies {item}" for item in _items_gained(now, was, described.deny)]
     return found + _counting_changes(described, was, now)
 
 
-def _found(data: Any, names: Sequence[str]) -> bool:
-    """Whether one of the parts is there with a value: a key alone names nothing."""
-    return any(value is not None for name in names for value in located(data, name).values())
+def _may_now_allow_all(before: Any, after: Any, names: Sequence[str], *, new: bool) -> bool:
+    """Whether a file that allows all once it holds none of the parts may now do so. A
+    harness may read a key with no value as an empty list or as no key, so it counts as
+    whichever of the two loosens. An empty list or text is there, and allows nothing."""
+    was, now = _values(before, names), _values(after, names)
+    if any(value is not None for value in now):
+        return False
+    return new or any(value is not None for value in was) or bool(was and not now)
+
+
+def _values(data: Any, names: Sequence[str]) -> list[Any]:
+    return [value for name in names for value in located(data, name).values()]
 
 
 def _items_gained(before: Any, after: Any, names: Sequence[str]) -> list[str]:
@@ -178,16 +187,23 @@ def _items(data: Any, names: Sequence[str]) -> dict[tuple[str, str], str]:
     for name in names:
         several = ANY in name.split(".")
         for at, value in located(data, name).items():
-            held = cast(list[Any], value) if isinstance(value, list) else [value]
-            for item in held:
+            for item in _listed(value):
                 if item is not None:
                     said = f"{_said(item)} in `{at}`" if several else _said(item)
                     found[at if several else "", written_as(item)] = said
     return found
 
 
+def _listed(value: Any) -> list[Any]:
+    """The items of a part's value: a text alone is one, and a blank one lists none."""
+    if isinstance(value, list):
+        return cast(list[Any], value)
+    return [] if isinstance(value, str) and not value.strip() else [value]
+
+
 def _said(item: Any) -> str:
-    return item if isinstance(item, str) else written_as(item)
+    """An item as a sentence names it, a blank text in its quotes."""
+    return item if isinstance(item, str) and item.strip() else written_as(item)
 
 
 def _counting_changes(described: Described, before: Any, after: Any) -> list[str]:
