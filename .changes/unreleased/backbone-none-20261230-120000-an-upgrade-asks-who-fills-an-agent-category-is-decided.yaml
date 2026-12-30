@@ -1,0 +1,7 @@
+component: backbone
+kind: none
+body: >
+  Internal. COR-079, COR-073 and COR-001 are refined: once an upgrade's
+  transition is done, the upgrade command asks who fills an agent category the
+  project has not chosen for, and writes it only on a person's yes. The build
+  Task that follows ships it. No command an adopter runs changes.
