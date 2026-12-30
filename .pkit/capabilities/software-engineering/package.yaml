@@ -98,6 +98,9 @@ connections:
             - id: software-engineering.web-frontend
               page: .pkit/capabilities/software-engineering/good-practice/web-frontend.md
               kind: web-frontend
+            - id: software-engineering.web-service
+              page: .pkit/capabilities/software-engineering/good-practice/web-service.md
+              kind: web-service
         inert: fail
       pkit::good-practice:kinds:
         schema_version: 1

@@ -2069,6 +2069,26 @@ review:
 
 A capability that ships a focus never renames it once released. Where a release drops one, its notes say so. Land a text of your own under that name first.
 
+#### What a reviewer answers where merges are handed on (per [project-management:DEC-109-merges-on-the-setting])
+
+Your project's delegation setting may hand merges on: agents then merge without you ([the CLI reference, "Delegation commands"](../../cli/README.md#delegation-commands)). There, `review-pr` asks each reviewer two questions beside its verdict. Each reading ends with a line for each:
+
+```
+Loosens: yes: deletes the test that a refund is paid once
+Always waits: no
+```
+
+- **`Loosens:`** says whether the change weakens a check, a test, a reviewer or a condition of a merge, or lets agents do or decide more.
+- **`Always waits:`** says whether the change is of a kind that waits for you at every step of the setting, such as a release.
+- **An answer** is `no`, `yes: <what>` or `unsure: <what>`. A "no" with a "but" counts as unsure. A line that is not at the end of the review, or that gives none of the three, is a missing answer, never a no.
+- **Several readings** give one answer: yes beats unsure, and unsure beats no. An answer one of them lacks stays missing.
+- **Neither answer withholds the approval.** The brief says so, and `review-pr` prints the answers with the reviewer's lines: `[code-reviewer] loosens — yes: deletes the test that a refund is paid once; always waits — no`.
+- **A reviewer that cannot review the change** writes `Could not review: <why>` in place of a verdict. It has failed, and refused nothing: no verdict is posted, and the run exits 3 with the reason. One that also raises a `[block]` finding did review it, and its verdict stands.
+
+**Nothing merges by the answers yet.** Every merge still waits for you. The same goes for the signs `scripts/_lib/change_signs.py` reads in a change's files: a test, a reviewer or a check gone, a consent changed, and the declaration of kinds of software changed. The landing command takes up both with [#4216](https://github.com/aleskalfas/project-kit/issues/4216).
+
+**Elsewhere nothing is asked,** and a review runs and reads as it does without the setting. That holds where the setting is at `ask` or `answer`, or lacks what `land` needs, such as a merge reviewer, and where the backbone cannot tell.
+
 #### Opting out of a contributed reviewer (per [project-management:DEC-032-conditional-reviewer-requirements])
 
 An installed capability can contribute a required reviewer to the agent-mode gate — `software-engineering`, for instance, requires `code-reviewer`, `security-reviewer` and `docs-reviewer` on a code-carrying PR. Installing the capability is what turns its contributions on; there is no enable switch. When you want a capability's other content but not one of its gates, opt out of that one contribution in `project/config.yaml`:

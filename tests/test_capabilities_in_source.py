@@ -343,6 +343,32 @@ def test_install_in_the_source_writes_the_declared_default(source_repo: Path) ->
     assert f"{_NAME}.notes: []  # pkit-written: []" in overlay.read_text(encoding="utf-8")
 
 
+def test_install_in_the_source_names_a_capability_that_would_answer_it(source_repo: Path) -> None:
+    """`homework` targets a role only `shelf`, authored beside it and not registered, provides."""
+    with (_cap_dir(source_repo) / "package.yaml").open("a", encoding="utf-8") as package:
+        package.write(
+            "connections:\n  extensions:\n    depends-on:\n      generated: true\n"
+            "      entries:\n        - process: pkit::shelving:lend\n"
+        )
+    shelf = source_repo / ".pkit" / "capabilities" / "shelf"
+    shelf.mkdir()
+    (shelf / "package.yaml").write_text(
+        "schema_version: 1\ncomponent:\n  kind: capability\n  name: shelf\n  version: 0.1.0\n"
+        'description: Lends books.\nrequires_backbone: ">=0.1.0,<99.0.0"\n'
+        "connections:\n  roles: [pkit::shelving]\n",
+        encoding="utf-8",
+    )
+
+    result = CliRunner().invoke(main, ["capabilities", "install", _NAME])
+
+    assert result.exit_code == 0, result.output
+    assert (
+        f"suggested shelf (kit-shipped) would give {_NAME}: a provider of the shelving role — see"
+        in _output(result)
+    )
+    assert not caps.is_installed(source_repo, "shelf")
+
+
 def test_install_dry_run_in_the_source_writes_nothing(source_repo: Path) -> None:
     before = _snapshot(_cap_dir(source_repo))
 

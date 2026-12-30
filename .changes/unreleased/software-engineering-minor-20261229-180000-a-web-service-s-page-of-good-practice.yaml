@@ -1,0 +1,22 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+body: >
+  The software-engineering capability names another kind of software,
+  `web-service`, and ships its page of good practice,
+  `good-practice/web-service.md`, in the default of the list of pages (DEC-013
+  points 1 and 12). A project that declares the kind in its file for
+  `pkit::good-practice:kinds` has its builder and reviewers read the page on the
+  files it covers: what those who call a service, and those who run it, rely on,
+  from one description of its requests and errors a program can act on to a
+  request sent twice, saved data that changes over releases, and how it says it
+  is ready. Its seven Security lines are marked `[block]`. The security review
+  grows stricter for every project, whatever kinds it declares: the
+  security-reviewer's definition gains requests forged by another site's page,
+  answers any origin may read, a local service reached under another host's
+  name, a service open to the whole network unasked, records and fields handed to
+  a caller who may not have them, sessions that keep their id at sign-in or
+  outlive sign-out, sign-in attempts with no limit, passwords stored readable or
+  under a fast hash, and a request's body read whole with no limit on its size
+  among the classes it blocks on.

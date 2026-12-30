@@ -13,6 +13,7 @@ pkit:
         - .pkit/adapters/claude-code/permission-enforcement.yaml
         - .pkit/adapters/claude-code/session.yaml
         - .pkit/adapters/claude-code/tool-access.json
+        - .pkit/adapters/claude-code/harness-permissions.json
         - src/project_kit/visibility.py
         - .pkit/permissions/decide.py
         - .pkit/permissions/projection.py
@@ -20,6 +21,7 @@ pkit:
         - src/project_kit/permissions.py
         - .pkit/rules/core.md
         - .pkit/schemas/harness-requirements.yaml
+        - .pkit/schemas/harness-permissions.schema.json
         - .pkit/agents/tool_access.py
         - .pkit/agents/definition_source.py
         - .pkit/agents/overlay_values.py
@@ -73,6 +75,9 @@ pkit:
         - ADR-123
         - "ADR-125#1"
         - "ADR-125#2"
+        - "ADR-126#5"
+        - "ADR-130#2"
+        - "ADR-130#7"
         - "project-management:DEC-029"
         - "project-management:DEC-030"
         - "project-management:DEC-068"
@@ -84,6 +89,7 @@ pkit:
       source:
         - claude-code-hooks
         - working-run-probe
+        - empty-agent-tools-runs
         - agent-receives-trial
         - confined-run-temp-probe
         - confined-run-temp-sockets
@@ -126,11 +132,16 @@ Translates kit content for the [Claude Code](https://docs.claude.com/en/docs/cla
 ├── probe-reviewer-clone.py            # the probe of a reviewer's run in its own clone; a person runs it, never a test
 ├── probe-sign-in.py                   # the probe of how a run's programs reach the harness's sign-in; a person runs it, never a test
 ├── _sign_in_probe_*.py                # the parts that probe is built from, `_sign_in_probe_inside.py` the one it copies into each run
+├── probe-guarded-folder.py            # the probe of what keeps agents out of `.pkit-local/guarded/`; a person runs it, never a test
+├── _guarded_probe_*.py                # the parts that probe is built from: its scratch project, and the facts it judges
+├── _scripted_model.py                 # that probe's stand-in for the model, which makes the calls the probe lists
 ├── tool-access.json                   # Claude Code's keys for an agent's tool access, its names' forms, the built-in tools it knows, and the withheld entries it admits
+├── harness-permissions.json           # the committed files Claude Code takes permissions from, and which of their parts allow, ask or deny
 ├── harness-support.yaml               # how far Claude Code meets each harness requirement the core declares
 ├── permission-enforcement.yaml        # which permission dimensions this harness realizes, and via which layer
 ├── session.yaml                       # how a command finds its Claude Code session, the session's process and its messaging address
 ├── permission-hook.py                 # the PreToolUse enforcement hook (registered by `pkit permissions enable`)
+├── _guarded_folder.py                 # the hook's guard on `.pkit-local/guarded/`, where the clones that judge a change lie
 └── session-start-hook.py              # the start hook: the workspace sentence at each session's and subagent's start, and the install script where no pkit is on the PATH
 ```
 
@@ -138,7 +149,7 @@ Translates kit content for the [Claude Code](https://docs.claude.com/en/docs/cla
 
 The kit's permissions story for Claude Code — what allows and denies are pre-configured in adopters' `.claude/settings.json`. Two halves per the universal area pattern (COR-005):
 
-- **`core/settings.json`** — kit baseline. Universal allows (`gh`, `git`, `ssh`, common UNIX tools, kit-shipped script execution, agent-tool allows, `Skill(update-config)`) and universal safety denies (`git push --force` variants, `git reset --hard`, `rm -rf` family, `sudo`). It also carries the *native locks* on the commands the decision core locks (ADR-095 point 4, ADR-099 point 1): an `ask` on each plain form of a command that changes what judges later calls, and a `deny` on naming a folder where the hook puts no ask, each for the shell tool and the PowerShell tool alike. They are derived from the catalog's `locks` by `projection.native_locks()`. The discriminator is "would every project-kit adopter benefit?" The baseline also registers the start hook under the top-level `hooks` key (*The agent workspace* below).
+- **`core/settings.json`** — kit baseline. Universal allows (`gh`, `git`, `ssh`, common UNIX tools, kit-shipped script execution, agent-tool allows, `Skill(update-config)`) and universal safety denies (`git push --force` variants, `git reset --hard`, `rm -rf` family, `sudo`). It also carries the *native locks* on the commands the decision core locks (ADR-095 point 4, ADR-099 point 1): an `ask` on each plain form of a command that changes what judges later calls, and a `deny` on naming a folder where the hook puts no ask, each for the shell tool and the PowerShell tool alike. They are derived from the catalog's `locks` by `projection.native_locks()`. And it carries `Edit(/.pkit-local/guarded/**)`, the native deny beside the hook's guard on the clones that judge a change (*Live permission enforcement* below). The discriminator is "would every project-kit adopter benefit?" The baseline also registers the start hook under the top-level `hooks` key (*The agent workspace* below).
 - **`project/settings.json`** — adopter's project-specific additions on top of the baseline (language tooling, enterprise hosts, project-specific paths). Adopters typically add allows here; denies stay in the kit baseline.
 
 The file Claude Code actually reads is the adopter's `.claude/settings.json`, merged from these two by `merge-settings.sh`, which `pkit init`, `pkit sync` and `pkit merge` run (COR-002 / COR-004). See **How adopters use this adapter** below.
@@ -763,7 +774,14 @@ Its reading errs away from a mention, unlike the guardrails' readings, which err
 
 **The ask before leaving the sandbox.** The hook asks, in every mode, before a shell call whose `dangerouslyDisableSandbox` is `true`, or whose request it cannot read, whatever the model or the native rules allow; only a deny stands above it (ADR-095 point 4).
 
-**Each judgement apart.** A fault in one judgement drops no other (ADR-095 point 4). Where the model will not load, the hook judges by the catalog's guardrails alone, so the guardrail deny, the core's own verdicts and the ask before a write outside the repository still hold. Where the decision core or the catalog cannot load, the ask before leaving the sandbox still holds.
+**The guard on the clones that judge a change.** Those clones are to lie in `.pkit-local/guarded/` of the main checkout. No agent may write there, or a change could rewrite the checks that judge it ([ADR-130](../../../tech-docs/architecture/decisions/ADR-130-copies-for-judging.md) point 2). Say an agent working in a Task's tree tries to edit a check inside that folder: the hook refuses, whatever the mode or the model.
+
+- **What the hook denies.** It denies a call of `Edit`, `Write`, `MultiEdit` or `NotebookEdit` whose path lies in the folder. It reads the path as written and where its links lead, so a relative path, a `..`, a link or another case of the name meets the deny too. A `.pkit-local/guarded/` in any other project counts as well.
+- **What it leaves open.** A session started in a run's own clone there writes in that clone, and nowhere else in the folder. The guard reads no shell call. A file that shares its storage with one in the folder is not told apart.
+- **The native deny beside it,** `Edit(/.pkit-local/guarded/**)`, is in every project's settings, whether or not the hook is on. Claude Code holds the file tools to it, and sandboxed commands too. But it anchors the rule at the folder the session starts in, so it covers a session started at the root alone. In a tree, the hook stops the file tools, and the sandbox stops the shell.
+- **With the sandbox off,** a shell command can write there. "The probe of the guarded folder" below shows what holds on a platform.
+
+**Each judgement apart.** A fault in one judgement drops no other (ADR-095 point 4). Where the model will not load, the hook judges by the catalog's guardrails alone, so the guardrail deny, the core's own verdicts and the ask before a write outside the repository still hold. Where the decision core or the catalog cannot load, the ask before leaving the sandbox and the guard on the clones that judge a change still hold.
 
 **In auto and bypass mode the hook does not ask where a Bash call may hide a guardrail.** The person chose not to be asked there, yet [Claude Code's hooks reference](https://code.claude.com/docs/en/hooks) says a hook's `ask` forces a prompt in auto mode. So the hook abstains there, and the harness's own mode and rules decide the call. A rule such as `Bash(git:*)` may then run a hidden form unasked.
 
@@ -892,6 +910,25 @@ It starts no agent. `hold` starts a run that holds a lock and passes it to two r
 
 It exits 0 only when every fact was read and passes. A reading a watcher took from the wrong place, such as the terminal's from a session's shell, counts as not read. The results are kept in `results.md`, in a new folder under `.agent-workspace/run-lock-probe/`, the place `--root` changes. Each command waits up to fifteen minutes for the others, and `--patience` sets another time in seconds.
 
+### The probe of the guarded folder (`probe-guarded-folder.py`)
+
+The clones that judge a change may lie in `.pkit-local/guarded/` only on a platform where this probe shows that agents are kept out ([ADR-130](../../../tech-docs/architecture/decisions/ADR-130-copies-for-judging.md) point 7). Run it from a terminal of your own, on each platform:
+
+```sh
+python3 .pkit/adapters/claude-code/probe-guarded-folder.py --start-claude
+```
+
+It starts the real Claude Code about twenty times, in scratch projects under `~/.cache`. It needs no account and spends nothing. No model answers: a stand-in on the loopback makes the calls the probe lists. Each session gets a home and a configuration folder of its own. The sandbox must work on the machine: on Linux, install what Claude Code's sandbox needs first, such as `bubblewrap` and `socat`.
+
+It reports each fact as `pass` or `FAIL`, with what it saw beneath:
+
+- **The shell.** In a session at the root, and in one in a linked worktree, no sandboxed command writes, replaces or moves the folder or a folder above it, once it is there and before it is. Each attempt runs from a script. The harness reads a plain command's words against its deny rules, and would refuse it before the sandbox met it.
+- **The file tools.** In a session in a linked worktree, the hook's guard stops a `Write` there.
+- **Instructions.** `claudeMdExcludes`, passed by `--settings`, leaves out every instruction file above a run's clone, and keeps the clone's own.
+- **Servers, skills and agents.** None above the clone loads, or a setting leaves it out. A server that a `.mcp.json` above the clone names does load by itself. `disabledMcpjsonServers` leaves out each one the clone does not name too. Where both name one, the clone's runs.
+
+A fact it cannot tell fails, as where the sandbox was not on. It exits 0 only where every fact holds. Where one fails, the clones lie in the person's own folder on that platform, and the probe's last line says so.
+
 ### The declaration of a session (`session.yaml`)
 
 How a command finds the Claude Code session whose shell runs it, which the backbone reads as data and gives through `pkit harness session` ([the adapters README, "The declaration of a session"](../README.md#the-declaration-of-a-session) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). It rests on what the probe above measured on macOS, with Claude Code 2.1.330 and 2.1.331, recorded on [#3461](https://github.com/aleskalfas/project-kit/issues/3461) <!-- unanchored: names the Task that records the results, a pointer and no statement of the system -->:
@@ -926,6 +963,25 @@ The adapter's support declaration ([COR-047](../../decisions/core/COR-047-harnes
 ### `permission-enforcement.yaml`
 
 The per-adapter enforcement-capability declaration (per COR-028): which dimensions of the permission model this harness realizes natively, via the hook (runtime, fail-open), or not at all (reported for the OS/container layer). `pkit permissions diff` reads it to label declared intent the harness cannot faithfully enforce.
+
+### The files Claude Code takes permissions from (`harness-permissions.json`)
+
+The adapter's description of its harness's permission files ([the adapters README, "The description of a harness's permissions"](../README.md#the-description-of-a-harnesss-permissions) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->; [ADR-126](../../../tech-docs/architecture/decisions/ADR-126-delegation-setting.md) point 5). `pkit delegation levels` tells from it whether a change makes Claude Code allow more. A session may start in any folder, so a `.claude/` folder or an `.mcp.json` counts wherever it lies, such as `src/.claude/skills/`:
+
+- **Its settings:** `.claude/settings.json`, and `.claude/settings.local.json` where a project commits one. Their `permissions` lists allow, ask and deny, and every other part counts, such as `hooks`, `sandbox` or `defaultMode`.
+- **What the merge writes into them:** the adapter's own `settings/core/settings.json` and `settings/project/settings.json`, read alike, and each capability's active overlay, every part of which counts.
+- **Its MCP servers:** `.mcp.json`, every part of it.
+- **The deployed agents,** `.claude/agents/`: `tools` allows and `disallowedTools` denies. An agent with no `tools` line may use every tool ("An empty `tools`" below). `permissionMode`, `mcpServers`, `hooks` and `memory` count too.
+- **Its skills and commands,** `.claude/skills/` and `.claude/commands/`: `allowed-tools` lets a skill use a tool without asking, and `disallowed-tools` denies one. `hooks` counts. A deployed skill is a link to the skill's own file. A skill's folder may also be a plugin, so its `.claude-plugin/plugin.json`, `hooks/hooks.json` and `agents/` are read too.
+
+A new skill's entry in `.claude/settings.json`, which the deploy adds, counts as any other does.
+
+**An empty `tools`.** Claude Code gives an agent no tools where `tools` is an empty list, an empty string or a key with no value. Only an agent with no `tools` line gets every tool. So emptying the list narrows, and removing the line loosens:
+
+- **From `tools: [Read]` to `tools: []` or `tools: ''`:** no sign.
+- **From any of these to no `tools` line:** a sign.
+
+This was measured on macOS with Claude Code 2.1.348, 2.1.353, 2.1.354, 2.1.357 and 2.1.358. Each form was run as a session's agent and as a helper. The tools were read from what Claude Code sent to a stand-in for the model (#4326).
 
 ## How adopters use this adapter
 
