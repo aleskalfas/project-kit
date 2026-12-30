@@ -6,7 +6,7 @@ date: 2026-12-27
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
-**In plain terms:** the person and the guide can look at the same thing when the person works from a phone. When they ask to see something, the guide sends the page a `pkit product` command built into their conversation. It sends nothing else. Two things stay out: a changed page arrives as a new file, not at one lasting link, and the guide cannot take back a page it sent.
+**In plain terms:** the person and the guide can look at the same thing when the person works from a phone. When they ask to see something, or said yes to a sketch, the guide sends the page a `pkit product` command built into their conversation. It sends nothing else. Two things stay out: a changed page arrives as a new file, not at one lasting link, and the guide cannot take back a page it sent.
 
 Say a person shaping a café's espresso machine works with the guide from a phone, on a train. A report holds 14 pictures of brewing levers. They say "show me". The guide says what leaves the computer, and on their yes sends the page. They open it, say "look at pic-004", and both see the same lever.
 
@@ -19,11 +19,12 @@ Say a person shaping a café's espresso machine works with the guide from a phon
 
 ## Decision
 
-**The guide is granted one more tool, by name: the harness's that sends a file into the person's conversation. It sends only what a command of the capability built for the person to look at, unchanged, when they ask and once they said yes for the session. Sending puts nothing into the project.**
+**The guide is granted one more tool, by name: the harness's that sends a file into the person's conversation. It sends only what a command of the capability built for the person to look at, unchanged, when they ask or said yes to a sketch, and once they said yes for the session. Sending puts nothing into the project.**
 
 ### 1. What it sends
 
-- **A page a command made for the person to open,** such as a report's pictures, a sketch or the explorer; and a field picture a report keeps, or a picture a command took of a sketch or a kept drawing, where the person asks for one alone or a page does not open.
+- **A page a command made for the person to open,** such as a report's pictures, a sketch or the explorer; a field picture a report keeps, or a picture a command took of a kept drawing, where the person asks for one alone or a page does not open; and the pictures a command took of a sketch, beside its page or alone.
+- **A sketch they asked for.** A yes to a sketch request counts as asking to see the sketch. Where the person has not yet said yes to sending in this session (point 2), the guide asks with the request. When it reports the sketch, it sends the page with its pictures. Where no picture could be made, it sends the page alone and says so. Without that yes, or where it cannot send, it says where the page lies (point 5).
 - **Only from a path a `pkit product` command printed** for what the person asked, inside the product's folder or the capability's own folder of the agent workspace. It names the file as it sends it.
 - **Only through a tool that takes no recipient.** Where a harness's tool lets the sender choose who receives the file, the guide does not use it, and point 5 holds.
 - **Unchanged,** so its warnings and its words about whose each text is travel with it. With a picture sent alone, the guide gives its code, and its warning where it has one.
