@@ -1,0 +1,9 @@
+component: product-development
+kind: patch
+custom:
+  category: Changed
+body: >
+  A sketch's save that waits for another command to end says so as it waits
+  (#4311). Say two sketches of a café are saved at once: the second waits until
+  the first is checked and saved, then saves its own. Stopped while it waits, it
+  has written nothing, and is run again.

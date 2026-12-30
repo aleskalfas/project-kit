@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import fcntl
 import os
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -21,11 +21,17 @@ from _lib.common.writes import Files
 
 
 @contextmanager
-def locked(root: Path) -> Iterator[None]:
-    """Hold the capability's lock for as long as the block runs."""
+def locked(root: Path, waits: Callable[[], None] | None = None) -> Iterator[None]:
+    """Hold the capability's lock for as long as the block runs, once whoever holds it lets it go,
+    however long that takes. `waits` is called first where another holds it."""
     handle = os.open(root / CAPABILITY_DIR, os.O_RDONLY)
     try:
-        fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            if waits is not None:
+                waits()
+            fcntl.flock(handle, fcntl.LOCK_EX)
         yield
     finally:
         os.close(handle)

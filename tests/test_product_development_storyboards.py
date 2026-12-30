@@ -3,13 +3,16 @@ points 5, 7 and 8; DEC-011 point 1): a request that says what happens in each fr
 each element that matters, on the person's yes; `show` and the sketch explorer telling it; the check
 holding the page to each frame it names; a redraw starting from it; six frames of four things with
 three states each gone through in the time the check has; a picture of each frame by itself, read at
-a phone's width. What only an open page shows is looked for in a real browser, one for the module."""
+a phone's width; and two saves at once, the second waiting for the first. What only an open page
+shows is looked for in a real browser, one for the module."""
 
 from __future__ import annotations
 
 import contextlib
+import fcntl
 import json
 import re
+import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -325,3 +328,60 @@ def test_a_sketch_without_frames_gives_one_picture_whole_and_says_to_zoom(
 def _plain_request() -> tuple[str, ...]:
     words = ("--slug", "order-wheel", "--kind", "sketch", "--serves", PRODUCT)
     return (PRODUCT, *words, "--question", "How?", "--elements", WHEEL, LAMP, BELL, THUMB)
+
+
+# --- two at once ----------------------------------------------------------------------------------
+
+
+def test_two_saves_at_once_both_succeed_the_second_waiting_for_the_first(
+    here: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = board.asked(here)
+    second = board.asked(here, slug="with-buttons")
+    board.drawn(here, first)
+    other = f"{board.FOLDER}-with-buttons"
+    page = board.page().replace("vw-001-", "vw-002-")
+    board.drawn(here, second, page, other)
+    told = here.root / other / "hand-back.yaml"
+    told.write_text(told.read_text(encoding="utf-8").replace("vw-001-", "vw-002-"), "utf-8")
+
+    checking, waits, may_end = threading.Event(), threading.Event(), threading.Event()
+    module = pd.LIB["sketch_whole_check"]
+    check: Callable[..., Any] = module.check
+
+    def slow(root: Path, handed: Any) -> Any:
+        if handed.request.id == first:
+            checking.set()
+            assert may_end.wait(60)
+        return check(root, handed)
+
+    monkeypatch.setattr(module, "check", slow)
+    lock = fcntl.flock
+
+    def flock(handle: int, how: int) -> None:
+        if checking.is_set() and how == fcntl.LOCK_EX:
+            waits.set()
+        lock(handle, how)
+
+    monkeypatch.setattr(fcntl, "flock", flock)
+    ran: dict[str, pd.Run] = {}
+
+    def save(request: str, folder: str) -> None:
+        ran[request] = here.run("sketch_add", request, "--from", str(here.root / folder))
+
+    one = threading.Thread(target=save, args=(first, board.FOLDER))
+    two = threading.Thread(target=save, args=(second, other))
+    one.start()
+    assert checking.wait(60)
+    two.start()
+    assert waits.wait(60)
+    assert second not in ran
+    may_end.set()
+    one.join(60)
+    two.join(60)
+
+    assert {request: done.code for request, done in ran.items()} == {first: 0, second: 0}, ran
+    assert "waits" in ran[second].err and ran[first].err == ""
+    for sketch in (BOARD, f"{PRODUCT}--sb-002-with-buttons"):
+        assert (here.root / f"{HOME}/{sketch}/{sketch}.html").is_file()
+    assert errors(here) == []
