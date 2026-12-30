@@ -86,7 +86,7 @@ from _lib.files import (
     schema_of,
     shape_problems,
 )
-from _lib.findings import ATTENTION, FACT, FAILS, Finding
+from _lib.findings import ATTENTION, DID, FACT, FAILS, Finding
 from _lib.libraries import FOUNDATIONS
 from _lib.names import is_name
 from _lib.plugins import seam
@@ -808,7 +808,7 @@ def _losses(planned: Plan) -> list[Finding]:
         Finding(
             "code-loss",
             ATTENTION,
-            f"the code `{declaration.name}` leaves out `{loss.what}`: {loss.why}",
+            f"the code `{declaration.name}` {DID[loss.did]} `{loss.what}`: {loss.why}",
             file=declaration.file,
             where=loss.what,
             fix=(

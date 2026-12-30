@@ -2774,7 +2774,9 @@ class _BrandReader:
                 path,
             )
             return
-        written = self._written_gradients(given, path, file) if lit and given is not None else {}
+        written = (
+            self._written_gradients(given, path, file) if lit and EXTENSION in extensions else {}
+        )
         if written is None:
             return
         if type_ == "fontFamily" and isinstance(given, Mapping) and TIGHT_LINES in given:
@@ -3624,8 +3626,8 @@ class _BrandReader:
         for file, tokens in self.flat.items():
             for path, token in tokens.items():
                 extension = token.extensions.get(EXTENSION)
-                if extension is None or token.type == "typography":
-                    continue  # a typography token's extension is its word (DEC-053 point 4)
+                if extension is None or token.type != "fontFamily":
+                    continue  # a typography token's is its word, a colour's its gradients
                 if (
                     not isinstance(extension, Mapping)
                     or set(extension) != {"files", "measure"}

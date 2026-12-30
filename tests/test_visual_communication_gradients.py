@@ -8,8 +8,12 @@ do with it, and what the checks measure and report.
 - **The renderers** draw one scene, handed colours as the pipeline hands them. Each file is
   read back: the SVG and the HTML as XML, the PDF by its shadings. What each draws is held to
   one gradient worked out here from the record's own words, so the three agree.
-- **The check** reads real letters: the runs name the test brand's committed font, and each
-  case places a word where the plain colour passes, or fails, by the arithmetic beside it.
+- **A project's commands,** the check and the release, run whole on a project whose own brand
+  gives gradients: the reader keeps a finding beside the brand it returns, so a test that
+  reads the brand's values alone passes over it.
+- **The check of contrast** reads real letters: the runs name the test brand's committed font,
+  and each case places a word where the plain colour passes, or fails, by the arithmetic
+  beside it.
 """
 
 from __future__ import annotations
@@ -25,7 +29,8 @@ from xml.etree import ElementTree
 
 import pytest
 
-from tests.in_process import load
+from tests.in_process import load, run_main
+from tests.test_visual_communication_before_after import committed
 from tests.test_visual_communication_trunks import drawn as drawn_ties
 from tests.visual_communication_project import (
     RELEASED_FOUNDATIONS,
@@ -37,12 +42,14 @@ from tests.visual_communication_project import (
     project,
     version_folder,
     write,
+    write_list,
     write_piece,
     yaml_text,
 )
 
 (
     canvas,
+    check,
     checks,
     code,
     colour_steps,
@@ -59,6 +66,8 @@ from tests.visual_communication_project import (
     pdf,
     pdf_declaration,
     pl,
+    release,
+    render,
     seam,
     svg,
     svg_declaration,
@@ -68,6 +77,7 @@ from tests.visual_communication_project import (
 ) = load(
     "visual-communication",
     "canvas",
+    "check.py",
     "checks",
     "code",
     "colour_steps",
@@ -84,6 +94,8 @@ from tests.visual_communication_project import (
     "plugins.pdf",
     "plugins.pdf_declaration",
     "pipeline",
+    "release.py",
+    "render.py",
     "plugins.seam",
     "plugins.svg",
     "plugins.svg_declaration",
@@ -95,6 +107,12 @@ from tests.visual_communication_project import (
 FONT = TEST_BRAND / "fonts" / "SourceSansPro-Regular.otf"
 KEY = "pkit.visual-communication"
 DARK = "colour-scheme.dark"
+#: Each code writer, with the file a declaration names and the form of its spelling.
+WRITERS = {
+    "css": ("web/brand.css", 1),
+    "json": ("web/brand.json", 2),
+    "dtcg": ("web/dtcg/brand.resolver.json", 1),
+}
 SVG = "{http://www.w3.org/2000/svg}"
 
 
@@ -169,6 +187,7 @@ def test_a_gradient_lies_beside_the_plain_colour_and_an_alias_carries_it(tmp_pat
 
     brand = read_brand(tmp_path, edit)
 
+    assert list(brand.findings) == []
     assert brand.gradients_of("accent", {}) == {
         "gradient": running((0, DEEP), (1, PALE), angle=80),
         "line-gradient": running((0, {**DEEP, "alpha": 0}), (1, DEEP)),
@@ -267,6 +286,17 @@ def test_only_a_colour_takes_one_and_a_line_gives_its_own_direction(tmp_path: Pa
     with pytest.raises(tokens.TokenError) as refused:
         read_brand(tmp_path / "space", on_a_space)
     assert refused.value.findings[0].code == "tokens-shape"
+
+
+@pytest.mark.parametrize("given", [None, {}, {"files": {}, "measure": "file"}])
+def test_a_colour_holds_its_gradients_and_nothing_else_there(tmp_path: Path, given: Any) -> None:
+    def edit(held_: dict[str, Any]) -> None:
+        held_["accent"]["$extensions"] = {KEY: given}
+
+    with pytest.raises(tokens.TokenError) as refused:
+        read_brand(tmp_path, edit)
+    [found] = refused.value.findings
+    assert (found.code, found.where) == ("tokens-shape", "accent")
 
 
 # --- a brand's pairs --------------------------------------------------------------------------
@@ -946,8 +976,92 @@ def test_the_starters_layers_draws_in_gradients_by_a_brands_values_alone(
     # Each level's, and the tie's with its soft mask.
     assert len(shadings(first.document.decode("latin-1"))) == len(boxes) + 2
     assert (page_file.losses, first.losses) == ([], [])
-    found = checks.scene_findings(lit, results)
+    found = [*lit.brand.findings, *checks.scene_findings(lit, results)]
     assert [each for each in found if each.level == findings.FAILS] == []
+
+
+# --- a project whose own brand gives gradients, through its commands --------------------------
+
+
+def own_project(tmp_path: Path) -> Path:
+    """A project whose own brand, not yet released, gives the accent a gradient for fills and
+    one for lines, and its dark accent the same: a draft that draws a box in the accent, and
+    the brand's code declared for each writer."""
+    root = project(tmp_path)
+    copy_library(root, RELEASED_FOUNDATIONS, "foundations", "1.0.0")
+    brand = copy_library(root, TEST_BRAND, "test-brand", "1.0.0")
+    for name in ("base", "dark"):
+        edited(
+            brand / "tokens" / f"{name}.tokens.json",
+            lambda given: with_gradients(given["scheme"]["accent"], fill=STRAIGHT, line=TAIL),
+        )
+    listed = {"foundations": "shipped", "test-brand": "project"}
+    write_list(
+        root,
+        {
+            name: {"source": {"kind": kind}, "versions": {"1.0.0": {"released": False}}}
+            for name, kind in listed.items()
+        },
+    )
+    lock = dict.fromkeys(listed, "1.0.0")
+    write_piece(root, "lit", modes={"colour-scheme": ["light", "dark"]}, lock=lock)
+    plate = {"box": {"fill": "accent"}, "width": "=:width", "height": "=@space.4"}
+    component = bound(
+        "component",
+        status="experimental",
+        about="A plate in the accent.",
+        fields={"type": "object"},
+        parts={"plate": plate},
+        preferred={"height": "=plate.bottom"},
+    )
+    content = bound("content", body={"use": "piece/plate"}, caption="Lit.")
+    piece = root / "visual" / "pieces" / "lit"
+    write(piece / "components" / "plate.yaml", yaml_text(component))
+    write(piece / "content.en.yaml", yaml_text(content))
+    for writer, (out, form) in WRITERS.items():
+        fields = {"writer": writer, "form": form, "brand": "test-brand", "lock": lock, "out": out}
+        write(root / "visual" / "code" / f"{writer}.yaml", yaml_text(bound("code", **fields)))
+    return root
+
+
+def checked(root: Path) -> list[dict[str, Any]]:
+    """What `pkit visual check` finds in the project."""
+    shown = run_main(check, "--json", cwd=root, env={"PKIT_COMMAND_DEADLINE": None})
+    assert shown.returncode == 0, shown.stderr
+    return json.loads(shown.stdout)["findings"]
+
+
+def test_a_project_whose_own_brand_gives_gradients_passes_its_check_and_its_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A brand is read whole by the check and by the release, each token's extension among
+    what is read, so a gradient there is no fault of a font's."""
+    importable(monkeypatch, svg)
+    root = own_project(tmp_path)
+    committed(root)  # a release takes a font only once it is committed
+
+    def failing() -> list[Any]:
+        return [found for found in checked(root) if found["severity"] == "error"]
+
+    assert failing() == []
+    drawn = run_main(render, "lit", cwd=root)
+    assert drawn.returncode == 0, drawn.stderr
+    assert failing() == []
+    released = run_main(release, "test-brand", cwd=root)
+    assert released.returncode == 0, released.stderr
+    assert failing() == []
+
+
+def test_the_check_says_written_code_approximates_a_colour_with_a_gradient(tmp_path: Path) -> None:
+    """The code holds the colour, plain: only its gradient is lost."""
+    said = {
+        found["location"].split("#")[0].rsplit("/", 1)[-1]: found["message"]
+        for found in checked(own_project(tmp_path))
+        if found["location"].startswith("visual/code/") and found["location"].endswith("#accent")
+    }
+
+    assert set(said) == {f"{writer}.yaml" for writer in WRITERS}
+    assert all(findings.DID[seam.APPROXIMATED] in message for message in said.values())
 
 
 # --- contrast on what lies under the letters --------------------------------------------------
@@ -1143,12 +1257,7 @@ def test_an_opaque_card_over_a_gradient_hides_it_from_the_check() -> None:
 
 
 @pytest.mark.parametrize(
-    ("writer", "out", "form"),
-    [
-        ("css", "web/brand.css", 1),
-        ("json", "web/brand.json", 2),
-        ("dtcg", "web/brand.resolver.json", 1),
-    ],
+    ("writer", "out", "form"), [(writer, *given) for writer, given in WRITERS.items()]
 )
 def test_each_code_writer_writes_the_plain_colour_and_reports_each_role_with_a_gradient(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, writer: str, out: str, form: int

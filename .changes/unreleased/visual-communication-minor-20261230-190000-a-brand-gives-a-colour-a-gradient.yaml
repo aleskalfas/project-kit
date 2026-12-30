@@ -19,4 +19,6 @@ body: >
   `contrast-unmeasured` where it cannot measure. Under a reader's forced
   colours, a see-through box or ellipse now draws no fill, and a see-through
   sign takes what an opaque one does. A piece whose brand gives no gradient and
-  no see-through fill draws as before.
+  no see-through fill draws as before. The check's `code-loss` now says that a
+  writer approximates a token it writes otherwise, such as a size's, where it
+  said that the writer leaves the token out.
