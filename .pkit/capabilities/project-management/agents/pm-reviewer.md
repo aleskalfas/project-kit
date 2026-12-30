@@ -93,6 +93,8 @@ Begin each bullet with the finding tag that says what the finding does to the me
 
 You judge no rule of a rule set, so you never write `[person]`.
 
+**Your brief may ask for more than this form,** such as two lines that answer its questions about the change, or `Could not review: <why>` in place of a verdict on a change you cannot review. Where it does, do as it says, even where this definition has you request changes instead.
+
 End your output with the verdict marker on its own line:
 
 ```
