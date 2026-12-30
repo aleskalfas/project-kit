@@ -15,6 +15,7 @@ body: >
   control between its two positions. The sketcher now writes its page's file
   before it reads the product's files and draws, so a refused write stops it at
   once. The guide asks about sending a sketch only in a session that has the
-  tool to send it with, and otherwise says where the pages will lie. The next
-  `pkit sync` deploys the skill and both agents. Start a new session with the
-  guide after it.
+  tool to send it with, and otherwise says where the pages will lie. Once the
+  last sketch is saved, the guide also sends the sketch explorer, once, beside
+  the pages and their pictures (DEC-011 point 1). The next `pkit sync` deploys
+  the skill and both agents. Start a new session with the guide after it.

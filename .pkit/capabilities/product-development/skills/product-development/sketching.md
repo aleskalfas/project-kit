@@ -138,7 +138,10 @@ Report once the last sketcher has ended, at the next pause, never in the middle 
 4. **Send each page with its pictures,** in the order of the frames, as "Sending the person a page" in `product-development.md` says. Say in a line what to look at first, and which picture needs zooming, where the command named one.
    - **No picture could be made:** send the page alone, and say so.
    - **They said no to sending, you hold no tool for it, or it fails:** say where the page and its pictures lie on the computer.
-5. **Ask what is theirs to say,** once they have looked. It may be a detail nobody described, a mark the sketcher thinks would help, or a better name it guessed. The last two stand only in its message.
+5. **Send the sketch explorer, once,** after the last page. `pkit product explore <product> --no-open` builds it and prints its path. It holds every sketch of the product, the new ones among them, so one is enough however many were drawn. The first time in a session, say in a sentence what it holds.
+   - **It cannot be built:** say so in a line, and go on. The pages and the pictures are sent all the same.
+   - **They said no to sending, you hold no tool for it, or it fails:** say where it lies on the computer, as you say it of the pages.
+6. **Ask what is theirs to say,** once they have looked. It may be a detail nobody described, a mark the sketcher thinks would help, or a better name it guessed. The last two stand only in its message.
 
 **Where a sketch was saved and its request is still open,** the save was cut short at its very end. `pkit product show <sketch>` then names that request beside its latest version. The sketch is whole. Finish the save with the sketcher's own command, which marks the request fulfilled and saves nothing twice:
 
@@ -252,4 +255,10 @@ You start two `product-sketcher` agents in the background. One is told "cafe, ca
 
 Once both have ended, `pkit product show cafe` lists two storyboards and no open request. You make the six pictures in one run and look at each. In the wheel's last frame, the lit lamp is hard to tell from the dark one.
 
-You send each page with its three pictures, say so of that frame, and ask which way they would try. Then you commit both.
+You send each page with its three pictures, and say so of that frame. Then you build the explorer, and send it once for both:
+
+```
+pkit product explore cafe --no-open
+```
+
+You say that it holds every sketch of the café, with the words they asked for each in. You ask which way they would try, and then commit both sketches.
