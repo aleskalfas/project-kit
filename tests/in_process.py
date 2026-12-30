@@ -218,7 +218,8 @@ _DECODED = (("utf-8", "replace"), (None, None))
 def _project_management(original: Callable[..., Any], pkit: Runner) -> Callable[..., Any]:
     """project-management's `_run(argv, **options)`, `subprocess.run`'s signature: the
     in-process `pkit` in its place, with three keywords its calls give besides the ones it
-    models. Their bound, `timeout`, is not used, as nothing bounds a call in this process.
+    models. It finds no session (`answer_no_session`), so a test's run is a person's. Their
+    bound, `timeout`, is not used, as nothing bounds a call in this process.
     An `env` that is the caller's environment with routing off is the one the in-process
     `pkit` runs in, and UTF-8 with `replace` is the decoding it gives. Any other `env` or
     decoding is refused, as a keyword it does not model is."""
@@ -234,6 +235,8 @@ def _project_management(original: Callable[..., Any], pkit: Runner) -> Callable[
     ) -> subprocess.CompletedProcess[Any]:
         if is_account_call(argv):
             return answer_account(argv, env=env, **options)
+        if is_session_call(argv):
+            return answer_no_session(argv)
         if env is not None and dict(env) != {**os.environ, **_UNROUTED}:
             raise TypeError(
                 "the in-process `pkit` runs in the caller's environment with routing off, "
