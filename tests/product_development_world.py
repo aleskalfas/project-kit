@@ -55,7 +55,7 @@ LIB_NAMES = (
     *("fingerprint", "holding", "ids", "markup", "model"),
     "numbering",
     *("part_pictures", "picture_description", "picture_limits", "picture_viewer", "redrawing"),
-    *("running", "sentences"),
+    *("running", "sentences", "short_names"),
     "site_turns",
     *("sketch_alone", "sketch_faults", "sketch_limits", "sketch_marks", "sketch_opening"),
     *("sketch_page", "sketch_planted"),

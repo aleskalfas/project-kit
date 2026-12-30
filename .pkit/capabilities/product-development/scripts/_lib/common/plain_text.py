@@ -18,3 +18,11 @@ def capital(text: str) -> str:
     """`text`, opening with a capital letter where its first sign has one of its own."""
     first = text[:1].upper()
     return f"{first}{text[1:]}" if len(first) == 1 else text
+
+
+def first_words(text: str, most: int) -> str:
+    """The first words of `text`, as many as `most`, without a stop or a dash at their end, and with
+    the mark that some are left out where they are."""
+    words = text.split()
+    kept = " ".join(words[:most]).rstrip(" .,;:-\u2013\u2014")
+    return f"{kept}\u2026" if kept and len(words) > most else kept
