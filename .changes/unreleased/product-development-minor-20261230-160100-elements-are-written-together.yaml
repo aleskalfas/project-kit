@@ -1,0 +1,12 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  One yes writes all the elements a sketch lacks (#4311). `pkit product element
+  new-together <product>` takes several at once, product and scene alike, each
+  with its name, its mark and what it is for, `--element <name> product|scene
+  <purpose>`, and, where you know it, how it works, `--how-it-works`, and what
+  contains it, `--container`: an element the product holds, or another of the
+  same call. All are written, or none. `element new-scene` stays, for scene
+  elements alone.

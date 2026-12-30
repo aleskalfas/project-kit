@@ -140,11 +140,14 @@ def _requests(held: Holdings, product: str) -> Iterator[Event]:
 
 
 def _named_by(held: Holdings, data: Mapping[str, Any]) -> list[str]:
-    """The elements the request `data` names, to draw, to change or in a note, by their present
-    ids."""
+    """The elements the request `data` names, to draw, to change, in a note or in a frame, by their
+    present ids."""
     named = [*kinds.DRAWS.ids(data), *requests.drawn_anew(data)]
     for note in requests.notes(data):
         named += kinds.INVOLVES.ids(note)
+    for frame in requests.frames(data):
+        for each in requests.element_states(frame):
+            named += requests.STANDS_IN.ids(each)
     return _held_of(held, named)
 
 

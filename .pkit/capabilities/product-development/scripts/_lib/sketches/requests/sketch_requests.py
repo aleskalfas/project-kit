@@ -1,11 +1,12 @@
 """A product's sketch requests, worked out each time they are read (product-development DEC-007
 point 5): a request's state, open, withdrawn or fulfilled; what it serves; the elements it brings,
-its elements' branches; its annotations and behaviour notes, each by its number; the field pictures
-it names (DEC-010 point 9); the sketch it draws again, where it does, and its answer to each reason
-that sketch needs a look; the elements it asks to be changed or drawn afresh (DEC-008 point 4); its
-starts, each a sketcher started on it; the requests that name an element, whether to draw it or in a
-note; and each reference a request keeps, wherever it lies in it. What a request that redraws leaves
-to its sketch's earlier ones is `sketch_versions`'."""
+its elements' branches; its annotations and behaviour notes, each by its number; what it says of
+each frame of a storyboard; the field pictures it names (DEC-010 point 9); the sketch it draws
+again, where it does, and its answer to each reason that sketch needs a look; the elements it asks
+to be changed or drawn afresh (DEC-008 point 4); its starts, each a sketcher started on it; the
+requests that name an element, whether to draw it or in a note; and each reference a request keeps,
+wherever it lies in it. What a request that redraws leaves to its sketch's earlier ones is
+`sketch_versions`'."""
 
 from __future__ import annotations
 
@@ -30,6 +31,8 @@ QUESTION = shaping.QUESTION
 FIELD_PICTURES = "field-pictures"
 ANNOTATIONS = "annotations"
 NOTES = "behaviour-notes"
+FRAMES = "frames"
+ELEMENT_STATES = "states"
 NUMBER = "number"
 WORDS = "words"
 STARTS = "starts"
@@ -97,6 +100,11 @@ CHANGES_ONE = Refs(
     "change", {"element": ids.ELEMENT_NAMESPACE}, "The element to change.", single=True
 )
 
+#: The element a storyboard's request says the state of, in a frame.
+STANDS_IN = Refs(
+    "frame", {"element": ids.ELEMENT_NAMESPACE}, "The element whose state it says.", single=True
+)
+
 
 def of_product(held: Holdings, product: str) -> dict[str, Record]:
     """The sketch requests of `product`, by their ids, in id order."""
@@ -140,6 +148,19 @@ def annotations(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 def notes(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     """The behaviour notes the request `data` holds, in their order."""
     return [as_mapping(each) for each in as_list(data.get(NOTES))]
+
+
+def frames(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """What the request `data` says of each frame of its storyboard, in the frames' order: its
+    number, the person's words for what happens there, and the state of each element that
+    matters."""
+    return [as_mapping(each) for each in as_list(data.get(FRAMES))]
+
+
+def element_states(frame: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The state of each element that matters in `frame`, each an element with the person's
+    words."""
+    return [as_mapping(each) for each in as_list(frame.get(ELEMENT_STATES))]
 
 
 def field_pictures(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
@@ -218,8 +239,8 @@ def offered_to_place(start: Mapping[str, Any]) -> frozenset[str]:
 
 
 def naming(held: Holdings, element_id: str) -> dict[str, Record]:
-    """Each sketch request that names the element `element_id`, to draw it or in a behaviour note,
-    by its id."""
+    """Each sketch request that names the element `element_id`, to draw it, in a behaviour note or
+    in a frame, by its id."""
     named = ids.named(element_id)
     if named is None or named.product is None:
         return {}
@@ -228,6 +249,7 @@ def naming(held: Holdings, element_id: str) -> dict[str, Record]:
         for request_id, record in of_product(held, named.product).items()
         if elements.concerns(record.data, element_id)
         or notes_naming(record.data, element_id)
+        or frames_naming(record.data, element_id)
         or ids.read_numbered(element_id) in map(ids.read_numbered, drawn_anew(record.data))
     }
 
@@ -237,11 +259,23 @@ def notes_naming(data: Mapping[str, Any], element_id: str) -> list[Mapping[str, 
     return [note for note in notes(data) if elements.concerns(note, element_id)]
 
 
+def frames_naming(data: Mapping[str, Any], element_id: str) -> list[tuple[Any, str]]:
+    """The number of each frame in which the request `data` says the state of the element
+    `element_id`, with the person's words for it."""
+    number = ids.read_numbered(element_id)
+    return [
+        (frame.get(NUMBER), str(each.get(WORDS) or ""))
+        for frame in frames(data)
+        for each in element_states(frame)
+        if number is not None and number in map(ids.read_numbered, STANDS_IN.ids(each))
+    ]
+
+
 def references(data: Mapping[str, Any]) -> list[Reference]:
     """Each reference the request `data` keeps: what it serves, the sketch it draws again, the
     elements it names to draw, those it asks to be changed or drawn afresh, those each behaviour
-    note names, and the sketch a save made from it. What a start or an answer to a reason recorded
-    is held by an element's number, and is no reference."""
+    note names, those it says the state of in a frame, and the sketch a save made from it. What a
+    start or an answer to a reason recorded is held by an element's number, and is no reference."""
     found = [
         *under(f"/{SERVES}", kinds.SERVES.references(as_mapping(data.get(SERVES)))),
         *REDRAWS.references(data),
@@ -252,6 +286,10 @@ def references(data: Mapping[str, Any]) -> list[Reference]:
         found += under(f"/{CHANGED}/{index}", CHANGES_ONE.references(one))
     for index, note in enumerate(notes(data)):
         found += under(f"/{NOTES}/{index}", kinds.INVOLVES.references(note))
+    for index, frame in enumerate(frames(data)):
+        for place, each in enumerate(element_states(frame)):
+            at = f"/{FRAMES}/{index}/{ELEMENT_STATES}/{place}"
+            found += under(at, STANDS_IN.references(each))
     for index, entry in enumerate(as_list(data.get(shaping.STATES))):
         found += under(f"/{shaping.STATES}/{index}", MADE_IN.references(as_mapping(entry)))
     return found

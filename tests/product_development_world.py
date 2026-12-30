@@ -74,6 +74,7 @@ COMMANDS = (
     "element_move",
     "element_new",
     "element_new_scene",
+    "element_new_together",
     "element_rename",
     "element_retire",
     "explore",

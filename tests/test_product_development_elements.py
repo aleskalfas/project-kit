@@ -1,5 +1,5 @@
 """product-development's element tree (DEC-007 point 3): an element written, changed, renamed,
-moved, marked and retired only on the person's word, several scene elements on one; its id read by
+moved, marked and retired only on the person's word, several on one; its id read by
 its number, a rename changing its file, its file's name and every data file that refers to it, all
 or none, and no fingerprint; its history keeping what stood before each change, with why, who and
 the moment; a move to product clearing what it stood for; the tree refusing a cycle and ignoring the
@@ -146,6 +146,7 @@ def test_an_element_is_written_only_on_the_persons_yes_to_its_words(here: World)
     ("command", "argv"),
     [
         ("element_new_scene", (PRODUCT, "--element", "wet-street", "Sets the moment")),
+        ("element_new_together", (PRODUCT, "--element", "tool-wall", "product", "Holds tools")),
         ("element_change", (VAN, "--purpose", "Carries the mechanic", *WHY)),
         ("element_rename", (VAN, "--name", "workshop-van", *WHY)),
         ("element_move", (DRAWER, "--no-container", *WHY)),
@@ -185,6 +186,82 @@ def test_several_scene_elements_are_written_all_or_none(tree: World) -> None:
     assert "repair-van" in refused(tree, "element_new_scene", PRODUCT, *taken, DECIDED)
     twice = ("--element", "wet-street", "Is where", "--element", "wet-street", "Again")
     assert "twice" in refused(tree, "element_new_scene", PRODUCT, *twice, DECIDED)
+
+
+#: A counter with a lamp, and a guest beside them, the lamp given before what contains it.
+TOGETHER = (
+    *("--element", "ready-lamp", "product", "Says the order is taken"),
+    *("--element", "order-panel", "product", "Takes the order"),
+    *("--element", "waiting-guest", "scene", "Orders"),
+    *("--how-it-works", "ready-lamp", "Lights half a second after the choice"),
+)
+
+
+def test_several_elements_are_written_on_one_yes_one_inside_another(tree: World) -> None:
+    within = ("--container", "ready-lamp", "order-panel", "--container", "order-panel", VAN)
+    before = snapshot(tree.root)
+    done = tree.run(
+        "element_new_together", PRODUCT, *TOGETHER, *within, terminal=True, answers=[False]
+    )
+    assert done.code != 0 and snapshot(tree.root) == before
+
+    done = tree.run(
+        "element_new_together", PRODUCT, *TOGETHER, *within, terminal=True, answers=[True]
+    )
+
+    assert done.code == 0, done.err
+    lamp, panel, guest = (
+        f"{PRODUCT}--el-{each}"
+        for each in ("006-ready-lamp", "007-order-panel", "008-waiting-guest")
+    )
+    [asked] = done.asked
+    for said in (
+        lamp,
+        panel,
+        guest,
+        VAN,
+        "Takes the order",
+        "Lights half a second",
+        "marked scene",
+    ):
+        assert said in asked
+    assert all(each in done.out for each in (lamp, panel, guest))
+    data = data_of(tree, lamp)
+    assert (data["mark"], data["purpose"]) == ("product", "Says the order is taken")
+    assert data["how-it-works"] == "Lights half a second after the choice"
+    assert data["container"] == f"[element:{panel}]"
+    assert data_of(tree, panel)["container"] == f"[element:{VAN}]"
+    assert not {"container", "how-it-works"} & set(data_of(tree, guest))
+    assert data_of(tree, guest)["mark"] == "scene"
+    assert errors(tree) == [] and unresolved(tree) == []
+
+
+@pytest.mark.parametrize(
+    ("more", "why"),
+    [
+        (("--element", "repair-van", "product", "Comes"), "repair-van"),
+        (("--element", "ready-lamp", "scene", "Again"), "twice"),
+        (("--element", "price-tag", "thing", "Says it"), "`thing`"),
+        (("--element", "price-tag", "product", " "), "no purpose"),
+        (("--how-it-works", "price-tag", "Hangs"), "no element of this call"),
+        (("--how-it-works", "ready-lamp", "Glows"), "twice"),
+        (("--container", "ready-lamp", "price-tag"), "no element of this call"),
+        (("--container", "ready-lamp", f"{PRODUCT}--el-099-lost"), "el-099-lost"),
+        (("--container", "ready-lamp", "ready-lamp"), "contain itself"),
+        (
+            (
+                *("--container", "ready-lamp", "order-panel"),
+                *("--container", "order-panel", "waiting-guest"),
+                *("--container", "waiting-guest", "ready-lamp"),
+            ),
+            "contain itself",
+        ),
+    ],
+)
+def test_several_elements_are_written_all_or_none(
+    tree: World, more: tuple[str, ...], why: str
+) -> None:
+    assert why in refused(tree, "element_new_together", PRODUCT, *TOGETHER, *more, DECIDED)
 
 
 @pytest.mark.parametrize("name", ["Arrival-Notice", "arrival notice", "arrival-notice-2", "2-van"])

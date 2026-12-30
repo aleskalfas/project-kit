@@ -401,6 +401,21 @@ def test_a_view_that_draws_nothing_in_a_state_it_declares_is_found(opens: Any) -
     assert found(opens(declared.replace("full empty", "full half"))) == []
 
 
+def test_the_state_a_part_names_as_the_page_loads_is_gone_through_there_alone(opens: Any) -> None:
+    empties = FOLLOWS.format(
+        does="root.querySelector('rect').style.display = state === 'empty' ? 'none' : '';"
+    )
+    drawing = view(BOX + empties, 'data-states="full empty"')
+    came = opens(page(part(drawing, 'data-state="full"')))
+    assert [each.name for each in came.pictures] == ["01-as-it-loads.png", "02-dial--empty.png"]
+    assert "`dial` draws nothing in its state `empty`" in the_one(came)[1]
+    blank = opens(page(part(drawing, 'data-state="empty"')))
+    assert [each.name for each in blank.pictures] == ["01-as-it-loads.png", "02-dial--full.png"]
+    label, message = the_one(blank)
+    assert label == "state" and "`dial` draws nothing in its state `empty`" in message
+    assert "as the page loads" in message
+
+
 def test_a_state_of_a_view_inside_another_is_shown_too(opens: Any) -> None:
     fails = FOLLOWS.format(does="if (state === 'open') missing.tray();")
     drawer = part(view(BOX + fails, 'data-states="shut open"', "vw-001-el-002-a"), name="drawer")
@@ -704,14 +719,12 @@ def test_the_rehearsals_dial_is_found_too_small_and_the_mended_one_passes(
 
     assert mended.code == 0, mended.out
     assert "not opened" not in mended.out and "opened in" in mended.out
-    assert "5 states" in mended.out and "never two at once" in mended.out
+    assert "3 states" in mended.out and "never two at once" in mended.out
     names = sorted(each.name for each in pictures.iterdir())
     assert names == [
         "01-as-it-loads.png",
-        "02-control-panel--idle.png",
-        "03-control-panel--brewing.png",
-        "04-control-panel--pressure-dial--at-rest.png",
-        "05-control-panel--pressure-dial--under-pressure.png",
+        "02-control-panel--brewing.png",
+        "03-control-panel--pressure-dial--under-pressure.png",
         "view-01-vw-001-el-001-a.png",
         "view-02-vw-001-el-002-a.png",
     ]
@@ -725,7 +738,7 @@ def test_the_rehearsals_street_scene_passes(
     here = product(tmp_path, monkeypatch, STREET, CART)
     done = rehearsed(here, STREET, "coffee-cart-street.html")
     assert done.code == 0, done.out
-    assert "opened in" in done.out and "3 states" in done.out
+    assert "opened in" in done.out and "2 states" in done.out
 
 
 @pytest.mark.usefixtures("needs_a_browser")

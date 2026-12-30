@@ -1,10 +1,10 @@
 """What a sketch request asks a sketcher to draw, as plain values the check of a page reads: the
 request's number and kind, the elements it names and those they bring, as the element tree now
-stands or as it stood when a page was saved, those to be changed or drawn afresh, and its
-annotations and behaviour notes by their numbers; the views a page may carry unchanged, the kept
-ones and those of a version it redraws, each with why it may not where so; and, where it draws a
-sketch again, the names its parts keep and the sketch's notes (DEC-007 points 2 and 5; DEC-008
-points 4 and 7). An element is told by its number throughout (point 3)."""
+stands or as it stood when a page was saved, those to be changed or drawn afresh, its annotations
+and behaviour notes by their numbers, and the numbers of the frames it tells of; the views a page
+may carry unchanged, the kept ones and those of a version it redraws, each with why it may not where
+so; and, where it draws a sketch again, the names its parts keep and the sketch's notes (DEC-007
+points 2 and 5; DEC-008 points 4 and 7). An element is told by its number throughout (point 3)."""
 
 from __future__ import annotations
 
@@ -50,7 +50,8 @@ class Redraw:
 @dataclass(frozen=True)
 class Asked:
     """What a request asks: its number, whether for a storyboard, the numbers of the elements it
-    names and of all those bring, the numbers of its annotations, the notes to draw, every element
+    names and of all those bring, the numbers of its annotations, the notes to draw, the numbers of
+    the `frames` of a storyboard it says what happens in, every element
     the product holds, by its number, the numbers of those to be drawn `anew`, changed or afresh,
     what it asks of the version it redraws, None for a new sketch, the numbers of the sketch's notes
     that are set aside, and each view a page may carry, by its code, those of the version redrawn
@@ -67,6 +68,7 @@ class Asked:
     anew: frozenset[int] = frozenset()
     redraw: Redraw | None = None
     aside: frozenset[int] = frozenset()
+    frames: tuple[int, ...] = ()
     views: Mapping[str, str | None] = field(default_factory=dict)
 
     def carries(self, code: str | None) -> bool:
@@ -126,6 +128,7 @@ def _asked(
         anew=anew,
         redraw=_redraw(data, earlier),
         aside=gone,
+        frames=tuple(_given(each) for each in requests.frames(data)),
         views=carried(drawn_on.known(held, product), tree, anew, number, earlier),
     )
 

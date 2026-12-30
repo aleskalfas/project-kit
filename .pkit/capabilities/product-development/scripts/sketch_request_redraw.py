@@ -8,13 +8,15 @@
 """product-development capability — sketch request redraw, `pkit product sketch request redraw
 <sketch> --version <number> --slug --asks <text> [--elements <id>...] [--change <element> <text>
 <view>...]... [--afresh <id>...] [--annotation <text>]... [--drop-annotation <number>...] [--note
-<text> <element>...]... [--field-picture <picture> <text>]... [--drop-field-picture <picture>...]
+<text> <element>...]... [--frame <number> <text> [<element> <state>]...]... [--drop-frame
+<number>...] [--field-picture <picture> <text>]... [--drop-field-picture <picture>...]
 [--changes-for <reason>...] [--still-holds <reason>...] [--new-style] [--person-decided]`: write a
 request to draw a sketch again as its next version, on the person's yes (DEC-007 point 5; DEC-008
 point 4). It draws the elements of the request before it unless --elements names others, brings that
 request's annotations and every behaviour note of the sketch not set aside, each under its number,
 and gives each one added a number no request of the sketch used. It brings the field pictures that
-request named too, unless one is dropped or named again with other words (DEC-010 point 9). What the
+request named too, unless one is dropped or named again with other words (DEC-010 point 9), and,
+for a storyboard, what it said of each frame, likewise. What the
 sketch serves, its question and its kind stay those of its first request. Every view of the version
 redrawn stays unchanged, but for the elements --change and --afresh name, and those that may stand
 in no new version. A change starts from views of that version, or kept ones, retired or not. Where
@@ -22,13 +24,13 @@ the sketch needs a look, the person says of each reason, by its name, whether th
 for it or still holds. The style stays that version's, unless --new-style. It starts no sketcher.
 
 Refused, with nothing written: for a sketch the location does not hold or one set aside, a version
-that is not its latest, an element retired or not held, a note, brought or new, naming an element
-the request does not bring, an element to change with no words or no view that shows it, one each
-kept view of which is retired and of which the request says nothing, a reason left unanswered,
-answered both ways or not there, one said to hold that no new version may show, one said to change
-the drawing for what nothing is asked of, a field picture of another product, one no record holds or
-one removed, and --new-style where the style did not change. The
-person's word: asked at a terminal, needed off one."""
+that is not its latest, an element retired or not held, a note or a frame, brought or new, naming an
+element the request does not bring, a frame of a sketch that is no storyboard, an element to change
+with no words or no view that shows it, one each kept view of which is retired and of which the
+request says nothing, a reason left unanswered, answered both ways or not there, one said to hold
+that no new version may show, one said to change the drawing for what nothing is asked of, a field
+picture of another product, one no record holds or one removed, and --new-style where the style did
+not change. The person's word: asked at a terminal, needed off one."""
 
 from __future__ import annotations
 
@@ -50,6 +52,7 @@ from _lib.sketches.kept_views import kept_views
 from _lib.sketches.requests import (
     sketch_anew_writes,
     sketch_field_pictures,
+    sketch_frame_words,
     sketch_redraw_writes,
     sketch_request_asking,
     sketch_request_writes,
@@ -62,8 +65,8 @@ def parser() -> argparse.ArgumentParser:
     made = argparse.ArgumentParser(
         prog="pkit product sketch request redraw",
         description="Write a request to draw a sketch again as its next version, on your yes to "
-        "its words. It brings the sketch's annotations and behaviour notes, and starts no "
-        "sketcher. Asked at a terminal, needed off one.",
+        "its words. It brings the sketch's annotations and behaviour notes, and what was said of a "
+        "storyboard's frames, and starts no sketcher. Asked at a terminal, needed off one.",
         epilog="Example: pkit product sketch request redraw bike-repair--sk-001-booking-screen "
         "--version 1 --slug soonest-slot-first --asks 'Show the soonest slot first' --change "
         "bike-repair--el-007-slot-picker 'The soonest slot on top' vw-001-el-007-a --changes-for "
@@ -95,6 +98,8 @@ def parser() -> argparse.ArgumentParser:
         metavar="NUMBER",
         help="Each annotation of the sketch to leave out, by its number.",
     )
+    sketch_frame_words.flag(made)
+    sketch_frame_words.drop_flag(made)
     sketch_request_asking.field_picture_flag(made)
     made.add_argument(
         sketch_field_pictures.DROP_FLAG,
@@ -178,6 +183,16 @@ def _content(args: argparse.Namespace, acted: Acted, version: Mapping[str, Any])
     content |= {requests.ANNOTATIONS: annotated} if annotated else {}
     noted = sketch_redraw_writes.notes(held, product, sketch, args.note, brought)
     content |= {requests.NOTES: noted} if noted else {}
+    purpose = sketch_versions.purpose_of(held, sketch)
+    content |= sketch_frame_words.content(
+        held,
+        product,
+        args.frame,
+        brought,
+        storyboard=purpose.get(requests.KIND) == requests.STORYBOARD,
+        before=requests.frames(before.data) if before is not None else (),
+        dropped=args.drop_frame,
+    )
     return content | sketch_field_pictures.content(
         held,
         product,
@@ -208,6 +223,8 @@ def _question(
         *sketch_request_asking.annotated(requests.annotations(data)),
         *(f"annotation {each} dropped" for each in args.drop_annotation),
         *sketch_request_asking.noted(notes),
+        *sketch_frame_words.asked(data),
+        *(f"nothing said of frame {each} any longer" for each in args.drop_frame),
         *sketch_field_pictures.asked(ctx.root, acted.held, data),
         *(f"field picture `{each}` dropped" for each in args.drop_field_picture),
         *_style(data, restyled=restyled),

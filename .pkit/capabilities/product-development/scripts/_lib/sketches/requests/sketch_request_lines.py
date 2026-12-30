@@ -3,9 +3,9 @@
 what it asks for and whether a sketcher was started on it; and one request, with what it serves, its
 question, the version it redraws and what changes of it, the elements it names and those they bring,
 its field pictures, its annotations and behaviour notes, those a sketch drawn again brings among
-them, its states and each start of a sketcher; and the requests that name one element, each with its
-behaviour notes that do. Each is worked out from the files and never stored, and returned as lines
-for the command to print."""
+them, what it says of each frame, its states and each start of a sketcher; and the requests that
+name one element, each with its behaviour notes and its frames that do. Each is worked out from the
+files and never stored, and returned as lines for the command to print."""
 
 from __future__ import annotations
 
@@ -80,6 +80,7 @@ def request_lines(held: Holdings, request_id: str, record: Record) -> list[str]:
     for note in notes:
         lines.append(f"    {_numbered(note)}")
         lines.append(f"      names {', '.join(kinds.INVOLVES.ids(note))}")
+    lines += frame_lines(data)
     lines.append("  states, the latest last:")
     lines += [f"    {_state(each)}" for each in shaping.states(data)]
     starts = requests.starts(data)
@@ -95,7 +96,8 @@ def request_lines(held: Holdings, request_id: str, record: Record) -> list[str]:
 
 def naming_lines(held: Holdings, element_id: str) -> list[str]:
     """The lines that list the sketch requests that name the element `element_id`, each with its
-    state, its question and each of its behaviour notes that names the element."""
+    state, its question, each of its behaviour notes that names the element and its state in each
+    frame that says it."""
     found = requests.naming(held, element_id)
     lines = ["  sketch requests naming it:" if found else "  sketch requests naming it: none"]
     for request_id, record in found.items():
@@ -109,6 +111,21 @@ def naming_lines(held: Holdings, element_id: str) -> list[str]:
             number = note.get(requests.NUMBER, "")
             gone = ", set aside" if number in aside else ""
             lines.append(f"      behaviour note {number}{gone}: {words}")
+        for number, stands in requests.frames_naming(record.data, element_id):
+            lines.append(f"      in frame {number}: {_line(stands)}")
+    return lines
+
+
+def frame_lines(data: Mapping[str, Any]) -> list[str]:
+    """The lines that say what the request `data` tells of each frame of its storyboard; none where
+    it tells of none."""
+    told = requests.frames(data)
+    lines = ["  what happens, frame by frame:"] if told else []
+    for frame in told:
+        lines.append(f"    {_numbered(frame)}")
+        for each in requests.element_states(frame):
+            named = ", ".join(requests.STANDS_IN.ids(each))
+            lines.append(f"      {named}: {_line(as_text(each.get(requests.WORDS)) or '')}")
     return lines
 
 

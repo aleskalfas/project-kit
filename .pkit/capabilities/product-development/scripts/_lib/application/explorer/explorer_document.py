@@ -232,6 +232,19 @@ def _request(held: Holdings, product: str, record: Record) -> dict[str, Any]:
             {**_numbered(each), "elements": _present(held, kinds.INVOLVES.ids(each))}
             for each in requests.notes(data)
         ],
+        "frames": [
+            {
+                **_numbered(each),
+                "states": [
+                    {
+                        "element": next(iter(_present(held, requests.STANDS_IN.ids(state))), None),
+                        "words": as_text(state.get(requests.WORDS)),
+                    }
+                    for state in requests.element_states(each)
+                ],
+            }
+            for each in requests.frames(data)
+        ],
         "made": [
             ids.version_cited(sketch, state.entry.get(requests.VERSION, ""))
             for state in shaping.states(data)

@@ -5,17 +5,20 @@
 #   "ruamel.yaml==0.19.1",
 # ]
 # ///
-"""product-development capability — pictures, `pkit product pictures <id>...`: write a picture of
-each sketch or kept view named, in each state, for whoever looks at it before asking what still
-holds (DEC-008 point 8). It opens the saved page of a sketch's latest version, and a kept view on a
-page of its own at the size it was drawn, as the sketch check opens a page, in a browser the person
-already has (DEC-009). The pictures go into `.agent-workspace/product-development/pictures/<id>/`,
-in place of those it wrote before of the same drawing, and any words in them are data. It changes
-nothing of the product. Refused for an id that names no sketch and no kept view, and where no
-browser works here, with why.
+"""product-development capability — pictures, `pkit product pictures <id>... [--frames]`: write a
+picture of each sketch or kept view named, in each state, for whoever looks at it before asking what
+still holds (DEC-008 point 8). With --frames, for whoever reads on a phone (DEC-011 point 1), it
+writes a picture of each frame of a storyboard by itself, once, as the page first shows it, wide
+enough to stay sharp there, and one picture of any other sketch or view, whole. It names each whose
+lettering is too small to read there unless zoomed. It opens the saved page of a sketch's latest
+version, and a kept view on a page of its own at the size it was drawn, as the sketch check opens a
+page, in a browser the person already has (DEC-009). The pictures go into
+`.agent-workspace/product-development/pictures/<id>/`, in place of those it wrote before of the same
+drawing, and any words in them are data. It changes nothing of the product. Refused for an id that
+names no sketch and no kept view, and where no browser works here, with why.
 
 Exit codes:
-  0  a picture of each, in each state
+  0  a picture of each, in each state, or with --frames of each frame
   1  refused, or one of them could not be pictured whole
   2  usage
 """
@@ -39,7 +42,13 @@ from _lib.sketches import drawing_decided, sketches
 from _lib.sketches.checks import sketch_limits
 from _lib.sketches.checks.sketch_faults import STOPS
 from _lib.sketches.kept_views import kept_view_page
-from _lib.sketches.opening import sketch_opened_lines, sketch_opening, sketch_pictures
+from _lib.sketches.opening import (
+    sketch_framed,
+    sketch_opened_lines,
+    sketch_opening,
+    sketch_pictures,
+)
+from _lib.sketches.opening.sketch_framed import Framed
 from _lib.sketches.opening.sketch_opening import Opened
 from _lib.sketches.saving import sketch_page, sketch_saved
 
@@ -61,6 +70,13 @@ def parser() -> argparse.ArgumentParser:
         metavar="id",
         help="The id of a sketch, whose latest version is pictured, or of a kept view.",
     )
+    made.add_argument(
+        "--frames",
+        action="store_true",
+        help="For a phone: each frame of a storyboard by itself, once, as the page first shows it, "
+        "in place of every state. A sketch without frames, or a kept view, gives one picture, "
+        "whole, to zoom into.",
+    )
     return made
 
 
@@ -71,20 +87,22 @@ def run(args: argparse.Namespace, ctx: Context) -> int:
     named = [recording.found(seen.held, each, drawing_decided.KINDS) for each in args.ids]
     whole = True
     for hit in {str(each.record.data["id"]): each for each in named}.values():
-        whole = _picture(ctx, hit) and whole
+        whole = _picture(ctx, hit, by_frame=args.frames) and whole
     return acting.DONE if whole else acting.REFUSED
 
 
-def _picture(ctx: Context, hit: model.Found) -> bool:
-    """Write the pictures of the drawing `hit`; whether each of its states is among them. Raises
-    Refused where no browser opened it."""
+def _picture(ctx: Context, hit: model.Found, *, by_frame: bool) -> bool:
+    """Write the pictures of the drawing `hit`; whether each of its states, or, `by_frame`, each of
+    its frames, is among them. Raises Refused where no browser opened it."""
     drawing_id = str(hit.record.data["id"])
     folder = _folder(ctx.root, drawing_id)
-    opened = sketch_opening.opened(ctx.root, _page(ctx.root, hit))
+    page = _page(ctx.root, hit)
+    framed = sketch_framed.framed(ctx.root, page) if by_frame else None
+    opened = framed.opened if framed is not None else sketch_opening.opened(ctx.root, page)
     if opened.by is None:
         raise Refused(f"no picture of `{drawing_id}` could be made: {opened.why_not}")
     sketch_pictures.write_into(folder, opened.pictures)
-    for line in _said(drawing_id, folder.relative_to(ctx.root).as_posix(), opened):
+    for line in _said(drawing_id, folder.relative_to(ctx.root).as_posix(), opened, framed):
         ctx.say(line)
     stopped = [each.message for each in opened.faults if each.label == STOPS]
     for each in stopped:
@@ -119,11 +137,19 @@ def _page(root: Path, hit: model.Found) -> str:
     return kept_view_page.on_a_sketch(kept, sketch_limits.read().drawing_width)
 
 
-def _said(drawing_id: str, folder: str, opened: Opened) -> Iterator[str]:
+def _said(drawing_id: str, folder: str, opened: Opened, framed: Framed | None) -> Iterator[str]:
     many = count(len(opened.pictures), "picture", "pictures")
     yield f"{many} of `{drawing_id}` in `{folder}/`:"
     yield from (f"  {folder}/{each.name}" for each in opened.pictures)
-    yield from sketch_opened_lines.lines(opened)
+    if framed is None:
+        yield from sketch_opened_lines.lines(opened)
+        return
+    yield from sketch_opened_lines.framed(opened)
+    for name, high in framed.too_small.items():
+        yield (
+            f"On a phone the smallest lettering of `{name}` stands about {high:.0f} pixels high, "
+            f"too small to read without zooming in."
+        )
 
 
 def main() -> int:

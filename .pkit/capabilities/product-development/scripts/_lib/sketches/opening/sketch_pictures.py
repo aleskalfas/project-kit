@@ -2,9 +2,9 @@
 in `pictures/` of the sketcher's own folder, in place of those of an earlier run: one of each state,
 numbered in the order they were shown, and one of each new view beside those it followed, numbered
 in the page's order. The pictures of a saved sketch or a kept view are written the same way, into a
-folder of their own (`pictures`). Their names are made here, from what the page calls its states and
-its views. Two of those may read alike in a file's name, so the number is what keeps the names
-apart."""
+folder of their own (`pictures`), and so are those of a storyboard's frames, each by itself. Their
+names are made here, from what the page calls its states and its views. Two of those may read alike
+in a file's name, so the number is what keeps the names apart."""
 
 from __future__ import annotations
 
@@ -40,6 +40,14 @@ def of_state(number: int, state: State, png: bytes) -> Picture:
         whose = "page" if state.called is None else state.called
         named = f"{_plain(whose)}--{_plain(state.name)}"
     return Picture(f"{number:02d}-{named[:LONGEST]}.png", png)
+
+
+def of_frame(place: int | None, png: bytes) -> Picture:
+    """The picture of a storyboard's frame at `place` by itself, such as `frame-03.png`, or, with
+    none, of a whole sketch, as the state it loads in is named."""
+    if place is None:
+        return of_state(1, State(), png)
+    return Picture(f"frame-{place:02d}.png", png)
 
 
 def of_view(number: int, code: str, png: bytes) -> Picture:

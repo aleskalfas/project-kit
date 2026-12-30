@@ -8,25 +8,25 @@
 """product-development capability — sketch request new, `pkit product sketch request new <product>
 --slug --kind sketch|storyboard --serves <id> --question --elements <id>... [--change <element>
 <text> <view>...]... [--afresh <id>...] [--annotation <text>]... [--note <text> <element>...]...
-[--field-picture <picture> <text>]... [--sketch-slug] [--person-decided]`: write a request for a new
-sketch or storyboard of a product on the person's yes (DEC-007 point 5): the elements to draw, each
-bringing all it contains, what the sketch serves, the one question it answers, and the annotations
-and behaviour notes asked for, each numbered within the request, with who gave them and the moment.
-An element is drawn as its kept views show it, unless --change says what changes of it and which
-kept views, retired or not, to start from, or --afresh has it drawn without looking at them (DEC-008
-point 4). A field picture named with what to take from it is one the sketcher sees, and it sees no
-other (DEC-010 point 9).
-Its id is the product's, `rq`, the next number never given within the product and the slug,
-`<product>--rq-<NNN>-<slug>`, written to the product's folder. The sketch takes a slug of its own
-through `--sketch-slug`, the request's where it is left out. A product with no style file yet gets
-one with it, how its sketches look, a copy of the one the capability ships, with its reference
-drawing (point 6). It starts no sketcher. Refused for a product the location does not
-hold, a slug of another form, a shaping point, a variation or an element of another product, an
-element retired or not held, a note naming no element or one the request does not bring, an element
-to change with no words or no kept view that shows it, a field picture of another product, one no
-record holds or one removed, and an element to draw each kept view of
-which is retired, of which the request says nothing. The
-person's word: asked at a terminal, needed off one."""
+[--frame <number> <text> [<element> <state>]...]... [--field-picture <picture> <text>]...
+[--sketch-slug] [--person-decided]`: write a request for a new sketch or storyboard of a product on
+the person's yes (DEC-007 point 5): the elements to draw, each bringing all it contains, what the
+sketch serves, the one question it answers, and the annotations and behaviour notes asked for, each
+numbered within the request, with who gave them and the moment. An element is drawn as its kept
+views show it, unless --change says what changes of it and which kept views, retired or not, to
+start from, or --afresh has it drawn without looking at them (DEC-008 point 4). For a storyboard,
+--frame says what happens in a frame and the state of each element that matters there. A field
+picture named with what to take from it is one the sketcher sees, and it sees no other (DEC-010
+point 9). Its id is the product's, `rq`, the next number never given within the product and the
+slug, `<product>--rq-<NNN>-<slug>`, written to the product's folder. The sketch takes a slug of its
+own through `--sketch-slug`, the request's where it is left out. A product with no style file yet
+gets one with it, how its sketches look, a copy of the one the capability ships, with its reference
+drawing (point 6). It starts no sketcher. Refused for a product the location does not hold, a slug
+of another form, a shaping point, a variation or an element of another product, an element retired
+or not held, a note naming no element or one the request does not bring, an element to change with
+no words or no kept view that shows it, a field picture of another product, one no record holds or
+one removed, and an element to draw each kept view of which is retired, of which the request says
+nothing. The person's word: asked at a terminal, needed off one."""
 
 from __future__ import annotations
 
@@ -47,6 +47,7 @@ from _lib.sketches.kept_views import kept_views
 from _lib.sketches.requests import (
     sketch_anew_writes,
     sketch_field_pictures,
+    sketch_frame_words,
     sketch_request_asking,
     sketch_request_writes,
 )
@@ -80,6 +81,7 @@ def parser() -> argparse.ArgumentParser:
     kinds.DRAWS.add_flag(made, required=True)
     sketch_request_asking.anew_flags(made, "kept, retired ones among them")
     sketch_request_asking.mark_flags(made)
+    sketch_frame_words.flag(made)
     sketch_request_asking.field_picture_flag(made)
     acting.person_decided(made)
     return made
@@ -112,6 +114,10 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         noted = sketch_request_writes.notes(held, product, args.note, brought)
         content |= {requests.ANNOTATIONS: asked} if asked else {}
         content |= {requests.NOTES: noted} if noted else {}
+        storyboard = args.kind == requests.STORYBOARD
+        content |= sketch_frame_words.content(
+            held, product, args.frame, brought, storyboard=storyboard
+        )
         content |= sketch_field_pictures.content(held, product, args.field_picture)
         written = sketch_request_writes.put_open(ctx, files, held, product, slug, content)
         sketch_style.ensured(ctx, files, product)
@@ -134,6 +140,7 @@ def _question(ctx: Context, held: Holdings, product: str, data: Mapping[str, Any
         *sketch_request_asking.drawn_anew(data),
         *sketch_request_asking.annotated(requests.annotations(data)),
         *sketch_request_asking.noted(requests.notes(data)),
+        *sketch_frame_words.asked(data),
         *sketch_field_pictures.asked(ctx.root, held, data),
     ]
     return (

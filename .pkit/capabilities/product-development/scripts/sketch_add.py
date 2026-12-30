@@ -100,7 +100,7 @@ def parser() -> argparse.ArgumentParser:
 def run(args: argparse.Namespace, ctx: Context) -> None:
     source = Path(args.source)
     target = writes.recorded_alone(ctx.root, "a sketcher's save")
-    with numbering.locked(ctx.root):
+    with numbering.locked(ctx.root, waits=lambda: _waits(ctx)):
         files = Files(ctx.root, target)
         held = recording.held(files)
         request = sketch_handed.request(held, str(args.id))
@@ -111,6 +111,17 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         handed = sketch_handed.read(ctx.root, held, request, source)
         _save(ctx, files, held, handed)
         _remove(ctx, handed.folder)
+
+
+def _waits(ctx: Context) -> None:
+    """Say, before it waits, that another command of the capability is writing, so that a save cut
+    off meanwhile is known to have saved nothing and is run again."""
+    print(
+        "Another command is writing the product's files, such as the save of another sketch, which "
+        "may take a minute or two. This save waits for it and has written nothing yet.",
+        file=ctx.err,
+        flush=True,
+    )
 
 
 def _save(ctx: Context, files: Files, held: Holdings, handed: Handed) -> None:
