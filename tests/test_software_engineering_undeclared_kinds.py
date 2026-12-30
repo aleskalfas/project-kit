@@ -93,6 +93,17 @@ def test_a_page_a_style_and_a_browser_script_no_kind_covers_are_warned_of(
     assert _warned(adopter) == WEB_FILES
 
 
+def test_a_script_that_only_hands_the_browser_on_is_warned_of(adopter: AdopterRepo) -> None:
+    adopter.write(
+        {
+            "shop/ready.js": "$(document).ready(function () { $('#status').hide(); });\n",
+            "shop/scroll.js": "$(window).on('scroll', function () { $('nav').hide(); });\n",
+            "server/orders.js": "// Save the document. Then answer.\nawait orders.save();\n",
+        }
+    )
+    assert _warned(adopter) == ["shop/ready.js", "shop/scroll.js"]
+
+
 @pytest.mark.process(
     "the check asks for the kinds through `pkit`, which starts the capability's own query"
 )
@@ -176,7 +187,24 @@ def test_a_change_that_adds_no_web_file_asks_for_no_kinds(adopter: AdopterRepo) 
         ("a/theme.scss", "", "style"),
         ("a/menu.ts", "window.addEventListener('load', open)", "browser script"),
         ("a/menu.min.mjs", "x=document.body", "browser script"),
+        ("a/both.js", "(function (w, d) { d.title = 'x'; })(window, document);", "browser script"),
+        ("a/shop.js", "window['shop'] = {};", "browser script"),
+        ("a/shop.js", "window?.['shop']", "browser script"),
+        ("a/place.js", "const { location } = window;", "browser script"),
+        ("a/is.js", "if (typeof window !== 'undefined') start()", "browser script"),
+        ("a/has.js", "if ('serviceWorker' in window) start()", "browser script"),
+        ("a/cast.ts", "(window as any).shop = {}", "browser script"),
+        ("a/root.js", "module.exports = inBrowser ? window : global", "browser script"),
+        ("a/global.js", "const page = globalThis.document", "browser script"),
+        ("a/lines.js", "document\n  .querySelector('h1')", "browser script"),
+        ("a/quote.js", "x.replace(/'/g, y); document.title = 'x'", "browser script"),
+        ("a/url.js", "send(`https://shop/${document.title}`)", "browser script"),
         ("a/server.ts", "import http from 'node:http'", None),
+        ("a/note.js", "// Hand on the document, or the window\nrun()", None),
+        ("a/note.js", "/* the document\n * and the window */ run()", None),
+        ("a/store.js", "const store = require('./document'); log(\"no window\")", None),
+        ("a/key.js", "save({ document: order, window: 60 })", None),
+        ("a/part.js", "reply(order.document, documents, window_size)", None),
         ("a/index.html.md", "", None),
         ("a/config.yaml.j2", "", None),
         ("html", "", None),
