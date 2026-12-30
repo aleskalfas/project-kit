@@ -335,6 +335,7 @@ $ pkit connections resolve pkit::good-practice:pages
                          entry    software-engineering.command-line-tool — the default
                          entry    software-engineering.library — the default
                          entry    software-engineering.web-frontend — the default
+                         entry    software-engineering.web-service — the default
                          filler   default of software-engineering (always): taken
 $ mkdir -p docs/pkit/fillers/pkit/good-practice
 $ printf 'schema_version: 1\nvalue: []\nremove:\n  - id: software-engineering\n    reason: Our conventions hold the standard we build to.\n' > docs/pkit/fillers/pkit/good-practice/pages.yaml
@@ -344,12 +345,13 @@ $ pkit connections resolve pkit::good-practice:pages
                          entry    software-engineering.command-line-tool — the default
                          entry    software-engineering.library — the default
                          entry    software-engineering.web-frontend — the default
+                         entry    software-engineering.web-service — the default
                          removed  software-engineering — Our conventions hold the standard we build to. (from the default)
                          filler   project filler docs/pkit/fillers/pkit/good-practice/pages.yaml: taken
                          filler   default of software-engineering (always): taken
 ```
 
-The list first holds software-engineering's general page and its pages for a command-line tool, a library and a web frontend. Once the general page is dropped, the list leaves it out, and shows the removal with your reason. To replace a page, drop it and write what you want in your own conventions ([the reference, "The point of pages"](../../../.pkit/capabilities/software-engineering/README.md#the-point-of-pages)).
+The list first holds software-engineering's general page and its pages for a command-line tool, a library, a web frontend and a web service. Once the general page is dropped, the list leaves it out, and shows the removal with your reason. To replace a page, drop it and write what you want in your own conventions ([the reference, "The point of pages"](../../../.pkit/capabilities/software-engineering/README.md#the-point-of-pages)).
 
 ### A walking skeleton
 

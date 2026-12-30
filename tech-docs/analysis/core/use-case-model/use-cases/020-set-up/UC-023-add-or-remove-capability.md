@@ -13,6 +13,7 @@ requirements:
   - REQ-002
   - REQ-009
   - REQ-010
+  - REQ-011
   - REQ-012
 shortfalls:
   - at: 2
@@ -33,6 +34,7 @@ pkit:
       path:
         - src/project_kit/cli.py
         - src/project_kit/capabilities.py
+        - src/project_kit/capability_plans.py
         - src/project_kit/capability_fetch.py
         - src/project_kit/agents_overlay.py
         - src/project_kit/write_categories.py
@@ -61,12 +63,14 @@ pkit:
         - ADR-076#6
         - ADR-088#3
         - ADR-088#5
+        - ADR-131
       artefact:
         - ACT-adopter
         - ACT-operator
         - REQ-002
         - REQ-009
         - REQ-010
+        - REQ-011
         - REQ-012
 ---
 
@@ -108,6 +112,7 @@ pkit:
 18. The system renders the capabilities' [rules index](../../../glossary.md#term-rules-index--rules-index), `.pkit/rules/capabilities.md`, again. Where the capability ships operational rules, the index now lists the capability's [loaded file](../../../glossary.md#term-loaded-file--loaded-file), `.pkit/capabilities/<name>/rules.md`. The [harness](../../../glossary.md#term-harness--harness)'s [instruction file](../../../glossary.md#term-instruction-file--instruction-file) reaches that file through the index's include ([COR-070 point 2](../../../../../../.pkit/decisions/core/COR-070-capability-loaded-rules.md#2-the-adapter-delivers-the-loaded-file-by-the-route-that-carries-cores-rules) and [ADR-076 point 2](../../../../../architecture/decisions/ADR-076-capability-rules-index.md#2-the-backbone-renders-an-index-and-claudemd-includes-it)).
 10. The system runs each adapter's scripts, which deploy the capability's skills and agent definitions. It renders `.pkit/.gitignore` from the [components](../../../glossary.md#term-component--component)' declarations, which now include the capability's ([ADR-009 point 7](../../../../../architecture/decisions/ADR-009-git-footprint-visibility.md#7-runtime-local-ignore-lines-ship-through-a-pkit-owned-pkitgitignore-rendered-wholesale)). It sets up each command the capability registers.
 11. Where a person can reply, the system runs in turn each question the capability's [data points](../../../glossary.md#term-data-point--data-point) declare ([COR-061](../../../../../../.pkit/decisions/core/COR-061-point-questions.md)). It prints `<n> question(s) the data points declare (COR-061):`, then a line for each.
+21. The capability may have an unmet need that a capability of the local [capability catalogue](../../../glossary.md#term-capability-catalogue--capability-catalogue), not installed, would meet. For each such capability, the system prints one line, which says what it would give the installed one and names `pkit capabilities show <name>`. An example is `suggested    <name> (kit-shipped) would give <installed>: a provider of the <role> role`. It names no need of another installed capability ([ADR-131](../../../../../architecture/decisions/ADR-131-hub-of-apps.md)), and installs and fetches nothing ([COR-053 point 8](../../../../../../.pkit/decisions/core/COR-053-connection-points.md#8-discovery-a-plan-predicts-the-wiring-exactly) and [REQ-011](../../../requirements/constraints/020-set-up/REQ-011-suggestion-offline.md)).
 12. Later, the adopter runs `pkit capabilities uninstall <name>`.
 13. At its entry, the uninstall checks the repository as step 2 does (REQ-012).
 
@@ -169,6 +174,7 @@ pkit:
 - **15c.** The adopter declines. The system writes nothing, and the use case ends.
 - **20a.** A path of a default holds content already. Where a person can reply, the system asks once for the run, listing each category with its paths and its owner. With nobody to reply, or on a no, it leaves that category unset, and names `pkit agents reconcile --write` and `pkit agents adopt <agent>`.
 - **20b.** The capability's [query command](../../../glossary.md#term-query-command--query-command) gives no result, or names a path the system refuses, such as one in what [sync](../../../glossary.md#term-sync--sync) manages ([ADR-088 point 3](../../../../../architecture/decisions/ADR-088-capability-default-write-paths.md#3-a-writer-checks-the-whole-answer-before-it-writes)). The system leaves the category unset, and says why. The install goes on, and the adapter skips the category's owner ([UC-027](UC-027-find-agent-definition-deployed.md) variant 6a).
+- **21a.** The capability has no unmet need, or no capability of the local catalogue meets one. The system suggests nothing.
 
 **Postconditions:**
 
