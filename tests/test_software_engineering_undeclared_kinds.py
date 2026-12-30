@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -102,6 +103,31 @@ def test_a_script_that_only_hands_the_browser_on_is_warned_of(adopter: AdopterRe
         }
     )
     assert _warned(adopter) == ["shop/ready.js", "shop/scroll.js"]
+
+
+def test_no_comment_or_quote_inside_other_code_hides_a_browser_script(
+    adopter: AdopterRepo,
+) -> None:
+    """A regular expression or a template string may hold what elsewhere opens a comment or
+    a string."""
+    scripts = {
+        "shop/list.js": (
+            "const base = $('#list').data('url').replace(/\\/*$/, '');\n"
+            "$(document).ready(function () { load(base); });\n\n"
+            "/* Load the repairs. */\n"
+            "function load(url) { $('#list').load(url + '/repairs'); }\n"
+        ),
+        "shop/fetch.js": (
+            "$.getJSON(`https://api.shop.example/repairs`, "
+            "(all) => $(document).trigger('repairs', all));\n"
+        ),
+        "shop/quote.js": (
+            "const plain = (s) => s.replace(/'/g, ''); "
+            "$(window).on('scroll', () => $('h1').text(plain('a')));\n"
+        ),
+    }
+    adopter.write(scripts)
+    assert _warned(adopter) == sorted(scripts)
 
 
 @pytest.mark.process(
@@ -199,11 +225,19 @@ def test_a_change_that_adds_no_web_file_asks_for_no_kinds(adopter: AdopterRepo) 
         ("a/lines.js", "document\n  .querySelector('h1')", "browser script"),
         ("a/quote.js", "x.replace(/'/g, y); document.title = 'x'", "browser script"),
         ("a/url.js", "send(`https://shop/${document.title}`)", "browser script"),
+        ("a/pair.js", "start(\n  window,\n  document\n)", "browser script"),
+        ("a/spread.js", "frames(...document)", "browser script"),
+        ("a/after.js", "/* the shop */ window['shop'] = {}", "browser script"),
+        ("a/dot.js", "document.\n  querySelector('h1')", "browser script"),
+        # A comment that sets the word as code does is told: the text is searched as it stands.
+        ("a/note.js", "// uses document, window\nrun()", "browser script"),
         ("a/server.ts", "import http from 'node:http'", None),
         ("a/note.js", "// Hand on the document, or the window\nrun()", None),
         ("a/note.js", "/* the document\n * and the window */ run()", None),
         ("a/store.js", "const store = require('./document'); log(\"no window\")", None),
         ("a/key.js", "save({ document: order, window: 60 })", None),
+        ("a/key.js", "save({\n  document: order,\n  window: 60,\n})", None),
+        ("a/todo.js", "// TODO: document the answer\nrun()", None),
         ("a/part.js", "reply(order.document, documents, window_size)", None),
         ("a/index.html.md", "", None),
         ("a/config.yaml.j2", "", None),
@@ -215,3 +249,31 @@ def test_a_file_is_told_by_its_name_and_a_script_by_its_text(
 ) -> None:
     (web_files,) = load("software-engineering", "web_files")
     assert web_files.told(path, lambda: text) == told
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param(piece * (300_000 // len(piece)), id=name)
+        for name, piece in {
+            "double-quotes": '\\"',
+            "single-quotes": "\\'",
+            "open-comments": "/* ",
+            "prose": "the window ",
+            "spaces": " ",
+            "lines": "\n",
+        }.items()
+    ]
+    + [
+        pytest.param("the document" + " " * 300_000, id="spaces-after-the-word"),
+        pytest.param("the document." + "\n" * 300_000, id="lines-after-the-dot"),
+    ],
+)
+def test_a_long_script_is_judged_in_time_that_grows_with_its_length_alone(text: str) -> None:
+    """Anyone who opens a pull request chooses this text. Judged in milliseconds; a pattern
+    that starts over at each piece needs minutes. The bound is on this process's own time,
+    which a busy machine does not stretch, and lies far from both."""
+    (web_files,) = load("software-engineering", "web_files")
+    began = time.process_time()
+    assert web_files.told("a/long.js", lambda: text) is None
+    assert time.process_time() - began < 5

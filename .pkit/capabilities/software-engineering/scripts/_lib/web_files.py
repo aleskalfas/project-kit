@@ -2,10 +2,13 @@
 
 A page and a style are told by the file's name, a template's among them, such as
 `show.html.j2`. A script's name does not say where it runs, so a script is a browser's
-where its code uses `document` or `window`. No scope is worked out, so a server's script
-with a variable of that name is told too: a warning too many can be seen to be wrong, and a
-missing one cannot. A page that a program writes, and a browser script that uses neither
-word, or only as a part of something else, such as `top.document`, are not told.
+where its text uses `document` or `window`. The text is searched as it stands: taking out
+what looks like a comment or a string would take code with it wherever the look was wrong.
+So a server's script with a variable of that name is told too, and so is a comment that
+sets the word as code would, such as `// uses document, window`: a warning too many can be
+seen to be wrong, and a missing one cannot. A page that a program writes is not told, nor a
+browser script that uses neither word, or only as a part of something else, such as
+`top.document`, or only where it reads as prose or as an object's key.
 """
 
 from __future__ import annotations
@@ -26,18 +29,32 @@ _SCRIPTS = frozenset((".js", ".mjs", ".cjs", ".ts", ".mts", ".cts"))
 #: What a template's name adds after the name of the file it writes.
 _TEMPLATES = frozenset((".j2", ".jinja", ".jinja2", ".erb", ".tmpl"))
 
-#: Looked for in the whole text, so nothing taken for a string or a comment by mistake, such
-#: as the rest of a line after a quote in a regular expression, can hide it.
-_USES_A_MEMBER = re.compile(r"\b(?:document|window)\s*\??\.[A-Za-z_$]")
+# Both patterns read whatever text a change adds, so each stays linear on any input: neither
+# looks ahead for an end that may never come.
 
-#: Where either word is no use of the browser's: a comment, a quoted string, an object's key.
-_NO_USE = re.compile(
-    r"""//[^\n]* | /\*.*?\*/ | "(?:\\.|[^"\\\n])*" | '(?:\\.|[^'\\\n])*'
-    | [{,;]\s*(?:document|window)\??\s*:""",
-    re.DOTALL | re.VERBOSE,
+#: A member of either word, on its line or the next: `document.body`, `window['shop']`.
+_USES_A_MEMBER = re.compile(
+    r"""\b(?:document|window)
+    (?: \s*\??\.(?:[ \t\r]*\n\s*)?[A-Za-z_$] | (?:\?\.)?\[ )""",
+    re.VERBOSE,
 )
+
+#: Either word alone, as in `$(document)`, unless what stands right beside it says that it is
+#: prose, part of a path or a longer name, a string or an object's key.
 _USES_THE_NAME = re.compile(
-    r"(?:(?<![\w$.])|(?<=\bself\.)|(?<=\bglobalThis\.))(?:document|window)(?![\w$])"
+    r"""
+    (?:
+        (?<![\w$.\#@*'"`\\-]) (?<![^*]/)     # joined to nothing: './document', 'window'
+        (?<![\w*'"`-][ ]) (?<!//[ ])          # after no word, and opening no comment
+      | (?<=\btypeof[ ]) | (?<=\bin[ ]) | (?<=\breturn[ ])
+      | (?<=\bcase[ ]) | (?<=\bdefault[ ]) | (?<=\byield[ ])
+      | (?<=\.\.\.) | (?<=\bself\.) | (?<=\bglobalThis\.)
+    )
+    (?! (?: (?<=[{,(;\s]) (?<![^{,(;\s][ ]) ) (?:document|window)\??: )     # an object's key
+    (?:document|window) (?![\w$])
+    (?! [ ] (?!(?:as|in|instanceof|satisfies)\b) \w )                       # before no word
+    """,
+    re.VERBOSE,
 )
 
 
@@ -55,6 +72,4 @@ def told(path: str, read: Callable[[], str | None]) -> str | None:
 
 
 def _uses_the_browser(script: str) -> bool:
-    if _USES_A_MEMBER.search(script):
-        return True
-    return _USES_THE_NAME.search(_NO_USE.sub(" ", script)) is not None
+    return any(use.search(script) for use in (_USES_A_MEMBER, _USES_THE_NAME))
