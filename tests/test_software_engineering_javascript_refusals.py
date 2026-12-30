@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.software_engineering_javascript_support import Tree, need_biome
+from tests.software_engineering_javascript_support import Tree, need_biome, only
 
 SCRIPTS = ("js", "ts", "tsx")
 
@@ -227,11 +227,11 @@ def test_an_unknown_element_is_found_and_the_order_of_selectors_is_not(tree: Tre
 
 def test_a_message_says_what_to_write_instead(tree: Tree) -> None:
     script = _script("js", "cell.innerHTML = run.name;")
-    ((_, line, message),) = tree.found({"src/run.js": script})
+    _, line, message = only(tree.found({"src/run.js": script}))
     assert line == 2
     assert "write `cell.textContent`" in message
     styles = ".failed {\n  color: crimson;\n}\n"
-    ((_, _, message),) = tree.found({"src/run.css": styles})
+    _, _, message = only(tree.found({"src/run.css": styles}))
     assert "var(--failed)" in message
     assert "package.json" in message
 
@@ -259,6 +259,6 @@ def test_a_setting_of_the_projects_that_sets_nothing_is_found(
     tree: Tree, value: str, why: str
 ) -> None:
     tree.write({"package.json": f'{{\n  "software-engineering-javascript": {value}\n}}\n'})
-    ((rule, line, message),) = tree.found({"src/a.js": "export const a = 1;\n"})
+    rule, line, message = only(tree.found({"src/a.js": "export const a = 1;\n"}))
     assert (rule, line) == ("unknown-setting", 2)
     assert why in message

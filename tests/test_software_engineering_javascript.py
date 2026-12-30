@@ -25,6 +25,7 @@ from tests.software_engineering_javascript_support import (
     Tree,
     configuration,
     need_biome,
+    only,
 )
 
 
@@ -52,14 +53,14 @@ def _measures(tree: Tree, files: dict[str, str]) -> dict[tuple[str, str | None],
 @pytest.mark.parametrize("name", ["src/a.js", "src/a.css"])
 def test_a_files_lines_are_counted_as_formatted(tree: Tree, name: str) -> None:
     line = "go(1);\n" if name.endswith(".js") else ".a { margin: 0 }\n"
-    lines = _measures(tree, {name: line * 100})[("file-lines", None)]
+    lines = _measures(tree, {name: line * 100}).get(("file-lines", None))
     # A script's line stays one; a rule of a style sheet is written on three.
     assert lines == ((100, 300) if name.endswith(".js") else (300, 300))
 
 
 def test_a_block_comment_and_a_template_count_every_line(tree: Tree) -> None:
     text = "/*\n * one\n * two\n */\nexport const a = `x\ny\nz`;\n"
-    assert _measures(tree, {"src/a.js": text})[("file-lines", None)] == (7, 300)
+    assert _measures(tree, {"src/a.js": text}).get(("file-lines", None)) == (7, 300)
 
 
 @pytest.mark.parametrize(
@@ -89,7 +90,7 @@ def test_a_function_is_measured_once_over_its_limit(
     tree: Tree, measure: str, limit: int, at: str, over: str
 ) -> None:
     assert (measure, "draw") not in _measures(tree, {"src/a.js": at})
-    assert _measures(tree, {"src/a.js": over})[(measure, "draw")] == (limit + 1, limit)
+    assert _measures(tree, {"src/a.js": over}).get((measure, "draw")) == (limit + 1, limit)
 
 
 def test_a_functions_name_holds_the_names_around_it(tree: Tree) -> None:
@@ -146,7 +147,7 @@ export namespace Inner {{
 def test_functions_of_one_name_in_one_scope_are_one_item_at_the_largest(tree: Tree) -> None:
     text = "go((a, b, c, d, e, f) => 1);\ngo((a, b, c, d, e, f, g) => 1);\n"
     tree.write({"src/a.js": text})
-    (item,) = [m for m in tree.answer("src/a.js")["measures"] if m["item"]]
+    item = only([m for m in tree.answer("src/a.js")["measures"] if m["item"]])
     assert (item["item"], item["value"], item["start"], item["end"]) == ("<anonymous>", 7, 2, 2)
 
 
@@ -156,7 +157,7 @@ def test_a_function_is_found_past_text_that_is_not_ascii_and_windows_line_ends(
     text = 'const naïve = "é😀", draw = (a, b, c, d, e, f) => {\r\n  return a;\r\n};\r\n'
     (tree.root / "src").mkdir()
     (tree.root / "src" / "a.js").write_bytes(b"\xef\xbb\xbf" + text.encode())
-    (item,) = [m for m in tree.answer("src/a.js")["measures"] if m["item"]]
+    item = only([m for m in tree.answer("src/a.js")["measures"] if m["item"]])
     assert (item["item"], item["start"], item["end"]) == ("draw", 1, 3)
 
 
@@ -318,7 +319,7 @@ def _in_force(tree: Tree, *files: str) -> dict[str, tuple[str | None, bool, set[
     """For each file: its configuration, whether it extends the bundle's settings, and the
     bundle's rules it falls short of."""
     answer = tree.answer(*files)
-    (own,) = answer["bundle_settings"]
+    own = only(answer["bundle_settings"])
     return {
         file: (s["configuration"], s["extends"], set(own["rules"]) - set(s["rules"]))
         for s in answer["settings"]
@@ -470,7 +471,7 @@ def _missing(root: Path, files: dict[str, str]) -> str:
     tree.write({"frontend/biome.json": configuration(), "frontend/a.js": "go();\n", **files})
     answer = tree.answer("frontend/a.js")
     assert answer["findings"] == []
-    ((tool, install),) = [(m["tool"], m["install"]) for m in answer["missing"]]
+    tool, install = only([(m["tool"], m["install"]) for m in answer["missing"]])
     assert tool == "biome"
     return install
 

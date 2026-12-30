@@ -25,6 +25,7 @@ from tests.software_engineering_javascript_support import (
     MODULES,
     configuration,
     need_biome,
+    only,
 )
 
 CAPABILITIES = ("project-management", "software-engineering", CAPABILITY)
@@ -101,14 +102,14 @@ def test_a_small_typescript_app_comes_under_the_floor(adopter: AdopterRepo) -> N
 
     code, document, stderr = run_check(adopter)
     assert code == 1, stderr
-    (missing,) = [f for f in document["findings"] if f["rule"] == "missing-tool"]
+    missing = only([f for f in document["findings"] if f["rule"] == "missing-tool"])
     assert "npm install --save-dev" in missing["message"]
 
     _install(adopter)
     code, document, _ = run_check(adopter)
     assert code == 1
     assert {f["rule"] for f in document["findings"] if f["standing"] == "new"} == {"settings"}
-    (line,) = document["lines"]
+    line = only(document["lines"])
     assert FLOOR in line["text"]
 
     adopter.write({"biome.json": f"{{\n\t{line['text']}\n}}\n"})
@@ -183,7 +184,7 @@ def test_packages_not_installed_fail_the_check(adopter: AdopterRepo) -> None:
     adopter.write({"src/a.ts": "export const a = 2;\n"})
     code, document, _ = run_check(adopter)
     assert code == 1
-    (finding,) = [f for f in document["findings"] if f["standing"] == "new"]
+    finding = only([f for f in document["findings"] if f["standing"] == "new"])
     assert finding["rule"] == "missing-tool"
     assert "npm ci --ignore-scripts" in finding["message"]
 
@@ -230,5 +231,5 @@ def test_an_exception_without_a_reason_fails_and_one_with_a_reason_is_shown(
     adopter.write({"src/a.ts": held.replace("{}", f"{form}: our own markup")})
     code, document, _ = run_check(adopter)
     assert code == 0, document
-    (shown,) = [f for f in document["findings"] if f["rule"] == "exception"]
+    shown = only([f for f in document["findings"] if f["rule"] == "exception"])
     assert "our own markup" in shown["message"]

@@ -7,14 +7,16 @@ from __future__ import annotations
 import json
 import os
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from io import StringIO
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 import pytest
 
 from tests.in_process import load, run_main
+
+Held = TypeVar("Held")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CAPABILITY = "software-engineering-javascript"
@@ -39,6 +41,12 @@ def need_biome() -> None:
     if os.environ.get("CI"):
         pytest.fail(why)
     pytest.skip(why)
+
+
+def only(held: Sequence[Held]) -> Held:
+    """The one item `held` has, asserted to be alone."""
+    assert len(held) == 1, held
+    return held[0]
 
 
 def configuration(floor: str = str(JS / "settings" / "biome-floor.json"), **more: Any) -> str:
