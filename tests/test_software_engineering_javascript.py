@@ -9,7 +9,6 @@ makes of the answers is `test_software_engineering_javascript_floor.py`'s.
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -552,16 +551,14 @@ def test_a_missing_tool_says_how_to_install_it(
 
 def test_a_program_the_commit_holds_is_not_run(tmp_path: Path) -> None:
     need_biome()
-    (program,) = {
-        p.resolve() for p in MODULES.glob("@biomejs/cli-*/biome*") if os.access(p, os.X_OK)
-    }
+    (installed,) = load(CAPABILITY, "installed")
+    program = installed.program(MODULES.parent, "")
     package = tmp_path / "node_modules" / "@biomejs"
     (package / "biome").mkdir(parents=True)
     (package / program.parent.name).mkdir()
     own = package / program.parent.name / program.name
     own.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     own.chmod(0o755)
-    (installed,) = load(CAPABILITY, "installed")
     subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True)
     assert installed.program(tmp_path, "") == own.resolve()
     subprocess.run(["git", "-C", str(tmp_path), "add", "--", str(own)], check=True)
