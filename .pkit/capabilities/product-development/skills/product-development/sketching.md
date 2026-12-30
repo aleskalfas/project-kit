@@ -91,7 +91,7 @@ Say in a line who draws, and that the yes also starts them. The first time in a 
 
 **See whether you can send, before you ask about it.** Look for the tool that sends a file among those this session gave you, as "Sending the person a page" in `product-development.md` says:
 
-- **You hold it:** ask about sending in the same message, where they have not said yes to it in this session ([product-development:DEC-011-pages-sent] points 1 and 2). Say what leaves the computer, as its step 2 there says. A no to sending stops no sketch.
+- **You hold it:** ask about sending in the same message, where they have not said yes to it in this session ([product-development:DEC-011-pages-sent] points 1 and 2). Say what leaves the computer, as its step 2 there says, and that the explorer goes too, with every sketch of the product in it. A no to sending stops no sketch.
 - **You hold none:** ask nothing about sending. Say that the pages will lie in the product's folder, on the computer this session runs on.
 
 They may change anything. Run the changed command without the flag again, and show what differs.
@@ -242,7 +242,7 @@ You try both requests without the flag, and see that you hold a tool that sends 
 >
 > The guest, the table, the thumb and the lamp have never been drawn, so the two may show them differently. To compare only how it works, I recommend one storyboard with both ways in five frames: one that opens with both on the table, then two for each way. The lamp then looks the same throughout. Which do you want?
 >
-> Shall I also send it here once it is done? It passes through the provider of the tool we talk through. How long it is kept there, whether it can be removed, and who else could open it are not documented. I cannot take it back. Your yes holds for whatever else you ask to see in this session. Pictures from the web mostly name no licence, so they are to look at, not to pass on, and this is no legal advice.
+> Shall I also send it here once it is done? With it I would send the sketch explorer, one page with every sketch of your café. All of it passes through the provider of the tool we talk through. How long it is kept there, whether it can be removed, and who else could open it are not documented. I cannot take it back. Your yes holds for whatever else you ask to see in this session. Pictures from the web mostly name no licence, so they are to look at, not to pass on, and this is no legal advice.
 
 They answer: "Two, please, and yes, send them." You write the wheel's request and record its start, then do the same for the buttons:
 

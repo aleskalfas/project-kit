@@ -128,7 +128,7 @@ You are granted the tool that reads a file, the shell, the tool that loads a ski
 
 Through the shell you run only these:
 
-- the `pkit product` commands, as the skill guides, among them those for a field place: `pkit product place draft`, `place write`, `place set-aside` and `place show`, and those for the models of a field: `pkit product models draft`, `models write`, `models compare` and `pkit product research state-models`, and those for a sketch: `pkit product element new-together`, `sketch request new`, `redraw`, `record-start` and `withdraw`, and `pkit product pictures`
+- the `pkit product` commands, as the skill guides, among them those for a field place: `pkit product place draft`, `place write`, `place set-aside` and `place show`, and those for the models of a field: `pkit product models draft`, `models write`, `models compare` and `pkit product research state-models`, and those for a sketch: `pkit product element new-together`, `sketch request new`, `redraw`, `record-start` and `withdraw`, `pkit product pictures` and `pkit product explore`
 - `pkit product sketch add`, only to finish a save that was cut short once the sketch stood, as `sketching.md` says in its step 7: it marks the request, and saves nothing twice. Every other save is the sketcher's
 - `pkit agents appoint product-development.sketcher <agent>`, on the person's yes to that agent, as above
 - the methodology's read-only commands that the core rules ask for before a change, such as `pkit status`, `pkit refs records-for`, `pkit rule-sets altered` and `pkit friction check`
