@@ -47,12 +47,12 @@ The guide sends the page again when asked, and says that this one holds. Wheneve
 
 ### 5. Where it cannot send, or a page does not open
 
-It says so, then tries the pictures alone, then names where the page lies on the computer. The page of pictures is built to read on a phone. A sketch and the explorer need a viewer that runs scripts, and a sketch's small lettering needs zooming in.
+It says so, then tries the pictures alone, then names where the page lies on the computer. The page of pictures is built to read on a phone. A sketch and the explorer need a viewer that runs scripts, and a sketch's small lettering needs zooming in. The page of all pictures opens without a script, and says that search then does not work.
 
 ## Rationale
 
 - **Why this is enough of a limit.** Text from the web that misled the guide could have it hand a private file to the provider's storage. The definition, the named path and the person's yes stand against that, and none is a wall. That is accepted: the tool takes no recipient, so no text can choose who receives a file, and the person sees each one arrive. Whoever can open the conversation may be able to open the file.
-- **What scripts leave open.** A page's own policy has the browser load, connect and send nothing. Moving the page to an outside address is the one way it does not close in every browser ([product-development:DEC-007-sketching-elements], "Why the policy, and what it leaves"). Sending a page adds one more viewer to that, and nothing else. The page of pictures runs no script.
+- **What scripts leave open.** A page's own policy has the browser load, connect and send nothing. Moving the page to an outside address is the one way it does not close in every browser ([product-development:DEC-007-sketching-elements], "Why the policy, and what it leaves"). Sending a page adds one more viewer to that, and nothing else. The page of a report's pictures runs no script. The page of all of a product's pictures runs one, which its policy names.
 
 ### Alternatives considered
 

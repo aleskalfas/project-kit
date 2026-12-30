@@ -1,0 +1,22 @@
+component: product-development
+kind: minor
+custom:
+  category: Changed
+body: >
+  Before the guide proposes a sketch of a control, it says how the control
+  works, and from where it knows (#4358, DEC-007 points 5, 9 and 10). Say you
+  ask how the steam knob of a café's old machine was worked. The guide searches
+  all the reports of your project and its field places for six answers: how the
+  knob is worked, what happens when it is let go, which values it can have, what
+  shows the value and says when to stop, how it is undone, and how fast it
+  answers. The proposal lists each with its source, and says which was seen only
+  on another model and which was not found. For a control of your own product you
+  give the answers, and the guide asks for the open ones. A storyboard of a
+  control that can stop in between shows the moment it is let go there. The
+  sketcher leaves out how something works inside where nobody described it, or
+  draws nothing and says what is missing, where the drawing cannot answer its
+  question without it. The guide then holds the pictures against the sources
+  too. A question for research on a control asks the same six things, and so
+  does writing the control down as part of a field place. The next `pkit sync`
+  deploys the skill and the sketcher. Start a new session with the guide after
+  it.
