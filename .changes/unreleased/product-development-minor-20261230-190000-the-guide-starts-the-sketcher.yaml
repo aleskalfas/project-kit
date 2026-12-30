@@ -1,0 +1,23 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+requires_backbone: release
+body: >
+  You ask the product guide for a sketch, and it has it drawn (#4026, DEC-007
+  point 9). Say you plan a café and ask from your phone to see ordering with
+  buttons, and with a wheel. The guide shows both proposals together. Your one
+  yes writes them and starts a sketcher on each. Both then arrive in the
+  conversation, each with its pictures. You run no command. Your project chooses
+  who draws. The capability brings `product-sketcher`, and another capability,
+  or your own project, may offer a sketcher at the new point
+  `product-development::sketching:sketcher`. The guide makes that choice with
+  you, on your yes, and commits it.
+  To use it after an upgrade, say yes where pkit asks whether the guide may
+  start `product-sketcher`, and then start a new session with the guide. Taking
+  up your old one again is not enough: it may start the sketcher, and does not
+  know that it may. Where nobody asked you, ask the guide for a sketch in the
+  new session. It offers to make the choice with you, and after your yes one
+  more new session is needed. Nothing recorded is lost, and the new session
+  names each request that is still open. It needs the Claude Code adapter that
+  ships in the same release.

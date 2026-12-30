@@ -11,7 +11,7 @@ deploy and the runner read it, and held to the grant DEC-004 decides:
 - the grant is the tool that reads a file, the shell, the tool that loads a skill, the
   tools that search files and the tool that sends a file into the person's conversation
   (DEC-011), each whole, with no argument, and the tool that starts an agent for the
-  product researcher alone (point 10);
+  product researcher and the sketcher the project chose, alone (points 6 and 10);
 - it lacks every tool that edits a file, the web tools and any connected server's tools;
 - it lacks every other tool Claude Code's adapter knows, so a tool that fits none of
   those kinds is not given either.
@@ -31,6 +31,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
+from ruamel.yaml import YAML
 
 REPO = Path(__file__).resolve().parents[1]
 READER = REPO / ".pkit" / "agents" / "tool_access.py"
@@ -42,8 +43,11 @@ SKILL = CAPABILITY / "skills" / "product-development"
 #: The grant DEC-004 point 6 decides, by Claude Code's names, each whole.
 GRANTED = frozenset({"Read", "Bash", "Skill", "Glob", "Grep", "SendUserFile"})
 
-#: The tool that starts an agent, and the one agent DEC-004 points 6 and 10 let it start.
-STARTS = ("Agent", "product-researcher")
+#: The tool that starts an agent, and whom DEC-004 points 6 and 10 let it start: the researcher
+#: by name, and the sketcher the project chose by its category (COR-079 point 3).
+START = "Agent"
+RESEARCHER = "product-researcher"
+SKETCHER = "product-development.sketcher"
 
 #: The tools the grant withholds, in DEC-004 point 6's words, by Claude Code's names.
 WITHHELD = {
@@ -107,15 +111,19 @@ def test_the_guide_is_granted_its_tools(reader: ModuleType, access: Any) -> None
 def test_the_grant_is_the_one_its_record_decides(access: Any) -> None:
     whole = {entry.tool for entry in access.entries if entry.argument is None}
     assert whole == GRANTED
-    assert [(e.tool, e.argument) for e in access.entries if e.argument is not None] == [STARTS]
+    narrowed = [(e.tool, e.argument) for e in access.entries if e.argument is not None]
+    assert narrowed == [(START, RESEARCHER), (START, f"<{SKETCHER}>")]
 
 
-def test_the_guide_starts_the_product_researcher_alone(access: Any) -> None:
-    """The tool that starts an agent is granted for the product researcher alone, never
-    whole, so the guide starts no other agent (DEC-004 point 10)."""
-    started = [entry for entry in access.entries if entry.tool == STARTS[0]]
-    assert [entry.argument for entry in started] == [STARTS[1]]
-    assert (CAPABILITY / "agents" / f"{STARTS[1]}.md").is_file()
+def test_the_guide_starts_the_researcher_and_the_chosen_sketcher_alone(access: Any) -> None:
+    """The tool that starts an agent is never granted whole, and what narrows it is an agent
+    and an agent category that the capability ships (DEC-004 point 10)."""
+    started = [entry.argument for entry in access.entries if entry.tool == START]
+    assert None not in started and len(started) == 2
+    assert (CAPABILITY / "agents" / f"{RESEARCHER}.md").is_file()
+    package = YAML(typ="safe").load((CAPABILITY / "package.yaml").read_text(encoding="utf-8"))
+    points = package["connections"]["extension-points"]["accepts"].values()
+    assert [each["agent-category"] for each in points if "agent-category" in each] == [SKETCHER]
 
 
 @pytest.mark.parametrize("tool", [tool for tools in WITHHELD.values() for tool in tools])
@@ -136,7 +144,7 @@ def test_the_guide_lacks_every_other_tool_the_adapter_knows(
     assert declaration is not None
     held = sorted(
         tool
-        for tool in declaration.known_tools - GRANTED - {STARTS[0]}
+        for tool in declaration.known_tools - GRANTED - {START}
         if not reader.lacks(access, tool)
     )
     assert held == []

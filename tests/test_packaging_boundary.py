@@ -31,6 +31,8 @@ from pathlib import Path
 
 import pytest
 
+from project_kit import agents_pkit, migrations
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 KIT = REPO_ROOT / ".pkit"
 BUILD_CACHE_PARTS = {"__pycache__", ".pytest_cache"}
@@ -272,10 +274,16 @@ def test_every_kit_tree_is_accounted_for() -> None:
     #                because adding it is a packaging change of its own.
     not_shipped = {"release", "README.md"}
 
+    # Made while a command runs and ignored by git, so never content: another test, or a
+    # deploy of this repository's own agents, may have left the folder standing.
+    at_run_time = {Path(migrations.RUNNER_PARENT).name, Path(agents_pkit.PARENT).name}
+
     ownership = _ownership()
     unaccounted = []
     for entry in sorted(KIT.iterdir()):
         name = entry.name
+        if name in at_run_time:
+            continue
         if name in {"__pycache__", ".gitignore"} or name in not_shipped:
             continue
         if name in hook_trees or name in static_tops:
