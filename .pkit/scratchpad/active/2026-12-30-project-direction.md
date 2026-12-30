@@ -92,36 +92,42 @@ A first proposal, for discussion. It asks two questions apart: **what** is pursu
 
 A small project folds the roles: one manager is both the main and the only area's.
 
-## The words, and those the cognition trail already has
+## The words, and what the cognition trail already decided
 
-The maintainer's cognition trail has named most of these things before, and used the names for months. This compares its words with the note's, and proposes which to take. **Until he agrees, the rest of the note keeps the words it has.**
+The maintainer's cognition trail is a tool he built for this in another project, with nineteen accepted decisions. Its words were compared with the note's, first from its guide and then from the decisions, which corrected much of the first comparison. **Until he agrees, the rest of the note keeps the words it has.**
 
-| In this note | In the cognition trail | Proposal |
+**The words to take:**
+
+| Word | What it means there | What the note does with it |
 |---|---|---|
-| Goal | goal | The same word |
-| *a big focus that holds focuses* | **Trail:** a longer way to a goal, which holds focuses. Several are open at once | **Take Trail.** The note had no word for it, and every reader of the month missed one |
-| Focus | **Focus:** one directed pursuit within a trail | The same word |
-| Result | *none* | **Drop it.** A focus ends in something usable, or in an answer |
-| Task | dispatch: one piece of work sent off | Keep Task, pkit's own word |
-| Why it was opened | **Intention:** the "why now", written before the work | **Take Intention** |
-| running, waiting, set aside, planned, ended | **active, paused, parked, planned, closed** | **Take them.** Paused waits on something, and parked was set aside on purpose |
-| A hand-over that the other side has taken | delegate and **adopt** | **Take adopt.** Not "delegate": in pkit that is the agent who decides in the person's place |
-| Pursuit | used, never defined | **Define it, below** |
+| **Trail** | A line of work toward a destination, which holds focuses. Several are open at once, and one may hold others | Take it: the bigger thing every reader of the month missed |
+| **Focus** | One directed piece of a trail. It may hold others | The same |
+| **Intention** | The "why now" of a step, written before the step | Take it |
+| **Pursuit** | A trail or a focus, never a single Task. Used, and never defined | Define it so. The month's "165 pursuits" counted 25 Tasks too, so 140 are pursuits in this sense |
+| **Planned, active, closed** | Closed says how: done, abandoned or carried forward | Take them, with the reasons |
+| **Paused** | It waits on another trail or focus, and goes on by itself once that ends | Take it, for that alone |
+| **Parked** | Set aside on purpose, with a reason. It never comes back by itself | Take it: the note's "set aside" |
+| **Standing** | Meant never to finish. A mark beside the state, not a state | Take it, for the upkeep that found no goal |
 
-**A pursuit** is anything on the tree that somebody is after, whatever its size: a trail, a focus or a Task. It is the word for when the size does not matter, or is not known yet. "165 pursuits in a month" counts them all.
+**The words that differ, though they look alike:**
 
-**What that would leave: four units, each with one holder.**
+- **Goal.** There it is an item of the tracker that a trail or a focus aims at. Here it is why any of it is done, above every trail. The note keeps its own meaning.
+- **Adopt and delegate.** There a transfer takes effect at once, and nothing records that the other side has taken it. That is the very hole the unattended build fell through, so the note needs an act of its own: *taken*.
+- **Waiting.** What waits on a person or on the world has no word there, since paused waits only on other work. The note needs one, with what would end the wait.
 
-| Unit | Example | Held by | In pkit today |
-|---|---|---|---|
-| **Goal** | Agents rewrite two projects almost alone | The person | *nothing* |
-| **Trail** | Agents write good code | The main manager, who orders the trails | EPIC |
-| **Focus** | JavaScript, TypeScript and styles are checked | An area's manager | Feature |
-| **Task** | Wrong types fail a change (#4316) | A builder | Task |
+**The units, then:** a **goal** the person holds, **trails** and **focuses**, each of which may hold others of its kind, and **Tasks**. "Result" goes, as a focus ends in something usable or in an answer. The twelve focuses of the tree below become twelve trails.
 
-- **It fits the month.** The twelve focuses of the tree below become twelve trails. The 124 pursuits the readers sized as a focus or a Result become focuses, and the 25 Tasks stay.
-- **It speaks for the EPIC and the Feature with more fields** (question 3), rather than a second tree beside them. What they lack is the intention, the state paused or parked with what brings it back, and the goal above.
-- **What it does not settle** is where the trail is kept, in the tracker or in the maintainer's tool (question 10). Taking its words does not decide on taking the tool.
+**A trail is no EPIC, and a focus no Feature.** The first comparison said so, and the decisions do not bear it out. An EPIC cannot hold an EPIC here, where a trail may hold a trail. A focus may cut across several Features, or have no Task yet. And the two say different things: the trail says what is meant, and the tracker what is. A trail or a focus names the EPIC, the Feature or the Tasks it works through. So question 3 stays open.
+
+**What was learned there, the hard way:**
+
+- **A rule alone does not hold.** Five failures came in one day, under rules that existed and were followed elsewhere in the same session. "Close your steps when your tickets merge" was then refused as one more rule. What was built instead hangs on commands that run anyway.
+- **Under way is not the same as active.** What the plan says and whether work is attached are two facts, and one word for both misled its readers.
+- **Closing and opening again loses the why.** So a piece of work moves, with its name, its intention and its history.
+- **A view says what it leaves out.** A short list once hid two lines of open work, and nobody could tell.
+- **An order between trails was refused there.** Order exists only among the steps of one trail. The note gives that order to a main manager, so it must say why it needs one.
+
+**What it does not answer either:** a question that waits for the person, a hand-over nobody took, something parked for too long, and a ticket that reads "in progress" while its trail is parked. The month's serious losses lie mostly there.
 
 ## Levels of complexity, each one testable
 
@@ -251,6 +257,7 @@ Each of the 47 serious losses was given the one change that would most likely ha
 | **4. A hand-over counts once the other side has taken it** | 5 |
 
 - **The first is the weightiest.** A third of the losses that ran through a shortened history stood there clearly, and were passed over. No richer record mends that, only a moment at which somebody must look.
+- **It must not be left to memory.** The replay below shows what looking back is worth, with the rule fresh before the manager. The cognition trail's own history says such a rule fades, so it belongs in a command that runs at each end anyway: the one that merges a change also shows what waited on it, and what has waited too long.
 - **In five of its fifteen nothing was forgotten.** The work had left its aim, and nobody asked.
 - **Naming the kind of a change of course** (beside, instead for now, instead for good, a correction) would have saved two on its own. It costs little, and a manager asks where the words leave it open.
 - **What waits keeps its reason,** since a bare number is how things begin to be lost.
@@ -288,13 +295,13 @@ Each rests on the ones before it. The units and the levels above come first of a
 1. **What must the next shift find?** The least a fresh manager needs to go on, and no more.
 2. **What does setting a focus aside do to its work?** Its running builders, and its ready Tasks, which a worker would still take.
 3. **Is a focus something of its own, or an EPIC with more fields?** A second tree beside the hierarchy of work can drift from it. The other way is an EPIC that also says what it was set aside for and what brings it back, with one record for the whole plan that holds the order and what the person has said. Yet a focus may cut across EPICs, or have no Task at all, such as a talk about a design.
-4. **Who writes the record, and what makes them?** A rule alone does not. The task-inflation note (2026-11-16) shows filing rules that existed and did not fire, since the coordinator worked from memory after its history was shortened.
+4. **Who writes the record, and what makes them?** A rule alone does not. The task-inflation note (2026-11-16) shows filing rules that existed and did not fire, since the coordinator worked from memory after its history was shortened. The cognition trail came to the same, and hung its checks on commands that run anyway.
 5. **Which levels of managers are there, and what may each decide alone?**
 6. **How many focuses may run at once, and what happens to the next one?** Showing the excess does not stop it.
 7. **What does the person see and approve when the plan changes,** without being asked about every small step?
 8. **When does a shift end, and what starts the next one?**
 9. **How do areas that affect each other learn of it?**
-10. **Where does the record live?** In the tracker, in a trail of its own such as the maintainer's cognition trail, or both with one leading. A public repository cannot hold what is private, and one plan may span several projects.
+10. **Where does the record live?** In the tracker, in a trail of its own such as the maintainer's cognition trail, or both with one leading. Its decisions let the tracker sharpen what the trail says and never set it. A public repository cannot hold what is private, and one plan may span several projects.
 11. **What of this belongs to the methodology, and what to project-kit's own use?** And what becomes of EPIC #943?
 
 **The trial starts early, by hand, on one live session.** Whether a busy manager keeps the record true is the assumption that carries the most, and nothing has tested it. It needs answers to questions 1 to 4 only.
