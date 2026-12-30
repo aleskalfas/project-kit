@@ -5,19 +5,25 @@
 #   "pillow==13.0.0",
 # ]
 # ///
-"""One picture from the web made anew from its pixels alone (DEC-010 point 3), in a process of its
-own, which the capability's `redrawing` starts: a file that breaks the imaging library
-breaks no more than this.
+"""A picture made anew from its pixels alone (DEC-010 point 3), in a process of its own: a file that
+breaks the imaging library breaks no more than this.
 
 The pin above is raised with each security fix of the library for JPEG, PNG, WebP or GIF.
 
-It writes a line, `ready`, once the library is there. It then reads the file from standard input to
-its end, and writes one line of JSON and, after it, the new file's bytes. The line holds either
-`refused`, a code, and `words`, or the new file's `kind`, `width` and `height`, and what the fields
-of the file that came named, `owner`, `licence` and `notice`, each null where none did.
+It writes a line, `ready`, once the library is there. What it does then is one of two things.
 
-Arguments: the most pixels the picture may hold, the longer side in pixels and the bytes the new
-file may have at most."""
+- **One picture from the web,** for the capability's `redrawing`. Arguments: the most pixels the
+  picture may hold, the longer side in pixels and the bytes the new file may have at most. It reads
+  the file from standard input to its end, and writes one line of JSON and, after it, the new file's
+  bytes. The line holds either `refused`, a code, and `words`, or the new file's `kind`, `width` and
+  `height`, and what the fields of the file that came named, `owner`, `licence` and `notice`, each
+  null where none did.
+- **Smaller WebP copies of kept pictures,** one after another until standard input ends, for the
+  capability's `picture_copies` (point 10). Arguments: `copies`, and the most pixels a picture may
+  hold. Each picture comes as one line of JSON, with its file's `bytes`, the copy's `longer-side`
+  and its `quality`, and after it the file. The answer to each is one line of JSON and, after it,
+  the copy. The line holds the copy's `bytes`, `width` and `height`, or `refused` and `words` as
+  above, with no copy after it."""
 
 from __future__ import annotations
 
@@ -28,13 +34,16 @@ import re
 import sys
 import warnings
 from collections.abc import Iterable, Iterator
-from typing import NoReturn
+from typing import BinaryIO, NoReturn
 from xml.etree import ElementTree
 
 from PIL import Image, IptcImagePlugin
 from PIL.Image import Transpose
 
 READY = b"ready\n"
+
+#: The first argument where smaller copies are asked for.
+COPIES = "copies"
 
 #: The kinds of file a picture is taken from, each by how it begins.
 KINDS = ("JPEG", "PNG", "WEBP", "GIF")
@@ -74,32 +83,71 @@ class Refused(Exception):
 
 
 def main(arguments: list[str]) -> int:
-    most_pixels, longer_side, most_bytes = map(int, arguments)
-    out = sys.stdout.buffer
+    asked, out = sys.stdin.buffer, sys.stdout.buffer
     out.write(READY)
     out.flush()
+    if arguments[0] == COPIES:
+        _copy_each(asked, out, int(arguments[1]))
+        return 0
+    most_pixels, longer_side, most_bytes = map(int, arguments)
     try:
-        said, image = redrawn(sys.stdin.buffer.read(), most_pixels, longer_side, most_bytes)
+        said, image = redrawn(asked.read(), most_pixels, longer_side, most_bytes)
     except Refused as exc:
-        said, image = {"refused": exc.code, "words": str(exc)}, b""
-    out.write(json.dumps(said).encode() + b"\n" + image)
+        said, image = _refusal(exc), b""
+    _answer(out, said, image)
     return 0
+
+
+def _answer(out: BinaryIO, said: dict[str, object], image: bytes) -> None:
+    out.write(json.dumps(said).encode() + b"\n" + image)
+    out.flush()
+
+
+def _refusal(why: Refused) -> dict[str, object]:
+    return {"refused": why.code, "words": str(why)}
+
+
+def _copy_each(asked: BinaryIO, out: BinaryIO, most_pixels: int) -> None:
+    """Answer each picture `asked` for with its copy, until there is none more."""
+    while line := asked.readline():
+        ask = json.loads(line)
+        file = asked.read(ask["bytes"])
+        try:
+            said, image = copied(file, most_pixels, ask["longer-side"], ask["quality"])
+        except Refused as exc:
+            said, image = _refusal(exc), b""
+        _answer(out, said, image)
+
+
+def copied(
+    data: bytes, most_pixels: int, longer_side: int, quality: int
+) -> tuple[dict[str, object], bytes]:
+    """What is said of the WebP copy of a picture, and its file."""
+    pixels = _pixels(_loaded(data, most_pixels), longer_side)
+    image = _file(pixels, "WEBP", quality=quality)
+    return {"bytes": len(image), "width": pixels.width, "height": pixels.height}, image
 
 
 def redrawn(
     data: bytes, most_pixels: int, longer_side: int, most_bytes: int
 ) -> tuple[dict[str, object], bytes]:
     """What is said of the new picture, and its file."""
-    picture = _opened(data, most_pixels)
-    try:
-        picture.load()
-    except Exception as exc:
-        _broken(exc)
+    picture = _loaded(data, most_pixels)
     named = _named(picture)
     kind, pixels, image = _written(
         _pixels(picture, longer_side), picture.format in _EXACT, most_bytes
     )
     return {"kind": kind, "width": pixels.width, "height": pixels.height, **named}, image
+
+
+def _loaded(data: bytes, most_pixels: int) -> Image.Image:
+    """The picture `data` holds, unpacked."""
+    picture = _opened(data, most_pixels)
+    try:
+        picture.load()
+    except Exception as exc:
+        _broken(exc)
+    return picture
 
 
 def _opened(data: bytes, most_pixels: int) -> Image.Image:

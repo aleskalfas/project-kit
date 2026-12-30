@@ -1,5 +1,5 @@
-"""The limits a picture taken from a page is held to, and those of the look at it, read from
-`limits.yaml`, their one place (DEC-010 points 3 to 5)."""
+"""The limits a picture taken from a page is held to, and those of the look at it and of its smaller
+copies, read from `limits.yaml`, their one place (DEC-010 points 3 to 5 and 10)."""
 
 from __future__ import annotations
 
@@ -50,6 +50,36 @@ def read() -> Limits:
         unpacking=float(unpacked["seconds"]),
         longer_side=int(kept["longer-side"]),
         kept_bytes=round(kept["megabytes"] * _MILLION),
+    )
+
+
+@dataclass(frozen=True)
+class CopySize:
+    """How large a smaller copy of a picture is at most, by its longer side in pixels, and how well
+    WebP keeps it, from 0 to 100."""
+
+    longer_side: int
+    quality: int
+
+
+@dataclass(frozen=True)
+class CopySizes:
+    """The sizes a page's copies are made in: of a picture among many, and of an opened photograph
+    and an opened drawing."""
+
+    overview: CopySize
+    photograph: CopySize
+    drawing: CopySize
+
+
+def read_copies() -> CopySizes:
+    """The sizes of the copies as the capability ships them."""
+    copies = as_mapping(as_mapping(read_yaml(LIMITS))["copies"])
+    return CopySizes(
+        **{
+            name: CopySize(int(size["longer-side"]), int(size["quality"]))
+            for name, size in copies.items()
+        }
     )
 
 
