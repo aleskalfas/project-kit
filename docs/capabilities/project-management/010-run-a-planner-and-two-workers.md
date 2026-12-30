@@ -395,7 +395,7 @@ In the recorded run, worker-1 took mass and time, and worker-2 took temperature,
 
 > **Why #11 is held:** both pull requests add code to the end of the same file. #10 is ahead in line, so #11's review waits until #10 lands. After that, I bring the main branch into #11, fix the overlap once and push.
 
-Once #10 landed, worker-1's next session merged `main` into #11, kept both sides and pushed. It did not ask for #11's review again, so you review it yourself ("Land each pull request" below).
+Once #10 landed, worker-1's next session merged `main` into #11, kept both sides and pushed. It did not ask for #11's review again, so the review came only with the landing ("Land each pull request" below). The loop as it stands starts that review itself.
 
 ## 8. Land each pull request
 
