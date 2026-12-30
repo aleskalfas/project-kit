@@ -122,20 +122,22 @@ connections:
         schema: code-checks-bundles.schema.json
         description: >-
           The bundles of the floor of checks (DEC-005 point 4): what a capability
-          for one language brings, or what the project brings as a check of its
-          own, each keyed by its id. An entry declares the files it covers, its
-          tools and for each whether it reads one file at a time or the whole
-          program and whether it takes a line, its measures, the settings files
-          it ships, the files of its environment, its command and the command's
-          time bound. The floor's check runs each through the backbone's means,
-          one call for each side of the comparison, with the input document the
-          companion schema gives, and reads its answer in the schema's form; the
-          version covers both. A project's bundle has an id that starts with
-          `project.`, names a file of the project's own and answers with its
-          findings alone. Additive, so a bundle leaves only through the project's
-          removal override with its reason; no default, so with no bundle
-          installed the floor holds nothing; a filler that cannot answer leaves
-          the point unresolved, and the check fails.
+          brings for one language, or for several that the same tools read, or
+          what the project brings as a check of its own, each keyed by its id. An
+          entry declares the files it covers, its tools and for each whether it
+          reads one file at a time or the whole program and whether it takes a
+          line, its measures, the settings files it ships, the files of its
+          environment, the folder its packages are installed in where a copy of a
+          commit needs links to them, its command and the command's time bound.
+          The floor's check runs each through the backbone's means, one call for
+          each side of the comparison, with the input document the companion
+          schema gives, and reads its answer in the schema's form; the version
+          covers both. A project's bundle has an id that starts with `project.`,
+          names a file of the project's own and answers with its findings alone.
+          Additive, so a bundle leaves only through the project's removal
+          override with its reason; no default, so with no bundle installed the
+          floor holds nothing; a filler that cannot answer leaves the point
+          unresolved, and the check fails.
         combination: additive
         inert: fail
       # Its pass stands in for a person's decision, so no entry may name a project's
