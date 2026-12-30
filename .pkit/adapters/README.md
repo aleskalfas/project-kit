@@ -227,7 +227,8 @@ Its fields:
 - `files`: each file, or an empty list where the harness takes permissions from no committed file. Each holds:
   - `file`: a path or a glob from the project's root. It is read by its format: JSON, TOML, YAML, or a Markdown file's front matter. A link is followed to the file it leads to. Where a change writes one that leads to no file it can read, nobody can tell what the change allows, so a person decides.
   - `allow`: the parts that allow. An item added counts, and one removed does not.
-  - `ask` and `deny`: the parts that make the harness ask or deny. An item removed counts, and one added does not.
+  - `ask`: the parts that make the harness ask. An item removed counts, and one added does not.
+  - `deny`: the parts that make the harness deny. An item removed counts, and one added does not.
   - `counts`: the parts of which every difference counts, such as a hook or a sandbox's settings. `*` names every part the three above do not.
   - `unlisted_allowed`: `true` where the harness allows everything once the file holds none of the `allow` parts, as for an agent that names no tool.
 

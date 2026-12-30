@@ -8,6 +8,7 @@ pkit:
         - .pkit/lifecycle/ownership.py
         - .pkit/schemas/harness-requirements.yaml
         - .pkit/schemas/tool-access.yaml
+        - .pkit/schemas/harness-permissions.yaml
         - .pkit/skills/core/adapter-author.md
         - .pkit/agents/tool_access.py
         - .pkit/agents/overlay_values.py
