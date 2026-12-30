@@ -569,6 +569,8 @@ class Canvas:
         self.scene = scene
         self.key = key
         self.colours = colours
+        # The colours of each combination the file holds: one here, and each of a subclass's.
+        self.every_colours: Sequence[Mapping[str, Any]] = [colours]
         self.font_file = font_file
         self.pictures = pictures
         self.losses: list[seam.Loss] = []
@@ -798,8 +800,9 @@ class Canvas:
 
     def _lose_gradient(self, line: Mapping[str, Any]) -> None:
         """Reports a line that can carry no gradient, by the engine's mark, and whose colour
-        gives it one."""
-        why = gradient_laying.loss_of(line, self.colours)
+        gives it one in some combination the file holds, once: the mark holds in each."""
+        said = (gradient_laying.loss_of(line, colours) for colours in self.every_colours)
+        why = next((each for each in said if each is not None), None)
         if why is not None:
             self._lose(line["id"], seam.APPROXIMATED, why)
 

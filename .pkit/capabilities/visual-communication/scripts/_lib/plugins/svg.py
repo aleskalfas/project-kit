@@ -168,6 +168,7 @@ class Switching(Canvas):
         self.pairs: Mapping[str, Mapping[str, Any]] = declaration["holds-modes"][form]
         self.keys = dict(keys)
         self.colours_of = colours
+        self.every_colours = [colours[key] for key in self.keys]
         self.pictures_of = pictures
         self._parted = {key: self._parting(key) for key in self.keys if key != first}
         # What the page being drawn paints by a role, as (paint, role), and each arrowhead it
@@ -280,14 +281,6 @@ class Switching(Canvas):
             return None
         text, alpha = colour_text(colour)
         return text, number(alpha)
-
-    def _lose_gradient(self, line: Mapping[str, Any]) -> None:
-        """Reports a line that can carry no gradient and whose colour gives it one in some key,
-        once: the engine's mark holds in every key."""
-        said = (gradient_laying.loss_of(line, self.colours_of[key]) for key in self.keys)
-        why = next((each for each in said if each is not None), None)
-        if why is not None:
-            self._lose(line["id"], seam.APPROXIMATED, why)
 
     def _markers(
         self, element: Mapping[str, Any], stroke: list[tuple[str, Any]]

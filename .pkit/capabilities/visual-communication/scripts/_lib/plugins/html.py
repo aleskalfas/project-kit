@@ -467,6 +467,7 @@ class PageFile(Canvas):
         self.pairs: Mapping[str, Mapping[str, Any]] = declaration["holds-modes"][form]
         self.keys = dict(keys)
         self.colours_of = colours
+        self.every_colours = [colours[key] for key in self.keys]
         self.pictures_of = pictures
         # The roles the file paints, those a shape fills, and those a run's sign fills, by
         # their names.
@@ -594,14 +595,6 @@ class PageFile(Canvas):
     def _drawn_as(self, element: Mapping[str, Any]) -> _Fill:
         role = element.get("fill")
         return _Fill.of([self.colours_of[key].get(role) for key in self.keys])
-
-    def _lose_gradient(self, line: Mapping[str, Any]) -> None:
-        """Reports a line that can carry no gradient and whose colour gives it one in some key,
-        once: the engine's mark holds in every key."""
-        said = (gradient_laying.loss_of(line, self.colours_of[key]) for key in self.keys)
-        why = next((each for each in said if each is not None), None)
-        if why is not None:
-            self._lose(line["id"], seam.APPROXIMATED, why)
 
     def _head_property(self, line: Mapping[str, Any], end: str) -> str:
         """The custom property the arrowhead at `end` of a line reads: its stroke's role's, or,
