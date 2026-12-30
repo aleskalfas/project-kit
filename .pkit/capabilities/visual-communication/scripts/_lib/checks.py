@@ -3,7 +3,7 @@
 and 11, DEC-005 points 7, 9, 13 and 14, DEC-006 point 8, DEC-008 points 1 and 9, DEC-010
 points 1, 2 and 9, DEC-013 points 5 and 6, DEC-017 points 4 to 7, DEC-018 points 1, 2, 4
 and 5, DEC-019 point 8, DEC-030 point 5, DEC-079 point 4, DEC-085 points 3 and 5, DEC-086
-point 5).
+point 5, DEC-096 points 1 and 3).
 
 **File-level findings, every run:**
 
@@ -33,6 +33,9 @@ point 5).
   (`library_folder.findings`, DEC-084 points 1 to 4, 6 and 7), and each copy of a library
   the capability ships against what the installed capability ships under its number
   (`copies.compare`, DEC-013 point 6);
+- each house style: a file of its name that lies in no brand's folder fails, and a wish
+  whose piece the location does not hold asks for attention (`house_style.findings`, DEC-096
+  points 1 and 3);
 - each reference a piece's files give, by a library's name or its place: a place that holds
   no library, or a component named with a kind word, fails, and the piece is not checked
   further (`reference-unresolved`, DEC-084 point 4);
@@ -204,6 +207,7 @@ from _lib import (
     fingerprint,
     framing,
     grant,
+    house_style,
     keys,
     layout,
     letters,
@@ -683,6 +687,14 @@ class _Run:
             self.found.extend(_code_findings(self.root, self.location))
             self.found.extend(series.findings(self.root, self.location, self.pieces))
             self.found.extend(series_pins.findings(self.root, self.location, self.pieces))
+            named = [rel for rel in files if self._may_be_house_style(rel)]
+            self.found.extend(house_style.findings(self.held, named, self.pieces))
+
+    def _may_be_house_style(self, rel: str) -> bool:
+        """Whether `rel` has a house style's file name and is no other kind of file, as a
+        component or a series named `house-style` is."""
+        inside = rel.removeprefix(f"{self.location}/")
+        return house_style.is_named(rel) and kind_of(inside) in (None, house_style.KIND)
 
     def _unexpected(self, name: str, error: Exception) -> Finding:
         """The finding of a piece whose check stopped on an error it does not expect, such as
@@ -1367,6 +1379,8 @@ def kind_of(inside: str) -> str | None:
         lies = places.lies(parts[1:])
         if lies is None:
             return None
+        if house_style.is_at(lies):
+            return house_style.KIND
         return kind_within(lies.within, brand=lies.place.word == places.BRAND)
     if parts[0] == pl.PIECES and len(parts) >= 3:
         within = parts[2:]
