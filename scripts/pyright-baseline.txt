@@ -11,7 +11,7 @@ src/project_kit/backbone_schemas.py reportMissingTypeArgument 1
 src/project_kit/backbone_schemas.py reportUnknownArgumentType 19
 src/project_kit/backbone_schemas.py reportUnknownMemberType 12
 src/project_kit/backbone_schemas.py reportUnknownParameterType 1
-src/project_kit/backbone_schemas.py reportUnknownVariableType 16
+src/project_kit/backbone_schemas.py reportUnknownVariableType 15
 src/project_kit/capabilities.py reportUnknownArgumentType 4
 src/project_kit/capabilities.py reportUnknownMemberType 12
 src/project_kit/capabilities.py reportUnknownVariableType 8
@@ -158,7 +158,6 @@ src/project_kit/scratchpads.py reportUnknownVariableType 10
 src/project_kit/settings_consolidate.py reportUnknownArgumentType 1
 src/project_kit/settings_consolidate.py reportUnknownMemberType 2
 src/project_kit/settings_consolidate.py reportUnknownVariableType 6
-src/project_kit/status.py reportUnusedFunction 1
 src/project_kit/sync.py reportPrivateUsage 2
 src/project_kit/upgrade.py reportAttributeAccessIssue 1
 src/project_kit/upgrade.py reportUnknownArgumentType 1

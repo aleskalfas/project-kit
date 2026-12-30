@@ -816,14 +816,9 @@ def test_a_step_that_changes_no_rule_says_so() -> None:
 # --- `pkit status` ------------------------------------------------------------------------
 
 
-def test_status_reports_the_index_and_its_capabilities(
-    adopter: AdopterRepo, capsys: pytest.CaptureFixture[str]
-) -> None:
-    from project_kit import status
-
+def test_status_reports_the_index_and_its_capabilities(adopter: AdopterRepo) -> None:
     incubated(adopter, "alpha", loaded_set("alpha", "ALPHA"))
     generate_and_render(adopter)
-    status._report_claude_adapter(adopter.root)
-    out = capsys.readouterr().out
+    out = CliRunner().invoke(main, ["status"]).output
     assert "rules index        .pkit/rules/capabilities.md, including 1 capability file(s):" in out
     assert "alpha" in out

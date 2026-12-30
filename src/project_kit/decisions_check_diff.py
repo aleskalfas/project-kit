@@ -127,7 +127,7 @@ the list of deferred builds, and `own_records` leaves out what the project
 receives by sync (ADR-112 point 3). `pair_records` pairs a record at its path,
 else by its id-space and id. `adr_folder_at` gives the ADR folder at a state, with
 why it may not read, and `accepted_change` reads how an accepted record's points
-changed.
+changed, `accepted_changes` over two states.
 """
 
 from __future__ import annotations
@@ -372,7 +372,6 @@ def check(
     ]
     standing = functools.cache(lambda: _standing(held if held is not None else head))
     found: list[Finding] = []
-    changed: list[ChangedRecord] = []
     for record in compared:
         before = pairs.get(record.rel)
         own = _points(record, before)
@@ -382,18 +381,13 @@ def check(
             if before is None:
                 own += _taken_record(record, at_fork, at_tip, head, base)
         found += sorted(own, key=_by_id)  # stable: one id's findings keep their order
-        altered = accepted_change(record, before) if before is not None else None
-        if altered is not None:
-            changed.append(altered)
-    paired = {before.rel for before in pairs.values()}
-    for rel, before in sorted(own_records(target_root, at_fork).items()):
-        if rel not in paired and before.points.front_matter.get("status") == ACCEPTED:
-            changed.append(ChangedRecord(rel, before.name, removed=True))
+    own_at_fork = own_records(target_root, at_fork)
+    changed = accepted_changes(head, at_fork, lambda rel: rel not in own_at_fork)
     errors = [finding for finding in found if finding.severity.fails]
     warnings = [finding for finding in found if not finding.severity.fails]
     if untold is not None:
         errors.insert(0, Finding(untold.location, untold.message))
-    return Report(base, fork, tip, len(compared), (*errors, *warnings), tuple(changed))
+    return Report(base, fork, tip, len(compared), (*errors, *warnings), changed)
 
 
 # --- reading and pairing -----------------------------------------------------------
@@ -1007,6 +1001,28 @@ def _next_record_id(record: Record, *states: Mapping[str, Record]) -> str:
 
 
 # --- the accepted records the change alters ---------------------------------------------
+
+
+def accepted_changes(
+    head: Mapping[str, Record], base: Mapping[str, Record], received: Callable[[str], bool]
+) -> tuple[ChangedRecord, ...]:
+    """Each record accepted at `base` that `head` holds otherwise, by path, then each it no
+    longer holds, save one `received` says the project receives by sync."""
+    pairs = pair_records(head, base)
+    altered = [
+        accepted_change(record, pairs[rel])
+        for rel, record in sorted(head.items())
+        if rel in pairs and pairs[rel].text != record.text
+    ]
+    paired = {before.rel for before in pairs.values()}
+    removed = [
+        ChangedRecord(rel, before.name, removed=True)
+        for rel, before in sorted(base.items())
+        if rel not in paired
+        and before.points.front_matter.get("status") == ACCEPTED
+        and not received(rel)
+    ]
+    return (*(change for change in altered if change is not None), *removed)
 
 
 def accepted_change(record: Record, before: Record) -> ChangedRecord | None:

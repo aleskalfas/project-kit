@@ -1,0 +1,11 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit capabilities install` ends by naming each capability on hand, such as
+  one that ships with pkit, that is not installed and would answer a need of
+  the one just installed. Each has one line, which says what it would give the
+  installed one and the command that shows it. `pkit status` still suggests for
+  every installed capability, one line for each need. Nothing is installed or
+  fetched for it, and with nothing to suggest the output is as before.

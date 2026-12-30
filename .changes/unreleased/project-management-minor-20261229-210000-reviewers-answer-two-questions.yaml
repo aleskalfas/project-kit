@@ -1,0 +1,9 @@
+component: project-management
+kind: minor
+requires_backbone: release
+body: >
+  Where the person's delegation setting hands merges on, `review-pr` asks each
+  reviewer whether the change loosens a check and whether it always waits for a
+  person, and prints the answers. A reviewer that cannot review the change says
+  so, and has failed rather than refused. Nothing merges by the answers yet,
+  and elsewhere a review runs as before (#4215).

@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "harness-permissions.schema.json",
+  "title": "Harness permissions",
+  "description": "Formal shape of an adapter's description of the files its harness takes permissions from, `.pkit/adapters/<name>/harness-permissions.json` (ADR-126 point 5). `pkit delegation levels` reads it at the default branch's tip and at what a change's merge would leave, and tells from it whether the change makes the harness allow more. Where a registered adapter ships none, or one not in this shape, nobody can tell, so a person decides each merge. harness-permissions.yaml beside this file documents the fields. Companion per COR-018 / the .pkit/schemas/ area conventions.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "files"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "A pointer at this schema, for an editor."
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "files": {
+      "type": "array",
+      "description": "Each committed file the harness takes permissions from, the deployed agents' among them. An empty list says that there is none.",
+      "items": {
+        "$ref": "#/$defs/file"
+      }
+    }
+  },
+  "$defs": {
+    "file": {
+      "type": "object",
+      "description": "A file, and which of its parts allow, ask, deny or otherwise count. A part none of them names is no permission.",
+      "required": [
+        "file"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!(?:.*/)?\\.\\.(?:/|$))",
+          "description": "The file, a path or a glob from the repository's root. It is read by its format: JSON, TOML, YAML, or a Markdown file's front matter."
+        },
+        "allow": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/part"
+          },
+          "description": "The parts that allow. An item added counts. One removed does not."
+        },
+        "ask": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/part"
+          },
+          "description": "The parts that make the harness ask a person first. An item removed counts. One added does not."
+        },
+        "deny": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/part"
+          },
+          "description": "The parts that deny. An item removed counts. One added does not."
+        },
+        "counts": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/part"
+          },
+          "description": "The parts of which every difference counts, such as a hook or a sandbox's settings. `*` names every part of the file that `allow`, `ask` and `deny` do not."
+        },
+        "unlisted_allowed": {
+          "type": "boolean",
+          "description": "Whether the harness allows everything where the file holds none of the `allow` parts, as an agent that names no tool may use every one. Default `false`."
+        }
+      }
+    },
+    "part": {
+      "type": "string",
+      "pattern": "^[^.]+(\\.[^.]+)*$",
+      "description": "A part of a file: names joined by dots, with `*` for any name or list item."
+    }
+  }
+}

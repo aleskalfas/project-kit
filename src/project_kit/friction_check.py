@@ -266,6 +266,7 @@ from project_kit.answer_files import (
     Liveness,
     LiveRevalidation,
     Moved,
+    ParsedFiles,
     Starts,
     StateAnswers,
     WorkingNames,
@@ -336,7 +337,6 @@ from project_kit.friction_history import (
     BLOCK,
     Carried,
     Commit,
-    History,
     Walker,
     changed_since,
     read_history,
@@ -925,6 +925,11 @@ class Diff:
     @cached_property
     def renamed_from(self) -> dict[str, str]:
         return {e.path: e.old_path for e in self.entries if e.old_path is not None}
+
+    @cached_property
+    def index(self) -> PathIndex:
+        """`paths`, for finding those a pattern matches."""
+        return PathIndex(self.paths)
 
     @cached_property
     def by_path(self) -> dict[str, DiffEntry]:
@@ -1740,8 +1745,11 @@ def _path_reading(
     changed = tuple(
         sorted(
             rel
-            for rel in diff.paths - own
-            if stood(rel) and (stands(rel) or rel in moved.gone) and file_changed(rel, head, base)
+            for rel in diff.index.matching(anchor.value)
+            if rel not in own
+            and stood(rel)
+            and (stands(rel) or rel in moved.gone)
+            and file_changed(rel, head, base)
         )
     )
     touched = frozenset(
@@ -1979,6 +1987,7 @@ class _Behind:
         self._walker: Walker | None = None
         self._states: dict[str, tuple[Side, Diff]] = {}
         self._folder: bool | None = None
+        self._parsed: ParsedFiles | None = None
         self._answers: AnswerHistory | None = None
         self._base_answers: StateAnswers | None = None
 
@@ -2002,11 +2011,18 @@ class _Behind:
         return self._blobs
 
     @property
+    def parsed(self) -> ParsedFiles:
+        """The answer files the run has parsed, those of every state and history it reads."""
+        if self._parsed is None:
+            self._parsed = ParsedFiles(self.blobs)
+        return self._parsed
+
+    @property
     def answers(self) -> AnswerHistory:
         """The answer files through the history behind the base, beside each artefact's
         block (COR-062 point 6), read with the walk."""
         if self._answers is None:
-            self._answers = AnswerHistory(self.walker.history, self.walker, self.blobs)
+            self._answers = AnswerHistory(self.walker.history, self.walker, self.blobs, self.parsed)
         return self._answers
 
     def base_answers(self) -> StateAnswers:
@@ -2301,7 +2317,9 @@ class _Judged:
 
 #: An artefact's answers where it has none: at the base where it has no counterpart there,
 #: and at head where the change holds no answer file.
-_NO_ANSWERS = Answers(FILES_HOME, liveness=liveness((), (), lambda _reader, _named: False))
+_NO_ANSWERS = Answers(
+    FILES_HOME, liveness=liveness((), frozenset(), lambda _reader, _names: frozenset())
+)
 
 
 class _FileReading:
@@ -3260,8 +3278,7 @@ class _ChangeAnswers:
             or any(map(is_answer_file, head_side.files))
             or any(map(is_answer_file, base_side.files))
         )
-        self._head_history: History | None = None
-        self._head_names: HistoryNames | None = None
+        self._names: dict[str, HistoryNames] = {}
         self._head_starts: Starts | None = None
         self._head: StateAnswers | None = None
         self._own: StateAnswers | None = None
@@ -3272,17 +3289,25 @@ class _ChangeAnswers:
 
     # --- the states ------------------------------------------------------------------
 
-    @property
-    def head_history(self) -> History:
-        if self._head_history is None:
-            self._head_history = read_history(self.root, self.head_state.commit)
-        return self._head_history
+    def names_at(self, commit: str) -> HistoryNames:
+        """The names the history of `commit` agrees with (`HistoryNames`), each history read
+        once: the base's is the one the walk behind it reads (`_Behind.answers`)."""
+        found = self._names.get(commit)
+        if found is None:
+            if commit == self.base_state.commit:
+                found = self.behind.answers.names
+            else:
+                found = HistoryNames(
+                    read_history(self.root, commit), self.behind.blobs, self.behind.parsed
+                )
+            self._names[commit] = found
+        return found
 
     def locations(self, artefact: Artefact) -> tuple[str, ...]:
         """Every location an answer at head may name `artefact` by: under each name its
         file had in the head's history, and, where the diff renamed it in the working
         tree, under each its earlier name had (COR-062 point 10)."""
-        history = self.head_history
+        history = self.head_names.history
         names = dict.fromkeys(history.names(artefact.path))
         earlier = self.diff.renamed_from.get(artefact.path)
         if earlier is not None:
@@ -3291,30 +3316,28 @@ class _ChangeAnswers:
 
     @property
     def head_names(self) -> HistoryNames:
-        """The names the head's history agrees with (`HistoryNames`), read once."""
-        if self._head_names is None:
-            self._head_names = HistoryNames(self.head_history, self.behind.blobs)
-        return self._head_names
+        """The names the head's history agrees with."""
+        return self.names_at(self.head_state.commit)
 
     @property
     def head_starts(self) -> Starts:
         """Where each artefact starts in the head's history (`Starts`), read once."""
         if self._head_starts is None:
-            walker = Walker(self.head_history, self.behind.blobs)
+            walker = Walker(self.head_names.history, self.behind.blobs)
             self._head_starts = Starts(self.head_names, walker)
         return self._head_starts
 
     @property
     def head(self) -> StateAnswers:
         if self._head is None:
-            names = self.head_names
+            names, parsed = self.head_names, self.behind.parsed
             predates = self.head_starts.predates
             commit = CommitTree(self.root, self.head_state.commit, self.behind.blobs)
             if self.head_state.named is None:
-                honoured = WorkingNames(commit_files(commit), names).honoured
-                files = working_tree_files(self.root)
+                files = working_tree_files(self.root, parsed)
+                honoured = WorkingNames(commit_files(commit, parsed), names).honoured
             else:
-                honoured, files = names.honoured, commit_files(commit)
+                honoured, files = names.honoured, commit_files(commit, parsed)
             self._head = StateAnswers(files, honoured, self.locations, predates=predates)
         return self._head
 
@@ -3330,7 +3353,7 @@ class _ChangeAnswers:
         if self._own is None:
             tree = CommitTree(self.root, own, self.behind.blobs)
             self._own = StateAnswers(
-                commit_files(tree),
+                commit_files(tree, self.behind.parsed),
                 self.head_names.honoured,
                 self.locations,
                 predates=self.head_starts.predates,
@@ -3342,14 +3365,13 @@ class _ChangeAnswers:
         if self.base_state.tip == self.base_state.commit:
             return self.base
         if self._tip is None:
-            history = read_history(self.root, self.base_state.tip)
-            names = HistoryNames(history, self.behind.blobs)
-            starts = Starts(names, Walker(history, self.behind.blobs))
+            names = self.names_at(self.base_state.tip)
+            starts = Starts(names, Walker(names.history, self.behind.blobs))
             tree = CommitTree(self.root, self.base_state.tip, self.behind.blobs)
             self._tip = StateAnswers(
-                commit_files(tree),
+                commit_files(tree, self.behind.parsed),
                 names.honoured,
-                head_locations(history),
+                head_locations(names.history),
                 predates=starts.predates,
             )
         return self._tip

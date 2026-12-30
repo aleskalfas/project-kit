@@ -1,0 +1,6 @@
+component: claude-code
+kind: none
+body: >
+  Internal. The adapter's reference says how Claude Code reads an agent's empty
+  `tools`: an empty list, an empty string and a key with no value each give no
+  tools, and only an agent with no `tools` line gets every tool (#4326).

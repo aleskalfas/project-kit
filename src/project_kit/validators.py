@@ -252,10 +252,13 @@ class Finding:
 
 @dataclass(frozen=True)
 class Outcome:
-    """What a validator answers: summary lines, then findings."""
+    """What a validator answers: summary lines, then findings. `out_of_time` marks one that
+    was stopped at its bound: its one error says that it gave no answer, and nothing of
+    what it checks."""
 
     summary: tuple[str, ...] = ()
     findings: tuple[Finding, ...] = ()
+    out_of_time: bool = False
 
     def count(self, severity: Severity) -> int:
         return sum(1 for f in self.findings if f.severity is severity)
@@ -503,7 +506,8 @@ def run_query(target_root: Path, script: Path, *, location: str, reference: str)
     `command_runner.COMMAND_TIMEOUT_SECONDS` (inside another run, by the time
     it has left, in the outermost run's group). No answer is an error
     finding at `location` — the validator's own entry in the package file — so
-    the umbrella fails closed."""
+    the umbrella fails closed. One that ran out of time says so in words of its own
+    (`_out_of_time`)."""
     if not script.is_file():
         return _no_answer(
             location,
@@ -519,6 +523,8 @@ def run_query(target_root: Path, script: Path, *, location: str, reference: str)
     )
     if run.ending is Ending.ANSWERED:
         return _answer_of(run.document, location=location, command=reference)
+    if run.ending is Ending.TIMED_OUT:
+        return _out_of_time(location, why_no_answer(run, reference))
     return _no_answer(location, why_no_answer(run, reference))
 
 
@@ -627,6 +633,20 @@ def _no_answer(location: str, message: str) -> Outcome:
     return Outcome(summary=("no answer.",), findings=(Finding(location, message),))
 
 
+def _out_of_time(location: str, why: str) -> Outcome:
+    """The outcome of a validator stopped at its bound: an error, as every missing answer
+    is (COR-055 point 6), in words that tell it from an error the validator found."""
+    message = (
+        f"gave no answer in time: {why} This is no error in the project's files, and no pass: "
+        "run the validator again, alone with `--only` or once the machine is less busy."
+    )
+    return Outcome(
+        summary=("gave no answer in time.",),
+        findings=(Finding(location, message),),
+        out_of_time=True,
+    )
+
+
 def _severities() -> str:
     return ", ".join(s.value for s in Severity)
 
@@ -717,7 +737,8 @@ def render(target_root: Path, results: Sequence[Result]) -> str:
     A section is the member's heading, its summary lines, and each finding as
     `<severity>  <location>[  [label]]` over `→ <message>` — the same two
     lines whatever the member, so a misspelt key in the configuration file
-    and one in a package file read the same (ADR-056 point 4).
+    and one in a package file read the same (ADR-056 point 4). The verdict counts the
+    validators that ran out of time apart from the errors the others found.
     """
     lines = ["", cli_render.style("title", f"Validating {target_root}"), ""]
     for result in results:
@@ -730,11 +751,17 @@ def render(target_root: Path, results: Sequence[Result]) -> str:
         lines.append("")
     counts = ", ".join(f"{sum(r.outcome.count(s) for r in results)} {s.value}(s)" for s in Severity)
     lines.append(f"  {len(results)} validator(s) ran; {counts}.")
-    errors = sum(len(r.outcome.errors) for r in results)
-    verdict = "All checks passed." if not errors else f"{errors} error(s) found."
-    lines.append("  " + cli_render.style("strong", verdict))
+    lines.append("  " + cli_render.style("strong", _verdict(results)))
     lines.append("")
     return "\n".join(lines)
+
+
+def _verdict(results: Sequence[Result]) -> str:
+    out_of_time = sum(1 for r in results if r.outcome.out_of_time)
+    found = sum(len(r.outcome.errors) for r in results if not r.outcome.out_of_time)
+    if out_of_time:
+        return f"{out_of_time} validator(s) gave no answer in time; {found} other error(s) found."
+    return f"{found} error(s) found." if found else "All checks passed."
 
 
 # --- helpers ----------------------------------------------------------

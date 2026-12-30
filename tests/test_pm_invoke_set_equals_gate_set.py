@@ -347,6 +347,7 @@ def _invoke_set(rpr, monkeypatch, tmp_path, *, collection, labels, opt_outs=()):
         issue=None,
         base_read=None,
         own_brief="",
+        asked=False,
     ):
         invoked.append(name)
         return "APPROVED", "body"
