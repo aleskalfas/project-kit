@@ -4,6 +4,7 @@
 # pkit-digest: sha256:1d51747e3cbd51d1a37f44d9b500124ff293f2d57749264ec1ca933354b4be99
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Write", "Bash"]
 # pkit-overlay: {}
+# pkit-agent-categories: {}
 name: product-sketcher
 description: Draws the sketch or storyboard a person asked for in a sketch 
   request of a product, a new one or a saved one drawn again, each element as a 

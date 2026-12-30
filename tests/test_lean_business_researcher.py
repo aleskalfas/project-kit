@@ -141,7 +141,7 @@ def test_the_researcher_lacks_every_tool_of_a_connected_server(access: Any) -> N
 def test_the_researcher_lacks_every_other_tool_the_adapter_knows(
     reader: ModuleType, access: Any
 ) -> None:
-    declaration = reader.read_declaration(CLAUDE_CODE)
+    declaration = reader.adapter_declaration(CLAUDE_CODE)
     assert declaration is not None
     known = declaration.known_tools
     assert sorted(GRANTED - known) == []

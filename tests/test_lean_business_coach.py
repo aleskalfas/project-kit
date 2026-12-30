@@ -133,7 +133,7 @@ def test_the_coach_lacks_every_tool_of_a_connected_server(access: Any) -> None:
 def test_the_coach_lacks_every_other_tool_the_adapter_knows(
     reader: ModuleType, access: Any
 ) -> None:
-    declaration = reader.read_declaration(CLAUDE_CODE)
+    declaration = reader.adapter_declaration(CLAUDE_CODE)
     assert declaration is not None
     held = sorted(
         tool
@@ -145,7 +145,7 @@ def test_the_coach_lacks_every_other_tool_the_adapter_knows(
 
 def test_each_withheld_tool_is_one_the_adapter_knows(reader: ModuleType) -> None:
     """A withheld name the adapter does not know would hold nothing in the test above."""
-    declaration = reader.read_declaration(CLAUDE_CODE)
+    declaration = reader.adapter_declaration(CLAUDE_CODE)
     assert declaration is not None
     unknown = sorted(
         tool for tools in WITHHELD.values() for tool in tools if tool not in declaration.known_tools

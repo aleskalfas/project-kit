@@ -13,12 +13,16 @@ Invoked by `deploy-agents.sh` once per agent. Reads:
 - arg 3: overlay file (`.pkit/agents/project/overlay.yaml`)
 
 Writes the resolved agent file content to stdout (frontmatter with
-placeholders substituted + original body). Exits non-zero with a clear
-error message if a placeholder references a category the overlay does
-not define *through a hard channel* (any list key or `reads.paths` /
-`reads.records`), or if a category the ownership check binds names a path that
-reaches what sync overwrites (the no-shared-files invariant at the agent
-surface, per ADR-051 and ADR-088 point 7).
+placeholders substituted + original body).
+
+Whether the definition is refused, and why, is the answer of the agents area's
+one test of a deploy's refusal, `deploy_refusal` in
+`.pkit/agents/agent_categories.py`, asked before anything is expanded (ADR-124
+point 2). It refuses a tool access Claude Code cannot enforce, front matter that
+does not read, another agent's name, a category the overlay does not define that
+is named *through a hard channel* (any list key or `reads.paths` /
+`reads.records`), and a write grant that reaches what sync overwrites. This
+resolver refuses a text for no other cause.
 A category referenced *only* through `reads.patterns` is an **optional
 read** (ADR-052): undefined, its item is dropped and the resolver still
 exits 0 so the agent deploys as a generalist. A *bare* optional key (present,
@@ -60,37 +64,42 @@ subagent the same sentence, and a test holds the two equal.
 It writes the agent's tool access from the answer of the agents area's reader,
 `.pkit/agents/tool_access.py`, never from the author's text (ADR-086 point 3):
 a grant as `tools`, a withheld list as Claude Code's `disallowedTools`, and no
-key for a definition that names neither (ADR-085 point 1). Given
+key for a definition that names neither (ADR-085 point 1). An *agent category*
+in a grant, as in `Agent(<product.sketcher>)`, is written as the agent the agents
+area's check gives for it, in one entry of the tool with the agents the grant
+names itself, or left out with a warning that says why (COR-079 point 4;
+`_agent_reach.py`). For that check it runs `pkit agents candidates`
+(`_agent_candidates.py`). The statement then says which agent each category
+reaches, or why none. Given
 `--methodology-keys`, as the agent runner gives it, it keeps the methodology's
 keys, `tools` and `withheld`, and the runner writes Claude Code's (ADR-086
-point 4). A definition the reader refuses, or whose access Claude Code cannot
-enforce or translate, by the adapter's declaration of tool access
-(`tool-access.json`, which the reader applies), is refused before anything
-else, with exit status 3 (`TOOL_ACCESS_REFUSED`): the deploy then removes the
-copy it deployed before, since that copy may give tools the definition no
-longer gives (COR-013 point 7).
+point 4). A definition refused for its tool access exits with status 3
+(`TOOL_ACCESS_REFUSED`): the deploy then removes the copy it deployed before,
+since that copy may give tools the definition no longer gives (COR-013 point 7).
 
 Refused for another cause, such as an overlay category the project has not set
 or a front matter that gives the agent another name than its file's (COR-013
 point 8), it exits with status 1 (`REFUSED`). Given `--earlier <copy>`, the
 copy the deploy wrote before from the same definition, it exits instead with
-status 4 (`KEEP_EARLIER`) where all three hold, whatever caused the refusal
+status 4 (`KEEP_EARLIER`) where all four hold, whatever caused the refusal
 (ADR-087 point 4, ADR-110 point 5): the tool access that copy's mark records
 gives nothing the current text's does not, each entry read whole with its
 argument; the mapping its mark records is what the overlay gives each recorded
-category now, compared as text; and each value it records passes the ownership
-module's check of write grants. The deploy then keeps that copy and says it is
-not of the current text. Otherwise a `not kept: ` line says why, and the deploy
-removes it. Where the reader, the declaration, the reader of overlay values, the
-overlay, the ownership module or the picker cannot be read, it cannot tell, and
-exits with status 5 (`CANNOT_TELL`): the deploy changes nothing for that name.
+category now, compared as text; each value it records passes the ownership module's
+check of write grants; and, for each agent category the current text names, the
+agent its mark records is the one the check gives now (ADR-124 point 6). The
+deploy then keeps that copy and says it is not of the current text. Otherwise a
+`not kept: ` line says why, and the deploy removes it. Where a module of the
+tree, the declaration or the overlay cannot be read, it cannot tell, and exits
+with status 5 (`CANNOT_TELL`): the deploy changes nothing for that name.
 
 Given `--mark <place>`, as the deploy gives it, it writes the deploy's mark as
 the front matter's first lines: the mark itself, then the definition the copy
 is written from (its place, COR-013 point 8), the digest of the text it read, as
 the agents area's picker computes it, the tool access the reader read from
-that text, in the methodology's keys (ADR-087 point 4), and the mapping the
-statement states, as the reader of overlay values writes it (ADR-110 point 4).
+that text, in the methodology's keys (ADR-087 point 4), the mapping the
+statement states, as the reader of overlay values writes it (ADR-110 point 4),
+and what the check gave for each agent category (ADR-124 point 5).
 
 Two other entries ask the agents area's picker, `.pkit/agents/definition_source.py`,
 which definition of a name is the agent (COR-013 point 8, ADR-087 point 2):
@@ -105,9 +114,9 @@ which definition of a name is the agent (COR-013 point 8, ADR-087 point 2):
   file of the name's agent, or whether no place ships the name, or why it has no
   agent the runner may run (`pick_answer`).
 
-The ownership check above is one this script *applies* but does not
-*define*. The test of what a grant may not reach, and which categories it
-binds, live once, in the lifecycle layer's propagated
+The check of an earlier copy's write grants is one this script *applies* but
+does not *define*. The test of what a grant may not reach, and which categories
+it binds, live once, in the lifecycle layer's propagated
 `.pkit/lifecycle/ownership.py`: this resolver passes each category with its
 values and asks (ADR-051 Decision point 3, ADR-088 point 7). Re-deriving the
 tier-ownership map, or which categories are a capability's, per adapter would
@@ -122,16 +131,26 @@ invocation. No host pyproject.toml required.
 
 from __future__ import annotations
 
+import functools
 import importlib.util
 import io
 import json
+import os
 import re
 import sys
 from pathlib import Path
 from types import ModuleType
+from typing import Any, NamedTuple
 
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
+
+# The check of a clone after a confined run reads a new file in it, a bytecode cache among
+# them, as a breach (ADR-066 point 7), so nothing this resolver imports writes one.
+sys.dont_write_bytecode = True
+
+import _agent_reach as agent_reach  # noqa: E402  # imported from the resolver's own folder, once its bytecode is kept out of the tree
+from _agent_candidates import Candidates  # noqa: E402  # likewise
 
 # `<root>/.pkit/adapters/claude-code/_resolve_agent.py` → `<root>`.
 TARGET_ROOT = Path(__file__).resolve().parents[3]
@@ -147,6 +166,10 @@ PICKER = TARGET_ROOT / ".pkit" / "agents" / "definition_source.py"
 
 # The agents area's reader of overlay values (ADR-110 point 1).
 OVERLAY_VALUES = TARGET_ROOT / ".pkit" / "agents" / "overlay_values.py"
+
+# The agents area's check of which agent a grant's category stands for, which holds the
+# one test of whether a deploy refuses a definition (ADR-124 point 2).
+AGENT_CATEGORIES = TARGET_ROOT / ".pkit" / "agents" / "agent_categories.py"
 
 # The flag the agent runner passes: keep the methodology's keys of tool access.
 METHODOLOGY_KEYS_FLAG = "--methodology-keys"
@@ -170,8 +193,8 @@ TOOL_ACCESS_REFUSED = 3
 KEEP_EARLIER = 4
 CANNOT_TELL = 5
 
-# The deploy's mark, and the four lines beside it (ADR-087 point 4, ADR-110 point
-# 4). The mark is the front matter's first line, which other parts and shipped
+# The deploy's mark, and the five lines beside it (ADR-087 point 4, ADR-110 point 4,
+# ADR-124 point 5). The mark is the front matter's first line, which other parts and shipped
 # migrations match; `deploy-agents.sh` holds the same value, and a test holds the
 # two equal. YAML comments, so no harness reads them as keys.
 MARKER = "# managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync"
@@ -182,18 +205,23 @@ MARK_TOOL_ACCESS = "# pkit-tool-access: "
 # it; the backbone's read of it holds the same prefix, and a test holds the two
 # equal.
 MARK_OVERLAY = "# pkit-overlay: "
+# What the check gave for each agent category the grant names, as the check writes it.
+# The backbone's read of it holds the same prefix, and a test holds the two equal.
+MARK_AGENT_CATEGORIES = "# pkit-agent-categories: "
 # What the tool-access line records for a definition that names neither form.
 NO_FORM = "none"
-# How many lines of a copy the mark and its four lines lie within: the front
-# matter's opening line, then the five.
-MARK_LINES = 6
+# How many lines of a copy the mark and its five lines lie within: the front
+# matter's opening line, then the six.
+MARK_LINES = 7
 
 # The line on standard error that says why the copy deployed before is not kept
 # on a refusal; `deploy-agents.sh` reads it, and holds the same value.
 NOT_KEPT = "not kept: "
 
 # The statement of the agent's overlay (ADR-110 point 2): the words before the
-# block of values, and the request for the report line after it.
+# block of values, and the request for the report line after it. Between the two stands
+# the paragraph on the agents a grant reaches through a category, where it names one
+# (`_agent_reach.py`).
 STATEMENT_OPENING = (
     "**What your project's overlay names for you.** Your definition names the categories "
     "below, and your project's agents overlay gives each the value shown here, for you. "
@@ -271,14 +299,12 @@ WARNING_PREFIX = "warning: "
 class Refusal(Exception):
     """The definition is refused for a cause other than its tool access.
 
-    `lines` are the reason, then any remediation. `access` is the current text's
-    tool access, where it was read before the refusal.
+    `lines` are the reason, then any remediation.
     """
 
-    def __init__(self, lines: list[str], access=None) -> None:
+    def __init__(self, lines: list[str]) -> None:
         super().__init__(lines[0])
         self.lines = lines
-        self.access = access
 
 
 class CannotTell(Exception):
@@ -324,6 +350,22 @@ def write_tool_access(
     entries = CommentedSeq(str(entry) for entry in access.entries)
     entries.fa.set_flow_style()
     fm_data.insert(position, keys[access.form], entries)
+
+
+def dumped(yaml: YAML, fm_data: CommentedMap, access_keys: tuple[str, ...]) -> str:
+    """*fm_data* as YAML, long lines wrapped, but for the list of tools under one of
+    *access_keys*: its readers take a list on one line alone."""
+    out = io.StringIO()
+    yaml.dump(fm_data, out)
+    key = next((key for key in access_keys if key in fm_data), None)
+    if key is None:
+        return out.getvalue()
+    unwrapped = YAML()
+    unwrapped.width = sys.maxsize
+    line = io.StringIO()
+    unwrapped.dump({key: fm_data[key]}, line)
+    wrapped = re.compile(rf"^{re.escape(key)}:.*\n(?: .*\n)*", re.MULTILINE)
+    return wrapped.sub(lambda _: line.getvalue(), out.getvalue(), count=1)
 
 
 def load_ownership():
@@ -464,6 +506,7 @@ def recorded_tool_access(head: list[str], reader: ModuleType):
         return None
 
 
+@functools.cache
 def overlay_values() -> ModuleType:
     """The agents area's reader of overlay values in this tree, or `CannotTell`
     naming why it cannot be loaded."""
@@ -475,7 +518,14 @@ def overlay_values() -> ModuleType:
             f"this resolver can load ({exc}).\n"
             "Fix: run `pkit sync`, which copies the reader and this resolver together."
         ) from None
-    wanted = ("read_file", "named_categories", "stated_mapping", "payload", "block")
+    wanted = (
+        "read_file",
+        "access_placeholders",
+        "stated_mapping_with",
+        "payload",
+        "block",
+        "escaped",
+    )
     missing = [name for name in wanted if not callable(getattr(module, name, None))]
     if missing:
         raise CannotTell(
@@ -517,22 +567,152 @@ def policy_overrides(yaml: YAML, overlay_file: str, agent_name: str) -> dict:
     return {key: block[key] for key in POLICY_KEYS if key in block}
 
 
-def statement(values: ModuleType, mapping: dict) -> str:
-    """The statement of the agent's overlay: the opening words, the mapping as JSON
-    in a fenced block whose fence no value can close, and the request for the report
-    line (ADR-110 point 2)."""
-    shown = values.block(mapping)
+def fenced(shown: str) -> str:
+    """The JSON *shown* in a fenced block whose fence no value can close."""
     longest = max((len(run) for run in re.findall(r"`+", shown)), default=0)
     fence = "`" * max(3, longest + 1)
-    return f"{STATEMENT_OPENING}\n\n{fence}json\n{shown}\n{fence}\n\n{STATEMENT_REQUEST}"
+    return f"{fence}json\n{shown}\n{fence}"
 
 
-def open_with_statement(body: str, values: ModuleType, mapping: dict) -> str:
+def statement(values: ModuleType, mapping: dict, answers: tuple) -> str:
+    """The statement of the agent's overlay: the opening words, the mapping as JSON in a
+    fenced block, the same of the agents its grant reaches through a category, where
+    *answers*, the check's, name one, and the request for the report line (ADR-110 point
+    2, ADR-124 point 5)."""
+    parts = [STATEMENT_OPENING, fenced(values.block(mapping))]
+    if any(answer.recorded for answer in answers):
+        shown = "\n".join(values.escaped(line) for line in agent_reach.shown(answers).split("\n"))
+        parts += [agent_reach.OPENING, fenced(shown)]
+    return "\n\n".join([*parts, STATEMENT_REQUEST])
+
+
+def open_with_statement(body: str, values: ModuleType, mapping: dict, answers: tuple) -> str:
     """*body* opened with the statement and a blank line after it; as it was where
     the mapping is empty."""
     if not mapping:
         return body
-    return f"\n{statement(values, mapping)}\n\n{body.lstrip(chr(10))}"
+    return f"\n{statement(values, mapping, answers)}\n\n{body.lstrip(chr(10))}"
+
+
+@functools.cache
+def agent_categories() -> ModuleType:
+    """The agents area's check of which agent a category stands for, in this tree, or
+    `CannotTell` naming why it cannot be loaded."""
+    fix = "Fix: run `pkit sync`, which copies the check and this resolver together."
+    try:
+        module = load_module(AGENT_CATEGORIES, "pkit_agents_agent_categories")
+    except Exception as exc:
+        raise CannotTell(
+            "cannot tell whether the deploy refuses an agent: no check at "
+            f".pkit/agents/agent_categories.py this resolver can load ({exc}).\n{fix}"
+        ) from None
+    wanted = (
+        "deploy_refusal",
+        "check",
+        "payload",
+        "outcomes",
+        "recorded_outcomes",
+        "Definition",
+        "CannotTell",
+        "AccessUntold",
+    )
+    missing = [name for name in wanted if not callable(getattr(module, name, None))]
+    if missing:
+        raise CannotTell(
+            f"the check at .pkit/agents/agent_categories.py has no {', '.join(missing)}, "
+            f"which this resolver calls.\n{fix}"
+        )
+    return module
+
+
+class Grants(NamedTuple):
+    """What a definition grants, as read: its tool access, the adapter's declaration of
+    tool access, the entries whose whole argument is a category's placeholder, and what
+    the check answers for each category they name."""
+
+    reader: ModuleType
+    access: Any
+    declaration: Any
+    held: tuple[Any, ...]
+    answers: tuple[Any, ...]
+
+
+def read_grants(agent_name: str, text: str, overlay_text: str | None, place: str | None) -> Grants:
+    """The grants of the agent *agent_name*, whose definition's whole text is *text*, in
+    *place*, or in the place the picker gives where that is None.
+
+    Asked of a definition whose tool access the deploy does not refuse. Runs `pkit agents
+    candidates` for each agent category the project chose an agent for. Raises
+    `CannotTell`.
+    """
+    try:
+        reader = load_module(TOOL_ACCESS_READER, "pkit_agents_tool_access")
+        declaration = reader.adapter_declaration(ADAPTER_FOLDER)
+        access = reader.tool_access(text)
+        starting = frozenset(tool.tool for tool in declaration.starting_tools)
+    except Exception as exc:
+        raise CannotTell(f"{agent_name}: cannot read the agent's tool access: {exc}.") from None
+    held = overlay_values().access_placeholders(access, starting)
+    if access.form != reader.GRANT or not held:
+        return Grants(reader, access, declaration, (), ())
+    module = agent_categories()
+    if place is None:
+        place = place_of(agent_name)
+    try:
+        answers = module.check(
+            TARGET_ROOT,
+            ADAPTER_FOLDER,
+            module.Definition(agent_name, place, text),
+            Candidates(TARGET_ROOT, os.environ),
+            overlay_text,
+        )
+    except module.CannotTell as exc:
+        raise CannotTell(f"{agent_name}: cannot tell what its grant reaches: {exc}.") from None
+    return Grants(reader, access, declaration, held, answers)
+
+
+def place_of(agent_name: str) -> str:
+    """The place of the definition that is the agent *agent_name*, or `CannotTell`."""
+    decided = the_answer().picks.get(agent_name)
+    if decided is None or decided.agent is None:
+        raise CannotTell(f"{agent_name}: cannot tell which place ships its definition.")
+    return decided.agent.place
+
+
+def text_of(overlay_file: str) -> str | None:
+    """The overlay's text, empty where there is none; None where it cannot be read, so
+    that the part that needs it says why."""
+    path = Path(overlay_file)
+    if not path.is_file():
+        return ""
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def refuse(agent_name: str, text: str, overlay_text: str | None) -> None:
+    """Raise `ToolAccessRefused` or `Refusal` where the agents area's one test of a
+    deploy's refusal refuses the definition whose whole text is *text*, or `CannotTell`."""
+    module = agent_categories()
+    try:
+        refusal = module.deploy_refusal(TARGET_ROOT, ADAPTER_FOLDER, agent_name, text, overlay_text)
+    except module.AccessUntold as exc:
+        raise CannotTell(
+            f"{agent_name}: cannot check the agent's tool access: {exc}.\n"
+            "Fix: run `pkit sync`, which copies the adapter and the agents area together."
+        ) from None
+    except module.CannotTell as exc:
+        raise CannotTell(
+            f"{agent_name}: cannot tell whether the deploy refuses it: {exc}.\n"
+            "Fix: mend what that names, then rerun the deploy."
+        ) from None
+    if refusal is None:
+        return
+    why = f"{agent_name}: {refusal.sentence}"
+    if refusal.cause == module.TOOL_ACCESS:
+        raise ToolAccessRefused(why)
+    raise Refusal([why, *refusal.fix])
 
 
 def resolve(
@@ -549,6 +729,10 @@ def resolve(
     `Refusal` for one refused for another cause, and `CannotTell` where a module,
     the overlay or the adapter's declaration it needs cannot be read.
     """
+    content = Path(source_file).read_text(encoding="utf-8")
+    overlay_text = text_of(overlay_file)
+    refuse(agent_name, content, overlay_text)
+
     yaml = YAML()
     yaml.preserve_quotes = True
     yaml.indent(mapping=2, sequence=4, offset=2)
@@ -558,166 +742,74 @@ def resolve(
     # The policy keys of the override block set the agent's model and effort;
     # they are not categories, and the reader of overlay values gives none.
     policy = policy_overrides(yaml, overlay_file, agent_name)
+    grants = read_grants(agent_name, content, overlay_text, mark)
 
-    content = Path(source_file).read_text(encoding="utf-8")
+    front = values.front_matter_text(content)
+    body = content[len(f"---\n{front}---\n") :]
+    fm_data = yaml.load(io.StringIO(front)) or CommentedMap()
 
-    # The tool access first, so a definition refused for it is refused whatever
-    # else it gets wrong, and the deploy removes its earlier copy (ADR-086 point 3).
-    try:
-        reader = load_module(TOOL_ACCESS_READER, "pkit_agents_tool_access")
-        read_tool_access = reader.tool_access
-        read_declaration = reader.read_declaration
-        declaration_path = reader.declaration_path
-        bad_declaration = reader.BadDeclaration
-        harness_refusal = reader.harness_refusal
-    except Exception as exc:
-        raise CannotTell(
-            f"{agent_name}: cannot read the agent's tool access: no reader at "
-            f".pkit/agents/tool_access.py, or none this resolver can call ({exc}).\n"
-            "Fix: run `pkit sync`, which copies the reader and this resolver together."
-        ) from None
-    try:
-        declaration = read_declaration(ADAPTER_FOLDER)
-    except bad_declaration as exc:
-        declaration, cause = None, f"cannot be read: {exc}"
-    else:
-        cause = "is not there"
-    if declaration is None:
-        raise CannotTell(
-            f"{agent_name}: cannot check the agent's tool access: the adapter's declaration of "
-            f"tool access, {declaration_path(ADAPTER_FOLDER).relative_to(TARGET_ROOT)}, "
-            f"{cause}.\nFix: run `pkit sync`, which copies it with this resolver."
-        )
-    try:
-        access = read_tool_access(content)
-    except reader.Refused as exc:
-        raise ToolAccessRefused(f"{agent_name}: its tool access is refused: {exc}") from None
-
-    match = re.match(r"^---\n(.*?\n)---\n(.*)$", content, re.DOTALL)
-    if not match:
-        raise Refusal([f"{agent_name}: agent file has no frontmatter"], access)
-    fm_yaml = match.group(1)
-    body = match.group(2)
-    fm_data = yaml.load(io.StringIO(fm_yaml)) or {}
-
-    problem = harness_refusal(access, list(fm_data), declaration)
-    if problem is not None:
-        raise ToolAccessRefused(
-            f"{agent_name}: its tool access is refused, since {declaration.harness} cannot "
-            f"enforce or translate it: {problem}"
-        )
-
-    # An agent's name is its file's name, and a definition whose front matter gives
-    # another is refused (COR-013 point 8).
-    written = fm_data.get("name")
-    if written is not None and str(written) != agent_name:
-        raise Refusal(
-            [
-                f"{agent_name}: its front matter names the agent {written!r}, not {agent_name!r}, "
-                "the name of its file (COR-013 point 8)",
-                f"Fix: write `name: {agent_name}`, or rename the file to the name it gives.",
-            ],
-            access,
-        )
-
-    # What the definition names, and the mapping its statement states, both from
-    # the definition and the overlay alone, before any field is expanded.
-    named = values.named_categories(fm_data)
-    required = [n.category for n in named if n.channel == values.REQUIRED]
-    stated = values.stated_mapping(fm_data, overlay, agent_name)
-
-    ownership_cache: list = []
-
-    def ownership():
-        """The lifecycle layer's ownership module, loaded on the first placeholder.
-
-        Lazy so an agent with no placeholders at all needs nothing from the
-        lifecycle tree; from the first placeholder onwards the module is required,
-        because it is what says whether the check binds that category.
-        """
-        if not ownership_cache:
-            try:
-                ownership_cache.append(load_ownership())
-            except Exception as exc:
-                raise CannotTell(
-                    f"{agent_name}: cannot load .pkit/lifecycle/ownership.py "
-                    f"({exc}) — overlay categories cannot be validated.\n"
-                    f"Fix: run `pkit sync` to propagate the lifecycle layer."
-                ) from None
-        return ownership_cache[0]
+    # The mapping the statement states, from the definition and the overlay alone, before
+    # any field is expanded.
+    agent_named = [answer.category for answer in grants.answers if answer.recorded]
+    stated = values.stated_mapping_with(fm_data, overlay, agent_name, agent_named)
 
     def warn(message: str):
         # The `warning:` prefix is the contract with `deploy-agents.sh`, which
         # surfaces only prefixed stderr lines from a resolver run that succeeded.
         print(f"{WARNING_PREFIX}{message}", file=sys.stderr)
 
-    def fail(reason_lines: list[str]):
-        raise Refusal([f"{agent_name}: {reason_lines[0]}", *reason_lines[1:]], access)
-
     warned: set[str] = set()
 
-    def expand(entries: list, channel: str) -> list:
+    def warn_of_entries(category: str) -> None:
+        """Warn once of each entry of *category* the reader took as another form."""
+        if category not in warned:
+            warned.add(category)
+            for warning in overlay.given(agent_name, category).warnings:
+                warn(f"{OVERLAY_VALUE_WARNING}{warning}; deployed.")
+
+    def expand(entries: list) -> list:
         out: list = []
         for entry in entries:
             category = values.placeholder(entry)
             if category is None:
                 out.append(entry)
                 continue
-            own = ownership()
             given = overlay.given(agent_name, category)
             if given.values is None:
                 # An *optional read* (a `reads.patterns` category not also
                 # hard-referenced elsewhere) tolerates absence: drop the item and
                 # let the agent deploy — the empty-is-normal read channel (ADR-052
-                # Decision 3). Any hard reference still fails loudly.
-                if channel == values.OPTIONAL and category not in required:
-                    # A *bare* optional key still deploys, but it is reported: the
-                    # adopter started to configure the category and left it empty.
-                    if given.bare:
-                        warn(
-                            f"optional category <{category}> is set with no value in "
-                            f"{overlay_file} — deployed without it. Set its paths, "
-                            f"or comment the key out."
-                        )
-                    continue
-                # Undefined (absent key) or bare (`cat:` with no value) — both
-                # unresolvable, both skip the agent. The skip names every hard
-                # category left undefined, and the shared module answers the
-                # remediation per category (ADR-051 Implications, #2469).
-                undefined = [c for c in required if overlay.given(agent_name, c).values is None]
-                if len(undefined) > 1:
-                    named_list = ", ".join(f"<{c}>" for c in undefined)
-                    reason = f"categories {named_list} referenced but not defined"
-                else:
-                    reason = f"category <{category}> referenced but not defined"
-                remediation = next(
-                    (lines for c in undefined if (lines := own.undefined_category_remediation(c))),
-                    [],
-                )
-                fail([f"{reason} in overlay ({overlay_file})", *remediation])
-            if category not in warned:
-                warned.add(category)
-                for warning in given.warnings:
-                    warn(f"{OVERLAY_VALUE_WARNING}{warning}; deployed.")
-            offences = grant_offences(own, category, list(given.values))
-            if offences:
-                fail(own.rejection_message(category, offences))
+                # Decision 3). A required category with no value was refused above.
+                # A *bare* optional key still deploys, but it is reported: the
+                # adopter started to configure the category and left it empty.
+                if given.bare:
+                    warn(
+                        f"optional category <{category}> is set with no value in "
+                        f"{overlay_file} — deployed without it. Set its paths, "
+                        f"or comment the key out."
+                    )
+                continue
+            warn_of_entries(category)
             out.extend(given.values)
         return out
 
-    for path, channel, entries in values.reference_fields(fm_data):
+    for path, _channel, entries in values.reference_fields(fm_data):
         holder = fm_data if len(path) == 1 else fm_data[path[0]]
-        holder[path[-1]] = expand(entries, channel)
+        holder[path[-1]] = expand(entries)
+    for category in agent_named:
+        warn_of_entries(category)
+    for warning in agent_reach.warnings(grants.access, grants.held, grants.answers):
+        warn(warning)
 
     carry_policy(fm_data, policy, f"overrides.{agent_name}", warn)
-    keys = {key: key for key in reader.KEYS} if methodology_keys else declaration.keys
-    write_tool_access(fm_data, access, keys, reader.KEYS)
+    reader = grants.reader
+    keys = {key: key for key in reader.KEYS} if methodology_keys else grants.declaration.keys
+    write_tool_access(fm_data, agent_reach.written_access(*grants), keys, reader.KEYS)
     body = rebase_sibling_storyboards(fm_data, body, Path(source_file))
     body = end_with_workspace_note(body)
-    body = open_with_statement(body, values, stated)
+    body = open_with_statement(body, values, stated, grants.answers)
 
-    out = io.StringIO()
-    yaml.dump(fm_data, out)
+    written = dumped(yaml, fm_data, tuple(keys.values()))
     marked = ""
     if mark is not None:
         marked = "".join(
@@ -726,11 +818,27 @@ def resolve(
                 MARKER,
                 f"{MARK_DEFINITION}{mark}",
                 f"{MARK_DIGEST}{picker().digest(Path(source_file))}",
-                f"{MARK_TOOL_ACCESS}{tool_access_line(access)}",
+                f"{MARK_TOOL_ACCESS}{tool_access_line(grants.access)}",
                 f"{MARK_OVERLAY}{values.payload(stated)}",
+                f"{MARK_AGENT_CATEGORIES}{agent_categories().payload(grants.answers)}",
             )
         )
-    return f"---\n{marked}{out.getvalue()}---\n{body}"
+    return f"---\n{marked}{written}---\n{body}"
+
+
+def changed_categories(head: list[str], answers: tuple[Any, ...]) -> list[str]:
+    """The agent categories of *answers*, the check's, for which the mark lines *head*
+    record another outcome, or none."""
+    line = next((line for line in head if line.startswith(MARK_AGENT_CATEGORIES)), None)
+    module = agent_categories()
+    recorded = {}
+    if line is not None:
+        recorded = module.recorded_outcomes(line[len(MARK_AGENT_CATEGORIES) :].strip()) or {}
+    return [
+        category
+        for category, outcome in module.outcomes(answers).items()
+        if recorded.get(category) != outcome
+    ]
 
 
 def grant_offences(own: ModuleType, category: str, entries: list[str]) -> list[str]:
@@ -907,14 +1015,14 @@ def main(argv: list[str]) -> int:
         return CANNOT_TELL
     except Refusal as refusal:
         why_not = None
-        if earlier is not None and refusal.access is not None:
+        if earlier is not None:
             try:
-                why_not = why_not_kept(earlier, refusal.access, agent_name, overlay_file)
+                why_not = why_not_kept(earlier, source_file, agent_name, overlay_file, mark)
             except CannotTell as exc:
                 print(str(exc), file=sys.stderr)
                 return CANNOT_TELL
         print("\n".join(refusal.lines), file=sys.stderr)
-        if earlier is not None and refusal.access is not None:
+        if earlier is not None:
             if why_not is None:
                 return KEEP_EARLIER
             print(f"{NOT_KEPT}{why_not}", file=sys.stderr)
@@ -923,30 +1031,38 @@ def main(argv: list[str]) -> int:
     return 0
 
 
-def why_not_kept(earlier: str, access, agent_name: str, overlay_file: str) -> str | None:
+def why_not_kept(
+    earlier: str, source_file: str, agent_name: str, overlay_file: str, place: str | None
+) -> str | None:
     """Why the copy at *earlier*, written from the agent's definition before, may not
-    stay while its current text is refused for a cause other than its tool access,
-    or None where it stays (COR-013 point 8, ADR-087 point 4, ADR-110 point 5).
+    stay while its current text, at *source_file* in *place*, is refused for a cause other
+    than its tool access, or None where it stays (COR-013 point 8, ADR-087 point 4,
+    ADR-110 point 5, ADR-124 point 6).
 
-    It stays only where all three hold, whatever caused the refusal: the tool access
-    its mark records gives nothing *access* does not; the mapping its mark records is
-    what the overlay gives each recorded category now, compared as text; and each
+    It stays only where all four hold, whatever caused the refusal: the tool access
+    its mark records gives nothing the current text's does not; the mapping its mark
+    records is what the overlay gives each recorded category now, compared as text; each
     value that mapping records passes the ownership module's check of write grants,
-    asked for each recorded category. Raises `CannotTell` where the reader of overlay
-    values, the overlay or the ownership module cannot be read.
+    asked for each recorded category; and what its mark records of each agent category
+    the current text names is what the check gives now. Raises `CannotTell` where a
+    module or the overlay cannot be read.
     """
     head = mark_head(Path(earlier))
     if head is None:
         return "it carries no mark this deploy can read"
-    try:
-        reader = load_module(TOOL_ACCESS_READER, "pkit_agents_tool_access")
-    except Exception:
-        return "the reader of tool access cannot be loaded to read what it records"
-    recorded_access = recorded_tool_access(head, reader)
-    if recorded_access is None or not callable(getattr(reader, "gives_nothing_more", None)):
+    text = Path(source_file).read_text(encoding="utf-8")
+    grants = read_grants(agent_name, text, text_of(overlay_file), place)
+    recorded_access = recorded_tool_access(head, grants.reader)
+    if recorded_access is None:
         return "its mark records no tool access"
-    if not reader.gives_nothing_more(recorded_access, access):
+    if not grants.reader.gives_nothing_more(recorded_access, grants.access):
         return "it gives a tool the current text does not"
+    changed = changed_categories(head, grants.answers)
+    if changed:
+        named = ", ".join(f"<{category}>" for category in changed)
+        return (
+            f"its grant reaches another agent for {named} than the check gives now, or records none"
+        )
     line = next((line for line in head if line.startswith(MARK_OVERLAY)), None)
     if line is None:
         return (

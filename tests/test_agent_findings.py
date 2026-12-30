@@ -77,17 +77,20 @@ def _agents_output(*arguments: str) -> str:
 # --- the mark's overlay line -------------------------------------------------
 
 
-def test_the_backbone_reads_the_overlay_line_by_the_resolvers_prefix() -> None:
-    """The backbone's read of the mark's overlay line holds the prefix the resolver
-    writes (ADR-110 point 4), and reads every line the resolver does."""
+def test_the_backbone_reads_the_marks_lines_by_the_resolvers_prefixes() -> None:
+    """The backbone's read of the mark's two lines of outcomes, the overlay's (ADR-110
+    point 4) and the agent categories' (ADR-124 point 5), holds the prefixes the resolver
+    writes, and reads as many lines as it does."""
     resolver = (REPO / ".pkit" / "adapters" / "claude-code" / "_resolve_agent.py").read_text(
         encoding="utf-8"
     )
-    prefix = re.search(r'(?m)^MARK_OVERLAY = "([^"]*)"', resolver)
+    for name in ("MARK_OVERLAY", "MARK_AGENT_CATEGORIES"):
+        prefix = re.search(rf'(?m)^{name} = "([^"]*)"', resolver)
+        assert prefix is not None, name
+        assert prefix.group(1) == getattr(agent_files, name)
     lines = re.search(r"(?m)^MARK_LINES = (\d+)", resolver)
-    assert prefix is not None and lines is not None
-    assert prefix.group(1) == agent_files.MARK_OVERLAY
-    assert int(lines.group(1)) <= agent_files.MARK_LINES
+    assert lines is not None
+    assert int(lines.group(1)) == agent_files.MARK_LINES
 
 
 # --- copies out of date with the overlay -------------------------------------

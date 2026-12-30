@@ -60,7 +60,7 @@ def reader() -> ModuleType:
 @pytest.fixture(scope="module")
 def harness(reader: ModuleType) -> Any:
     """The Claude Code adapter's declaration of tool access, as the reader reads it."""
-    declaration = reader.read_declaration(CLAUDE_CODE)
+    declaration = reader.adapter_declaration(CLAUDE_CODE)
     assert declaration is not None
     return declaration
 
@@ -218,7 +218,9 @@ def test_holding_and_lacking_a_tool(
 
 def _refusal(reader: ModuleType, harness: Any, front_matter: str) -> str | None:
     access = reader.tool_access(_definition(front_matter))
-    return reader.harness_refusal(access, ["name", "description", *_keys(front_matter)], harness)
+    return reader.access_refusal(
+        access, ["name", "description", *_keys(front_matter)], harness, frozenset()
+    )
 
 
 def _keys(front_matter: str) -> list[str]:
@@ -285,7 +287,7 @@ def test_every_tool_withheld_by_a_shipped_definition_is_known(harness: Any) -> N
             access = reader.tool_access(text)
         except reader.Refused:
             continue
-        assert reader.harness_refusal(access, [], harness) is None, path
+        assert reader.access_refusal(access, [], harness, frozenset()) is None, path
 
 
 # --- reading a declaration (ADR-086 point 4) ---------------------------------------------------
@@ -310,14 +312,14 @@ def _with(change: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_an_adapter_with_no_declaration_declares_none(reader: ModuleType, tmp_path: Path) -> None:
-    assert reader.read_declaration(tmp_path) is None
+    assert reader.adapter_declaration(tmp_path) is None
     assert reader.declaration_path(tmp_path) == tmp_path / "tool-access.json"
 
 
 @pytest.mark.parametrize(
     ("document", "cause"),
     [
-        (_with({"schema_version": 2}), "its schema version is 2, and this reader reads version 1"),
+        (_with({"schema_version": 3}), "its schema version is 3, and this reader reads version"),
         (_with({"schema_version": True}), "its schema version is true"),
         (_with({"aliases": {}, "groups": []}), "keys this reader does not know: aliases, groups"),
         ({"schema_version": 1, "harness": "H"}, "it lacks keys, name_forms, known_tools"),
@@ -350,7 +352,7 @@ def test_a_declaration_the_reader_does_not_read_is_refused(
     reader: ModuleType, tmp_path: Path, document: object, cause: str
 ) -> None:
     with pytest.raises(reader.BadDeclaration) as refused:
-        reader.read_declaration(_declared(tmp_path, document))
+        reader.adapter_declaration(_declared(tmp_path, document))
     assert cause in str(refused.value)
 
 
@@ -366,29 +368,31 @@ def test_a_declaration_that_is_not_one_json_object_is_refused(
 ) -> None:
     (tmp_path / "tool-access.json").write_text(text, encoding="utf-8")
     with pytest.raises(reader.BadDeclaration, match=cause):
-        reader.read_declaration(tmp_path)
+        reader.adapter_declaration(tmp_path)
 
 
 def test_a_declaration_admitting_no_withheld_entry_refuses_every_withheld_tool(
     reader: ModuleType, tmp_path: Path
 ) -> None:
-    declaration = reader.read_declaration(_declared(tmp_path, _with({"withheld_admits": []})))
+    declaration = reader.adapter_declaration(_declared(tmp_path, _with({"withheld_admits": []})))
     access = reader.tool_access(_definition("withheld: [Workflow]\n"))
-    refusal = reader.harness_refusal(access, [], declaration)
+    refusal = reader.access_refusal(access, [], declaration, frozenset())
     assert refusal is not None
     assert "was not measured to withhold any tool, so its adapter admits no withheld entry" in (
         refusal
     )
     empty = reader.tool_access(_definition("withheld: []\n"))
-    assert reader.harness_refusal(empty, [], declaration) is None
+    assert reader.access_refusal(empty, [], declaration, frozenset()) is None
 
 
 def test_a_declaration_with_no_name_forms_refuses_every_granted_tool(
     reader: ModuleType, tmp_path: Path
 ) -> None:
-    declaration = reader.read_declaration(_declared(tmp_path, _with({"name_forms": []})))
+    declaration = reader.adapter_declaration(
+        _declared(tmp_path, _with({"name_forms": [], "agent_starting_tools": []}))
+    )
     access = reader.tool_access(_definition("tools: [Read]\n"))
-    refusal = reader.harness_refusal(access, [], declaration)
+    refusal = reader.access_refusal(access, [], declaration, frozenset())
     assert refusal is not None
     assert "its adapter declares no form a name takes" in refusal
 
@@ -397,7 +401,7 @@ def test_a_declarations_patterns_never_widen_the_readers_grammar(
     reader: ModuleType, tmp_path: Path
 ) -> None:
     """A name outside the reader's grammar is refused before any declaration is read."""
-    reader.read_declaration(
+    reader.adapter_declaration(
         _declared(
             tmp_path,
             _with({"name_forms": [{"pattern": ".*", "argument": True, "description": "any"}]}),
@@ -422,13 +426,13 @@ def test_a_declaration_the_methodology_ships_agrees_with_its_schema_and_its_read
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     jsonschema.Draft202012Validator.check_schema(schema)
     assert list(jsonschema.Draft202012Validator(schema).iter_errors(document)) == []
-    assert reader.read_declaration(_declared(tmp_path, document)) is not None
+    assert reader.adapter_declaration(_declared(tmp_path, document)) is not None
 
 
 @pytest.mark.parametrize(
     "change",
     [
-        {"schema_version": 2},
+        {"schema_version": 3},
         {"aliases": {}},
         {"keys": {"tools": "tools"}},
         {"known_tools": ["Read", "Read"]},
@@ -442,7 +446,7 @@ def test_the_schema_refuses_what_the_reader_refuses(
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     assert list(jsonschema.Draft202012Validator(schema).iter_errors(_with(change)))
     with pytest.raises(reader.BadDeclaration):
-        reader.read_declaration(_declared(tmp_path, _with(change)))
+        reader.adapter_declaration(_declared(tmp_path, _with(change)))
 
 
 # --- the command's loader (ADR-086 points 1 and 5) ----------------------------------------------
@@ -599,10 +603,10 @@ def test_the_reader_loads_from_its_file_under_the_system_python(tmp_path: Path) 
         "module = importlib.util.module_from_spec(spec)\n"
         "spec.loader.exec_module(module)\n"
         "access = module.tool_access('---\\nwithheld: [Workflow, Wrokflow]\\n---\\n')\n"
-        "declaration = module.read_declaration(sys.argv[2])\n"
+        "declaration = module.adapter_declaration(sys.argv[2])\n"
         "print(access.form, [str(entry) for entry in access.entries])\n"
         "print(declaration.keys[access.form])\n"
-        "print(module.harness_refusal(access, [], declaration).split(',')[0])\n"
+        "print(module.access_refusal(access, [], declaration, frozenset()).split(',')[0])\n"
     )
     done = subprocess.run(
         [str(python), "-B", "-I", "-c", script, str(READER), str(adapter)],

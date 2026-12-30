@@ -4,6 +4,7 @@
 # pkit-digest: sha256:d638703478e504b4db42f3d481cf191a1098f12147a1d152669b8ad1af89f3f3
 # pkit-tool-access: tools: ["WebSearch", "WebFetch", "Bash", "Write"]
 # pkit-overlay: {}
+# pkit-agent-categories: {}
 name: product-researcher
 description: Researches on the web one question it is given about one principle 
   of how people behave, or about one factor of a product's context, or one part 

@@ -1,0 +1,23 @@
+component: claude-code
+kind: minor
+custom:
+  category: Added
+requires_backbone: release
+body: >
+  An agent's grant can now reach the agent a project chose. Where a
+  capability's agent grants `Agent(<capability.category>)`, the deploy writes
+  the agent the project appointed, in one entry with the agents the grant
+  names, such as `Agent(product-researcher, quick-sketcher)`. Where the
+  project chose nobody, or the choice does not stand, it leaves the entry out,
+  and a warning says why a choice does not stand. The statement that opens
+  the agent's instructions names the agent it may start, or why none. Each
+  copy records the same in a new line of its mark. The runner starts an
+  agent with the same grant, and keeps the `pkit` it asked from the session.
+  The adapter now declares `Agent` and `Task` as tools that start an agent,
+  measured on Claude Code 2.1.358 to hold a session's agent to the agents its
+  grant names. So validation no longer warns of a grant that names agents. A
+  grant that names them in a form nobody measured, such as `Agent(a | b)`, is
+  refused. It answers three harness requirements from that measurement. A
+  helper that another agent started is not held to its grant's names, and
+  `pkit harness report` carries that answer. A deployed copy now holds its list of tools
+  on one line, however long, since pkit's readers take no list on several.

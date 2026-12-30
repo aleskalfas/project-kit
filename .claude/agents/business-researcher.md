@@ -4,6 +4,7 @@
 # pkit-digest: sha256:edee2b3079c212d25d637d621602c0a6b41bc7c2ea0ece9dd73192d671df3d80
 # pkit-tool-access: tools: ["WebSearch", "WebFetch", "Bash", "Write"]
 # pkit-overlay: {}
+# pkit-agent-categories: {}
 name: business-researcher
 description: Researches on the web the questions it is given about one business 
   idea's field, such as its competitors, the alternatives people use today, its 

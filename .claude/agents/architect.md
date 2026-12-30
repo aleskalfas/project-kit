@@ -4,6 +4,7 @@
 # pkit-digest: sha256:1c4df32a036547b258cc9db44829cae77dc0961e4aed90acfb1c1532cadfeaa5
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "WebFetch", "Edit"]
 # pkit-overlay: {"architecture-docs":["CONTRIBUTING.md",".pkit/decisions/core/"],"adr-records":["tech-docs/architecture/decisions/"]}
+# pkit-agent-categories: {}
 name: architect
 description: Architectural custodian and escalation point. Reviews proposals 
   that touch the project's big-picture shape (cross-component changes, new 
