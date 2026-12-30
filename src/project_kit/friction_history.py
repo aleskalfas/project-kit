@@ -351,11 +351,12 @@ class History:
             current = stack.pop()
             if current in seen:
                 continue
+            known = self._ancestors.get(current)
+            if known is not None:  # all it reaches, read for an earlier question
+                seen |= known
+                continue
             seen.add(current)
-            for parent in self.commits[current].parents:
-                position = self._index.get(parent)
-                if position is not None:
-                    stack.append(position)
+            stack.extend(p for p in self.parent_positions[current] if p is not None)
         found = frozenset(seen)
         self._ancestors[index] = found
         return found
