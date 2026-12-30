@@ -22,6 +22,7 @@ reads:
     - .pkit/schemas/harness-requirements.yaml
     - .pkit/schemas/harness-support.schema.json
     - .pkit/schemas/tool-access.yaml
+    - .pkit/schemas/harness-permissions.yaml
 ---
 
 # Authoring an adapter
@@ -101,6 +102,7 @@ Add the artifacts the harness needs. The lifecycle finds an adapter's scripts **
 - **Undeploy primitive** — `undeploy-capability.sh <capability-name>`, removing what the deploy scripts other than the agents' put in the harness for that one capability, recognised by their deploy mark. It removes no agent: the picker counts a capability's agents only while it is registered, so the agents' deploy after the unregister removes them. The lifecycle runs it when it unregisters a capability whose files stay. Unlike the deploy primitives, its absence is reported: the lifecycle names an adapter that ships none in a `warning` line, since its harness keeps the capability active. An adapter that deploys no skill per capability ships one that does nothing.
 - **What every script owes** — it is executable, with an interpreter line, since the lifecycle starts it from the project root; it is idempotent; and it exits non-zero only when it fails, which stops the lifecycle command with an error naming it.
 - **Its declaration of tool access** — where the adapter deploys agents, by `deploy-agents.sh` or an agent runner, write `tool-access.json`: the harness's keys for a grant and a withheld list, the forms a tool's name takes, its built-in tools, and the withheld entries it was measured to withhold. Start from `.pkit/schemas/tool-access.yaml`, which admits none, and admit an entry only once the harness was measured to withhold it and step 6 answers `session-agent-withheld-tools`. The deploy and the runner have the agents area's reader refuse by it, and `pkit validate` fails until it is there (the adapters README, "What an adapter declares as data").
+- **Its description of the harness's permissions** — write `harness-permissions.json`: each committed file the harness takes permissions from, the deployed agents' among them, and which of its parts allow, ask, deny or otherwise count. Start from `.pkit/schemas/harness-permissions.yaml`, which names none. Until it is there, a person decides every merge in a project that registers the adapter, whatever its delegation setting says (the adapters README, "The description of a harness's permissions").
 - **Hook configuration** — if the harness supports hooks.
 
 Skills, agents, and decisions live in their own harness-agnostic areas (per COR-006); the adapter only translates them at deploy time.
@@ -120,6 +122,7 @@ Walk the adapter against the COR-005 universal-element checklist:
 - *Does the adapter respect COR-006's harness-agnostic discipline — core content lives at canonical paths, and the adapter only translates at deploy time?*
 - *Does every answer in `harness-support.yaml` rest on evidence, with its versions bounded to what was tested?*
 - *Where the adapter deploys agents, does `tool-access.json` declare its harness's terms, and admit only withheld entries the harness was measured to withhold?*
+- *Does `harness-permissions.json` name every committed file the harness takes permissions from?*
 
 If any check fails, revise.
 

@@ -84,7 +84,8 @@ RUN_EXAMPLES = ".pkit/capabilities/doc-examples/scripts/run-examples.py"
 # deployed agents' check, which exits with $STUB_AGENTS_STATUS, the console
 # fences, which exit with $STUB_CONSOLE_STATUS, and the contents lists, which exit
 # with $STUB_CONTENTS_STATUS;
-# `pkit decisions check-diff` exits with $STUB_NUMBERING_STATUS; `pytest` logs its
+# `pkit decisions check-diff` exits with $STUB_NUMBERING_STATUS, `pkit delegation
+# check-diff` with $STUB_DELEGATION_STATUS; `pytest` logs its
 # arguments and, on the parallel pass, holds until the release file exists and
 # then exits with $STUB_PARALLEL_STATUS; anything else passes.
 STUB_UV = """#!/bin/sh
@@ -105,6 +106,7 @@ case "$1" in
   pkit)
     case "$2 $3" in
       "decisions check-diff") exit "${{STUB_NUMBERING_STATUS:-0}}" ;;
+      "delegation check-diff") exit "${{STUB_DELEGATION_STATUS:-0}}" ;;
     esac
     exit 0 ;;
   pytest)
@@ -268,6 +270,16 @@ def test_the_numbering_check_runs_after_the_migration_check_and_a_failure_fails_
     numbering = steps.index("pkit decisions check-diff")
     assert numbering == steps.index("pkit migrations check-diff") + 1
     assert steps.index("pkit validate") < numbering
+
+
+def test_a_raise_that_lacks_what_its_level_needs_fails_the_run(checkout: Checkout) -> None:
+    done = checkout.check(STUB_DELEGATION_STATUS="1")
+
+    assert done.returncode == 1
+    assert "-- delegation raise: FAILED" in done.stdout
+    assert "-- friction check: ok" in done.stdout
+    steps = checkout.steps.read_text().splitlines()
+    assert steps.index("pkit validate") < steps.index("pkit delegation check-diff")
 
 
 def test_the_prose_lint_runs_after_the_friction_check_and_a_finding_fails_the_run(
