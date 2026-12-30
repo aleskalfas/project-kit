@@ -199,6 +199,7 @@ flowchart TD
   - an `Edit` or `Write` to an absolute path outside the session's repository, in every mode ([the adapter's README, "Live permission enforcement"](../../.pkit/adapters/claude-code/README.md#live-permission-enforcement-permission-hookpy))
   - a runner's command the core cannot read, which may change what judges later calls, outside auto and bypass mode ([the adapter's README, "Live permission enforcement"](../../.pkit/adapters/claude-code/README.md#live-permission-enforcement-permission-hookpy))
   - a shell call that asks to run outside the sandbox, in every mode ([the adapter's README, "Live permission enforcement"](../../.pkit/adapters/claude-code/README.md#live-permission-enforcement-permission-hookpy))
+- **What the hook denies by itself.** Claude Code's hook denies a file tool's write into `.pkit-local/guarded/`, in every mode and whatever the model allows. The clones that judge a change are to lie there, so no agent may change them ([the adapter's README, "Live permission enforcement"](../../.pkit/adapters/claude-code/README.md#live-permission-enforcement-permission-hookpy)).
 
 ### Why some commands still prompt
 
