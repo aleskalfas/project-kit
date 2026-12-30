@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:project-management
-# pkit-digest: sha256:04ce72b30c84be1e4082ad127bf24b31ceeac4222743165d47e2103b0c5d1d0f
+# pkit-digest: sha256:9e3a026164592b6b2a0c70a36cbe63e1adf76ab93644f355194f50841666b4ed
 # pkit-tool-access: withheld: ["Monitor", "PowerShell", "RemoteTrigger", "Workflow", "SendMessage", "ListAgents"]
 # pkit-overlay: {}
 name: project-manager
@@ -199,7 +199,7 @@ You may have several runs going at once: builders, reviewers, fixers, a plan's c
 - **Stop nothing when the pace is lowered.** Let each run finish, and start none until there is room.
 - **Never go past the ceiling,** on anyone's word. Only a merged change to the project's configuration raises it.
 - **Enter each helper you dispatch as a lead,** with its share, and end its entry as it returns.
-- **Bring the person each hold a command lists,** and remove one only on their word for that one.
+- **Bring the person each hold a command lists,** save that of a helper you still wait on or saw end, and remove one only on their word for that one.
 
 ## Conventions you respect
 

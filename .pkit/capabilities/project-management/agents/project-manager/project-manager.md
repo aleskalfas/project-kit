@@ -192,7 +192,7 @@ You may have several runs going at once: builders, reviewers, fixers, a plan's c
 - **Stop nothing when the pace is lowered.** Let each run finish, and start none until there is room.
 - **Never go past the ceiling,** on anyone's word. Only a merged change to the project's configuration raises it.
 - **Enter each helper you dispatch as a lead,** with its share, and end its entry as it returns.
-- **Bring the person each hold a command lists,** and remove one only on their word for that one.
+- **Bring the person each hold a command lists,** save that of a helper you still wait on or saw end, and remove one only on their word for that one.
 
 ## Conventions you respect
 

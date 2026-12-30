@@ -37,6 +37,7 @@ pkit:
         - .pkit/capabilities/project-management/scripts/review-work.py
         - .pkit/capabilities/project-management/scripts/handoff-issue.py
         - .pkit/capabilities/project-management/scripts/list-issues.py
+        - .pkit/capabilities/project-management/scripts/comment-issue.py
         - .pkit/capabilities/project-management/scripts/_lib/instance_ownership.py
         - .pkit/capabilities/project-management/scripts/_lib/instance_claims.py
         - .pkit/capabilities/project-management/scripts/_lib/wait_gates.py

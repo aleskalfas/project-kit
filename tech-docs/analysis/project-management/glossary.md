@@ -843,7 +843,7 @@ TERM-run-slot:
   name: run slot
   noun-forms: [run slots]
   status: active
-  definition: "room in a clone for one execution of an agent that the clone's own agent starts or resumes, such as a reviewer"
+  definition: "room in a clone for one execution of an agent that the clone's own agent starts or resumes"
   pkit:
     friction:
       anchors:
