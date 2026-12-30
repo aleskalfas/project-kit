@@ -1,7 +1,7 @@
 ---
 id: DEC-095
 title: A brand may give a colour a gradient, for the fills or the lines painted in it
-status: proposed
+status: accepted
 date: 2026-12-30
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 nothing-to-carry-out:
