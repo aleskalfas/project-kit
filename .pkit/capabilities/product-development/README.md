@@ -843,7 +843,7 @@ The words may be right, and the drawing still say something else. Say the note o
 pkit product sketch judge cafe--sb-001-steam-tap
 ```
 
-1. **The pictures are made** from the saved page, in a browser you have, as `pkit product pictures` makes them: each frame of a storyboard by itself, or a sketch without frames in each state its page declares. One run is given twelve at the most, and names the rest.
+1. **The pictures are made** from the saved page, in a browser you have, as `pkit product pictures` makes them: each frame of a storyboard by itself, or a sketch without frames in each state its page declares. One run is given twelve at the most, and the command names the rest.
 2. **You say yes** to what the one run may cost at most, and to its pictures, words and quotes going to the model's provider.
 3. **It says what each picture shows before it compares.** Whoever was told that the tap stands half open sees it half open. So the pictures come under numbers alone, and what they were to show stands in a file the agent is asked to open after them. That it keeps to this order rests on its instructions: the command only refuses an answer that compares first.
 4. **Then it looks for three things:** a control that seems to have *fewer values than it had*, a picture that shows *something else than the words*, and *a guess drawn as if it were known*. It has the words that were drawn, the answers read before, what the review of the words found, with what you had drawn all the same, and what the sketcher says nobody described.
@@ -852,7 +852,7 @@ pkit product sketch judge cafe--sb-001-steam-tap
 - **Nothing changes by itself.** Where a fault matters, ask for the sketch to be drawn again. Whether the drawing looks good is not judged.
 - **What you see of it later.** `show` and the sketch explorer tell each fault with the quotes it rests on, and which part of the sketch nobody looked at. `show <request>` tells it of an earlier version.
 - **Pictures not reviewed.** Where no picture could be made, as without a browser, or nothing research quoted says how the thing was, or the run gave nothing, the sketch says *pictures not reviewed*, with why. So does one nobody had looked at yet. `status` lists each.
-- **A sketch drawn again is another drawing.** What was found of the first stays with the request it was drawn for, and the new one has nothing said of it until it is judged. So has a page somebody changed by hand.
+- **A sketch drawn again is another drawing.** What was found of the first stays with the request it was drawn for, and the new one has nothing said of it until it is judged. The same holds for a page somebody changed by hand.
 
 A look can miss a fault, and can name one that is none. It says how the drawing stands against your sources, never that it is true.
 

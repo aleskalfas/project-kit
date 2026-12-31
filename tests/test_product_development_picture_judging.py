@@ -83,7 +83,7 @@ def text_of(handed: Handed) -> str:
     return handed.files[looking.FILE].decode("utf-8")
 
 
-def answered(handed: Handed, *found: Mapping[str, Any], **changed: Any) -> dict[str, Any]:
+def answered(handed: Handed, *found: Any, **changed: Any) -> dict[str, Any]:
     """A run that says what each picture it was handed shows, and names `found`, some of its answer
     `changed`."""
     numbers = sorted(int(n) for n in re.findall(r"picture-(\d+)\.png", " ".join(handed.files)))
@@ -218,7 +218,7 @@ def draw(here: World, request: str, views: bool = True) -> None:
     ok(here, "sketch_add", request, "--from", str(here.root / board.FOLDER))
 
 
-def judged(here: World, reviewer: Viewer, *found: Mapping[str, Any], **changed: Any) -> pd.Run:
+def judged(here: World, reviewer: Viewer, *found: Any, **changed: Any) -> pd.Run:
     """Have the pictures judged by a run that names `found`."""
     reviewer.answer = lambda handed: answered(handed, *found, **changed)
     return here.run(*JUDGE, DECIDED)
