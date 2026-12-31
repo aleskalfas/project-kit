@@ -132,7 +132,8 @@ def _read(line: Line) -> str:
 
 
 def _held_back(offers: Offers) -> list[str]:
-    held = sum(each.meant for each in offers.held_back)
+    """That lines were held back, one of another model that a question may have brought too."""
+    held = len(offers.held_back)
     if not held:
         return []
     since = "it rests" if held == 1 else "each rests"

@@ -234,6 +234,17 @@ def test_a_redraw_holds_back_a_line_named_since_as_addressing_an_ai(here: World)
     assert [each["asked"] for each in brought(here, AGAIN)[0]["lines"]] == ["worked-6"]
 
 
+def test_a_redraw_tells_that_a_line_of_another_model_was_held_back(here: World) -> None:
+    links(here, WHEEL, MOVED, "--models", GAGGIA)
+    requested(here, "--brings", WHEEL_MOVED, name_of(says(here), "The switch clicked."))
+    assert starts(here).code == 0
+    saves(here)
+    reads(here, "The pump", addressing=["switch-leaflet"])
+    question = again(here)
+    assert "The switch clicked." not in question
+    assert "2 lines held back, since each rests on a passage that addresses an AI" in question
+
+
 def test_a_redraw_brings_what_the_models_meant_say_by_now_in_place_of_another_ones(
     here: World,
 ) -> None:

@@ -14,11 +14,7 @@ from _lib.common import ids
 from _lib.common.findings import ERROR, Finding
 from _lib.common.model import Holdings, Record
 from _lib.real_use.models import field_model_checks, field_models
-from _lib.real_use.takes_after import (
-    field_said,
-    takes_after_brought,
-    takes_after_checks,
-)
+from _lib.real_use.takes_after import field_said, takes_after_brought, takes_after_checks
 from _lib.real_use.takes_after.field_said import Field
 from _lib.records.elements import elements
 from _lib.sketches.requests import sketch_requests as requests
