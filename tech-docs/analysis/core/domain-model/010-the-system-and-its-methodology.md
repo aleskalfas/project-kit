@@ -314,7 +314,7 @@ stateDiagram-v2
 
 - A scratchpad note binds nothing (COR-012).
 - Its state is the folder it lies in, never a field of its own (COR-012).
-- No AI agent tries or builds an idea of an open note before a person who read its ideas agrees to that one ([COR-086 point 1](../../../../.pkit/decisions/core/COR-086-scratchpad-go.md#1-an-idea-of-an-open-note-is-tried-or-built-only-on-a-persons-go)).
+- No AI agent tries or builds an idea of an open note before a person has read its ideas and agreed ([COR-086 point 1](../../../../.pkit/decisions/core/COR-086-scratchpad-go.md#1-an-idea-of-an-open-note-is-tried-or-built-only-on-a-persons-go)).
 
 ## Rule
 
