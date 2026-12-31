@@ -330,7 +330,7 @@ def with_a_knob_in_two_sketches(here: World) -> None:
 def of_the_panel(here: World, product: str = pdd.PRODUCT) -> dict[str, Any]:
     """What the page of the product with the panel, or of one split off from it, would hold."""
     held = pd.LIB["model"].read(here.root, pd.LOCATION)
-    return pd.LIB["explorer_document"].of(here.root, held, product)
+    return pd.LIB["explorer_document"].of(here.root, held, product, None)
 
 
 def test_a_kept_view_has_its_own_drawing_and_else_that_of_the_latest_sketch(

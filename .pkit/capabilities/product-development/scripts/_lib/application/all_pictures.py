@@ -25,6 +25,10 @@ from _lib.real_use.places import field_places, things_at_places
 from _lib.real_use.places.things_at_places import AtPlace
 from _lib.research import notes, research_names
 
+#: The folder of the pages that show a product's pictures together, `<product>.html` for all
+#: of them, relative to the project root.
+WORKSPACE = ".agent-workspace/product-development/all-pictures"
+
 #: Where a picture lies, as `Picture.lies` says it.
 IN_PROJECT = "in-project"
 ON_COMPUTER = "on-this-computer"
