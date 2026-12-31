@@ -2196,12 +2196,15 @@ def _planted_modes(signals: Mapping[str, Sequence[str]], forced: bool = False) -
 def _planted_forced() -> tuple[str, str]:
     """What a start that forces its colours adds to the planted file: the renderer's rules for
     a layer's box opaque in every key under forced colours, its fill in the reader's text
-    colour under its inset shape, as the declaration names them, since the browser forces no
-    colour a shape's attribute holds; what every file of the renderer holds under forced
+    colour under its inset shape, and for a translucent one, which draws no fill there
+    (DEC-095 point 5), as the declaration names them, since the browser forces no colour a
+    shape's attribute holds; what every file of the renderer holds under forced
     colours; and the box it paints in its ground (DEC-039 point 4)."""
     held = f'[{MARKS["layer"]}] rect[fill="{BOX}"]'
+    clear = f'[{MARKS["layer"]}] rect[fill="{TRANSLUCENT}"]'
     sheet = (
-        f"@media (forced-colors:active){{{held}{{fill:{FORCED_COLOURS['opaque-fills']}}}"
+        f"@media (forced-colors:active){{{clear}{{fill:{FORCED_COLOURS['translucent-fills']}}}"
+        f"{held}{{fill:{FORCED_COLOURS['opaque-fills']}}}"
         f"{held}:not([stroke]){{fill:{FORCED_COLOURS['edge']['colour']}}}"
         f"{PLANTED_FORCED_SHEET}}}"
     )

@@ -58,6 +58,7 @@ builds-on:
       - {id: TERM-foundation, name: foundation}
       - {id: TERM-issue, name: issue}
       - {id: TERM-judged-block, name: judged block}
+      - {id: TERM-kind-of-software, name: kind of software}
       - {id: TERM-merge-gate, name: merge gate}
       - {id: TERM-required-reviewer, name: required reviewer}
       - {id: TERM-ruling, name: ruling}
@@ -200,16 +201,19 @@ TERM-hand-off:
 TERM-languages-checks:
   name: language's checks
   status: active
-  definition: "bundle of tools, settings and numbers for one kind of source file, such as Python files, brought by a capability of its own"
+  definition: "bundle of tools, settings and numbers for one kind of source file, or several the same tools read, brought by a capability of its own"
   pkit:
     friction:
       anchors:
         path:
+          - .pkit/capabilities/software-engineering-javascript/scripts/**
+          - .pkit/capabilities/software-engineering-javascript/settings/**
           - .pkit/capabilities/software-engineering-python/scripts/**
           - .pkit/capabilities/software-engineering-python/settings/**
         record:
           - software-engineering:DEC-005#4
           - software-engineering:DEC-005#9
+          - software-engineering:DEC-023#1
           - COR-017
           - COR-026
           - COR-031
@@ -225,6 +229,18 @@ TERM-loosening:
           - software-engineering:DEC-005#10
           - COR-001
           - COR-010
+TERM-page-of-good-practice:
+  name: page of good practice
+  status: active
+  definition: "document that sets how code is written, which code is built to and judged by where the conventions corpus is silent"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/software-engineering/schemas/good-practice-pages.schema.json
+        record:
+          - software-engineering:DEC-007#1
+          - software-engineering:DEC-007#6
 TERM-piece-of-work:
   name: piece of work
   status: active
@@ -340,7 +356,7 @@ The words of the domain and what each means. A term's id is stable, and its name
   - **Actor:** [Merge authoriser](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/core/use-case-model/actors/ACT-merge-authoriser.md)
     - Have a reviewer other than their writer check a change's answers, so no merge I authorise rests on an answer that does not hold.
     - Have a change's code reviewed for correctness and security before I authorise its merge.
-- **From project-management at 3.0.0:** its terms of planning work into Tasks, reviewing a pull request and merging it. No release holds its terms judged block, contest and ruling yet, so the links name the next release, 3.0.0. That release also raises software-engineering's floor of project-management to the version that ships the terms.
+- **From project-management at 3.0.0:** its terms of planning work into Tasks, reviewing a pull request and merging it. No release holds its terms judged block, contest, kind of software and ruling yet, so the links name the next release, 3.0.0. That release also raises software-engineering's floor of project-management to the version that ships the terms.
   - **Term:** [authorisation](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-authorisation--authorisation)
   - **Term:** [bypass](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-bypass--bypass)
   - **Term:** [contest](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-contest--contest)
@@ -348,6 +364,7 @@ The words of the domain and what each means. A term's id is stable, and its name
   - **Term:** [foundation](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-foundation--foundation)
   - **Term:** [issue](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-issue--issue)
   - **Term:** [judged block](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-judged-block--judged-block)
+  - **Term:** [kind of software](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-kind-of-software--kind-of-software)
   - **Term:** [merge gate](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-merge-gate--merge-gate)
   - **Term:** [required reviewer](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-required-reviewer--required-reviewer)
   - **Term:** [ruling](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-ruling--ruling)
@@ -420,7 +437,7 @@ The words of the domain and what each means. A term's id is stable, and its name
 
 ## TERM-languages-checks — language's checks
 
-**Example:** `software-engineering-python` brings ruff and its settings for Python. A project that writes Python installs it beside software-engineering ([DEC-005 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#4-a-capability-for-each-language-fills-the-floors-slot)).
+**Example:** `software-engineering-python` brings ruff and its settings for Python. A project that writes Python installs it beside software-engineering ([DEC-005 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#4-a-capability-for-each-language-fills-the-floors-slot)). `software-engineering-javascript` brings Biome and its settings for JavaScript, TypeScript and style sheets together, since Biome reads all three.
 
 **Distinctions:**
 
@@ -434,6 +451,16 @@ The words of the domain and what each means. A term's id is stable, and its name
 
 - **A tightening:** a stricter number, or a rule the project adds. It asks for no reason.
 - **An exception:** it lets one line through, with its reason, and loosens nothing else ([DEC-005 point 8](../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#8-exclusions-exceptions-and-loosenings-carry-their-reason-and-the-check-reports-them)).
+
+## TERM-page-of-good-practice — page of good practice
+
+**Example:** a project declares that `shop/` holds web pages. The page of good practice for web pages then binds on `shop/index.html`, beside the general one, which binds on every file.
+
+**Distinctions:**
+
+- **The conventions corpus:** the project's own standards, which hold over every page of good practice wherever they speak ([software-engineering DEC-013 point 8](../../../.pkit/capabilities/software-engineering/decisions/DEC-013-pages-by-kind-of-software.md#8-a-fixed-order-of-the-kinds-of-page-decides-which-holds)).
+- **The code checks:** tools run them, and a rule a tool holds stands on no page of good practice ([software-engineering DEC-007 point 1](../../../.pkit/capabilities/software-engineering/decisions/DEC-007-page-of-good-practice.md#1-a-page-its-marks-and-the-test-a-line-passes)).
+- **A web page:** what a person opens in a browser. A page of good practice for web pages sets how their code is written.
 
 ## TERM-piece-of-work — piece of work
 
@@ -454,7 +481,7 @@ The words of the domain and what each means. A term's id is stable, and its name
 
 ## TERM-short-design — short design
 
-**Example:** the description of a change that adds `report --since` says what the option does and where it goes in the code. It names a test for each of the Task's criteria ([software-engineering DEC-006 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#4-frame-a-short-design-and-one-home-for-each-choice)).
+**Example:** the description of a change that adds `report --since` says what the option does and where it goes in the code. It names a test for each of the Task's criteria. For a new web page, it also says who opens the page and what they must see first ([software-engineering DEC-006 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#4-frame-a-short-design-and-one-home-for-each-choice)).
 
 **Distinctions:**
 
@@ -467,6 +494,6 @@ The words of the domain and what each means. A term's id is stable, and its name
 
 **Distinctions:**
 
-- **Foundation:** the Feature that comes first where the Tasks of new work would share a choice nothing settles. Its Tasks hold the records of the architectural choices, then the walking skeleton (project-management DEC-060 points [1](../../../.pkit/capabilities/project-management/decisions/DEC-060-foundation-before-slices.md#1-a-choice-that-tasks-would-share-and-nothing-settles-calls-for-a-foundation) and [2](../../../.pkit/capabilities/project-management/decisions/DEC-060-foundation-before-slices.md#2-the-foundation-is-one-feature-built-one-task-at-a-time)).
+- **Foundation:** the Feature that comes first where the Tasks of new work would share a choice nothing settles. Its Tasks hold the records of the architectural choices, then the walking skeleton. Between them, a Task declares each kind of software the project gains, such as a web page (project-management DEC-060 points [1](../../../.pkit/capabilities/project-management/decisions/DEC-060-foundation-before-slices.md#1-a-choice-that-tasks-would-share-and-nothing-settles-calls-for-a-foundation) and [2](../../../.pkit/capabilities/project-management/decisions/DEC-060-foundation-before-slices.md#2-the-foundation-is-one-feature-built-one-task-at-a-time)).
 - **Slice:** a Task of the new work, planned once the foundation is done, against the accepted records and the skeleton's code ([project-management DEC-060 point 3](../../../.pkit/capabilities/project-management/decisions/DEC-060-foundation-before-slices.md#3-the-first-plan-files-the-foundation-and-the-second-plans-the-slices)).
 - **The first slice:** where one agent builds all the work in order, the person may fold the skeleton into it. The first slice's merged code then sets the conventions (project-management DEC-060 point 2).

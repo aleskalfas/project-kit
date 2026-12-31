@@ -38,7 +38,8 @@ read, and no form this module does not know, reads as *ended*.
 
 **By the id alone** (point 4): where the start time cannot be compared, a null
 signal stands in only on a platform the adapter's declaration names, and only
-once the same signal finds the process of the session this command runs in.
+once the same signal finds the process of the session this command runs in, shown to
+be that session's by more than its id (`session_process`, point 5).
 
 The operating system is reached through a :class:`System`, so a test gives its
 own. Failure-posture neutral: each answer says what it found, and each part that
@@ -121,12 +122,14 @@ class RawSpace:
 class Entry:
     """One read of a process's entry in the operating system's table. ``found`` is
     None where the read failed, with ``why``; ``start`` the start time where it was
-    read; ``exited`` whether the process has exited and waits only to be collected."""
+    read; ``exited`` whether the process has exited and waits only to be collected;
+    ``parent`` the id of its parent where it was read, 0 for one outside this space."""
 
     found: bool | None
     start: str | None = None
     exited: bool = False
     why: str | None = None
+    parent: int | None = None
 
 
 class System(Protocol):
@@ -140,6 +143,12 @@ class System(Protocol):
     def entry(self, pid: int) -> Entry: ...
 
     def signal(self, pid: int) -> str: ...
+
+    def own_pid(self) -> int: ...
+
+    def program(self, pid: int) -> str | None:
+        """The real path of the program the process runs, or None where it does not read."""
+        ...
 
 
 def null_signal(pid: int) -> str:
@@ -160,15 +169,18 @@ def null_signal(pid: int) -> str:
 #: macOS's `sysctl` names for one process's entry in the kernel's process table
 #: (`kern.proc.pid.<id>`), and where its `struct kinfo_proc` holds the start time
 #: the kernel fixed when it made the process (`p_starttime`, a `struct timeval`),
-#: the process's state (`p_stat`) and its id (`p_pid`), on a 64-bit machine. The
-#: id is read back, so an entry of another layout is never misread.
+#: the process's state (`p_stat`), its id (`p_pid`) and its parent's (`e_ppid`), on a
+#: 64-bit machine. The id is read back, so an entry of another layout is never misread.
 _CTL_KERN, _KERN_PROC, _KERN_PROC_PID = 1, 14, 1
 _KINFO_STAT_OFFSET = 36
 _KINFO_PID_OFFSET = 40
+_KINFO_PARENT_OFFSET = 560
 #: A process that has exited and waits only to be collected (`SZOMB`).
 _MACOS_ZOMBIE = 5
 #: How long `gethostuuid` may wait, in seconds: one of zero would wait for good.
 _HOSTUUID_WAIT = 2
+#: The longest path `proc_pidpath` gives (`PROC_PIDPATHINFO_MAXSIZE`).
+_PIDPATH_SIZE = 4096
 
 
 def _errno_text() -> str:
@@ -246,21 +258,39 @@ class Darwin:
         raw = buffer.raw[: size.value]
         if not raw:
             return Entry(False)
-        short = len(raw) < _KINFO_PID_OFFSET + 4
+        short = len(raw) < _KINFO_PARENT_OFFSET + 4
         if short or struct.unpack_from("=i", raw, _KINFO_PID_OFFSET)[0] != pid:
             return Entry(None, why="the process table's entry has a layout pkit does not know")
         seconds, micros = struct.unpack_from("=qi", raw, 0)
-        return Entry(True, f"{seconds}.{micros:06d}", raw[_KINFO_STAT_OFFSET] == _MACOS_ZOMBIE)
+        return Entry(
+            True,
+            f"{seconds}.{micros:06d}",
+            raw[_KINFO_STAT_OFFSET] == _MACOS_ZOMBIE,
+            parent=struct.unpack_from("=i", raw, _KINFO_PARENT_OFFSET)[0],
+        )
 
     def signal(self, pid: int) -> str:
         return null_signal(pid)
 
+    def own_pid(self) -> int:
+        return os.getpid()
+
+    def program(self, pid: int) -> str | None:
+        buffer = ctypes.create_string_buffer(_PIDPATH_SIZE)
+        try:
+            if self._c().proc_pidpath(pid, buffer, _PIDPATH_SIZE) <= 0:
+                return None
+        except (OSError, AttributeError):
+            return None
+        return os.path.realpath(os.fsdecode(buffer.value))
+
 
 #: Where Linux keeps what a name holds. A process's `stat` holds, after its
-#: command's name in parentheses, its state (field 3) and its start time in clock
-#: ticks after the boot (field 22), which the kernel fixes when it makes it.
+#: command's name in parentheses, its state (field 3), its parent's id (field 4) and
+#: its start time in clock ticks after the boot (field 22), which the kernel fixes when
+#: it makes it.
 _LINUX_MACHINE = (Path("/etc/machine-id"), Path("/var/lib/dbus/machine-id"))
-_LINUX_STATE_FIELD, _LINUX_START_FIELD = 3, 22
+_LINUX_STATE_FIELD, _LINUX_PARENT_FIELD, _LINUX_START_FIELD = 3, 4, 22
 _LINUX_EXITED = frozenset({"Z", "X", "x"})
 
 
@@ -303,13 +333,25 @@ class Linux:
         except OSError as exc:
             return Entry(None, why=f"its stat: {exc.strerror or type(exc).__name__}")
         fields = text.rpartition(")")[2].split()
-        state, start = _LINUX_STATE_FIELD - 3, _LINUX_START_FIELD - 3
-        if len(fields) <= start or not fields[start].isdigit():
+        state, parent, start = (
+            field - 3 for field in (_LINUX_STATE_FIELD, _LINUX_PARENT_FIELD, _LINUX_START_FIELD)
+        )
+        if len(fields) <= start or not (fields[parent].isdigit() and fields[start].isdigit()):
             return Entry(None, why="its stat has a layout pkit does not know")
-        return Entry(True, fields[start], fields[state] in _LINUX_EXITED)
+        exited = fields[state] in _LINUX_EXITED
+        return Entry(True, fields[start], exited, parent=int(fields[parent]))
 
     def signal(self, pid: int) -> str:
         return null_signal(pid)
+
+    def own_pid(self) -> int:
+        return os.getpid()
+
+    def program(self, pid: int) -> str | None:
+        try:
+            return os.path.realpath(os.readlink(self._proc / str(pid) / "exe"))
+        except OSError:
+            return None
 
 
 class Unknown:
@@ -328,6 +370,12 @@ class Unknown:
 
     def signal(self, pid: int) -> str:
         return null_signal(pid)
+
+    def own_pid(self) -> int:
+        return os.getpid()
+
+    def program(self, pid: int) -> str | None:
+        return None
 
 
 def _text(path: Path) -> str | None:
@@ -457,12 +505,15 @@ def parse(text: object) -> Name | None:
 class Reader:
     """The command that asks: the process space it runs in, the platform, whether
     the adapter's declaration names that platform for a reading by the id alone,
-    and the process of the session it runs in, as the declaration names it."""
+    and the process of the session it runs in, given only where the command showed it to
+    be that session's (point 5). ``session_why`` says why a session's process was not
+    shown, None where it was or no session runs the command."""
 
     space: Space
     platform: str
     id_alone: bool = False
     session_pid: int | None = None
+    session_why: str | None = None
 
 
 @dataclass(frozen=True)
@@ -560,7 +611,7 @@ def _read_one(text: object, reader: Reader, system: System) -> Answer:
 
 def _by_id_alone(text: object, pid: int, unread: str, reader: Reader, system: System) -> Answer:
     """ADR-103 point 4: by the id alone, only on a declared platform, and only once
-    the same signal finds this command's own session's process."""
+    the same signal finds this command's own session's process, shown to be its."""
     if not reader.id_alone:
         return Answer(
             text,
@@ -570,9 +621,12 @@ def _by_id_alone(text: object, pid: int, unread: str, reader: Reader, system: Sy
             f"{reader.platform}",
         )
     if reader.session_pid is None:
-        return Answer(
-            text, CANNOT_TELL, None, f"{unread}, and this command runs in no session to guard by"
+        unguarded = (
+            "this command runs in no session to guard by"
+            if reader.session_why is None
+            else f"this command cannot show its own session's process: {reader.session_why}"
         )
+        return Answer(text, CANNOT_TELL, None, f"{unread}, and {unguarded}")
     if system.signal(reader.session_pid) != FOUND:
         return Answer(
             text,
@@ -649,6 +703,20 @@ def _names(values: list[object]) -> list[object]:
     if not all(isinstance(value, str) for value in values):
         raise FormError("each name is a string")
     return values
+
+
+def name_document(request: object, reader: Reader, system: System) -> dict[str, Any]:
+    """`pkit recorded-process name`'s document for ``request``: ``{"ids": [...]}``. A part
+    that learns of a process by its id, such as one it started, hands it over here, and
+    the rest of the name is read from the operating system (ADR-103 point 2)."""
+    ids = _list(request, "ids")
+    named: list[dict[str, Any]] = []
+    for pid in ids:
+        if not isinstance(pid, int) or isinstance(pid, bool):
+            raise FormError("each id is a whole number")
+        found = name(pid, reader, system)
+        named.append({"id": pid, "name": found.name, "why": found.why})
+    return {"schema_version": DOCUMENT_VERSION, "names": named}
 
 
 def read_document(request: object, reader: Reader, system: System) -> dict[str, Any]:

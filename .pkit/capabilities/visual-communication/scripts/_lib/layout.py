@@ -6551,6 +6551,13 @@ class Instance:
         )
         return x - centre[0], y - centre[1]
 
+    def shares_trunk(self) -> bool:
+        """Whether this is a tie of a group drawn on a shared trunk (DEC-043 point 5). Raises
+        `Fault`."""
+        pattern = self.parent
+        meetings = pattern.cells.get(("anchors", "")) if pattern is not None else None
+        return isinstance(meetings, Meetings) and id(self) in meetings.branchings
+
     def shared_parts(self) -> list[tuple[str, str]]:
         """Each part but its connectors that this tie's component places otherwise than by
         the measures, and that stands where DEC-043 point 6 bars it, its group drawn as

@@ -17,6 +17,7 @@ reads:
     - .pkit/capabilities/software-engineering/decisions/DEC-013-pages-by-kind-of-software.md
     - .pkit/capabilities/software-engineering/decisions/DEC-018-what-the-task-leaves-unsaid.md
     - .pkit/capabilities/software-engineering/decisions/DEC-021-focus-of-the-code-reviewers-readings.md
+    - .pkit/capabilities/software-engineering/decisions/DEC-022-page-looked-at-in-browser.md
     - .pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md
     - .pkit/capabilities/project-management/decisions/DEC-032-conditional-reviewer-requirements.md
     - .pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md
@@ -87,7 +88,7 @@ Where the project runs the floor of checks, `pkit software-engineering check` ([
 
 ## The tests
 
-Read a change's tests as [software-engineering:DEC-006-development-process] point 8 has the `code-reviewer` read them, against the criteria of the work the change closes, as DEC-006 point 1 says, and its short design. Block where that point says a change fails, and give the rest as advisory. Run the tests at the base only where you may run the change's code (point 1).
+Read a change's tests as [software-engineering:DEC-006-development-process] point 8 has the `code-reviewer` read them, against the criteria of the work the change closes, as DEC-006 point 1 says, and its short design. Block where that point says a change fails, and give the rest as advisory. A question of a page of good practice that binds on the change's files, left with no answer in the short design, is `[advisory]` ([software-engineering:DEC-022-page-looked-at-in-browser] point 8). Run the tests at the base only where you may run the change's code (point 1).
 
 ## What the task says
 
@@ -179,6 +180,8 @@ Reviewer agent (local, code-reviewer): CHANGES_REQUESTED
 ```
 
 Then a bulleted rationale — one bullet per finding, each tagged `[block]`, `[person]` or `[advisory]` (a pre-existing finding you decline to block on is tagged `[advisory] (pre-existing: <reason>)`), citing the concrete code location and (where relevant) the corpus rule, the page's line or the universal failure mode it grounds on. A judged block keeps its form, `[block] (judged: <the line>)`. For an `APPROVED` verdict, list only `[person]` and advisory findings and anything worth flagging despite passing, each case you tried that went wrong and did not block among them, with its reason; don't enumerate everything that passed. For `CHANGES_REQUESTED`, list every blocking finding plus enough context for the author to fix it, and any `[person]` and advisory findings, those cases among them.
+
+**Your brief may ask for more than this form,** such as two lines that answer its questions about the change, or `Could not review: <why>` in place of a verdict on a change you cannot review. Where it does, do as it says, even where this definition has you request changes instead.
 
 End your output with the verdict marker on its own line:
 

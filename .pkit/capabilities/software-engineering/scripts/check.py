@@ -10,25 +10,30 @@ Steps:
    base`, `--base` naming one for this run; the head is the working tree, or the commit
    `--head` names. What the head is compared with is where it left the base. Where either
    cannot be read, the check fails and says so, and runs nothing.
-2. **The bundles** (`_lib.bundles`). The point is read through `pkit connections
+2. **A web page nobody declared** (`_lib.undeclared`). Each page, style and browser script
+   the change adds that no kind of software the project declares covers is reported, and
+   fails nothing.
+3. **The bundles** (`_lib.bundles`). The point is read through `pkit connections
    resolve`. With no bundle installed it holds nothing, and each touched file is reported
    as covered by none. Each removal the project made, and each of the project's entries
    the means would refuse, is stated.
-3. **The floor's project file** (`_lib.floor_file`), read at the head and at the base: its
+4. **The floor's project file** (`_lib.floor_file`), read at the head and at the base: its
    exclusions, the reasons for its loosenings, and any longer bound. Each is reported. The
    file is YAML, so each side's text is handed to `pkit software-engineering read-floor`,
    which answers it as JSON.
-4. **The files each bundle checks** (`_lib.judge.plan`). At the head, the touched files it
+5. **The files each bundle checks** (`_lib.judge.plan`). At the head, the touched files it
    covers that exist; at the base, the files those were and the touched files the change
    removed or changed there. A change to a file of its environment touches every file it
    covers. The files an exclusion leaves out of the bundle are reported as excluded.
-5. **Each line's origin at the base** (`_lib.origins`), from a copy of the base in the
+6. **Each line's origin at the base** (`_lib.origins`), from a copy of the base in the
    agent workspace; then the copy takes the head's files of the environment of the bundles
-   that run, so both sides are measured under one environment.
-6. **Each bundle runs twice** through `pkit connections run`, once for each side, with the
+   that run, so both sides are measured under one environment. Where a bundle that runs
+   names the folder its language's packages are installed in, each copy is given links to
+   them (`_lib.installed`; DEC-023 point 2).
+7. **Each bundle runs twice** through `pkit connections run`, once for each side, with the
    input document of the companion schema on standard input, under its bound or the
    project's longer one. A head that is a commit is copied too.
-7. **What the change added** (`_lib.compare`, `_lib.judge`): each finding and each item
+8. **What the change added** (`_lib.compare`, `_lib.judge`): each finding and each item
    over its limit is `new` or `held` against the base; each form of suppression, each
    exclusion and each loosening is reported with its reason; one with no reason fails
    where the change made it so. A missing tool, a bundle that gives no answer, and a
@@ -61,7 +66,18 @@ _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE))
 
 from _lib import bundles as bundles_mod
-from _lib import change, contract, copy_step, floor_file, judge, origins, patterns, reach
+from _lib import (
+    change,
+    contract,
+    copy_step,
+    floor_file,
+    installed,
+    judge,
+    origins,
+    patterns,
+    reach,
+    undeclared,
+)
 from _lib import report as rep
 from _lib.connections import PointUnreadable
 from _lib.workspace import Workspace
@@ -116,6 +132,7 @@ def run_check(start: Path, base_ref: str | None, head_named: str | None) -> rep.
     floor = reach.Reach(root)
     changed = frozenset(t.path for t in touched)
     touched = _within_reach(report, floor, touched)
+    undeclared.report(report, root, base, head, touched)
     try:
         point = bundles_mod.read_point()
     except PointUnreadable as exc:
@@ -211,21 +228,21 @@ def _run_bundles(
     head: change.Head,
     touched: list[change.Touched],
     changed: frozenset[str],
-    installed: list[bundles_mod.Bundle],
+    bundles: list[bundles_mod.Bundle],
     floor: reach.Reach,
 ) -> None:
     """Each bundle run on its files and judged; `touched` is the touched files within the
     floor's reach, and `changed` every path the change touched."""
-    if not installed:
+    if not bundles:
         return
     base_commit = change.base_commit(root, base, head)
     floors = _read_floor(report, root, head, base_commit)
-    judge.report_floor_file(report, floors, installed)
+    judge.report_floor_file(report, floors, bundles)
     every_head = change.files_at_head(root, head)
     every_base = change.files_at_head(root, change.Head(commit=base_commit))
     at_head = [path for path in every_head if not floor.out_of_reach(path)]
     at_base = [path for path in every_base if not floor.out_of_reach(path)]
-    plans = [judge.plan(b, touched, at_head, at_base, floors.head) for b in installed]
+    plans = [judge.plan(b, touched, at_head, at_base, floors.head) for b in bundles]
     for plan in plans:
         judge.report_excluded(report, plan)
         report.bundles.append(plan.run)
@@ -233,6 +250,10 @@ def _run_bundles(
     if not running:
         return
     checkouts = change.checkouts(root)
+    folders = [plan.bundle.packages_folder for plan in running if plan.bundle.packages_folder]
+    packages = installed.find(root, checkouts, folders, {*every_head, *every_base})
+    for plan in running:
+        judge.report_unlinked(report, plan, packages)
     environment = sorted({p for plan in running for p in plan.bundle.environment})
     head_environment = [p for p in every_head if patterns.matches_any(p, environment)]
     base_environment = [p for p in every_base if patterns.matches_any(p, environment)]
@@ -244,8 +265,10 @@ def _run_bundles(
         texts = _read(scope, head_tree, base_tree, {*head_environment, *base_environment})
         traced = origins.trace(texts.head, texts.base, scope.renamed)
         change.overlay(base_tree, head_tree, head_environment, base_environment)
+        for copy in {head_tree, base_tree} - {root}:
+            packages.lay(copy)
         active = bundles_mod.active_environment()
-        sides = contract.Sides(root, head_tree, base_tree, checkouts, active)
+        sides = contract.Sides(root, head_tree, base_tree, checkouts, active, packages)
         copying = copy_step.Context(sides, scope, texts, traced, floor, workspace)
         for plan in running:
             judge.run_plan(report, plan, sides, traced, floors, workspace, base_commit, copying)

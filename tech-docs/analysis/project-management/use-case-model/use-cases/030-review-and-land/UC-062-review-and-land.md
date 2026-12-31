@@ -47,6 +47,8 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/settled_readings.py
         - .pkit/capabilities/project-management/scripts/_lib/reviewer_readings.py
         - .pkit/capabilities/project-management/scripts/_lib/joined_verdict.py
+        - .pkit/capabilities/project-management/scripts/_lib/two_answers.py
+        - .pkit/capabilities/project-management/scripts/_lib/delegation_levels.py
         - .pkit/capabilities/project-management/scripts/_lib/review_opt_outs.py
         - .pkit/capabilities/project-management/scripts/_lib/verdict_freshness.py
         - .pkit/capabilities/project-management/scripts/_lib/author_delta.py
@@ -78,6 +80,7 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/pull_request_checks.py
         - .pkit/capabilities/project-management/scripts/_lib/instance_claims.py
         - .pkit/capabilities/project-management/scripts/_lib/idle_changes.py
+        - .pkit/capabilities/project-management/scripts/_lib/agent_call.py
       record:
         - COR-004
         - project-management:DEC-007
@@ -106,6 +109,7 @@ pkit:
         - project-management:DEC-067#4
         - project-management:DEC-072#3
         - project-management:DEC-079#3
+        - project-management:DEC-082#7
         - project-management:DEC-091#2
         - project-management:DEC-091#4
         - project-management:DEC-091#5
@@ -118,6 +122,8 @@ pkit:
         - project-management:DEC-108#2
         - project-management:DEC-108#3
         - project-management:DEC-108#5
+        - project-management:DEC-109#3
+        - project-management:DEC-109#4
         - COR-013
         - COR-017
         - COR-021
@@ -128,6 +134,7 @@ pkit:
         - COR-064#2
         - ADR-034#1
         - ADR-061
+        - ADR-100#9
         - COR-009
         - ADR-061#3
         - PRJ-002#D1
@@ -300,6 +307,11 @@ pkit:
   - **On the default branch,** the system runs every other reviewer, and exits `6`. The developer lands the change that mends the list as in 13c, past that one reviewer.
   - **On the default branch, where the lists as a whole cannot be read,** they name no reviewer. The system warns of them, and runs only the reviewers that have no focus from their capability or in the change's own list. Where any reviewer did not run, the system exits `6`. The developer lands the change that mends the lists as in 13c, past the reviewers that did not run.
 - **6m.** The default branch cannot be read, so the system cannot tell what the project sets of its reviewers' readings. It runs no reviewer, says why, and exits `2` ([DEC-108 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-108-project-sets-the-focuses.md#3-the-default-branchs-copy-counts)).
+- **6n.** The project's settings let agents merge without a person. The system also asks each reviewer whether the change weakens a check or lets agents do more. It asks too whether the change is of a kind that always waits for a person, such as a release ([DEC-109 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-109-merges-on-the-setting.md#4-two-questions-asked-in-the-brief)). It prints each reviewer's two answers, the merge authoriser still decides the merge, and the path goes on at step 7.
+- **6o.** A reviewer asked as in 6n says that it could not review the change, and why. It has not refused the change, so the system posts no verdict for that reviewer ([DEC-109 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-109-merges-on-the-setting.md#3-who-reviews-and-what-comes-first)). The system prints the reason, starts no merge, and exits `6`. The use case ends.
+- **6p.** An agent runs the command, in a session of the project's [harness](../../../../core/glossary.md#term-harness--harness). The system then holds the review to the [run slots](../../../glossary.md#term-run-slot--run-slot) free in the agent's clone ([DEC-082 point 7](../../../../../../.pkit/capabilities/project-management/decisions/DEC-082-pace-of-subagents.md#7-a-seat-reads-its-pace-before-each-subagent-it-starts-and-the-commands-hold-the-agents-calls-to-it)). A person's own run at a terminal is held to no run slot.
+  - **Fewer free run slots than reviews to run.** The system runs as many at once as there are free run slots, and the others in turn.
+  - **No free run slot.** The system runs no reviewer, says so, and exits `6`, as `review-pr` alone exits `7`. The path rejoins at step 1 once a run slot is free.
 - **7a.** A verdict requests changes, and holds a `[block]` finding the builder is to fix: one no [ruling](../../../glossary.md#term-ruling--ruling) for the builder names (7b to 7d). The system prints the first line of each `[block]` finding, and starts no merge ([DEC-028](../../../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)). Where other checks ran beside the review (4d), it also names each that has failed by then. The developer changes the work, and the path rejoins at step 1.
 - **7b.** The builder contests a [judged block](../../../glossary.md#term-judged-block--judged-block) with `pkit pm contest-block <PR>` and its reason ([DEC-091 point 2](../../../../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#2-a-fix-round-carries-it-and-the-builder-may-contest-it)). The system posts the contest on the pull request, naming the finding and the verdict's head ([DEC-091 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#4-the-contest-and-the-ruling-are-kept-on-the-pull-request)).
 - **7c.** No ruling names the contest. The system prints the contest beside the finding, starts no merge and exits `13`, waiting on the merge authoriser's ruling ([DEC-091 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#5-a-ruling-for-the-builder-lands-through-the-landing-command-alone)). At their word, the developer posts the ruling with `pkit pm rule-contest <PR>`, and the path rejoins at step 1. Upheld, the finding stops the run as in 7a.

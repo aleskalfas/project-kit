@@ -1,0 +1,16 @@
+component: claude-code
+kind: patch
+custom:
+  category: Added
+body: >
+  The adapter ships `probe-agent-start.py`, with the modules it is built from
+  beside it (`_start_probe_*.py`), a script a person runs to measure whether
+  Claude Code holds an agent to the agents its grant names, as ADR-124 point 9
+  asks before the rest of its build. It measures a session's agent, by the
+  deployed copy and by the definition the runner passes, and a helper, each
+  granted `Agent` or the older `Task` with one name and with several, and
+  whether an agent started by its name runs its deployed copy. It reads the
+  harness's own record of each session, reports what that record does not
+  show as indeterminate, prints one block to record on the issue, and removes
+  what it made. It writes no answer and no declaration, and nothing the
+  adapter runs on an adopter's behalf changes.

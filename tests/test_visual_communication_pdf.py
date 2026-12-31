@@ -1,7 +1,7 @@
 """The PDF renderer (visual-communication DEC-005 points 4, 5, 9 and 10, DEC-006 point 7,
 DEC-025 points 5 to 7): what it declares, what it draws, and what it reports it lost.
 
-The reference outputs below are pinned to the renderer's version, 1.6.0. A change that
+The reference outputs below are pinned to the renderer's version, 1.7.0. A change that
 gives another output for the same scene and values raises the version, and changes them
 with it (DEC-005 point 9). Version 1.1.0 came to draw every image, from the picture it is
 handed, whatever its source: a scene of no picture draws as 1.0.0 drew it, but for the
@@ -16,7 +16,9 @@ ground, at seam 8 (DEC-036 point 3): a scene of neither draws as 1.4.0 drew it, 
 renderer's version the file names. Version 1.6.0 came to stop a line at its arrowhead's base,
 and to draw a connector's turns round at the radius it holds, `rx`, each a cubic Bézier curve
 of its arc: a line with no arrowhead and no radius draws as 1.5.0 drew it, but for the
-renderer's version the file names. A page's content is pinned whole.
+renderer's version the file names. Version 1.7.0 came to draw a colour's gradients, at seam 10
+(DEC-095 point 7): a scene of none draws as 1.6.0 drew it, but for the renderer's version the
+file names. A page's content is pinned whole.
 An embedded font is pinned by the glyphs its subset holds and the characters its map gives
 them, not by its bytes, which are fontTools'. A picture is pinned by its image's dictionary
 and its data: a JPEG's own bytes, a PNG's image data as the file holds it, or what the
@@ -1033,7 +1035,7 @@ def test_the_file_names_its_language_and_its_renderer() -> None:
     root = int(re.findall(r"/Root (\d+) 0 R", file.trailer)[0])
     assert file.value(root) == "<< /Type /Catalog /Pages 2 0 R /Lang (en) >>"
     info = int(re.findall(r"/Info (\d+) 0 R", file.trailer)[0])
-    assert file.value(info) == "<< /Producer (pkit visual-communication pdf 1.6.0) >>"
+    assert file.value(info) == "<< /Producer (pkit visual-communication pdf 1.7.0) >>"
 
 
 def test_a_preview_names_the_piece_in_its_own_data_and_draws_what_an_export_draws() -> None:
@@ -1043,7 +1045,7 @@ def test_a_preview_names_the_piece_in_its_own_data_and_draws_what_an_export_draw
     marked = read(draw(SHAPES, preview="flow").document)
     info = int(re.findall(r"/Info (\d+) 0 R", marked.trailer)[0])
     assert marked.value(info) == (
-        "<< /Producer (pkit visual-communication pdf 1.6.0) /Preview (flow) >>"
+        "<< /Producer (pkit visual-communication pdf 1.7.0) /Preview (flow) >>"
     )
     assert [marked.content(page) for page in marked.pages()] == [
         plain.content(page) for page in plain.pages()
@@ -1254,7 +1256,7 @@ def test_it_declares_each_property_of_an_image_of_every_source_as_the_svg_render
 def test_it_is_shipped_through_the_seam_as_plain_data_at_the_seams_version() -> None:
     declared = seam.declaration("pdf", seam.RENDERER)
     assert declared == pdf_declaration.DECLARATION
-    assert (pdf.NAME, pdf.VERSION, declared["seam"]) == ("pdf", "1.6.0", seam.SEAM_VERSION)
+    assert (pdf.NAME, pdf.VERSION, declared["seam"]) == ("pdf", "1.7.0", seam.SEAM_VERSION)
     assert (declared["programs"], declared["services"], declared["profile"]) == ([], [], "default")
     assert declared["unit"] == {"scene": "px", "page": "pt", "scale": 0.75}
     assert declared["physical-size"] == {"page": True, "maps": True}

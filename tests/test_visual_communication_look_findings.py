@@ -290,10 +290,10 @@ def test_a_scene_computed_only_for_its_findings_that_stops_leaves_the_images_dra
 ) -> None:
     measure = checks.drawn_contrast
 
-    def stops_at_the_phone(scene: Any, colours: Any, keys: Any) -> list[Any]:
+    def stops_at_the_phone(scene: Any, colours: Any, keys: Any, faces: Any) -> list[Any]:
         if any(PHONE in key for key in keys):
             raise RuntimeError("planted")
-        return measure(scene, colours, keys)
+        return measure(scene, colours, keys, faces)
 
     monkeypatch.setattr(checks, "drawn_contrast", stops_at_the_phone)
     [image] = looked(on_devices(tmp_path))["images"]

@@ -952,6 +952,16 @@ PROJECT_MANAGEMENT_DISCOVERY = Caller(
     nothing=lambda: pm_friction_answers.discovery_of(None, "artefacts"),
 )
 
+(pm_discovery,) = load("project-management", "discovery")
+
+PROJECT_MANAGEMENT_ROOT = Caller(
+    name="project-management's reading of the documentation root at a commit",
+    contract=documents.FRICTION_ARTEFACTS,
+    read=lambda document: pm_discovery.internal_root(document, "artefacts"),
+    untold=raises(pm_discovery.NoAnswer),
+    nothing=lambda: pm_discovery.internal_root(None, "artefacts"),
+)
+
 
 def test_project_management_reads_what_the_change_check_is_asked_about_as_its_contract_says(
     make_adopter_repo: MakeAdopterRepo,
@@ -959,6 +969,7 @@ def test_project_management_reads_what_the_change_check_is_asked_about_as_its_co
     repo = documents._evidence_adopter(make_adopter_repo)
     for document in documents._artefacts_states(repo):
         check(PROJECT_MANAGEMENT_DISCOVERY, document)
+        check(PROJECT_MANAGEMENT_ROOT, document)
 
 
 #: The head a reading of the change check is for, as the module names it.
@@ -1230,3 +1241,34 @@ def test_project_management_reads_whether_two_names_name_one_process_as_its_cont
         "pairs": [{"names": [_P41, _P42], "answer": "two", "why": "they hold two ids"}],
     }
     check(PROJECT_MANAGEMENT_PROCESS_COMPARE, document)
+
+
+PROJECT_MANAGEMENT_PROCESS_NAME = Caller(
+    name="project-management's reading of `pkit recorded-process name --json`",
+    contract=session_documents.NAME,
+    read=pm_processes.name_of,
+    untold=lambda outcome: (
+        raises(pm_document_keys.Untold)(outcome) or getattr(outcome, "text", "") is None
+    ),
+    nothing=lambda: pm_processes.name(41, run=_no_document),
+)
+
+
+def test_project_management_reads_a_process_s_name_as_its_contract_says() -> None:
+    document = {"schema_version": 1, "names": [{"id": 41, "name": _P41, "why": None}]}
+    check(PROJECT_MANAGEMENT_PROCESS_NAME, document)
+
+
+PROJECT_MANAGEMENT_BOOT = Caller(
+    name="project-management's reading of `pkit recorded-process boot --json`",
+    contract=session_documents.BOOT,
+    read=pm_processes.boot_of,
+    untold=lambda outcome: (
+        raises(pm_document_keys.Untold)(outcome) or getattr(outcome, "text", "") is None
+    ),
+    nothing=lambda: pm_processes.boot(run=_no_document),
+)
+
+
+def test_project_management_reads_the_boot_as_its_contract_says() -> None:
+    check(PROJECT_MANAGEMENT_BOOT, {"schema_version": 1, "boot": "linux-boot-id:1", "why": None})

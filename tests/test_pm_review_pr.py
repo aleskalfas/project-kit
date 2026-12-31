@@ -588,9 +588,10 @@ def _wire_main(
     monkeypatch.setattr(rpr, "load_adopter_config", lambda root: config)
     # The default branch holds a config that sets nothing of the readings (DEC-108 point 3).
     held = rpr.settled_readings.waits_key.Held({}, "origin/main at 1234567")
-    monkeypatch.setattr(rpr.settled_readings.waits_key, "held_config", lambda root, key: held)
+    monkeypatch.setattr(rpr.settled_readings.waits_key, "held_config", lambda *_a, **_k: held)
     monkeypatch.setattr(rpr, "_read_members", lambda root, loader: [])
-    monkeypatch.setattr(rpr, "resolve_invoker_identity", lambda config: "dev")
+    dev = SimpleNamespace(github_login="dev", unresolved_cause=None)
+    monkeypatch.setattr(rpr, "resolve_invoker_identity", lambda config: dev)
     monkeypatch.setattr(
         rpr,
         "check_membership",
@@ -628,6 +629,8 @@ def _wire_main(
         issue=None,
         base_read=None,
         own_brief="",
+        entry=None,
+        asked=False,
     ):
         invoked.append(name)
         if briefed is not None:

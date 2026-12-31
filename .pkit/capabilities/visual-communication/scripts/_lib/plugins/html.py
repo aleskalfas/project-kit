@@ -21,6 +21,13 @@ points 1 to 6, DEC-039 points 1 to 4, DEC-005 points 4, 5, 9 and 10).
   an order the file paints takes a custom property of its own, `--_step-<n>`, numbered in
   the order the file first paints it, a name no role's spelling can take, and its value in
   each key is the one that comes with the scene among that key's colours (DEC-032 point 5).
+- **A paint with a gradient in some key** (DEC-095 points 3 and 7) takes a custom property of
+  its own, `--_gradient-<n>`, numbered in the order the file first paints it, since its
+  gradient lies in its part's own coordinates. In each key the property names that key's
+  gradient, which the file defines once beside its arrowheads, or holds that key's plain
+  colour. The arrowhead of a line drawn so takes such a property too, for the colour at its
+  end. A line the engine marks as one that can carry no gradient draws plain, and is
+  reported once, since the mark holds in every key.
 - **The reader's system picks a mode** (DEC-023 point 4). The plain rule holds the first
   key's values. Each other key's lie in a rule under the signals that part it from the first,
   after every rule of fewer, so a reader's signals always meet one key. The file holds no
@@ -29,7 +36,11 @@ points 1 to 6, DEC-039 points 1 to 4, DEC-005 points 4, 5, 9 and 10).
   no ground lies on the browser's ground for that mode (DEC-023 point 7).
 - **Under forced colours** one rule gives each line, stroke and arrowhead the reader's text
   colour, and each fill opaque in every key the reader's background colour, with an edge
-  where it has no stroke of its own, as the declaration names (DEC-023 point 7). That edge
+  where it has no stroke of its own, as the declaration names (DEC-023 point 7). A fill with a
+  gradient is opaque where all its stops are. The fill of a box or an ellipse see-through in
+  some key draws nothing there, so none of the reader's colours hides what lies under it, and
+  a sign takes what an opaque fill does, see-through or not, since its outline still tells
+  concepts apart (DEC-095 point 5, DEC-036 point 4). That edge
   lies inside the fill (DEC-039 point 4). A box or an ellipse takes the text colour, and
   over it the same shape inset by the edge's width, marked `data-inset`, in the background
   colour; one no thicker than twice the edge's width takes no inset shape, so it is drawn
@@ -129,7 +140,7 @@ outputs pinned to it in the tests catch one made without it (DEC-005 point 9).
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from html import escape
 from pathlib import Path
@@ -137,12 +148,13 @@ from typing import Any
 
 from fontTools.ttLib import TTFont
 
-from _lib import colour_steps
+from _lib import colour_steps, gradient_laying, gradients
 from _lib.canvas import (
     ANCHORED,
     ENDS,
     NORMAL,
     Canvas,
+    Lay,
     Spans,
     attribute_text,
     box_frame,
@@ -180,6 +192,10 @@ NOTHING = "transparent"
 #: The start of the custom property of a step of an order the file paints, which its number
 #: ends (DEC-023 point 3).
 STEP = "--_step-"
+
+#: The start of the custom property of a paint with a gradient in some key, which its number
+#: ends (DEC-095 point 7).
+OWN_PAINT = "--_gradient-"
 
 #: The browser's own colours, CSS's system colours: its text colour and its ground colour. A
 #: fixed page's keyline and backdrop mix them (DEC-031 point 3).
@@ -241,6 +257,9 @@ FORCED_SHEET = "".join(
 #: The shapes whose fill takes the text colour under an inset shape where it has an edge
 #: (DEC-039 point 4): a box, a rounded box among them, and an ellipse.
 INSET_SHAPES = ("rect", "ellipse")
+
+#: The elements that draw a sign's path: whole, and clipped to its own shape.
+SIGN_SHAPES = ("path", "use")
 
 #: The ascent and the descent of each committed font file, in ems, by its path.
 _REACH: dict[str, tuple[float, float]] = {}
@@ -406,6 +425,21 @@ def _opaque(colour: Mapping[str, Any] | None) -> bool:
     return colour is not None and colour_text(colour)[1] >= 1
 
 
+@dataclass(frozen=True)
+class _Fill:
+    """What the file paints a box's or an ellipse's fill with, over the keys it holds: whether
+    it covers what lies under it in every key, and whether it lets that show in some."""
+
+    covers: bool
+    see_through: bool
+
+    @classmethod
+    def of(cls, colours: Sequence[Mapping[str, Any] | None]) -> _Fill:
+        shown = [colour for colour in colours if colour is not None]
+        clear = [colour for colour in shown if not gradients.opaque(colour)]
+        return cls(len(shown) == len(colours) and not clear, bool(clear))
+
+
 class PageFile(Canvas):
     """The pages of one scene in the combinations `keys` holds, as one page file. The faces,
     the arrowheads and the roles painted gather over every page, since the file holds each
@@ -433,12 +467,20 @@ class PageFile(Canvas):
         self.pairs: Mapping[str, Mapping[str, Any]] = declaration["holds-modes"][form]
         self.keys = dict(keys)
         self.colours_of = colours
+        self.every_colours = [colours[key] for key in self.keys]
         self.pictures_of = pictures
         # The roles the file paints, those a shape fills, and those a run's sign fills, by
         # their names.
         self._painted: set[str] = set()
         self._filled: set[str] = set()
         self._signed: set[str] = set()
+        # Each paint with a gradient in some key, as every key writes it, in key order: its
+        # custom property.
+        self._own: dict[tuple[str, ...], str] = {}
+        # What each custom property a box's or an ellipse's fill reads draws, and the roles of
+        # the paths' fills, which are signs.
+        self._shapes: dict[str, _Fill] = {}
+        self._outlined: set[str] = set()
         # The custom property of each step of an order the file paints, by the step's name,
         # numbered in the order the file first paints it (DEC-023 point 3, DEC-032 point 5).
         self._steps: dict[str, str] = {}
@@ -479,6 +521,14 @@ class PageFile(Canvas):
         none does. Each key that gives it none reports the loss."""
         if role is None:
             return None
+        if self._unpainted(what, prop, role):
+            return None
+        self._painted.add(role)
+        return role
+
+    def _unpainted(self, what: str, prop: str, role: str) -> bool:
+        """Whether no key gives `role`, the paint `prop` of `what`, a colour. Each key that gives
+        it none reports the loss."""
         missing = [key for key in self.keys if self.colours_of[key].get(role) is None]
         for key in missing:
             self._lose_in(
@@ -487,10 +537,7 @@ class PageFile(Canvas):
                 seam.LEFT_OUT,
                 f"the brand gives the role `{role}` of its {prop} no colour in `{key}`",
             )
-        if len(missing) == len(self.keys):
-            return None
-        self._painted.add(role)
-        return role
+        return len(missing) == len(self.keys)
 
     def _paint(self, element: Mapping[str, Any], prop: str) -> list[tuple[str, Any]]:
         return self._paint_attributes(prop, self._role(element["id"], prop, element.get(prop)))
@@ -515,19 +562,68 @@ class PageFile(Canvas):
             self._filled.add(role)
         return [(prop, f"var({self._property(role)})")]
 
+    def _lit(
+        self, element: Mapping[str, Any], prop: str, laid_of: Lay
+    ) -> list[tuple[str, Any]] | None:
+        """The paint `prop` of `element` where some key gives its colour a gradient: a custom
+        property of its own, which names each key's gradient, or holds that key's plain
+        colour."""
+        laid = {key: laid_of(element, self.colours_of[key]) for key in self.keys}
+        if not any(laid.values()):
+            return None
+        role = element[prop]
+        self._unpainted(element["id"], prop, role)
+        held = self._held(
+            _value(self.colours_of[key].get(role))
+            if each is None
+            else f"url(#{self._defined(each)})"
+            for key, each in laid.items()
+        )
+        return [(prop, f"var({held})")]
+
+    def _held(self, values: Iterable[str]) -> str:
+        """The custom property of a paint every key writes as `values` gives, in key order."""
+        return self._own.setdefault(tuple(values), f"{OWN_PAINT}{len(self._own) + 1}")
+
+    def _fill(self, element: Mapping[str, Any]) -> list[tuple[str, Any]]:
+        """The fill of a box or an ellipse, and what it draws under forced colours."""
+        paint = super()._fill(element)
+        if element.get("fill") is not None:
+            self._shapes[dict(paint)["fill"]] = self._drawn_as(element)
+        return paint
+
+    def _drawn_as(self, element: Mapping[str, Any]) -> _Fill:
+        role = element.get("fill")
+        return _Fill.of([self.colours_of[key].get(role) for key in self.keys])
+
+    def _head_property(self, line: Mapping[str, Any], end: str) -> str:
+        """The custom property the arrowhead at `end` of a line reads: its stroke's role's, or,
+        where some key draws the line in a gradient, one of its own, which holds the colour at
+        that end in each such key and the line's plain colour in every other."""
+        heads = {
+            key: gradient_laying.head_colour(line, self.colours_of[key], end) for key in self.keys
+        }
+        if not any(heads.values()):
+            return self._property(line["stroke"])
+        return self._held(
+            _value(head or self.colours_of[key].get(line["stroke"])) for key, head in heads.items()
+        )
+
     def _markers(
         self, element: Mapping[str, Any], stroke: list[tuple[str, Any]]
     ) -> list[tuple[str, Any]]:
         """The arrowheads a line draws, each a marker the file defines once for its stroke's
-        role, which paints it in each key. A line with no stroke draws none."""
+        role, which paints it in each key, or, on a gradient, for the colours at the head's
+        end. A line with no stroke draws none."""
         paint = dict(stroke)
         if "stroke" not in paint:
             return []
         found = []
         for which in ENDS:
             if element.get(f"marker-{which}") == "arrow":
-                marker = f"pkit-arrow-{which}{self._property(element['stroke'])}"
-                self._arrows[marker] = (which, paint["stroke"], None)
+                held = self._head_property(element, which)
+                marker = f"pkit-arrow-{which}{held}"
+                self._arrows[marker] = (which, f"var({held})", None)
                 found.append((f"marker-{which}", f"url(#{marker})"))
         return found
 
@@ -591,12 +687,13 @@ class PageFile(Canvas):
         roles = sorted(self._painted)
         schemes = self._schemes()
         plain = [f"color-scheme:{' '.join(schemes)}"] if schemes else []
-        rules = [self._values(self.key, roles, plain)] if roles or plain else []
+        painted = bool(roles or self._own)
+        rules = [self._values(self.key, roles, plain)] if painted or plain else []
         others = sorted(
             (key for key in self.keys if key != self.key),
             key=lambda key: len(self._parted[key]),
         )
-        for key in others if roles else ():
+        for key in others if painted else ():
             signals = " and ".join(
                 f"({signal}:{value})" for signal, value in sorted(self._parted[key].items())
             )
@@ -604,11 +701,14 @@ class PageFile(Canvas):
         return "".join(rules)
 
     def _values(self, key: str, roles: list[str], first: list[str] | None = None) -> str:
-        """A rule of the root holding `first`, then each of `roles` at its value in `key`."""
+        """A rule of the root holding `first`, then each of `roles` at its value in `key`, then
+        each paint with a gradient in some key as `key` writes it."""
         colours = self.colours_of[key]
+        place = list(self.keys).index(key)
         held = [
             *(first or []),
             *(f"{self._property(role)}:{_value(colours.get(role))}" for role in roles),
+            *(f"{own}:{values[place]}" for values, own in self._own.items()),
         ]
         return f":root{{{';'.join(held)}}}"
 
@@ -627,23 +727,49 @@ class PageFile(Canvas):
         names it: each line, stroke and arrowhead the reader's text colour, and each fill opaque
         in every key the reader's background colour, with an edge inside it where it has no
         stroke of its own (DEC-039 point 4). A box or an ellipse takes the text colour under its
-        inset shape; a clipped shape takes its edge twice as wide, clipped by its number. A
-        run's sign takes what a shape's fill takes (DEC-036 point 4). Each line lies on its
-        ground (`FORCED_SHEET`)."""
+        inset shape; a clipped shape takes its edge twice as wide, clipped by its number. A box
+        or an ellipse whose fill is see-through in some key draws no fill (DEC-095 point 5). A
+        sign, a path or a run's, takes what an opaque shape's fill takes, whatever its alpha
+        (DEC-036 point 4). Each line lies on its ground (`FORCED_SHEET`)."""
         forced = self.declaration["forced-colours"]
         layer, lines = f"[{MARKS['layer']}]", forced["lines"]
         rules = [f"{layer} [stroke]{{stroke:{lines}}}", f"marker path{{fill:{lines}}}"]
-        filled = [(layer, role) for role in sorted(self._filled)]
-        filled += [(f"[{MARKS['sign']}]", role) for role in sorted(self._signed)]
+        read = {role: f'[fill="var({self._property(role)})"]' for role in self._painted}
         opaque = [
-            (within, f'[fill="var({self._property(role)})"]')
-            for within, role in filled
-            if self._opaque_in_every_key(role)
+            (layer, read[role]) for role in sorted(self._filled) if self._opaque_in_every_key(role)
+        ]
+        lit = {f"var({own})" for own in self._own.values()}
+        opaque += [
+            (layer, f'[fill="{paint}"]')
+            for paint, drawn in self._shapes.items()
+            if paint in lit and drawn.covers
+        ]
+        clear_signs = [
+            (layer, f"{shape}{read[role]}")
+            for role in sorted(self._outlined & self._painted)
+            if self._drawn_in_every_key(role) and not self._opaque_in_every_key(role)
+            for shape in SIGN_SHAPES
+        ]
+        signs = [
+            *clear_signs,
+            *(
+                (f"[{MARKS['sign']}]", read[role])
+                for role in sorted(self._signed)
+                if self._drawn_in_every_key(role)
+            ),
         ]
         edge = forced["edge"]
-        if opaque:
+        clear = [
+            f'{layer} {shape}[fill="{paint}"]'
+            for paint, drawn in self._shapes.items()
+            if drawn.see_through
+            for shape in INSET_SHAPES
+        ]
+        if clear:
+            rules.append(f"{','.join(clear)}{{fill:{forced['translucent-fills']}}}")
+        if opaque or signs:
             rules.append(
-                f"{','.join(f'{within} {held}' for within, held in opaque)}"
+                f"{','.join(f'{within} {held}' for within, held in (*opaque, *signs))}"
                 f"{{fill:{forced['opaque-fills']}}}"
             )
             # The selector names the shapes `_edged` gives an inset shape: such a shape, with
@@ -651,7 +777,6 @@ class PageFile(Canvas):
             inset = [
                 f"{within} {shape}{held}:not([stroke])"
                 for within, held in opaque
-                if within == layer
                 for shape in INSET_SHAPES
             ]
             if inset:
@@ -672,21 +797,34 @@ class PageFile(Canvas):
             _opaque(self.colours_of[key].get(role)) for key in self.keys
         )
 
+    def _drawn_in_every_key(self, role: str | None) -> bool:
+        """Whether `role` has a colour in every key the file holds, opaque or not."""
+        return role is not None and all(
+            self.colours_of[key].get(role) is not None for key in self.keys
+        )
+
     def _edged(self, element: Mapping[str, Any]) -> bool:
         """Whether `element` takes an edge under forced colours (DEC-023 point 7): its fill
-        opaque in every key, and no stroke of its own, as no key gives its stroke a colour."""
+        covers what lies under it in every key, or, on a sign's path, is drawn in every key
+        (DEC-036 point 4); and it has no stroke of its own, as no key gives its stroke a
+        colour."""
+        if element.get("type") == "path":
+            takes = self._drawn_in_every_key(element.get("fill"))
+        else:
+            takes = self._drawn_as(element).covers
         stroke = element.get("stroke")
-        return self._opaque_in_every_key(element.get("fill")) and (
+        return takes and (
             stroke is None or all(self.colours_of[key].get(stroke) is None for key in self.keys)
         )
 
     def _arrowheads(self) -> str:
-        """The arrowheads every layer of the file draws, in an `svg` of no size. A layer
-        reaches them by their ids, so each is defined once. Nothing where none is drawn."""
-        markers = self._arrow_markers()
-        if not markers:
+        """The arrowheads and the gradients every layer of the file draws, in an `svg` of no
+        size. A layer reaches them by their ids, so each is defined once. Nothing where none is
+        drawn."""
+        held = f"{self._arrow_markers()}{self._gradient_definitions()}"
+        if not held:
             return ""
-        return f'<svg width="0" height="0" style="position:absolute"><defs>{markers}</defs></svg>'
+        return f'<svg width="0" height="0" style="position:absolute"><defs>{held}</defs></svg>'
 
     # -- a page
 
@@ -869,8 +1007,8 @@ class PageFile(Canvas):
         the run's font size, its foot raised above the baseline as the engine placed it, with
         the gap after it, and its outline filled by its rule in the run's paint. It is hidden
         from a reader's tools, since a sign takes no place in the reading order (DEC-036
-        points 3 and 5). A paint opaque in every key takes an edge under forced colours, so
-        the sign is then a clipped shape (DEC-039 point 4)."""
+        points 3 and 5). A paint drawn in every key takes an edge under forced colours, whatever
+        its alpha, so the sign is then a clipped shape (DEC-036 point 4, DEC-039 point 4)."""
         sign = span["sign"]
         size = float(sign["size"])
         rise = float(line["baseline"]) - float(sign["top"]) - size
@@ -880,7 +1018,7 @@ class PageFile(Canvas):
         rule = sign.get("fill-rule")
         rule = rule if rule == "evenodd" else None
         fill = [("fill", f"var({self._property(role)})" if role is not None else "none")]
-        if self._opaque_in_every_key(role):
+        if self._drawn_in_every_key(role):
             drawn = self._clipped(None, sign["d"], rule, fill)
         else:
             drawn = f"<path {attribute_text([('d', sign['d']), ('fill-rule', rule), *fill])}/>"
@@ -952,7 +1090,10 @@ class PageFile(Canvas):
         return f"{drawn}<ellipse {inset}/>"
 
     def _path(self, element: Mapping[str, Any]) -> str:
-        """A path, clipped to its own shape under forced colours where it takes an edge."""
+        """A path, a sign's, clipped to its own shape under forced colours where it takes an
+        edge."""
+        if element.get("fill") is not None:
+            self._outlined.add(element["fill"])
         outline = element.get("d")
         if not self._edged(element) or not isinstance(outline, str) or not outline:
             return super()._path(element)

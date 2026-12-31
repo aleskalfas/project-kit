@@ -1004,7 +1004,8 @@ class _Made:
                 "elements": frames(page, width, height, region),
             }
         )
-        ground = draws_ground(page, pl.colours_at(self.document, key, scene))
+        lit = self.project.colour_gradients()
+        ground = draws_ground(page, pl.colours_at(self.document, key, scene, lit))
         (self.first_screens if first else self.images).append(
             {
                 **at,
@@ -1037,7 +1038,8 @@ class _Made:
             for number in numbers
             for element in _elements(pages[number - 1])
         }
-        known = checks.losses(scene, declared)
+        colours = checks.colours_of(self.project, scene)
+        known = checks.losses(scene, declared, colours)
         for loss in (*known, *(each for each in losses if each not in known)):
             if loss.what in owners:
                 self.losses.append(

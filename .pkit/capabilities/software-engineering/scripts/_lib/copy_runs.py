@@ -92,7 +92,8 @@ class CopyRun:
         return CopyBase(retraced, [c for c in answer.copies if (tree / c.file).is_file()])
 
     def _formatted_tree(self, changed: dict[str, list[str]]) -> Path:
-        """A copy of the base's copy, with the files formatting changed written in."""
+        """A copy of the base's copy, its links to installed packages among it, with the
+        files formatting changed written in."""
         tree = self.folder / f"{FORMATTED_TREE}-{self.bundle.id}"
         shutil.copytree(self.sides.base_tree, tree, symlinks=True)
         for path, lines in changed.items():

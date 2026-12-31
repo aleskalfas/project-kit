@@ -31,6 +31,8 @@ pkit:
         - project-management:DEC-076
         - project-management:DEC-081#3
         - project-management:DEC-081#4
+        - project-management:DEC-082#6
+        - project-management:DEC-083#1
         - project-management:DEC-085#8
         - project-management:DEC-085#11
       artefact:
@@ -212,14 +214,16 @@ A seat is one place in a [topology](../glossary.md#term-topology--topology), and
 - the [pools](../glossary.md#term-pool--pool) it serves, where it builds and the topology declares pools ([DEC-061 point 1](../../../../.pkit/capabilities/project-management/decisions/DEC-061-pools-of-workers.md#1-the-topology-declares-pools-and-each-seat-that-builds-names-those-it-serves))
 - for a worker agent's seat, the worker's [directing seat](../glossary.md#term-directing-seat--directing-seat), a planning agent's or a lead agent's, which is optional (DEC-059 point 2)
 - the number of its [state issue](../glossary.md#term-state-issue--state-issue) ([DEC-059 point 3](../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#3-each-seat-has-a-state-issue-which-the-topology-names))
+- its [pace](../glossary.md#term-pace--pace), the one the [project](../../core/glossary.md#term-project--project)'s configuration gives unless a lower one is set ([DEC-082 point 6](../../../../.pkit/capabilities/project-management/decisions/DEC-082-pace-of-subagents.md#6-a-workers-directing-seat-may-set-its-pace-and-a-person-may-set-any-seats))
 - whether it is the [organizer seat](../glossary.md#term-organizer-seat--organizer-seat), whose clone may release other seats by force (DEC-059 point 2)
 
 **Relations:**
 
 - A topology declares the seat (DEC-059 point 2).
 - At most one clone holds the seat at a time, and a clone holds at most one seat (DEC-059 point 4).
-- A worker agent's seat may name one directing seat. A directing seat directs only the worker agents whose seats name it (DEC-059 point 2).
-- The seat has one state issue, which logs each clone that takes the seat or releases the seat. The state issue also names the seat's [recorded session](../glossary.md#term-recorded-session--recorded-session) (DEC-059 point 3). The state issue logs a new recorded session only when the session changes ([DEC-081 point 4](../../../../.pkit/capabilities/project-management/decisions/DEC-081-delegation-between-seats.md#4-each-seats-state-issue-records-the-session-that-runs-the-seats-loop)).
+- A worker agent's seat may name one directing seat. A directing seat directs only the worker agents whose seats name it (DEC-059 point 2). It may set such a worker agent's pace, up to the one the project's configuration gives (DEC-082 point 6).
+- A person may set any seat's pace within the same limit. No directing seat sets a pace past one a person set (DEC-082 point 6). A person's setting counts only where a user's account posts it, never a bot's ([DEC-083 point 1](../../../../.pkit/capabilities/project-management/decisions/DEC-083-person-pace-account.md#1-only-a-users-account-writes-a-persons-setting)).
+- The seat has one state issue, which logs each clone that takes the seat or releases the seat. The state issue also names the seat's [recorded session](../glossary.md#term-recorded-session--recorded-session) (DEC-059 point 3). It logs each setting of the seat's pace too (DEC-082 point 6). The state issue logs a new recorded session only when the session changes ([DEC-081 point 4](../../../../.pkit/capabilities/project-management/decisions/DEC-081-delegation-between-seats.md#4-each-seats-state-issue-records-the-session-that-runs-the-seats-loop)).
 
 **States:** A seat is free until a clone takes the seat, and is held until that clone releases the seat. In the first and most tolerant mode, nothing else frees the seat but a release by force, which the seat's state issue logs. A retired seat stays in the list. A clone that holds a retired seat releases the seat at the clone's next command (DEC-059 points [5](../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#5-in-the-first-mode-a-seat-stays-taken-until-it-is-released) and 6).
 
@@ -473,6 +477,7 @@ A state issue holds one piece of shared data that changes while agents work, nam
 **Attributes:**
 
 - its key, such as the name of one seat ([DEC-058 point 2](../../../../.pkit/capabilities/project-management/decisions/DEC-058-state-issues.md#2-a-state-issue-holds-one-piece-of-state-named-by-its-key))
+- the parts its data holds, such as who holds a seat and the seat's [pace](../glossary.md#term-pace--pace) (DEC-058 point 2)
 - a hidden marker that says the issue is a state issue, and gives the state issue's key (DEC-058 point 2)
 - its comments, each logging one new value, and its description, which shows the current value ([DEC-058 point 4](../../../../.pkit/capabilities/project-management/decisions/DEC-058-state-issues.md#4-the-comments-are-the-record-and-the-description-shows-the-current-state))
 

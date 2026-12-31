@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://project-kit/capabilities/software-engineering/code-checks-bundles.schema.json",
   "title": "The bundles of the floor of checks — the value of pkit::code-checks:bundles, version 1",
-  "description": "The data point's companion schema (COR-052 point 5; software-engineering:DEC-005 point 4). The value is the bundles the floor's check runs: each what one capability brings for one language, or what the project brings as a check of its own. The point is `additive`, keyed by the bundle's id, so a bundle leaves only through the project's removal override with its reason. Beside the entry, under `$defs`, the schema gives what the floor's check and a bundle's command rely on in each other: the document the command takes on standard input (`input`), what it prints (`answer`, `formatted-answer` asked for its files formatted, and `dependencies-answer` asked for the packages the project's files name), the form of a finding (`finding`) and of a copy finding (`copy`). The point's version covers them all, and rises on a change that breaks any of them (COR-053 point 5).",
+  "description": "The data point's companion schema (COR-052 point 5; software-engineering:DEC-005 point 4). The value is the bundles the floor's check runs: each what one capability brings for one language, or for several that the same tools read, or what the project brings as a check of its own. The point is `additive`, keyed by the bundle's id, so a bundle leaves only through the project's removal override with its reason. Beside the entry, under `$defs`, the schema gives what the floor's check and a bundle's command rely on in each other: the document the command takes on standard input (`input`), what it prints (`answer`, `formatted-answer` asked for its files formatted, and `dependencies-answer` asked for the packages the project's files name), the form of a finding (`finding`) and of a copy finding (`copy`). The point's version covers them all, and rises on a change that breaks any of them (COR-053 point 5).",
   "type": "array",
   "items": { "$ref": "#/$defs/bundle" },
   "$defs": {
@@ -26,7 +26,7 @@
       "required": ["id", "covers", "tools", "bound"],
       "properties": {
         "id": {
-          "description": "The bundle's id, its key in the point. A capability's names its language, such as `python`; a project's starts with `project.`, a prefix no capability's bundle uses.",
+          "description": "The bundle's id, its key in the point. A capability's names its language, or the main one of those it covers, such as `python`; a project's starts with `project.`, a prefix no capability's bundle uses.",
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)*$"
         },
@@ -57,6 +57,11 @@
           "description": "The files of the bundle's environment, by path pattern: those on which its findings depend beyond the code, its own settings among them (DEC-005 point 7). A change to one touches every file the bundle covers. A project's bundle declares none.",
           "type": "array",
           "items": { "$ref": "#/$defs/pattern" }
+        },
+        "packages-folder": {
+          "description": "The name of the folder the packages of the bundle's language are installed in, such as `node_modules`, where its tools need them in a copy of a commit. The floor's check then links the packages installed in each folder of that name into each copy it writes, at the same place, a package of the project's own leading to the same path in the copy. An installed folder that is itself a link, and a package that leads out of the tree, it does not link, and fails (software-engineering:DEC-023 point 2). Absent, no copy holds an installed package.",
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)(?!\\.git$)[^/\\\\]+$"
         },
         "command": {
           "description": "A capability's bundle: the command its capability registers, a reference into its `commands:` tree whose leaf declares `query-contract: true`.",
@@ -174,7 +179,7 @@
           "enum": ["head", "base"]
         },
         "tree": {
-          "description": "The absolute path of the tree under check: the working tree, or a copy of a commit's files in the agent workspace. A head that is a commit is copied as the base is. A copy holds the head's files of the bundle's environment at their paths.",
+          "description": "The absolute path of the tree under check: the working tree, or a copy of a commit's files in the agent workspace. A head that is a commit is copied as the base is. A copy holds the head's files of the bundle's environment at their paths, and links to the installed packages where a bundle's entry names their folder. The command writes nothing through a link.",
           "$ref": "#/$defs/text"
         },
         "checkouts": {

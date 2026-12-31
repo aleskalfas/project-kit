@@ -198,6 +198,23 @@ def test_a_sessions_messaging_address_is_answered_for_the_versions_measured() ->
     assert (result.result, result.grade) == (INDETERMINATE, AT_COST)
 
 
+def test_that_a_command_tells_its_session_is_answered_for_the_version_probed() -> None:
+    """ADR-100 point 12's requirement is observed inside a session. Claude Code's answer is
+    bounded to the version the probe of the session passed on, so the report resolves it
+    indeterminate."""
+    (requirement,) = [
+        r for r in harness_support.requirements(REPO) if r.id == "command-tells-its-session"
+    ]
+    assert requirement.observation_point == "in-session"
+    document = harness_support.load_declaration(REPO, "claude-code")
+    assert document is not None
+    answer = document["requirements"]["command-tells-its-session"]
+    assert (answer["grade"], answer["harness_versions"]) == ("at-cost", ["2.1.358", "2.1.358"])
+    (report,) = harness_support.report(REPO, ["claude-code"])
+    (result,) = [r for r in report.results if r.requirement.id == "command-tells-its-session"]
+    assert (result.result, result.grade) == (INDETERMINATE, AT_COST)
+
+
 def test_the_requirements_a_chosen_agents_reach_rests_on_are_answered_as_measured() -> None:
     """COR-079 point 6 names three requirements, each with its observation point: a
     session's agent is seen from outside a session, a helper only inside one, and which

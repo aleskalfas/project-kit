@@ -31,6 +31,7 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/state_issues.py
         - .pkit/capabilities/project-management/scripts/_lib/processes.py
         - src/project_kit/recorded_processes.py
+        - src/project_kit/session_process.py
       record:
         - project-management:DEC-035#1
         - project-management:DEC-045#1
@@ -66,6 +67,7 @@ pkit:
         - COR-053#8
         - COR-059#3
         - ADR-071
+        - ADR-103#5
         - COR-047
 ---
 
@@ -136,6 +138,7 @@ pkit:
 - **7a.** The seat's recorded session is another session, whose operating-system <!-- pkit:not-the-term -->process runs or is one the system cannot tell of. The system records this session only on the operator's word, given in the session ([DEC-084 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-084-seat-session-address.md#3-a-loop-records-itself-without-asking-only-where-no-other-live-session-holds-the-record)). Without that word, the agent runs the loop unrecorded, and is told so. The agent takes the seat for the loop again at each round, and the system records the session once the recorded <!-- pkit:not-the-term -->process ends.
 - **7b.** The record already names this session as it is. The system posts nothing, so the seat's state issue grows by one comment only when the recorded session changes ([DEC-081 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-081-delegation-between-seats.md#4-each-seats-state-issue-records-the-session-that-runs-the-seats-loop)).
 - **7c.** The system cannot read the session's [messaging address](../../../glossary.md#term-messaging-address--messaging-address). The record then holds the session's name and machine only, and the system says so ([DEC-084 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-084-seat-session-address.md#1-the-state-issue-records-the-sessions-messaging-address-and-process)).
+- **7d.** The system reads the messaging address, and cannot show by more than its id that the operating-system <!-- pkit:not-the-term -->process is the session's own ([ADR-103 point 5](../../../../../architecture/decisions/ADR-103-process-liveness-reading.md#5-the-declaration-is-data-and-the-sessions-values-are-checked-where-a-reading-rests-on-them)). The record then holds no <!-- pkit:not-the-term -->process, so nobody can tell later whether that session still runs. Another session then records itself only on the operator's word, as in 7a.
 
 **Postconditions:** The [clone](../../../glossary.md#term-clone--clone) holds the [seat](../../../glossary.md#term-seat--seat), and the clone's agent works as the [instance](../../../glossary.md#term-instance--instance) the seat names, in the direction the seat sets. Where the agent runs the seat's [loop](../../../glossary.md#term-loop--loop), the agent's session is the seat's [recorded session](../../../glossary.md#term-recorded-session--recorded-session), save as variant 7a says.
 

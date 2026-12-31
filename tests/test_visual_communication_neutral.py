@@ -52,8 +52,15 @@ from tests.visual_communication_project import (
     yaml_text,
 )
 
-add, checks, keys, pl, reading, tokens = load(
-    "visual-communication", "add.py", "checks", "keys", "pipeline", "reading", "tokens"
+add, checks, colour_steps, keys, pl, reading, tokens = load(
+    "visual-communication",
+    "add.py",
+    "checks",
+    "colour_steps",
+    "keys",
+    "pipeline",
+    "reading",
+    "tokens",
 )
 
 NEUTRAL = CAPABILITY / "libraries" / "neutral"
@@ -406,7 +413,7 @@ def with_steps(
     """The colours of a piece, `colours`, and the value of each step of an order `scene`
     paints in each combination `served` names, which comes with the scene, never from the
     document of values (DEC-032 point 5): what the check measures the scene's texts with."""
-    return {**colours, **checks._steps_of(scene, colours, served)}
+    return {**colours, **colour_steps.values_by_key(scene, colours, served)}
 
 
 def texts(element: Mapping[str, Any]) -> Iterator[Mapping[str, Any]]:

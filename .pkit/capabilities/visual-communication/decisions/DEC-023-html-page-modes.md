@@ -6,6 +6,8 @@ date: 2026-11-06
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [visual-communication:DEC-095-brand-gradients].** Overturned: point 7's "A translucent fill stays", and that a line over such a fill may fade. Under forced colours, a box or an ellipse whose fill is translucent in some key draws no fill, and a sign takes what an opaque one does. The rest stands.
+
 **In plain terms:** for each language and size, one HTML file holds the modes a reader's system can name, and the page follows that system while it is open. It holds no control and no script, so a reader cannot pick a mode in the page. Each colour is a CSS custom property, and a mode is a set of their values at the file's own size. A switch changes colours, never the layout, and a window's width never changes the size. The viewing step sets a mode through the browser, and reads the real file. A page with no ground lies on the browser's own ground for that mode. Under forced colours its shapes take the reader's colours. A mode no system setting names takes a file of its own.
 
 ## Context
@@ -51,7 +53,7 @@ A small page in DEC-020's form held four keys over the foundations' two value ax
 
 ### 3. A paint is a custom property
 
-- **One custom property for each colour role the file paints,** in the CSS writer's spelling. HTML text and the shapes of a layer read the same property. Each step of an order the file paints takes one too, under a name no role's spelling by the CSS writer can take, and its value in each mode comes with the scene (refinement per [visual-communication:DEC-032-ordered-colour-steps] point 5).
+- **One custom property for each colour role the file paints,** in the CSS writer's spelling. HTML text and the shapes of a layer read the same property. Each step of an order the file paints takes one too, under a name no role's spelling by the CSS writer can take, and its value in each mode comes with the scene (refinement per [visual-communication:DEC-032-ordered-colour-steps] point 5). A paint with a gradient in some mode takes a property of its own (refinement per [visual-communication:DEC-095-brand-gradients] point 7).
 - **A mode is a set of their values.** So text and shapes change together, an arrowhead defined once for a role serves every mode, and a colour's alpha lies in its value.
 - **At the file's size.** Each mode's values are its key's, and that key's combination takes the file's size. So a colour a size changes takes that size's value in every mode of the file.
 - **The renderer writes these rules itself,** for the keys the file holds and the roles it paints. It shares the writer's spelling, never its output (DEC-005 point 7).

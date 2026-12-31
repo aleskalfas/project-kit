@@ -271,3 +271,32 @@ reviewer-run:
     stray-processes:
       layer: out-of-harness
       enforcement: none
+
+# Code that runs outside the sandbox and still rests on what a sandboxed command
+# can write: members of ADR-095 point 1's class that no record has mended yet
+# (its point 7). Each names the records that decide it and what reaches past the
+# protection through it. The two here are those ADR-100 point 5 names beside the
+# code the commands load. The list is not whole: the other members come with
+# ADR-095's build (project-kit#3434). No command reads it.
+members-not-mended:
+  runtime-folder-found:
+    what: >-
+      How the commands that write in the project-management capability's runtime
+      folder, count a clone's runs there and recover a build find the folder
+      they act on.
+    decided-by: ["ADR-001", "ADR-073#8"]
+    reaches: >-
+      A command finds the project's root, and runs version control, by the
+      checkout's own git configuration, which can place the working tree
+      elsewhere. So a sandboxed command that writes that configuration chooses
+      the folder a command outside the sandbox writes, counts and recovers in.
+  clone-identity-writer:
+    what: >-
+      The writer of the clone's identity and its key, which lie in the same
+      runtime folder.
+    decided-by: ["project-management:DEC-035#1"]
+    reaches: >-
+      The rule ADR-100 point 5 sets for the runtime folder's files does not
+      hold this writer, so a link a sandboxed command puts there may lead its
+      write outside the folder. Only a record of project-management's or a core
+      record can bind it.

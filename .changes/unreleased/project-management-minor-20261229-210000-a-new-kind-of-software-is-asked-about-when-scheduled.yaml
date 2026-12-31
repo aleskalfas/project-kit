@@ -1,0 +1,14 @@
+component: project-management
+kind: minor
+custom:
+  category: Changed
+body: >
+  Where software-engineering is installed, the project-manager asks whether to
+  declare a new kind of software, such as a project's first web page, in the
+  question whether to schedule the Task that brings it. On a yes, a Task of its own
+  declares the kind first. On a no, the Task goes ahead and the answer is written
+  on it. A plan for new work names its new kinds, and puts the Task that declares
+  them between the foundation's records and its walking skeleton (DEC-060 point 2,
+  DEC-006). Whoever lands a change to the declaration shows the person its whole
+  text and waits for them, at every level of delegation (DEC-055 point 3). No
+  command asks the question or holds that merge yet.

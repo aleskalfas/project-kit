@@ -542,6 +542,18 @@ TERM-judged-block:
           - COR-055#4
           - COR-055#5
           - COR-057#3
+TERM-kind-of-software:
+  name: kind of software
+  noun-forms: [kinds of software]
+  status: active
+  definition: "class that code falls in by what the code is to those who use it, such as a terminal command or a browser page"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/software-engineering/schemas/good-practice-kinds.schema.json
+        record:
+          - software-engineering:DEC-013#1
 TERM-kind-of-work:
   name: kind of work
   noun-forms: [kinds of work]
@@ -708,6 +720,21 @@ TERM-ownership:
           - project-management:DEC-035#3
           - project-management:DEC-043#3
           - project-management:DEC-059#9
+TERM-pace:
+  name: pace
+  status: active
+  definition: "most run slots that may be held at once in one clone, all its sessions together: one, a larger number, or no bound"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/project-management/scripts/_lib/pace.py
+          - .pkit/capabilities/project-management/scripts/_lib/clone_pace.py
+        record:
+          - project-management:DEC-082#1
+          - project-management:DEC-082#2
+          - project-management:DEC-082#6
+          - project-management:DEC-082#8
 TERM-parent-reference:
   name: parent reference
   status: active
@@ -812,6 +839,21 @@ TERM-ruling:
           - COR-009#2
           - COR-009#3
           - COR-009#5
+TERM-run-slot:
+  name: run slot
+  noun-forms: [run slots]
+  status: active
+  definition: "room in a clone for one execution of an agent that the clone's own agent starts or resumes"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/project-management/scripts/_lib/register.py
+          - .pkit/capabilities/project-management/scripts/_lib/register_count.py
+        record:
+          - project-management:DEC-082#1
+          - project-management:DEC-082#2
+          - project-management:DEC-082#7
 TERM-scope:
   name: scope
   status: active
@@ -1325,7 +1367,7 @@ Explained in [VIEW-reviews-and-the-merge](domain-model/040-reviews-and-the-merge
 
 Explained in [VIEW-batch-planning](domain-model/050-batch-planning.md#foundation).
 
-**Example:** the slices of a new product would each choose a web framework. So a first [batch plan](#term-batch-plan--batch-plan) files an [EPIC](#term-epic--epic) and a [Feature](#term-feature--feature), #1900, whose body lists that choice. One [Task](#term-task--task) under #1900 holds the record of it, and the next builds one thin slice end to end. Once #1900 closes, a second batch plan files the slices.
+**Example:** the slices of a new product would each choose a web framework, and they bring its first web pages. So a first [batch plan](#term-batch-plan--batch-plan) files an [EPIC](#term-epic--epic) and a [Feature](#term-feature--feature), #1900, whose body lists that choice. One [Task](#term-task--task) under #1900 records it, the next declares which files are web pages, and the last builds one thin slice end to end. Once #1900 closes, a second batch plan files the slices.
 
 **Distinctions:**
 
@@ -1422,6 +1464,15 @@ Explained in [VIEW-the-issue-lifecycle](domain-model/030-the-issue-lifecycle.md#
 - **A `[person]` finding:** one that cites an accepted [rule](../core/glossary.md#term-rule--rule) of a rule set. A judged block judges a line of another document, such as a page of good practice, and never a rule (DEC-091 point 1).
 - **An `[advisory]` finding on a blocking line:** one that names nothing on the diff it sees break the line (DEC-091 point 1).
 
+## TERM-kind-of-software — kind of software
+
+**Example:** a repair shop's product holds only a command-line tool, and #1712 adds its first web page. The web page is of another kind of software, so the session that schedules #1712 asks the developer whether to declare that kind first.
+
+**Distinctions:**
+
+- **Kind of work:** what an [issue](#term-issue--issue)'s work is, such as `docs` or `test`. A kind of software follows from the code, never from the issue.
+- **Language:** what the code is written in, such as Python. A command-line tool and a library in one language are of two kinds of software ([software-engineering's DEC-013 point 1](../../../.pkit/capabilities/software-engineering/decisions/DEC-013-pages-by-kind-of-software.md#1-software-engineering-names-the-kinds-and-ships-a-page-for-each)).
+
 ## TERM-kind-of-work — kind of work
 
 Explained in [VIEW-classification-of-issues](domain-model/020-classification-of-issues.md#kind-of-work).
@@ -1447,7 +1498,7 @@ Explained in [VIEW-classification-of-issues](domain-model/020-classification-of-
 
 ## TERM-loop — loop
 
-**Example:** the agent of the [seat](#term-seat--seat) `api-worker` runs the worker's loop. Each round builds one [Task](#term-task--task) in the seat's [clone](#term-clone--clone) and opens its [pull request](../core/glossary.md#term-pull-request--pull-request), and the next round takes the next [ready Task](#term-ready-task--ready-task).
+**Example:** the agent of the [seat](#term-seat--seat) `api-worker` runs the worker's loop. Each round first goes on with the seat's Tasks in flight, such as one whose review asks for changes. It then builds the next [ready Task](#term-ready-task--ready-task) in the seat's [clone](#term-clone--clone), and opens its [pull request](../core/glossary.md#term-pull-request--pull-request).
 
 **Distinctions:**
 
@@ -1544,6 +1595,15 @@ Explained in [VIEW-parallel-work](domain-model/060-parallel-work.md#ownership).
 - **A seat's holder:** the clone that holds a seat, which the seat's [state issue](#term-state-issue--state-issue) shows. An ownership marks an issue of work instead ([DEC-058 point 5](../../../.pkit/capabilities/project-management/decisions/DEC-058-state-issues.md#5-a-claim-on-a-state-issue-takes-the-shape-of-a-claim-on-a-task)).
 - **Claim:** the code's word for an ownership. The analysis writes *ownership* for the same thing.
 
+## TERM-pace — pace
+
+**Example:** the [project](../core/glossary.md#term-project--project)'s configuration gives a pace of 4. The [seat](#term-seat--seat) `planner`, which directs the seat `api-worker`, sets the pace of `api-worker` to 2. The [clone](#term-clone--clone) that holds `api-worker` then has at most two [run slots](#term-run-slot--run-slot) held at once, whichever of its sessions holds them.
+
+**Distinctions:**
+
+- **Ceiling:** the pace the project's committed configuration gives, which no seat's own pace passes (DEC-082 points [1](../../../.pkit/capabilities/project-management/decisions/DEC-082-pace-of-subagents.md#1-one-committed-setting-gives-the-ceiling-and-4-where-it-is-absent) and [6](../../../.pkit/capabilities/project-management/decisions/DEC-082-pace-of-subagents.md#6-a-workers-directing-seat-may-set-its-pace-and-a-person-may-set-any-seats)). A clone that holds no seat has the ceiling as its pace ([DEC-082 point 8](../../../.pkit/capabilities/project-management/decisions/DEC-082-pace-of-subagents.md#8-a-clone-that-holds-no-seat-runs-at-the-ceiling-or-a-session-lower-on-the-persons-word)).
+- **Agents at work at once:** a count that may pass the pace, since a lead's helper agent hands its run slot to an agent it starts. At a pace of N, up to twice N agents may be at work ([DEC-082 point 2](../../../.pkit/capabilities/project-management/decisions/DEC-082-pace-of-subagents.md#2-every-subagent-takes-a-slot-whatever-starts-it)).
+
 ## TERM-parent-reference — parent reference
 
 Explained in [VIEW-issues-and-their-hierarchy](domain-model/010-issues-and-their-hierarchy.md#parent-reference).
@@ -1608,6 +1668,17 @@ Explained in [VIEW-reviews-and-the-merge](domain-model/040-reviews-and-the-merge
 
 - **Authorising the merge:** the person's word that a [change](../core/glossary.md#term-change--change) may merge. Given before the contest, or standing, it decides no contest. A ruling is the person's own word, given after they were shown the contest (DEC-091 point 3).
 - **Verdict:** a [reviewer](../core/glossary.md#term-reviewer--reviewer)'s judgement of a change at its [head](../core/glossary.md#term-head--head). A ruling decides one contested finding and leaves the [verdict](#term-verdict--verdict) as it is: the finding keeps its `[block]` tag (DEC-091 point 3).
+
+## TERM-run-slot — run slot
+
+**Example:** a [clone](#term-clone--clone)'s [pace](#term-pace--pace) is 4. A review its agent starts has three [reviewers](../core/glossary.md#term-reviewer--reviewer) at work, so three of the clone's run slots are held and one is free. The run slot of each reviewer is free again once that reviewer ends.
+
+**Distinctions:**
+
+- **Data point:** an interface that takes input from files and [capabilities](../core/glossary.md#term-capability--capability). Its former name is *slot*, so the analysis never writes *slot* alone for a run slot.
+- **Share:** the run slots a lead hands to one helper agent. The clone's register holds the share whole until the helper agent's entry ends ([DEC-082 point 2](../../../.pkit/capabilities/project-management/decisions/DEC-082-pace-of-subagents.md#2-every-subagent-takes-a-slot-whatever-starts-it)).
+- **A person's own run:** a command a person runs at a terminal. The agents it starts hold no run slot ([DEC-082 point 1](../../../.pkit/capabilities/project-management/decisions/DEC-082-pace-of-subagents.md#1-one-committed-setting-gives-the-ceiling-and-4-where-it-is-absent)).
+- **A Task that waits:** a [Task](#term-task--task) that waits on a person, on its review's [verdicts](#term-verdict--verdict) or on the checks of what was pushed. It holds no run slot (DEC-082 point 2).
 
 ## TERM-scope — scope
 

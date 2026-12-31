@@ -14,7 +14,7 @@ proposals for the person. A fixer only proposes: nothing it returns is applied
 until the person accepts it.
 
     pkit pm fix-drift [--dry-run] [--force] [--cap N] [--parallel N]
-                      [--timeout SECONDS] [--effort LEVEL]
+                      [--timeout SECONDS] [--effort LEVEL] [--helper ENTRY]
 
 A person started it when standard input and standard output are both
 terminals, the test the fixers question uses (`fixer_cli.at_a_terminal`). An
@@ -54,6 +54,11 @@ What a run does, in order (`_lib/drift.py` holds each step):
           aside. The queue's index in the main working tree's agent workspace
           records each artefact's state.
 
+Where a session of the project's harness runs the command, the run is the agent's call
+(DEC-082 point 7, `_lib.agent_call`): its fixers are entered in the register of the
+clone's runs, as many as run at once within --parallel, the cap the agent passes. It is
+refused nothing for the clone's pace. A person's own run is entered nowhere.
+
 One run at a time, held by a lock in the queue's folder, which a run with
 nobody at a terminal does not take, since it writes nothing. The command refuses
 to start inside an agent run, since a fixer starts no other agent.
@@ -62,14 +67,16 @@ Exit codes:
   0  the run completed, whatever each fixer returned; a run that started no
      fixer, since nobody was at a terminal; or a dry run
   1  the run could not start: inside an agent run, no main working tree, the
-     lock held, the default branch or the fixers point unreadable, or the
-     rules of a fixer's run that cannot be held
+     lock held, the default branch or the fixers point unreadable, the rules
+     of a fixer's run that cannot be held, or, on the agent's call, the register
+     of the clone's runs that cannot be read
   2  usage error, or the capability is not found
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import functools
 import os
 import sys
@@ -80,6 +87,7 @@ from typing import Any
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 from _lib import (
+    agent_call,
     bootstrap_gate,
     drift,
     drift_queue,
@@ -137,6 +145,7 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help=f"Default: <repo-root>/.pkit/capabilities/{CAPABILITY_NAME}/.",
     )
+    agent_call.add_argument(parser)
     session_guard.add_override_argument(parser)
     return parser
 
@@ -271,14 +280,26 @@ def _run(
         )
         for agent, candidates in plan.dispatch.items()
     }
-    fixers_run = drift.run_all(
-        plan,
-        briefs,
-        commit=reading.commit,
-        runs_folder=queue / drift_queue.RUNS / run,
-        bounds=bounds,
-        start=functools.partial(drift.run_watched, repo_root=repo_root),
-    )
+    try:
+        entered = agent_call.enter_drift(
+            capability_root,
+            fixers=sum(1 for candidates in plan.dispatch.values() if candidates),
+            cap=bounds.parallel,
+            helper=args.helper,
+        )
+    except agent_call.NotStarted as why:
+        print(f"error: {why}. Nothing was started.", file=sys.stderr)
+        return 1
+    with entered if entered is not None else contextlib.nullcontext():
+        fixers_run = drift.run_all(
+            plan,
+            briefs,
+            commit=reading.commit,
+            runs_folder=queue / drift_queue.RUNS / run,
+            bounds=bounds,
+            start=functools.partial(drift.run_watched, repo_root=repo_root),
+            entered=entered,
+        )
     gathered = [
         drift.gather(
             fixer,

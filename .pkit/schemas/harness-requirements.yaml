@@ -173,6 +173,23 @@ requirements:
       pass for the wrong session. The requirement's truth is visible inside a
       session, where a command its shell runs reads the address, and in a
       message the session receives.
+  command-tells-its-session:
+    title: A command a session's shell runs can tell its session and name the session's process
+    behaviour: >-
+      A command that a session's own shell runs, or the shell of a helper the
+      session starts, can tell which session it runs within, and can name
+      that session's process, which ends when the session ends.
+    observation_point: in-session
+    evidence: >-
+      A design dependency (COR-047 point 9): ADR-100 point 9 takes the
+      session whose shell runs a command as the sign that an agent, and no
+      person, called it. The register of a clone's runs, its hold on an
+      agent's calls to the pace, each helper's entry and that entry's end
+      with its session rest on the sign (its points 5 to 9), and its point 12
+      words what it requires of the harness. Where a harness stops giving it,
+      each of an agent's calls passes as a person's, which the command that
+      reads the pace says once in a session. The requirement's truth is
+      visible inside a session, where a command its shell runs reads it.
   agent-holds-instructions:
     title: A running agent holds the whole of its deployed instructions
     behaviour: >-
