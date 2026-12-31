@@ -38,6 +38,7 @@ _DECLARING = {
     "project_kit.cli",
     "project_kit.delegation",
     "project_kit.delegation.commands",
+    "project_kit.scratchpad_commands",
 }
 
 
