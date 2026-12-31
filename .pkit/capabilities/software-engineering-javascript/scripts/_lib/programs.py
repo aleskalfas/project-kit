@@ -44,7 +44,7 @@ def find(tree: Path, checkouts: list[str]) -> list[str]:
     }
     waiting = sorted(found)
     while waiting:
-        for named in _references(tree, waiting.pop()):
+        for named in references(tree, waiting.pop()):
             if named not in found:
                 found.add(named)
                 waiting.append(named)
@@ -98,7 +98,7 @@ def _with_suffix(path: Path) -> Path | None:
     return with_json if path.suffix != ".json" and with_json.is_file() else None
 
 
-def _references(tree: Path, configuration: str) -> Iterator[str]:
+def references(tree: Path, configuration: str) -> Iterator[str]:
     """The configurations the program at `configuration` references, that lie in `tree`."""
     folder = (tree / configuration).parent
     for reference in _listed(read(tree / configuration).get("references")):

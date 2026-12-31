@@ -7,6 +7,11 @@ full answer ([software-engineering-javascript:DEC-001-javascript-typescript-floo
   programs the other side's files reach, such as one that imports a file the change removed.
   So a finding in a file the change left alone is reported, and the floor's check holds it
   where the base had it too.
+- **A program that references others** is checked through their sources
+  (`_lib.referencing`), where it reads files of its own. Its own run then gives only what it
+  finds on the program's configuration, such as a reference that leads nowhere. A file it
+  reads through a program it references is that program's: what is found there, and the
+  settings it is checked under, are that program's alone.
 - **Its findings:** each diagnostic, its rule TypeScript's code, as `TS2322`, in a file of the
   tree; one in a folder of installed packages, or outside the tree, is not the project's.
   One that names no file is on the program's configuration. A parameter JavaScript leaves
@@ -26,11 +31,12 @@ from __future__ import annotations
 
 import os
 import re
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from _lib import answer, checker_settings, installed, programs, tools
+from _lib import answer, checker_settings, installed, programs, referencing, tools
 
 #: The files TypeScript's checker reads, and those of them that are JavaScript.
 SCRIPTS = (".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx")
@@ -96,6 +102,7 @@ def add(found: answer.Answer, tree: Path, files: list[str], checkouts: list[str]
             unrun = True
             continue
         ran.append(_checked(program, tree, configuration))
+    _to_their_programs(tree, ran)
     seen: set[tuple[Any, ...]] = set()
     for checked in ran:
         for finding in checked.findings:
@@ -114,9 +121,32 @@ def _folder(configuration: str) -> str:
 
 
 def _checked(program: Path, tree: Path, configuration: str) -> Checked:
-    """The checker's run over the program `configuration` of `tree`."""
-    where = tree / configuration
-    proc = tools.run([str(program), "-p", str(where), *_ARGUMENTS], where.parent)
+    """The checker's run over the program `configuration` of `tree`, through the sources of
+    the programs it references (module docstring)."""
+    where = Path(os.path.abspath(tree / configuration))
+    checked = _run(program, where, where, tree, configuration)
+    root = os.path.realpath(tree)
+    if not list(programs.references(tree, configuration)) or not any(
+        _own(path, root) for path in checked.read
+    ):
+        return checked
+    try:
+        with tempfile.TemporaryDirectory() as scratch:
+            through = referencing.configuration(where, Path(scratch))
+            sources = _run(program, through, where, tree, configuration)
+    except OSError as exc:
+        raise tools.NoAnswer(
+            f"the configuration that reads {configuration} through the sources of the programs "
+            f"it references could not be written in a temporary folder: {exc}"
+        ) from exc
+    on_it = [f for f in checked.findings if f["file"] == configuration]
+    return Checked(configuration, sources.read, on_it + sources.findings)
+
+
+def _run(program: Path, read: Path, where: Path, tree: Path, configuration: str) -> Checked:
+    """The checker's run over the configuration at `read`, for the program `configuration` of
+    `tree`, which lies at `where`."""
+    proc = tools.run([str(program), "-p", str(read), *_ARGUMENTS], where.parent)
     if proc.returncode not in _CHECKED:
         said = (proc.stderr or proc.stdout).strip()[:300]
         raise tools.NoAnswer(
@@ -137,6 +167,41 @@ def _checked(program: Path, tree: Path, configuration: str) -> Checked:
             checked.read.add(os.path.realpath(line.strip()))
     checked.findings = [f for f in checked.findings if _kept(f)]
     return checked
+
+
+def _to_their_programs(tree: Path, ran: list[Checked]) -> None:
+    """Leave to each program the files another reads through it (module docstring)."""
+    by_configuration = {checked.configuration: checked for checked in ran}
+    theirs = {
+        checked.configuration: {
+            path
+            for referenced in _referenced(tree, checked.configuration)
+            if referenced in by_configuration
+            for path in by_configuration[referenced].read
+        }
+        for checked in ran
+    }
+    for checked in ran:
+        others = theirs[checked.configuration]
+        checked.read -= others
+        checked.findings = [
+            f
+            for f in checked.findings
+            if f["file"] == checked.configuration
+            or os.path.realpath(tree / f["file"]) not in others
+        ]
+
+
+def _referenced(tree: Path, configuration: str) -> set[str]:
+    """The programs `configuration` references, and those they reference, but itself."""
+    found: set[str] = set()
+    waiting = [configuration]
+    while waiting:
+        for named in programs.references(tree, waiting.pop()):
+            if named not in found and named != configuration:
+                found.add(named)
+                waiting.append(named)
+    return found
 
 
 def _diagnostic(line: str, cwd: Path, configuration: str, root: str) -> dict[str, Any] | None:

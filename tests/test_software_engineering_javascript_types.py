@@ -6,9 +6,9 @@ The bundle's command is run in this process on a folder of the test's own, and t
 check as a process over an adopter, with the TypeScript and the Biome the lock in
 `tests/javascript_tools` pins: strict types in TypeScript and in JavaScript, what fails
 beside them, a script in no program, a run that writes nothing, browser and Node programs
-with settings of their own, the settings in force, a type a change breaks in a file it left
-alone, npm workspaces, a frontend in a subfolder, and a package of the project's own that a
-change moves.
+with settings of their own, the settings in force, programs that reference others, a type a
+change breaks in a file it left alone, npm workspaces, a frontend in a subfolder, and a
+package of the project's own that a change moves, staged or not.
 """
 
 from __future__ import annotations
@@ -181,6 +181,39 @@ def test_browser_and_node_programs_keep_their_own_settings(tree: Tree) -> None:
     }
 
 
+def test_a_file_read_through_a_reference_is_its_own_programs(tree: Tree) -> None:
+    """The chart reads the data through its reference: the data's error is the data's
+    program's alone, under its settings, and the chart's own file still answers for the
+    data's type, as nothing is built. A reference that leads nowhere stays a finding."""
+    composite = {"composite": True, "allowImportingTsExtensions": True}
+    tree.write(
+        {
+            "data/tsconfig.json": _program(compilerOptions=composite),
+            "chart/tsconfig.json": _program(
+                compilerOptions=composite,
+                references=[{"path": "../data"}, {"path": "../gone"}],
+            ),
+        }
+    )
+    files = {
+        "data/index.ts": DATA.replace("score", "result") + 'export const n: number = "1";\n',
+        "chart/chart.ts": CHART.replace("./data.ts", "../data/index.ts"),
+    }
+    found = _checked(tree, files)
+    assert found == [
+        ("TS2322", "data/index.ts", 5),
+        ("TS2339", "chart/chart.ts", 3),
+        ("TS6053", "chart/tsconfig.json", 11),
+    ]
+    settings = {
+        s["configuration"]: s["files"] for s in tree.answer(*files)["settings"] if s["tool"] == TSC
+    }
+    assert settings == {
+        "chart/tsconfig.json": ["chart/chart.ts"],
+        "data/tsconfig.json": ["data/index.ts"],
+    }
+
+
 def test_the_settings_in_force_are_read_beside_the_bundles(tree: Tree) -> None:
     files = {"src/a.ts": "export const a = 1;\n", "scripts/b.ts": "export const b = 1;\n"}
     tree.write(
@@ -292,6 +325,42 @@ def test_a_type_broken_in_an_untouched_file_fails_and_one_the_base_has_fails_not
     assert (code, _judged(document, "new")) == (1, [("TS2339", f"{at}chart.ts", 3)])
 
 
+@pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path")
+def test_a_program_reads_the_programs_it_references_through_their_sources(
+    adopter: AdopterRepo,
+) -> None:
+    """TypeScript's project references: the chart's program references the data's, and
+    nothing is built, so the checker would read the data's declarations, which do not exist.
+    The chart's program also knows Node's types, found from its own folder."""
+    composite = {"composite": True, "allowImportingTsExtensions": True}
+    adopter.write(
+        {
+            ".gitignore": "node_modules\n",
+            "biome.json": configuration(FLOOR),
+            "tsconfig.json": json.dumps(
+                {"files": [], "references": [{"path": "./data"}, {"path": "./chart"}]}
+            ),
+            "data/tsconfig.json": checker_configuration("../", compilerOptions=composite),
+            "data/index.ts": DATA,
+            "chart/tsconfig.json": checker_configuration(
+                "../",
+                compilerOptions={**composite, "types": ["node"]},
+                references=[{"path": "../data"}],
+            ),
+            "chart/chart.ts": CHART.replace("./data.ts", "../data/index.ts")
+            + "export const home = process.env.HOME;\n",
+        }
+    )
+    adopter.commit("base", files=None)
+    install(adopter.root)
+    adopter.write({"data/index.ts": DATA.replace("score", "result")})
+    code, document, _ = run_check(adopter)
+    assert code == 1, document
+    assert _judged(document, "new") == [("TS2339", "chart/chart.ts", 3)]
+    assert _judged(document, "held") == []
+
+
 def _workspaces(adopter: AdopterRepo) -> None:
     """npm workspaces: `chart` reads the run's type from `@ours/data`, a package of the
     project's own, each package a program of its own."""
@@ -337,20 +406,23 @@ def test_in_npm_workspaces_a_package_answers_for_the_packages_that_read_it(
 
 @pytest.mark.process(PROCESS)
 @pytest.mark.usefixtures("pkit_on_path")
-@pytest.mark.parametrize("committed", [False, True], ids=["the working tree", "a commit"])
+@pytest.mark.parametrize("how", ["unstaged", "staged", "committed"])
 def test_a_package_the_change_moves_is_read_at_the_base_as_the_base_has_it(
-    adopter: AdopterRepo, committed: bool
+    adopter: AdopterRepo, how: str
 ) -> None:
     """The installed link names the package's new folder, which the base does not hold."""
     _workspaces(adopter)
     base = adopter.head()
-    adopter.git("mv", "packages/data", "packages/model")
+    if how == "unstaged":
+        (adopter.root / "packages" / "data").rename(adopter.root / "packages" / "model")
+    else:
+        adopter.git("mv", "packages/data", "packages/model")
     adopter.write({"packages/model/src/index.ts": DATA.replace("score", "result")})
     _link_data(adopter, "model")
     args = ["--base", base]
-    if committed:
+    if how == "committed":
         args += ["--head", adopter.commit("moved", files=None)]
-    else:
+    elif how == "staged":
         adopter.git("add", "--all")
     code, document, _ = run_check(adopter, *args)
     assert code == 1, document

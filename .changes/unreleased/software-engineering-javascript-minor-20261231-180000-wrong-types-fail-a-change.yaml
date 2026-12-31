@@ -7,7 +7,9 @@ body: >
   holds, each `tsconfig.json` and those it references, at the head and at the
   base (DEC-001 points 2, 4 and 5, #4316). So a change that renames a field fails
   on every file that still reads the old name, also one it did not touch, and a
-  type error the base already had fails nothing. Programs are checked in strict
+  type error the base already had fails nothing. A program that references
+  others reads their sources, as an editor does, not the declarations they
+  build, which the check never builds. Programs are checked in strict
   mode, JavaScript's types among them, save a parameter JavaScript leaves
   untyped; an `enum` and other syntax that does not vanish with the types fails,
   and so does a script that no program reads, as `no-program`. Each
