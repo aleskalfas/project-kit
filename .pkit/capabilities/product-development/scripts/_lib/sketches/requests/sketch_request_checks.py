@@ -1,33 +1,44 @@
 """What the check finds broken in a sketch request beside what it finds of every record that names
 others, as errors, whether a command or a hand edit wrote it (product-development DEC-002 point 11):
 a request that serves, as the product as a whole, a product other than its own, one that has a
-change start from a view the product neither keeps nor placed in a sketch (DEC-008 point 4), and one
-that names a field picture no record holds, or another product's (DEC-010 point 9). An element it
-names that was retired or moved since, or a picture removed since, is no error (DEC-007 point 5).
+change start from a view the product neither keeps nor placed in a sketch (DEC-008 point 4), one
+that names a field picture no record holds, or another product's (DEC-010 point 9), and one that
+shows as real a used thing no field place holds, or names for it a model the product's list lacks,
+or another product's (DEC-015 point 1). An element it names that was retired or moved since, a
+picture removed since, or a used thing or a model set aside since, is no error (DEC-007 point 5).
 Each finding's label is listed in the README's "The check"."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
+from pathlib import Path
 
 from _lib.common import ids
 from _lib.common.findings import ERROR, Finding
 from _lib.common.model import Holdings, Record
 from _lib.common.reading import as_list, as_mapping
 from _lib.pictures import project_pictures
+from _lib.real_use.models import field_model_checks, field_models
+from _lib.real_use.places import field_places
+from _lib.real_use.places.field_places import Around
 from _lib.sketches import sketches
 from _lib.sketches.kept_views import kept_views
 from _lib.sketches.requests import sketch_requests as requests
 
 
-def findings(held: Holdings) -> list[Finding]:
-    """Every finding of the location's sketch requests."""
+def findings(root: Path, held: Holdings) -> list[Finding]:
+    """Every finding of the location's sketch requests, in the project at `root`."""
     found: list[Finding] = []
+    fields: dict[str, Around] = {}
     for request_id, record in held.of_kind(ids.SKETCH_REQUEST_NAMESPACE).items():
         named = ids.named(request_id)
         if named is not None and named.product is not None:
             found += _starts_from_nothing(held, named.product, request_id, record)
             found += _pictures(held, named.product, request_id, record)
+            if requests.real(record.data):
+                if named.product not in fields:
+                    fields[named.product] = field_places.around(root, held, named.product)
+                found += _real(fields[named.product], named.product, request_id, record)
         product = as_mapping(record.data.get(requests.SERVES)).get(requests.PRODUCT)
         if named is None or product in (None, named.product):
             continue
@@ -78,3 +89,26 @@ def _pictures(held: Holdings, product: str, request_id: str, record: Record) -> 
             yield Finding(ERROR, at, message, "product")
         elif read is not None and project_pictures.recorded(held, picture_id) is None:
             yield Finding(ERROR, at, f"{named}, which no record of pictures holds", "refers")
+
+
+def _real(field: Around, product: str, request_id: str, record: Record) -> Iterator[Finding]:
+    """Each used thing the request `record` shows as real that no field place of `product` holds, or
+    that is another product's, and each model meant that its list lacks, by what it keeps of its
+    `field`."""
+    for index, each in enumerate(requests.real(record.data)):
+        at = f"{record.rel}#/{requests.REAL}/{index}"
+        used_id = each.get(requests.USED_THING)
+        used = ids.read_used_thing(used_id)
+        says = f"the sketch request `{request_id}` shows the used thing `{used_id}`"
+        if used is not None and used.product != product:
+            message = f"{says}, of the product `{used.product}`, and a request names its own's"
+            yield Finding(ERROR, f"{at}/{requests.USED_THING}", message, "product")
+        elif used is not None and used_id not in field.things:
+            message = f"{says}, which no field place of the product holds"
+            yield Finding(ERROR, f"{at}/{requests.USED_THING}", message, "refers")
+        for order, model_id in enumerate(as_list(each.get(field_models.MODELS))):
+            wrong = field_model_checks.wrong(field.models, product, model_id)
+            if wrong is not None:
+                message = f"the sketch request `{request_id}` names {wrong.said}"
+                where = f"{at}/{field_models.MODELS}/{order}"
+                yield Finding(ERROR, where, message, wrong.label)

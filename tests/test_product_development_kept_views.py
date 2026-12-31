@@ -244,7 +244,15 @@ def test_a_split_keeps_each_number_copies_the_views_and_numbers_from_above(here:
 
     assert "cargo--el-006-horn" in ok(here, "element_new", "cargo", "--name", "horn", *NEW, DECIDED)
     words = ("--slug", "x", "--kind", "sketch", "--serves", "cargo", "--question", "How?")
-    asked = ("sketch_request_new", "cargo", *words, "--elements", "cargo--el-001-panel", DECIDED)
+    asked = (
+        "sketch_request_new",
+        "cargo",
+        *words,
+        *pd.AN_IDEA,
+        "--elements",
+        "cargo--el-001-panel",
+        DECIDED,
+    )
     assert "cargo--rq-003-x" in ok(here, *asked)
 
 

@@ -96,7 +96,9 @@ def asks(here: World, *more: str, kind: str = "storyboard", elements: Any = ()) 
     """Ask for a sketch of the café, with `more` words, with no person's word given."""
     words = ("--slug", "order-wheel", "--kind", kind, "--serves", PRODUCT, "--question", "How?")
     drawing = elements or (WHEEL, LAMP, BELL, THUMB)
-    return here.run("sketch_request_new", PRODUCT, *words, "--elements", *drawing, *more)
+    return here.run(
+        "sketch_request_new", PRODUCT, *words, *pd.AN_IDEA, "--elements", *drawing, *more
+    )
 
 
 def asks_again(here: World, *more: str) -> pd.Run:
@@ -330,7 +332,18 @@ def test_a_sketch_without_frames_gives_one_picture_whole_and_says_to_zoom(
 
 def _plain_request() -> tuple[str, ...]:
     words = ("--slug", "order-wheel", "--kind", "sketch", "--serves", PRODUCT)
-    return (PRODUCT, *words, "--question", "How?", "--elements", WHEEL, LAMP, BELL, THUMB)
+    return (
+        PRODUCT,
+        *words,
+        *pd.AN_IDEA,
+        "--question",
+        "How?",
+        "--elements",
+        WHEEL,
+        LAMP,
+        BELL,
+        THUMB,
+    )
 
 
 # --- two at once ----------------------------------------------------------------------------------

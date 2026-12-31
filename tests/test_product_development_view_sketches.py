@@ -58,7 +58,7 @@ def refused(here: World, *more: str, elements: tuple[str, ...] = (DIAL,)) -> str
     """Why a new sketch's request is refused, with nothing written."""
     before = snapshot(here.root)
     words = ("--slug", "x", "--kind", "sketch", "--serves", PRODUCT, "--question", "How?")
-    given = (PRODUCT, *words, "--elements", *elements, *more, DECIDED)
+    given = (PRODUCT, *words, *pd.AN_IDEA, "--elements", *elements, *more, DECIDED)
     done = here.run("sketch_request_new", *given)
     assert done.code == 1, done.out
     assert snapshot(here.root) == before
@@ -90,7 +90,7 @@ def offered(here: World, request: str) -> dict[str, str]:
 def test_a_new_sketchs_request_says_what_changes_from_which_kept_views(here: World) -> None:
     words = ("--slug", "x", "--kind", "sketch", "--serves", PRODUCT, "--question", "How?")
     given = ("--elements", PANEL, "--change", DIAL, "A red hand", DIAL_A, "--afresh", KNOB)
-    asked = here.run("sketch_request_new", PRODUCT, *words, *given)
+    asked = here.run("sketch_request_new", PRODUCT, *words, *pd.AN_IDEA, *given)
     assert asked.code == 3
     assert f"`{DIAL}` changed from `{DIAL_A}`" in asked.out and "afresh" in asked.out
 

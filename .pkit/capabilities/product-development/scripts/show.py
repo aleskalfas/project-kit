@@ -28,8 +28,9 @@ stands for, its purpose, how it works, its container and what it contains, its h
 points and product choices that name it, and the sketch requests that do, each with its behaviour
 notes naming it, found by its number whatever name the id gives, and each sketch and part that shows
 it (DEC-007 points 3 and 4), a product showing its element tree; a sketch request, with what it asks
-for, the version it redraws among it, its states and each start of a sketcher on it (DEC-007 point
-5), a product showing its open ones; or a sketch, with what it serves, its question, its behaviour
+for, the version it redraws among it, whether it shows how it was, with each real thing, or an
+idea (DEC-015 point 1), its states and each start of a sketcher on it (DEC-007 point 5), a product
+showing its open ones; or a sketch, with what it serves, its question, its behaviour
 notes, those set aside among them, its parts, what its views show and its versions, each reason it
 needs a look by the name a request that redraws it answers it by (DEC-007 point 6), a product
 listing its own; or a kept view, with its words, what it was drawn from, what shows it, whether a
@@ -101,16 +102,21 @@ def _element_lines(held: Holdings, element_id: str, record: Record) -> list[str]
     ]
 
 
-#: How each kind of a product's shaping, an element, a sketch request, a sketch and a kept view
-#: show, by their kind (DEC-006 points 2 to 6; DEC-007 points 4 to 6).
+#: How each kind of a product's shaping, an element and a kept view show, by their kind (DEC-006
+#: points 2 to 6; DEC-007 point 4).
 _LINES = {
     ids.SHAPING_POINT_NAMESPACE: shaping_lines.point_lines,
     ids.VARIATION_NAMESPACE: shaping_lines.variation_lines,
     ids.SPLIT_FROM_NAMESPACE: shaping_lines.split_from_lines,
     ids.ELEMENT_NAMESPACE: _element_lines,
+    ids.VIEW_NAMESPACE: kept_view_lines.view_lines,
+}
+
+#: How a sketch request and a sketch show, by their kind (DEC-007 points 5 and 6), each with what
+#: its product keeps of its field, which names the real things it shows (DEC-015 point 1).
+_WITH_THE_FIELD = {
     ids.SKETCH_REQUEST_NAMESPACE: sketch_request_lines.request_lines,
     ids.SKETCH_NAMESPACE: sketch_lines.sketch_lines,
-    ids.VIEW_NAMESPACE: kept_view_lines.view_lines,
 }
 
 
@@ -194,6 +200,10 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             ctx.say(line)
     elif hit.kind == ids.FIELD_MODELS_NAMESPACE:
         _models(ctx, found.held, record_id)
+    elif hit.kind in _WITH_THE_FIELD:
+        read_by = field_places.around(ctx.root, found.held, field_places.product_of(hit.record))
+        for line in _WITH_THE_FIELD[hit.kind](found.held, record_id, hit.record, read_by):
+            ctx.say(line)
     elif hit.kind in _LINES:
         for line in _LINES[hit.kind](found.held, record_id, hit.record):
             ctx.say(line)

@@ -90,7 +90,16 @@ def named(*pictures: str, words: str = LEVER) -> tuple[str, ...]:
 
 def asking(*more: str) -> tuple[str, ...]:
     words = ("--slug", "the-machine", "--kind", "sketch", "--serves", PRODUCT)
-    return (PRODUCT, *words, "--question", "What is pulled?", "--elements", MACHINE, *more)
+    return (
+        PRODUCT,
+        *words,
+        *pd.AN_IDEA,
+        "--question",
+        "What is pulled?",
+        "--elements",
+        MACHINE,
+        *more,
+    )
 
 
 @set_up_once

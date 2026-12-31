@@ -1,12 +1,13 @@
 # Writing down how a field worked, place by place
 
-A report tells what its researcher found in prose, and a picture shows what is visible. Neither says, thing by thing, what a long lever was for. A *field place* does: one record for each place people worked at, with how the work ran there, and what each *used thing* was for, how it was worked and what went wrong. Each statement cites the passage it follows from, or the part says that none was found ([product-development:DEC-012-field-places] points 1 and 2). You draft it from the passages the reports quote, and the person's yes writes it (point 3).
+A report tells what its researcher found in prose, and a picture shows what is visible. Neither says, thing by thing, what a long lever was for. A *field place* does: one record for each place people worked at, with how the work ran there, and what each *used thing* was for, how it was worked and what went wrong. *Work* is whatever people did there: they made coffee, trued a wheel or danced at a feast. Each statement cites the passage it follows from, or the part says that none was found ([product-development:DEC-012-field-places] points 1 and 2). You draft it from the passages the reports quote, and the person's yes writes it (point 3).
 
 A field place backs nothing, and moves no support (point 4). Where the product comes to rest on a fact of one, that fact becomes a factor, as `context-and-experience.md` says.
 
 ## When it fits
 
 - **After a report is read,** as one thing that may follow from it (`research.md`, step 7). Offer it where the reports quote how people worked, such as what a barista did at a lever machine.
+- **Before a sketch of a real thing** that no field place describes (`sketching.md`, "Describe a real thing before you sketch it").
 - **When the person asks,** as in "let us write down how the bar worked", or "what was that lever for?".
 - **From what the reports quote already.** It needs no new search. Where the product has no report yet, explore the field first, as `research.md` says from its step 5.
 
@@ -17,7 +18,7 @@ A field place backs nothing, and moves no support (point 4). Where the product c
 The person may be reading on a phone, and wants to know how things worked, not how the record is made.
 
 - **One place at a time, and one question a turn,** with a small example, such as "say the till: there they took the money and called the order across".
-- **Plain words.** Say "what the lever was for", and "nothing I read says it". Say the trade's word once, beside the plain one. Leave the names of parts, files and ids to the commands, unless the person asks.
+- **Plain words.** Say "what the lever was for", and "nothing I read says it". Say the field's own word once, beside the plain one. Leave the names of parts, files and ids to the commands, unless the person asks.
 - **Lists as lists,** one statement a line, each line short.
 - **The page before long text.** Once a place is written, send or open its page (step 5), and say in the conversation only what they asked about.
 
@@ -25,7 +26,7 @@ The person may be reading on a phone, and wants to know how things worked, not h
 
 Read the reports that bear on it, those set aside among them, and `pkit product show <product>`, which lists the field places there are. Propose the places the passages speak of, each in a line with how much there is, such as "the barista's side: seven sources say something of it; the till: none does". Recommend one to begin with (core rule 17), and wait.
 
-A place is a place or a role where people worked. Take its name from the person, and agree the slug that stands in its id, such as `baristas-side`, which never changes. Where the place is written already, go to step 7.
+A place is a place or a role where people worked. It holds one run of the work: where two ran at one place, such as serving and handing over the shift, give each a place of its own, such as "the counter, at closing". Take its name from the person, and agree the slug that stands in its id, such as `baristas-side`, which never changes. Where the place is written already, go to step 7.
 
 ## 2. Draft each statement from its passage
 
@@ -34,7 +35,7 @@ Go through each report's findings, one after another. For each record a finding 
 **For each statement, ask whether somebody who reads the passage alone would say it.** Where they would not, it is no statement.
 
 - **Its words** are yours, a sentence or two, no surer and no wider than the passage. Where the passage speaks of one machine or one period, say so in `holds-for`. Where the product has models, a machine is named under `models` instead, and every statement and mark names its models, as `field-models.md` says in its step 2.
-- **For someone who does not know the trade.** A name such as "manometer" tells the person nothing. Write what the thing did in words anyone knows, as "It showed how strong the steam in the boiler was", and keep the trade's word in the thing's name. Where no passage says what it did, that is a question like any other.
+- **For someone who does not know the field.** A name such as "manometer" tells the person nothing. Write what the thing did in words anyone knows, as "It showed how strong the steam in the boiler was", and keep the field's own word in the thing's name. Where no passage says what it did, that is a question like any other.
 - **A name can say the purpose.** A "boiler pressure gauge" showed the boiler's pressure. A "pressure gauge" showed a pressure, and which one is a question.
 - **Where two passages disagree,** both statements stand, each with its source. Choose neither.
 - **Where a finding says more than its passage,** write no statement of it. Keep a question, with what the finding says under `claimed`, naming the report.
@@ -43,7 +44,13 @@ Go through each report's findings, one after another. For each record a finding 
 
 **The things used.** A row is anything people worked with or went by: a control, a gauge, a tool, a paper, a spoken order. Two things that stood at a place together are two, even where they served one purpose. The same thing in another make or period is one, and its `models`, or `holds-for`, limit the statement. Where you cannot tell, ask the person: which things are one is theirs to say.
 
-**A control: six things to look for.** How it was worked, what happened when it was let go, which values it could have, what showed the value and said when to stop, how it was undone, and how fast it answered. What showed it goes under `showed-effect`, the rest under `how-worked`. Keep those no passage answers as one question at the place, so that a later sketch of the control fills none of them in.
+**What to look for, and where it goes.** Ask of the work and of each thing what fits it, as `questions-of-a-thing.md` says:
+
+- **A control:** what showed the value and said when to stop goes under `showed-effect`, the rest under `how-worked`.
+- **What ran:** into the account. Each step says who did it, in the order they came, and how long it took. What started it stands in the first step, or under `received` where it came from another place. The sign to go on or to stop stands in the step it ended. Where it was a thing people went by, such as a bell or a called word, it is a used thing too. What varied is a statement of its own, with the day or the circumstance in `holds-for`. How long the whole took goes into the last step.
+- **What is neither:** who used it, and for what, goes under `purpose`. The rest goes under `how-worked`, in words of its use: "It was worn over two petticoats, of brown wool, down to the ankle." A room may be the place itself, and its account's `purpose` then holds all four.
+
+Keep what no passage answers as one question for each thing, or for the run, so that a later sketch fills none of it in.
 
 **The pictures.** Name a picture beside a thing only where what the agent that looked names in it is plainly that thing, by the name `pkit product show <report>` gives. Where that is in doubt, as with two slim levers that may be valves, ask the person, with the picture. A picture shows that a thing was there. It is no source of what the thing was for.
 
@@ -128,7 +135,7 @@ Once its report is read, change the place, as step 7 says. A question whose answ
 
 A person explores how the lever machines of 1950s cafés were worked, and has read a report with you. You offer to write down how the barista's side worked, since four of its sources quote something of it. They say yes, and agree the slug `baristas-side`.
 
-You go through the findings. One says that the barista pulled the lever down, and its passage reads "The barista would need to pull down the lever, forcing the water through the portafilter". So the lever forced the water through the coffee, and was worked by pulling it down. Another says that the machine stood on the customers' side of the bar until the 1960s. Its passage says only that the machine later "goes out of the front counter". That is a question, with what the finding claims. A dealer's list names a "pressure gauge": it showed a pressure, and nothing says which. The lever is a control, and of the six things no passage says more than that it was pulled down.
+You go through the findings. One says that the barista pulled the lever down, and its passage reads "The barista would need to pull down the lever, forcing the water through the portafilter". So the lever forced the water through the coffee, and was worked by pulling it down. Another says that the machine stood on the customers' side of the bar until the 1960s. Its passage says only that the machine later "goes out of the front counter". That is a question, with what the finding claims. A dealer's list names a "pressure gauge": it showed a pressure, and nothing says which. The lever is a control, and to its six questions no passage answers more than that it was pulled down.
 
 ```
 pkit product place draft cafe --slug baristas-side <<'DRAFT'

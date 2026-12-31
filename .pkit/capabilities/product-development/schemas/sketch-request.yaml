@@ -25,6 +25,14 @@
 #     what it is `of`, an element's `words` or `place`, by its `number`, a kept view `retired`, by
 #     the code of the `view`, a `mark` that a change left it `broken`, by its number, or what the
 #     sketch serves, `served`; and what changed as it then stood, `stands`, a fingerprint.
+# - `shows` — `how-it-was`, how something real was, or `an-idea`, the person's (DEC-015 point 1).
+#   In a sketch drawn again, what the request before it says. None in one written before the
+#   capability asked, which reads *not asked*.
+# - `real` — for how it was, each `element` that is real, with the real thing it shows: `thing`, a
+#   plain name such as steam knob, or, once a field place holds it, `used-thing`, its id there; and
+#   the `models` meant, by their ids, or `not-said`, where the product has models. In a sketch
+#   drawn again, those of the request before it that this one brings and the person kept, and those
+#   given anew.
 # - `field-pictures` — the field pictures the sketcher is given, and no other (DEC-010 point 9): each
 #   `picture`, by its id, with the person's `words` for what to take from it, and, for one nobody
 #   looked at or that holds words addressing whoever looks, their word once they had seen it that it
@@ -68,6 +76,10 @@ serves:
 question: What does the rider do until the mechanic comes?
 elements:
   - "[element:bike-repair--el-005-stranded-rider]"
+shows: how-it-was
+real:
+  - element: "[element:bike-repair--el-005-stranded-rider]"
+    thing: rider with a broken chain
 field-pictures:
   - picture: bike-repair--ex-002-battery-failures--01-roadside-repairs--pic-003
     words: The bent pin, and which way it leans

@@ -1,0 +1,17 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A sketch request says whether it shows how something real was, or an idea
+  (#4360). `pkit product sketch request new` now needs `--shows how-it-was` or
+  `--shows an-idea`, and refuses a request without it. For how it was, `--real`
+  names each element that is real, the real thing it shows and the models of
+  the field you mean, as `--real cafe--el-002-steam-knob "steam knob"
+  cafe--mo-002-faema-e61`. Once a field place holds the thing, it is named by
+  its id there. The question shows all of it, and warns where an idea names a
+  model or a field picture. `redraw` keeps it, with `--real` and `--drop-real`
+  to change what is real, and needs `--shows` only for a sketch that never said
+  it. The check finds a used thing or a model that does not resolve, and `show`
+  and the sketch explorer tell what a request and its sketch show. A request
+  written before stays valid, and reads *not asked*.

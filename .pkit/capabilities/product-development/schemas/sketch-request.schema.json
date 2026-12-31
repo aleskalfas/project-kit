@@ -3,7 +3,7 @@
   "$id": "sketch-request.schema.json",
   "x-pkit-entry-id": "/id",
   "title": "A sketch request of a product — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<product>--rq-<NNN>-<slug>.yaml` (product-development DEC-007 point 5): the person's yes to a sketch or storyboard, a new one or one drawn again, written down: what it is to draw, for a new one the question it answers and what it serves, for one drawn again the version it redraws and what changes, the field pictures given, the annotations asked for and the behaviour notes, each with its number, what happens in each frame of a storyboard, its states, and each start of a sketcher on it. What it asks is written once: a changed request is a new one. That it serves its own product, or a shaping point or a variation of it, that the elements it names are its own product's, and that the file's name repeats its id, are the capability's check's to hold. An element it names that was retired or moved since makes it no error. Document-shaped schema: the file IS the resource, and owns the `sketch-request` namespace, each request one entry named by its `id`, which `[sketch-request:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/<product>--rq-<NNN>-<slug>.yaml` (product-development DEC-007 point 5): the person's yes to a sketch or storyboard, a new one or one drawn again, written down: what it is to draw, for a new one the question it answers and what it serves, for one drawn again the version it redraws and what changes, whether it shows how something real was, with each real thing in it, or an idea (DEC-015 point 1), the field pictures given, the annotations asked for and the behaviour notes, each with its number, what happens in each frame of a storyboard, its states, and each start of a sketcher on it. What it asks is written once: a changed request is a new one. That it serves its own product, or a shaping point or a variation of it, that the elements it names are its own product's, and that the file's name repeats its id, are the capability's check's to hold. An element it names that was retired or moved since makes it no error. Document-shaped schema: the file IS the resource, and owns the `sketch-request` namespace, each request one entry named by its `id`, which `[sketch-request:<id>]` names (COR-029 point 6). Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -252,6 +252,54 @@
                 ]
               }
             }
+          }
+        ]
+      }
+    },
+    "shows": {
+      "description": "What it shows (DEC-015 point 1): `how-it-was`, how something real was, or `an-idea`, the person's, which may differ from any real thing. A request that redraws a sketch keeps what the request before it says. Left out in one written before the capability asked, which reads *not asked*.",
+      "enum": [
+        "how-it-was",
+        "an-idea"
+      ]
+    },
+    "real": {
+      "description": "For how it was, each element that is real, with the real thing it shows and the models meant (DEC-015 point 1). What is said of these alone is held to what research found. A request that redraws a sketch holds those of the request before it that it still brings and the person kept, and those added. That each element stands here once, that the field place and the list of models hold what is named, and that they are the request's own product's, are the commands' and the capability's check's to hold.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "element"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "element": {
+            "description": "The element, `[element:<id>]`, when the request was written among those the request brings.",
+            "$ref": "product-shapes.schema.json#/$defs/element-ref"
+          },
+          "thing": {
+            "description": "The real thing it shows, by a plain name, such as steam knob. Once a field place holds the thing, it is named there instead.",
+            "$ref": "product-shapes.schema.json#/$defs/text"
+          },
+          "used-thing": {
+            "description": "The real thing it shows, as the used thing of a field place, by its id.",
+            "$ref": "product-shapes.schema.json#/$defs/used-thing-id"
+          },
+          "models": {
+            "$ref": "product-shapes.schema.json#/$defs/models-of"
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "thing"
+            ]
+          },
+          {
+            "required": [
+              "used-thing"
+            ]
           }
         ]
       }
@@ -601,6 +649,34 @@
             }
           }
         }
+      }
+    }
+  },
+  "dependentSchemas": {
+    "real": {
+      "description": "Only how it was names what is real.",
+      "required": [
+        "shows"
+      ],
+      "properties": {
+        "shows": {
+          "const": "how-it-was"
+        }
+      }
+    },
+    "shows": {
+      "description": "How it was names one real thing at least.",
+      "if": {
+        "properties": {
+          "shows": {
+            "const": "how-it-was"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "real"
+        ]
       }
     }
   },

@@ -41,7 +41,7 @@ def with_an_element(world: World) -> None:
 
 def asking(slug: str = "booking-screen") -> tuple[str, ...]:
     words = ("--slug", slug, "--kind", "sketch", "--serves", PRODUCT, "--question", "How?")
-    return (PRODUCT, *words, "--elements", SCREEN)
+    return (PRODUCT, *words, *pd.AN_IDEA, "--elements", SCREEN)
 
 
 def change(section: str = "Lines", words: str = THICKER) -> tuple[str, ...]:
