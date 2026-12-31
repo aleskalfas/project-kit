@@ -26,6 +26,7 @@ pkit:
         - .pkit/scratchpad/README.md#states
         - .pkit/scratchpad/README.md#file-name
         - .pkit/scratchpad/README.md#body
+        - .pkit/scratchpad/README.md#a-persons-go
         - .pkit/scratchpad/README.md#front-matter
         - .pkit/scratchpad/README.md#commands
         - .pkit/cli/README.md#new-scratchpad-slug

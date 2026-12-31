@@ -146,7 +146,7 @@ Nothing of an open note is tried or built before a person has read its ideas and
 ```
 
 - **What it covers:** the ideas `--covers` names, and nothing else in the note.
-- **Who entered it:** `the person at a terminal`, or `an agent`. It is the person's only where the command runs at a terminal and in no session of the [harness](../adapters/README.md). No option claims otherwise, and no command proves who spoke.
+- **Who entered it:** `the person at a terminal`, or `an agent`. It is the person's only where the command runs at a terminal and in no session of the harness, such as Claude Code. No option claims otherwise, and no command proves who spoke.
 - **An entry stays.** The command only adds entries. A person who changes their mind says so in a new one.
 - **A note without the heading** gets it at its end, with the first go.
 
