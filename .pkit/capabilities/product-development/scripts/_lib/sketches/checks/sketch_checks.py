@@ -31,7 +31,7 @@ from _lib.sketches.checks import (
 from _lib.sketches.checks.sketch_faults import PAGE, Fault
 from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.requests.sketch_asked import Asked
-from _lib.sketches.saving import sketch_page
+from _lib.sketches.saving import page_encoding, sketch_page
 from _lib.sketches.saving.sketch_folder import Folder
 from _lib.sketches.saving.sketch_handed import Handed
 from _lib.sketches.sketch_marks import Marks
@@ -76,6 +76,13 @@ def _page(page: markup.Page, drawings: list[Tag], start: Mapping[str, Any]) -> I
         sketch_page.put_together(page.text, sketch_page.outline_words(start))
     except sketch_page.Unfit as exc:
         yield Fault(whole, f"the page cannot take what the save puts in: {exc}", PAGE)
+    for tag, name in page_encoding.others(page):
+        why = (
+            f"the page says that its text is `{name}`, and it is saved as UTF-8, so a browser "
+            f"would show some letters as wrong ones: write `{page_encoding.TAG}` in its place, "
+            f"or leave it out, and the save puts that in"
+        )
+        yield Fault(tag, why, PAGE)
     if not drawings:
         yield Fault(
             whole, f"the page has no drawing, one `svg` marked `{sketch_marks.DRAWING}`", PAGE

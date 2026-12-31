@@ -176,9 +176,9 @@ def _read(here: World) -> pd.Run:
 
 
 def judged(here: World, reviewer: Viewer, answer: Any, *more: str) -> pd.Run:
-    """Have the words judged by a run that gives `answer`."""
+    """Have the words judged by a run that gives `answer`, those judged already once more."""
     reviewer.answer = answer
-    return here.run(NEW, *WORDS, *more, "--judge", DECIDED)
+    return here.run(NEW, *WORDS, *more, "--judge", "--again", DECIDED)
 
 
 def review_of(here: World) -> dict[str, Any]:
@@ -743,7 +743,7 @@ def test_a_rejudging_that_fails_after_the_words_changed_joins_as_not_reviewed(
 ) -> None:
     reviewed(here, NEW, *WORDS)
     reviewer.answer = {**FINISHED, "ending": "timed-out"}
-    unchanged = here.run("sketch_request_judge", REQUEST, DECIDED)
+    unchanged = here.run("sketch_request_judge", REQUEST, "--again", DECIDED)
     assert unchanged.code == 1 and "earlier review" in unchanged.out
     assert len(kept(here, REVIEW)["reviews"]) == 1
 
@@ -751,6 +751,47 @@ def test_a_rejudging_that_fails_after_the_words_changed_joins_as_not_reviewed(
     assert here.run("sketch_request_judge", REQUEST, DECIDED).code == 1
     assert "not-reviewed" in review_of(here)
     ok(here, *START, DECIDED)
+
+
+# --- judged already -------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("written", [False, True], ids=["not written yet", "written"])
+def test_the_very_words_a_review_stands_of_are_judged_again_only_where_that_is_asked(
+    here: World, reviewer: Viewer, written: bool
+) -> None:
+    """Whoever said yes, a repeat pays nothing and says what was found. A judging asked for once
+    more takes the yes as the first did."""
+    denied = {TWO_STATES: [verdict(0, "contradicted", STAYS)]}
+    judged(here, reviewer, judging(denied))
+    command = (NEW, *WORDS, "--judge")
+    if written:
+        ok(here, NEW, *WORDS, "--despite", "claim-4", "I saw it.", DECIDED)
+        command = ("sketch_request_judge", REQUEST)
+    before, runs = snapshot(here.root), len(reviewer.handed)
+    for more in ((), (DECIDED,)):
+        told = ok(here, *command, *more)
+        assert "were judged already" in told and "`--again`" in told
+        assert "10 of 11 claims held; 1 contradicted" in told and "claim-4" in told
+    assert len(reviewer.handed) == runs and snapshot(here.root) == before
+
+    asked = here.run(*command, "--again")
+    assert asked.code == 3 and "US dollars" in asked.out
+    reviewer.answer = all_hold
+    assert "11 of 11 claims held" in ok(here, *command, "--again", DECIDED)
+    assert len(reviewer.handed) == runs + 1
+
+
+def test_words_no_review_could_be_made_of_are_judged_without_a_word_more(
+    here: World, reviewer: Viewer
+) -> None:
+    judged(here, reviewer, {**FINISHED, "ending": "timed-out"})
+    reviewer.answer = all_hold
+    assert "11 of 11 claims held" in ok(here, NEW, *WORDS, "--judge", DECIDED)
+
+
+def test_once_more_is_said_only_of_a_judging(here: World) -> None:
+    assert "give it with `--judge`" in refused(here, NEW, *WORDS, "--again", DECIDED)
 
 
 # --- told -----------------------------------------------------------------------------------------

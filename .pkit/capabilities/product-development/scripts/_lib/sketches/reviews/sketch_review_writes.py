@@ -34,9 +34,11 @@ from _lib.sketches.reviews.sketch_proposal import Proposal
 from _lib.sketches.reviews.sketch_reviews import Review
 
 #: The flags that have the words judged, and that tell all the review found, each writing nothing,
-#: and the one that gives the person's why.
+#: the one that has what was judged already judged once more, and the one that gives the person's
+#: why.
 JUDGE = "--judge"
 FINDINGS = "--findings"
+AGAIN = "--again"
 DESPITE = "--despite"
 
 
@@ -49,8 +51,9 @@ def flags(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="For how it was: write nothing, and have an agent hold these very words against what "
         "was read by `research read-passages`, on your yes to what that may cost. It prints what "
-        "it found, the worst first, a line each with the quotes it rests on. Then give the same "
-        "command without it: a request of how it was is written only with this review. "
+        "it found, the worst first, a line each with the quotes it rests on. Of words judged "
+        "already it prints that again, and starts nothing. Then give the same command without it: "
+        "a request of how it was is written only with this review. "
         f"{fact_limits.time_told(fact_limits.read().judging)}",
     )
     either.add_argument(
@@ -61,6 +64,23 @@ def flags(parser: argparse.ArgumentParser) -> None:
         f"`{JUDGE}` only counts.",
     )
     despite_flag(either)
+    again_flag(parser, f"With `{JUDGE}`: have")
+
+
+def again_flag(parser: argparse.ArgumentParser, opens: str = "Have") -> None:
+    """Add the flag that has what a review stands of judged once more, whose help `opens` so."""
+    parser.add_argument(
+        AGAIN,
+        action="store_true",
+        help=f"{opens} what was judged already judged once more, such as once research quoted "
+        "more. It costs what the first judging did.",
+    )
+
+
+def refuse_again_alone(args: argparse.Namespace) -> None:
+    """Raise Refused where `args` asks for a judging once more, and for no judging."""
+    if args.again and not args.judge:
+        raise Refused(f"`{AGAIN}` has words judged once more: give it with `{JUDGE}`")
 
 
 def despite_flag(parser: argparse._ActionsContainer) -> None:
@@ -102,20 +122,27 @@ def judge(
     name: str,
     *,
     decided: bool,
+    again: bool,
 ) -> int:
     """Have the words of the request `content`, not written yet, judged, given what an earlier
-    review of them under `name` found, and keep the review there. Says what it found, and returns
-    the command's exit code. Raises Refused for one that does not show how it was."""
+    review of them under `name` found, and keep the review there. Where that is of these very words,
+    it starts nothing, unless they are to be judged `again`. Says what was found, and returns the
+    command's exit code. Raises Refused for one that does not show how it was."""
     proposal = proposal_of(ctx.root, held, product, content)
     if proposal is None:
         raise Refused(f"only a sketch of how something real was is judged: leave `{JUDGE}` out")
+    listed_by = f"the same command with `{FINDINGS}` lists them"
     before = sketch_review_files.waiting(ctx.root, product, name)
+    if before is not None and not again and stands(before, proposal):
+        ctx.say(NOT_AGAIN)
+        say(ctx, before, listed_by=listed_by)
+        return acting.DONE
     review = sketch_judging.judged(ctx, held, product, proposal, before, decided=decided)
-    if stands_before(before, review, proposal):
+    if review.not_reviewed is not None and before is not None and stands(before, proposal):
         ctx.say(f"{sketch_review_lines.summary(review)}. The earlier review of these words stands.")
         return acting.REFUSED
     sketch_review_files.keep_waiting(ctx.root, product, name, review)
-    say(ctx, review, listed_by=f"the same command with `{FINDINGS}` lists them")
+    say(ctx, review, listed_by=listed_by)
     or_else = (
         "with this review, or mend the words and have them judged again"
         if review.not_reviewed is None
@@ -153,14 +180,16 @@ def _waiting(ctx: Context, product: str, name: str) -> Review:
     return review
 
 
-def stands_before(before: Review | None, now: Review, proposal: Proposal) -> bool:
-    """Whether the review `before`, of these same words, stands though `now` could not be made."""
-    return (
-        now.not_reviewed is not None
-        and before is not None
-        and before.not_reviewed is None
-        and before.judged(proposal)
-    )
+#: What a command says where a review stands of the very words it was to have judged.
+NOT_AGAIN = (
+    f"These very words were judged already, so nothing was started and nothing paid. `{AGAIN}` has "
+    f"them judged once more."
+)
+
+
+def stands(review: Review, proposal: Proposal) -> bool:
+    """Whether `review` was made, and of these very words."""
+    return review.not_reviewed is None and review.judged(proposal)
 
 
 def say(ctx: Context, review: Review, *, listed_by: str) -> None:

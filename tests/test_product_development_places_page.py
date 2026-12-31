@@ -203,7 +203,7 @@ def test_each_thing_in_use_is_a_card_with_its_parts_in_their_order(here: World) 
     lever = parts(cards[LEVER])
     assert list(lever) == [
         "What it was for",
-        "How it was worked",
+        "How it was worked or ran",
         "What it acted on",
         "What showed the effect",
         "What went wrong",
@@ -227,7 +227,7 @@ def test_what_holds_nothing_says_why_in_the_open(here: World) -> None:
 def test_two_statements_that_disagree_both_stand_in_the_open_each_with_its_sources(
     here: World,
 ) -> None:
-    worked = parts(at(markup_of(here), LEVER))["How it was worked"]
+    worked = parts(at(markup_of(here), LEVER))["How it was worked or ran"]
     assert statements(worked) == [
         ("It was pulled down, and a spring drove it back up.", "1 source"),
         ("It was held down, then pushed up by hand.", "1 source"),

@@ -16,6 +16,11 @@ deploy and the runner read it, and held to the grant DEC-004 decides:
 - it lacks every other tool Claude Code's adapter knows, so a tool that fits none of
   those kinds is not given either.
 
+**The commands of its shell that start an agent (point 6).** The definition names each of them, the
+second look at kept pictures and those that review a sketch of a real thing, and the capability
+registers each, so the guide is never left without one its skill has it run. That it runs no other
+is the definition's word, and no test holds it.
+
 **The skill's sections it cites (point 1).** The definition cites the skill and never
 restates it, naming the sections it follows by their titles, in double quotes. Each
 quoted title is held to a heading of one of the skill's files, so a section the skill
@@ -55,6 +60,15 @@ WITHHELD = {
     "the web tools": ("WebFetch", "WebSearch"),
     "the older name of the tool that starts an agent": ("Task",),
 }
+
+#: The commands that start an agent and that point 6 lets the guide run on the person's yes: the
+#: second look at kept pictures, and the review of a sketch of a real thing (DEC-015).
+STARTS_AN_AGENT = (
+    "research look-again",
+    "research read-passages",
+    "sketch request judge",
+    "sketch judge",
+)
 
 #: A title the definition quotes, in straight or curly double quotes.
 QUOTED = re.compile(r"[\"“]([^\"“”]+)[\"”]")
@@ -158,6 +172,16 @@ def test_each_withheld_tool_is_one_the_adapter_knows(reader: ModuleType) -> None
         tool for tools in WITHHELD.values() for tool in tools if tool not in declaration.known_tools
     )
     assert unknown == []
+
+
+@pytest.mark.parametrize("command", STARTS_AN_AGENT)
+def test_the_definition_names_each_command_of_its_shell_that_starts_an_agent(command: str) -> None:
+    assert re.search(rf"`pkit product {command}[ `]", _body(GUIDE))
+    package = YAML(typ="safe").load((CAPABILITY / "package.yaml").read_text(encoding="utf-8"))
+    entry = package["commands"]
+    for word in command.split():
+        entry = entry[word]
+    assert (CAPABILITY / entry["script"]).is_file()
 
 
 def test_each_section_the_definition_cites_is_a_heading_of_the_skill() -> None:

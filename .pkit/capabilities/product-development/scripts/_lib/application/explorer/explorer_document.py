@@ -1,7 +1,8 @@
 """Everything the sketch explorer shows of a product, as one document of plain values
 (product-development DEC-007 points 3 to 6; DEC-008 point 1): its elements as a tree, its sketch
 requests, its sketches with each version, the views those place or the person kept, each other
-record one of them names, what happened and what needs a look. It is gathered through the modules
+record one of them names, what the elements take after and what of that a request brought, what
+happened and what needs a look. It is gathered through the modules
 `show` and `status` read the product by, so the page never says otherwise than they do, and it is
 never stored.
 
@@ -24,9 +25,11 @@ from typing import Any
 
 from _lib.application import all_pictures
 from _lib.application.explorer import (
+    explorer_field_looks,
     explorer_history,
     explorer_names,
     explorer_sketches,
+    explorer_taken_after,
     explorer_views,
 )
 from _lib.application.status import looks
@@ -35,11 +38,13 @@ from _lib.common.model import Holdings, Record
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.real_use.places import field_places
 from _lib.real_use.places.field_places import Around
-from _lib.real_use.takes_after import takes_after
+from _lib.real_use.takes_after import field_said, takes_after
+from _lib.real_use.takes_after.takes_after import Link
 from _lib.records import kinds
 from _lib.records.elements import elements
 from _lib.records.shaping import shaping
 from _lib.sketches import sketch_versions
+from _lib.sketches.brings import sketch_brings_shown
 from _lib.sketches.requests import sketch_real_things
 from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.reviews import sketch_review_lines
@@ -60,13 +65,14 @@ def of(root: Path, held: Holdings, product: str, pictures_page: str | None) -> d
     page at the address `pictures_page` shows, None where no such page is built."""
     drawn = explorer_sketches.of_product(root, held, product)
     placed = explorer_views.of_product(root, held, product, drawn.versions)
-    every = _elements(held, product, drawn.sketches, placed.views)
+    links = takes_after.of_product(root, held, product)
+    every = _elements(held, product, drawn.sketches, placed.views, links)
     read_by = field_places.around(root, held, product)
     asked = {
         request_id: _request(held, product, record, read_by)
         for request_id, record in requests.of_product(held, product).items()
     }
-    needing = looks_of(root, held, product)
+    needing = _looks(root, held, product, links)
     shipped = sketch_page.shipped()
     saved = {each.cited: each.page for each in drawn.versions if each.page is not None}
     return {
@@ -78,7 +84,7 @@ def of(root: Path, held: Holdings, product: str, pictures_page: str | None) -> d
         "views": placed.views,
         "others": {
             **_others(held, every, asked, needing),
-            **_links(root, held, product, needing),
+            **explorer_taken_after.needing_a_look(links, (each["id"] for each in needing)),
         },
         "events": explorer_history.of_product(held, product),
         "looks": needing,
@@ -88,14 +94,17 @@ def of(root: Path, held: Holdings, product: str, pictures_page: str | None) -> d
     }
 
 
-def looks_of(root: Path, held: Holdings, product: str) -> list[dict[str, Any]]:
-    """What needs a look in `product`, in the order and the words `status` gives it. The page reads
-    it here alone, so whatever kind of record comes to need one shows once `looks` lists it."""
+def _looks(root: Path, held: Holdings, product: str, links: Iterable[Link]) -> list[dict[str, Any]]:
+    """What needs a look in `product`, in the order `status` gives it, with the `reasons` in its
+    words or, for one of `links`, what the `field` says otherwise. The page reads it here alone, so
+    whatever kind of record comes to need one shows once `looks` lists it."""
+    otherwise = explorer_field_looks.by_link(links, field_said.of_product(root, held, product))
     return [
         {
             "id": record_id,
             "kind": needs.spoken,
-            "reasons": [look.said() for look in needs.looks],
+            "reasons": [] if record_id in otherwise else [look.said() for look in needs.looks],
+            "field": otherwise.get(record_id, []),
             "grounds": [look.ground for look in needs.looks],
         }
         for record_id, needs in looks.of_product(root, held, product).items()
@@ -126,11 +135,11 @@ def _tree(held: Holdings, product: str) -> list[dict[str, Any]]:
 
 
 def _elements(
-    held: Holdings, product: str, drawn: Things, placed: Things
+    held: Holdings, product: str, drawn: Things, placed: Things, links: Iterable[Link]
 ) -> dict[str, dict[str, Any]]:
-    """The elements of `product`, each with what it contains and everything that names or shows it,
-    the sketches `drawn` and the views `placed` among them, gathered in one pass over what does
-    rather than one for each element."""
+    """The elements of `product`, each with what it contains, what it takes after by `links` and
+    everything that names or shows it, the sketches `drawn` and the views `placed` among them,
+    gathered in one pass over what does rather than one for each element."""
     found = elements.of_product(held, product)
     containers = {each: elements.container_of(held, record.data) for each, record in found.items()}
     contains: dict[str, list[str]] = defaultdict(list)
@@ -141,11 +150,13 @@ def _elements(
         views[view["element"] or ""].append(code)
     naming, asked_in = _naming(held, product), _asked_in(held, product)
     notes, showing = _notes(held, product), _showing(drawn)
+    after = explorer_taken_after.by_element(links)
     return {
         element_id: {
             **_words(record.data),
             "container": containers[element_id],
             "contains": contains[element_id],
+            "takes_after": after.get(element_id, []),
             "views": views[element_id],
             "shown_in": showing[element_id],
             "notes": notes[element_id],
@@ -243,6 +254,7 @@ def _request(held: Holdings, product: str, record: Record, read_by: Around) -> d
             for each in sketch_real_things.of_request(data, read_by)
         ],
         "review": sketch_review_lines.document(held, data),
+        "takes_after": sketch_brings_shown.document(held, record),
         "again": _again(held, product, data),
         "state": requests.state(data),
         "elements": asked,
@@ -357,24 +369,3 @@ def _others(
             "concerns": _present(held, kinds.CONCERNS.ids(data)),
         }
     return found
-
-
-def _links(
-    root: Path, held: Holdings, product: str, needing: Iterable[Mapping[str, Any]]
-) -> dict[str, dict[str, Any]]:
-    """Each link that says what an element takes after and needs a look, as `_others` gives a
-    record, since it has no record of its own: named by the two it joins, with what to take. One
-    whose element the product lacks needs no look, and is none of them."""
-    asked = {look["id"] for look in needing if look["kind"] == takes_after.SPOKEN}
-    links = takes_after.of_product(root, held, product) if asked else ()
-    return {
-        link.name: {
-            "kind": takes_after.SPOKEN,
-            "words": link.take,
-            "name": f"{ids.element_name(link.element_id)} after {link.thing.name}",
-            "state": None,
-            "concerns": [link.element_id],
-        }
-        for link in links
-        if link.name in asked
-    }

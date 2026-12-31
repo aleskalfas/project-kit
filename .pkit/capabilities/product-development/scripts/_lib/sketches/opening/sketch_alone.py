@@ -19,7 +19,7 @@ from _lib.sketches import sketch_marks as marks
 from _lib.sketches.checks.sketch_faults import LEAKS, RAISES, REACHES, STATE, OpenFault
 from _lib.sketches.opening import browser, sketch_open_checks, sketch_reading
 from _lib.sketches.opening.browser import AskFailed, Browser, Page, PageGone
-from _lib.sketches.saving import sketch_page
+from _lib.sketches.saving import page_encoding, sketch_page
 from _lib.sketches.sketch_marks import Marks
 
 WATCHER = Path(__file__).with_name("alone.js")
@@ -145,7 +145,7 @@ def page(view: Alone | None) -> str:
     return (
         "<!DOCTYPE html>\n<html><head>"
         f'<meta http-equiv="Content-Security-Policy" content="{sketch_page.POLICY}">'
-        "<title>A view by itself</title></head>"
+        f"{page_encoding.TAG}<title>A view by itself</title></head>"
         '<body style="position:relative;margin:0;width:600px;height:140px;background:#fff">'
         f"{_PLAIN}"
         f'<svg {marks.DRAWING} width="{wide}" height="{high - ABOVE}" '

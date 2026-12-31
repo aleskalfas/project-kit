@@ -4,7 +4,7 @@ waits with it (product-development DEC-016 point 1)."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from _lib.common import ids
@@ -15,10 +15,18 @@ from _lib.real_use.places import uncommitted
 from _lib.real_use.takes_after.takes_after import Link
 
 
-def lines(root: Path, held: Holdings, product: str, rel: str, links: Iterable[Link]) -> list[str]:
-    """What to say of each other file that the file of links `rel` of `product`, which holds
-    `links`, waits with. Raises Refused where git does not say what is committed."""
-    return uncommitted.lines(root, rel, _named(held, product, tuple(links)))
+def lines(
+    root: Path,
+    held: Holdings,
+    product: str,
+    rel: str,
+    links: Iterable[Link],
+    beside: Sequence[str] = (),
+) -> list[str]:
+    """What to say of the files that the file `rel` of `product`, which holds `links`, goes into one
+    commit with, those written `beside` it among them. Raises Refused where git does not say what is
+    committed."""
+    return uncommitted.lines(root, rel, _named(held, product, tuple(links)), beside)
 
 
 def _named(held: Holdings, product: str, links: tuple[Link, ...]) -> dict[str, dict[str, str]]:

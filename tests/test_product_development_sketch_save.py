@@ -182,6 +182,23 @@ def test_a_saved_page_holds_the_policy_first_and_names_no_product(saved: World) 
     assert json.loads(held)["el-003"] == {"purpose": "Is the slot-picker."}
 
 
+def test_a_page_that_declares_no_encoding_is_saved_as_utf_8(here: World) -> None:
+    """The policy comes first and the encoding right after it, where a browser still looks for it:
+    in the page's first 1024 bytes. The check then reads the page as any other, and one
+    of an older save, which names no encoding, is no error either."""
+    declares = '<meta charset="utf-8">'
+    drawn(here, with_change(f"{declares}\n", ""))
+
+    assert adds(here).code == 0
+
+    text = page_of(here)
+    assert text.count(declares) == 1
+    assert text.index("Content-Security-Policy") < text.index(declares) < 1024
+    assert errors(here) == []
+    (here.root / SAVED_PAGE).write_text(text.replace(declares, ""), encoding="utf-8")
+    assert errors(here) == []
+
+
 def test_the_fingerprints_are_the_starts_though_an_element_changed_while_it_was_drawn(
     here: World,
 ) -> None:

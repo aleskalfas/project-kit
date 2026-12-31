@@ -15,6 +15,7 @@ from _lib.common.plain_text import one_line
 from _lib.real_use.models.field_models import Mention
 from _lib.real_use.places import field_place_lines, field_places
 from _lib.real_use.takes_after import field_said, takes_after
+from _lib.real_use.takes_after.field_open import OpenQuestion
 from _lib.real_use.takes_after.field_said import OfAThing, Said
 from _lib.real_use.takes_after.takes_after import Change, Link
 from _lib.real_use.takes_after.takes_after_writes import Filled
@@ -64,7 +65,7 @@ def of_used_thing(links: Iterable[Link], thing_id: str, indent: str) -> list[str
     return [
         f"{indent}what takes after it:",
         *(
-            f"{indent}  {element_said(each)}, {_meant(each.models)}: {one_line(each.take)}"
+            f"{indent}  {element_said(each)}, {meant(each.models)}: {one_line(each.take)}"
             for each in stands
         ),
     ]
@@ -119,7 +120,7 @@ def _asks(link: Link, looks: Looks, indent: str) -> list[str]:
 
 
 def _was(key: str, change: Change) -> str:
-    return _meant(change.models) if key == takes_after.MODELS else one_line(change.take)
+    return meant(change.models) if key == takes_after.MODELS else one_line(change.take)
 
 
 def _dropped(link: Link) -> str:
@@ -133,7 +134,7 @@ def thing_said(link: Link) -> str:
     """The used thing a link names, with its id, whether it is set aside, and the models meant."""
     aside = field_place_lines.aside(link.set_aside)
     named = f"{field_place_lines.called(link.thing)} ({link.thing.id})"
-    return f"{named}, {_meant(link.models)}{aside}"
+    return f"{named}, {meant(link.models)}{aside}"
 
 
 def element_said(link: Link) -> str:
@@ -141,7 +142,8 @@ def element_said(link: Link) -> str:
     return link.element_id or f"the element {link.element}, not held"
 
 
-def _meant(models: Collection[Mention]) -> str:
+def meant(models: Collection[Mention]) -> str:
+    """Which `models` of a thing a link means, or that it means the thing in general."""
     if not models:
         return _IN_GENERAL
     return f"of {'; '.join(field_place_lines.called(each) for each in models)}"
@@ -176,9 +178,9 @@ def _statement(said: Said) -> str:
 # --- what a command asks --------------------------------------------------------------------------
 
 
-def asks_new(link: Link) -> str:
+def asks_new(link: Link, kept_open: Collection[OpenQuestion]) -> str:
     """What the person says yes to in a new link, beside what the field says of the thing, but for
-    what it says of models not meant, which is only counted."""
+    what it says of models not meant, which is only counted, and the questions `kept_open` there."""
     meant = [field_said.of_a_thing(each.thing, link.compared(each)) for each in link.said]
     others = _statements(link.said) - _statements(meant)
     beside = f"  and {others} more, of other models or of how the pieces worked together, kept too"
@@ -188,19 +190,20 @@ def asks_new(link: Link) -> str:
             f"  what to take: {one_line(link.take)}",
             *_field_lines("what the field says of it, which the link keeps", meant, "  "),
             *([beside] if others else []),
+            *_open(kept_open),
             "",
             "Write this link?",
         ]
     )
 
 
-def asks_change(before: Link, after: Link) -> str:
+def asks_change(before: Link, after: Link, kept_open: Collection[OpenQuestion]) -> str:
     """What the person says yes to in a change of a link, with each part of which the field says
-    other than when they last answered."""
+    other than when they last answered, and the questions `kept_open` there."""
     change = after.changes[-1]
     lines = [f"{element_said(after)} takes after {thing_said(after)}"]
     if takes_after.MODELS in change.changed:
-        lines.append(f"  meant: {_meant(after.models)}, where it was {_meant(before.models)}")
+        lines.append(f"  meant: {meant(after.models)}, where it was {meant(before.models)}")
     if takes_after.TAKE in change.changed:
         lines += [f"  what to take: {one_line(after.take)}", f"    before: {one_line(before.take)}"]
     return "\n".join(
@@ -208,10 +211,22 @@ def asks_change(before: Link, after: Link) -> str:
             *lines,
             f"  why: {one_line(change.why)}",
             *since(before, after),
+            *_open(kept_open),
             "",
             "Change this link?",
         ]
     )
+
+
+def open_said(each: OpenQuestion) -> str:
+    """A question the person's notes keep open, with the field place that keeps it."""
+    return f'"{each.words}", at {each.place}'
+
+
+def _open(kept_open: Collection[OpenQuestion]) -> list[str]:
+    if not kept_open:
+        return []
+    return ["  open in your notes there:", *(f"    - {open_said(each)}" for each in kept_open)]
 
 
 def asks_drop(after: Link) -> str:
@@ -302,5 +317,5 @@ def took_in(filled: Filled, place: Record) -> str:
     )
     return (
         f"These links took in what was written where they kept nothing yet: {named}. So "
-        f"`{filled.record.rel}` changed with `{place.rel}`: commit the two together."
+        f"`{filled.record.rel}` changed with `{place.rel}`."
     )

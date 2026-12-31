@@ -10,26 +10,28 @@
 <view>...]... [--afresh <id>...] [--annotation <text>]... [--drop-annotation <number>...] [--note
 <text> <element>...]... [--frame <number> <text> [<element> <state>]...]... [--drop-frame
 <number>...] [--field-picture <picture> <text>]... [--drop-field-picture <picture>...] [--shows
-how-it-was|an-idea] [--real <element> <thing> [<model>...]]... [--drop-real <element>...]
-[--changes-for <reason>...] [--still-holds <reason>...] [--new-style] [--judge |
---findings | --despite <finding> <text>...] [--person-decided]`: write a
-request to draw a sketch again as its next version, on the person's yes (DEC-007 point 5; DEC-008
-point 4). It draws the elements of the request before it unless --elements names others, brings that
-request's annotations and every behaviour note of the sketch not set aside, each under its number,
-and gives each one added a number no request of the sketch used. It brings the field pictures that
-request named too, unless one is dropped or named again with other words (DEC-010 point 9), and, for
-a storyboard, what it said of each frame, likewise. It keeps whether the sketch shows how something
-real was or an idea, and each real element that request named and this one still brings, unless one
-is dropped or given again; --shows says which only where no request of the sketch did (DEC-015 point
-1). One of how it was is written only with a fact review of its words, all it brings along among
-them, which --judge has made, --findings tells in full and --despite answers, as for `sketch
-request new` (point 5).
-What the sketch serves, its question and its kind stay those of its first request. Every view of
-the version redrawn stays unchanged, but for the elements --change and --afresh name, and those that
-may stand in no new version. A change starts from views of that version, or kept ones, retired or
-not. Where the sketch needs a look, the person says of each reason, by its name, whether the drawing
-changes for it or still holds. The style stays that version's, unless --new-style. It starts no
-sketcher.
+how-it-was|an-idea] [--real <element> <thing> [<model>...]]... [--drop-real <element>...] [--brings
+<link> <line>...]... [--brings-nothing-of <link>...] [--goes-against <link> <statement>...]...
+[--otherwise <link> <statement> <text>]... [--changes-for <reason>...] [--still-holds <reason>...]
+[--new-style] [--judge | --findings | --despite <finding> <text>...] [--again] [--person-decided]`:
+write a request to draw a sketch again as its next version, on the person's yes (DEC-007 point 5;
+DEC-008 point 4). It draws the elements of the request before it unless --elements names others,
+brings that request's annotations and every behaviour note of the sketch not set aside, each under
+its number, and gives each one added a number no request of the sketch used. It brings the field
+pictures that request named too, unless one is dropped or named again with other words (DEC-010
+point 9), and, for a storyboard, what it said of each frame, likewise. It keeps whether the sketch
+shows how something real was or an idea, and each real element that request named and this one still
+brings, unless one is dropped or given again; --shows says which only where no request of the sketch
+did (DEC-015 point 1). One of how it was is written only with a fact review of its words, all it
+brings along among them, which --judge has made, --findings tells in full and --despite answers, as
+for `sketch request new` (point 5). Of a real thing an element takes after it proposes the lines the
+request before it brought, as the field then stands, unless --brings names others or
+--brings-nothing-of leaves the link out (DEC-016 point 2). What the sketch serves, its question and
+its kind stay those of its first request. Every view of the version redrawn stays unchanged, but for
+the elements --change and --afresh name, and those that may stand in no new version. A change starts
+from views of that version, or kept ones, retired or not. Where the sketch needs a look, the person
+says of each reason, by its name, whether the drawing changes for it or still holds. The style stays
+that version's, unless --new-style. It starts no sketcher.
 
 Refused, with nothing written: for a sketch the location does not hold or one set aside, a version
 that is not its latest, an element retired or not held, a note or a frame, brought or new, naming an
@@ -39,8 +41,8 @@ request says nothing, a reason left unanswered, answered both ways or not there,
 that no new version may show, one said to change the drawing for what nothing is asked of, a field
 picture of another product, one no record holds or one removed, --new-style where the style did not
 change, --shows where the sketch says it already, and what `sketch request new` refuses of a real
-thing, one brought along among them, and of a review.
-The person's word: asked at a terminal, needed off one."""
+thing, one brought along among them, of a review, and of what an element takes after. The person's
+word: asked at a terminal, needed off one."""
 
 from __future__ import annotations
 
@@ -58,6 +60,13 @@ from _lib.records.acting import Context
 from _lib.records.recording import Acted
 from _lib.records.shaping.shaping_writes import quoted
 from _lib.sketches import sketch_style, sketch_versions, sketches
+from _lib.sketches.brings import (
+    sketch_brings_flags,
+    sketch_brings_lines,
+    sketch_brings_settling,
+    sketch_brings_writes,
+)
+from _lib.sketches.brings.sketch_brings import Brings
 from _lib.sketches.kept_views import kept_views
 from _lib.sketches.requests import (
     sketch_anew_writes,
@@ -121,6 +130,7 @@ def parser() -> argparse.ArgumentParser:
         help="Each field picture the request before this one named to leave out, by its id.",
     )
     sketch_real_writes.flags(made, again=True)
+    sketch_brings_flags.flags(made, again=True)
     for answer, says in (
         (requests.CHANGES, "the drawing changes for"),
         (requests.HOLDS, "the drawing still holds for"),
@@ -146,6 +156,7 @@ def parser() -> argparse.ArgumentParser:
 
 def run(args: argparse.Namespace, ctx: Context) -> int | None:
     slug = sketch_request_asking.slug(args.slug)
+    sketch_review_writes.refuse_again_alone(args)
     if args.judge or args.findings:
         with recording.acting_on(ctx.root, args.id, ids.SKETCH_NAMESPACE) as acted:
             version = sketch_redraw_writes.version_to_redraw(
@@ -153,16 +164,25 @@ def run(args: argparse.Namespace, ctx: Context) -> int | None:
             )
             _is_restyled(ctx, args, acted, version)
             content = _content(ctx, args, acted, version)
+            if args.judge:  # What refuses the request does so before a judging that costs.
+                _brings(ctx, args, acted, version, content)
         waits_as = sketch_review_writes.waits_as(slug, acted.id)
         if args.findings:
             return sketch_review_writes.tell(ctx, acted.held, acted.product, content, waits_as)
         return sketch_review_writes.judge(
-            ctx, acted.held, acted.product, content, waits_as, decided=args.person_decided
+            ctx,
+            acted.held,
+            acted.product,
+            content,
+            waits_as,
+            decided=args.person_decided,
+            again=args.again,
         )
     with recording.acting_on(ctx.root, args.id, ids.SKETCH_NAMESPACE) as acted:
         version = sketch_redraw_writes.version_to_redraw(acted.id, acted.record.data, args.version)
         restyled = _is_restyled(ctx, args, acted, version)
         content = _content(ctx, args, acted, version)
+        brings = _brings(ctx, args, acted, version, content)
         waits_as = sketch_review_writes.waits_as(slug, acted.id)
         review = sketch_review_writes.taken(
             ctx, acted.held, acted.product, content, waits_as, args.despite
@@ -171,26 +191,50 @@ def run(args: argparse.Namespace, ctx: Context) -> int | None:
         written = sketch_request_writes.put_open(
             ctx, acted.files, acted.held, acted.product, slug, content
         )
+        written = sketch_brings_writes.put(acted.files, acted.held, written, brings)
         sketch_review_writes.put(acted.files, written, review)
         warned = sketch_real_writes.warning(ctx.root, acted.held, acted.product, written.data)
+        waits = sketch_brings_writes.waits(ctx.root, acted.held, acted.product, written, brings)
         acting.act(
             ctx,
             acted.files,
             f"Wrote the sketch request `{written.data['id']}`, open: `{written.rel}`. No sketcher "
-            f"is started on it yet." + (f" Wrote {wrote}." if wrote else "") + warned,
+            f"is started on it yet.{sketch_brings_writes.beside(written)}"
+            + (f" Wrote {wrote}." if wrote else "")
+            + warned,
             question=_question(
                 ctx,
                 acted,
                 written.data,
                 args,
-                reviewed=review.asked if review is not None else [],
+                beside=[
+                    *(review.asked if review is not None else []),
+                    *sketch_brings_lines.asked(brings),
+                ],
                 restyled=restyled,
             )
             + (f" It writes {wrote}, too." if wrote else "")
             + warned,
             decided=args.person_decided,
         )
+        for line in waits:
+            ctx.say(line)
     return None
+
+
+def _brings(
+    ctx: Context,
+    args: argparse.Namespace,
+    acted: Acted,
+    version: Mapping[str, Any],
+    content: Mapping[str, Any],
+) -> Brings:
+    """What the request `content` brings of what its elements take after, over what the request the
+    `version` was drawn for brought."""
+    before = sketches.request_of(acted.held, version)
+    return sketch_brings_settling.settled(
+        ctx.root, acted.held, acted.product, content, args, before
+    )
 
 
 def _is_restyled(
@@ -271,11 +315,11 @@ def _question(
     data: Mapping[str, Any],
     args: argparse.Namespace,
     *,
-    reviewed: Sequence[str],
+    beside: Sequence[str],
     restyled: bool,
 ) -> str:
     """The question that takes the person's yes to the request's words, with what is said of its
-    review, `reviewed`."""
+    review and of what its elements take after, `beside`."""
     before = sketches.request_of(acted.held, sketches.latest(acted.record.data))
     notes = [
         *sketch_versions.standing_notes(acted.held, acted.record.data),
@@ -286,7 +330,7 @@ def _question(
         *sketch_real_writes.no_longer_real(
             acted.held, acted.product, before.data if before is not None else {}, data
         ),
-        *reviewed,
+        *beside,
         sketch_request_asking.drawing(acted.held, acted.product, data),
         *sketch_request_asking.drawn_anew(data),
         "every other view of that version unchanged",

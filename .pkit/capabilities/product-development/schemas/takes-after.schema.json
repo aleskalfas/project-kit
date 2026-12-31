@@ -286,7 +286,7 @@
           "$ref": "#/$defs/statements"
         },
         "how-worked": {
-          "description": "How it was worked.",
+          "description": "How it was worked, or how it ran.",
           "$ref": "#/$defs/statements"
         },
         "acted-on": {

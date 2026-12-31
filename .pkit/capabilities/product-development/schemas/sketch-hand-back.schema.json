@@ -89,6 +89,26 @@
         "$ref": "product-shapes.schema.json#/$defs/text"
       }
     },
+    "read-takes-after": {
+      "description": "That the sketcher opened and read what the request brings of the real things its elements take after, in the file the request names under `takes-after` (DEC-016 point 3). Left out where the request brings nothing of them, or where the sketcher did not read it: the sketch then says so.",
+      "const": true
+    },
+    "differs-from-takes-after": {
+      "description": "Each place where a line of that file disagrees with what goes before it, or with another source beside it: what the person asked, their words on what to take or a picture they chose. What goes first was drawn, and where nothing before settles it, neither was.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/text"
+      }
+    },
+    "takes-after-suggests": {
+      "description": "Each thing those lines suggest that nobody asked for, and that the sketcher did not draw, for the guide to offer the person.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/text"
+      }
+    },
     "guessed-names": {
       "description": "Each word of the field the sketcher guesses would name an element better, for the guide to put to the person (DEC-007 point 9). It renames nothing.",
       "type": "array",

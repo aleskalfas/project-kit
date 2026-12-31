@@ -284,7 +284,7 @@ def test_a_change_shows_what_stood_before_and_nothing_that_stays(here: World) ->
     [now, _, before] = after(out, "what it passed on to other places:", 3)
     assert (now, before) == ("- Each cup, to the guest.", "before: not found")
     assert after(out, "before:") == ["- It pressed the water through the coffee."]
-    assert "how it was worked:" not in said(out)
+    assert "how it was worked or ran:" not in said(out)
     assert GAUGE not in out
     assert f"still not written yet: what went wrong, of {ORDER} The called order" in said(out)
 

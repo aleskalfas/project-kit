@@ -226,6 +226,34 @@ def test_the_question_shows_the_words_beside_what_the_field_says_and_writes_noth
     assert not (here.root / FILE).exists()
 
 
+def test_the_question_shows_what_the_notes_keep_open_where_the_thing_stood(here: World) -> None:
+    """Neither the guess at one nor what a finding claims, and nothing of one answered. Another
+    place, where a piece stood, keeps its own."""
+    place = till()
+    asks = {"number": 1, "question": "Who filled the pump?"}
+    lay(here, {**place, "questions": [{**asks, "states": [{**_opened(), "state": "open"}]}]})
+    kept_open = ['- "What was the second lever for?", at The barista\'s side']
+    kept_open += ['- "How long did one cup take?", at The barista\'s side']
+    argv = ("element_takes_after_new", WHEEL)
+    lines = said(here.run(*argv, LEVER, *TAKE).out)
+    at = lines.index("open in your notes there:")
+    assert lines[at + 1 : at + 4] == [*kept_open, ""]
+    assert not any("steam out" in each or "thirty seconds" in each for each in lines)
+    whole = said(here.run(*argv, PRESSING, *TAKE).out)
+    assert [*kept_open, '- "Who filled the pump?", at The till'] == [
+        each for each in whole if ", at The " in each
+    ]
+    assert "open in your notes" not in here.run(*argv, MEND, *TAKE).out
+
+    links(here, WHEEL, LEVER)
+    changed = here.run("element_takes_after_change", WHEEL, LEVER, "--take", "One pull", *WHY)
+    assert kept_open[0] in said(changed.out)
+
+
+def _opened() -> dict[str, Any]:
+    return {"by": pd.PERSON, "at": "2026-12-11T10:09:00+01:00"}
+
+
 def test_a_person_at_the_terminal_is_asked_and_a_no_writes_nothing(here: World) -> None:
     argv = ("element_takes_after_new", WHEEL, LEVER, *TAKE)
     assert here.run(*argv, terminal=True, answers=[False]).code == 1
@@ -362,7 +390,7 @@ def test_a_changed_link_keeps_what_the_field_now_says_and_the_question_shows_bot
     asked = linked.run("element_takes_after_change", WHEEL, LEVER, "--take", "One pull", *WHY)
     assert asked.code == 3
     lines = said(asked.out)
-    at = lines.index(f"how it was worked, of Brewing lever ({LEVER}):")
+    at = lines.index(f"how it was worked or ran, of Brewing lever ({LEVER}):")
     assert lines[at + 1 : at + 5] == [
         "now:",
         "- It was pushed up by hand.  (model not said)",
@@ -612,11 +640,15 @@ def _kept_of(here: World, thing: str, part: str) -> list[str]:
 def test_a_statement_that_fills_an_empty_part_is_taken_in_by_the_write_that_brings_it(
     linked: World,
 ) -> None:
+    repo = GitRepo.init(linked.root)
+    repo.git("add", "-A")
+    repo.git("commit", "-q", "-m", "all of it")
     click = said_of("It came to rest with a click.", "lever-manual")
     out = in_part(linked, "showed-effect", click)
     assert _kept_of(linked, LEVER, "showed-effect") == [click["words"]]
     assert f"{WHEEL}, after Brewing lever" in out
-    assert f"`{FILE}` changed with `{PLACE_FILE}`: commit the two together." in out
+    assert f"`{FILE}` changed with `{PLACE_FILE}`." in out
+    assert f"To commit together, in one commit: `{PLACE_FILE}`, `{FILE}`." in said(out)
     assert "since you last answered" not in changes(linked, "--take", "One pull")
     assert errors(linked) == []
 
@@ -697,22 +729,17 @@ def test_what_is_set_aside_names_the_elements_that_still_take_after_it(here: Wor
 # --- committed no earlier than what it names ------------------------------------------------------
 
 
-def _waits(rel: str, names: str) -> str:
-    return (
-        f"Not to commit yet, or only together with `{rel}`: `{FILE}`, which names what no commit "
-        f"holds yet: {names}."
-    )
-
-
-def test_the_file_of_links_says_that_it_waits_with_what_it_names(here: World) -> None:
+def test_the_file_of_links_says_in_one_list_what_it_is_committed_with(here: World) -> None:
     repo = GitRepo.init(here.root)
     repo.git("add", PLACE_FILE)
     repo.git("commit", "-q", "-m", "the barista's side")
     lines = said(links(here, WHEEL, PRESSING, "--models", FAEMA))
-    assert _waits(TILL_FILE, "The pump") in lines
-    assert any(each.startswith(_waits(LIST_FILE, "")[:-2]) for each in lines)
-    assert _waits(f"{FOLDER}/{WHEEL}.yaml", WHEEL) in lines
-    assert not [each for each in lines if f"together with `{PLACE_FILE}`" in each]
+    [told] = [each for each in lines if "commit" in each]
+    listed, _, names = told.partition(f", since `{FILE}` names what no commit holds yet: ")
+    together = {FILE, TILL_FILE, LIST_FILE, f"{FOLDER}/{WHEEL}.yaml"}
+    assert listed.startswith("To commit together, in one commit: `")
+    assert set(listed.partition(": ")[2].replace("`", "").split(", ")) == together
+    assert {"The pump", WHEEL, "Faema E61"} <= set(names.removesuffix(".").split("; "))
     repo.git("add", "-A")
     repo.git("commit", "-q", "-m", "all of it")
     done = changes(here, "--take", "One pull", thing=PRESSING)

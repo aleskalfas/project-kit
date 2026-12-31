@@ -11,7 +11,7 @@ from _lib.sketches import sketch_marks as marks
 from _lib.sketches.opening import sketch_reading
 from _lib.sketches.opening.browser import AskFailed, Browser, PageGone
 from _lib.sketches.opening.sketch_alone import AIR, Alone
-from _lib.sketches.saving import sketch_page
+from _lib.sketches.saving import page_encoding, sketch_page
 
 #: The width the views are laid out in, and the height given to a view's code, in px.
 WIDE = 1600
@@ -56,7 +56,7 @@ def _page(views: Sequence[Alone]) -> str:
     return (
         "<!DOCTYPE html>\n<html><head>"
         f'<meta http-equiv="Content-Security-Policy" content="{sketch_page.POLICY}">'
-        "<title>A view beside those it followed</title></head>"
+        f"{page_encoding.TAG}<title>A view beside those it followed</title></head>"
         f'<body style="margin:0;padding:{AIR}px 0 0 {AIR}px;background:#fff;display:flex;'
         f'flex-wrap:wrap;gap:{AIR}px;align-items:flex-start">{figures}</body></html>'
     )

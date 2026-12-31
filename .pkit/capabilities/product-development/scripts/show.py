@@ -31,8 +31,9 @@ points and product choices that name it, and the sketch requests that do, each w
 notes naming it, found by its number whatever name the id gives, and each sketch and part that shows
 it (DEC-007 points 3 and 4), a product showing its element tree; a sketch request, with what it asks
 for, the version it redraws among it, whether it shows how it was, with each real thing, or an
-idea (DEC-015 point 1), its states and each start of a sketcher on it (DEC-007 point 5), a product
-showing its open ones; or a sketch, with what it serves, its question, its behaviour
+idea (DEC-015 point 1), what it brings of the real things its elements take after (DEC-016 point
+2), its states and each start of a sketcher on it (DEC-007 point 5), a product showing its open
+ones; or a sketch, with what it serves, its question, its behaviour
 notes, those set aside among them, its parts, what its views show and its versions, each reason it
 needs a look by the name a request that redraws it answers it by (DEC-007 point 6), a product
 listing its own; or a kept view, with its words, what it was drawn from, what shows it, whether a
@@ -69,6 +70,7 @@ from _lib.records.shaping import shaping_lines
 from _lib.records.words import Words
 from _lib.research import notes
 from _lib.sketches import sketch_lines, sketches
+from _lib.sketches.brings import sketch_brings_shown
 from _lib.sketches.kept_views import kept_view_lines
 from _lib.sketches.requests import sketch_request_lines
 from _lib.sketches.reviews import sketch_picture_lines, sketch_review_lines
@@ -222,7 +224,11 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         read_by = field_places.around(ctx.root, found.held, field_places.product_of(hit.record))
         for line in _WITH_THE_FIELD[hit.kind](found.held, record_id, hit.record, read_by):
             ctx.say(line)
-        _reviewed(ctx, found.held, hit.kind, hit.record)
+        request = _request_of(found.held, hit.kind, hit.record)
+        if request is not None:
+            _reviewed(ctx, found.held, request)
+            for line in sketch_brings_shown.request_lines(found.held, request):
+                ctx.say(line)
     elif hit.kind in _LINES:
         for line in _LINES[hit.kind](found.held, record_id, hit.record):
             ctx.say(line)
@@ -233,18 +239,21 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     ctx.say(f"  file: {hit.record.rel}")
 
 
-def _reviewed(ctx: Context, held: Holdings, kind: str, record: Record) -> None:
-    """What the fact review found of a sketch request, or of the one a sketch's latest version was
-    drawn for, and of the pictures drawn for it (DEC-015 points 6 and 7)."""
+def _request_of(held: Holdings, kind: str, record: Record) -> Record | None:
+    """The sketch request `record`, or the one the latest version of the sketch `record` was drawn
+    for."""
     if kind == ids.SKETCH_NAMESPACE:
-        request = sketches.request_of(held, sketches.latest(record.data))
-    else:
-        request = record
-    if request is not None:
-        product = field_places.product_of(request)
-        for lines in (sketch_review_lines.request_lines, sketch_picture_lines.request_lines):
-            for line in lines(ctx.root, held, product, request.data):
-                ctx.say(line)
+        return sketches.request_of(held, sketches.latest(record.data))
+    return record
+
+
+def _reviewed(ctx: Context, held: Holdings, request: Record) -> None:
+    """What the fact review found of the sketch request `request`, and of the pictures drawn for it
+    (DEC-015 points 6 and 7)."""
+    product = field_places.product_of(request)
+    for lines in (sketch_review_lines.request_lines, sketch_picture_lines.request_lines):
+        for line in lines(ctx.root, held, product, request.data):
+            ctx.say(line)
 
 
 def _judged(ctx: Context, held: Holdings, of: str, record_id: str, record: Record) -> None:

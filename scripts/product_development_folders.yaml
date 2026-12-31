@@ -191,16 +191,20 @@ folders:
     holds: >-
       What a product's elements take after: links from an element to a used thing of a field place.
     modules:
+      - field_open
       - field_said
       - takes_after
       - takes_after_answers
+      - takes_after_brought
       - takes_after_checks
       - takes_after_commits
       - takes_after_gaps
       - takes_after_lines
       - takes_after_look_lines
       - takes_after_looks
+      - takes_after_offers
       - takes_after_reworded
+      - takes_after_searched
       - takes_after_writes
   sketches:
     holds: >-
@@ -233,6 +237,20 @@ folders:
       - sketch_request_writes
       - sketch_requests
       - sketch_start_pictures
+  sketches/brings:
+    holds: >-
+      What a sketch request brings a sketcher of the real things the elements it draws take after.
+    modules:
+      - sketch_brings
+      - sketch_brings_again
+      - sketch_brings_checks
+      - sketch_brings_flags
+      - sketch_brings_lines
+      - sketch_brings_picking
+      - sketch_brings_settling
+      - sketch_brings_shown
+      - sketch_brings_start
+      - sketch_brings_writes
   sketches/reviews:
     holds: >-
       Holding what a sketch says of real things against what research found.
@@ -295,6 +313,7 @@ folders:
     holds: >-
       Saving a sketch's page, and reading it back.
     modules:
+      - page_encoding
       - sketch_before
       - sketch_folder
       - sketch_handed
@@ -342,10 +361,12 @@ folders:
       What the sketch explorer shows, collected as one document.
     modules:
       - explorer_document
+      - explorer_field_looks
       - explorer_frames
       - explorer_history
       - explorer_names
       - explorer_sketches
+      - explorer_taken_after
       - explorer_views
     files:
       - explorer/relay.js
@@ -399,6 +420,7 @@ folders:
       - place_pictures
       - place_section
       - places_page
+      - taken_after
       - thing_markup
     files:
       - pages/places.css
@@ -415,6 +437,7 @@ folders:
       - explorer/3-picked.js
       - explorer/3-sketches.js
       - explorer/4-history.js
+      - explorer/5-takes-after.js
       - explorer/5-things.js
       - explorer/6-list-place.js
       - explorer/6-overviews.js

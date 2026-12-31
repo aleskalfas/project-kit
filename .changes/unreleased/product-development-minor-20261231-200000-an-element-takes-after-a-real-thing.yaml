@@ -19,5 +19,5 @@ body: >
   name the elements that still take after what is set aside. The check finds a
   link that names what the product does not hold and, under the new label
   `takes-after`, a second link of an element to one thing. New schema, format 1:
-  `product-development:takes-after`, owning its namespace. No sketch request
-  brings a link yet.
+  `product-development:takes-after`, owning its namespace. A sketch request
+  that draws such an element brings a few lines on the real thing (#4377).

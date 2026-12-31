@@ -91,7 +91,7 @@ def _models_set_aside(link: Link, field: Field) -> Iterator[Reason]:
 
 def _says_otherwise(link: Link, field: Field, now: tuple[OfAThing, ...]) -> Iterator[Reason]:
     found = link.differing(now)
-    stands = {each.thing.id for each in now}
+    stands = takes_after.by_thing(now)
     for each in found:
         if field.set_aside(each.thing.id) is None and _asks(link, each, found):
             yield Reason(
@@ -100,9 +100,27 @@ def _says_otherwise(link: Link, field: Field, now: tuple[OfAThing, ...]) -> Iter
                 f"{link.at}/{takes_after.SAID}",
                 each.part,
                 each.before,
-                each.now,
+                (*each.now, *_instead(link, each, stands.get(each.thing.id))),
                 no_longer=each.thing.id not in stands,
             )
+
+
+def _instead(link: Link, one: Differs, now: OfAThing | None) -> tuple[Said, ...]:
+    """What the field says now of another model in the part `one`, where a statement of that model
+    which a sketch request brought is gone: the link is not compared by it, and the person reads it
+    beside what was brought."""
+    gone = {
+        model
+        for said in set(one.before) - set(one.now)
+        if not link.means(one.part, said)
+        for model in said.models
+    }
+    kept = takes_after.by_thing(link.said).get(one.thing.id)
+    before = kept.parts.get(one.part, ()) if kept is not None else ()
+    says = now.parts.get(one.part, ()) if now is not None else ()
+    return tuple(
+        each for each in says if each.models & gone and each not in before and each not in one.now
+    )
 
 
 def _asks(link: Link, one: Differs, found: Iterable[Differs]) -> bool:

@@ -12,7 +12,7 @@ function elementItem(id) {
   const it = elements[id];
   return thing(id, {}, about(id), note(`${capital(count(it.views.length, 'view', 'views'))} · ${count(it.shown_in.filter(each => each.latest).length, 'sketch', 'sketches')}`));
 }
-const sketchCard = id => h('article', { class: 'explorer-card' }, thing(id, {}, about(id)), sketches[id].versions.length ? sketchFrame(sketches[id].versions.at(-1).id) : lacking('It holds no version.'));
+const sketchCard = id => h('article', { class: 'explorer-card' }, thing(id, {}, about(id), unread(sketches[id].versions.at(-1))), sketches[id].versions.length ? sketchFrame(sketches[id].versions.at(-1).id) : lacking('It holds no version.'));
 /* the pictures the research kept, none of which is here: how many, and how to see them on the computer and away from it */
 function picturesKept({ many, page }) {
   const command = h('code', {}, 'pkit product research show-pictures ', h('span', { class: 'explorer-option' }, `--product ${product}`));

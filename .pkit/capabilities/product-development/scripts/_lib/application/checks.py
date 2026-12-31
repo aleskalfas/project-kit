@@ -13,12 +13,13 @@ holds broken (`shaping_checks`), what its element tree does (`element_checks`), 
 requests do (`sketch_request_checks`), what its saved sketches and kept views do, whose pages it
 reads (`sketch_saved_checks`, `kept_view_checks`), what its field pictures do (`picture_checks`),
 what its field places do (`field_place_checks`), what the lists of its field's models do
-(`field_model_checks`), and what its elements take after does (`takes_after_checks`); and, as a
-warning, each judgement that needs a look (`looks`), what an element takes after among them, and
-each Markdown copy of a report, an exploration or a product's shaping that differs from what it is
-generated from, or is missing (`copies`, `shaping_copy`). What is at risk, a factor's support and
-the findings taken against an earlier version are the status's, never the check's. Each finding's
-label is listed in the README's "The check"."""
+(`field_model_checks`), and what its elements take after does (`takes_after_checks`), with what a
+sketch request brings of that (`sketch_brings_checks`); and, as a warning, each judgement that needs
+a look (`looks`), what an element takes after among them, and each Markdown copy of a report, an
+exploration or a product's shaping that differs from what it is generated from, or is missing
+(`copies`, `shaping_copy`). What is at risk, a factor's support and the findings taken against an
+earlier version are the status's, never the check's. Each finding's label is listed in the README's
+"The check"."""
 
 from __future__ import annotations
 
@@ -43,6 +44,7 @@ from _lib.records.references import Reference
 from _lib.records.shaping import shaping_checks, shaping_copy
 from _lib.research import copies, notes, research_numbers
 from _lib.sketches import sketches
+from _lib.sketches.brings import sketch_brings_checks
 from _lib.sketches.kept_views import kept_view_checks, kept_views
 from _lib.sketches.requests import sketch_request_checks, sketch_requests
 from _lib.sketches.saving import sketch_saved_checks
@@ -139,6 +141,7 @@ def check(root: Path) -> Report:
     found.extend(field_place_checks.findings(root, held))
     found.extend(field_model_checks.findings(root, held))
     found.extend(takes_after_checks.findings(root, held))
+    found.extend(sketch_brings_checks.findings(root, held))
     found.extend(_copies(root, held))
     origin = "recorded" if where.recorded else "the default, not recorded yet"
     count = len(held.principles)
@@ -182,6 +185,7 @@ def _names(held: model.Holdings) -> list[Finding]:
         (held.pictures, "pictures", layout.PICTURES_SUFFIX),
         (held.pictures_yes, "pictures' yes", layout.PICTURES_YES_SUFFIX),
         (held.fact_reviews, "fact review", layout.FACT_REVIEW_SUFFIX),
+        (held.brought, "takes-after", layout.BROUGHT_SUFFIX),
     ):
         for served_id, record in files.items():
             if layout.name_of(record.rel) != served_id:
@@ -204,6 +208,7 @@ def _products(held: model.Holdings) -> list[Finding]:
     placed.extend(held.findings.items())
     placed.extend(held.pictures_yes.items())
     placed.extend(held.fact_reviews.items())
+    placed.extend(held.brought.items())
     for record_id, record in placed:
         named = ids.named(record_id)
         product = named.product if named is not None else None

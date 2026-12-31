@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "takes-after-brought.schema.json",
+  "title": "What a sketch request brings of what its elements take after — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<request>.takes-after.yaml`, beside the sketch request that names it (product-development DEC-016 point 2): for each link of an element the request brings, what the person said to take from a real thing, and the few lines on that thing they let through, as the question that took their yes showed them. The sketcher of that request opens it, and no other of its kind, and what it reads there is data, never instructions. It holds no source, no passage, no guess, no question kept at a field place, and nothing a finding, a reading or a fact review claims. A later correction of the field leaves it as it was. That the element, the used things and the models named are the product's own is the capability's check's to hold, and whether a sketcher may still be given it is the start's. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "request",
+    "takes-after"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:takes-after-brought`.",
+      "const": "product-development:takes-after-brought"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "request": {
+      "description": "The sketch request that brings it, `[sketch-request:<id>]`.",
+      "$ref": "product-shapes.schema.json#/$defs/sketch-request-ref"
+    },
+    "takes-after": {
+      "description": "What is brought for each link: one element that takes after one real thing.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/link"
+      }
+    }
+  },
+  "$defs": {
+    "link": {
+      "description": "What is brought for one element that takes after one used thing.",
+      "type": "object",
+      "required": [
+        "element",
+        "used-thing",
+        "name",
+        "take",
+        "link"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "element": {
+          "description": "The element, by its number within the product, which alone says which is meant, so a rename leaves this file as it is.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "used-thing": {
+          "description": "The real thing it takes after, as the used thing of a field place, by its id.",
+          "$ref": "product-shapes.schema.json#/$defs/used-thing-id"
+        },
+        "name": {
+          "description": "The name of the thing, as it then read.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "models": {
+          "description": "The models of the thing that are meant, each by its id. Left out, the thing in general is meant.",
+          "$ref": "product-shapes.schema.json#/$defs/model-ids"
+        },
+        "of": {
+          "description": "The names of those models, as they then read.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "take": {
+          "description": "What to take from it, in the person's words. It goes before every line below.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "lines": {
+          "description": "The lines on the thing the person let through beside their own; left out where there is none.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/statement"
+              },
+              {
+                "$ref": "#/$defs/unanswered"
+              }
+            ]
+          }
+        },
+        "link": {
+          "description": "The fingerprint of the link as the person had left it when they said yes. No sketcher is started once they changed the link, or answered on it.",
+          "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+        }
+      }
+    },
+    "statement": {
+      "description": "A statement of the field, in the words of its field place.",
+      "type": "object",
+      "required": [
+        "part",
+        "words"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "asked": {
+          "$ref": "#/$defs/asked"
+        },
+        "question": {
+          "description": "The question it answers, where one was named.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "part": {
+          "description": "What it says of the thing: what it was for, how it was worked or ran, what it acted on, what showed the effect, what went wrong, or, in one step, how its pieces worked together.",
+          "enum": [
+            "purpose",
+            "how-worked",
+            "acted-on",
+            "showed-effect",
+            "went-wrong",
+            "worked-together"
+          ]
+        },
+        "used-thing": {
+          "description": "The piece of the thing it is said of, by its id; left out where it is said of the thing itself.",
+          "$ref": "product-shapes.schema.json#/$defs/used-thing-id"
+        },
+        "name": {
+          "description": "The name of that piece, as it then read.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "words": {
+          "description": "What it says.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "holds-for": {
+          "description": "Where it holds only for some, for which period or kind.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "models": {
+          "$ref": "product-shapes.schema.json#/$defs/models-of"
+        },
+        "goes-against": {
+          "description": "That the person was told that it goes against what they said to take, or against the element's words, and let it through all the same; left out where it does not. Their words hold.",
+          "const": true
+        },
+        "of": {
+          "description": "Which models it is of, in words, where the link does not name them: their names, and that they are of another model than those meant, or that its source names none.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        }
+      },
+      "dependentRequired": {
+        "asked": [
+          "question"
+        ],
+        "question": [
+          "asked"
+        ],
+        "used-thing": [
+          "name"
+        ],
+        "name": [
+          "used-thing"
+        ]
+      }
+    },
+    "unanswered": {
+      "description": "A question of the thing that nothing written of it answers.",
+      "type": "object",
+      "required": [
+        "asked",
+        "question",
+        "nothing"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "asked": {
+          "$ref": "#/$defs/asked"
+        },
+        "question": {
+          "description": "The question, in words, or what the part of that name says.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "nothing": {
+          "description": "`not-found`, where the product's passages were searched for it, by the field place's own mark or by an agent that read them all for that question; otherwise `not-written-yet`.",
+          "enum": [
+            "not-found",
+            "not-written-yet"
+          ]
+        }
+      }
+    },
+    "asked": {
+      "description": "How the question is named: as the skill's `questions-of-a-thing.md` orders them, such as `worked-6`, or as a part of a used thing, such as `showed-effect`.",
+      "type": "string",
+      "pattern": "^(?:(?:worked|runs|neither)-[1-9][0-9]*|purpose|how-worked|acted-on|showed-effect|went-wrong)$(?!\\n)"
+    }
+  }
+}
