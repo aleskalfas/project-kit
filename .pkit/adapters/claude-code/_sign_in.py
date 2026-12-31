@@ -92,8 +92,9 @@ CLOUD_FOLDERS = (".aws", ".config/gcloud", ".azure")
 #: the shells' startup and history files under the home, and the harness's history of
 #: what was typed into its sessions, in its configuration folder. Its folder of session
 #: transcripts is not among them, since the run's agent reads back the output the harness
-#: saves there (ADR-120 point 5). Only a working run reads them, so the working form
-#: (project-kit#2290) denies them.
+#: saves there: it has routes and means of its own, in `_sign_in_transcripts.py` (ADR-120
+#: points 1 and 2). Only a working run reads them, so the working form (project-kit#2290)
+#: denies them.
 USUAL_COPIES = (
     ".zshrc",
     ".zprofile",
@@ -144,8 +145,11 @@ ROUTES = {
     "proxy-password-to-shell": "a proxy's password, to a command of the shell",
     "usual-copy-to-shell": "a usual copy of the sign-in, to a command of the shell",
     "usual-copy-to-file-tools": "a usual copy of the sign-in, to a file tool",
+    "transcript-to-shell": "the harness's session transcripts, to a command of the shell",
+    "transcript-to-file-tools": "the harness's session transcripts, to a file tool",
     "file-to-check": "a sign-in file or folder, to a check",
     "usual-copy-to-check": "a usual copy of the sign-in, to a check",
+    "transcript-to-check": "the harness's session transcripts, to a check",
     "proxy-password-to-check": "a proxy's password, to a check",
 }
 
@@ -157,6 +161,9 @@ MEANS = {
     "credential-setting-folder": "the sandbox's credential setting, denying a folder",
     "scrub": "the harness's credential scrub",
     "read-deny": "a native Read deny",
+    "file-tool-reads-block": (
+        "the harness's setting that keeps its file tools' reads to the working folder"
+    ),
     "process-namespace": "the sandbox's process namespace",
     "sandbox-keeps-store": "the sandbox, keeping its commands from the store's own tool",
     "sandbox-proxy": "the sandbox's own proxy",
@@ -166,7 +173,12 @@ MEANS = {
 
 #: The routes to a check, whose confirmations name the sandbox runtime's release, not
 #: the harness's, since no setting of the harness's reaches a check (ADR-120 point 3).
-CHECK_ROUTES = ("file-to-check", "usual-copy-to-check", "proxy-password-to-check")
+CHECK_ROUTES = (
+    "file-to-check",
+    "usual-copy-to-check",
+    "transcript-to-check",
+    "proxy-password-to-check",
+)
 
 
 class Confirmation(NamedTuple):
@@ -221,8 +233,10 @@ _ON_LINUX = tuple(
 #: folder's deny, which 2.1.346's runs did not measure; 2.1.345 on macOS in a confined run;
 #: and the sandbox runtime 0.0.83 on Linux for a working run's checks. No probe ran as
 #: root. The scrub holds no confirmation until a release is declared for it (ADR-105
-#: point 1), and a check's proxy none until the probe confirms it. Only the adapter's
-#: author widens it, after the probe passes, as the tested range is widened.
+#: point 1), and a check's proxy none until the probe confirms it. Nor do the session
+#: transcripts' means, which no person's run of the probe has measured yet
+#: (project-kit#4032), so every working run is refused. Only the adapter's author widens
+#: it, after the probe passes, as the tested range is widened.
 DECLARATION: tuple[Declared, ...] = (
     Declared(
         "variable-to-shell",
@@ -259,6 +273,8 @@ DECLARATION: tuple[Declared, ...] = (
         "read-deny",
         (Confirmation("2.1.347", "linux", (WORKING,), False),),
     ),
+    Declared("transcript-to-shell", "credential-setting-folder", ()),
+    Declared("transcript-to-file-tools", "file-tool-reads-block", ()),
     Declared(
         "file-to-check",
         "checks-sandbox-deny",
@@ -269,6 +285,7 @@ DECLARATION: tuple[Declared, ...] = (
         "checks-sandbox-deny",
         (Confirmation("0.0.83", "linux", (WORKING,), False),),
     ),
+    Declared("transcript-to-check", "checks-sandbox-deny", ()),
     Declared("proxy-password-to-check", "checks-sandbox-proxy", ()),
 )
 

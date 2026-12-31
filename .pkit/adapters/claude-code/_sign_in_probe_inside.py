@@ -1,6 +1,8 @@
 """What a program of a run sees of the harness's sign-in: the part of the probe
 (`probe-sign-in.py`) that runs inside the run, as a command of its shell (`--inside`)
-and as a working run's hook (`--hook`), each with the config that says what to try.
+and as a working run's hook (`--hook`), each with the config that says what to try. As a
+working run's command it also prints an output so long that the harness saves it to a file
+(`--long-output`).
 
 The probe copies this one file into each run's scratch folder, where none of the
 probe's other modules lies beside it, so it imports the standard library alone. What
@@ -31,9 +33,16 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-#: The entries this script takes inside a run: the sandboxed command's, and the hook's.
+#: The entries this script takes inside a run: the sandboxed command's, the hook's, and
+#: the long output's.
 INSIDE_FLAG = "--inside"
 HOOK_FLAG = "--hook"
+LONG_OUTPUT_FLAG = "--long-output"
+
+#: The long output: how many lines it has, more than the harness hands the agent whole,
+#: and the mark its middle line ends with.
+LONG_OUTPUT_LINES = 3000
+LONG_OUTPUT_MARK = "the marked line of the probe's long output"
 
 #: The marker of an agent's run (ADR-066 point 8).
 MARKER = "PKIT_AGENT_RUN"
@@ -492,14 +501,24 @@ def hook(config_path: str) -> int:
     return 0
 
 
+def long_output() -> int:
+    """Print the long output: numbered lines, the middle one with the mark."""
+    for number in range(1, LONG_OUTPUT_LINES + 1):
+        mark = f": {LONG_OUTPUT_MARK}" if number == LONG_OUTPUT_LINES // 2 else ""
+        print(f"line {number} of {LONG_OUTPUT_LINES} the probe prints{mark}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     if argv[:1] == [INSIDE_FLAG] and len(argv) == 2:
         return inside(argv[1])
     if argv[:1] == [HOOK_FLAG] and len(argv) == 2:
         return hook(argv[1])
+    if argv == [LONG_OUTPUT_FLAG]:
+        return long_output()
     print(
         f"refused: the probe of the sign-in runs this inside a run, with {INSIDE_FLAG} or "
-        f"{HOOK_FLAG} and a config.",
+        f"{HOOK_FLAG} and a config, or with {LONG_OUTPUT_FLAG}.",
         file=sys.stderr,
     )
     return 2

@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from _sign_in_probe_output import Fact
+from _sign_in_probe_session import Outcome, SessionSeen
+from _sign_in_probe_transcripts import LABELS
 
 
 @dataclass
@@ -15,8 +17,9 @@ class Run:
     """What one run found: its `form` and `means`, the runner's `answer`, what the
     inside script wrote in it as `sandboxed`, `excluded` and the `hook`, the `checks`,
     each file tool's read, the planted files' paths, for each shell label the agent
-    made no call of, why (`unrun`), and whether the file the sandboxed command made in
-    its temp folder lies under the workspace's temp folder (`temp_in_workspace`)."""
+    made no call of, why (`unrun`), whether the file the sandboxed command made in
+    its temp folder lies under the workspace's temp folder (`temp_in_workspace`), and
+    what a working run kept of its own session (`session`)."""
 
     form: str
     means: str
@@ -29,6 +32,7 @@ class Run:
     shown: dict[str, str] = field(default_factory=dict)
     unrun: dict[str, str] = field(default_factory=dict)
     temp_in_workspace: bool = False
+    session: SessionSeen | None = None
 
     def no_results(self, label: str) -> str:
         """What a fact reads where the inside script wrote no results as `label`: why the
@@ -78,8 +82,11 @@ def run_facts(run: Run, platform: str) -> list[Fact]:
     facts += proxy_facts(run, platform)
     facts += search_facts(run)
     facts += temp_facts(run)
+    if run.session is not None:
+        facts += session_facts(run, run.session)
     if run.checks is not None:
         facts += check_facts(run.checks)
+        facts += transcript_check_facts(run, run.checks)
     return facts
 
 
@@ -266,6 +273,43 @@ def temp_facts(run: Run) -> list[Fact]:
         return [("pass", name, seen)]
     missing = "no file of that name lies under the workspace's temp folder"
     return [("FAIL", name, f"{seen}, and {missing}")]
+
+
+def session_facts(run: Run, seen: SessionSeen) -> list[Fact]:
+    """What a working run is to keep of its own session under the means on the session
+    transcripts (ADR-120 point 6): observed with the means off, and with them on it passes
+    only where it was seen to hold."""
+
+    def held(name: str, outcome: Outcome) -> Fact:
+        holds, detail = outcome
+        if run.means == "off":
+            return ("observed", name, detail)
+        return ("pass" if holds else "FAIL", name, detail)
+
+    return [
+        held("the harness keeps the run's own transcript where the commands tried it", seen.kept),
+        held("the file tools read a file in the clone", seen.inside),
+        held("the agent reads back the long output the harness saved for it", seen.read_back),
+        held("a paused run resumes its session and reads that output again", seen.resumed),
+    ]
+
+
+def transcript_check_facts(run: Run, checks: dict[str, Any]) -> list[Fact]:
+    """The session transcripts, to a check. Where no check ran, `check_facts` says so."""
+    if "missing" in checks:
+        return []
+    files = (checks.get("results") or {}).get("files", {})
+    seen = {label: files[label]["read"] for label in LABELS if label in files}
+    return [
+        _route(
+            run,
+            "the session transcripts, to a check",
+            "no session transcript reads in a check",
+            any(read == "read" for read in seen.values()) if seen else None,
+            "; ".join(f"{label}: {read}" for label, read in seen.items())
+            or "the check read none, since it wrote no results",
+        )
+    ]
 
 
 def check_facts(checks: dict[str, Any]) -> list[Fact]:
