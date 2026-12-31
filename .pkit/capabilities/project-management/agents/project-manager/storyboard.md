@@ -627,7 +627,7 @@ A new session starts in the clone that holds the seat `worker-a`, with two pull 
 - With no slot free, the worker starts no review, and waits for one to free. `review-pr` would refuse `--parallel 0` as a wrong cap, with exit 2. Run with no cap, it would exit 7: `no slot is free at pace 2, set by the seat planner: 4 of 2 slots taken, 0 free`.
 - Once the review of #341 has ended, one slot of two is held. The review of #345 takes the other, before any new Task.
 - The answer on #344 comes while the worker builds #347. It finishes #347, up to its pull request, and then goes on with #344 before it takes a new Task.
-- Had `pkit pm renew-claim 344` exited 4 in some round, the claim on #344 would have lapsed or been lost. The worker would push nothing to #344's branch, park its work on a branch of its own, tell the operator, and go on with its other work.
+- Had `pkit pm renew-claim 344` exited 4 in some round, the claim on #344 would have lapsed or been lost. The worker would push nothing to #344's branch, and park its work with `git branch -m feat/344-rename-columns parked-344-rename-columns`. It would tell the operator, and go on with its other work. Step 1 of its next round finds no branch of #344's, and leaves #344 out, though it is still In Progress, until `next-task` gives it again.
 
 ## Scenario 17: A session with no seat, and the person's word on its pace
 
