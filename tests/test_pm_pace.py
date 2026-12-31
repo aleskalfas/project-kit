@@ -11,38 +11,30 @@ configuration added.
 
 from __future__ import annotations
 
-import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from tests import test_pm_seats as seats
-from tests.test_pm_seats import (
-    SEATS,
-    VERSIONS,
-    FakeRepo,
-    _backbone,
-    _claim,
-    _repo,
-    _script,
-    audit_log,
-    default_branch,
-    instance_identity,
-    si,
-)
+from tests.pm_seats_world import DIRECTED, SCRIPTS, SEATS, SET, VERSIONS, branch_git
+from tests.pm_seats_world import backbone as _backbone
+from tests.pm_seats_world import claim_seat as _claim
+from tests.pm_seats_world import clone_root as _root
+from tests.pm_seats_world import seat_issues as _repo
+from tests.pm_seats_world import set_pace as _set_pace
+from tests.pm_state_issue_fakes import FakeRepo
 
-SET = _script("set-pace.py")
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+
+from _lib import audit_log, default_branch, instance_identity
+from _lib import state_issues as si
+
 Identity, instance_claims, pace = SET.Identity, SET.instance_claims, SET.pace
 
-
-CONFIG_REL = ".pkit/capabilities/project-management/project/config.yaml"
 WORKER = 12
-#: The seats, with worker-1 directed by the planner's seat.
-DIRECTED = [dict(seat) for seat in SEATS]
-DIRECTED[1]["directed_by"] = "planner"
-
-ME = Identity(github_login="me", email=None, kind="user")
 #: The bot's account an App installation's token acts as.
 APP = "robot[bot]"
 ROBOT = Identity(github_login=APP, email=None, kind="bot")
@@ -53,12 +45,6 @@ UNTOLD = Identity(github_login=None, email=None, unresolved_cause="it timed out"
 def fresh_branch(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(default_branch, "_read", {})
     monkeypatch.setattr(default_branch, "_warned", set())
-
-
-def _root(tmp_path: Path, name: str) -> Path:
-    path = tmp_path / name / ".pkit" / "capabilities" / "project-management"
-    (path / "project").mkdir(parents=True)
-    return path
 
 
 @pytest.fixture
@@ -89,42 +75,14 @@ def _git(
     members: tuple[str, ...] = ("me", "you", APP),
     extra: dict[str, Any] | None = None,
 ) -> Any:
-    """The seats tests' git, with the project configuration ``config`` on the default
-    branch, None for none."""
-    held = seats._git(listed, members, extra)
-
-    def run(args: list[str]) -> subprocess.CompletedProcess[str]:
-        if CONFIG_REL not in args[-1]:
-            return held(args)
-        if args[0] == "ls-tree":
-            found = "" if config is None else f"{CONFIG_REL}\0"
-            return subprocess.CompletedProcess(args, 0, found, "")
-        return subprocess.CompletedProcess(args, 0, config or "", "")
-
-    return run
+    """The default branch these tests read: worker-1 directed, the App's account a member,
+    and the project configuration ``config``."""
+    return branch_git(listed, members, extra, config=config)
 
 
 def _set(root: Path, repo: FakeRepo, value: str | None = None, **kw: Any) -> int:
-    """Set worker-1's pace to ``value``, or clear it, from the clone ``root``."""
-    asked, problem = SET.asked_for(
-        value,
-        clear=kw.pop("clear", False),
-        clear_directing=kw.pop("clear_directing", False),
-        person=kw.pop("person", False),
-    )
-    assert asked is not None, problem
-    kw.setdefault("invoker", ME)
-    kw.setdefault("yes", True)
-    kw.setdefault("git", _git())
-    return SET.set_pace(
-        root,
-        name=kw.pop("name", "worker-1"),
-        asked=asked,
-        gh=repo,
-        run=_backbone(),
-        versions=VERSIONS,
-        **kw,
-    )
+    """:func:`set_pace` at the default branch of :func:`_git`, unless a test hands another."""
+    return _set_pace(root, repo, value, git=kw.pop("git", None) or _git(), **kw)
 
 
 def _event(repo: FakeRepo, author: str, **fields: Any) -> dict[str, Any]:

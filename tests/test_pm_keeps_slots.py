@@ -20,14 +20,17 @@ from typing import Any
 
 import pytest
 
-from tests import test_pm_pace as paces
+from tests import pm_agent_texts as texts
+from tests import pm_seats_world as world
 from tests.fake_register import Backbone
-from tests.test_pm_work_loop import LOOP, SCRIPTS, STORYBOARD, _flat, _section, _text
 
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+if str(world.SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(world.SCRIPTS))
 
-from _lib import agent_call, instance_identity, register
+from _lib import agent_call, default_branch, instance_identity, register
+
+SEATS = world.script("seats.py")
+REVIEW = world.script("review-pr.py")
 
 WORKER_SCENARIO = "## Scenario 16: A worker that keeps its slots full"
 NO_SEAT_SCENARIO = "## Scenario 17: A session with no seat, and the person's word on its pace"
@@ -37,8 +40,8 @@ CONFIG = "schema_version: 2\n"
 
 @pytest.fixture(autouse=True)
 def fresh_branch(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(paces.default_branch, "_read", {})
-    monkeypatch.setattr(paces.default_branch, "_warned", set())
+    monkeypatch.setattr(default_branch, "_read", {})
+    monkeypatch.setattr(default_branch, "_warned", set())
 
 
 class Session:
@@ -51,13 +54,13 @@ class Session:
     def seats(self) -> str:
         """What `seats` prints."""
         self.capsys.readouterr()
-        code = paces.seats.LIST.list_seats(
+        code = SEATS.list_seats(
             self.root,
             login="me",
             gh=self.repo,
             run=self.backbone,
             git=self.git,
-            versions=paces.VERSIONS,
+            versions=world.VERSIONS,
         )
         assert code == 0
         return self.capsys.readouterr().out
@@ -76,7 +79,7 @@ class Session:
             gh=self.repo,
             run=self.backbone,
             git=self.git,
-            versions=paces.VERSIONS,
+            versions=world.VERSIONS,
         )
         return entered, self.capsys.readouterr().out.strip()
 
@@ -84,19 +87,19 @@ class Session:
 @pytest.fixture
 def worker(tmp_path: Path, capsys: Any) -> tuple[Session, Path]:
     """The session of a worker's clone, and the clone of the planner that directs it."""
-    planner, clone = paces._root(tmp_path, "planner"), paces._root(tmp_path, "worker-1")
-    repo = paces._repo(
+    planner, clone = world.clone_root(tmp_path, "planner"), world.clone_root(tmp_path, "worker-1")
+    repo = world.seat_issues(
         planner=("me", instance_identity.ensure_clone_key(planner)),
         worker_1=("me", instance_identity.ensure_clone_key(clone)),
     )
     instance_identity.write_seat_hint(planner, "planner")
     instance_identity.write_seat_hint(clone, "worker-1")
-    return Session(clone, repo, paces._git(CONFIG), capsys), planner
+    return Session(clone, repo, world.branch_git(world.DIRECTED, config=CONFIG), capsys), planner
 
 
 def _quoted(scenario: str, said: str) -> str:
     """``said``, which the storyboard's ``scenario`` quotes as what a command prints."""
-    assert f"`{said}`" in _section(_text(STORYBOARD), scenario), said
+    assert f"`{said}`" in texts.section(texts.read(texts.STORYBOARD), scenario), said
     return said
 
 
@@ -125,7 +128,7 @@ def test_a_worker_fills_its_slots_and_a_lowered_pace_stops_nothing(
     )
 
     # The directing seat lowers the pace while both run: each keeps the slots it holds.
-    assert paces._set(planner, session.repo, "2", git=session.git) == 0
+    assert world.set_pace(planner, session.repo, "2", git=session.git) == 0
     listed = session.seats()
     assert quoted("pace 2, set by the seat planner") in listed
     assert quoted("slots: 4 of 2 slots taken, 0 free") in listed
@@ -153,7 +156,10 @@ def test_a_session_with_no_seat_runs_at_the_ceiling_and_is_told_where_its_calls_
     tmp_path: Path, capsys: Any
 ) -> None:
     session = Session(
-        paces._root(tmp_path, "clone"), paces._repo(), paces._git(CONFIG, listed=None), capsys
+        world.clone_root(tmp_path, "clone"),
+        world.seat_issues(),
+        world.branch_git(None, config=CONFIG),
+        capsys,
     )
     listed = session.seats()
     for said in ("ceiling: 4", "slots: 0 of 4 slots taken, 4 free"):
@@ -168,17 +174,16 @@ def test_a_session_with_no_seat_runs_at_the_ceiling_and_is_told_where_its_calls_
 
 
 def test_the_loop_acts_on_the_exits_the_commands_give() -> None:
-    slots = _flat(_section(_text(LOOP), "## Your slots"))
-    enter = paces._script("enter-helper.py")
-    review = paces._script("review-pr.py")
+    slots = texts.flat(texts.section(texts.read(texts.LOOP), "## Your slots"))
+    enter = world.script("enter-helper.py")
     assert f"Exit {enter.NOT_FREE} means that fewer slots are free than the share" in slots
     assert f"Exit {enter.NO_SESSION} means that nothing was entered" in slots
-    assert f"`review-pr` exits {review.EXIT_NO_SLOT}" in slots
+    assert f"`review-pr` exits {REVIEW.EXIT_NO_SLOT}" in slots
 
 
 def test_the_free_slots_go_first_to_the_work_in_flight() -> None:
     """The order of DEC-082 point 4, which no command keeps for the agent."""
-    slots = _section(_text(LOOP), "## Your slots")
+    slots = texts.section(texts.read(texts.LOOP), "## Your slots")
     order = [
         slots.index(f"**{first}")
         for first in (

@@ -11,19 +11,17 @@ from typing import Any
 
 import pytest
 
-from tests import test_pm_pace as paces
+from tests import pm_seats_world as world
 from tests.fake_register import Backbone, files
+from tests.pm_state_issue_fakes import FakeRepo
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = REPO_ROOT / ".pkit" / "capabilities" / "project-management" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+if str(world.SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(world.SCRIPTS))
 
-from _lib import default_branch, instance_identity, processes, register  # noqa: E402
-
-from pm_state_issue_fakes import FakeRepo  # noqa: E402
+from _lib import default_branch, instance_identity, processes, register
 
 OWN = os.getpid()
+LISTING = world.script("seats.py")
 #: Reads this clone's slots at a ceiling of 4, by the clone it is given.
 List = Callable[..., tuple[int, str]]
 
@@ -41,13 +39,17 @@ def backbone() -> Backbone:
 @pytest.fixture(params=["a clone with no seat", "a seat's clone", "no topology"])
 def clone(request: pytest.FixtureRequest, tmp_path: Path) -> tuple[Path, FakeRepo, Any]:
     """A clone, its tracker and its default branch, whose ceiling is 4."""
-    root = paces._root(tmp_path, "clone")
+    root = world.clone_root(tmp_path, "clone")
     key = instance_identity.ensure_clone_key(root)
-    listed = None if request.param == "no topology" else paces.DIRECTED
+    listed = None if request.param == "no topology" else world.DIRECTED
     if request.param == "a seat's clone":
         instance_identity.write_seat_hint(root, "planner")
-        return root, paces._repo(planner=("me", key)), paces._git("subagents: 4\n", listed)
-    return root, paces._repo(), paces._git("subagents: 4\n", listed)
+        return (
+            root,
+            world.seat_issues(planner=("me", key)),
+            world.branch_git(listed, config="subagents: 4\n"),
+        )
+    return root, world.seat_issues(), world.branch_git(listed, config="subagents: 4\n")
 
 
 @pytest.fixture
@@ -56,8 +58,8 @@ def listing(clone: tuple[Path, FakeRepo, Any], backbone: Backbone, capsys: Any) 
 
     def run() -> tuple[int, str]:
         capsys.readouterr()
-        code = paces.seats.LIST.list_seats(
-            root, login="me", gh=repo, run=backbone, git=git, versions=paces.VERSIONS
+        code = LISTING.list_seats(
+            root, login="me", gh=repo, run=backbone, git=git, versions=world.VERSIONS
         )
         return code, capsys.readouterr().out
 
@@ -133,15 +135,15 @@ def test_a_register_that_cannot_be_read_is_said(listing: List, clone: Any, tmp_p
 def test_a_clone_whose_seat_is_not_confirmed_has_no_slot_free(
     tmp_path: Path, backbone: Backbone, capsys: Any
 ) -> None:
-    root = paces._root(tmp_path, "clone")
+    root = world.clone_root(tmp_path, "clone")
     instance_identity.ensure_clone_key(root)
     instance_identity.write_seat_hint(root, "planner")
-    paces.seats.LIST.list_seats(
+    LISTING.list_seats(
         root,
         login="me",
-        gh=paces._repo(),
+        gh=world.seat_issues(),
         run=backbone,
-        git=paces._git("subagents: 4\n"),
-        versions=paces.VERSIONS,
+        git=world.branch_git(world.DIRECTED, config="subagents: 4\n"),
+        versions=world.VERSIONS,
     )
     assert "slots: 0 slots taken, and none free until this" in capsys.readouterr().out
