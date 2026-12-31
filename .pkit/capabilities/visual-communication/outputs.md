@@ -309,9 +309,9 @@ A *plugin* is code that meets the engine at one *seam*: what the engine hands it
 
 Every plugin is the capability's, and a project adds none (DEC-005 point 12): no file, setting or environment variable adds one. The capability ships:
 
-- the `svg` renderer, at version 1.7.0, which draws the formats `svg` and `svg-modes`
-- the `pdf` renderer, at version 1.8.0
-- the `html` renderer, at version 1.12.0
+- the `svg` renderer, at version 1.8.0, which draws the formats `svg` and `svg-modes`
+- the `pdf` renderer, at version 1.9.0
+- the `html` renderer, at version 1.13.0
 - the `drawing` producer, at version 1.0.0, which has Chrome make the pictures of the drawings a component shows ([A drawing's output](#a-drawings-output))
 - the `css` code writer, at version 1.0.0
 - the `json` code writer, at version 1.0.0

@@ -1496,7 +1496,7 @@ A brand may give the shared role `stroke.shadow` a shadow, which each box casts 
 - **It is exported only where the brand gives it.** So ceasing to give one breaks the brand ([What a release compares](#what-a-release-compares)). Give see-through colours instead.
 - **Only the foundations declare a role of this type.** A component names it on a box ([Primitives](components.md#primitives)).
 
-A shadow of another shape is `token-value`. How each output draws one is in [the SVG renderer's drawing](outputs.md#the-svg-renderer).
+A shadow of another shape is `token-value`. How each output draws one is under [The SVG renderer](outputs.md#the-svg-renderer), [The PDF renderer](outputs.md#the-pdf-renderer) and [The HTML renderer](outputs.md#the-html-renderer).
 
 ### Picture roles
 

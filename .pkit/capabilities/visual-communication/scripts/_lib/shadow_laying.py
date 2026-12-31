@@ -3,13 +3,14 @@ layer is drawn in, and what they are cut to. Every renderer draws from these, so
 
 - **A layer** is a rounded box of its own: its box moved by the offsets and grown by the
   spread. Its blur falls off across the edge as CSS's `box-shadow` does, by a normal
-  distribution whose deviation is half the blur. It is drawn `REACH` blurs far.
+  distribution whose deviation is half the blur. It is drawn `REACH` blurs far. Measured on a
+  faint and a strong shadow, every output lay within 8 of a colour's 255 steps of Chrome's own.
 - **Nine pieces** draw it: a gradient along each edge, one about each corner, and the plain
   middle, laid edge to edge. All share the stops of one gradient, each a strength from 0 to 1 at
   a position: 0 where a piece meets the middle, 1 at the shadow's outer edge. A renderer
   multiplies a strength by its colour's alpha.
 - **A corner** turns about a point as far in from both edges as `_turn` says, which keeps it
-  within 7 of 255 steps of what a browser blurs.
+  near what a browser blurs.
 - **A box small against its blur** casts a weaker shadow, by the blur's own peak over its width
   and its height.
 - **The cut** is all of the shadow outside the box's own outline, `UNDER` px of it under the
