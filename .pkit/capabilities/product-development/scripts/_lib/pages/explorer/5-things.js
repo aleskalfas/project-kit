@@ -95,7 +95,7 @@ function sketchPage(id, at) {
     request?.review?.findings.length > 0 && section('What its fact review left open', leftOpen(request.review.findings)),
     version.pictures_review?.findings.length > 0 && section('What was found in its pictures', leftOpen(version.pictures_review.findings)),
     version.pictures_review?.not_seen.length > 0 && section('What of it nobody looked at', lines(version.pictures_review.not_seen)),
-    brought(request?.takes_after, version.takes_after_unread),
+    brought(request?.takes_after, version),
     request?.frames.length > 0 && section('What was to happen, frame by frame', framesTold(request.frames)),
     at > 0 && wide(latest ? 'The version before, beside the one now' : 'The version before, beside this one', beside(version.id)),
     h('div', { class: 'explorer-two' },

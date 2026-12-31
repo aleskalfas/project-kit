@@ -37,7 +37,7 @@ from tests.test_product_development_takes_after import (
 )
 
 BUILT = ".agent-workspace/product-development/{}/" + f"{PRODUCT}.html"
-UNREAD = "Its sketcher did not say that it read this."
+UNREAD = "Its sketcher did not say that it read what the elements take after."
 
 #: The windows both pages are read in here: those every page is held to, and a phone narrower still.
 NARROW = Window(320, 640, True, 0)
@@ -175,6 +175,8 @@ def test_a_sketch_says_where_its_sketcher_did_not_say_that_it_read_it(
     page = explored(here, shared)
     goes(page, SKETCH)
     assert after(page.ask(PART, "What its"), "What its elements take after", 1) == [UNREAD]
+    goes(page, "")
+    assert UNREAD in page.ask(PART, "Sketches")
     goes(page, ORDER)
     assert UNREAD not in page.ask(PART, "What its")
 
