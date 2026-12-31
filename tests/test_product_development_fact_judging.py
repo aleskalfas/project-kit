@@ -273,6 +273,30 @@ def test_answers_past_what_one_run_takes_are_counted_and_those_to_no_question_go
     assert f"not weighed: {4 - len(given)} answer" in told
 
 
+def test_a_passage_too_full_for_one_run_is_told_with_the_review(
+    here: World, reviewer: Viewer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    keep(here, {**PASSAGES, "diary": "The tap was cold in winter."})
+    monkeypatch.setattr(
+        pd.LIB["fact_limits"], "read", lambda: dataclasses.replace(LIMITS, answers=1)
+    )
+
+    def fills_it(handed: Handed) -> dict[str, Any]:
+        cold = {"thing": 1, "question": None, "says": "It was cold.", "passage": "diary"}
+        answers = [{**cold, "quote": "The tap was cold", "model": None}]
+        output = {"code": code_of(handed), "answers": answers, "addressing": []}
+        return {**FINISHED, "output": json.dumps(output)}
+
+    reviewer.answer = fills_it
+    assert "may say more, 1 passage, `diary`" in _read(here).out
+    reviewer.answer = all_hold
+    told = ok(here, NEW, *WORDS, "--judge", DECIDED)
+    assert "may say more than was read: 1 passage" in told and "not read for it" not in told
+    ok(here, NEW, *WORDS, DECIDED)
+    assert review_of(here)["passages"] == {"kept": 5, "read": 5, "may-say-more": 1}
+    assert errors(here) == []
+
+
 # --- which verdicts stand -------------------------------------------------------------------------
 
 
@@ -587,7 +611,7 @@ def test_a_thing_nothing_was_read_for_is_read_for_first_and_once_that_failed_it_
     assert reviewer.handed == []
 
     reviewer.answer = {**FINISHED, "ending": "timed-out"}
-    assert _read(bare).code == 1
+    assert _read(bare).code == 0
     runs = len(reviewer.handed)
     done = bare.run(NEW, *WORDS, "--judge")
     assert done.code == 1 and len(reviewer.handed) == runs

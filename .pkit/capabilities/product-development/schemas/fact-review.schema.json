@@ -185,6 +185,10 @@
         "read": {
           "$ref": "#/$defs/count"
         },
+        "may-say-more": {
+          "description": "How many of those read may say more, since each gave as many answers as one run may though it was read alone. Left out where none does.",
+          "$ref": "#/$defs/some"
+        },
         "answers-not-given": {
           "description": "How many answers were too many for the one run. Left out where it was given all.",
           "$ref": "#/$defs/some"

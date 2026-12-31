@@ -53,11 +53,14 @@ class PictureLimits:
 class FactLimits:
     """What `limits.yaml` holds: how long one `call` has; of one run, how long it has, the least it
     is started with, how much of the call's time is kept for its ending, how long past the call's
-    time it is waited for, how many go at once and what one costs at most, in US cents; how many
-    bytes a file of passages holds, and one of those read again, and how many files one yes covers;
-    how many real things one call takes, and the most characters of a name and of a purpose; the
-    most characters of what an answer says, the fewest words of a quote and the most answers of a
-    run; and what holds for the `judging` and for the judging of `pictures`."""
+    time it is waited for, how many go at once and what one costs at most, in US cents: before its
+    file, for a thousand tokens of that and for its answer, and how many bytes a token has at the
+    least; how many bytes a file of passages holds, and one of those read again, in how many files
+    what one held is read again, for how large a part of the files a yes has room for that, and for
+    how many files its sum is worked out; how many real things one call takes, and the most
+    characters of a name and of a purpose; the most characters of what an answer says, the fewest
+    words of a quote and the most answers of a run; and what holds for the `judging` and for the
+    judging of `pictures`."""
 
     call: float
     seconds: int
@@ -65,9 +68,14 @@ class FactLimits:
     ending: int
     late: int
     at_once: int
-    cents: float
+    cents_before: float
+    cents_a_thousand_tokens: float
+    cents_answer: float
+    bytes_a_token: float
     file_bytes: int
     file_bytes_again: int
+    split_again: int
+    share_again: float
     files: int
     things: int
     name: int
@@ -83,11 +91,22 @@ class FactLimits:
         """How many runs one call starts at the least, where each takes its whole time."""
         return self.at_once * max(1, int(self.call // (self.seconds + self.ending)))
 
+    def cents_of(self, size: int) -> float:
+        """What a run on a file of `size` bytes costs at most, in US cents."""
+        tokens = size / self.bytes_a_token
+        return self.cents_before + self.cents_a_thousand_tokens * tokens / 1000 + self.cents_answer
+
+    def bytes_after(self, size: int) -> int:
+        """How many bytes a file holds at most of what one of `size` bytes held, once that was too
+        much for its run."""
+        return min(self.file_bytes_again, size // self.split_again)
+
 
 def read() -> FactLimits:
     """The limits as the capability ships them."""
     data = as_mapping(read_yaml(LIMITS))
     run, answer = as_mapping(data["run"]), as_mapping(data["answer"])
+    cents = as_mapping(run["cents"])
     judging, pictures = as_mapping(data["judging"]), as_mapping(data["pictures"])
     return FactLimits(
         call=float(data["call-seconds"]),
@@ -96,9 +115,14 @@ def read() -> FactLimits:
         ending=int(run["ending-seconds"]),
         late=int(run["late-seconds"]),
         at_once=int(run["at-once"]),
-        cents=float(run["cents"]),
+        cents_before=float(cents["before"]),
+        cents_a_thousand_tokens=float(cents["a-thousand-tokens"]),
+        cents_answer=float(cents["answer"]),
+        bytes_a_token=float(run["bytes-a-token"]),
         file_bytes=int(data["file-bytes"]),
         file_bytes_again=int(data["file-bytes-again"]),
+        split_again=int(data["split-again"]),
+        share_again=float(data["share-again"]),
         files=int(data["files"]),
         things=int(data["things"]),
         name=int(data["name"]),

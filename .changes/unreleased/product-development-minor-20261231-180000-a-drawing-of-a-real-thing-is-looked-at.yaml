@@ -17,7 +17,14 @@ body: >
   sketch explorer and `status` tell of it. A sketch says *pictures not
   reviewed*, and why, where no picture could be made, nothing says how the real
   thing was, the run gave nothing or nobody asked. What was found of one drawing
-  is never said of the one drawn after it. `research read-passages` now says
-  where a run gave as many answers as one may, 80, so that its passages were not
-  read to the end, and leaves them to read again, fewer at a time. The next
+  is never said of the one drawn after it. `research read-passages` now shares
+  the passages over files a third as large, so that fewer runs are cut off. A
+  file that is still too much for one, cut off by its time or with 80 answers,
+  the most one may give, is read again in smaller ones, never as it was, and is
+  no error: the command says how far it is, such as "Read 459 of the 914
+  passages; run it again to go on". A passage read alone that gives 80 answers
+  counts as read, and the command and the review say that it may say more. One
+  on which a run alone was cut off twice is named as not read, and asked for no
+  more. One yes covers all these calls, up to the sum the command names before
+  it. A reading and a review gain the optional `may-say-more`. The next
   `pkit sync` deploys the fact reviewer, which looks at pictures too.

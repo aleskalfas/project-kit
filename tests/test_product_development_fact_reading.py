@@ -120,6 +120,20 @@ def read(here: World, *given: str) -> str:
     return ok(here, "research_read_passages", PRODUCT, *given, DECIDED)
 
 
+def read_on(here: World, *things: str, until: str = "run it again to go on") -> list[str]:
+    """What each call said, run again as long as the one yes covers it, or as long as what it said
+    holds the words of `until`."""
+    told = [read(here, *(things or KNOB))]
+    while until in told[-1]:
+        told.append(read(here, *(things or KNOB)))
+    return told
+
+
+def read_out(here: World, *things: str) -> list[str]:
+    """What each call said until nothing was left, a new yes given each time one was asked for."""
+    return read_on(here, *things, until="run again: `")
+
+
 def kept(here: World) -> dict[str, dict[str, Any]]:
     """The readings the product's folder holds, by their things' names."""
     files = (here.root / READINGS).glob("*.yaml")
@@ -241,16 +255,12 @@ def test_the_passages_of_a_large_product_are_shared_over_files_small_enough_to_o
 ) -> None:
     many = {f"page-{at:03d}": f"Of the {at}. counter. " + "Words of it. " * 40 for at in range(914)}
     keep(here, many)
-    while True:
-        done = here.run("research_read_passages", PRODUCT, *KNOB, DECIDED)
-        assert done.code == 0, done.err
-        if "Nothing is left to read" in done.out or "Not read" not in done.out:
-            break
+    assert "Read 914 of the 914 passages." in read_on(here)[-1]
     files = [in_file(each) for each in reviewer.handed]
     assert sorted(slug for each in files for slug in each) == sorted(many)
     sizes = [len(each.files["passages.txt"]) for each in reviewer.handed]
     assert max(sizes) < LIMITS.file_bytes + 1000
-    assert len(files) <= 8
+    assert len(files) <= sum(sizes) / LIMITS.file_bytes + 2
     assert (
         max(
             len(line)
@@ -270,20 +280,32 @@ def test_it_says_what_it_may_cost_and_where_the_passages_go_and_waits_for_the_ye
     before = snapshot(here.root)
     asked = here.run("research_read_passages", PRODUCT, *KNOB)
     assert asked.code == 3
-    for words in ("4 passages", "1 run", f"{LIMITS.cents / 100:.2f} US dollars"):
+    for words in ("4 passages", "1 run", "1 call of this command", "US dollars at the most"):
         assert words in asked.out
     assert "go to the model's provider again" in asked.out
     assert reviewer.handed == [] and snapshot(here.root) == before
 
 
-def test_it_says_before_the_yes_how_many_calls_the_reading_takes(
+def said_before_the_yes(here: World) -> tuple[list[float], list[int]]:
+    """The two sums the question names, in cents, and the two numbers of calls: where each file is
+    read once, and where some are read again."""
+    asked = here.run("research_read_passages", PRODUCT, *KNOB).out
+    dollars = [float(each) for each in re.findall(r"(\d+\.\d\d) US dollars", asked)]
+    return [each * 100 for each in dollars], list(
+        map(int, re.findall(r"(\d+) calls? of this command", asked))
+    )
+
+
+def test_it_says_before_the_yes_how_many_calls_the_reading_takes_and_the_sum_the_yes_covers(
     here: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert "calls" not in here.run("research_read_passages", PRODUCT, *KNOB).out
-    # One call has the time of one run, so four files read one after another take four.
+    # One call has the time of one run, so four files read one after another take four, and one of
+    # them read again takes one more.
     limited(monkeypatch, file_bytes=1, at_once=1)
-    asked = here.run("research_read_passages", PRODUCT, *KNOB).out
-    assert "it may take 4 calls of this command" in asked
+    [once, most], calls = said_before_the_yes(here)
+    assert calls == [4, 5]
+    assert once == pytest.approx(4 * LIMITS.cents_of(100), abs=2)
+    assert most == pytest.approx(5 * LIMITS.cents_of(100), abs=2)
 
 
 def test_no_run_starts_where_research_kept_no_passage(here: World, reviewer: Viewer) -> None:
@@ -492,8 +514,7 @@ def test_a_passage_an_answer_was_dropped_from_for_its_quote_is_read_again_and_ke
     told = read(here, *KNOB)
     assert f"Dropped 1 answer: 1 {why}." in told
     assert "Left to read again, 1 passage: " in told
-    # Reading again starts a run the yes did not cover.
-    assert told.splitlines()[-1].startswith("With a new yes") and DECIDED not in told
+    assert "Read 4 of the 5 passages; run it again to go on" in told
     assert "`steam knob`: 3 answers from 2 passages" in told
     assert check_findings(here) == []
     assert "1 of 5 passages left to read" in ok(here, "research_read_passages", PRODUCT)
@@ -518,8 +539,8 @@ def test_a_run_that_gave_as_many_answers_as_one_may_is_read_again_in_smaller_par
     limited(monkeypatch, answers=1, file_bytes_again=1)
     reviewer.answer = lambda handed: said(handed, STAYS)
     told = read(here, *KNOB)
-    assert "Not read to the end, 4 passages" in told and "Dropped" not in told
-    assert told.splitlines()[-1].startswith("With a new yes") and DECIDED not in told
+    assert "To read in smaller files, 4 passages" in told and "Dropped" not in told
+    assert "Read 0 of the 4 passages; run it again to go on" in told
     assert "4 of 4 passages left to read" in ok(here, "research_read_passages", PRODUCT)
     assert check_findings(here) == []
 
@@ -529,6 +550,48 @@ def test_a_run_that_gave_as_many_answers_as_one_may_is_read_again_in_smaller_par
     held = kept(here)["steam knob"]
     assert [each["quote"] for each in held["answers"]] == [STAYS["quote"]]
     assert "Nothing is left to read" in read(here, *KNOB)
+
+
+def test_a_passage_read_alone_that_fills_a_run_counts_as_read_and_is_told_once(
+    here: World, reviewer: Viewer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    limited(monkeypatch, answers=1, file_bytes_again=1)
+    reviewer.answer = lambda handed: said(handed, STAYS)
+    told = read_on(here)
+    assert len(told) == 2 and "Read 4 of the 4 passages." in told[-1]
+    # Of the three others nothing it said held, so nothing says that they hold more.
+    [line] = [each for each in told[-1].splitlines() if "may say more" in each]
+    assert "1 passage, `manual`" in line
+    held = kept(here)["steam knob"]
+    assert held["may-say-more"] == {"worked": ["manual"]} and "read-again" not in held
+    assert check_findings(here) == []
+    assert of_the_last_call(here, reviewer, lambda: read(here, *KNOB)) == []
+    assert "may say more" not in read(here, *KNOB)
+
+    # Once its words change, that is said of it no more, and it is read again.
+    keep(here, {**PASSAGES, "manual": "The steam knob clicks shut."})
+    reviewer.answer = nothing_said
+    assert of_the_last_call(here, reviewer, lambda: read(here, *KNOB)) == [{"manual"}]
+    assert "may-say-more" not in kept(here)["steam knob"]
+
+
+def test_a_passage_longer_than_a_smaller_file_that_fills_a_run_is_read_once(
+    here: World, reviewer: Viewer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    limited(monkeypatch, answers=1)
+    keep(here, {"manual": f"{PASSAGES['manual']} " + "Words of it. " * 900})
+    reviewer.answer = lambda handed: said(handed, STAYS)
+    [told] = read_on(here)
+    assert "Read 1 of the 1 passage." in told and "may say more" in told
+
+
+def test_a_passage_is_read_again_for_a_quote_only_once(here: World, reviewer: Viewer) -> None:
+    wrong = an_answer("manual", "It clicks shut at once")
+    reviewer.answer = lambda handed: said(handed, wrong)
+    first, second = read_on(here)
+    assert "Left to read again, 1 passage" in first
+    assert "Read 4 of the 4 passages." in second and f"1 {answering.NO_QUOTE}" in second
+    assert "read-again" not in kept(here)["steam knob"]
 
 
 def test_a_model_is_kept_only_where_the_passage_names_it(here: World, reviewer: Viewer) -> None:
@@ -685,11 +748,10 @@ def test_a_file_whose_code_the_answer_lacks_counts_as_not_read(
         ({"ending": "not-started", "reason": "no harness"}, "no run could start"),
         ({"ending": "refused", "refusal_cause": "run-folder"}, "no run can start from here"),
         ({**FINISHED, "withheld": "a call named another path"}, "the answer was held back"),
-        ({**FINISHED, "ending": "timed-out"}, "the run did not end in its time"),
         ({**FINISHED, "output": "I read it all."}, "the answer does not keep to its form"),
         ({**FINISHED, "output": '{"answers": 3}'}, "the answer does not show"),
     ],
-    ids=["no-runner", "no-folder", "withheld", "timed-out", "no-object", "no-code"],
+    ids=["no-runner", "no-folder", "withheld", "no-object", "no-code"],
 )
 def test_where_nothing_can_be_read_it_says_why_and_keeps_what_there_was(
     here: World, reviewer: Viewer, document: dict[str, Any], why: str
@@ -701,12 +763,139 @@ def test_where_nothing_can_be_read_it_says_why_and_keeps_what_there_was(
     reviewer.answer = {**FINISHED, "output": "", **document}
     done = here.run("research_read_passages", PRODUCT, *KNOB, DECIDED)
     assert done.code == 1
-    assert "Read 0 of the 1 passage" in done.out
+    assert "Read 4 of the 5 passages." in done.out
     assert f"Not read, 1 passage: {why}" in done.out
+    assert done.out.splitlines()[-1].startswith("With a new yes") and DECIDED not in done.out
     assert snapshot(here.root) == before
 
 
-def test_what_the_time_leaves_no_room_for_is_named_with_what_to_run_again(
+# --- a file that is too much for one run ----------------------------------------------------------
+
+CUT = {**FINISHED, "ending": "timed-out"}
+
+
+def test_a_run_cut_off_by_its_time_is_read_again_in_smaller_files_and_is_no_failure(
+    here: World, reviewer: Viewer
+) -> None:
+    keep(here, {f"page-{at}": f"Of counter {at}. " + "Words. " * 40 for at in range(12)})
+    reviewer.answer = CUT
+    done = here.run("research_read_passages", PRODUCT, *KNOB, DECIDED)
+    assert (done.code, done.err) == (0, "")
+    assert "Read 0 of the 12 passages; run it again to go on" in done.out
+    assert "To read in smaller files, 12 passages" in done.out
+    assert "did not end" not in done.out and "Not read" not in done.out
+    assert DECIDED in done.out.splitlines()[-1]
+    [whole] = [set(in_file(each)) for each in reviewer.handed]
+
+    reviewer.answer = nothing_said
+    files = of_the_last_call(here, reviewer, lambda: read(here, *KNOB))
+    assert len(files) >= LIMITS.split_again and set().union(*files) == whole
+    assert max(map(len, files)) <= len(whole) / LIMITS.split_again
+    assert "Nothing is left to read" in read(here, *KNOB)
+
+
+def test_no_file_of_several_passages_is_ever_read_twice_as_it_was_and_the_reading_ends(
+    here: World, reviewer: Viewer
+) -> None:
+    """One passage no run can finish: the files that hold it are cut off until it is alone, then
+    twice more, and then it is named and asked for no more."""
+    keep(here, {f"page-{at}": f"Of counter {at}. " + "Words. " * 40 for at in range(12)})
+    reviewer.answer = lambda handed: CUT if "page-7" in in_file(handed) else said(handed)
+    told = read_out(here)
+    with_it = [frozenset(f) for f in map(in_file, reviewer.handed) if "page-7" in f]
+    several = [each for each in with_it if len(each) > 1]
+    assert len(set(several)) == len(several) and with_it.count(frozenset({"page-7"})) == 2
+    assert all(later < earlier for earlier, later in zip(several, several[1:], strict=False))
+
+    assert "Read 11 of the 12 passages." in told[-1]
+    assert "Not read, and not tried again, 1 passage, `page-7`" in told[-1]
+    assert of_the_last_call(here, reviewer, lambda: read(here, *KNOB)) == []
+    again = read(here, *KNOB)
+    assert "Nothing is left to read. Read 11 of the 12 passages." in again and "`page-7`" in again
+    listed = ok(here, "research_read_passages", PRODUCT)
+    assert "0 of 12 passages left to read" in listed and "not tried again" in listed
+
+    # Other questions, and other words, are another matter.
+    reviewer.answer = nothing_said
+    [others] = of_the_last_call(here, reviewer, lambda: read(here, *KNOB, "neither"))
+    assert "page-7" in others
+    keep(here, {"page-7": "It clicks."})
+    assert of_the_last_call(here, reviewer, lambda: read(here, *KNOB)) == [{"page-7"}]
+
+
+def test_where_no_run_ever_ends_a_sketch_can_say_why_nothing_was_read(
+    here: World, reviewer: Viewer
+) -> None:
+    keep(here, {"manual": PASSAGES["manual"]})
+    reviewer.answer = CUT
+    first, second = read_on(here)
+    assert "run it again to go on" in first
+    assert "Read 0 of the 1 passage." in second and "not tried again" in second
+    # What is kept of why holds for its day, so the command says it again on another.
+    done = here.run("research_read_passages", PRODUCT, *KNOB, DECIDED, on=pd.LATER)
+    assert done.code == 0 and len(reviewer.handed) == 2
+    [failed] = reading.failed(here.root, PRODUCT, pd.LATER.isoformat()).values()
+    assert failed.why == "timed-out"
+
+
+def test_later_calls_go_on_under_one_yes_and_never_pass_the_sum_it_named(
+    here: World, reviewer: Viewer
+) -> None:
+    """Every run is cut off, so the most that can be read again is."""
+    many = {f"page-{at:03d}": f"Of counter {at}. " + "Words of it. " * 30 for at in range(300)}
+    keep(here, many)
+    [once, most], _ = said_before_the_yes(here)
+    reviewer.answer = CUT
+    told = read_on(here)
+    spent = sum(LIMITS.cents_of(len(each.files["passages.txt"])) for each in reviewer.handed)
+    # The lines around a file's passages count in what it costs, and not in the sum.
+    assert once < spent <= most + 0.1 * len(reviewer.handed)
+    assert "The sum you said yes to is used up." in told[-1]
+    assert told[-1].splitlines()[-1].startswith("With a new yes") and DECIDED not in told[-1]
+
+    # The next yes names a sum of its own, and has room for as much again.
+    started = len(reviewer.handed)
+    reviewer.answer = nothing_said
+    read_on(here)
+    assert len(reviewer.handed) > started
+
+
+def test_a_product_with_one_stubborn_passage_is_read_in_the_calls_and_the_sum_said_before_the_yes(
+    here: World, reviewer: Viewer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    keep(here, {f"page-{at:03d}": f"Of counter {at}. " + "Words. " * 57 for at in range(914)})
+    # Each call has time for as many runs as go at once, as where each takes its whole time.
+    started: dict[float, int] = {}
+
+    def has_room(by: float, _: object) -> bool:
+        started[by] = started.get(by, 0) + 1
+        return started[by] <= LIMITS.at_once
+
+    monkeypatch.setattr(pd.LIB["looking_run"], "has_whole_time", has_room)
+    [_, most], [once, in_all] = said_before_the_yes(here)
+    reviewer.answer = lambda handed: CUT if "page-010" in in_file(handed) else said(handed)
+    told = read_on(here)
+    assert once < len(told) <= in_all
+    assert "Read 913 of the 914 passages." in told[-1] and "`page-010`" in told[-1]
+    spent = sum(LIMITS.cents_of(len(each.files["passages.txt"])) for each in reviewer.handed)
+    assert spent < most
+    read_so_far = [int(re.findall(r"Read (\d+) of the 914", each)[0]) for each in told]
+    assert read_so_far == sorted(read_so_far) and 0 < read_so_far[0] < 300
+
+
+def test_a_yes_left_open_that_covers_no_run_any_more_asks_the_person(
+    here: World, reviewer: Viewer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reviewer.answer = CUT
+    assert "run it again to go on" in read(here, *KNOB)
+    before = len(reviewer.handed)
+    limited(monkeypatch, cents_answer=10_000.0)
+    done = here.run("research_read_passages", PRODUCT, *KNOB, DECIDED)
+    assert done.code == 3 and "US dollars" in done.out
+    assert len(reviewer.handed) == before
+
+
+def test_what_the_time_leaves_no_room_for_is_told_as_how_far_it_is_with_what_to_run_again(
     here: World, reviewer: Viewer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # The time of one run and a second more, of which the first run takes longer than that second.
@@ -718,10 +907,9 @@ def test_what_the_time_leaves_no_room_for_is_named_with_what_to_run_again(
 
     reviewer.answer = slow
     told = read(here, *KNOB)
-    assert "Read 1 of the 4 passages" in told
-    assert "Not read, 3 passages: too little of the call's time was left" in told
+    assert "Read 1 of the 4 passages; run it again to go on" in told
+    assert "Not read" not in told and "too little" not in told
     again = told.splitlines()[-1]
-    assert "The yes covers them" in again
     assert "read-passages cafe --thing 'steam knob' 'lets steam into the milk' worked" in again
     assert DECIDED in again
 
@@ -782,7 +970,6 @@ def test_past_what_one_yes_covers_the_passages_that_hold_a_name_are_read_first(
     told = read(here, *KNOB)
     assert {slug for each in reviewer.handed for slug in in_file(each)} == {"manual", "forum"}
     assert "Read 2 of the 4 passages" in told
-    assert "2 passages of those left are past what one yes covers" in told
 
 
 @pytest.mark.parametrize("held", ["{", "name: 3\n"])

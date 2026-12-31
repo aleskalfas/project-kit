@@ -4,7 +4,8 @@ passages read for each kind of them, and the answers that held. It is a working 
 it, and it can be made again. A passage whose words changed since counts as not read, and what was
 answered from it no longer stands. One that an answer was dropped from for its quote is left to read
 again too, so that the answer is not lost, and so is each of a run that gave as many answers as one
-may, since it was not read to its end. What else was answered from these stands.
+may, since it was not read to its end. What else was answered from these stands. One that was alone
+in the file of such a run counts as read, and is named as one that may say more.
 
 What a run came to waits in the agent workspace as soon as the run ended (`keep_waiting`), so that a
 call cut short loses nothing that was paid for. Each call takes what waits into the readings with
@@ -43,14 +44,17 @@ _NAMED = 40
 
 #: Under what a reading's file holds the passages to read again, where there are any.
 _AGAIN = "read-again"
+#: Under what it holds those that may say more than one run gives, where there are any.
+_MORE = "may-say-more"
 
 
 @dataclass(frozen=True)
 class Reading:
     """A reading: its product, the thing by its `name`, what it is for, and the questions `asked` of
     it, by their kind; for each kind the passages `read` for its questions, each slug with what
-    tells whether its words changed since; the slugs of those to read `again` for it; those of them
-    that address an AI, as they were read; and the answers."""
+    tells whether its words changed since; the slugs of those to read `again` for it, and of those
+    that say `more` than one run gives, though each was read alone; those of them that address an
+    AI, as they were read; and the answers."""
 
     product: str
     name: str
@@ -58,6 +62,7 @@ class Reading:
     asked: Mapping[str, tuple[str, ...]]
     read: Mapping[str, Mapping[str, str]]
     again: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    more: Mapping[str, frozenset[str]] = field(default_factory=dict)
     addressing: Mapping[str, str] = field(default_factory=dict)
     answers: tuple[Answer, ...] = ()
 
@@ -78,6 +83,15 @@ class Reading:
             for each in passages.values()
             if read.get(each.slug) != each.fingerprint or each.slug in again
         ]
+
+    def may_say_more(self, passages: Mapping[str, Passage]) -> set[str]:
+        """The slugs of those of `passages` that, as they stand, say more than one run gives."""
+        return {
+            slug
+            for kind, slugs in self.more.items()
+            for slug in slugs
+            if slug in passages and self.read.get(kind, {}).get(slug) == passages[slug].fingerprint
+        }
 
     def standing(self, passages: Mapping[str, Passage]) -> tuple[Answer, ...]:
         """The answers whose passage still stands among `passages` as it was read."""
@@ -100,6 +114,7 @@ class Reading:
         }
         read = {kind: held for kind, held in self.read.items() if kind not in afresh}
         again = {kind: held for kind, held in self.again.items() if kind not in afresh}
+        more = {kind: held for kind, held in self.more.items() if kind not in afresh}
         taken_over = {
             (kind, slug)
             for kind, held in later.read.items()
@@ -120,8 +135,11 @@ class Reading:
         for kind, held in later.read.items():
             read[kind] = {**read.get(kind, {}), **held}
             again[kind] = again.get(kind, frozenset()).difference(held)
+            more[kind] = more.get(kind, frozenset()).difference(held)
         for kind, slugs in later.again.items():
             again[kind] = again.get(kind, frozenset()) | slugs
+        for kind, slugs in later.more.items():
+            more[kind] = more.get(kind, frozenset()) | slugs
         return Reading(
             product=self.product,
             name=self.name,
@@ -129,6 +147,7 @@ class Reading:
             asked={**self.asked, **later.asked},
             read=read,
             again=again,
+            more=more,
             addressing={**self.addressing, **later.addressing},
             answers=(*filter(stays, self.answers), *later.answers),
         )
@@ -279,7 +298,10 @@ def _kept(root: Path, location: str, product: str) -> dict[str, Reading]:
 
 
 def _record(reading: Reading) -> dict[str, Any]:
-    again = {kind: sorted(slugs) for kind, slugs in reading.again.items() if slugs}
+    marked = {
+        key: {kind: sorted(slugs) for kind, slugs in held.items() if slugs}
+        for key, held in ((_AGAIN, reading.again), (_MORE, reading.more))
+    }
     return {
         "pkit_schema": layout.FACT_READING,
         "schema_version": _VERSION,
@@ -288,7 +310,7 @@ def _record(reading: Reading) -> dict[str, Any]:
         "purpose": reading.purpose,
         "questions": {kind: list(asked) for kind, asked in reading.asked.items()},
         "read": {kind: dict(read) for kind, read in reading.read.items()},
-        **({_AGAIN: again} if again else {}),
+        **{key: held for key, held in marked.items() if held},
         "addressing": dict(reading.addressing),
         "answers": [fact_answers.as_entry(each) for each in reading.answers],
     }
@@ -302,6 +324,7 @@ def _of_record(data: Mapping[str, Any]) -> Reading:
         asked={kind: tuple(asked) for kind, asked in data["questions"].items()},
         read={kind: dict(read) for kind, read in data["read"].items()},
         again={kind: frozenset(slugs) for kind, slugs in data.get(_AGAIN, {}).items()},
+        more={kind: frozenset(slugs) for kind, slugs in data.get(_MORE, {}).items()},
         addressing=dict(data["addressing"]),
         answers=fact_answers.of_entries(data["answers"]),
     )

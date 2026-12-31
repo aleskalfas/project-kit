@@ -10,7 +10,7 @@ import re
 import secrets
 import textwrap
 import unicodedata
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -143,16 +143,22 @@ def file_of(passages: Iterable[Passage], code: str) -> str:
     )
 
 
-def shared_out(passages: Sequence[Passage], most: int) -> list[tuple[Passage, ...]]:
-    """`passages`, in their order, shared over files of `most` bytes at the most. One that is longer
-    alone gets a file of its own."""
+def size_of(passages: Iterable[Passage]) -> int:
+    """How many bytes of a file give `passages`."""
+    return sum(len(each.block.encode("utf-8")) + 1 for each in passages)
+
+
+def shared_out(passages: Iterable[tuple[Passage, int]]) -> list[tuple[Passage, ...]]:
+    """`passages`, in their order, shared over files, each passage with the most bytes a file it is
+    in may hold. One that is longer alone gets a file of its own."""
     files: list[list[Passage]] = []
-    left = 0
-    for each in passages:
-        size = len(each.block.encode("utf-8")) + 1
-        if not files or size > left:
+    taken = most = 0
+    for each, its_most in passages:
+        size = size_of([each])
+        most = min(most, its_most)
+        if not files or taken + size > most:
             files.append([])
-            left = most
+            taken, most = 0, its_most
         files[-1].append(each)
-        left -= size
+        taken += size
     return [tuple(each) for each in files]

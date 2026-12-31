@@ -24,7 +24,8 @@ from _lib.research.facts.fact_readings import Reading
 class Basis:
     """What the run is given of the things: each of them; the answers, and how many more were too
     many for one run; the address each passage they name is from; how many passages research kept
-    for the product; and how many of these were read for every one of the things."""
+    for the product; how many of these were read for every one of the things; and how many of those
+    read may say more, since each gave as many answers as one run may."""
 
     things: tuple[Meant, ...]
     answers: tuple[Given, ...]
@@ -32,6 +33,7 @@ class Basis:
     sources: Mapping[str, str]
     passages: int
     passages_read: int
+    may_say_more: int
 
     @property
     def said(self) -> str:
@@ -61,6 +63,7 @@ def of(
         for kind, questions in reading.asked.items()
         for each in reading.unread(kind, questions, passages)
     }
+    more = {slug for reading in of_these for slug in reading.may_say_more(passages)} - unread
     return Basis(
         things=tuple(things),
         answers=tuple(answers),
@@ -68,6 +71,7 @@ def of(
         sources=_sources(root, location, product),
         passages=len(passages),
         passages_read=len(passages) - len(unread),
+        may_say_more=len(more),
     )
 
 

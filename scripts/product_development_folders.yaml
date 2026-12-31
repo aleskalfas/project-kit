@@ -86,6 +86,8 @@ folders:
     modules:
       - fact_answers
       - fact_basis
+      - fact_call
+      - fact_call_lines
       - fact_findings
       - fact_judging
       - fact_limits
@@ -93,11 +95,14 @@ folders:
       - fact_picture_faults
       - fact_picture_judging
       - fact_picture_reviews
+      - fact_plan
       - fact_questions
       - fact_readings
       - fact_reviewer
       - fact_reviews
+      - fact_tries
       - fact_verdicts
+      - fact_yes
   pictures:
     holds: >-
       Finding a picture, looking at it, and its rights.
