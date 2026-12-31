@@ -179,12 +179,14 @@ def test_the_shipped_declaration_refuses_every_confined_run_as_root(
     assert f"no probe confirmed a confined run as root on release {release} on {platform}" in reason
 
 
-def test_a_working_run_s_confirmations_are_those_the_run_on_2_1_358_passed(
+def test_the_working_run_on_2_1_358_confirms_only_the_routes_open_in_a_working_run_alone(
     sign_in: ModuleType,
 ) -> None:
-    """The pairs whose lines passed in the person's run of project-kit#4032, on Claude Code
-    2.1.358 and the sandbox runtime 0.0.84. It tried no file beneath a sign-in folder, and
-    only observed a check's reads of the sign-in files and the usual copies."""
+    """The person's run of project-kit#4032, on Claude Code 2.1.358 and the sandbox runtime
+    0.0.84, was a working run alone. A route a confined run opens too, such as a sign-in
+    variable's, waits for the probe's confined run on that release (ADR-120 point 3,
+    "Confirmed for each kind of run the route is open in"). The run only observed a check's
+    reads of the sign-in files and the usual copies."""
 
     def on(release: str) -> set[tuple[str, str]]:
         return {
@@ -194,12 +196,6 @@ def test_a_working_run_s_confirmations_are_those_the_run_on_2_1_358_passed(
         }
 
     assert on("2.1.358") == {
-        ("variable-to-shell", "credential-setting"),
-        ("file-to-shell", "credential-setting"),
-        ("file-to-file-tools", "read-deny"),
-        ("environment-to-shell", "process-namespace"),
-        ("environment-to-file-tools", "read-deny"),
-        ("proxy-password-to-shell", "sandbox-proxy"),
         ("usual-copy-to-shell", "credential-setting"),
         ("usual-copy-to-file-tools", "read-deny"),
         ("transcript-to-shell", "credential-setting-folder"),

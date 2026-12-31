@@ -225,7 +225,6 @@ _BOTH = (CONFINED, WORKING)
 _ON_LINUX = (
     Confirmation("2.1.346", "linux", _BOTH, False),
     Confirmation("2.1.347", "linux", _BOTH, False),
-    Confirmation("2.1.358", "linux", (WORKING,), False),
 )
 _USUAL_COPIES_ON_LINUX = (
     Confirmation("2.1.347", "linux", (WORKING,), False),
@@ -237,15 +236,16 @@ _USUAL_COPIES_ON_LINUX = (
 #: probe, run by hand, confirmed (project-kit#3548, project-kit#4032): Claude Code 2.1.346
 #: and 2.1.347 on Linux in a confined and a working run, of which 2.1.347 alone for the usual
 #: copies and a folder's deny, which 2.1.346's runs did not measure; 2.1.358 on Linux in a
-#: working run alone; 2.1.345 on macOS in a confined run; and the sandbox runtime 0.0.83 and
-#: 0.0.84 on Linux for a working run's checks. No probe ran as root. The scrub holds no
-#: confirmation until a release is declared for it (ADR-105 point 1).
+#: working run, for the usual copies and the session transcripts alone; 2.1.345 on macOS in a
+#: confined run; and the sandbox runtime 0.0.83 and 0.0.84 on Linux for a working run's
+#: checks. No probe ran as root. The scrub holds no confirmation until a release is declared
+#: for it (ADR-105 point 1).
 #:
-#: 2.1.358's run tried no file beneath a sign-in folder, and only observed a check's reads of
-#: the sign-in files and the usual copies, so those pairs name neither that release nor
-#: 0.0.84. So a working run is refused on 0.0.83, which no probe confirmed for the
-#: transcripts, and on 0.0.84 where a sign-in file or a usual copy exists. Only the adapter's
-#: author widens it, after the probe passes, as the tested range is widened.
+#: ADR-120 point 3 has a pair name a release only where the probe confirmed it in each kind
+#: of run its route is open in. 2.1.358's run was a working one alone, so of the pairs to the
+#: shell and the file tools only those two name it, whose routes a confined run never opens.
+#: The adapter's README lists the pairs that wait. Only the adapter's author widens the
+#: declaration, after the probe passes, as the tested range is widened.
 DECLARATION: tuple[Declared, ...] = (
     Declared(
         "variable-to-shell",

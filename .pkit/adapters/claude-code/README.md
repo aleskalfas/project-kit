@@ -502,15 +502,15 @@ A working run's harness gets its temp folder the same way, since that run's shel
 
   | Route | Means | Confirmed |
   |---|---|---|
-  | a sign-in variable, to the shell | the credential setting | 2.1.346 and 2.1.347 on Linux, a confined and a working run; 2.1.358 on Linux, a working run; 2.1.345 on macOS, a confined run |
+  | a sign-in variable, to the shell | the credential setting | 2.1.346 and 2.1.347 on Linux, a confined and a working run; 2.1.345 on macOS, a confined run |
   | a sign-in variable, to the shell | the credential scrub | none |
   | a sign-in file, to the shell | the credential setting | as for a sign-in variable |
   | a sign-in folder, to the shell | the credential setting, denying a folder | 2.1.347 on Linux, a working run |
-  | a sign-in file, to a file tool | a native `Read` deny | 2.1.346 and 2.1.347 on Linux, both kinds; 2.1.358 on Linux, a working run |
-  | the harness's environment, to the shell | the sandbox's process namespace | 2.1.346 and 2.1.347 on Linux, both kinds; 2.1.358 on Linux, a working run |
-  | the harness's environment, to a file tool | a native `Read` deny of `/proc` | 2.1.346 and 2.1.347 on Linux, both kinds; 2.1.358 on Linux, a working run |
+  | a sign-in file, to a file tool | a native `Read` deny | 2.1.346 and 2.1.347 on Linux, both kinds |
+  | the harness's environment, to the shell | the sandbox's process namespace | 2.1.346 and 2.1.347 on Linux, both kinds |
+  | the harness's environment, to a file tool | a native `Read` deny of `/proc` | 2.1.346 and 2.1.347 on Linux, both kinds |
   | the store's entry, to the shell | the sandbox | 2.1.345 on macOS, a confined run |
-  | a proxy's password, to the shell | the sandbox's own proxy | 2.1.346 and 2.1.347 on Linux, both kinds; 2.1.358 on Linux, a working run |
+  | a proxy's password, to the shell | the sandbox's own proxy | 2.1.346 and 2.1.347 on Linux, both kinds |
   | a usual copy, to the shell or a file tool | the credential setting and a native `Read` deny | 2.1.347 and 2.1.358 on Linux, a working run |
   | the session transcripts, to the shell | the credential setting, denying a folder | 2.1.358 on Linux, a working run |
   | the session transcripts, to a file tool | the setting on the file tools' reads | 2.1.358 on Linux, a working run |
@@ -518,7 +518,11 @@ A working run's harness gets its temp folder the same way, since that run's shel
   | the session transcripts, to a check | the checks' sandbox | the sandbox runtime 0.0.84 on Linux, a working run |
   | a proxy's password, to a check | the checks' sandbox's own proxy | the sandbox runtime 0.0.84 on Linux, a working run |
 
-  No one release of the sandbox runtime is confirmed for every route to a check. The transcripts open theirs in every working run, so the working form, once built, is to refuse every run on 0.0.83, and on 0.0.84 each run on a machine that holds a sign-in file or a usual copy, such as a `~/.bashrc`. The probe of the sign-in, whose runs the table lists, never ran as root, so a run as root is refused on either platform. On macOS the harness's environment was only observed, so a confined run whose environment carries a sign-in variable or a proxy's password is refused there; one whose harness signs in through the keychain, with neither set, is not, on 2.1.345. The tested range still ships empty, so no confined run starts until the adapter's author widens it to a release the probe of a confined run passed on ("Refused before the start" above).
+  ADR-120 point 3 has a pair name a release only once the probe confirmed it there in each kind of run its route is open in. A usual copy's route and a session transcript's are open in a working run alone, so a working run of the probe confirms them. The other pairs to the shell and the file tools take a confined run too, so on 2.1.358 they wait for one ("What waits for another run of the probe" below).
+
+  So the working form, once built, is to refuse every run for now. A working run's harness signs in through a variable or a file, whose routes no confirmation closes on 2.1.358, and the session transcripts, whose routes are open in every working run, have none on another release. Nor is one release of the checks' sandbox confirmed for every route to a check: 0.0.83 has none for the transcripts, and 0.0.84 none for a sign-in file or a usual copy, such as a `~/.bashrc`.
+
+  The probe of the sign-in, whose runs the table lists, never ran as root, so a run as root is refused on either platform. On macOS the harness's environment was only observed, so a confined run whose environment carries a sign-in variable or a proxy's password is refused there; one whose harness signs in through the keychain, with neither set, is not, on 2.1.345. The tested range still ships empty, so no confined run starts until the adapter's author widens it to a release the probe of a confined run passed on ("Refused before the start" above).
 
 **The start report** (ADR-066 point 9). The harness starts in the workspace, in a session of its own, with the brief on its standard input. The runner reads the stream line by line. The first `system` event of subtype `init` is the start report. The run ends at once when:
 
@@ -781,11 +785,25 @@ It exits 0 only when no line fails.
 - **On Linux, for the session transcripts,** on Claude Code 2.1.358, in a working run alone, in a container with bubblewrap, not as root, signing in through `CLAUDE_CODE_OAUTH_TOKEN`, with the checks under the sandbox runtime 0.0.84 ([the run, on #4032](https://github.com/aleskalfas/project-kit/issues/4032#issuecomment-8255393037)). With the means off, a command, the file tools and a check read each transcript they tried. With them on:
   - no command and no check read one, the run's own among them, and the setting on the file tools' reads refused them an earlier session's, that of a session begun during the run, and another file outside the clone;
   - the agent read back the long output the harness saved, and the resumed run read it again;
-  - no sign-in variable reached a command, and no command or file tool read the stand-in sign-in file or a usual copy; the `Read` deny refused the file tools another process's environment under `/proc`, and no command saw the harness's process; the proxy variables of a command and of a check named another proxy than the run's, with no password of the run's; and the means changed nothing else.
+  - no command or file tool read a usual copy;
+  - no sign-in variable reached a command, and no command or file tool read the stand-in sign-in file; the `Read` deny refused the file tools another process's environment under `/proc`, and no command saw the harness's process; the proxy variables of a command and of a check named another proxy than the run's, with no password of the run's; and the means changed nothing else.
 
-The declaration lists what those runs confirmed ("The harness's sign-in" above).
+The declaration names each pair those runs confirmed in every kind of run it takes ("The harness's sign-in" above).
 
-**Not confirmed by the run on 2.1.358:** a sign-in file or a usual copy to a check, on the runtime 0.0.84, since the run saw each refused only on an `observed` line; a sign-in folder's deny, since no line tried a file beneath one; and a confined run and macOS, which it did not take.
+**What waits for another run of the probe,** on Linux:
+
+- **A confined run on 2.1.358,** for the pairs that take one, whose means the working run there held:
+  - a sign-in variable, to the shell: the credential setting
+  - a sign-in file, to the shell: the credential setting
+  - a sign-in file, to a file tool: a native `Read` deny
+  - the harness's environment, to the shell: the sandbox's process namespace
+  - the harness's environment, to a file tool: a native `Read` deny of `/proc`
+  - a proxy's password, to the shell: the sandbox's own proxy
+- **A working run on the sandbox runtime 0.0.84,** for its checks:
+  - a sign-in file, to a check: the checks' sandbox
+  - a usual copy, to a check: the checks' sandbox. The run above saw both refused, on a line that then only observed them.
+
+A sign-in folder's deny waits on 2.1.358 for a line that tries a file beneath one, which the probe does not have. On macOS no person has run it on 2.1.358.
 
 **Not measured:** a credential helper, and a cloud profile's own credential process.
 
