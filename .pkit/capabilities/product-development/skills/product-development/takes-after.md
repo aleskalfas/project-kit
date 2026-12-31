@@ -16,11 +16,11 @@ What a product has is often thought up from something real: an old lever, a mend
 
 **When.** The person says that something of theirs came from a real thing, as in "it should go back slowly, like that old lever", or "our class could open as that dance did". It may come up as you shape the product, look at pictures, or list what a sketch lacks. Where you only suspect it, ask once. A no holds.
 
-1. **Find the real thing** among the field places `pkit product show <product>` lists. Where none describes it, offer to write it down first, as `field-places.md` says: this can only name what stands there. Their own thing has to stand in the product's tree too (`sketching.md`, step 2).
+1. **Find the real thing** among the used things of the field places `pkit product show <product>` lists. Where none is it, offer to write it down first, as `field-places.md` says in its step 2, a dance or a repair too. Of a thing made of pieces, name the whole where what they take shows only in how the pieces work together, or where a piece beside it shows the value, and else the piece. Their own thing has to stand in the product's tree too (`sketching.md`, step 2).
 2. **Read all that is written of it,** with `pkit product show <thing>`. Where the field has models, ask which one they mean, unless they said so. None named means the thing in general.
 3. **Draft what to take, in their words:** a sentence, such as "One slow pull, then it goes back by itself". Add nothing they did not say, though it stands there.
-4. **Run the command without `--person-decided`.** It prints all that is written of the thing, and would be kept beside their words.
-5. **Show them** their words, the few things written that bear on them, whatever goes against them, and how many more there are. On their yes, run it again with the flag:
+4. **Run the command without `--person-decided`.** It prints all that is written of the thing, and what their notes keep open there.
+5. **Show them** their words, the few things written that bear on them, whatever goes against them, each open question about it, and how many more there are. On their yes, run it again with the flag:
 
    ```
    pkit product element takes-after new <element> <thing> --take "<what to take>" [--models <model>...] --person-decided
@@ -37,29 +37,29 @@ The commands say which files go into one commit with this one.
 
 ## 2. What a sketch is given of it
 
-A sketch request that draws such a thing is refused until you say what its sketcher is given of the real one (`sketching.md`, step 4). The refusal lists all that is written of it, each by a name. Settle this before you have the words of a sketch judged, since `--judge` is refused until then too.
+A sketch request that draws such a thing is refused until you say what its sketcher is given of the real one (`sketching.md`, step 4). The refusal lists all that is written of it, each by a name. `--judge` is refused too, so settle this first.
 
 1. **Pick the few that matter,** three to five for each real thing: those that answer the questions fit for it (`questions-of-a-thing.md`), and that the sketch's own question hangs on. They go after the two they belong to, `--brings <element>:<thing> <name>...`.
-   - **A question nothing answers is worth a line,** by its name there, such as `worked-6` or `runs-4`, or by the part of the thing, such as `showed-effect`. The command says whether it is *not found* or *not written yet*, never you. Where it says that an agent read an answer, offer to write that down first, as `field-places.md` says.
+   - **A question nothing answers is worth a line,** by its name there, such as `worked-6` or `runs-4`, or by the part of the thing, such as `showed-effect`. Check first that no line you give answers it, nor the piece the command names. The command says whether it is *not found* or *not written yet*. Say "open in your notes" where a question it lists as open asks the same. Where an agent read an answer, offer to write that down first.
    - **Two that disagree** come both.
    - **Of another model** one comes only for a question left open, after that question: `worked-2=<name>`. Say whose it is.
-2. **Name what goes against what they said to take,** or against how their own thing works: `--goes-against <element>:<thing> <name>...`. No command can tell, so hold each line of the list against their words.
+2. **Name what goes against what they said to take,** or against how their own thing works: `--goes-against <element>:<thing> <name>...`. No command can tell, so hold each line of the list against their words. The sketcher is told so too, of a line it gets.
 3. **Say what was found otherwise.** Where a reading or a review of the words says otherwise than a line you show, `--otherwise <element>:<thing> <name> "<what it says>"`. The sketcher is not given that.
 4. **Show it in the proposal,** after how each thing works:
-   - **What they said to take, first.** The sketcher always gets it.
+   - **What they said to take, first.**
    - **A short line for each,** in the words that are written, with the model where it is not the one they mean, or that the source names none.
    - **What goes against their words, always,** given or not, and marked so. Put what was found otherwise beside its line.
    - **How many more are written,** for them to ask for, and how many were held back, since their source addresses an AI.
-   - **Once, that nobody reviewed these lines.** What is written rests on its sources and their yes. A review holds only real things that are drawn against the sources.
-5. **They may drop any line,** or all of it, `--brings-nothing-of <element>:<thing>`. The sketcher gets nothing you did not show.
+   - **Once, that nobody reviewed these lines.**
+5. **They may drop any line,** or all of it and their own words with it, `--brings-nothing-of <element>:<thing>`. The sketcher gets nothing you did not show.
 
-**Where the sketch shows a real thing too,** keep the whole proposal under 1500 characters, which is two or three screens of a phone. Say what is real and what is theirs in the first lines. What the review left comes in five lines at most, as `fact-review.md` says, and then what their own thing takes after. Say each thing once: what no source tells may stand among the answers, and need not come again with the review. The example below shows a whole one. A thing drawn as it really was is given nothing of this, though it takes after something: say so in a line.
+**Where the sketch shows a real thing too,** say what is real and what is theirs in the first lines. What the review left comes before what their own thing takes after. Say each thing once: what no source tells may stand among the answers, and need not come again with the review. The example below shows a whole one. A thing drawn as it really was is given nothing of this, though it takes after something: say so in a line.
 
 **Nothing comes of it** where what is written changed and they have not answered yet, or where the real thing was set aside. The question says so. Take their answer first (step 3), then propose the sketch.
 
 **A sketch drawn again** proposes the same lines, as they are now written. Show them again, and what was given before and is written no longer.
 
-**Once it is drawn,** `pkit product show <sketch>` says where the sketcher did not say that it read the lines. Tell them so, and look at that thing in the pictures twice. Where its message says that a line differs from what was asked, or suggests more, put it to them.
+**Once it is drawn,** `pkit product show <sketch>` says where the sketcher did not say that it read the lines. Tell them so, and look at that thing in the pictures twice.
 
 ## 3. When what is written says otherwise
 

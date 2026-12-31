@@ -47,7 +47,8 @@ Go through each report's findings, one after another. For each record a finding 
 **What to look for, and where it goes.** Ask of the work and of each thing what fits it, as `questions-of-a-thing.md` says:
 
 - **A control:** what showed the value and said when to stop goes under `showed-effect`, the rest under `how-worked`.
-- **What ran:** into the account. Each step says who did it, in the order they came, and how long it took. What started it stands in the first step, or under `received` where it came from another place. The sign to go on or to stop stands in the step it ended. Where it was a thing people went by, such as a bell or a called word, it is a used thing too. What varied is a statement of its own, with the day or the circumstance in `holds-for`. How long the whole took goes into the last step.
+- **What ran:** into the account. Each step says who did it, in the order they came, and how long it took. What started it stands in the first step, or under `received` where it came from another place. The sign to go on or to stop stands in the step it ended, and is a used thing too where people went by it, such as a bell. What varied is a statement of its own, with the day or the circumstance in `holds-for`. How long the whole took goes into the last step.
+- **What ran, and an idea of theirs takes after,** such as a round dance or how a wheel was trued: a used thing, since only one can be named (`takes-after.md`, step 1). Its steps go under `how-worked`, a statement each, and its sign to go on or to stop under `showed-effect`. The account names it in one step, and tells none of it again.
 - **What is neither:** who used it, and for what, goes under `purpose`. The rest goes under `how-worked`, in words of its use: "It was worn over two petticoats, of brown wool, down to the ankle." A room may be the place itself, and its account's `purpose` then holds all four.
 
 Keep what no passage answers as one question for each thing, or for the run, so that a later sketch fills none of it in.
@@ -78,7 +79,7 @@ Take the yes as "Asking a judgement" in `product-development.md` says, from its 
 pkit product place write <place>
 ```
 
-**Where something of theirs takes after a thing here,** the draft names each for which it fills a gap. Go by `takes-after.md`, its step 4, before you show it: what is new may go against what they said to take, or answer what a sketch was told was not found. Then say so beside that statement, and give the command `--goes-against` or `--answers-request` on their yes. Of a statement that changed, the write itself says what needs a look: take it up by that part's step 3.
+**Where something of theirs takes after a thing here,** the draft names each for which it fills a gap. Go by `takes-after.md`, its step 4, before you show it. Of a statement that changed, the write itself says what needs a look: take it up by that part's step 3.
 
 Show them the whole of it, in this order:
 

@@ -459,6 +459,8 @@ def test_the_example_of_a_control_that_stops_in_between_runs_as_it_stands(quoted
     reading, _ = _fenced(_section(_text(SKETCHING), STOPS_IN_BETWEEN))
     command, _ = _run(reading)
     words = shlex.split(reading)[len(PRODUCT.split()) + len(command) :]
+    asked = here.run(REGISTERED[command], *words[:-1])
+    assert (asked.code, words[-1]) == (3, DECIDED), "the yes answers the question that names a sum"
     ok(here, REGISTERED[command], *words)
     assert isinstance(here.pkit, Viewer)
     here.pkit.answer = all_hold
@@ -549,11 +551,17 @@ def mending(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     return world
 
 
+def _said_to_them(text: str) -> list[str]:
+    """Each message to the person that `text` quotes."""
+    quoted_there = re.findall(r"(?:^>.*\n)+", text, re.MULTILINE)
+    return [re.sub(r"^> ?", "", each, flags=re.MULTILINE) for each in quoted_there]
+
+
 def _proposed() -> str:
     """What the person is shown before their yes to the sketch of that example."""
-    quoted_there = re.findall(r"(?:^>.*\n)+", _section(_text(TAKING_AFTER), BOTH), re.MULTILINE)
-    [proposal] = [each for each in quoted_there if GIVEN in each]
-    return re.sub(r"^> ?", "", proposal, flags=re.MULTILINE)
+    shown = _said_to_them(_section(_text(TAKING_AFTER), BOTH))
+    [proposal] = [each for each in shown if GIVEN in each]
+    return proposal
 
 
 def _alike(words: str) -> str:
@@ -602,6 +610,10 @@ def test_the_example_of_what_an_idea_takes_after_runs_as_it_stands(mending: Worl
     assert "needs a look" not in ok(here, "status")
 
 
-def test_the_proposal_with_a_review_and_what_an_idea_takes_after_is_as_short_as_asked() -> None:
-    [most] = re.findall(r"under (\d+) characters", _text(TAKING_AFTER))
-    assert len(_proposed()) < int(most)
+def test_each_proposal_of_the_examples_is_as_short_as_asked() -> None:
+    """Where one message proposes several, each has its share of it. Each tells its first frame."""
+    [most] = re.findall(r"under (\d+) characters", _text(SKETCHING))
+    shown = [each for name in (SKETCHING, TAKING_AFTER) for each in _said_to_them(_text(name))]
+    proposals = [(each, len(re.findall(r"^1\. ", each, re.MULTILINE))) for each in shown]
+    assert sorted(many for _, many in proposals if many) == [1, 1, 1, 2]
+    assert [each for each, many in proposals if many and len(each) >= many * int(most)] == []

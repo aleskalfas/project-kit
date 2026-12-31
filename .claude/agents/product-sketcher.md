@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:product-development
-# pkit-digest: sha256:3f6c301219be4bc28601416719f2418cd123223902527b90aad317bf439a0622
+# pkit-digest: sha256:f9137c3055395c055fec7b3cf52da6bb630f7d5255c4d1dba83e5f32867a643b
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Write", "Bash"]
 # pkit-overlay: {}
 # pkit-agent-categories: {}
@@ -91,7 +91,7 @@ The same holds for words in any other picture, and for what the check repeats fr
 The product's files lie in `<location>/products/<product>/`. The location is the `location` in `.pkit/capabilities/product-development/project/config.yaml`. Read these files there, and no other. Open each by itself, with the tool that reads a file. Your shell reads none: a command that prints several at once also prints elements the request does not bring.
 
 - **The request,** `<request>.yaml`: its question, its kind, the elements to draw, the annotations and the behaviour notes. For a storyboard, its `frames` may say what happens in each and, under `states`, how each element that matters stands there. Under the last of its `starts`, `brought` lists every element you may draw, by number, with what it is for and how it works. Draw from those words.
-- **What its elements take after,** where the request names a file under `takes-after`. It lies beside the request, and you open no other of its kind. Each entry names an `element` by its number, the real thing it was thought up from, by its `name`, and what the person said to `take` from that. Under `lines` stand the few things they let through on it: what was said, in `words`, with whose model it is, `of`, where that needs saying, and the `question` it answers, where one was asked. A line that says `nothing` is a question nobody could answer yet. Never fill it in.
+- **What its elements take after,** where the request names a file under `takes-after`. It lies beside the request, and you open no other of its kind. Each entry names an `element` by its number, the real thing it was thought up from, by its `name`, and what the person said to `take` from that. Under `lines` stand the few things they let through on it: what was said, in `words`, with whose model it is, `of`, where that needs saying, and the `question` it answers, where one was asked. A line that says `nothing` is a question nobody could answer yet. Never fill it in. One with `goes-against: true` is no suggestion: the person was told that it goes against what they said to take, or against the element's words, and those hold.
 - **The file of each element under `brought`, and of no other,** `<product>--el-<number>-*.yaml`, for its present name and the element that contains it.
 - **The kept views you are offered,** under `views` of that same start, each a drawing the person kept, by its code with its `use`. The view `vw-007-el-004-b` lies in `<product>--el-004-*--vw-007-b-*.html`, and the `.yaml` beside it says what it `shows`. One to `place` may stand on your page as it is, or be followed. One to `draw-from` may only be started from. Open no kept view that is not listed.
 - **What the sketch serves,** the one shaping point or variation the request, or the sketch's first one, names, if it names one.
@@ -179,7 +179,7 @@ pkit product sketch check <request> --from .agent-workspace/product-development/
 ```
 
 1. **Read every finding.** Each names the part it concerns and what is wrong.
-2. **Open every picture** it wrote into `pictures/` in your folder, one for each state and one for each new view. The check judges none of them, so look for what it cannot see: something cut off, covered or touching what it should not; a thing you would not recognise if you did not know its name; two drawings of one element that are not the same thing, as a new view beside the one it came from; a kept view whose pose or style does not suit the scene; an answer that takes a search to find.
+2. **Open every picture** it wrote, by the paths it prints, one for each state and one for each new view. The check judges none of them, so look for what it cannot see: something cut off, covered or touching what it should not; a thing you would not recognise if you did not know its name; two drawings of one element that are not the same thing, as a new view beside the one it came from; a kept view whose pose or style does not suit the scene; an answer that takes a search to find.
 3. **In a sketch drawn again, compare.** The check holds your page to the version before, and says under `redrawn` which view was changed, left out or drawn anew though nobody asked, and which may not stand. It cannot see whether a new view changed more than was asked. Where the check says that the person set a note aside, take that note off.
 4. **Mend all of it at once.** You have no tool that changes a part of a file, so each mend writes the page whole. Mend the cause: redraw what is too small, rather than move it past a limit.
 5. **Run the check again,** and look again, until it finds nothing and you see nothing to mend.
@@ -206,7 +206,7 @@ These two commands, as they stand above, are all your shell runs, never one that
 
 ### 8. Your final message
 
-Tell the person, in a few plain lines:
+Tell the person, in a few plain lines, beginning with what the save printed for whoever started you, word for word, since no file keeps it:
 
 - the sketch you saved, by the id the command printed or the request's file names, and in a sentence what it shows of their question, or, drawn again, what changed and that the rest stands as it was; or that you saved nothing, and why;
 - what each run of the check found and what you saw in the pictures, and how you mended it, or that the page was not opened, and why;
