@@ -1,0 +1,14 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  The agent that looks at a picture gives it a short name beside its title,
+  the main thing's name alone in four words at most, such as "Lever machine"
+  for "Lever espresso machine, seen from the left" (#4354, DEC-013 point 1).
+  A first and a second look both give one, and the record of a report's
+  pictures keeps it. A record without one stays valid. Such a picture is shown
+  by a name cut from its title, from the first thing named in it or, where
+  nobody looked, by its caption's first words. `pkit product show <report>`
+  gives each kept picture's short name beside its code. The page of a report's
+  pictures keeps its titles.

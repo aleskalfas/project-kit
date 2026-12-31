@@ -140,9 +140,9 @@ def of_report(note: Mapping[str, Any], kept: Sequence[Kept], untold: str | None)
 
 
 def _kept(picture: Kept) -> list[str]:
-    """All that is said of a picture a report keeps, with its file, and whether opening it waits
-    for the person's word."""
-    lines = [picture.code]
+    """All that is said of a picture a report keeps, after its code and its short name, with its
+    file, and whether opening it waits for the person's word."""
+    lines = [f"{picture.code}  {picture.short_name}"]
     if picture.awaits_yes:
         lines.append(f"  {_AWAITS}")
     if picture.waits:

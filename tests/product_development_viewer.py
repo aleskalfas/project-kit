@@ -35,6 +35,7 @@ WORDS = (
 #: What a look keeps of a picture that shows what was looked for.
 SEEN: dict[str, Any] = {
     "title": "Chrome lever with a wooden handle",
+    "short-name": "Lever",
     "visible": "A chrome lever with a wooden handle, close up.",
     "lettering": "SHUT THE STEAM FIRST",
     "to-the-viewer": {"any": False, "asks": None},

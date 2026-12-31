@@ -94,10 +94,10 @@ def picture(number: int, shown: str | None) -> dict[str, Any]:
 
 
 def without_places(seen: dict[str, Any]) -> dict[str, Any]:
-    """The description `seen` as one kept before DEC-013 is: with no title and no place, a name as
-    the viewer then wrote it."""
+    """The description `seen` as one kept before DEC-013 is: with no title, no short name and no
+    place, a name as the viewer then wrote it."""
     older = copy.deepcopy(seen)
-    del older["title"]
+    del older["title"], older["short-name"]
     for thing in older["things"]:
         del thing["at"]
         thing["name"] = thing["name"].lower()
@@ -437,6 +437,24 @@ def test_a_title_the_agent_gave_heads_the_picture(placed: World) -> None:
     [head] = [tag for tag in articles(root)["pic-002"].all() if tag.name == "h2"]
     assert head.words == "Lever machine, Milan"
     assert "Lever machine, Milan" in told_in_show(placed)["pic-002"]
+
+
+def test_show_names_each_picture_shortly_whatever_its_record_holds(placed: World) -> None:
+    named = {code: said.partition("\n")[0] for code, said in told_in_show(placed).items()}
+    assert named["pic-002"] == "002  Lever machine"
+    assert named["pic-005"] == "005  Brewing lever"
+    assert named["pic-004"] == "004  The lever, from side 4"
+
+
+def test_the_page_keeps_the_title_of_a_picture_with_a_short_name(placed: World) -> None:
+    record = placed.read(RECORD)
+    record["pictures"][1]["description"]["short-name"] = "Bar counter"
+    write(placed.root, RECORD, record)
+    root = markup_of(placed)
+    [head] = [tag for tag in articles(root)["pic-002"].all() if tag.name == "h2"]
+    assert head.words == "Lever machine, Milan"
+    assert "Bar counter" not in root.words
+    assert told_in_show(placed)["pic-002"].startswith("002  Bar counter\n")
 
 
 def test_a_picture_kept_without_places_shows_no_number(here: World) -> None:

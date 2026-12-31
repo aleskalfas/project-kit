@@ -81,10 +81,13 @@ look:
   small-side: 250
 
 # The most characters of each text of a description, the most things it names, and the most points it
-# gives for one. A longer text is cut. A record written before descriptions had a title may hold a
-# longer name, so the record's schema allows one.
+# gives for one. A longer text is cut, and so is a short name of more words than it may have. A
+# record written before descriptions had a title may hold a longer name of a thing, so the record's
+# schema allows one.
 description:
   title: 60
+  short-name: 60
+  short-name-words: 4
   visible: 700
   lettering: 400
   asks: 200
