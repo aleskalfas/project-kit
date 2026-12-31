@@ -6,24 +6,25 @@
 # ]
 # ///
 """product-development capability — sketch request judge, `pkit product sketch request judge <id>
-[--person-decided]`: have the words of a sketch request already written, of how something real was,
-held against what research found (DEC-015 points 4 and 5), as `sketch request new` and `redraw` do
-with `--judge` before one is written. It is for a request whose words changed since they were
-judged, on which no sketcher is started, and for one that holds no review.
+[--again] [--person-decided]`: have the words of a sketch request already written, of how something
+real was, held against what research found (DEC-015 points 4 and 5), as `sketch request new` and
+`redraw` do with `--judge` before one is written. It is for a request whose words changed since they
+were judged, on which no sketcher is started, and for one that holds no review.
 
 One run of the capability's fact reviewer gets the answers read for the request's real things, its
 words as they now stand, claim by claim, what an agent saw in its pictures, and what the last review
 found. It gives each claim a verdict, and says what the words leave out. The new review joins those
 the request has, in the file beside it, and is the one that counts. Where no run could be made, or
-one gave nothing, that is kept with why, unless a review of the very same words stands. The project
-is written as soon as the run ends, with no other question: a review is an agent's word, and going
-on against one is the person's, `sketch request record-start --despite`.
+one gave nothing, that is kept with why, unless a review of the very same words stands. Where one
+stands already, no run is started, and what it found is said again, unless `--again` asks for
+another. The project is written as soon as the run ends, with no other question: a review is an
+agent's word, and going on against one is the person's, `sketch request record-start --despite`.
 
 Prints what the review came to, then each finding, the worst first, with the quotes it rests on.
-What is left out and misleads nobody is only counted: `pkit product show` lists it.
-Refused for a request the location does not hold, one that does not show how it was, and one with a
-real thing nothing was read for. The person's word to what the run may cost and how long it may
-take: asked at a terminal, needed off one.
+What is left out and misleads nobody is only counted: `pkit product show` lists it. Refused for a
+request the location does not hold, one that does not show how it was, and one with a real thing
+nothing was read for. The person's word to what the run may cost and how long it may take: asked at
+a terminal, needed off one.
 
 Exit codes:
   0  judged, whatever was found
@@ -60,10 +61,12 @@ def parser() -> argparse.ArgumentParser:
         "what research found, once they changed since they were judged, or where it holds no "
         "review. Prints what the review came to, then each finding, the worst first, with the "
         "quotes it rests on, and keeps it beside the request. It costs a run of an agent: asked "
-        f"at a terminal, needed off one. {fact_limits.time_told(fact_limits.read().judging)}",
+        "at a terminal, needed off one. Words judged already are not judged again: it prints what "
+        f"was found. {fact_limits.time_told(fact_limits.read().judging)}",
         epilog="Example: pkit product sketch request judge cafe--rq-001-steam-knob",
     )
     made.add_argument("id", help="The request's id, such as `cafe--rq-001-steam-knob`.")
+    sketch_review_writes.again_flag(made)
     acting.person_decided(made)
     return made
 
@@ -79,11 +82,17 @@ def run(args: argparse.Namespace, ctx: Context) -> int:
             f"the sketch request `{request_id}` does not show how something real was, so there is "
             f"nothing to hold it against"
         )
+    listed_by = f"`pkit product show {request_id}` lists them"
     before = sketch_reviews.latest(held, request_id)
+    stood = before is not None and sketch_review_writes.stands(before, proposal)
+    if before is not None and stood and not args.again:
+        ctx.say(sketch_review_writes.NOT_AGAIN)
+        sketch_review_writes.say(ctx, before, listed_by=listed_by)
+        return acting.DONE
     review = sketch_judging.judged(
         ctx, held, product, proposal, before, decided=args.person_decided
     )
-    if sketch_review_writes.stands_before(before, review, proposal):
+    if review.not_reviewed is not None and stood:
         ctx.say(f"{sketch_review_lines.summary(review)}. The earlier review of these words stands.")
         return acting.REFUSED
     with numbering.locked(ctx.root):
@@ -91,7 +100,7 @@ def run(args: argparse.Namespace, ctx: Context) -> int:
         every = sketch_reviews.of_request(recording.held(files), request_id)
         rel = sketch_review_files.put(files, request_id, request.rel, [*every, review])
         acting.content(ctx, files, f"Kept the review of `{request_id}`: `{rel}`.")
-    sketch_review_writes.say(ctx, review, listed_by=f"`pkit product show {request_id}` lists them")
+    sketch_review_writes.say(ctx, review, listed_by=listed_by)
     return sketch_review_writes.code_of(review)
 
 

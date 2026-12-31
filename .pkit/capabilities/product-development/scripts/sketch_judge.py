@@ -5,7 +5,7 @@
 #   "ruamel.yaml==0.19.1",
 # ]
 # ///
-"""product-development capability — sketch judge, `pkit product sketch judge <id>
+"""product-development capability — sketch judge, `pkit product sketch judge <id> [--again]
 [--person-decided]`: have the finished pictures of a saved sketch of how something real was held
 against the words it was drawn from and what research found (DEC-015 point 6). `sketch request
 judge` holds the words before anything is drawn, and this the drawing.
@@ -22,7 +22,8 @@ not judge. What it finds changes nothing of the sketch: a redraw is the person's
 The review is kept beside the request the sketch was drawn for, under the reviews of its words, and
 is of this very drawing: one drawn again, or changed by hand, has none until it is judged. Where no
 picture can be made, nothing answers for the real things or the run gave nothing, *pictures not
-reviewed* is kept, with why, unless a review of the very same drawing stands.
+reviewed* is kept, with why, unless a review of the very same drawing stands. Where one stands
+already, no run is started, and what it found is said again, unless `--again` asks for another.
 
 Prints what each fault is, with what the pictures go against, and what nobody looked at.
 Refused for an id that names no sketch, for a sketch that does not show how something real was, one
@@ -54,8 +55,10 @@ from _lib.sketches.reviews import (
     sketch_picture_lines,
     sketch_picture_reviews,
     sketch_review_files,
+    sketch_review_writes,
 )
 from _lib.sketches.reviews.sketch_picture_judging import Drawn
+from _lib.sketches.reviews.sketch_picture_reviews import PictureReview
 
 _SAVES = "a review of a sketch's pictures"
 
@@ -67,7 +70,8 @@ def parser() -> argparse.ArgumentParser:
         "against the words it was drawn from and what research found. Prints what was found, with "
         "the quotes it rests on, and keeps it beside the sketch's request. It changes nothing of "
         "the sketch, and does not judge how it looks. It opens the page in a browser you have, and "
-        "costs a run of an agent: asked at a terminal, needed off one. "
+        "costs a run of an agent: asked at a terminal, needed off one. Pictures judged already are "
+        "not judged again: it prints what was found. "
         f"{fact_limits.time_told(fact_limits.read().pictures)}",
         epilog="Example: pkit product sketch judge cafe--sb-001-steam-tap",
     )
@@ -75,6 +79,7 @@ def parser() -> argparse.ArgumentParser:
         "id",
         help="The sketch's id, such as `cafe--sb-001-steam-tap`. Its latest version is judged.",
     )
+    sketch_review_writes.again_flag(made)
     acting.person_decided(made)
     return made
 
@@ -84,11 +89,20 @@ def run(args: argparse.Namespace, ctx: Context) -> int:
     sketch = recording.found(held, args.id, [ids.SKETCH_NAMESPACE]).record
     sketch_id = str(sketch.data["id"])
     finished = sketch_picture_judging.drawn(ctx, held, sketch)
+    stood = _standing(held, finished)
+    if stood is not None and not args.again:
+        ctx.say(
+            f"The pictures of this very drawing were judged already, so nothing was started and "
+            f"nothing paid. `{sketch_review_writes.AGAIN}` has them judged once more."
+        )
+        for line in sketch_picture_lines.review_lines(stood):
+            ctx.say(line)
+        return acting.DONE
     review = sketch_picture_judging.judged(
         ctx, held, shaping_writes.product_of(sketch_id), finished, decided=args.person_decided
     )
     request_id = finished.request_id
-    if review.not_reviewed is not None and _stands(held, finished):
+    if review.not_reviewed is not None and stood is not None:
         ctx.say(
             f"{sketch_picture_lines.summary(review)}. The earlier review of these pictures stands."
         )
@@ -103,10 +117,11 @@ def run(args: argparse.Namespace, ctx: Context) -> int:
     return acting.DONE if review.not_reviewed is None else acting.REFUSED
 
 
-def _stands(held: Holdings, finished: Drawn) -> bool:
-    """Whether the pictures of this very drawing were reviewed before."""
+def _standing(held: Holdings, finished: Drawn) -> PictureReview | None:
+    """The review of the pictures of this very drawing, None where none was made."""
     every = sketch_picture_reviews.of_request(held, finished.request_id)
-    return bool(every) and every[-1].not_reviewed is None and every[-1].judged(finished.digest)
+    stands = bool(every) and every[-1].not_reviewed is None and every[-1].judged(finished.digest)
+    return every[-1] if stands else None
 
 
 def main() -> int:

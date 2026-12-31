@@ -495,9 +495,27 @@ def test_a_run_that_gave_nothing_is_kept_as_why_and_takes_no_review_of_the_same_
 
     judged(here, reviewer, TWO_PLACES)
     reviewer.answer = {**FINISHED, "output": "", **document}
-    done = here.run(*JUDGE, DECIDED)
+    done = here.run(*JUDGE, "--again", DECIDED)
     assert done.code == 1 and "earlier review of these pictures stands" in done.out
     assert latest(here)["faults"]
+
+
+def test_the_very_drawing_a_review_stands_of_is_judged_again_only_where_that_is_asked(
+    here: World, reviewer: Viewer
+) -> None:
+    judged(here, reviewer, TWO_PLACES)
+    before = snapshot(here.root)
+    for more in ((), (DECIDED,)):
+        told = ok(here, *JUDGE, *more)
+        assert "were judged already" in told and "`--again`" in told
+        assert "fewer values than it had" in told
+    assert len(reviewer.handed) == 1 and snapshot(here.root) == before
+
+    asked = here.run(*JUDGE, "--again")
+    assert asked.code == 3 and "US dollars" in asked.out
+    reviewer.answer = answers
+    ok(here, *JUDGE, "--again", DECIDED)
+    assert len(reviewer.handed) == 2 and latest(here)["faults"] == []
 
 
 def test_an_interrupted_judging_keeps_nothing(here: World, reviewer: Viewer) -> None:
@@ -565,7 +583,7 @@ def test_what_a_redraw_asks_for_may_be_said_to_claim_nothing_though_it_names_a_r
 
     # What a frame says of the wheel is a claim, whoever says that it is none.
     reviewer.answer = judging({"The thumb rests on the wheel": of_none})
-    told = here.run("sketch_request_redraw", *words, "--judge", DECIDED).out
+    told = here.run("sketch_request_redraw", *words, "--judge", "--again", DECIDED).out
     assert pd.LIB["fact_verdicts"].OF_A_REAL_THING in told and "since it says nothing" not in told
 
 
@@ -582,7 +600,7 @@ def test_judging_the_words_again_keeps_what_was_found_of_the_pictures(
 ) -> None:
     judged(here, reviewer, TWO_PLACES)
     reviewer.answer = answers
-    ok(here, "sketch_request_judge", REQUEST, DECIDED)
+    ok(here, "sketch_request_judge", REQUEST, "--again", DECIDED)
     held = kept(here, REVIEW)
     assert len(held["reviews"]) == 2 and len(held["pictures"]) == 1
     assert "fewer values than it had" in ok(here, "show", SKETCH)

@@ -12,26 +12,26 @@ how-it-was|an-idea [--real <element> <thing> [<model>...]]... [--change <element
 <number> <text> [<element> <state>]...]... [--field-picture <picture> <text>]... [--sketch-slug]
 [--brings <link> <line>...]... [--brings-nothing-of <link>...] [--goes-against <link>
 <statement>...]... [--otherwise <link> <statement> <text>]... [--judge | --findings | --despite
-<finding> <text>...] [--person-decided]`: write a request for a new sketch or storyboard of a
-product on the person's yes (DEC-007 point 5): the elements to draw, each bringing all it contains,
-what the sketch serves, the one question it answers, and the annotations and behaviour notes asked
-for, each numbered within the request, with who gave them and the moment. An element is drawn as its
-kept views show it, unless --change says what changes of it and which kept views, retired or not, to
-start from, or --afresh has it drawn without looking at them (DEC-008 point 4). For a storyboard,
---frame says what happens in a frame and the state of each element that matters there. A field
-picture named with what to take from it is one the sketcher sees, and it sees no other (DEC-010
-point 9). --shows says whether the sketch shows how something real was or an idea, and --real gives
-each element that is real in the first, with the real thing it shows, by a plain name or, once a
-field place holds it, by its id there, and the models meant, where the field has any (DEC-015 point
-1). It warns where an idea names a model or a field picture. With --judge it writes nothing, and has
-an agent hold the words of a sketch of how it was against what was read of the real things, on the
-person's yes to what that may cost. The review waits in the agent workspace, and such a request is
-written only with a review of its very words, or with why none could be made. --findings tells all
-that review found, what is left out and misleads nobody among it, which --judge only counts.
---despite gives why the person has it drawn against a finding that asks for it (points 4 and 5).
-Where an element it brings takes after a real thing, --brings says which few lines on that thing the
-sketcher is given, beside the person's own, or --brings-nothing-of that it is given none; the
-question shows each, and a file beside the request holds them (DEC-016 point 2). Its id is the
+<finding> <text>...] [--again] [--person-decided]`: write a request for a new sketch or storyboard
+of a product on the person's yes (DEC-007 point 5): the elements to draw, each bringing all it
+contains, what the sketch serves, the one question it answers, and the annotations and behaviour
+notes asked for, each numbered within the request, with who gave them and the moment. An element is
+drawn as its kept views show it, unless --change says what changes of it and which kept views,
+retired or not, to start from, or --afresh has it drawn without looking at them (DEC-008 point 4).
+For a storyboard, --frame says what happens in a frame and the state of each element that matters
+there. A field picture named with what to take from it is one the sketcher sees, and it sees no
+other (DEC-010 point 9). --shows says whether the sketch shows how something real was or an idea,
+and --real gives each element that is real in the first, with the real thing it shows, by a plain
+name or, once a field place holds it, by its id there, and the models meant, where the field has any
+(DEC-015 point 1). It warns where an idea names a model or a field picture. With --judge it writes
+nothing, and has an agent hold the words of a sketch of how it was against what was read of the real
+things, on the person's yes to what that may cost. The review waits in the agent workspace, and such
+a request is written only with a review of its very words, or with why none could be made.
+--findings tells all that review found, what is left out and misleads nobody among it, which --judge
+only counts. --despite gives why the person has it drawn against a finding that asks for it (points
+4 and 5). Where an element it brings takes after a real thing, --brings says which few lines on that
+thing the sketcher is given, beside the person's own, or --brings-nothing-of that it is given none;
+the question shows each, and a file beside the request holds them (DEC-016 point 2). Its id is the
 product's, `rq`, the next number never given within the product and the slug,
 `<product>--rq-<NNN>-<slug>`, written to the product's folder. The sketch takes a slug of its own
 through `--sketch-slug`, the request's where it is left out. A product with no style file yet gets
@@ -48,7 +48,7 @@ after a thing nobody said what is brought of, with what the field says of it to 
 person's word: asked at a terminal, needed off one.
 
 With --judge it exits 0 once the words were judged, whatever was found, and 1 where they could not
-be, with why."""
+be, with why. Words a review stands of are judged once more only with --again."""
 
 from __future__ import annotations
 
@@ -126,6 +126,7 @@ def run(args: argparse.Namespace, ctx: Context) -> int | None:
     product = str(args.product)
     slug = sketch_request_asking.slug(args.slug)
     waits_as = sketch_review_writes.waits_as(slug)
+    sketch_review_writes.refuse_again_alone(args)
     if args.judge or args.findings:
         with numbering.locked(ctx.root):
             held = recording.held(writes.Files(ctx.root, writes.for_writing(ctx.root)))
@@ -135,7 +136,7 @@ def run(args: argparse.Namespace, ctx: Context) -> int | None:
         if args.findings:
             return sketch_review_writes.tell(ctx, held, product, content, waits_as)
         return sketch_review_writes.judge(
-            ctx, held, product, content, waits_as, decided=args.person_decided
+            ctx, held, product, content, waits_as, decided=args.person_decided, again=args.again
         )
     with numbering.locked(ctx.root):
         files = writes.Files(ctx.root, writes.for_writing(ctx.root))
