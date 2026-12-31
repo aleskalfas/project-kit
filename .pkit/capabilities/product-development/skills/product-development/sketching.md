@@ -105,8 +105,14 @@ Then tell the storyboard frame by frame:
 Run the command below for each sketch without `--person-decided` before you show anything. It refuses what cannot hold, so mend that first. Its question holds every word their yes will cover:
 
 ```
-pkit product sketch request new <product> --slug <slug> --kind sketch|storyboard --serves <id> --question "<question>" --elements <id>... --shows how-it-was|an-idea [--real <element> "<real thing>" [<model>...]]... [--change <element> "<what changes>" <code>...]... [--afresh <id>...] [--frame <number> "<what happens>" [<element> "<state>"]...]... [--note "<words>" <element>...]... [--annotation "<words>"]... [--field-picture <picture> "<what to take from it>"]... --person-decided
+pkit product sketch request new <product> --slug <slug> --kind sketch|storyboard --serves <id> --question "<question>" --elements <id>... --shows how-it-was|an-idea [--real <element> "<real thing>" [<model>...]]... [--change <element> "<what changes>" <code>...]... [--afresh <id>...] [--frame <number> "<what happens>" [<element> "<state>"]...]... [--note "<words>" <element>...]... [--annotation "<words>"]... [--field-picture <picture> "<what to take from it>"]... [--brings <link> <line>...]... --person-decided
 ```
+
+**Where an element drawn here takes after a real thing,** the command refuses until you say what the sketcher is given of it ([product-development:DEC-016-elements-take-after] point 2). It lists what the field says, each line by a name:
+
+- **Pick few lines,** those that answer what is to be asked of such a thing (`questions-of-a-thing.md`): `--brings <element>:<used-thing> <line>...`. A question nothing answers is a line too, by its name there, such as `worked-6`. Where two lines disagree, bring both.
+- **Name what goes against** the person's words on it, or the element's: `--goes-against <link> <line>...`. The question shows it, brought or not. Give what a reading or a fact review says otherwise with `--otherwise <link> <line> "<what>"`.
+- **Show each line** as the question words it, with its model, how many more there are, and that no reviewer judged them. The person may leave out any line, or the whole link, `--brings-nothing-of <link>`.
 
 `--serves` takes the shaping point or the variation the sketch is about, or the product itself. Show the person all of it, for each sketch, in this order:
 
@@ -195,14 +201,14 @@ pkit product sketch add <request> --from .agent-workspace/product-development/sk
 
 ## 8. Commit
 
-Commit once every sketcher has ended, as "Committing as you go" in `product-development.md` says, since a save may be writing until then. A request and the sketch drawn for it name each other, so they go into one commit. The product's drawing style goes with them, where the first request wrote it. A request that names a picture of a report no commit holds yet waits with that report.
+Commit once every sketcher has ended, as "Committing as you go" in `product-development.md` says, since a save may be writing until then. A request and the sketch drawn for it name each other, so they go into one commit, with what the request brings of what its elements take after, in the file beside it. The product's drawing style goes with them, where the first request wrote it. A request that names a picture of a report no commit holds yet waits with that report.
 
 ## Draw a sketch again
 
 Say the person wants the lamp larger. Read `pkit product show <sketch>`: its latest version, the code of each drawing in it, and each reason it needs a look. Where it needs one, look at the pictures first, as `keeping-drawings.md` says from its step 2. Then propose, as step 4 does:
 
 - **What changes,** in their words, and from which drawing. The rest stays as it is.
-- **What comes along:** the notes, the marks, the pictures of the field and what was said of each frame. They may drop or change any.
+- **What comes along:** the notes, the marks, the pictures of the field, what was said of each frame, and the lines on a real thing an element takes after, as the field now stands. They may drop or change any.
 - **Each reason it needs a look:** whether the drawing changes for it, or still holds.
 
 ```

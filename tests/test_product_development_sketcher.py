@@ -239,6 +239,9 @@ def test_each_word_of_a_file_the_definition_names_is_one_the_files_use() -> None
     drawing = agents.definition(SKETCHER).partition("### 3. ")[2].partition("### 7. ")[0]
     named = set(NAMED.findall(drawing))
     asked, handed_back = (words_of(each) for each in ("sketch-request", "sketch-hand-back"))
+    brought = words_of("takes-after-brought")
+    assert {"take", "lines", "question", "nothing"} <= named & brought
+    assert {"takes-after-suggests", "differs-from-takes-after"} <= named & handed_back
     assert {"redraws", "changed", "afresh", "looks", "holds", "new-style"} <= named & asked
     assert {"views", "use", "place", "draw-from"} <= named & asked
     assert {"follows", "changed-from"} <= named & handed_back
@@ -249,7 +252,7 @@ def test_each_word_of_a_file_the_definition_names_is_one_the_files_use() -> None
     assert {"frames", "states"} <= named & asked
     marks = {pd.LIB["sketch_marks"].ELEMENT, pd.LIB["explorer_frames"].STATE}
     of_the_page = {*marks, pd.LIB["sketch_faults"].REDRAWN}
-    assert named - asked - handed_back - of_the_start - of_the_page == {"location"}
+    assert named - asked - handed_back - brought - of_the_start - of_the_page == {"location"}
 
 
 def test_the_time_the_definition_gives_a_save_covers_a_wait_for_another() -> None:
