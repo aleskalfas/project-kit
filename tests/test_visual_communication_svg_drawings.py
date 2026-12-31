@@ -99,6 +99,10 @@ HELD: dict[str, tuple[str, str]] = {
         LANTERN.replace("</style>", "@media (max-width:9px){.rim{stroke:none}}</style>"),
         "a media query",
     ),
+    "a-property-no-drawing-takes": (
+        drawn_with('<g style="background:none"/>'),
+        "holds the property `background`, which no drawing's file may",
+    ),
     "a-media-attribute": (LANTERN.replace("<style>", '<style media="print">'), "a media query"),
 }
 
@@ -124,7 +128,10 @@ def test_a_file_that_keeps_the_rules_takes_no_finding(tmp_path: Path) -> None:
 #: A file no program is handed, by the words that say why.
 UNREAD: dict[str, tuple[Callable[[str], str], str]] = {
     "a-document-type": (lambda text: f"<!DOCTYPE svg [<!ENTITY a 'b'>]>{text}", "document type"),
-    "over-1-MB": (lambda text: text.replace("</svg>", f"<!--{'x' * 10**6}--></svg>"), "1 MB"),
+    "over-1-MB": (
+        lambda text: text.replace("</svg>", f"<!--{'x' * 10**6}--></svg>"),
+        "weighs more than 1 MB",
+    ),
     "no-view-box": (lambda text: text.replace(' viewBox="0 0 120 60"', ""), "`viewBox`"),
     "no-xml": (lambda text: text.replace("</svg>", ""), "no XML"),
 }
@@ -264,7 +271,7 @@ def test_a_stable_components_drawing_keeps_its_colours_names_through_a_minor(
     done = run_main(release, "games", cwd=root)
     assert done.returncode == 0, done.stdout + done.stderr
     second = first.parent / "1.1.0"
-    shutil.copytree(first, second)
+    shutil.copytree(first, second, ignore=shutil.ignore_patterns("__pycache__"))
     library = second / "library.yaml"
     text = library.read_text(encoding="utf-8").replace("version: 1.0.0", "version: 1.1.0")
     write(library, text)

@@ -129,7 +129,7 @@ def read(data: bytes) -> Drawing:
     """The drawing whose file's bytes are `data`. Raises Unreadable."""
     if len(data) > MOST_BYTES:
         raise Unreadable(
-            f"weighs {len(data) / 1e6:.1f} MB, over the {MOST_BYTES // 10**6} MB a drawing takes",
+            f"weighs more than {MOST_BYTES // 10**6} MB, the most a drawing takes",
             "draw it with fewer or simpler shapes",
         )
     try:

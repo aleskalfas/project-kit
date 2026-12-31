@@ -204,7 +204,7 @@ class Colours:
             self.holds("an animation")
             return
         if prop not in PROPERTIES:
-            self.holds(f"the property `{prop}`, which no drawing takes")
+            self.holds(f"the property `{prop}`")
             return
         if "\\" in value:
             self.fault(f"the `{prop}` `{_short(value)}` holds an escape, which is not read here")
