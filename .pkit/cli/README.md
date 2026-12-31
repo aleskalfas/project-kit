@@ -2289,7 +2289,7 @@ Gives the harness session whose shell runs the command, as the project's adapter
   - it runs the program the harness names, by the variable the declaration gives
   - it is not the first process of the space, which every command in a sandbox descends from
 
-  Where one does not hold, or cannot be read, or the adapter declares no program, `process` is `null` and `process_why` says why. The session is found all the same. For example, a session whose program an update replaced on the disk while it runs may get no name.
+  Where one does not hold, or cannot be read, or the adapter declares no program, `process` is `null` and `process_why` says why. The session is found all the same.
 - **The messaging address** is given only where it names the process with the declared id as the declaration says, and that signal found it. It waits on none of the other checks.
 - **Each `--reply`,** a message's reply address, is given in the form of a session's messaging address, as the declaration says a reply address is brought into it, and only where it then names a process as the declaration says.
 
