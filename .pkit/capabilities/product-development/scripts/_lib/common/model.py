@@ -1,15 +1,14 @@
 """The location's files read once, and the one lookup from an id to its file (DEC-002 point 6): each
 principle, intended experience, quality, factor, principle use, product choice, exploration, shaping
 point, variation, record of where a product was split from, element, sketch request, sketch, kept
-view, field place and list of field models by the id written in it, wherever in the location its
-file lies, an element's id read by its number and a kept view's by its numbers and its letter, so an
-earlier name still leads to either (DEC-007 point 3; DEC-008 point 1), each research file by the
-principle, factor or exploration it names, each findings file by the principle use it names, each
-yes to pictures by its exploration and each record of pictures by its report, each sketch request's
-fact reviews by the request, each research note by
-its id, each product by its folder, and each folder's evidence slugs. A file that names no schema of
-the capability is left out, and one that cannot be read is noted, so the check and the commands read
-one answer."""
+view, field place, list of field models and file of links by the id written in it, wherever in the
+location its file lies, an element's id read by its number and a kept view's by its numbers and its
+letter, so an earlier name still leads to either (DEC-007 point 3; DEC-008 point 1), each research
+file by the principle, factor or exploration it names, each findings file by the principle use it
+names, each yes to pictures by its exploration and each record of pictures by its report, each
+sketch request's fact reviews by the request, each research note by its id, each product by its
+folder, and each folder's evidence slugs. A file that names no schema of the capability is left
+out, and one that cannot be read is noted, so the check and the commands read one answer."""
 
 from __future__ import annotations
 
@@ -39,6 +38,7 @@ KINDS = {
     layout.VIEW: ids.VIEW_NAMESPACE,
     layout.FIELD_PLACE: ids.FIELD_PLACE_NAMESPACE,
     layout.FIELD_MODELS: ids.FIELD_MODELS_NAMESPACE,
+    layout.TAKES_AFTER: ids.TAKES_AFTER_NAMESPACE,
 }
 
 #: The kinds whose studies the person gives a verdict on, each by the key its research file names
