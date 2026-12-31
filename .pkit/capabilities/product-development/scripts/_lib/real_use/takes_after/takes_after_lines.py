@@ -7,7 +7,7 @@ field come from what others wrote, so each stands on one line, with no sign a te
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 
 from _lib.common.model import Record
@@ -17,6 +17,9 @@ from _lib.real_use.places import field_place_lines, field_places
 from _lib.real_use.takes_after import field_said, takes_after
 from _lib.real_use.takes_after.field_said import OfAThing, Said
 from _lib.real_use.takes_after.takes_after import Change, Link
+from _lib.real_use.takes_after.takes_after_writes import Filled
+from _lib.records import look
+from _lib.records.look import Look
 
 #: How prose names what a change changed, by its key.
 _CHANGED = {takes_after.TAKE: "what to take", takes_after.MODELS: "the models meant"}
@@ -24,18 +27,27 @@ _CHANGED = {takes_after.TAKE: "what to take", takes_after.MODELS: "the models me
 _IN_GENERAL = "in general"
 _SAYS_NOTHING = "nothing yet"
 
+#: What is said of a gap filled that the person is asked about, by why.
+_ASKED = {
+    look.GOES_AGAINST: "goes against what to take",
+    look.ANSWERS_REQUEST: "answers what a sketch request showed as not found",
+}
+
+#: Why each link that needs a look needs one, by its name.
+Looks = Mapping[str, Sequence[Look]]
+
 
 # --- what `show` tells ----------------------------------------------------------------------------
 
 
-def of_element(links: Iterable[Link], element: int) -> list[str]:
-    """The lines `show` gives the element numbered `element` of what it takes after, those it no
-    longer does after the others."""
+def of_element(links: Iterable[Link], element: int, looks: Looks) -> list[str]:
+    """The lines `show` gives the element numbered `element` of what it takes after, each that needs
+    a look with why, by `looks`, and those it no longer does after the others."""
     own = [each for each in links if each.element == element]
     stands = takes_after.standing(own)
     lines = ["  takes after:" if stands else "  takes after: nothing"]
     for each in stands:
-        lines += [f"    {thing_said(each)}", *_told(each, "      ")]
+        lines += [f"    {thing_said(each)}", *_told(each, "      "), *_asks(each, looks, "      ")]
     gone = [each for each in own if each.dropped is not None]
     lines += ["  no longer takes after:"] if gone else []
     for each in gone:
@@ -58,22 +70,23 @@ def of_used_thing(links: Iterable[Link], thing_id: str, indent: str) -> list[str
     ]
 
 
-def of_file(file_id: str, links: Iterable[Link]) -> list[str]:
-    """The lines `show` gives a product's file of links, `file_id`, each link with what it keeps of
-    the field."""
+def of_file(file_id: str, links: Iterable[Link], looks: Looks) -> list[str]:
+    """The lines `show` gives a product's file of links, `file_id`, each link with why it needs a
+    look, by `looks`, and what it keeps of the field."""
     lines = [f"{file_id}  what the elements of the product take after"]
     for each in links:
         lines += [
             f"  {element_said(each)} takes after {thing_said(each)}{_dropped(each)}",
             *_told(each, "    "),
+            *_asks(each, looks, "    "),
             *_field_lines("what the field said of it, when you last answered", each.said, "    "),
         ]
     return lines
 
 
 def _told(link: Link, indent: str) -> list[str]:
-    """A link's words, on whose word it was written and since when, and each change, the latest
-    last."""
+    """A link's words, on whose word it was written and since when, and each change and each time it
+    was said to hold still, the latest of each last."""
     lines = [f"{indent}what to take: {one_line(link.take)}"]
     if link.given is not None:
         lines.append(f"{indent}written on the word of: {link.given.by}, {link.given.moment}")
@@ -83,7 +96,17 @@ def _told(link: Link, indent: str) -> list[str]:
             f"{indent}changed: {what}, because {one_line(each.why)} ({each.by}, {each.moment})"
         )
         lines += [f"{indent}  before: {_was(key, each)}" for key in each.changed]
+    for each in link.confirmations:
+        lines.append(
+            f"{indent}still holds, confirmed by {each.by}, {each.moment}: {one_line(each.why)}"
+        )
     return lines
+
+
+def _asks(link: Link, looks: Looks, indent: str) -> list[str]:
+    """Why `link` needs a look; nothing for one dropped, whose name a later link may have."""
+    asked = looks.get(link.name, ()) if link.dropped is None else ()
+    return [f"{indent}needs a look: {each.said()}" for each in asked]
 
 
 def _was(key: str, change: Change) -> str:
@@ -231,13 +254,44 @@ def still(links: Iterable[Link], things: Collection[str]) -> list[str]:
     ]
 
 
-def took_in(file: Record, links: Iterable[Link], place: Record) -> str:
-    """That the `links` of the file of links `file` took in what a write added in the field place
-    `place`."""
+def fills(filled: Filled) -> list[str]:
+    """What a draft says of each link that would take in what it writes, and how to have the person
+    asked about it; nothing where it says nothing the links are compared by."""
+    told: list[str] = []
+    for each in filled.took:
+        parts = [
+            f"{field_places.SAID[one.part]}, of {field_place_lines.called(one.thing)}"
+            for one in each.parts
+        ]
+        if parts:
+            take = one_line(each.link.take)
+            told.append(f'  {each.link.name}, to take "{take}": {"; ".join(parts)}')
+    if not told:
+        return []
+    return [
+        "",
+        "This fills what these links kept nothing of, by the element and the thing it takes after:",
+        *told,
+        "Where that goes against what to take, or answers what a sketch request showed as not "
+        "found, have the link asked about: write it with `--goes-against <link>` or "
+        "`--answers-request <link>`.",
+    ]
+
+
+def gaps_asked(given: Mapping[str, Collection[str]]) -> list[str]:
+    """That each link `given` names, by why, is to need a look for the gap a write fills."""
+    return [
+        f"`{name}` then needs a look: this {_ASKED[why]}." for why in given for name in given[why]
+    ]
+
+
+def took_in(filled: Filled, place: Record) -> str:
+    """That links took in what a write added in the field place `place`."""
     named = "; ".join(
-        f"{element_said(each)}, after {field_place_lines.called(each.thing)}" for each in links
+        f"{element_said(each.link)}, after {field_place_lines.called(each.link.thing)}"
+        for each in filled.took
     )
     return (
         f"These links took in what was written where they kept nothing yet: {named}. So "
-        f"`{file.rel}` changed with `{place.rel}`: commit the two together."
+        f"`{filled.record.rel}` changed with `{place.rel}`: commit the two together."
     )

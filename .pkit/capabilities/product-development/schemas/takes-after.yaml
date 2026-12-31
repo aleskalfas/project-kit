@@ -13,12 +13,19 @@
 #   `showed-effect` and `went-wrong`, each statement with its `words`, what it `holds-for` and the
 #   `models` it is of, and `worked-together`, step by step. What was set aside then is left out.
 #   Where a part held nothing the link is compared by, `place write` adds what is later written there.
+# - `models-set-aside` — of a link: which of its models were set aside, none in their stead, when
+#   the person last answered, so that they are not asked about those again.
+# - `gaps` — of a link: each `part` of a `used-thing` of which it kept nothing until a statement was
+#   written that the person is to be asked about, and `why`: it `goes-against` what to take, or
+#   `answers-request`, a sketch request that showed the question as not found. Gone once they answer.
 # - `states` — of each link: `active`, or `dropped`, with `why`.
+# - `confirmations` — of each link: each time the person said, though the field had changed, that it
+#   still holds, with `because`.
 # - `history` — of each link: each change, with what `changed`, what stood `before`, and `why`.
 #
 # Each state and each change keeps who said so and the moment, under `by` and `at`. `pkit product
-# element takes-after new`, `change` and `drop` write it, each on the person's yes. The body below is
-# the reference instance: valid, the schema's self-test.
+# element takes-after new`, `change` and `drop` write it, and so does `pkit product confirm`, each on
+# the person's yes. The body below is the reference instance: valid, the schema's self-test.
 
 pkit_schema: product-development:takes-after
 schema_version: 1
@@ -42,10 +49,23 @@ links:
             holds-for: Machines with a spring
             models:
               - cafe--mo-002-gaggia-classica
+        went-wrong:
+          - words: Let go too early, it flew up.
+            models: not-said
+    gaps:
+      - used-thing: cafe--fp-001-baristas-side--ut-001
+        why: goes-against
+        by: A. Person
+        at: "2027-01-08T09:30:00+01:00"
+        part: went-wrong
     states:
       - state: active
         by: A. Person
         at: "2026-12-31T10:15:00+01:00"
+    confirmations:
+      - because: The wheel was always meant to be pulled down
+        by: A. Person
+        at: "2027-01-04T16:05:00+01:00"
     history:
       - changed:
           - take
@@ -57,9 +77,13 @@ links:
         at: "2026-12-31T10:20:00+01:00"
   - element: 4
     used-thing: cafe--fp-003-menders-bench--ut-002
+    models:
+      - cafe--mo-008-blue-cup
     take: The mend stays in sight
     said:
       - used-thing: cafe--fp-003-menders-bench--ut-002
+    models-set-aside:
+      - cafe--mo-008-blue-cup
     states:
       - state: active
         by: A. Person

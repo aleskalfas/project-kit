@@ -3,8 +3,10 @@
 product's field places, the models of it that are meant, or none for the thing in general, and the
 person's words for what to take. It keeps what the field said of the thing and its pieces as that
 stood when the link was written or last answered (`field_said`), and which of those statements it is
-compared by is worked out here (point 4). A file edited by hand to another shape reads as holding
-nothing there, and the backbone's data validation says so."""
+compared by is worked out here (point 4). What then was set aside, and each gap filled since that
+the person is to be asked about, it keeps too, so that whether it needs a look is worked out from
+it and the field alone (`takes_after_looks`). A file edited by hand to another shape reads as
+holding nothing there, and the backbone's data validation says so."""
 
 from __future__ import annotations
 
@@ -14,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from _lib.common import ids
-from _lib.common.model import Holdings
+from _lib.common.model import Holdings, Record
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.real_use import persons_yes
 from _lib.real_use.models import field_models
@@ -22,6 +24,7 @@ from _lib.real_use.models.field_models import Mention
 from _lib.real_use.persons_yes import SetAside, Yes
 from _lib.real_use.takes_after import field_said
 from _lib.real_use.takes_after.field_said import Field, OfAThing, Said
+from _lib.records import look
 from _lib.records.elements import elements
 from _lib.records.shaping import shaping
 
@@ -32,10 +35,22 @@ USED_THING = field_said.USED_THING
 MODELS = field_models.MODELS
 TAKE = "take"
 SAID = "said"
+MODELS_SET_ASIDE = "models-set-aside"
+GAPS = "gaps"
+PART = "part"
+CONFIRMATIONS = "confirmations"
+BECAUSE = "because"
 
 #: A link's states.
 ACTIVE = "active"
 DROPPED = "dropped"
+
+#: Why the person is asked about a gap filled, as the file writes each.
+_GAPS_ASK = (look.GOES_AGAINST, look.ANSWERS_REQUEST)
+
+#: How prose names a link, and what parts the element from the used thing in its name.
+SPOKEN = "takes-after link"
+_AFTER = ":"
 
 
 @dataclass(frozen=True)
@@ -72,24 +87,66 @@ class Dropped:
 
 
 @dataclass(frozen=True)
+class Confirmed:
+    """That a link still holds though what it is compared by changed: why, on whose word and
+    when."""
+
+    why: str
+    by: str
+    moment: str
+
+
+@dataclass(frozen=True)
+class Gap:
+    """A part of a used thing of which the link kept nothing until a statement was written that the
+    person is to be asked about: why, as `look` names it."""
+
+    at: str
+    thing: Mention
+    part: str
+    why: str
+
+
+@dataclass(frozen=True)
 class Link:
     """One element that takes after one used thing. `element` is the element's number, and
     `element_id` its present id, None where the product holds no such element. `read_as` are the
-    ids of the models meant, one set aside by the one that takes its place. `set_aside` says that
-    the thing, or its place, is set aside now."""
+    ids of the models meant, one set aside by the one that takes its place. `models_set_aside` are
+    those that had been set aside, none in their stead, when the person last answered, and `gaps`
+    what they are to be asked about of what was written since. `retired` says that the element is
+    retired, and `set_aside` that the thing, or its place, is set aside now."""
 
     at: str
     element: int
     element_id: str | None
+    retired: bool
     thing: Mention
     models: tuple[Mention, ...]
     read_as: frozenset[str]
     take: str
     said: tuple[OfAThing, ...]
+    models_set_aside: frozenset[str]
+    gaps: tuple[Gap, ...]
     given: Yes | None
     changes: tuple[Change, ...]
+    confirmations: tuple[Confirmed, ...]
     dropped: Dropped | None
     set_aside: SetAside | None
+
+    @property
+    def name(self) -> str:
+        """How the person names the link: its element and its used thing, by their ids, such as
+        `cafe--el-001-order-wheel:cafe--fp-001-baristas-side--ut-001`."""
+        return f"{self.element_id or self.element}{_AFTER}{self.thing.id}"
+
+    def is_named(self, name: str) -> bool:
+        """Whether `name` names the link, the element by whatever name it had."""
+        element_id, thing_id = named(name)
+        return (
+            self.element_id is not None
+            and ids.read_numbered(element_id) == ids.read_numbered(self.element_id)
+            and thing_id == self.thing.id
+        )
 
     def compares(self, part: str, said: Said) -> bool:
         """Whether the link is compared by the statement `said` of the part `part` (DEC-016 point
@@ -138,11 +195,22 @@ def of_product(root: Path, held: Holdings, product: str) -> tuple[Link, ...]:
 def read(held: Holdings, data: Mapping[str, Any], field: Field) -> tuple[Link, ...]:
     """The links of `data`, the content of a file of links, by what its product keeps of its
     `field`."""
-    present = elements.ids_by_number(held, field.product)
+    present = elements.by_number(held, field.product)
     return tuple(
         _link(as_mapping(entry), f"/{LINKS}/{index}", present, field)
         for index, entry in enumerate(as_list(data.get(LINKS)))
     )
+
+
+def is_name(text: str) -> bool:
+    """Whether `text` is meant as a link's name, and not as a record's id."""
+    return _AFTER in text
+
+
+def named(name: str) -> tuple[str, str]:
+    """The element and the used thing the link named `name` is of, by the ids it gives."""
+    element_id, _, thing_id = name.partition(_AFTER)
+    return element_id, thing_id
 
 
 def standing(links: Iterable[Link]) -> tuple[Link, ...]:
@@ -155,23 +223,35 @@ def by_thing(said: Iterable[OfAThing]) -> dict[str, OfAThing]:
     return {each.thing.id: each for each in said}
 
 
-def _link(entry: Mapping[str, Any], at: str, present: Mapping[int, str], field: Field) -> Link:
+def _link(entry: Mapping[str, Any], at: str, present: Mapping[int, Record], field: Field) -> Link:
     number, thing_id = entry.get(ELEMENT), as_text(entry.get(USED_THING)) or ""
     element = number if isinstance(number, int) else 0
+    record = present.get(element)
     models = _mentions(entry.get(MODELS), field)
     written = shaping.first(entry)
     return Link(
         at=at,
         element=element,
-        element_id=present.get(element),
+        element_id=str(record.data["id"]) if record is not None else None,
+        retired=record is not None and elements.is_retired(record.data),
         thing=field.mention(thing_id),
         models=models,
         read_as=field.read_as(models),
         take=as_text(entry.get(TAKE)) or "",
         said=field.kept(entry.get(SAID)),
+        models_set_aside=frozenset(str(each) for each in as_list(entry.get(MODELS_SET_ASIDE))),
+        gaps=tuple(
+            _gap(as_mapping(each), f"{at}/{GAPS}/{index}", field)
+            for index, each in enumerate(as_list(entry.get(GAPS)))
+            if as_mapping(each).get(persons_yes.WHY) in _GAPS_ASK
+        ),
         given=Yes((), *_who(written.entry)) if written is not None else None,
         changes=tuple(
             _change(as_mapping(each), field) for each in as_list(entry.get(persons_yes.HISTORY))
+        ),
+        confirmations=tuple(
+            Confirmed(as_text(each.get(BECAUSE)) or "", *_who(each))
+            for each in map(as_mapping, as_list(entry.get(CONFIRMATIONS)))
         ),
         dropped=_dropped(entry),
         set_aside=field.set_aside(thing_id),
@@ -185,6 +265,12 @@ def _alike(part: str, one: tuple[Said, ...], other: tuple[Said, ...]) -> bool:
 
 def _mentions(value: object, field: Field) -> tuple[Mention, ...]:
     return tuple(field.models.mention(str(each)) for each in as_list(value))
+
+
+def _gap(entry: Mapping[str, Any], at: str, field: Field) -> Gap:
+    thing = field.mention(as_text(entry.get(USED_THING)) or "")
+    part, why = as_text(entry.get(PART)), as_text(entry.get(persons_yes.WHY))
+    return Gap(at, thing, part or "", why or "")
 
 
 def _change(entry: Mapping[str, Any], field: Field) -> Change:
