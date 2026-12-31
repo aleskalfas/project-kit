@@ -1,14 +1,14 @@
 """The location's files read once, and the one lookup from an id to its file (DEC-002 point 6): each
 principle, intended experience, quality, factor, principle use, product choice, exploration, shaping
 point, variation, record of where a product was split from, element, sketch request, sketch, kept
-view, field place and list of field models by the id written in it, wherever in the location its
-file lies, an element's id read by its number and a kept view's by its numbers and its letter, so an
-earlier name still leads to either (DEC-007 point 3; DEC-008 point 1), each research file by the
-principle, factor or exploration it names, each findings file by the principle use it names, each
-yes to pictures by its exploration and each record of pictures by its report, each research note by
-its id, each product by its folder, and each folder's evidence slugs. A file that names no schema of
-the capability is left out, and one that cannot be read is noted, so the check and the commands read
-one answer."""
+view, field place, list of field models and file of links by the id written in it, wherever in the
+location its file lies, an element's id read by its number and a kept view's by its numbers and its
+letter, so an earlier name still leads to either (DEC-007 point 3; DEC-008 point 1), each research
+file by the principle, factor or exploration it names, each findings file by the principle use it
+names, each yes to pictures by its exploration and each record of pictures by its report, each
+sketch request's fact reviews by the request, each research note by its id, each product by its
+folder, and each folder's evidence slugs. A file that names no schema of the capability is left
+out, and one that cannot be read is noted, so the check and the commands read one answer."""
 
 from __future__ import annotations
 
@@ -38,6 +38,7 @@ KINDS = {
     layout.VIEW: ids.VIEW_NAMESPACE,
     layout.FIELD_PLACE: ids.FIELD_PLACE_NAMESPACE,
     layout.FIELD_MODELS: ids.FIELD_MODELS_NAMESPACE,
+    layout.TAKES_AFTER: ids.TAKES_AFTER_NAMESPACE,
 }
 
 #: The kinds whose studies the person gives a verdict on, each by the key its research file names
@@ -81,9 +82,9 @@ class Found:
 class Holdings:
     """What the location holds: its records by their kind and id, the research files and the
     findings files by the id each serves, the yes to pictures by the exploration it is given on, the
-    records of pictures by their report, the files that lie among the reports' pictures, the
-    research notes by their id, its products by their id with their folders, the file of the ids
-    given, and each file that could not be read, with why."""
+    records of pictures by their report, the fact reviews by their sketch request, the files that
+    lie among the reports' pictures, the research notes by their id, its products by their id with
+    their folders, the file of the ids given, and each file that could not be read, with why."""
 
     location: str
     records: dict[str, dict[str, Record]] = field(
@@ -93,6 +94,7 @@ class Holdings:
     findings: dict[str, Record] = field(default_factory=dict)
     pictures_yes: dict[str, Record] = field(default_factory=dict)
     pictures: dict[str, Record] = field(default_factory=dict)
+    fact_reviews: dict[str, Record] = field(default_factory=dict)
     picture_files: list[str] = field(default_factory=list)
     notes: dict[str, Record] = field(default_factory=dict)
     products: dict[str, str] = field(default_factory=dict)
@@ -245,6 +247,10 @@ def _take(held: Holdings, schema: str, record: Record) -> None:
         served = ids.referred(record.data.get("report"), ids.NOTE_NAMESPACE)
         if served is not None:
             held.pictures.setdefault(served, record)
+    elif schema == layout.FACT_REVIEW:
+        served = ids.referred(record.data.get("request"), ids.SKETCH_REQUEST_NAMESPACE)
+        if served is not None:
+            held.fact_reviews.setdefault(served, record)
     elif schema == layout.NOTE and isinstance(record.data.get("id"), str):
         held.notes.setdefault(record.data["id"], record)
     elif schema == layout.NUMBERED and held.numbering is None:

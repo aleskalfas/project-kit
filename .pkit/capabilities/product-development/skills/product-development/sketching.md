@@ -132,7 +132,7 @@ They may change anything. Run the changed command without the flag again, and sh
 
 Take each request they agreed to, and leave the others unwritten.
 
-1. **Write each one:** its command again, with `--person-decided`. It prints the request's id.
+1. **Write each one:** its command again, with `--person-decided`. It prints the request's id. One of how it was is refused until its words were judged, by the same command with `--judge`.
 2. **Record each start,** with the sketcher's name from step 1. The same yes covers it. Where they said that a picture may be used, add `--may-use <picture>...` once, with every such picture after it:
 
    ```

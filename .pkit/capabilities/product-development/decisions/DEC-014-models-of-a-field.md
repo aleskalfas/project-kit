@@ -29,7 +29,7 @@ Say the barista pressed water through the coffee with a lever on the Gaggia Clas
   - a device built into others, such as a brewing group.
 - **Two ties join them, each with its source:** *is one of*, as the museum's machine is one of the Faema E61, and *was built into*, as the brewing group was built into a machine.
 - **A fact is shown across one tie, never two:** between a model and the one it is one of, either way, and from a device to what it was built into, never back. It always says whose it is, and is not counted as the model's own.
-- **The person chooses which are compared.** The list is one file, since nothing rests on a model. A later link that flags would rest on that model's entry alone.
+- **The person chooses which are compared.** The list is one file. Of the list, an element's link rests on the entries of the models it names, and only on whether each is set aside (refinement per [product-development:DEC-016-elements-take-after]). A later link of a shaping point or a choice that flags would rest on that model's entry alone.
 - **One set aside** is read as the one that takes its place. Where none does, what names it stands with *of models not compared*.
 
 ### 2. Which model it is of
@@ -121,7 +121,7 @@ It lands no earlier than DEC-012 and DEC-013, whose words it changes.
 
 ### Not decided here
 
-- Links from a product's elements, shaping points or choices to a model or a used thing.
+- Links from a product's shaping points or choices to a model or a used thing; an element's are decided (refinement per [product-development:DEC-016-elements-take-after]).
 - Pieces that are made of pieces, and which model each thing is of in a picture that shows several: such a picture stands under each model it names.
 - From which year, or in which machines, a device was built in.
 

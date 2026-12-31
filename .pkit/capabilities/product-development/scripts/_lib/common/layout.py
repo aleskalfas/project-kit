@@ -14,17 +14,20 @@ that, `<id>.pictures/` (DEC-010 points 1, 5 and 6); each shaping point and varia
 product's folder as `<id>.yaml`, the record of where a product split off from a variation came from
 as `<product>--split-from.yaml`, and the Markdown copy of the product's shaping beside them,
 `<product>--shaping.md` (DEC-006 points 2, 4, 6 and 8); each element in its product's folder as
-`<id>.yaml`, renamed with it, and each sketch request as `<id>.yaml` (DEC-007 points 3 and 5); each
+`<id>.yaml`, renamed with it, and each sketch request as `<id>.yaml` (DEC-007 points 3 and 5), its
+fact reviews beside it in `<id>.fact-review.yaml` (DEC-015 point 7); each
 sketch in a folder of its own there, `<id>/`, with its data file, `<id>.yaml`, its latest page,
 `<id>.html`, and each earlier version's, `<id>--v<number>.html`, none of the pages a record (DEC-007
 point 6); each kept view as `<id>.yaml` with its page beside it, `<id>.html`, both renamed with it,
 the page no record (DEC-008 point 3); each field place in its product's folder as `<id>.yaml`
 (DEC-012 point 1), and the list of its field's models beside them, `<product>--field-models.yaml`
-(DEC-014 point 1); how the product's sketches look, in words,
-`<product>--sketch-style.md`, with a reference drawing beside it, `<product>--sketch-style.html`,
-neither of them a record (DEC-007 point 6); and the ids given, `numbering.yaml`, at the location's
-top. A file is known by the schema it names, and a record by the id written in it, never by its
-path."""
+(DEC-014 point 1); its file of links, which says what its elements take after, apart from them,
+`<product>--takes-after.yaml` (DEC-016 point 1); what the fact reviewer read of each real thing, a
+working copy, in the product's folder `readings/`, each file named after its thing (DEC-015 point
+3); how the product's sketches look, in words, `<product>--sketch-style.md`, with a reference
+drawing beside it, `<product>--sketch-style.html`, neither of them a record (DEC-007 point 6); and
+the ids given, `numbering.yaml`, at the location's top. A file is known by the schema it names, and
+a record by the id written in it, never by its path."""
 
 from __future__ import annotations
 
@@ -48,6 +51,10 @@ EVIDENCE = "evidence.yaml"
 #: The folder of research notes within the folder that holds what they serve (DEC-003 point 1).
 NOTES = "notes"
 
+#: The folder of what the fact reviewer read of each real thing, within a product's (DEC-015 point
+#: 3).
+READINGS = "readings"
+
 #: The file of the ids given, at the location's top (DEC-002 point 6).
 NUMBERING = "numbering.yaml"
 
@@ -67,11 +74,20 @@ FINDINGS_SUFFIX = ".findings.yaml"
 PICTURES_SUFFIX = ".pictures.yaml"
 PICTURES_YES_SUFFIX = ".pictures-yes.yaml"
 
+#: The suffix of the fact reviews of a sketch request, beside it (DEC-015 point 7).
+FACT_REVIEW_SUFFIX = ".fact-review.yaml"
+
 #: What the name of the folder of a report's pictures ends in, after the report's (DEC-010 point 6).
 PICTURES_FOLDER = ".pictures"
 
 #: The suffixes of the files that lie beside a record and share its name.
-_BESIDE = (RESEARCH_SUFFIX, FINDINGS_SUFFIX, PICTURES_SUFFIX, PICTURES_YES_SUFFIX)
+_BESIDE = (
+    RESEARCH_SUFFIX,
+    FINDINGS_SUFFIX,
+    PICTURES_SUFFIX,
+    PICTURES_YES_SUFFIX,
+    FACT_REVIEW_SUFFIX,
+)
 
 #: The schemas of the location's files, by their kind.
 PRINCIPLE = f"{CAPABILITY}:principle"
@@ -96,6 +112,9 @@ SKETCH = f"{CAPABILITY}:sketch"
 VIEW = f"{CAPABILITY}:view"
 FIELD_PLACE = f"{CAPABILITY}:field-place"
 FIELD_MODELS = f"{CAPABILITY}:field-models"
+TAKES_AFTER = f"{CAPABILITY}:takes-after"
+FACT_READING = f"{CAPABILITY}:fact-reading"
+FACT_REVIEW = f"{CAPABILITY}:fact-review"
 
 #: The schemas of a product's own records, each in the product's folder.
 PRODUCT_SCHEMAS = (
@@ -114,6 +133,8 @@ PRODUCT_SCHEMAS = (
     VIEW,
     FIELD_PLACE,
     FIELD_MODELS,
+    TAKES_AFTER,
+    FACT_READING,
 )
 
 #: The name of a product's shaping copy, after the product's id (DEC-006 point 8).
@@ -133,6 +154,7 @@ LOCATION_SCHEMAS = (
     NOTE,
     REPORT_PICTURES,
     PICTURES_YES,
+    FACT_REVIEW,
     *PRODUCT_SCHEMAS,
 )
 
@@ -202,6 +224,12 @@ def pictures_yes_path(exploration_rel: str) -> str:
     return f"{exploration_rel.removesuffix(SUFFIX)}{PICTURES_YES_SUFFIX}"
 
 
+def fact_review_path(request_rel: str) -> str:
+    """Where the fact reviews of the sketch request whose file is `request_rel` lie: beside it,
+    sharing its name."""
+    return f"{request_rel.removesuffix(SUFFIX)}{FACT_REVIEW_SUFFIX}"
+
+
 def evidence_of(location: str, product: str) -> str:
     """The evidence file of the product `product`."""
     return f"{product_folder(location, product)}/{EVIDENCE}"
@@ -227,6 +255,11 @@ def copy_path(record_rel: str) -> str:
 def shaping_copy_path(location: str, product: str) -> str:
     """Where the Markdown copy of the shaping of `product` lies: in its folder, named by its id."""
     return f"{product_folder(location, product)}/{product}{SHAPING_COPY}"
+
+
+def readings_folder(location: str, product: str) -> str:
+    """The folder of what the fact reviewer read for `product`."""
+    return f"{product_folder(location, product)}/{READINGS}"
 
 
 def style_path(location: str, product: str) -> str:

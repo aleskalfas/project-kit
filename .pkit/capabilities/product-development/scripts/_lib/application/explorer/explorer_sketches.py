@@ -17,6 +17,7 @@ from _lib.records.elements import elements
 from _lib.records.shaping import shaping
 from _lib.sketches import sketch_versions, sketches
 from _lib.sketches.requests import sketch_requests as requests
+from _lib.sketches.reviews import sketch_picture_lines
 
 
 @dataclass(frozen=True)
@@ -46,7 +47,7 @@ def of_product(root: Path, held: Holdings, product: str) -> Shown:
     of_number = elements.ids_by_number(held, product)
     for sketch_id, record in sketches.of_product(held, product).items():
         versions = _versions(root, sketch_id, record)
-        shown.sketches[sketch_id] = _sketch(held, sketch_id, record, versions, of_number)
+        shown.sketches[sketch_id] = _sketch(root, held, sketch_id, record, versions, of_number)
         shown.versions += reversed(versions)
     return shown
 
@@ -69,6 +70,7 @@ def _versions(root: Path, sketch_id: str, record: Record) -> list[Version]:
 
 
 def _sketch(
+    root: Path,
     held: Holdings,
     sketch_id: str,
     record: Record,
@@ -97,6 +99,7 @@ def _sketch(
                 "opened": bool(each.data.get(sketches.OPENED)),
                 "not_opened_because": as_text(each.data.get(sketches.NOT_OPENED)),
                 "file": layout.sketch_page_path(record.rel, each.earlier),
+                "pictures_review": sketch_picture_lines.document(root, held, record, each.data),
                 "annotations": sketches.annotations(each.data),
                 "notes": _notes(held, record.data, at),
                 "parts": [_part(part, of_number) for part in sketches.parts(each.data)],

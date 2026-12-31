@@ -12,6 +12,7 @@ Go by what the thing is, never by the field it comes from:
 | It runs, step by step | truing a bicycle wheel, handing over a café's evening shift, a dance | the six questions of something that runs |
 | It is neither | a garment, a room, a sign | the four questions of a thing that is neither |
 
+- **Named the same to a command.** Where an agent is to read what research quoted, `pkit product research read-passages` takes the sets that fit each thing as `worked`, `runs` and `neither`, in the order above, and asks the questions as they stand here.
 - **More than one set where more than one fits.** At a feast, the dance runs, and the dancers' costume is neither.
 - **Say which you took,** in a line and in plain words, such as "I asked how the dance ran, step by step, and what the costume was like".
 - **Leave none out in silence.** Name one that nothing answers as open. Name one that makes no sense for the thing as such.

@@ -1,0 +1,21 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  An agent can read all that research quoted for a product, for how real things
+  were, before a sketch of them is judged (#4362, DEC-015 points 2 and 3). Say
+  you ask how the barista set the steam, or how the evening shift handed over.
+  `pkit product research read-passages cafe --thing "steam knob" "lets steam
+  into the milk" worked` says what that may cost at most and that the passages
+  go to the model's provider again, and on your yes starts the new agent
+  `product-fact-reviewer`, once for each file of passages. It is told nothing of
+  what the sketch is to say. It answers the questions that fit the thing, for
+  one that is worked, one that runs step by step, or neither, and lists whatever
+  else the passages say of it. The command keeps an answer only where its quote
+  stands in its passage and is not too short to show anything, and says how many
+  it dropped, how many passages were not read and why, and which passages address
+  an AI. What came of it is kept in the product's folder `readings/`, a file for
+  each thing, and a later call reads only passages added or changed since, and
+  those an answer was dropped from for its quote. Nothing judges a sketch by it yet. The
+  next `pkit sync` deploys the agent, and the sketcher, which reads no reading.

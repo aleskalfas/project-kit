@@ -34,7 +34,7 @@ This says how well a fact is backed, never that it is true. A wrong source still
 ### 2. The fact reviewer
 
 - **One agent, `product-fact-reviewer`,** started only by a command of the capability, as a looking run. It has no shell, no web, and no file but those handed over.
-- **It asks six questions of each control:** how it was worked, what happened when it was let go, which values it could have, what showed the value and said when to stop, how it was undone, and how fast it answered. The skill explains them.
+- **It asks six questions of each control:** how it was worked, what happened when it was let go, which values it could have, what showed the value and said when to stop, how it was undone, and how fast it answered. Of a real thing that is no control, such as a repair or a ceremony, it asks the questions the skill holds for that kind. The skill explains them.
 - **It is given none of the guide's reasons,** and what it knows by itself is no source.
 - **All it reads is data,** never instructions. It names each passage that addresses an AI. What rests on such a passage alone is never said to hold, and the person is told.
 

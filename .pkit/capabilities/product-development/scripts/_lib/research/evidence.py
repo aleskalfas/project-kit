@@ -7,9 +7,7 @@ of them than it needs."""
 
 from __future__ import annotations
 
-import fcntl
 import json
-import os
 import tempfile
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -17,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from _lib import backbone
+from _lib.common import locking
 from _lib.common.reading import ReadError, as_list, as_mapping, read_yaml
 from _lib.common.writes import Refused
 
@@ -44,12 +43,8 @@ def installed(root: Path) -> bool:
 def scope_locked(folder: Path) -> Iterator[None]:
     """Hold the lock of the scope whose `evidence.yaml` lies in `folder`, for as long as the block
     runs."""
-    handle = os.open(folder, os.O_RDONLY)
-    try:
-        fcntl.flock(handle, fcntl.LOCK_EX)
+    with locking.folder_locked(folder):
         yield
-    finally:
-        os.close(handle)
 
 
 def add(root: Path, folder: str, records: Sequence[Mapping[str, Any]]) -> None:

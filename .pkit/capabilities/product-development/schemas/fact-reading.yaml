@@ -1,0 +1,58 @@
+# What the capability's fact reviewer, an agent, read of one real thing in the passages research
+# quoted for a product (product-development DEC-015 point 3), before it saw any proposal: a working
+# copy, which nothing cites and which can be made again. Each lies in its product's folder,
+# `<location>/products/<product>/readings/<name>.yaml`, named after the thing.
+#
+# - `product`: the product whose passages were read, by its id.
+# - `name`: the real thing, by the plain name it was asked about under.
+# - `purpose`: what it is for, as the reviewer was told.
+# - `questions`: what was asked of it, by what the thing is: `worked` by somebody, `runs` step by
+#   step, or `neither`.
+# - `read`: the passages read for each kind's questions, by their slugs, each with a fingerprint of
+#   its words. One whose words changed since is read again.
+# - `read-again`: those of them the next call reads again, since an answer from them was dropped for
+#   its quote, or the run that read several of them at once gave as many answers as one may, and so
+#   they were not read to their end. What else was answered from them stands. Left out where there
+#   are none.
+# - `may-say-more`: those that each gave as many answers as one run may though the run read it alone.
+#   They count as read, and may say more than stands here. Left out where there are none.
+# - `addressing`: those that address an AI. Nothing is said to hold on one of them alone.
+# - `answers`: each with the `question` it answers, or none for whatever else is said of the thing;
+#   what it `says`, in the reviewer's words; its `passage`; the exact `quote`, which the command
+#   found there; and the `model`, where the passage names one.
+#
+# `pkit product research read-passages` writes it. The body below is the reference instance: valid,
+# the schema's self-test.
+
+pkit_schema: product-development:fact-reading
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+product: bike-repair
+name: Truing a wheel
+purpose: takes the wobble out of a rim
+questions:
+  runs:
+    - Who does each step?
+    - In which order, and what goes on at once?
+read:
+  runs:
+    workshop-notes-spokes: 9f86d081884c7d65
+    forum-spoke-key: 60303ae22b998861
+read-again:
+  runs:
+    - workshop-notes-spokes
+may-say-more:
+  runs:
+    - forum-spoke-key
+addressing:
+  forum-spoke-key: 60303ae22b998861
+answers:
+  - question: runs-2
+    says: The spokes on the side the rim swings away from are tightened first.
+    passage: workshop-notes-spokes
+    quote: tighten the spokes opposite the swing before you loosen any
+  - says: It is called straightening too.
+    passage: workshop-notes-spokes
+    quote: straightening, as the old hands call it

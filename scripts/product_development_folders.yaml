@@ -9,8 +9,8 @@
 folders:
   common:
     holds: >-
-      Reading, writing and numbering files, and where each file lies. It knows of a record only
-      its name, its place and which others it names.
+      Reading, writing and numbering files, where each file lies, and starting an agent that can
+      only open files. It knows of a record only its name, its place and which others it names.
     modules:
       - config
       - emitting
@@ -20,6 +20,8 @@ folders:
       - layout
       - listing
       - location
+      - locking
+      - looking_run
       - markup
       - model
       - numbering
@@ -78,6 +80,32 @@ folders:
       - note_document
       - notes
       - sentences
+  research/facts:
+    holds: >-
+      Having an agent read what research quoted, for how real things worked, and hold a proposal
+      on them against it.
+    modules:
+      - fact_answers
+      - fact_asking
+      - fact_basis
+      - fact_call
+      - fact_call_lines
+      - fact_findings
+      - fact_judging
+      - fact_left
+      - fact_limits
+      - fact_passages
+      - fact_picture_faults
+      - fact_picture_judging
+      - fact_picture_reviews
+      - fact_plan
+      - fact_questions
+      - fact_readings
+      - fact_reviewer
+      - fact_reviews
+      - fact_tries
+      - fact_verdicts
+      - fact_yes
   pictures:
     holds: >-
       Finding a picture, looking at it, and its rights.
@@ -117,8 +145,8 @@ folders:
       - picture_viewer
   real_use:
     holds: >-
-      Places where things are used, the models found there, and what joins them to the pictures of
-      a report.
+      Places where things are used, the models found there, what joins them to the pictures of a
+      report, and what a product's elements take after there.
     modules:
       - cited
       - draft_values
@@ -143,6 +171,7 @@ folders:
       - field_places
       - things_at_places
       - uncommitted
+      - used_thing_named
   real_use/models:
     holds: >-
       The models of a field, and what is known of each.
@@ -158,6 +187,21 @@ folders:
       - field_model_writes
       - field_models
       - picture_models
+  real_use/takes_after:
+    holds: >-
+      What a product's elements take after: links from an element to a used thing of a field place.
+    modules:
+      - field_said
+      - takes_after
+      - takes_after_answers
+      - takes_after_checks
+      - takes_after_commits
+      - takes_after_gaps
+      - takes_after_lines
+      - takes_after_look_lines
+      - takes_after_looks
+      - takes_after_reworded
+      - takes_after_writes
   sketches:
     holds: >-
       Asking for a sketch, checking and saving it, and the drawings kept from it.
@@ -189,6 +233,22 @@ folders:
       - sketch_request_writes
       - sketch_requests
       - sketch_start_pictures
+  sketches/reviews:
+    holds: >-
+      Holding what a sketch says of real things against what research found.
+    modules:
+      - sketch_finished_pictures
+      - sketch_judging
+      - sketch_names
+      - sketch_picture_judging
+      - sketch_picture_lines
+      - sketch_picture_reviews
+      - sketch_proposal
+      - sketch_readings
+      - sketch_review_files
+      - sketch_review_lines
+      - sketch_review_writes
+      - sketch_reviews
   sketches/checks:
     holds: >-
       Judging a page a sketcher hands in.

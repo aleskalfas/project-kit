@@ -20,7 +20,10 @@ confirmed as any record is, its fingerprints taken again where its latest state 
 keep them, and its product's shaping copy written again (DEC-006 points 7 and 8). A sketch or a kept
 view that needs a look is confirmed so too, a mark of a break on it answered with the rest, each
 confirmation kept after those before it with the moment, and refused where what it was drawn from is
-gone (DEC-007 point 6; DEC-008 point 7). Several are recorded all or none."""
+gone (DEC-007 point 6; DEC-008 point 7). A link that says what an element takes after is named by
+the two it joins, `<element>:<used-thing>`, as `status` names it. Confirmed, it keeps what the field
+now says and what is set aside, and each confirmation with the moment, and is quiet until that
+changes again (DEC-016 point 4). Several are recorded all or none."""
 
 from __future__ import annotations
 
@@ -34,6 +37,7 @@ from _lib.application.status import looks
 from _lib.common import ids, model, numbering, writes
 from _lib.common.reading import as_list, as_mapping
 from _lib.common.writes import Refused
+from _lib.real_use.takes_after import takes_after, takes_after_answers, takes_after_commits
 from _lib.records import acting, fingerprint, recording, resting, support
 from _lib.records.acting import Context
 from _lib.records.confirmation import KEY, Confirmation
@@ -54,7 +58,8 @@ def parser() -> argparse.ArgumentParser:
         nargs="+",
         metavar="id",
         help="The record's id, such as `habit-app--pu-001`, a sketch's or a kept view's among "
-        "them, one or more, or, with --study, the principle's or the factor's.",
+        "them, one or more, or, with --study, the principle's or the factor's. What an element "
+        "takes after is named by the two, `<element>:<used-thing>`, as `status` names it.",
     )
     made.add_argument(
         "--because", required=True, help="Why it still holds, in a short sentence of your own."
@@ -91,10 +96,17 @@ def _records(
     """Confirm that each record `args.ids` names that needs a look still holds, all or none."""
     done: list[str] = []
     asked: list[str] = []
-    hits = (recording.found(held, each, model.KINDS.values()) for each in args.ids)
+    links = [each for each in args.ids if takes_after.is_name(each)]
+    others = [each for each in args.ids if not takes_after.is_name(each)]
+    hits = (recording.found(held, each, model.KINDS.values()) for each in others)
     # One record may be given by several names, such as a kept view's before and after a rename.
     for hit in {str(hit.record.data["id"]): hit for hit in hits}.values():
         said = f"the {ids.spoken(hit.kind)} `{hit.record.data['id']}`"
+        if hit.kind == ids.ELEMENT_NAMESPACE:
+            raise Refused(
+                f"{said} rests on no other record: what it takes after is named with the used "
+                f"thing, `{hit.record.data['id']}:<used-thing>`, as `status` names it"
+            )
         if hit.kind not in (*resting.RETAKE, *drawing_decided.KINDS):
             raise Refused(
                 f"{said} rests on no other record, so it never needs a look: to confirm a verdict "
@@ -112,8 +124,24 @@ def _records(
         reasons = "; ".join(look.said() for look in found)
         done.append(f"{said} still holds: `{hit.record.rel}`")
         asked.append(f"{said}{called} still holds, though {reasons}")
+    linked = takes_after_answers.confirmed(ctx, files, held, links, because)
+    for rel, each in ((file.record.rel, each) for file in linked for each in file.asked):
+        said = f"the {takes_after.SPOKEN} `{each.link.name}`"
+        if not each.looks:
+            ctx.say(f"T{said[1:]} needs no look. Nothing recorded.")
+            continue
+        reasons = "; ".join(look.said() for look in each.looks)
+        done.append(f"{said} still holds: `{rel}`")
+        asked.append(f"{said} still holds, though {reasons}")
     if not done:
         return
+    waits = [
+        line
+        for file in linked
+        for line in takes_after_commits.lines(
+            ctx.root, held, file.product, file.record.rel, file.links
+        )
+    ]
     acting.act(
         ctx,
         files,
@@ -121,6 +149,8 @@ def _records(
         question=f'Record that {"; that ".join(asked)}, because "{because}"?',
         decided=args.person_decided,
     )
+    for line in waits:
+        ctx.say(line)
 
 
 def _needs_none(hit: model.Found) -> str:

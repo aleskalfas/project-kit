@@ -88,6 +88,7 @@ OTHERS = (
     ".agent-workspace/product-development/research/a.yaml",
     "pkit product research look-again cafe--ex-001-machines--01-levers--pic-003 --person-decided",
     "pkit product research take-in-descriptions cafe--ex-001-machines--01-levers --person-decided",
+    "pkit product research read-passages cafe --thing knob steam worked --person-decided",
     ".pkit/capabilities/product-development/scripts/research_look_again.py x --person-decided",
     "pkit product sketch check --help",
     f"pkit product sketch request redraw {SKETCH} --version 1 --slug x --asks x --person-decided",

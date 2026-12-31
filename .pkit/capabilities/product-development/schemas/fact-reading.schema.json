@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fact-reading.schema.json",
+  "title": "What the fact reviewer read of a real thing — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/readings/<name>.yaml` (product-development DEC-015 point 3): what the capability's fact reviewer, an agent, read of one real thing in the passages research quoted for the product, before it saw any proposal. A working copy: nothing cites it, and it can be made again. `pkit product research read-passages` writes it. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "product",
+    "name",
+    "purpose",
+    "questions",
+    "read",
+    "addressing",
+    "answers"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:fact-reading`.",
+      "const": "product-development:fact-reading"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "product": {
+      "description": "The product whose passages were read, by its id.",
+      "$ref": "product-shapes.schema.json#/$defs/product-id"
+    },
+    "name": {
+      "description": "The real thing, by the plain name it was asked about under. Another name for the same thing has a reading of its own.",
+      "$ref": "#/$defs/words"
+    },
+    "purpose": {
+      "description": "What the thing is for, as the reviewer was told when it was first read.",
+      "$ref": "#/$defs/words"
+    },
+    "questions": {
+      "description": "The questions asked of it, as they were worded, by what the thing is: `worked` by somebody, `runs` step by step, or `neither`. The skill's `questions-of-a-thing.md` holds them.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/kind"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "$ref": "#/$defs/words"
+        }
+      }
+    },
+    "read": {
+      "description": "The passages read for the questions of each kind, by the slugs of their evidence records, each with a fingerprint of its words as they were read. One whose words changed since counts as not read.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/kind"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/passages"
+      }
+    },
+    "read-again": {
+      "description": "Those of them that the next call reads again for the questions of each kind, by their slugs, since an answer from them was dropped for its quote, or the run that read several of them at once gave as many answers as one may, and so they were not read to their end. What else was answered from them stands. Left out where there are none.",
+      "$ref": "#/$defs/marked"
+    },
+    "may-say-more": {
+      "description": "Those of them that each gave as many answers as one run may though the run read it alone, by the kind of the questions. They count as read, and may say more than the answers here. Left out where there are none.",
+      "$ref": "#/$defs/marked"
+    },
+    "addressing": {
+      "description": "Those passages that address an AI, each with the same fingerprint. What rests on such a passage alone is never said to hold.",
+      "$ref": "#/$defs/passages"
+    },
+    "answers": {
+      "description": "The answers whose quote stands in the passage they name. An agent wrote what they say, and a stranger what they quote.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/answer"
+      }
+    }
+  },
+  "$defs": {
+    "kind": {
+      "enum": [
+        "worked",
+        "runs",
+        "neither"
+      ]
+    },
+    "words": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "marked": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/kind"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "$ref": "#/$defs/slug"
+        }
+      }
+    },
+    "passages": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/slug"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{16}$"
+      }
+    },
+    "answer": {
+      "type": "object",
+      "required": [
+        "says",
+        "passage",
+        "quote"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "question": {
+          "description": "The question it answers, by its kind and its place among that kind's, such as `worked-2`. Left out for whatever else a passage says of the thing.",
+          "type": "string",
+          "pattern": "^(worked|runs|neither)-[1-9][0-9]*$"
+        },
+        "says": {
+          "description": "What the passage says of the thing, in the reviewer's words.",
+          "$ref": "#/$defs/words"
+        },
+        "passage": {
+          "description": "The passage, by the slug of its evidence record in the product's evidence file.",
+          "$ref": "#/$defs/slug"
+        },
+        "quote": {
+          "description": "The passage's own words, which a program found in it.",
+          "$ref": "#/$defs/words"
+        },
+        "model": {
+          "description": "The model the passage says it of, as the passage writes it. Left out where it names none.",
+          "$ref": "#/$defs/words"
+        }
+      }
+    }
+  }
+}

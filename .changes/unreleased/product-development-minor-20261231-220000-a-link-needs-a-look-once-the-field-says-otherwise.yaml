@@ -1,0 +1,23 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  What an element takes after needs a look once the field says otherwise of the
+  real thing (#4376, DEC-016 point 4). Say a manual turns up and says that the
+  lever was pushed up by hand: `place write`, `status`, the check and `show`
+  then list the link, with what the field said before and what it says now. So
+  they do once a statement is gone or joined by another, or the thing, its
+  place, a piece of it, or a model you meant with none in its stead is set
+  aside. A changed name, source or picture, a statement moved to a piece, a
+  model set aside for another and a first list of models ask for nothing. `pkit
+  product confirm <element>:<used-thing> --because <reason>` says that it still
+  holds, for one link or several, and a changed link answers too. So does a
+  change of the element's words, `pkit product element change <element>
+  --answers <element>:<used-thing>`, for each link it names, and one it does not
+  name stays listed. What was set aside by then is not asked about again. A gap
+  filled asks only where `place write --goes-against <link>` or
+  `--answers-request <link>` says so, and `place draft` names each link in which
+  it fills one. No sketch and no kept view is listed for a change of the field.
+  The file of links gains the optional keys `models-set-aside`, `gaps` and
+  `confirmations`.

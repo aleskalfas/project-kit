@@ -1,7 +1,7 @@
 """What still names a model of a product's field, or a tie of one (product-development DEC-014 point
 1), which the person sees before they set it aside: the statements, the marks and the other names at
-each field place; the pictures of each report; and the ties of other models. Setting it aside
-rewrites none of them."""
+each field place; the pictures of each report; the ties of other models; and the links that say what
+an element takes after (DEC-016 point 1). Setting it aside rewrites none of them."""
 
 from __future__ import annotations
 
@@ -14,6 +14,8 @@ from _lib.pictures import field_pictures
 from _lib.real_use.models import picture_models
 from _lib.real_use.models.field_models import FieldModels, Model, Of, Tie
 from _lib.real_use.places.field_places import FieldPlace
+from _lib.real_use.takes_after import takes_after
+from _lib.real_use.takes_after.takes_after import Link
 from _lib.research import notes
 
 
@@ -30,18 +32,25 @@ class AtPlace:
 @dataclass(frozen=True)
 class NamedBy:
     """All that names a model: the field places; the codes of the pictures that show it, by their
-    report; the ties of other models to it, each with the model that holds it; and the models it
-    took the place of."""
+    report; the ties of other models to it, each with the model that holds it; the models it took
+    the place of; and the links, not dropped, that mean it."""
 
     places: tuple[AtPlace, ...]
     pictures: Mapping[str, tuple[str, ...]]
     ties: tuple[tuple[Model, Tie], ...]
     took_place_of: tuple[Model, ...]
+    links: tuple[Link, ...]
 
 
-def of(held: Holdings, places: Sequence[FieldPlace], models: FieldModels, model_id: str) -> NamedBy:
-    """What names the model `model_id` of `models`, among the `places` of its product and the
-    pictures `held` keeps."""
+def of(
+    held: Holdings,
+    places: Sequence[FieldPlace],
+    links: Sequence[Link],
+    models: FieldModels,
+    model_id: str,
+) -> NamedBy:
+    """What names the model `model_id` of `models`, among the `places` and the `links` of its
+    product and the pictures `held` keeps."""
     at_places = (_at_place(place, model_id) for place in places)
     return NamedBy(
         places=tuple(
@@ -58,6 +67,11 @@ def of(held: Holdings, places: Sequence[FieldPlace], models: FieldModels, model_
             each
             for each in models.models
             if each.set_aside is not None and each.set_aside.replaced_by == model_id
+        ),
+        links=tuple(
+            each
+            for each in takes_after.standing(links)
+            if model_id in {named.id for named in each.models}
         ),
     )
 

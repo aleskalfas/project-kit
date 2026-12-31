@@ -30,6 +30,7 @@ VIEWER = "product-picture-viewer"
 SHAPE = pd.CAPABILITY / "schemas" / "report-pictures.schema.json"
 
 viewing, describing = pd.LIB["picture_viewer"], pd.LIB["picture_description"]
+backbone = pd.LIB["backbone"]
 redrawing = pd.LIB["redrawing"]
 LIMITS = pd.LIB["picture_limits"].read_looks()
 
@@ -424,14 +425,14 @@ def test_the_runs_time_ends_within_the_calls_and_its_answer_is_waited_for_a_litt
         given.update(options, limit=int(argv[argv.index("--limit") + 1]))
         raise subprocess.TimeoutExpired(argv, options["timeout"])
 
-    monkeypatch.setattr(viewing.backbone, "run", never)
+    monkeypatch.setattr(backbone, "run", never)
     assert run(FINISHED, seconds=40)[0] == "timed-out"
     assert given["limit"] <= 40 - LIMITS.ending
     assert 40 < given["timeout"] <= 40 + LIMITS.late
 
 
 def test_a_call_ends_before_a_harness_stops_it() -> None:
-    whole = pd.LIB["picture_limits"].read().call + LIMITS.late + viewing.backbone.STOPPING
+    whole = pd.LIB["picture_limits"].read().call + LIMITS.late + backbone.STOPPING
     assert whole < 120
 
 
@@ -451,7 +452,7 @@ def test_a_backbone_past_its_time_is_asked_to_stop_so_it_stops_what_it_started(
     body = f"trap 'echo asked > \"{stopped}\"; kill $child; exit 0' TERM\n"
     program(tmp_path, monkeypatch, body + "sleep 60 & child=$!\nwait $child")
     with pytest.raises(subprocess.TimeoutExpired):
-        viewing.backbone.run(["pkit"], capture_output=True, text=True, timeout=1)
+        backbone.run(["pkit"], capture_output=True, text=True, timeout=1)
     assert stopped.read_text() == "asked\n"
 
 
