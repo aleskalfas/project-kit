@@ -26,8 +26,6 @@ from _lib.real_use.kept_pictures import File, Kept
 
 #: How far from the picture a line starts, in pixels, which is under its number.
 _UNDER_NUMBER = 12
-#: How far a ring's rim is from its middle, in pixels.
-_RING = 5
 
 
 def any_of(things: Iterable[Thing]) -> bool:
@@ -97,7 +95,7 @@ def _line(anchor: str, thing: Thing, beside: str, *, numbered: bool, leads: bool
         said = f'<span class="{_number_look(thing)}">{thing.number}</span> {said}'
     elif numbered:
         said = f'<span class="picture-numbers-blank"></span>{said}'
-    if numbered:
+    if numbered and beside:
         look += " picture-numbers-row-numbered"
     under = f'<div class="picture-numbers-beside">{beside}</div>' if beside else ""
     if thing.number is None or not leads:
@@ -122,16 +120,18 @@ def _switch(anchor: str) -> str:
 
 def _beside(anchor: str, thing: Thing, stand: Stand) -> str:
     """The number of `thing` where it is to `stand`, its lines and its rings, in one part the
-    thing's line leads to."""
+    thing's line leads to. The lines are written once and drawn twice, the wider time as the edge
+    that sets them off from the picture."""
     name = f"{thing.number}: {thing.name}" + ("" if thing.clear else f", {thing.how}")
     look = f"picture-numbers-place picture-numbers-{'over' if stand.above else 'under'}"
     if not thing.clear:
         look += " picture-numbers-unsure"
-    drawn = _lines(thing, stand)
+    way = f"{anchor}-way-{thing.number}"
     return (
         f'<span class="{look}" id="{_place_id(anchor, thing)}">'
-        f'<svg class="picture-numbers-lines" aria-hidden="true"><g class="picture-numbers-edge">'
-        f'{drawn}</g><g class="picture-numbers-inner">{drawn}</g></svg>'
+        '<svg class="picture-numbers-lines" aria-hidden="true">'
+        f'<use class="picture-numbers-edge" href="#{way}"/>'
+        f'<g id="{way}">{_lines(thing, stand)}</g></svg>'
         f'<a class="{_number_look(thing)}" href="#{_line_id(anchor, thing)}" '
         f'aria-label="{escape(name)}" style="left:{stand.across:.2f}%">{thing.number}</a></span>'
     )
@@ -149,7 +149,7 @@ def _lines(thing: Thing, stand: Stand) -> str:
     for across, down in thing.points:
         to_x, to_y = _share(across), _share(down - edge)
         drawn.append(f'<line x1="{x}" y1="0" x2="{to_x}" y2="{to_y}"/>')
-        drawn.append(f'<circle class="picture-numbers-ring" cx="{to_x}" cy="{to_y}" r="{_RING}"/>')
+        drawn.append(f'<circle class="picture-numbers-ring" cx="{to_x}" cy="{to_y}"/>')
     return "".join(drawn)
 
 

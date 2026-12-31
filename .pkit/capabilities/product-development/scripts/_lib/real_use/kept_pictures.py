@@ -53,11 +53,13 @@ _FROM = {
 @dataclass(frozen=True)
 class Said:
     """One thing said of a picture: what it is, naming whose word it is, the words, and the web
-    address they stand for, where they do."""
+    address they stand for, where they do; and, where the words hold several things, each of these
+    `apart`."""
 
     what: str
     words: str
     address: str | None = None
+    apart: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -87,9 +89,10 @@ class Kept:
     looked for; what an agent saw in it, none where nobody looked, and all else that is said of it;
     why the guide waits for the person's word before it opens it, None
     where it need not; and its file, or why there is none to open. Some of what is said stands
-    apart too: the things in it and how it stands against what was looked for, none where nobody
-    looked, the title the agent that looked gave it, None where it gave none, its caption, its page,
-    its licence and its owner, and which models it shows, as the person said it, and by their names
+    apart too: the things in it, how it stands against what was looked for and what kind of
+    picture it is `taken_for`, one of the kinds of the description's form, none where nobody looked,
+    the title the agent that looked gave it, None where it gave none, its caption, its page, its
+    licence and its owner, and which models it shows, as the person said it, and by their names
     alone in `of`, both None where its product has none. What was `seen` holds no thing's number,
     since it may be written down.
     Where it `awaits_yes`, all this is by a new description that waits for the person's yes."""
@@ -107,6 +110,7 @@ class Kept:
     title: str | None
     things: tuple[Thing, ...]
     against: Against | None
+    taken_for: str | None
     caption: Said
     page: Said
     licence: Said
@@ -119,8 +123,10 @@ class Kept:
     def said(self) -> tuple[Said, ...]:
         """All that is said of it, each thing an agent named after its number, where it has one."""
         numbered = picture_things.told(self.things, numbered=True)
+        apart = picture_things.each_told(self.things, numbered=True)
         seen = (
-            replace(each, words=numbered) if each.what == _NAMES else each for each in self.seen
+            replace(each, words=numbered, apart=apart) if each.what == _NAMES else each
+            for each in self.seen
         )
         return (*seen, *self.found)
 
@@ -307,6 +313,7 @@ def _as_seen(description: Mapping[str, Any]) -> dict[str, Any]:
         "title": one_line(title) if title else None,
         "things": things,
         "against": _against(looked_for),
+        "taken_for": description[form.KIND],
     }
 
 
@@ -319,6 +326,7 @@ def _unseen(missing: Mapping[str, Any]) -> dict[str, Any]:
         "title": None,
         "things": (),
         "against": None,
+        "taken_for": None,
     }
 
 

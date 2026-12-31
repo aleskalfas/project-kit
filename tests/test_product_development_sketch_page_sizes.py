@@ -101,6 +101,10 @@ class Shown:
             "return [q.x + q.width / 2, q.y + q.height / 2]; }",
             what,
         )
+        self.press_at(x, y)
+
+    def press_at(self, x: float, y: float) -> None:
+        """Tap, or click with a mouse, the point that lies so far across and down the window."""
         if self._window.touched:
             self._tell(
                 "Input.dispatchTouchEvent", type="touchStart", touchPoints=[{"x": x, "y": y}]

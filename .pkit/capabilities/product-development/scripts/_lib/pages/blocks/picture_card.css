@@ -1,0 +1,8 @@
+/* What a picture's card says of it, in the frame of the card. */
+.picture-card-states{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}
+.picture-card-models{font-size:15px}
+.picture-card-models-what{font-weight:600}
+.picture-card-part{min-width:0}
+.picture-card-part-head{margin-bottom:8px}
+.picture-card-whose{font-weight:400}
+.picture-card-details{padding-top:4px;border-top:1px solid var(--base-line)}

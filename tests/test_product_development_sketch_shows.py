@@ -121,7 +121,7 @@ SAID = ("shows", "real")
 def document(here: World) -> dict[str, Any]:
     """What the sketch explorer's page would hold."""
     held = pd.LIB["model"].read(here.root, pd.LOCATION)
-    return pd.LIB["explorer_document"].of(here.root, held, PRODUCT)
+    return pd.LIB["explorer_document"].of(here.root, held, PRODUCT, None)
 
 
 # --- asked, and written ---------------------------------------------------------------------------
