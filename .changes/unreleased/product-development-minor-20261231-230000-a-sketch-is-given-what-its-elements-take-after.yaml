@@ -1,0 +1,29 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A sketch of an element that takes after a real thing is given a few lines on
+  that thing (#4377, DEC-016 points 2 and 3). Say your order wheel takes after an
+  old lever: `pkit product sketch request new` now refuses until you say what
+  its sketcher is given of the lever, and lists what the field says, each
+  statement by a name. `--brings <element>:<used-thing> <line>...` picks the few
+  that matter, one of another model or a question nothing answers among them,
+  and `--brings-nothing-of` leaves the link out. The question shows each line
+  with its model, how many more there are, and that no reviewer judged them. It
+  shows each that goes against what to take, by `--goes-against`, and what was
+  found otherwise, by `--otherwise`. *Not found* stands only where the passages
+  were searched for it, and else it reads *not written yet*. No passage, no
+  source, no guess and nothing a finding or a reading claims is brought, and a
+  line that rests on a passage that addresses an AI is held back. A redraw
+  proposes the same lines, as the field then stands. They lie in
+  `<request>.takes-after.yaml`, a new kind of file beside the request, which
+  names it under `takes-after`. No sketcher is started once such a link was
+  changed, answered on or dropped, or needs a look. A statement of another model
+  that was brought makes the link need a look once it changes. The sketcher's
+  hand-back gains the optional keys `read-takes-after`,
+  `differs-from-takes-after` and `takes-after-suggests`, and a sketch whose
+  hand-back does not say that the lines were read says so in `show` and
+  `status`. The sketcher point keeps its version: a sketcher that never opens
+  the file still keeps its promise. A request written before this stays valid,
+  and to draw its sketch again you say once what is brought.
