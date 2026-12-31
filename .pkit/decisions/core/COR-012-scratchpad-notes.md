@@ -30,11 +30,17 @@ The specific state labels and folder names live in `.pkit/scratchpad/README.md`.
 
 > **Refinement ([COR-043](COR-043-scratchpad-reported-state.md), 2026-08-10).** An *active* note sent through the built-in report channel may enter an optional **`reported`** side-state, carried by a lazily-created `reported/` directory. This refines, not widens, the two locked rulings: the lifecycle stays three-state (`reported` is a refinement *of active* — retirement still proceeds to `done/` or `dropped/` by the same gestures), and folder-as-state is preserved in its refined form — *directories encode a note's most specific state*, including this optional refinement. COR-043 owns the side-state's semantics.
 
+> **Refinement ([COR-086](COR-086-scratchpad-go.md), 2026-12-31).** Nothing of an open note is tried or built before a person, having read its ideas, says go for it in their own words, which the note keeps. The folder alone still says whether a note is open, done or dropped.
+
+> **Refinement ([COR-086](COR-086-scratchpad-go.md) point 5, 2026-12-31).** A note may have a folder beside it that carries the note's name and holds what would make the note long. The folder is part of the note and moves with it between the state folders.
+
 ### Frontmatter tracks lifecycle and authorship
 
 A scratchpad note's body opens with a level-1 heading carrying its title — markdown previews, the host platform's rendering, and `head` all surface the title without needing to parse frontmatter. The frontmatter does not carry the title; it carries lifecycle and authorship metadata that benefits from being machine-readable and visible at file-open without a separate `git log` query.
 
 Active-state notes track who is working on them and when the work began. Retired notes additionally track when the retirement happened and — when applicable to the retired-state semantics — which artifacts the note's content fed into. The full field set and field names live in `.pkit/scratchpad/README.md`; only the principle (frontmatter carries lifecycle and authorship; not the title) is locked here.
+
+> **Refinement ([COR-086](COR-086-scratchpad-go.md) points 3 and 4, 2026-12-31).** An open note's front matter may also hold the one question that comes next, with whom it is for and since when, and what the note has produced so far. This widens the principle beyond lifecycle and authorship.
 
 ### Filename carries the date
 

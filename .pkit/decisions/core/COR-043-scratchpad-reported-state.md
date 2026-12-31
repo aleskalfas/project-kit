@@ -34,9 +34,13 @@ The report surface stamps the note **only on a successful post** (the draft/URL 
 
 Notes are plain files; prevention is not honest — so the discipline is: a note in `reported/` is not edited (the as-sent text is preserved verbatim in the issue it became); follow-up thinking is a **new note** cross-referencing the reported one; and the tooling **detects** divergence (current content vs the stamped hash) and surfaces it wherever the note is listed and before any subsequent send from the project. Detection is a warning, never a gate.
 
+> **Refinement ([COR-086](COR-086-scratchpad-go.md) point 5, 2026-12-31).** A reported note's folder, where it has one, moves with the note. It is neither sent nor covered by the recorded hash, so an edit in it is not detected.
+
 ### 5. Read-back is live and pull-only
 
 Listing resolves each reported ref's upstream state at the moment of asking (a cross-repository *read*, unrestricted per [COR-039](COR-039-session-repo-mutation-boundary.md)); nothing is stored or synced, so nothing drifts (the derive-don't-store discipline). Offline or unresolvable degrades to "reported, state unknown" — never blocking, never guessing. When **all** of a note's refs are closed, the listing **prompts** retirement; it never auto-retires (retirement carries `produced` refs only a human can complete — COR-012's retirement-as-human-gesture is unchanged).
+
+> **Refinement ([COR-086](COR-086-scratchpad-go.md) point 4, 2026-12-31).** Whoever carries an answer out of an open note, an agent included, names there the place that now holds it. Retiring the note stays a person's act.
 
 ## Rationale
 
