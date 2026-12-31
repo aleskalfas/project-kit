@@ -68,6 +68,10 @@
             "description": "Why the check did not open its page.",
             "$ref": "product-shapes.schema.json#/$defs/text"
           },
+          "takes-after-read": {
+            "description": "Where its request brings what its elements take after, whether its sketcher's hand-back said that it read that (DEC-016 point 3). Left out where the request brings nothing of it.",
+            "type": "boolean"
+          },
           "style": {
             "description": "The fingerprint of the style it was drawn in (DEC-008 point 4): of how the product's sketches looked when the sketcher was started, or, for a version drawn again in the style it had, that of the version before.",
             "$ref": "product-shapes.schema.json#/$defs/fingerprint"

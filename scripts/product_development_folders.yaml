@@ -183,13 +183,16 @@ folders:
       - field_said
       - takes_after
       - takes_after_answers
+      - takes_after_brought
       - takes_after_checks
       - takes_after_commits
       - takes_after_gaps
       - takes_after_lines
       - takes_after_look_lines
       - takes_after_looks
+      - takes_after_offers
       - takes_after_reworded
+      - takes_after_searched
       - takes_after_writes
   sketches:
     holds: >-
@@ -222,6 +225,20 @@ folders:
       - sketch_request_writes
       - sketch_requests
       - sketch_start_pictures
+  sketches/brings:
+    holds: >-
+      What a sketch request brings a sketcher of the real things the elements it draws take after.
+    modules:
+      - sketch_brings
+      - sketch_brings_again
+      - sketch_brings_checks
+      - sketch_brings_flags
+      - sketch_brings_lines
+      - sketch_brings_picking
+      - sketch_brings_settling
+      - sketch_brings_shown
+      - sketch_brings_start
+      - sketch_brings_writes
   sketches/reviews:
     holds: >-
       Holding what a sketch says of real things against what research found.

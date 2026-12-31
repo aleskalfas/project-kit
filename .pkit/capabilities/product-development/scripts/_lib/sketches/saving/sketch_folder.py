@@ -35,6 +35,12 @@ SUGGESTED = "suggested-annotations"
 GUESSED = "guessed-names"
 DIFFERS = "differs-from-pictures"
 
+#: Those on what the request brings of the real things its elements take after (DEC-016 point 3):
+#: that the sketcher read it, where it differs from what was asked, and what more it suggests.
+READ_TAKES_AFTER = "read-takes-after"
+DIFFERS_FROM_TAKES_AFTER = "differs-from-takes-after"
+TAKES_AFTER_SUGGESTS = "takes-after-suggests"
+
 
 @dataclass(frozen=True)
 class Folder:

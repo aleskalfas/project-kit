@@ -33,11 +33,13 @@ FIRST = 1
 
 @dataclass(frozen=True)
 class Made:
-    """A version put into a write: its sketch's id, its number, and where its page goes."""
+    """A version put into a write: its sketch's id, its number, where its page goes, and whether its
+    sketcher left unsaid that it read what the elements take after."""
 
     sketch: str
     number: int
     page: str
+    takes_after_unread: bool
 
 
 def put(files: Files, held: Holdings, handed: Handed, opened: Opened, at: str) -> Made:
@@ -61,7 +63,8 @@ def _put_new(files: Files, held: Holdings, handed: Handed, opened: Opened, at: s
     start = {"pkit_schema": layout.SKETCH, "schema_version": 1, "id": sketch_id}
     files.put_folder({layout.sketch_page_path(rel): page, rel: _with_version(start, drawn)})
     fulfil(files, request, sketch_id, FIRST, at)
-    return Made(sketch_id, FIRST, layout.sketch_page_path(rel))
+    unread = sketches.takes_after_unread(drawn.version)
+    return Made(sketch_id, FIRST, layout.sketch_page_path(rel), unread)
 
 
 def _put_next(
@@ -81,7 +84,8 @@ def _put_next(
     drawn = _drawn(held, handed, page, opened, before + 1, at, told)
     files.put(sketch.rel, _with_version(sketch.data, drawn))
     fulfil(files, handed.request, sketch_id, before + 1, at)
-    return Made(sketch_id, before + 1, layout.sketch_page_path(sketch.rel))
+    unread = sketches.takes_after_unread(drawn.version)
+    return Made(sketch_id, before + 1, layout.sketch_page_path(sketch.rel), unread)
 
 
 @dataclass(frozen=True)
@@ -112,6 +116,7 @@ def _drawn(
         requests.SKETCHER: handed.start.get(requests.SKETCHER),
         requests.STYLE: handed.start.get(requests.STYLE),
         **_as_opened(opened),
+        **_as_read(handed),
         sketches.PARTS: [each.as_data(_element_id(handed, each)) for each in parts],
         **_annotated(sketch_saved.annotations(marked)),
         **_views(parts, handed, told or {}),
@@ -165,6 +170,15 @@ def _as_opened(opened: Opened) -> dict[str, Any]:
     if opened.by is not None:
         return {sketches.OPENED: True}
     return {sketches.OPENED: False, sketches.NOT_OPENED: opened.why_not_kept}
+
+
+def _as_read(handed: Handed) -> dict[str, Any]:
+    """Whether the sketcher said that it read what the request brings of what its elements take
+    after; nothing where the request brings nothing of it (DEC-016 point 3)."""
+    if requests.takes_after(handed.request.data) is None:
+        return {}
+    said = (handed.folder.hand_back or {}).get(sketch_folder.READ_TAKES_AFTER)
+    return {sketches.READ_TAKES_AFTER: said is True}
 
 
 def _annotated(numbers: Sequence[int]) -> dict[str, Any]:

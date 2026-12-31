@@ -5,8 +5,9 @@ person's words for what to take. It keeps what the field said of the thing and i
 stood when the link was written or last answered (`field_said`), and which of those statements it is
 compared by is worked out here (point 4). What then was set aside, and each gap filled since that
 the person is to be asked about, it keeps too, so that whether it needs a look is worked out from
-it and the field alone (`takes_after_looks`). A file edited by hand to another shape reads as
-holding nothing there, and the backbone's data validation says so."""
+it and the field alone (`takes_after_looks`). Of a model not meant, it is compared by what a sketch
+request brought for it (`takes_after_brought`), and by nothing else. A file edited by hand to
+another shape reads as holding nothing there, and the backbone's data validation says so."""
 
 from __future__ import annotations
 
@@ -22,10 +23,11 @@ from _lib.real_use import persons_yes
 from _lib.real_use.models import field_models
 from _lib.real_use.models.field_models import Mention
 from _lib.real_use.persons_yes import SetAside, Yes
-from _lib.real_use.takes_after import field_said
+from _lib.real_use.takes_after import field_said, takes_after_brought
 from _lib.real_use.takes_after.field_said import Field, OfAThing, Said
-from _lib.records import look
+from _lib.records import fingerprint, look
 from _lib.records.elements import elements
+from _lib.records.fingerprint import Fingerprint
 from _lib.records.shaping import shaping
 
 #: The keys of the file and of a link.
@@ -50,6 +52,9 @@ DROPPED = "dropped"
 
 #: Why the person is asked about a gap filled, as the file writes each.
 _GAPS_ASK = (look.GOES_AGAINST, look.ANSWERS_REQUEST)
+
+#: What the fingerprint a sketch request keeps of a link is taken of.
+_LINK = "takes-after-link"
 
 #: How prose names a link, and what parts the element from the used thing in its name.
 SPOKEN = "takes-after link"
@@ -117,8 +122,9 @@ class Link:
     `element_id` its present id, None where the product holds no such element. `read_as` are the
     ids of the models meant, one set aside by the one that takes its place. `models_set_aside` are
     those that had been set aside, none in their stead, when the person last answered, and `gaps`
-    what they are to be asked about of what was written since. `retired` says that the element is
-    retired, and `set_aside` that the thing, or its place, is set aside now."""
+    what they are to be asked about of what was written since. `brought` are the statements that
+    sketch requests brought for it. `retired` says that the element is retired, and `set_aside` that
+    the thing, or its place, is set aside now."""
 
     at: str
     element: int
@@ -131,6 +137,7 @@ class Link:
     said: tuple[OfAThing, ...]
     models_set_aside: frozenset[str]
     gaps: tuple[Gap, ...]
+    brought: frozenset[Said]
     given: Yes | None
     changes: tuple[Change, ...]
     confirmations: tuple[Confirmed, ...]
@@ -152,11 +159,32 @@ class Link:
             and thing_id == self.thing.id
         )
 
+    def fingerprint(self, form: int = fingerprint.FORM) -> Fingerprint:
+        """The fingerprint of the link as the person last left it: what they said it takes, of
+        which models, and each answer they gave on it. What it keeps of the field is no part, so
+        a gap filled changes nothing in it."""
+        content = {
+            ELEMENT: self.element,
+            USED_THING: self.thing.id,
+            MODELS: [each.id for each in self.models],
+            TAKE: self.take,
+            persons_yes.HISTORY: [[each.moment, each.by, each.why] for each in self.changes],
+            CONFIRMATIONS: [[each.moment, each.by, each.why] for each in self.confirmations],
+            ACTIVE: self.given.moment if self.given is not None else None,
+        }
+        return fingerprint.take({"of": _LINK, "content": content}, form)
+
     def compares(self, part: str, said: Said) -> bool:
         """Whether the link is compared by the statement `said` of the part `part` (DEC-016 point
-        4): by every one where it names no model, and else by those of its models and those that
-        name none, but for how the pieces worked together, which comes only for a link that names
-        no model (point 2)."""
+        4): by one it means, and, of another model, by what a sketch request brought for it."""
+        if self.means(part, said):
+            return True
+        return part != field_said.WORKED_TOGETHER and field_said.shown(said) in self.brought
+
+    def means(self, part: str, said: Said) -> bool:
+        """Whether the link means the statement `said` of the part `part`: every one where it names
+        no model, and else those of its models and those that name none, but for how the pieces
+        worked together, which comes only for a link that names no model (DEC-016 point 2)."""
         if not self.models:
             return True
         if part == field_said.WORKED_TOGETHER:
@@ -200,8 +228,9 @@ def read(held: Holdings, data: Mapping[str, Any], field: Field) -> tuple[Link, .
     """The links of `data`, the content of a file of links, by what its product keeps of its
     `field`."""
     present = elements.by_number(held, field.product)
+    brought = takes_after_brought.statements(held, field)
     return tuple(
-        _link(as_mapping(entry), f"/{LINKS}/{index}", present, field)
+        _link(as_mapping(entry), f"/{LINKS}/{index}", present, field, brought)
         for index, entry in enumerate(as_list(data.get(LINKS)))
     )
 
@@ -227,7 +256,13 @@ def by_thing(said: Iterable[OfAThing]) -> dict[str, OfAThing]:
     return {each.thing.id: each for each in said}
 
 
-def _link(entry: Mapping[str, Any], at: str, present: Mapping[int, Record], field: Field) -> Link:
+def _link(
+    entry: Mapping[str, Any],
+    at: str,
+    present: Mapping[int, Record],
+    field: Field,
+    brought: Mapping[tuple[int, str], frozenset[Said]],
+) -> Link:
     number, thing_id = entry.get(ELEMENT), as_text(entry.get(USED_THING)) or ""
     element = number if isinstance(number, int) else 0
     record = present.get(element)
@@ -249,6 +284,7 @@ def _link(entry: Mapping[str, Any], at: str, present: Mapping[int, Record], fiel
             for index, each in enumerate(as_list(entry.get(GAPS)))
             if as_mapping(each).get(persons_yes.WHY) in _GAPS_ASK
         ),
+        brought=brought.get((element, thing_id), frozenset()),
         given=Yes((), *_who(written.entry)) if written is not None else None,
         changes=tuple(
             _change(as_mapping(each), field) for each in as_list(entry.get(persons_yes.HISTORY))

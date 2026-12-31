@@ -24,6 +24,7 @@ VERSIONS = "versions"
 REQUEST = "request"
 OPENED = "opened"
 NOT_OPENED = "not-opened-because"
+READ_TAKES_AFTER = "takes-after-read"
 PARTS = "parts"
 NAME = "name"
 WITHIN = "within"
@@ -118,6 +119,12 @@ def request_of(held: Holdings, version: Mapping[str, Any]) -> Record | None:
     """The request `version` fulfilled, or None where the location does not hold it."""
     named = next(iter(FULFILS.ids(version)), None)
     return held.of_kind(ids.SKETCH_REQUEST_NAMESPACE).get(named) if named is not None else None
+
+
+def takes_after_unread(version: Mapping[str, Any]) -> bool:
+    """Whether `version` was drawn for a request that brings what its elements take after, and its
+    sketcher did not say that it read that (DEC-016 point 3)."""
+    return version.get(READ_TAKES_AFTER) is False
 
 
 def parts(version: Mapping[str, Any]) -> list[Part]:

@@ -346,6 +346,11 @@
         }
       }
     },
+    "takes-after": {
+      "description": "The file beside the request that holds what it brings of the real things its elements take after, by its name, `<request>.takes-after.yaml` (DEC-016 point 2): what the person said to take from each, and the few lines on it they let through. Its sketcher opens that one and no other of its kind. Left out where the request brings nothing of it. That the file is there is the capability's check's to hold.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--rq-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\.takes-after\\.yaml$(?!\\n)"
+    },
     "annotations": {
       "description": "The annotations asked for: marks that explain the drawing and show no element (DEC-007 point 2). A request that redraws a sketch holds those of the request before it that the person kept, each under its number, and those added.",
       "type": "array",
