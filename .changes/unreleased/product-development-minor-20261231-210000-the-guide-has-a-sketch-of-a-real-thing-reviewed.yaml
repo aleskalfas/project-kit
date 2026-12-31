@@ -6,8 +6,9 @@ body: >
   The product guide has a sketch of a real thing held against what research
   quoted, before you say yes to it and once it is drawn (#4365, DEC-015 points
   5, 6 and 8). Say you ask how the barista set the steam. Once in a session the
-  guide says what such a review usually costs, what it may cost at most and
-  about how long it takes, and waits for your yes. Another agent then reads all
+  guide says what such a review usually costs, by how many quotes your research
+  kept, what it may cost at most and about how long it takes, and waits for
+  your yes. Another agent then reads all
   that research quoted, and holds the guide's words against it. The guide mends
   its draft once, and shows you what it changed and what is left, in five lines
   at most: "It looks like a tap that is only open or shut. The maker's manual
@@ -17,5 +18,7 @@ body: >
   sketch of an idea of your own asks for none of this, and where nobody answers
   the guide, nothing is reviewed. Say no to the cost, and no sketch of how
   something was is asked for, since it needs a review, or one that was tried.
+  The guide says so, with what costs nothing: what the sources say, in words, or
+  the pictures research kept.
   The skill has a new part for it, `fact-review.md`. The next `pkit sync`
   deploys the guide, whose shell may now start these reviews.

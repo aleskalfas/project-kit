@@ -12,22 +12,34 @@ The one place that holds the numbers you say:
 
 | What is done | Usually | At most |
 |---|---|---|
-| All that research quoted is read for the real things, once | 10 to 30 cents, for a small field | what the command prints |
-| The words of a sketch are judged, mostly twice | 10 cents and half a minute, each time | 65 cents each time |
+| All that research quoted is read for the real things, once | 10 to 30 cents up to a hundred quotes, and then about 20 cents and half a minute for each hundred | what the command prints |
+| The words of a sketch are judged, mostly twice | 10 cents and half a minute for a small sketch, 40 cents and a minute and a half for a storyboard of 50 sentences, each time | 65 cents each time |
 | Its finished pictures are judged | 12 cents and 20 seconds | 70 cents, and 6 more for each picture |
+
+**Give each command its time.** Its question names how many minutes it may take, and the reading's names those of all its calls. Give it as many, since a harness may end a command nobody watches sooner, or have it go on by itself:
+
+- **It still runs:** wait until it ends. Never start it a second time beside that, which costs twice.
+- **It was ended:** run it again. What it had kept is not lost, and the reading goes on from there. A judging cut off is paid for and starts anew, so ask first where the most you named no longer covers it.
+- **It ended, and you did not see what it said:** the reading says it when run again. For words judged, give the same command with `--findings` in place of `--judge`, which costs nothing. For pictures, and for a request written already, `pkit product show` tells it of the sketch or the request.
 
 ## 1. Take their yes, once in a session
 
 Ask once the missing things are written, before the first review of the session:
 
-1. **Run step 2's command without `--person-decided`.** It starts nothing, and prints the most that the reading may cost, and how long it may take. Where nothing is left to read, the reading costs nothing. Where no source was kept, ask for no yes, and go by "Where no review can be made" below.
-2. **Add up both sums** for the sketches at hand, the words judged twice, and ask this alone. With 90 cents at the most for the reading, and one sketch of three pictures, say:
+1. **Run step 2's command without `--person-decided`.** It starts nothing, and prints how many quotes there are to read, the most that may cost, and how long it may take. Where nothing is left to read, the reading costs nothing. Where no source was kept, ask for no yes, and go by "Where no review can be made" below.
+2. **Say what it usually costs by that number of quotes,** in one plain sentence. Add up the most for the sketches at hand, the words judged twice, and ask this alone. With 900 quotes, 6 dollars and 30 cents at the most for the reading, and one sketch of 3 pictures, say:
 
-   > Before I show you the sketch, I would have another agent hold it against everything your research quoted, and later look at its pictures. That usually costs about 50 cents and takes two or three minutes. It can cost 3 dollars and 10 cents at the most. The quotes, my words and the pictures go to the model's provider again. Your yes holds for this whole session. Shall I?
+   > Before I show you the sketch, I would have another agent hold it against everything your research quoted, and later look at its pictures. Your research kept 900 quotes, so that usually costs 2 to 3 dollars and takes about six minutes, most of it for reading them, which is done once. It can cost 8 dollars and 48 cents at the most. The quotes, my words and the pictures go to the model's provider again. Your yes holds for this whole session. Shall I?
+
+   With 60 quotes, that sentence says about 50 cents, and two or three minutes.
 
 **On their yes,** give each command below `--person-decided`, for later sketches too, and ask no more. Ask again only where a command says that it takes a new yes, or where a later reading may cost more than the most you named.
 
-**On their no,** start no run, and do not press them. No command then writes a request of how something was: it takes a review, or one that was tried and could not be made. Say so in a sentence, and that the sketch waits for their yes. Offer what costs nothing: what the sources say, in words, or the pictures research kept.
+**On their no,** start no run, and do not press them. No command then writes a request of how something was: it takes a review, or one that was tried and could not be made. Tell them that in one plain sentence, with what they can have for nothing:
+
+> Without that check I have no drawing made of how it really was, but it costs nothing to tell you in words what your sources say, or to show you the pictures your research kept.
+
+The sketch waits, and a later yes takes it up. Offer the pictures only where research kept some.
 
 ## 2. Have the passages read
 

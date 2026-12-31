@@ -13,7 +13,8 @@ Held here:
   of what may be sent gives each command what it takes, and leads to each page of pictures;
 - **what one part cites in another is there,** a step or a heading, and each part that asks how a
   thing was leads to the one that holds the questions;
-- **the most a review may cost, as the guide says it,** is what the commands say;
+- **the most a review may cost, as the guide says it,** is what the commands say, and the sum
+  its example names follows from that;
 - **the examples of `sketching.md` run as they stand,** those of a control that stops in between and
   of something that runs among them, the first with the reading its words are judged by. So does the
   one of `takes-after.md`, whose proposal shows all that its command has the sketcher given, and
@@ -291,6 +292,21 @@ def test_the_most_a_review_costs_is_what_the_commands_say() -> None:
         [limits.judging.cents],
         [limits.pictures.cents, limits.pictures.cents_a_picture],
     ]
+
+
+def test_the_most_the_example_of_the_question_names_is_the_sum_of_its_parts() -> None:
+    """The reading it is given, the words judged twice and each picture of the one sketch."""
+    [asked] = re.findall(
+        r"(\d+) dollars and (\d+) cents at the most for the reading, and one sketch of (\d+) "
+        r"pictures.*?It can cost (\d+) dollars and (\d+) cents at the most",
+        _text(REVIEWING),
+        re.DOTALL,
+    )
+    dollars, cents, pictures, most_dollars, most_cents = map(int, asked)
+    limits = pd.LIB["fact_limits"].read()
+    drawn = limits.pictures.cents + pictures * limits.pictures.cents_a_picture
+    most = 100 * dollars + cents + 2 * limits.judging.cents + drawn
+    assert 100 * most_dollars + most_cents == most
 
 
 # --- the pages it sends -----------------------------------------------------------------------
