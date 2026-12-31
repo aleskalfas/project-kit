@@ -1,6 +1,7 @@
 """A colour's gradients as a PDF draws them (visual-communication DEC-095 point 7): each a
 shading pattern, a vector, with its see-through stops in a soft mask. The PDF renderer
-(`plugins/pdf.py`) paints with them.
+(`plugins/pdf.py`) paints with them. A box's shadow is drawn through the same soft masks
+(`pdf_shadows`).
 
 - **A gradient** is a pattern of an axial shading, or, where it is round, a radial one, in
   DeviceRGB, carried on past both its ends. A pattern lies in the page's own coordinates,
@@ -62,13 +63,32 @@ class Standing:
 
 
 @dataclass(frozen=True)
-class _Mask:
-    """A soft mask: where it stands, and the shading whose grey is the alpha."""
+class Mask:
+    """A soft mask by luminosity: where the parent of what it masks stands, what it draws there,
+    `content`, whose grey is the alpha, the shadings that names, each by its name, and an
+    opacity over the whole of it."""
 
-    onto: str
-    off: str
-    box: tuple[float, float]
-    shading: str
+    standing: Standing
+    content: str
+    shadings: tuple[tuple[str, str], ...]
+    opacity: str = ""
+
+    def state(self, add: Add) -> str:
+        """The mask as a graphics state, its form written by `add`."""
+        box = " ".join(number(side) for side in self.standing.box)
+        shadings = " ".join(f"/{name} {shading}" for name, shading in self.shadings)
+        entries = (
+            f" /Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 {box}] "
+            f"/Matrix [{self.standing.off_page()}] "
+            f"/Group << /S /Transparency /CS /DeviceGray >> "
+            f"/Resources << /Shading << {shadings} >> >>"
+        )
+        content = f"{self.standing.onto_page()} cm {self.content}"
+        form = add(stream(content.encode("latin-1"), entries))
+        opacity = f"/ca {self.opacity} " if self.opacity else ""
+        return (
+            f"<< /Type /ExtGState {opacity}/SMask << /Type /Mask /S /Luminosity /G {form} 0 R >> >>"
+        )
 
 
 class Gradients:
@@ -77,47 +97,31 @@ class Gradients:
 
     def __init__(self) -> None:
         self._patterns: dict[str, str] = {}
-        self._masks: dict[_Mask, str] = {}
+        self._masks: dict[Mask, str] = {}
 
     def paint(self, laid: Laid, standing: Standing, *, stroke: bool = False) -> str:
         """The operators that set a gradient, laid on a part whose parent stands at `standing`,
         as the colour of a fill, or of a stroke; its soft mask first where it lets what lies
         under it through."""
         stops = laid.gradient["stops"]
-        colours = _function([(stop["position"], stop["components"]) for stop in stops])
+        colours = function([(stop["position"], stop["components"]) for stop in stops])
         body = (
             f"<< /Type /Pattern /PatternType 2 /Matrix [{standing.onto_page()}] "
-            f"/Shading {_shading(laid, '/DeviceRGB', colours)} >>"
+            f"/Shading {shading(laid, '/DeviceRGB', colours)} >>"
         )
         pattern = self._patterns.setdefault(body, f"P{len(self._patterns)}")
         space, colour = ("CS", "SCN") if stroke else ("cs", "scn")
         painted = f"/Pattern {space} /{pattern} {colour}"
         if all(float(stop["alpha"]) >= 1 for stop in stops):
             return painted
-        alphas = _function([(stop["position"], [stop["alpha"]]) for stop in stops])
-        mask = _Mask(
-            standing.onto_page(),
-            standing.off_page(),
-            standing.box,
-            _shading(laid, "/DeviceGray", alphas),
-        )
+        alphas = function([(stop["position"], [stop["alpha"]]) for stop in stops])
+        mask = Mask(standing, "/S sh", (("S", shading(laid, "/DeviceGray", alphas)),))
         name = self._masks.setdefault(mask, f"M{len(self._masks)}")
         return f"/{name} gs {painted}"
 
     def states(self, add: Add) -> str:
         """Each soft mask as an entry of the file's graphics states, its form written by `add`."""
-        return "".join(f" /{name} {self._state(mask, add)}" for mask, name in self._masks.items())
-
-    @staticmethod
-    def _state(mask: _Mask, add: Add) -> str:
-        box = " ".join(number(side) for side in mask.box)
-        entries = (
-            f" /Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 {box}] /Matrix [{mask.off}] "
-            f"/Group << /S /Transparency /CS /DeviceGray >> "
-            f"/Resources << /Shading << /S {mask.shading} >> >>"
-        )
-        form = add(stream(f"{mask.onto} cm /S sh".encode("latin-1"), entries))
-        return f"<< /Type /ExtGState /SMask << /Type /Mask /S /Luminosity /G {form} 0 R >> >>"
+        return "".join(f" /{name} {mask.state(add)}" for mask, name in self._masks.items())
 
     def patterns(self, add: Add) -> str:
         """The entry of the file's resources that names each pattern, each written by `add`;
@@ -132,7 +136,7 @@ def _matrix(across: float, down: float, right: float, up: float) -> str:
     return f"{number(across, 6)} 0 0 {number(down, 6)} {number(right, 6)} {number(up, 6)}"
 
 
-def _shading(laid: Laid, space: str, function: str) -> str:
+def shading(laid: Laid, space: str, function: str) -> str:
     """A gradient laid on a part as a shading in the colour space `space`, its colours by
     `function`, carried on past both its ends."""
     if laid.radius is None:
@@ -145,7 +149,7 @@ def _shading(laid: Laid, space: str, function: str) -> str:
     )
 
 
-def _function(stops: Sequence[tuple[float, Sequence[Any]]]) -> str:
+def function(stops: Sequence[tuple[float, Sequence[Any]]]) -> str:
     """The function from 0 to 1 that runs straight between `stops`, each a position and its
     values, and keeps the first's before it and the last's after it. Two stops at one position
     are the run's end before it and its start after it, so they join no stretch."""

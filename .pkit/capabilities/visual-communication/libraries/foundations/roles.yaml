@@ -44,6 +44,9 @@ roles:
   space.4: {type: dimension}
   stroke.thin: {type: dimension}
   stroke.thick: {type: dimension}
+  # The shadow a box casts where its component says so (DEC-098). No brand owes one: without a
+  # value no shadow is drawn.
+  stroke.shadow: {type: shadow}
   size.figure: {type: dimension}
   size.slide: {type: dimension}
   # The width of a site's pages: a brand that gives it no value draws a site as wide as its

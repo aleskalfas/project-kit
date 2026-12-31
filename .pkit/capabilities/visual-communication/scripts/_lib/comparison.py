@@ -45,11 +45,11 @@ and the record that sets it), the segment, and whether the later number allows i
 - *the foundations:* their shared roles and the top groups they lie in, axes and colour
   families, whatever reads them (DEC-004 point 5). A new shared axis is an addition,
   since no brand's own axis can take its name (DEC-057 point 3);
-- *a brand:* the token paths it exports, a shared picture role among them only where it
-  gives it a value (DEC-025 point 4), its axes and modes, every shared value axis whole,
-  each size it gives (DEC-021 point 2) and each axis of its own, the component tokens it
-  gives values among its token paths, and the roles it opens to a brand built on it
-  (DEC-004 point 5).
+- *a brand:* the token paths it exports, a shared picture role or shadow role among them only
+  where it gives it a value (DEC-025 point 4, DEC-098 point 2), its axes and modes, every
+  shared value axis whole, each size it gives (DEC-021 point 2) and each axis of its own, the
+  component tokens it gives values among its token paths, and the roles it opens to a brand built on
+  it (DEC-004 point 5).
 
 **What a field's schema breaks.** A field changes what it means where what content gave it
 may no longer be taken: it no longer takes a type, a value or a count of items it took, a
@@ -963,8 +963,9 @@ def _shared(earlier: FullRead, later: FullRead, found: _Found) -> None:
     (DEC-003 point 6, DEC-004 point 5, DEC-036 point 7). A new top group of the shared roles
     breaks, whatever its roles carry, since no library takes its name (DEC-004 point 7,
     DEC-025 point 10). A new picture role is an addition, since no brand owes it a value
-    (DEC-025 point 4). A shape removed, or renamed, breaks, as a notation names it; a new one
-    is an addition, and one whose outline is redrawn changes only how a piece looks."""
+    (DEC-025 point 4), and so is a new shadow role (DEC-098 point 2). A shape removed, or renamed,
+    breaks, as a notation names it; a new one is an addition, and one whose outline is redrawn
+    changes only how a piece looks."""
     assert earlier.scope is not None and later.scope is not None
     declared_e, declared_l = earlier.scope.foundations, later.scope.foundations
     for path, role in sorted(declared_e.roles.items()):
@@ -989,9 +990,10 @@ def _shared(earlier: FullRead, later: FullRead, found: _Found) -> None:
         )
     for path in sorted(set(declared_l.roles) - set(declared_e.roles)):
         at = f"shared role `{path}`"
-        if declared_l.roles[path].type == tokens.PICTURE:
+        type_ = declared_l.roles[path].type
+        if type_ in tokens.UNOWED:
             found.added(
-                at, "is new, a picture role, which no brand owes a value", "DEC-004 point 5"
+                at, f"is new, a {type_} role, which no brand owes a value", "DEC-004 point 5"
             )
         elif declared_l.roles[path].default is None:
             found.broken(at, "is new, with no default", "DEC-004 point 5")

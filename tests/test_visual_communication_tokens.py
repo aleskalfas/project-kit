@@ -134,7 +134,7 @@ pairs:
     ("old", "new", "code"),
     [
         ("pkit_schema: visual-communication:roles", "pkit_schema: x:y", "roles-unreadable"),
-        ("ink: {type: color}", "ink: {type: shadow}", "role-type"),
+        ("ink: {type: color}", "ink: {type: border}", "role-type"),
         ("ink: {type: color}", "Ink: {type: color}", "role-name"),
         ("ink: {type: color}", "component.ink: {type: color}", "role-name"),
         ("gap: {type: dimension}", "ink.gap: {type: color}", "role-name"),
@@ -200,7 +200,7 @@ def test_the_test_brand_gives_every_role_but_its_logo_a_value_of_its_type_in_eve
     brand: Any, foundations: Any
 ) -> None:
     """No brand owes a picture role a value, and the test brand gives `picture.logo` none
-    (DEC-025 point 4)."""
+    (DEC-025 point 4), nor a shadow role, `stroke.shadow` (DEC-098 point 2)."""
     combinations = brand.combinations()
     assert [keys.key_of(c, brand.axes) for c in combinations] == [
         "default",
@@ -210,7 +210,7 @@ def test_the_test_brand_gives_every_role_but_its_logo_a_value_of_its_type_in_eve
     ]
     for combination in combinations:
         for path, role in foundations.roles.items():
-            if role.type == tokens.PICTURE:
+            if role.type in tokens.UNOWED:
                 continue
             value = brand.resolve(path, combination)
             assert brand.type_of(path) == role.type
@@ -290,7 +290,7 @@ PX = {"value": 5, "unit": "px"}
         (BASE, setting("space|1|$value", {"value": 1, "unit": "rem"}), "token-value"),
         (BASE, setting("space|5", {"$value": PX}), "token-shared-group"),
         (BASE, setting("scheme|Paper", {"$value": "{palette.white}"}), "token-name"),
-        (BASE, setting("scheme|$type", "shadow"), "token-type"),
+        (BASE, setting("scheme|$type", "border"), "token-type"),
         (BASE, setting("scheme|paper|$foo", 1), "tokens-shape"),
         (
             BASE,
@@ -743,6 +743,7 @@ ADDED = {
     **ORDER_ROLES,
     "type.title": TITLE,
     "type.lead": LEAD,
+    "stroke.shadow": tokens.Role("stroke.shadow", "shadow"),
 }
 
 #: The pairs of an order's text with each of its ends, which the foundations being built add
@@ -774,8 +775,9 @@ def test_the_foundations_being_built_add_the_size_axis_device_and_their_roles_al
     a line, whose default is `size.figure` (DEC-022 point 5), the lengths of a run's sign
     and ground, each of whose defaults is `space.1` (DEC-036 point 3), an order's roles
     with their pairs (DEC-032 points 1 and 2), the type of a page's title, whose default is
-    `type.heading` (DEC-008 point 2), and the type of running text read before the body,
-    whose default is `type.body` (DEC-072 point 1). Every other declaration is their release
+    `type.heading` (DEC-008 point 2), the type of running text read before the body, whose
+    default is `type.body` (DEC-072 point 1), and the shadow a box casts, with none, since no
+    brand owes it a value (DEC-098 point 2). Every other declaration is their release
     1.0.0's."""
     assert foundations.findings == ()
     assert foundations.axes["device"] == DEVICE
@@ -853,7 +855,7 @@ def test_a_brand_that_gives_no_size_reads_on_the_foundations_being_built_as_on_t
     point 7), a run's sign's and ground's lengths at its smallest space (DEC-036 point 3),
     an order's ends and text at its neutral family's fill and text (DEC-032 point 1), a
     page's title in its heading's type (DEC-008 point 2), and the lead in its body's
-    (DEC-072 point 1)."""
+    (DEC-072 point 1). It gives the shadow none, and owes none (DEC-098 point 2)."""
     before = tokens.read_brand(folder, released)
     read = tokens.read_brand(folder, foundations)
     assert read.findings == before.findings
@@ -863,17 +865,20 @@ def test_a_brand_that_gives_no_size_reads_on_the_foundations_being_built_as_on_t
         keys.key_of(c, before.axes) for c in before.combinations()
     ]
     assert not set(ADDED) & set(before.roles)
+    given = set(ADDED) - {"stroke.shadow"}
     assert (set(read.roles), set(read.valued)) == (
-        {*before.roles, *ADDED},
-        {*before.valued, *ADDED},
+        {*before.roles, *given},
+        {*before.valued, *given},
     )
     for path in before.valued:
         for combination in read.combinations():
             assert read.resolve(path, combination) == before.resolve(path, combination)
     for combination in read.combinations():
-        for path, role in ADDED.items():
-            assert role.default is not None
-            assert read.resolve(path, combination) == read.resolve(role.default, combination)
+        assert read.shadows_at(combination) == {}
+        for path in given:
+            default = ADDED[path].default
+            assert default is not None
+            assert read.resolve(path, combination) == read.resolve(default, combination)
     with pytest.raises(keys.BadKey, match="`device`"):
         read.resolve("space.3", {"device": "phone"})
 

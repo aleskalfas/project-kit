@@ -265,7 +265,7 @@ def test_the_file_holds_the_schema_of_its_form(document: dict[str, Any]) -> None
 
 @pytest.mark.parametrize(
     ("schema", "version", "types"),
-    [("values", 1, tokens.TYPES), ("values-2", 2, tokens.ROLE_TYPES)],
+    [("values", 1, tokens.TYPES), ("values-2", 2, (*tokens.TYPES, tokens.PICTURE))],
     ids=["form-1", "form-2"],
 )
 def test_each_schema_names_the_version_of_the_document_its_form_is(
@@ -323,5 +323,5 @@ def test_it_declares_every_type_and_kind_each_form_can_hold() -> None:
     kinds = writer_declaration.DECLARATION["kinds"]
     assert set(kinds) == {"1", "2"}
     assert set(kinds["1"]) == set(tokens.TYPES)
-    assert set(kinds["2"]) == set(tokens.ROLE_TYPES)
+    assert set(kinds["2"]) == {*tokens.TYPES, tokens.PICTURE}
     assert set(writer_declaration.DECLARATION["axis-kinds"]) == set(tokens.AXIS_KINDS)

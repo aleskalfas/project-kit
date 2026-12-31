@@ -23,7 +23,8 @@ browser.
   colour, with an edge of the width named, in px of the page, and the text colour, where it
   has no stroke of its own. That edge lies inside the fill (DEC-039 point 4). The fill of a
   box or an ellipse translucent in some key draws nothing, and a sign takes what an opaque
-  fill does, whatever its alpha (DEC-095 point 5, DEC-036 point 4). Under
+  fill does, whatever its alpha (DEC-095 point 5, DEC-036 point 4). No box's shadow is drawn
+  (DEC-098 point 5). Under
   `grounds`, each line of a text lies on a ground of the colour named, beneath all the lines
   of its run of texts, widened at each end by the `margin` named, in px of the page, for the
   browser's own widths (DEC-039 points 1 and 2).
@@ -106,8 +107,8 @@ HOLDS_MODES = {
 DECLARATION = {
     "name": "html",
     "kind": "renderer",
-    "version": "1.12.0",
-    "seam": 10,
+    "version": "1.13.0",
+    "seam": 11,
     "module": "html",
     "about": (
         "A page file for each language and each key over the size axes, holding the modes a "
@@ -148,7 +149,7 @@ DECLARATION = {
     "marks": MARKS,
     "draws": {
         "group": dict.fromkeys((*_FRAME, "page"), DRAWS),
-        "box": dict.fromkeys((*_FRAME, "fill", "stroke", "stroke-width", "rx"), DRAWS),
+        "box": dict.fromkeys((*_FRAME, "fill", "stroke", "stroke-width", "rx", "shadow"), DRAWS),
         "ellipse": dict.fromkeys((*_FRAME, "fill", "stroke", "stroke-width"), DRAWS),
         "line": dict.fromkeys(
             (

@@ -13,6 +13,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/colour_steps.py
         - .pkit/capabilities/visual-communication/scripts/_lib/colour_mixing.py
         - .pkit/capabilities/visual-communication/scripts/_lib/gradient_laying.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/shadow_laying.py
         - .pkit/capabilities/visual-communication/scripts/_lib/formula.py
         - .pkit/capabilities/visual-communication/scripts/_lib/layout.py
         - .pkit/capabilities/visual-communication/scripts/_lib/scene.py
@@ -819,7 +820,7 @@ A formula is refused with a message that names it and says why, such as "the for
 - **It reads what it may not:** a value, a part or an option the component lacks, an option that names an item of a list over which not exactly one part repeats, below where a step may reach, `:place` or `:places` in any formula but a `cross-size`, `own-center` or `own-middle` of a part of its own that is no line, of an item or of an end, or the row's height in the length a row that wraps gives under `sizes` ([Repeating over a list](#repeating-over-a-list-row-and-column)).
 - **It reads the size it gives:** a `cross-size` that reads its part's size across the line where the part gives none, itself or through a named value, as a loop (DEC-038 point 7).
 - **Its dimensions disagree,** or it gives another dimension than its key needs.
-- **It reads a role** that has no value under the brand, a length in a unit other than `px`, or a role that is neither a length nor a number. A role has none where no library the piece locks declares it, or where it is a library's role that neither the brand nor its chain of defaults gives a value ([`roles.yaml`](files.md#rolesyaml)). A part reads no value from a picture role, whether the brand gives it a file or not ([Picture roles](files.md#picture-roles)). A library's role with no value, a component token among them, is found at the piece's lock, not in the component. Where the brand, or a base below it, reaches the library's roles, the part takes no finding: that brand's `library-role-missing`, or its library's own finding where a default does not hold, reports it. So a token of a brand's own component with no value is found at the lock where the piece's brand is neither that brand nor built on it, even where it names that brand, since naming it reaches none of its roles (DEC-044 points 3 and 4).
+- **It reads a role** that has no value under the brand, a length in a unit other than `px`, or a role that is neither a length nor a number. A role has none where no library the piece locks declares it, or where it is a library's role that neither the brand nor its chain of defaults gives a value ([`roles.yaml`](files.md#rolesyaml)). A part reads no value from a picture role, whether the brand gives it a file or not ([Picture roles](files.md#picture-roles)), and none from a shadow role ([Shadows](files.md#shadows)). A library's role with no value, a component token among them, is found at the piece's lock, not in the component. Where the brand, or a base below it, reaches the library's roles, the part takes no finding: that brand's `library-role-missing`, or its library's own finding where a default does not hold, reports it. So a token of a brand's own component with no value is found at the lock where the piece's brand is neither that brand nor built on it, even where it names that brand, since naming it reaches none of its roles (DEC-044 points 3 and 4).
 
 Beside a formula, it refuses then keys that a part may not give, or not together. What each key does is in [Repeating over a list](#repeating-over-a-list-row-and-column), and for a slot's in [Placing a component](#placing-a-component-use-and-slot):
 
@@ -844,7 +845,7 @@ A primitive's properties lie in its own mapping, under SVG's names.
 
 | Primitive | Its properties | What it draws |
 |---|---|---|
-| `box` | `fill`, `stroke`, `stroke-width`, `rx` | a rectangle in its frame |
+| `box` | `fill`, `stroke`, `stroke-width`, `rx`, `shadow` | a rectangle in its frame, and the shadow it casts |
 | `ellipse` | `fill`, `stroke`, `stroke-width` | an ellipse in its frame |
 | `text` | `content` or `fact` (one of the two required), `style` (required), `fill`, `sign`, `ground`, `text-anchor` | the text of a field or of a fact of its export, in lines, each run in its own role and paint, with its sign and its ground |
 | `line` | `stroke` (required), `stroke-width`, `rx`, `marker-start`, `marker-end` | a straight line from `x1 y1` to `x2 y2`, or a connector between its component's ends, its turns round at `rx` |
@@ -858,6 +859,11 @@ A primitive's properties lie in its own mapping, under SVG's names.
   - **A line or a connector** takes the colour's `line-gradient`, straight from its start to its end, whatever way it bends. Its arrowhead takes the gradient's colour at its end of the line.
   - **Some lines cannot carry one:** a line of a group drawn on a shared trunk ([Ties and connectors](#ties-and-connectors)), one with a stretch that runs back against the gradient, and one whose two ends meet. Each draws plain, which is reported as a loss, `approximated` (*outputs*).
   - **All else is plain:** a text, a sign, the ground behind a run, and a fill or a line whose colour lacks the key for it.
+- **A box's shadow** (DEC-098 points 3 and 4). `shadow` names the shadow role a box casts, such as `stroke.shadow`, with no switch. The brand gives its layers ([Shadows](files.md#shadows)), and where it gives none, nothing is drawn.
+  - **It lies just before its box** in the drawing order, so it may fall on what is drawn earlier. It shows outside the box alone, so none shows through a see-through fill.
+  - **It takes no room.** No frame, formula or layout reads it.
+  - **A box with neither `fill` nor `stroke`** casts one too, and draws nothing else. The starter's card and aside each cast from such a box, as large as the whole, so a bar down a side and the box beside it cast one shadow.
+  - **Let no shadow fall inside another.** Give it to what stands on the page, such as a card, and never to a part of it.
 - **A text** shows the field `content` names, or the fact `fact` names ([Parts](#parts)), in the typography role `style` names. A text that shows a field of runs draws each run in the role and the paint its style chooses ([Switches](#switches)). Such a text alone takes `sign` and `ground`, each a value or a switch on the run styles (DEC-036 point 3). `sign`, `true` or `false`, the default, says whether a run that names a concept with a sign draws it before its text, in the run's paint. `ground`, a paint or `null`, the default, paints a ground behind the run, and is the fill the run is measured against. A text that takes neither draws every run as before. Their lengths come from the foundations' roles `space.sign-gap`, `space.ground-room` and `space.ground-corner` ([The foundations](files.md#the-foundations)). How a text shows a list of paths is in [Fields](#fields). Its height is always its measured text's: a text that gives a `height` is reported as a value with two owners. With a `width`, its lines are broken to that width; without one, each paragraph is one line, and the text is as wide as its widest. `text-anchor` is `start`, the default, `middle` or `end`: where each line stands in the text's width.
 - **A line's frame** comes from its ends: it starts at the lesser of the two `x` and of the two `y`, and is as wide and as tall as the distance between them. A connector's frame holds every point of its route.
 - **An arrowhead,** `marker-start` or `marker-end`, is `none`, the default, or `arrow`, or a switch. It is drawn at that end of the line, pointing away from it, in the line's stroke. It is five widths of the line's stroke long, and as wide at its base. The line stops at the head's base, so its tip lies where the line ends, at either end. A head longer than its leg leaves the line a hundredth of a px of the leg, to point along, and its tip then lies past the end. Two heads on a line of one leg share it, each taking at most half.
@@ -1119,6 +1125,8 @@ A `box`, an `ellipse` and a `line` add their paints and lengths, and a line its 
 - **`points`:** where its route turns, every point of it, its ends first and last. A connector whose route does not turn holds no `points`, and keeps its ends as `x1 y1 x2 y2`.
 - **`attached`:** for each end, `start` and `end`, the trace id of the element it meets, with the `side` it meets, or the image part with the `point` it ends at.
 - **Its ends' sources:** the end fields that name them, such as `content:body.links[plan-build].from`.
+
+A box that casts a shadow adds `shadow`, the token path of its role, which stays a role as a colour does. For each combination it draws, a renderer is handed the layers the brand gives that role (DEC-098 point 5).
 
 A line that can carry no gradient, by its geometry alone, adds `no-gradient`, why: `shares-trunk`, `runs-back` or `ends-meet` ([Primitives](#primitives), DEC-095 point 3). It is the same in every mode, so no renderer works it out again.
 

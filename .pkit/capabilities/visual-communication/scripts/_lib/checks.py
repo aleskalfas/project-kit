@@ -225,6 +225,7 @@ from _lib import (
     records,
     series,
     series_pins,
+    shadow_roles,
     shown_drawings,
     signs,
     stated_width,
@@ -3159,6 +3160,7 @@ SCENE_CHECKS = (
     CONTENT_HIDDEN,
     CONTRAST,
     UNKNOWN_COLOUR,
+    shadow_roles.CHECK,
     LOSSES,
     STATUSES,
     NO_GROUND,
@@ -3250,11 +3252,11 @@ def _in_scene(
 ) -> list[Found]:
     """What the checks that run on each scene alone find in one scene, in a fixed order: the
     engine's own findings, content the scene's size hides, contrast as drawn, colour roles the
-    brand lacks, the renderers' unaccepted losses, components' statuses, pages with no ground
-    of their own, the checks of boxes, letters that touch across a text's lines, each letter
-    read from `faces`, paragraphs that a line feed ends on a word kept off a line's end, and
-    texts smaller than their medium allows, which the check gives each with the scene it
-    holds for (`text_size.found`)."""
+    brand lacks, shadows with no shadow role, the renderers' unaccepted losses, components'
+    statuses, pages with no ground of their own, the checks of boxes, letters that touch across
+    a text's lines, each letter read from `faces`, paragraphs that a line feed ends on a word
+    kept off a line's end, and texts smaller than their medium allows, which the check gives each
+    with the scene it holds for (`text_size.found`)."""
     piece = project.piece
     size = result.scene.size_key
     served = served_at(project, size)
@@ -3267,6 +3269,10 @@ def _in_scene(
         *((CONTENT_HIDDEN, finding) for finding in _hidden(language, size, shown)),
         *((CONTRAST, finding) for finding in drawn_contrast(scene, drawn, served, faces)),
         *((UNKNOWN_COLOUR, finding) for finding in _unknown_colours(scene, drawn)),
+        *(
+            (shadow_roles.CHECK, finding)
+            for finding in shadow_roles.unknown(scene, project.scope, pl.PIECE_FILE)
+        ),
         *((LOSSES, loss_finding(loss)) for loss in _unaccepted(piece, scene, drawn)),
         *((STATUSES, finding) for finding in _statuses(scene, project.env)),
         *((NO_GROUND, finding) for finding in _no_ground(piece, scene, drawn, served)),

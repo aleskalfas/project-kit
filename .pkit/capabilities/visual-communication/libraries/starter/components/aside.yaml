@@ -43,6 +43,11 @@ values:
   beside: "=over + min(over, @space.2)"
 
 parts:
+  # The aside's shadow, where the brand gives one: of its whole outline, the bar's with it.
+  shadow:
+    box: {shadow: stroke.shadow, rx: "=@starter.corner"}
+    width: "=:width"
+    height: "=:height"
   # The bar lies on the aside's edge, as a card's left bar does: a box in the family's line
   # down the aside's left side, as tall as the aside and with its corners, under the aside's
   # box, which stands the bar's thickness in from the left, so the bar follows both rounded

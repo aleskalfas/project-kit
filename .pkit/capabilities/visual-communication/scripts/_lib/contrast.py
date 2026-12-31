@@ -118,6 +118,8 @@ CONTRAST = SceneCheck(
             "gradient or a see-through fill lies under the rest of it (DEC-095 point 6)",
             "a text with no line, and a path with no outline, neither of which draws "
             "anything (DEC-063 point 1)",
+            "a box's shadow under a span or a sign, which is measured as if there were none, so a "
+            "reviewer judges a text close under a card (DEC-098 point 6)",
         ),
         states=(
             f"`{CONTRAST_UNMEASURED}`, at a text or a sign, in a combination in which nothing "
