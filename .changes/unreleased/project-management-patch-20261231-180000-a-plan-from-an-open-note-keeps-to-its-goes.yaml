@@ -1,0 +1,10 @@
+component: project-management
+kind: patch
+custom:
+  category: Changed
+body: >
+  Batch planning from an open scratchpad note keeps to what a person has put to
+  work. It names at the approval gate each ticket that would try or build an idea
+  no go in the note covers (COR-086). After filing, it names in the note the issues
+  that now carry its answers, with `pkit scratchpad produced`.
+requires_backbone: release

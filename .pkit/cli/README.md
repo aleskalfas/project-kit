@@ -69,6 +69,9 @@ pkit:
         - .pkit/lifecycle/ownership.py
         - src/project_kit/capability_namespace.py
         - src/project_kit/scratchpads.py
+        - src/project_kit/scratchpad_commands.py
+        - src/project_kit/scratchpad_moves.py
+        - src/project_kit/scratchpad_progress.py
         - src/project_kit/permissions.py
         - src/project_kit/project_config.py
         - src/project_kit/config_at_commit.py
@@ -379,7 +382,7 @@ The design rules governing the CLI's shape — why these commands exist and not 
 
 The CLI is implemented in Python (per PRJ-003), with `.pkit/cli/pkit` as a thin proxy that exec's the Python runtime via `uv` and bypasses to the adapter's shell scripts for `deploy-skills` / `merge-settings` (which are shell to the bone — primitives the adapter ships, not surface commands).
 
-The full COR-004 surface is implemented: `init`, `sync`, `merge`, `upgrade`, `capabilities install / register / uninstall / upgrade / list / show / project-rule-set` (per COR-017 + COR-031; `show` and the install and uninstall plans per COR-053 point 8), `status`, `validate`, `version`, `version bump`, `release plan / apply / merge / publish-notes / check / lint / check-shareable` (per PRJ-002 + COR-041), `new decision`, the authoring commands (`area`, `adapter`, `capability`, `agent`, `storyboard`, `schema`, `migration`), and the scratchpad commands (`new scratchpad`, `scratchpad done`, `scratchpad drop`, `scratchpad reported`, `scratchpad list`) per COR-012 + COR-043. Each authoring command ships paired with its skill under `.pkit/skills/core/` per COR-005's "Skill / command pairing". (The `bundle` command family was retired in COR-027 — capabilities subsumed the bundle role.)
+The full COR-004 surface is implemented: `init`, `sync`, `merge`, `upgrade`, `capabilities install / register / uninstall / upgrade / list / show / project-rule-set` (per COR-017 + COR-031; `show` and the install and uninstall plans per COR-053 point 8), `status`, `validate`, `version`, `version bump`, `release plan / apply / merge / publish-notes / check / lint / check-shareable` (per PRJ-002 + COR-041), `new decision`, the authoring commands (`area`, `adapter`, `capability`, `agent`, `storyboard`, `schema`, `migration`), and the scratchpad commands (`new scratchpad`, `scratchpad go`, `scratchpad next`, `scratchpad produced`, `scratchpad done`, `scratchpad drop`, `scratchpad reported`, `scratchpad list`) per COR-012 + COR-043 + COR-086. Each authoring command ships paired with its skill under `.pkit/skills/core/` per COR-005's "Skill / command pairing". (The `bundle` command family was retired in COR-027 — capabilities subsumed the bundle role.)
 
 ## Installing pkit on PATH
 
@@ -505,10 +508,13 @@ curl -LsSf https://astral.sh/uv/install.sh | sh   # or: brew install uv
 | `new agent <namespace> <name> [--with-storyboard]` | stamp an agent stub in `core`, `project` or a capability's `agents/` folder (per COR-013 + COR-015; see "Authoring commands"). Refuses `core`, or a capability, whose files the project receives as synced copies, naming `project` instead ([the agents README, "Authoring a definition"](../agents/README.md#authoring-a-definition)) | yes | no — refuses a name already taken in core, project or any capability |
 | `new storyboard agent <name> [--namespace <ns>] [--scenario <slug>]` | stamp a storyboard beside an agent, wherever it lives (per COR-016; see "Authoring commands"). Refuses an agent whose files the project receives as synced copies ([the storyboards page, "Authoring"](../agents/storyboards.md#authoring)) | yes | no — refuses if the storyboard already exists |
 | `new scratchpad <slug>` | stamp a new active-state scratchpad note (per COR-012) | yes | no — refuses a slug that a note in a state folder holds already (see `new scratchpad`) |
-| `scratchpad done <slug> [--produced <ref>...]` | move a note from `active/` (or `reported/`, removing that lazy directory when it empties) to `done/`, append `retired`/`produced` to frontmatter | yes | no — refuses if no active or reported note matches |
-| `scratchpad drop <slug>` | move a note from `active/` (or `reported/`) to `dropped/`, append `retired` to frontmatter | yes | no — refuses if no active or reported note matches |
-| `scratchpad reported <slug> <ref>...` | manually stamp an active note as sent through the report channel: move to lazily-created `reported/`, append `reported`/`reported_to`/`reported_hash` frontmatter (per COR-043; the automatic stamp happens on a successful `report` post — this gesture covers URL-first posts and retroactive marking). Refs are `owner/repo#N` or GitHub issue URLs (normalised) | yes | yes — appends refs to an already-reported note; duplicate refs are a no-op |
-| `scratchpad list` | list notes by state; reported notes resolve their refs' upstream state **live** via `gh` (pull-only, never stored; offline degrades to `state unknown`), flag divergence from the stamped hash (`modified since reported`), and print a retire prompt when every ref is closed — never auto-retiring (per COR-043) | no | yes (read-only) |
+| `scratchpad go <slug> --covers <ideas> --said <words>` | add a person's go to an active note: a dated entry with their words, the ideas it covers and who entered it (per COR-086) | yes | no — each run adds an entry; refuses a note outside `active/` |
+| `scratchpad next <slug> [<question>] [--for person\|agent] [--none]` | set the one question that comes next in an active note, with whom it is for and since when, or remove it with `--none` (per COR-086) | yes | yes — the same question keeps its day; refuses a note outside `active/` |
+| `scratchpad produced <slug> <ref>...` | name in an active note each place that now holds an answer of it (per COR-086) | yes | yes — a place named already is left as it is; refuses a note outside `active/` |
+| `scratchpad done <slug> [--produced <ref>...]` | move a note and its folder from `active/` (or `reported/`, removing that lazy directory when it empties) to `done/`, write `retired`, add to `produced` and remove `next` in the frontmatter | yes | no — refuses if no active or reported note matches |
+| `scratchpad drop <slug>` | move a note and its folder from `active/` (or `reported/`) to `dropped/`, write `retired` and remove `next` in the frontmatter | yes | no — refuses if no active or reported note matches |
+| `scratchpad reported <slug> <ref>...` | manually stamp an active note as sent through the report channel: move it and its folder to lazily-created `reported/`, append `reported`/`reported_to`/`reported_hash` frontmatter (per COR-043; the automatic stamp happens on a successful `report` post — this gesture covers URL-first posts and retroactive marking). Refs are `owner/repo#N` or GitHub issue URLs (normalised) | yes | yes — appends refs to an already-reported note; duplicate refs are a no-op |
+| `scratchpad list` | list notes by state; each open note shows its length, how many files its folder holds, and its next question, and an active note that names what it produced and asks nothing more shows the command that retires it (per COR-086); reported notes resolve their refs' upstream state **live** via `gh` (pull-only, never stored; offline degrades to `state unknown`), flag divergence from the stamped hash (`modified since reported`), and print a retire prompt when every ref is closed — never auto-retiring (per COR-043) | no | yes (read-only) |
 | `workspace remove <path>... [--dry-run]` | remove each path from the agent workspace, `.agent-workspace/` at the checkout's root: a file, a link, or a folder with everything in it. Every path is tested first, and one refused path refuses the call, which then removes nothing (ADR-060 point 10; see "Workspace commands") | yes (`--dry-run`: no) | yes — a path already gone refuses nothing |
 | `delegation levels <path>... [--started-in <dir>] [--lower <word>]... [--json]` | what agents may decide in a person's place: each file's level, and whether the delegate decides an answer on it that no change owes (COR-072). |
 | `delegation levels --base <ref> --head <rev> [--host-tip <commit>] [--started-in <dir>] [--lower <word>]... [--json]` | whether a change's merge is handed on, and each reason it is not, with each altered file's level and each sign that holds the merge or marks it. |
@@ -1694,7 +1700,7 @@ Refuses if the storyboard already exists or no agent of that name is found. It a
 
 ### `new scratchpad <slug>`
 
-Stamps a new active-state scratchpad note at `.pkit/scratchpad/active/<YYYY-MM-DD>-<slug>.md` per the convention in COR-012 and the spec in `.pkit/scratchpad/README.md`. The command is the deterministic part of starting a note: pick today's date, validate the slug, seed the frontmatter, write an H1 derived from the slug.
+Stamps a new active-state scratchpad note at `.pkit/scratchpad/active/<YYYY-MM-DD>-<slug>.md` per the convention in COR-012 and the spec in `.pkit/scratchpad/README.md`. The command is the deterministic part of starting a note: pick today's date, validate the slug, seed the frontmatter, write an H1 derived from the slug and the area's headings.
 
 - **`<slug>`** is a kebab-case shorthand of the question the note explores (e.g. `agent-architecture`, `versioning-policy`). The command refuses the slug where a note in a state folder holds that whole slug, the part of its filename after the date. A slug that only ends another note's slug, such as `layer` beside `cache-layer`, is stamped.
 
@@ -1702,6 +1708,7 @@ The stamped file includes:
 
 - Frontmatter — `authors` (a list seeded from `git config user.name` / `user.email`) and `started` (today's date).
 - A level-1 heading derived from the slug as a starting title (the author edits it on first pass).
+- Six level-2 headings, each empty but for a comment that says what belongs there ([the scratchpad README, "Body"](../scratchpad/README.md#body)).
 
 Supports `--dry-run`.
 
@@ -1709,20 +1716,53 @@ Supports `--dry-run`.
 
 ## Scratchpad commands
 
-Scratchpad notes (per COR-012) move between three state folders — `active/`, `done/`, `dropped/` — plus the optional `reported/` side-state of active (per COR-043: lazily created when the first note enters it, removed when it empties). The commands below that move a note write its file in the new folder, delete the old one and update its frontmatter, and stage nothing in git; the convention's full spec lives in `.pkit/scratchpad/README.md`.
+Scratchpad notes (per COR-012) move between three state folders — `active/`, `done/`, `dropped/` — plus the optional `reported/` side-state of active (per COR-043: lazily created when the first note enters it, removed when it empties). The commands below that move a note write its file in the new folder, delete the old one and update its frontmatter, and stage nothing in git. The folder beside a note, `<YYYY-MM-DD>-<slug>/`, moves with it, and the command prints a second line for it (per COR-086 point 5). The convention's full spec lives in `.pkit/scratchpad/README.md`.
+
+**A move that fails, or is cut off.** Each move is refused before it writes anything where the target folder holds the note already, or where a folder of the note's name lies on both sides. The note's folder moves first, then the note is written in its new place, then the old file goes. Where the note cannot be moved, the command puts the folder back and says so, or says what it could not put back. After a crash that left the folder moved and the note not, run the same command again, and it goes on.
+
+**What an open note says of itself** (per COR-086) is written by `go`, `next` and `produced`, in an active note only. A reported note is frozen, so they refuse it and name the way: a new note that links it. They refuse a retired note too.
+
+### `scratchpad go <slug>`
+
+Adds a person's go to an active note: `scratchpad go <slug> --covers "<ideas>" --said "<words>"`. Nothing of an open note is tried or built before one (COR-086 points 1 and 2). The entry goes last under the note's heading *What may be tried or built*, which is added at the note's end where it is missing. No entry already there is changed.
+
+- **`<slug>`** finds the note as in `scratchpad done`.
+- **`--covers <ideas>`** names the ideas the go covers, as the note names them. Required.
+- **`--said <words>`** gives the person's own words, which may run over several lines. Required.
+- **Who entered it.** The entry says `entered by the person at a terminal` only where standard input and output are both a terminal and the command finds no session of the harness that runs it ([`harness session`](#harness-session---reply-address---json)). Otherwise it says `entered by an agent`, also where an adapter's declaration of a session does not read. No option claims otherwise.
+
+Supports `--dry-run`, which prints the entry.
+
+### `scratchpad next <slug>`
+
+Sets the one question that comes next in an active note: `scratchpad next <slug> "<question>" --for person|agent`. It writes `next` in the note's frontmatter, with `question`, `for` and `since`, in place of the question there. It prints the question it replaces.
+
+- **`--for`** is `person` or `agent`, whom the question is for. Required with a question.
+- **`since`** is today, or the day already there where the question is the same.
+- **`--none`** removes the question, and takes no question and no `--for`.
+
+Supports `--dry-run`. `scratchpad done` and `scratchpad drop` remove the question as well.
+
+### `scratchpad produced <slug> <ref>...`
+
+Names in an active note each place that now holds an answer of it, such as a record, an issue or a document. It adds each `<ref>` to `produced` in the note's frontmatter, and leaves one named already as it is. The note stays open.
+
+- **`<ref>`** is written as it is given, like `--produced` of `scratchpad done`.
+
+Supports `--dry-run`.
 
 ### `scratchpad done <slug> [--produced <ref>...]`
 
-Moves a note from `active/` — or from `reported/`, retirement proceeds from the side-state by the same gesture — to `done/` and appends `retired` (today) and `produced` (the list of `--produced` refs) to its frontmatter. Use when the note's content has been incorporated into other artifacts (records, docs, skills, agents). A reported note's `produced` refs naturally include the upstream issue(s) it became.
+Moves a note from `active/` — or from `reported/`, retirement proceeds from the side-state by the same gesture — to `done/`. It writes `retired` (today) in its frontmatter, adds each `--produced` ref to `produced`, after those the note names already, and removes `next`. Use when the note's content has been incorporated into other artifacts (records, docs, skills, agents). A reported note's `produced` refs naturally include the upstream issue(s) it became.
 
 - **`<slug>`** is a slug or the full filename. A slug matches each note whose filename after the date is that whole slug, so `layer` never matches `2026-06-03-cache-layer.md`. Use the full filename where two notes of one folder hold the slug.
-- **`--produced <ref>`** is repeatable. Each value is a record ID (`COR-013`), file path (`.pkit/agents/README.md`), or URL. May be omitted; the `produced:` field is then not added (the author can edit it later by hand).
+- **`--produced <ref>`** is repeatable. Each value is a record ID (`COR-013`), file path (`.pkit/agents/README.md`), or URL. May be omitted; `produced` then stays as the note holds it, or absent (the author can edit it later by hand).
 
 Supports `--dry-run`. Refuses if no active or reported note matches the slug, or if the destination filename already exists in `done/`. It also refuses a note whose front matter holds a key twice, naming the key, or does not read as YAML. When the move empties `reported/`, the directory is removed (it is lazy — COR-043).
 
 ### `scratchpad drop <slug>`
 
-Moves a note from `active/` (or `reported/`) to `dropped/` and appends `retired` (today) to its frontmatter. Use when the line of thought did not pan out. `<slug>` finds the note as in `scratchpad done`.
+Moves a note from `active/` (or `reported/`) to `dropped/`, writes `retired` (today) in its frontmatter and removes `next`. Use when the line of thought did not pan out. `<slug>` finds the note as in `scratchpad done`.
 
 Before dropping, the convention asks the author to append a closing paragraph to the body explaining *why* the line was abandoned, so future readers do not re-tread the path silently.
 
@@ -1732,7 +1772,7 @@ Supports `--dry-run`. Refuses if no active or reported note matches the slug, or
 
 The **manual stamp gesture** (per COR-043): mark a note as sent through the report channel when the post happened outside the tooling — the URL path (the browser filed it; the compose flow ends by printing this exact command as the required follow-up, #664) or retroactive marking of a note hand-carried upstream before the mechanism existed. The automatic equivalent runs on a successful `pkit report` API post (direct or via `report submit`).
 
-Moves the note from `active/` to the lazily-created `reported/` and appends to its frontmatter: `reported` (today), `reported_to` (the refs), and `reported_hash` (SHA-256 of the full file as it was at stamp time, without the reported fields — the drift-detection anchor). On a note already in `reported/`, appends the refs not yet recorded and re-anchors the hash (a new send); duplicate refs are an idempotent no-op. It writes only the `reported_to` list and the `reported_hash` line of the block the first stamp wrote, and leaves every other line as it was. It refuses a send that adds an issue to a note whose block no longer stands as the stamp wrote it (`reported`, `reported_to` with its refs, `reported_hash`).
+Moves the note from `active/` to the lazily-created `reported/` and appends to its frontmatter: `reported` (today), `reported_to` (the refs), and `reported_hash` (SHA-256 of the full file as it was at stamp time, without the reported fields — the drift-detection anchor). The note's folder moves with it, and the hash does not cover it. On a note already in `reported/`, appends the refs not yet recorded and re-anchors the hash (a new send); duplicate refs are an idempotent no-op. It writes only the `reported_to` list and the `reported_hash` line of the block the first stamp wrote, and leaves every other line as it was. It refuses a send that adds an issue to a note whose block no longer stands as the stamp wrote it (`reported`, `reported_to` with its refs, `reported_hash`).
 
 - **`<slug>`** finds the note as in `scratchpad done`.
 - **`<ref>`** is `owner/repo#N` or a full GitHub issue URL (normalised to `owner/repo#N`). Repeatable — one note may become several issues.
@@ -1742,7 +1782,15 @@ Supports `--dry-run`.
 
 ### `scratchpad list`
 
-Lists every note grouped by state folder. For `reported/` notes it additionally (per COR-043):
+Lists every note grouped by state folder. For each open note, in `active/` or `reported/`, it shows (per COR-086):
+
+- **Its length** in words, without its frontmatter and its comments, and how many files its folder holds, where it has one.
+- **Its next question**, with whom it is for and for how many days it has stood.
+- **Frontmatter that does not read**, with why. The listing goes on.
+
+An active note that names what it produced and asks nothing more shows the `pkit scratchpad done <slug>` command that retires it. The listing reads the note alone, and follows no issue or record it names. A note with none of this shows its length only.
+
+For `reported/` notes it additionally (per COR-043):
 
 - **Resolves each ref's upstream state live** via `gh` — pull-only at the moment of asking, nothing stored or synced; offline or unresolvable degrades to `state unknown`, never blocking.
 - **Flags drift** — `[modified since reported]` when the current content diverges from the stamped hash. A warning, never a gate: reported notes are frozen by convention, and follow-up thinking belongs in a new note.
@@ -2104,7 +2152,7 @@ The backbone's members, in the order they run. A member comes after those that c
 | `refs` | the reference graph across agents, skills and hooks (COR-013): **drift** between an artifact's front matter and its body — a declared reference the body never cites, a body citation not declared — is a *warning*, since the artifact deploys and resolves regardless and the body parser is a heuristic, and so is a citation naming a point its record neither holds nor retires, a citation of an operational rule that is missing, superseded or withdrawn ("Citations of operational rules" below), an entry under the overlay's `overrides:` that the deploy ignores, a dotted category in the overlay that no installed capability declares, a key in an agent's definition that is none of its fields, a collision between two capabilities over an agent's name that no choice of the project's settles, and a choice of the project's that decides nothing ([the agents README, "Name-collision precedence"](../agents/README.md#name-collision-precedence)); a path owned twice or by nobody, a hook no provider answers, colliding providers, a missing storyboard, a citation that does not resolve, a sub-procedure that does not exist, an agent `model:` / `effort:` (front matter or overlay override) the harness does not accept, an agent's `reads.patterns` entry that is neither a `<category>` placeholder nor a path, an agent's tool access the agents area's reader refuses, itself or by the declaration of tool access of a registered adapter that deploys agents, such an adapter whose declaration is missing or unreadable or admits a withheld entry its support declaration does not answer as achievable ([the adapters README, "What an adapter declares as data"](../adapters/README.md#what-an-adapter-declares-as-data)), a tree whose reader the command cannot reach ([the agents README, "Tool access"](../agents/README.md#tool-access)), an overlay that does not read, or a tree whose reader of overlay values the command cannot reach, and a tree where which folder the overlay names for the ADR records cannot be told, since no citation of an ADR is then checked ([the agents README, "How an overlay entry is read"](../agents/README.md#how-an-overlay-entry-is-read)), are *errors* | `refs validate` — fails on any finding, drift included, but a citation naming a point its record neither holds nor retires, a missing or retired operational rule, an override the deploy ignores, a dotted category no installed capability declares, a key outside an agent definition's fields, a collision between capabilities no choice settles, or a choice that decides nothing ([the agents README, "The reference graph"](../agents/README.md#the-reference-graph)) |
 | `process` | every process definition the installed capabilities declare resolves to exactly one file whose `process.id` matches; and, each an error, a definition whose states declare more than one detection mode, one whose `classified` detections name one command under different `with` mappings, and an `inferred` definition in which two or more states name one predicate — one command under one `with` mapping ([the process area's shape page, "Detection modes"](../process/shape.md#detection-modes-core)). A subject's invariants need a subject and its predicates and are not run here | `process validate <address>` (the invariants) |
 | `data` | every data file in the repository that a `pkit_schema:` field or an installed capability's `binds_to:` glob claims — outside `.pkit/` and any dot-directory, plus every project-owned `project/` folder under `.pkit/` (`.pkit/project/`, `.pkit/capabilities/<name>/project/`), among the files git sees (the working tree's one listing, which the `friction` member reads too) — against its bound schema and with cross-file references resolved over every bound file (COR-023, COR-029); a file nothing claims is not adopter data and is skipped, an unreadable one included | `data validate <path>` — a named file nothing binds, or that does not parse, is a finding there |
-| `scratchpad` | each scratchpad note lies in one state folder, the folder being its state (COR-012): a slug whose notes lie in more than one of `active/`, `reported/`, `done/` and `dropped/` is an error, one for each such slug at `.pkit/scratchpad :: <slug>`, naming every file; two notes of one slug in one folder are not its concern, and it reads only `.md` files | — |
+| `scratchpad` | each scratchpad note lies in one state folder, the folder being its state (COR-012): a slug whose notes lie in more than one of `active/`, `reported/`, `done/` and `dropped/` is an error, one for each such slug at `.pkit/scratchpad :: <slug>`, naming every file; two notes of one slug in one folder are not its concern, and it reads only `.md` files. A folder that bears a note's name and lies in another state than that note is an error too, at the folder's path (COR-086 point 5); a folder with no note is left alone | — |
 
 The `packages` member's errors on the anchor kinds a capability registers under `friction.kinds` (COR-050 point 2; the lifecycle reference's manifest schema, "How a registered anchor kind is resolved"):
 
@@ -3304,8 +3352,8 @@ confirmed as a **single gesture** before any post (ADR-047 refinement). If the
 issue posts but the overflow comment fails, the send did not complete as
 confirmed: **nothing is stamped**, the created issue is named with the
 remediation, and the `gh` error is surfaced verbatim. On a **fully-successful
-post** the note is stamped `reported` (moved to the lazily-created `reported/`
-with refs/date/hash frontmatter) — whether the post came from a direct compose
+post** the note is stamped `reported` (moved with its folder to the
+lazily-created `reported/` with refs/date/hash frontmatter; the folder is not sent) — whether the post came from a direct compose
 or from `report submit`; staged and URL paths send nothing and stamp nothing at
 compose time. **Tracking fires on every path** (#664, from #660 §C.7): the
 staged path stamps at `report submit` exactly as a direct post, and any
@@ -3319,7 +3367,9 @@ loudly, never left as a hidden step. A note its stamp could not record is
 is a note whose front matter holds a key twice, or a reported note whose
 stamp's block no longer stands as written. It is also an active note that
 holds a field the stamp writes: `reported`, `reported_to`, `reported_hash`, and
-`project` or `workstream` where the post would write the report's context.
+`project` or `workstream` where the post would write the report's context. And it
+is an active note whose move is blocked, since `reported/` holds one of its name
+already, or its folder lies on both sides.
 `report submit` checks the note again before it posts, and keeps the draft. Every
 report verb also prints a one-line warning (never a gate) when a `reported/`
 note has been modified since its stamp.

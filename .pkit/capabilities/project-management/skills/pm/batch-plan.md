@@ -18,6 +18,7 @@ Six sequential steps. The agent narrates each step's start to the user per the s
 
 - Read the user's fuzzy intent verbatim from the conversation.
 - Read every reference artifact the user points at, using the `Read` tool. Common shapes: a scratchpad note under `.pkit/scratchpad/`, a handoff document, a related GitHub issue (fetch via `gh issue view`), a decision record, or a verbal description from earlier in the session.
+- **Where the reference is an open scratchpad note,** plan what a person has put to work: what an accepted record decides, or an idea a go in the note covers, under its heading *What may be tried or built* (COR-086). Filing an issue is no trial and needs no go, but it opens nothing either. Where a ticket would try or build an idea no go covers, name it at the approval gate, so the person sees it before they approve.
 - If any reference cannot be resolved (path not found, issue not accessible), surface the gap before proposing a slicing — do not guess content.
 - If the user's intent has missing inputs that prevent slicing (no reference at all; scope too vague), ask at most two clarifying questions per the storyboard's Scenario 2 — not a sequence of single-question turns.
 - **Where the project declares a topology, read the seats too:** `pkit pm seats` lists each seat on the default branch, with its role and its scope ([project-management:DEC-059-topology-of-seats] point 1). The slicing uses them to see which seats may take each Task, and the gate names each Task that no seat may take. Where the topology declares pools of workers, `seats` also shows each pool's open milestones, and the plan files each Task into a milestone the person gives ([project-management:DEC-061-pools-of-workers] point 1).
@@ -208,6 +209,7 @@ In dependency order (parents before children so parent-ref values are available)
 
 After the filing loop completes:
 
+- **Where the plan came from an open scratchpad note,** name in it each issue that now carries an answer of it, in the same turn: `pkit scratchpad produced <slug> <owner/repo#N>...` (COR-086). The command refuses a note sent upstream, whose further places go into a new note that links it.
 - Surface the final state to the user: filed issue numbers + URLs, skipped issues (if any), total mutations.
 - If the plan holds a state transition beyond the scheduling above, invoke the [transition-state](transition-state.md) sub-procedure for each. Cascades fire per the workflow schema.
 

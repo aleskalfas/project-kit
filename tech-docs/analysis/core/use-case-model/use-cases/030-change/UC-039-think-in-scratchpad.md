@@ -22,6 +22,9 @@ shortfalls:
   - at: "5b"
     issue: "#1765"
     record: ADR-034#1
+  - at: "5g"
+    issue: "#1765"
+    record: ADR-034#1
   - at: "6a"
     issue: "#1765"
     record: ADR-034#1
@@ -30,6 +33,9 @@ pkit:
     anchors:
       path:
         - src/project_kit/scratchpads.py
+        - src/project_kit/scratchpad_commands.py
+        - src/project_kit/scratchpad_moves.py
+        - src/project_kit/scratchpad_progress.py
         - src/project_kit/cli.py
         - .pkit/scratchpad/README.md
         - .pkit/skills/core/scratchpad-author.md
@@ -40,6 +46,11 @@ pkit:
         - COR-043#3
         - COR-043#4
         - COR-043#5
+        - COR-086#1
+        - COR-086#2
+        - COR-086#3
+        - COR-086#4
+        - COR-086#5
         - ADR-034#1
       artefact:
         - ACT-developer
@@ -76,15 +87,15 @@ pkit:
 > **Not built yet:** `pkit new scratchpad` runs no such check, and writes in whatever repository holds its working directory. [ADR-034 point 1](../../../../../architecture/decisions/ADR-034-foreign-repo-mutation-guard.md#1-the-pkit-self-guard-is-the-honest-reliable-lever) decides that every `pkit` command that writes runs it, and #1765 tracks it.
 
 3. The system checks that the slug is kebab-case, and that no note in any state folder holds it. It stamps `.pkit/scratchpad/active/<YYYY-MM-DD>-<slug>.md`, dated today, and prints `Stamped: <path>`.
-4. The note's front matter names its author, as git gives it, and the day it started. Its body opens with a title drawn from the slug. It has no status field, since the folder it lies in is its state ([COR-012](../../../../../../.pkit/decisions/core/COR-012-scratchpad-notes.md)).
-5. The developer writes the note's title, explores the question in its body, and commits the note.
+4. The note's front matter names its author, as git gives it, and the day it started. Its body opens with a title drawn from the slug, and holds six headings, each with a comment that says what belongs there. It has no status field, since the folder it lies in is its state ([COR-012](../../../../../../.pkit/decisions/core/COR-012-scratchpad-notes.md)).
+5. The developer writes the note's title, explores the question in its body, and commits the note. No AI agent tries or builds an idea of the note before the developer has read the ideas and agreed ([COR-086 point 1](../../../../../../.pkit/decisions/core/COR-086-scratchpad-go.md#1-an-idea-of-an-open-note-is-tried-or-built-only-on-a-persons-go)).
 6. Once the note's content lives in other [artefacts](../../../glossary.md#term-artefact--artefact), such as a [decision record](../../../glossary.md#term-decision-record--decision-record), the developer runs `pkit scratchpad done <slug> --produced <ref>`. Each `--produced` names one artefact the note fed.
 7. At its entry, `pkit scratchpad done` checks the repository as step 2 does (REQ-012).
 
 > [!WARNING]
 > **Not built yet:** `pkit scratchpad done` runs no such check, and writes in whatever repository holds its working directory. ADR-034 point 1 decides that every `pkit` command that writes runs it, and #1765 tracks it.
 
-8. The system moves the note to `done/`, and adds `retired`, with today's date, and `produced`, with each reference, to its front matter. It prints `Moved: <from> -> <to>`.
+8. The system moves the note to `done/`, and adds `retired`, with today's date, and `produced`, with each reference, to its front matter. A reference the note named already stays once. It prints `Moved: <from> -> <to>`.
 
 **Variants:**
 
@@ -97,10 +108,20 @@ pkit:
 > [!WARNING]
 > **Not built yet:** `pkit scratchpad reported` runs no such check. [ADR-034 point 1](../../../../../architecture/decisions/ADR-034-foreign-repo-mutation-guard.md#1-the-pkit-self-guard-is-the-honest-reliable-lever) decides that every `pkit` command that writes runs it, and #1765 tracks it.
 
-- **5c.** The developer runs `pkit scratchpad list`. The system lists the notes by state, and writes nothing ([REQ-005](../../../requirements/quality/REQ-005-reading-writes-nothing.md)). For each reported note, it reads each issue's state live, and shows a state it cannot read as unknown ([COR-043 point 5](../../../../../../.pkit/decisions/core/COR-043-scratchpad-reported-state.md#5-read-back-is-live-and-pull-only)).
+- **5c.** The developer runs `pkit scratchpad list`. The system lists the notes by state, and writes nothing ([REQ-005](../../../requirements/quality/REQ-005-reading-writes-nothing.md)). For each open note, it shows the length, the next question and for how many days it has stood ([COR-086 point 3](../../../../../../.pkit/decisions/core/COR-086-scratchpad-go.md#3-a-note-says-at-its-top-what-is-settled-and-what-comes-next)). For each reported note, it reads each issue's state live, and shows a state it cannot read as unknown ([COR-043 point 5](../../../../../../.pkit/decisions/core/COR-043-scratchpad-reported-state.md#5-read-back-is-live-and-pull-only)).
 - **5d.** On the path of 5c, a reported note's file differs from the hash recorded when it was sent. The listing marks it `[modified since reported]`, and stops nothing ([COR-043 point 4](../../../../../../.pkit/decisions/core/COR-043-scratchpad-reported-state.md#4-reported-notes-are-frozen-by-convention-and-guarded-by-detection)).
 - **5e.** On the path of 5c, every issue of a reported note is closed. The listing names the `pkit scratchpad done` command that retires the note, and never retires it itself ([COR-043 point 5](../../../../../../.pkit/decisions/core/COR-043-scratchpad-reported-state.md#5-read-back-is-live-and-pull-only)).
 - **5f.** On the path of 5b, the note lies in `reported/` already, and the run names an issue not yet recorded. The system adds that issue, and records the file's hash again. So the listing no longer marks an edit made before that run (`scratchpads.py`).
+- **5g.** The developer or an AI agent writes into the open note where its thinking stands, with one of three commands. Each checks the repository as step 2 does, and refuses a note outside `active/`:
+  - `pkit scratchpad go` adds the developer's own words that agree to an idea, dated, with the ideas they cover. The entry says an AI agent wrote it, unless the command runs at a terminal and in no session of the [harness](../../../glossary.md#term-harness--harness) ([COR-086 point 2](../../../../../../.pkit/decisions/core/COR-086-scratchpad-go.md#2-a-go-is-a-persons-own-words-about-a-text-they-have-read-and-covers-what-it-names)).
+  - `pkit scratchpad next` sets the one question that comes next, with whom it is for and the day it was first asked, or removes it.
+  - `pkit scratchpad produced` names each document or issue that now holds what the note found ([COR-086 point 4](../../../../../../.pkit/decisions/core/COR-086-scratchpad-go.md#4-whoever-carries-an-answer-out-of-a-note-writes-into-it-where-it-went)).
+
+> [!WARNING]
+> **Not built yet:** none of the three commands runs such a check. [ADR-034 point 1](../../../../../architecture/decisions/ADR-034-foreign-repo-mutation-guard.md#1-the-pkit-self-guard-is-the-honest-reliable-lever) decides that every `pkit` command that writes runs it, and #1765 tracks it.
+
+- **5h.** On the path of 5c, an active note names what it produced and asks nothing more. The listing names the `pkit scratchpad done` command that retires the note, and never retires it itself ([COR-086 point 4](../../../../../../.pkit/decisions/core/COR-086-scratchpad-go.md#4-whoever-carries-an-answer-out-of-a-note-writes-into-it-where-it-went)).
+- **5i.** The note would grow too long to read in one sitting. The developer puts what makes it long in a folder beside it that carries its name. The folder moves with the note in step 8 and in variants 5a, 5b and 6a ([COR-086 point 5](../../../../../../.pkit/decisions/core/COR-086-scratchpad-go.md#5-the-first-page-is-short-and-what-is-long-lies-in-a-folder-beside-it)).
 - **6a.** The line of thought did not pan out. The developer says why at the end of the note's body, and runs `pkit scratchpad drop <slug>`, which checks the repository as step 2 does. The system moves the note to `dropped/`, adding `retired` and no `produced`.
 
 > [!WARNING]
@@ -108,6 +129,9 @@ pkit:
 
 - **6b.** The note lies in `reported/`, as 5a or 5b left it. The system retires it from there the same way, and removes `reported/` once it is empty (COR-043 points [1](../../../../../../.pkit/decisions/core/COR-043-scratchpad-reported-state.md#1-reported-is-an-optional-side-state-of-active-not-a-fourth-lifecycle-stage) and [2](../../../../../../.pkit/decisions/core/COR-043-scratchpad-reported-state.md#2-the-reported-directory-is-lazy)).
 - **8a.** No active or reported note matches the slug, or a note of that name lies in the target folder already. The system refuses and writes nothing, and the path rejoins at step 6.
+- **8b.** A folder that carries the note's name lies beside the note and in the target folder. The system refuses, naming both, and writes nothing. The developer brings the two into one, and the path rejoins at step 6.
+- **8c.** The system cannot write the note in the target folder. It moves the note's folder back, says so, and the note stays where it was. The path rejoins at step 6.
+- **8d.** A crash stopped an earlier run after it moved the folder and before it wrote the note. The developer runs the same command again, and the system finds the folder moved and finishes the move.
 
 **Postconditions:** The note lies in `done/`, naming the [artefacts](../../../glossary.md#term-artefact--artefact) it produced, or in `dropped/`, saying why the line of thought stopped. It stays in the [project](../../../glossary.md#term-project--project) as the record of how the question was explored.
 
@@ -115,5 +139,5 @@ pkit:
 
 - [Sync](../../../glossary.md#term-sync--sync) never writes a [scratchpad note](../../../glossary.md#term-scratchpad-note--scratchpad-note), which is the [project](../../../glossary.md#term-project--project)'s own (`.pkit/scratchpad/README.md` and [REQ-002](../../../requirements/functional/REQ-002-project-owned-writers.md)).
 - No tool retires a note on its own: a listing only names the command that retires it ([COR-043 point 5](../../../../../../.pkit/decisions/core/COR-043-scratchpad-reported-state.md#5-read-back-is-live-and-pull-only)).
-- A refused [stamp](../../../glossary.md#term-stamp--stamp) or move leaves every note as it was (`scratchpads.py`).
+- A refused [stamp](../../../glossary.md#term-stamp--stamp) or move leaves every note, and the folder beside it, as it was (`scratchpads.py` and `scratchpad_moves.py`).
 - `pkit scratchpad list` writes nothing, and never shows an issue it could not read as closed (COR-043 point 5 and [REQ-005](../../../requirements/quality/REQ-005-reading-writes-nothing.md)).

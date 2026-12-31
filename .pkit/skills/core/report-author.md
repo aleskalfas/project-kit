@@ -6,6 +6,7 @@ metadata:
 reads:
   records:
     - COR-043
+    - COR-086
   paths:
     - .pkit/cli/README.md
 ---
@@ -61,12 +62,13 @@ If the substance already lives in a **scratchpad note** (the user says so, or yo
 pkit report <kind> --scratchpad <slug>
 ```
 
-That inlines the note into the report (collapsed, "as sent"), runs a **redaction lint over the note's content** (interactive: findings prompt edit-or-send-anyway; drafts carry them as warnings), stamps the project + workstream context, and shows the whole payload for one confirm. On a successful post the note moves to `reported/` with the issue ref, send date, and a content hash in frontmatter (per COR-043).
+That inlines the note into the report (collapsed, "as sent"), runs a **redaction lint over the note's content** (interactive: findings prompt edit-or-send-anyway; drafts carry them as warnings), stamps the project + workstream context, and shows the whole payload for one confirm. On a successful post the note moves to `reported/`, with the folder beside it where it has one, and with the issue ref, send date, and a content hash in frontmatter (per COR-043).
 
 Consequences to convey:
 
 - **A gated post stamps automatically** — whether from the interactive confirm or from `pkit report submit` on a staged draft. Only a browser-URL post (small reports only) stamps nothing; after that submit they run `pkit scratchpad reported <slug> <ref>` to record it.
-- **The reported note is frozen by convention** — follow-up thinking goes in a *new* note cross-referencing it; edits after send are flagged as drift, since the issue carries the as-sent text.
+- **The note goes whole, the person's words in it too** — each go under *What may be tried or built* is sent as it stands (COR-086). Say so before the send. The folder beside the note is **not** sent, so put into the note what the maintainers need from it.
+- **The reported note is frozen by convention** — follow-up thinking goes in a *new* note cross-referencing it, and so does a further go, next question or place it produced, which the commands refuse on a reported note; edits after send are flagged as drift, since the issue carries the as-sent text.
 - **Tracking is automatic from there:** `pkit scratchpad list` resolves the note's issues live and prompts retirement when they all close.
 
 If no note exists but the topic is clearly design-shaped and still fuzzy, suggest sharpening it in a scratchpad first (the `scratchpad-author` skill) and reporting the note — one round-trip of thinking, sent whole, beats a lossy summary.

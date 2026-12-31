@@ -1,0 +1,26 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  Nothing of an open scratchpad note is tried or built before a person, having
+  read its ideas, says go (COR-086), and the note says what comes next. `pkit
+  scratchpad go` keeps the person's words in the note, with the ideas they cover
+  and who entered them. `pkit scratchpad next` sets the one question that comes
+  next, and `pkit scratchpad produced` names the places that now hold an answer.
+  `pkit scratchpad list` shows each open note's length, its next question and for
+  how many days it has stood, and names each note that is ready to retire. A new
+  note is stamped with six headings, in the usual order of thinking.
+
+  A folder beside a note that bears its name now moves with it on `done`, `drop`,
+  `reported` and a report. A move whose note cannot be written puts the folder
+  back, and one a crash cut off is finished by running it again. `pkit validate`
+  newly reports, as an error, such a folder that lies in another state than its
+  note: move it beside the note. `pkit scratchpad done --produced` now adds to
+  what the note names already, where it used to replace it.
+
+  A new core rule, 26 (`backbone:RS-OPS-026`), carries the go to every session.
+  The set `OPS` moves to 10.0.0, a major since the rule asks something new, and its
+  budget rises from 2733 to 2824 words to hold it. COR-012 and COR-043 are refined
+  in place. No migration: a note stamped before reads as it did, no command refuses
+  it for lacking the rest, and `.pkit/rules/core.md` arrives by sync as before.
