@@ -28,8 +28,10 @@ schema_version: 1
 # nothing it is asked for needs the look, so it is denied it, under either of the capability's
 # names or by its script. Another way in, such as a program that starts the script, is not
 # recognized. The second look at a kept picture, `research look-again`, takes no address and no
-# words, so the guide runs it, on the person's yes (DEC-013 point 3). The researcher's and the
-# sketcher's privileges recognize it, so it is denied to both.
+# words, so the guide runs it, on the person's yes (DEC-013 point 3). The reading of a product's
+# passages, `research read-passages` (DEC-015 point 3), asks no site for anything, and the
+# person runs it: the guide's definition does not name it. The researcher's and the sketcher's
+# privileges recognize both commands, so they are denied to both.
 #
 # `beyond-sketch-check-and-save` (product-development DEC-007 point 10).
 #

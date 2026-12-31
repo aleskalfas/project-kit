@@ -49,7 +49,7 @@ Say *the called order* is a row beside *the brewing lever*: it told the barista 
 
 ### 4. It backs nothing
 
-Nothing rests on a field place, and it moves no support. A fact the design must rest on becomes a factor, judged there. The product may differ from its field freely. A product split off takes none.
+Nothing rests on a field place but what an element takes after, which flags no drawing (refinement per [product-development:DEC-016-elements-take-after]), and it moves no support. A fact the design must rest on becomes a factor, judged there. The product may differ from its field freely. A product split off takes none.
 
 ### 5. What the researcher is asked for
 
@@ -76,7 +76,7 @@ For each thing people used, its findings say what it was for, how it was worked,
 
 ### Not decided here
 
-- Links from the product's elements, shaping points or choices to a used thing, and what flags them. A row keeps its id and all it says in itself, save what its pieces say, so a link needs no rewrite, and one that flags would rest on the row's fingerprint and its pieces' (refinement per [product-development:DEC-014-models-of-a-field]).
+- Links from the product's shaping points or choices to a used thing, and what flags them; an element's are decided (refinement per [product-development:DEC-016-elements-take-after]). A row keeps its id and all it says in itself, save what its pieces say, so a link needs no rewrite, and one of a shaping point or a choice that flags would rest on the row's fingerprint and its pieces' (refinement per [product-development:DEC-014-models-of-a-field]).
 - Numbers that show where each thing is in a picture, and a second look at pictures already kept.
 
 ## Implications

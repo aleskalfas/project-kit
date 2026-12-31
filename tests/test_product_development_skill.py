@@ -7,7 +7,8 @@ Held here:
   one, each of which its table leads to, clean under `pkit refs validate`, and deployed whole;
 - **it matches the commands it walks**: every `pkit product` command it names is one the capability
   registers. Every command `sketching.md` runs is declared in the skill's `wraps_commands`, takes
-  each option it is given, and carries the person's word where it writes on that word;
+  each option it is given, and carries the person's word where it writes on that word. The table
+  of what may be sent gives each command what it takes, and leads to each page of pictures;
 - **what one part cites in another is there,** a step or a heading, and each part that asks how a
   thing was leads to the one that holds the questions;
 - **the examples of `sketching.md` run as they stand,** those of a control that stops in between and
@@ -21,6 +22,7 @@ from __future__ import annotations
 import json
 import re
 import shlex
+from argparse import Namespace
 from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -52,6 +54,12 @@ APPOINT = "pkit agents appoint"
 #: explorer, which write nothing of the product, and the end of a save, which judges nothing
 #: (DEC-007 point 8).
 WITHOUT_A_WORD = {("pictures",), ("explore",), ("sketch", "add")}
+
+#: The section of the main file whose table says what may be sent, the command that builds a page of
+#: field pictures, and what it builds one of, by its arguments (DEC-010 points 6 and 10).
+SENDING = "Sending the person a page"
+PICTURES_PAGE = ("research", "show-pictures")
+PICTURES_OF = ("report", "product", "exploration")
 
 FENCE = re.compile(r"^ *```\n(?P<block>.*?)^ *```$", re.MULTILINE | re.DOTALL)
 SPAN = re.compile(r"`([^`\n]+)`")
@@ -244,6 +252,29 @@ def test_each_write_sketching_runs_carries_the_persons_word() -> None:
             assert line.endswith(" --yes"), line
         elif _run(line)[0] not in WITHOUT_A_WORD:
             assert line.endswith(f" {DECIDED}"), line
+
+
+# --- the pages it sends -----------------------------------------------------------------------
+
+
+def _sent() -> Iterator[tuple[tuple[str, ...], Namespace]]:
+    """Each command the table of what may be sent runs, with what its own parser reads from it."""
+    for line in _section(_text(MAIN.name), SENDING).splitlines():
+        if line.startswith("   | "):
+            for span in SPAN.findall(line):
+                if span.startswith(f"{PRODUCT} "):
+                    command, given = _run(span)
+                    parser = pd.SCRIPT[REGISTERED[command]].parser()
+                    yield command, parser.parse_args(given.split())
+
+
+def test_what_is_sent_covers_each_page_of_pictures_a_command_builds() -> None:
+    """A row that gives a command what it does not take ends the run in a usage error. A page to
+    send is built without opening a browser on the computer the person is away from."""
+    pages = [given for command, given in _sent() if command == PICTURES_PAGE]
+    assert all(given.no_open for given in pages)
+    of = {name for given in pages for name in PICTURES_OF if getattr(given, name) is not None}
+    assert of == set(PICTURES_OF)
 
 
 # --- what one part cites in another -----------------------------------------------------------

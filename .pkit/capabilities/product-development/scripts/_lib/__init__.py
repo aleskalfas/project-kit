@@ -1,8 +1,8 @@
 """The product-development capability's library, which its commands share, in folders by what each
 is for (ADR-129). They stand in one order, and each uses only itself and those before it:
 
-- `common/`: Reading, writing and numbering files, and where each file lies. It knows of a record
-  only its name, its place and which others it names.
+- `common/`: Reading, writing and numbering files, where each file lies, and starting an agent that
+  can only open files. It knows of a record only its name, its place and which others it names.
 - `records/`: What a person writes down, such as principles and choices, and how each is saved and
   confirmed.
 - `research/`: Research notes and reports.
@@ -21,6 +21,12 @@ from pathlib import Path
 #: the capability's folder `pictures/`, since `uv` may keep its library by its path (ADR-129 point
 #: 4), so it is found from here, whatever folder the module that starts it lies in.
 REDRAW = Path(__file__).resolve().parents[2] / "pictures" / "redraw.py"
+
+#: The questions to ask of a thing, which the skill holds, and which the capability's fact reviewer
+#: is asked too, so that they stand in one place.
+QUESTIONS = (
+    Path(__file__).resolve().parents[2] / "skills/product-development/questions-of-a-thing.md"
+)
 
 #: The folders, in their order. The test of the order reads it.
 FOLDERS = (
