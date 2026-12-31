@@ -5,7 +5,8 @@ The bundle is a stand-in run by the backbone's means in place of software-engine
 one entry for two languages, TypeScript and style sheets, which names `node_modules`. Its
 checker finds each package a file imports as Node does, in the nearest `node_modules` at or
 above the file's folder, and finds a call whose number of arguments is not the package's. It
-also logs what each tree it is given holds of installed packages.
+also logs what each tree it is given holds of installed packages, and the text of each
+`web.toml` it holds.
 """
 
 from __future__ import annotations
@@ -66,8 +67,15 @@ def calls():
                     yield {"tool": "types", "rule": "call", "file": file.as_posix(),
                            "line": number, "message": f"{name}: {found}, given {given}"}
 
+def settings():
+    return {
+        path.relative_to(tree).as_posix(): path.read_text()
+        for path in tree.glob("**/web.toml")
+        if not {".agent-workspace", ".pkit"} & set(path.relative_to(tree).parts)
+    }
+
 with open(LOG, "a") as log:
-    log.write(json.dumps({**request, "installed": installed()}) + "\\n")
+    log.write(json.dumps({**request, "installed": installed(), "settings": settings()}) + "\\n")
 if ask == "formatted":
     print(json.dumps({"formatted": [
         {"file": f, "text": (tree / f).read_text().replace("; ", "\\n")} for f in request["files"]
@@ -223,6 +231,40 @@ def test_a_change_that_breaks_a_caller_of_the_projects_own_package_fails(
     else:
         project.repo.write(change)
     assert project.check(*args) == (1, [("call", "packages/app/main.ts", "new")])
+
+
+@pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path")
+@pytest.mark.parametrize("committed", [False, True], ids=["the working tree", "a commit"])
+def test_a_package_of_the_projects_own_the_change_moves_leads_where_the_base_has_it(
+    project: Project, committed: bool
+) -> None:
+    """The installed link names the package's new folder, which the base's copy does not
+    hold: there it leads to the folder git says the package was moved from, so the call the
+    change broke is new. The package's settings, a file of the bundle's environment, follow it
+    there too."""
+    project.bundle({**ENTRY, "environment": ["**/web.toml"]})
+    manifest = {"packages/shared/package.json": "shared\n", "packages/shared/web.toml": "a = 1\n"}
+    base = project.repo.commit("its manifest", manifest)
+    project.repo.git("mv", "packages/shared", "packages/common")
+    project.repo.write(
+        {"packages/common/index.ts": "takes 2\n", "packages/common/web.toml": "a = 2\n"}
+    )
+    (project.root / "node_modules" / "shared").unlink()
+    project.link("node_modules/shared", "../packages/common")
+    args = ["--base", base]
+    if committed:
+        args += ["--head", project.repo.commit("moved", files=None)]
+    else:
+        project.repo.git("add", "--all")
+    found = project.check(*args)
+    copies = project.copies()
+    assert copies["base"]["node_modules/shared"] == "copy:packages/shared", copies
+    assert found == (1, [("call", "packages/app/main.ts", "new")])
+    if committed:
+        assert copies["head"]["node_modules/shared"] == "copy:packages/common"
+    (at_base,) = [c["settings"] for c in project.calls() if Path(c["tree"]).name == "base"]
+    assert at_base == {"packages/shared/web.toml": "a = 2\n"}
 
 
 @pytest.mark.process(PROCESS)

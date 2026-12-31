@@ -14,7 +14,9 @@
   agent workspace (`_lib.workspace`).
 - **The base's copy takes the head's environment** (`overlay`): the head's files of the
   bundles' environment in place of the base's, so both sides are measured under one
-  environment (DEC-005 point 7).
+  environment (DEC-005 point 7). In a package of the project's own that the change moved,
+  each takes the place of the base's at the package's folder in the base
+  ([software-engineering:DEC-023-bundles-languages-and-links] point 2).
 """
 
 from __future__ import annotations
@@ -245,16 +247,34 @@ def read_lines(tree: Path, path: str) -> list[str]:
         return []
 
 
-def overlay(base_tree: Path, head_tree: Path, head_files: list[str], base_files: list[str]) -> None:
+def overlay(
+    base_tree: Path,
+    head_tree: Path,
+    head_files: list[str],
+    base_files: list[str],
+    moved: Mapping[str, str] | None = None,
+) -> None:
     """Put the head's files `head_files` in the base's copy at their paths, and remove from
     it each of `base_files` the head does not have. A link the base has there gives way to
-    the head's file, and what it leads to stays as it is."""
-    present = set(head_files)
+    the head's file, and what it leads to stays as it is. `moved` names each folder of the
+    head the change moved from another of the base's: a file of the head in it goes to the
+    same place in that one."""
+    present: set[str] = set()
     for path in head_files:
-        shutil.copyfile(head_tree / path, links.place_for(base_tree, path))
+        at_base = _at_base(path, moved or {})
+        present.add(at_base)
+        shutil.copyfile(head_tree / path, links.place_for(base_tree, at_base))
     for path in base_files:
         if path not in present:
             (base_tree / path).unlink(missing_ok=True)
+
+
+def _at_base(path: str, moved: Mapping[str, str]) -> str:
+    """Where `path` of the head lies in the base, where a folder of `moved` holds it."""
+    for folder, was in moved.items():
+        if path.startswith(f"{folder}/"):
+            return f"{was}/{path[len(folder) + 1 :]}"
+    return path
 
 
 def checkouts(root: Path) -> list[str]:

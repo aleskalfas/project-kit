@@ -343,7 +343,7 @@ class BaseOwn:
             tree = self.tree
             if not tree.is_dir():
                 self.workspace.copy_of(self.sides.root, self.base_commit, tree.name)
-                self.sides.installed.lay(tree)
+                self.sides.installed.lay(tree, base=True)
             files = (
                 [p for p in self.plan.base_files if p in self.reach]
                 or self.plan.base_files[:1]

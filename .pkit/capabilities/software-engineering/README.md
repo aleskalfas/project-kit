@@ -678,11 +678,12 @@ Say a change gives a shared function a second parameter and forgets a caller. In
 - **Which folders:** each one of that name in a folder that the head or the base holds, such as `node_modules/` and `frontend/node_modules/`.
 - **A package from elsewhere** leads to where it is installed in the tree the check runs in.
 - **A package of the project's own,** as in npm workspaces, leads to the same path in the copy. A link to it in another checkout of the repository counts as the project's own too.
+- **A package of the project's own that the change moved** leads, in each copy of the base, to the folder the base holds it in, where git sees the move as a rename of its files and the base holds no file at the new path. The head's files of the bundle's environment in that package, such as its `package.json`, take the place of the base's there. So a caller the move breaks fails.
 - **What the commit holds stays.** A link goes only into a folder the copy holds. It never goes through a link of the commit's, nor over a file or folder of its own.
 - **Not linked:** an installed folder that is itself a link, and a package that leads out of the tree to anything but the project's own files. Each fails the check with an `unlinked` finding that names it and where it leads.
 - **When the copy goes,** its links go with it, and what they lead to stays. A bundle's command writes nothing through a link.
 
-**What a link cannot show.** The packages are those installed in the tree the check runs in. Say a change that moves a package of the project's own is installed there. The installed link then names the new path, which the base's copy does not hold. The copy lies inside that tree, so a tool that looks for packages in the folders above finds the tree's.
+**What a link cannot show.** The packages are those installed in the tree the check runs in. Say a change moves a package of the project's own with no rename git sees, as by moving its files without staging them. The installed link then names the new path, which the base's copy does not hold. The copy lies inside that tree, so a tool that looks for packages in the folders above finds the tree's.
 
 ### The comparison with the base
 

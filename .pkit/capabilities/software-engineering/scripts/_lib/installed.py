@@ -11,7 +11,9 @@ A bundle's entry names the folder its language's packages are installed in, such
   entries linked one by one.
 - **A package of the project's own** is a link to a path the head or the base holds, in this
   checkout or another of the repository's. In the copy it leads to the same path there, by a
-  relative link, so a copy of the copy keeps its own.
+  relative link, so a copy of the copy keeps its own. Where the base holds no file there,
+  since the change moved the package, it leads in a copy of the base to the folder the
+  change moved it from, which git's renames of its files name (`moved_from`).
 - **Not linked, and reported** (`Unlinked`): an installed folder that is itself a link, and a
   package that leads out of the tree to anything else.
 - **Where a link is laid** (`Installed.lay`): only in a folder the copy holds, through no
@@ -21,7 +23,8 @@ A bundle's entry names the folder its language's packages are installed in, such
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable, Sequence
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
@@ -34,11 +37,13 @@ ROOT = "."
 @dataclass(frozen=True)
 class Link:
     """One link to lay: its name in its folder, and where it leads. `own` says that is a path
-    in the copy, relative to its root, and not an absolute one."""
+    in the copy, relative to its root, and not an absolute one, and `was` where it leads in a
+    copy of the base, where the change moved that folder there from."""
 
     name: str
     leads_to: str
     own: bool = False
+    was: str | None = None
 
 
 @dataclass(frozen=True)
@@ -67,27 +72,53 @@ class Installed:
     folders: list[Folder] = field(default_factory=list)
     unlinked: list[Unlinked] = field(default_factory=list)
 
-    def lay(self, copy: Path) -> None:
-        """Lay the links in the copy of a commit at `copy` (module docstring)."""
+    def moved(self) -> dict[str, str]:
+        """Each package of the project's own the change moved: its folder at the head, with
+        the one at the base."""
+        return {
+            link.leads_to: link.was
+            for folder in self.folders
+            for link in folder.links
+            if link.own and link.was is not None
+        }
+
+    def lay(self, copy: Path, *, base: bool = False) -> None:
+        """Lay the links in the copy of a commit at `copy`, a copy of the base's where `base`
+        says so (module docstring)."""
         for folder in self.folders:
             try:
-                _lay(copy, folder)
+                _lay(copy, folder, base)
             except OSError as exc:
                 raise _unreadable(folder.path, exc) from exc
 
 
-def find(
-    root: Path, checkouts: Iterable[str], names: Iterable[str], held: Iterable[str]
-) -> Installed:
-    """What is installed in the tree at `root` in the folders called one of `names`. `held`
-    is every file of the head and of the base, and `checkouts` the repository's."""
+@dataclass(frozen=True)
+class Change:
+    """What the change holds: every file of the head and of the base, and each file it
+    renamed, by its path at the head, with its path at the base."""
+
+    head: frozenset[str]
+    base: frozenset[str]
+    renamed: Mapping[str, str] = field(default_factory=dict)
+
+    def moved_from(self, folder: str) -> str | None:
+        """Where the base holds `folder`, a folder of the head, where the change moved it
+        there from another and the base holds no file in it; else None."""
+        if any(_inside(path, folder) for path in self.base):
+            return None
+        return moved_from(folder, self.renamed)
+
+
+def find(root: Path, checkouts: Iterable[str], names: Iterable[str], change: Change) -> Installed:
+    """What is installed in the tree at `root` in the folders called one of `names`, for
+    `change`; `checkouts` are the repository's."""
     wanted = sorted(set(names))
     if not wanted:
         return Installed()
-    files = set(held)
+    files = set(change.head | change.base)
     folders = {str(above) for path in files for above in PurePosixPath(path).parents}
     folders.add(ROOT)
-    search = _Search(root, checkouts, files | folders)
+    search = _Search(root, checkouts, files | folders, change)
     for name in wanted:
         for above in sorted(folders):
             if name not in PurePosixPath(above).parts:
@@ -99,8 +130,9 @@ class _Search:
     """One reading of the installed folders of the tree at `root`; `own` is each file and
     folder of the head and of the base."""
 
-    def __init__(self, root: Path, checkouts: Iterable[str], own: set[str]) -> None:
+    def __init__(self, root: Path, checkouts: Iterable[str], own: set[str], change: Change) -> None:
         self.found = Installed()
+        self._change = change
         self._root = root
         self._tree = os.path.realpath(root)
         # The innermost first: a worktree may lie in the main checkout.
@@ -154,11 +186,29 @@ class _Search:
         if checkout is not None:
             path = Path(os.path.relpath(target, checkout)).as_posix()
             if path in self._own:
-                return Link(entry.name, path, own=True)
+                return Link(entry.name, path, own=True, was=self._change.moved_from(path))
         return Link(entry.name, target) if checkout == self._tree else None
 
 
-def _lay(copy: Path, folder: Folder) -> None:
+def moved_from(folder: str, renamed: Mapping[str, str]) -> str | None:
+    """The folder the change moved `folder` from, where git names a rename of a file in it
+    from the same place in another folder; of several, the one most of its files came from.
+    None where it names none."""
+    counted: Counter[str] = Counter()
+    for path, origin in renamed.items():
+        if not _inside(path, folder):
+            continue
+        rest = PurePosixPath(path).relative_to(folder).as_posix()
+        if origin.endswith(f"/{rest}") and origin != path:
+            counted[origin[: -len(rest) - 1]] += 1
+    return counted.most_common(1)[0][0] if counted else None
+
+
+def _inside(path: str, folder: str) -> bool:
+    return folder in (str(above) for above in PurePosixPath(path).parents)
+
+
+def _lay(copy: Path, folder: Folder, base: bool) -> None:
     place = copy / folder.path
     if _is_plain_folder(copy, PurePosixPath(folder.path).parent) and not os.path.lexists(place):
         place.mkdir()
@@ -166,7 +216,8 @@ def _lay(copy: Path, folder: Folder) -> None:
         return
     for link in folder.links:
         if not os.path.lexists(place / link.name):
-            leads_to = os.path.relpath(link.leads_to, folder.path) if link.own else link.leads_to
+            target = link.was if base and link.was is not None else link.leads_to
+            leads_to = os.path.relpath(target, folder.path) if link.own else target
             (place / link.name).symlink_to(leads_to)
 
 
