@@ -222,7 +222,7 @@ This is a provisional release. Its data shapes may change between release candid
 - **A researcher of your own field** joins only once the general researcher comes back thin for a field a product in a real trial leans on ([product-development:DEC-003-product-research] point 6).
 - **It hands no work on in a fixed form.** Until a later record decides that form, you carry your product choices to the capabilities that build.
 - **The skill has no step of its own for changing the element tree.** The guide proposes new words for a thing whose answers are missing or differ, and writes the elements a sketch lacks, as "Making sketches with the guide" below says. Tell the guide to rename, move or retire one, and it runs the command on your word, as "The element tree" below says.
-- **What an element takes after is written down, and no more** ([product-development:DEC-016-elements-take-after] point 2). No sketch request brings your words on it or a statement of the field, so say in the request what the drawing should take. The guide drafts no link of its own accord, and no page shows one.
+- **What an element takes after is written down, and no more** ([product-development:DEC-016-elements-take-after] point 2). No sketch request brings your words on it or a statement of the field, so say in the request what the drawing should take. The guide drafts no link of its own accord, and does not look at a filled gap for you yet: tell it where one should have a link asked about. No page shows a link, but the sketch explorer lists one that needs a look.
 - **It holds pictures of a field to study, and no more** ([product-development:DEC-010-field-pictures]). No command moves a picture back out of the project, searches the history for one, or lists those free to use in the product.
 - **It guides no route of stages,** from a first mock-up to a version people use, and does not put a product live or run it. A project runs its route by its own means meanwhile, and this capability holds the chain each stage rests on (point 2).
 
@@ -734,13 +734,13 @@ pkit product confirm cafe--el-001-order-wheel:cafe--fp-001-baristas-side--ut-001
 | A gap is filled | Only where the guide says so as it is written, as below. |
 | A name, a source or a picture | No. |
 | A statement moved unchanged to a piece | No. |
-| A model is set aside for another | No. It is read as that one. |
+| A model is set aside for another | No. It is read as that one, so what was written of that one since you last answered counts from then on. |
 | The product gets its first list of models | No. |
 
 - **What is compared.** A link that names models is compared by the statements of those, and by those that name none. A link in general is compared by all.
 - **It stays listed until you answer,** and one answer may cover several links, given one after another with one reason. The link keeps your reason, with who and when, and then what the field now says.
 - **Or you change it.** `element takes-after change` is an answer too, and so is dropping the link. Where you change the element's own words instead, `confirm` then takes that as the reason.
-- **A gap filled** is told once, by `place write`. Where the new statement goes against what to take, or answers what a sketch request showed as not found, the guide says so as it is written, with `--goes-against <link>` or `--answers-request <link>`. `place draft` names each link in which the draft fills a gap. The link then needs a look.
+- **A gap filled** is told once, by `place write`. Where the new statement goes against what to take, or answers what a sketch request showed as not found, the guide says so as it is written, once you agree, with `--goes-against <link>` or `--answers-request <link>`. `place draft` names each link in which the draft fills a gap. The link then needs a look.
 - **What still holds stays quiet.** Once you said that a link holds though its thing, a piece or a model was set aside, you are not asked about that again.
 - **Not listed:** a link you dropped, and those of an element you retired.
 
