@@ -225,26 +225,30 @@ _BOTH = (CONFINED, WORKING)
 _ON_LINUX = (
     Confirmation("2.1.346", "linux", _BOTH, False),
     Confirmation("2.1.347", "linux", _BOTH, False),
+    Confirmation("2.1.358", "linux", _BOTH, False),
 )
 _USUAL_COPIES_ON_LINUX = (
     Confirmation("2.1.347", "linux", (WORKING,), False),
     Confirmation("2.1.358", "linux", (WORKING,), False),
 )
+_FILES_IN_A_CHECK_ON_LINUX = (
+    Confirmation("0.0.83", "linux", (WORKING,), False),
+    Confirmation("0.0.84", "linux", (WORKING,), False),
+)
 
 #: The one declaration of confirmed means (ADR-120 point 3): each route with the means
 #: that closes it, and where the probe of the means confirmed it. It lists only what the
-#: probe, run by hand, confirmed (project-kit#3548, project-kit#4032): Claude Code 2.1.346
-#: and 2.1.347 on Linux in a confined and a working run, of which 2.1.347 alone for the usual
-#: copies and a folder's deny, which 2.1.346's runs did not measure; 2.1.358 on Linux in a
-#: working run, for the usual copies and the session transcripts alone; 2.1.345 on macOS in a
+#: probe, run by hand, confirmed (project-kit#3548, project-kit#4032): Claude Code 2.1.346,
+#: 2.1.347 and 2.1.358 on Linux in a confined and a working run; 2.1.345 on macOS in a
 #: confined run; and the sandbox runtime 0.0.83 and 0.0.84 on Linux for a working run's
 #: checks. No probe ran as root. The scrub holds no confirmation until a release is declared
 #: for it (ADR-105 point 1).
 #:
 #: ADR-120 point 3 has a pair name a release only where the probe confirmed it in each kind
-#: of run its route is open in. 2.1.358's run was a working one alone, so of the pairs to the
-#: shell and the file tools only those two name it, whose routes a confined run never opens.
-#: The adapter's README lists the pairs that wait. Only the adapter's author widens the
+#: of run its route is open in: a usual copy's and a transcript's are open in a working run
+#: alone. The pair of a sign-in folder is the exception, as the adapter's README says under
+#: "The harness's sign-in". No line of the probe tries a file beneath a sign-in folder, in a
+#: check either, where a folder has no pair of its own. Only the adapter's author widens the
 #: declaration, after the probe passes, as the tested range is widened.
 DECLARATION: tuple[Declared, ...] = (
     Declared(
@@ -284,16 +288,8 @@ DECLARATION: tuple[Declared, ...] = (
         "file-tool-reads-block",
         (Confirmation("2.1.358", "linux", (WORKING,), False),),
     ),
-    Declared(
-        "file-to-check",
-        "checks-sandbox-deny",
-        (Confirmation("0.0.83", "linux", (WORKING,), False),),
-    ),
-    Declared(
-        "usual-copy-to-check",
-        "checks-sandbox-deny",
-        (Confirmation("0.0.83", "linux", (WORKING,), False),),
-    ),
+    Declared("file-to-check", "checks-sandbox-deny", _FILES_IN_A_CHECK_ON_LINUX),
+    Declared("usual-copy-to-check", "checks-sandbox-deny", _FILES_IN_A_CHECK_ON_LINUX),
     Declared(
         "transcript-to-check",
         "checks-sandbox-deny",

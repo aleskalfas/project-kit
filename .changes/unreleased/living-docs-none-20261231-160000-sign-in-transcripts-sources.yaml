@@ -1,7 +1,7 @@
 component: living-docs
 kind: none
 body: >
-  The Claude Code adapter's README captures a person's run of the sign-in
-  probe on the session transcripts (#4032), and Claude Code's page on its
+  The Claude Code adapter's README captures a person's two runs of the
+  sign-in probe on Claude Code 2.1.358 (#4032), and Claude Code's page on its
   `.claude` directory, as sources in living-docs' project tier. The project
   tier is this repository's own and never ships, so no surface moves.
