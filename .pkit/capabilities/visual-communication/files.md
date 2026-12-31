@@ -301,6 +301,7 @@ pkit:
         - visual-communication:DEC-097#3
         - visual-communication:DEC-097#4
         - visual-communication:DEC-097#6
+        - visual-communication:DEC-097#7
         - visual-communication:DEC-097#8
         - visual-communication:DEC-098#1
         - visual-communication:DEC-098#2
@@ -1311,10 +1312,11 @@ Each key is optional, and the schema refuses any other:
 |---|---|
 | `finish` | how much light, depth and material the brand's pieces show: `flat`, even areas of colour, lines and type; `quiet`, gentle light and depth that help a page read; or `full`, imitated materials, or pictures prepared for their look (DEC-096 point 2) |
 | `wishes` | what the person says of the look that the next drawing should keep, a list. Each holds `words`, what they said, word for word; perhaps `said-of`, what they were looking at, in the writer's words; and `piece`, the name of the piece it is of. With no `piece`, it holds for all the brand's pieces (DEC-096 point 3) |
-| `way-of-drawing` | how the brand draws, in the designer's words, half a page at most, such as where the light comes from (DEC-096 point 5) |
+| `way-of-drawing` | how the brand draws, in the designer's words, half a page at most, such as where the light comes from, and how a style the person asked for is drawn (DEC-096 point 5, DEC-097 point 7) |
 
 - **No value.** Colours, type and space are the brand's tokens' to give. A value the person names stays in their words, such as "this blue".
 - **Which wins.** Where they differ: the piece's wishes, the brands' wishes, a sketch the person chose, the finish, the way of drawing. A nearer brand's come before those of a brand above it (DEC-096 point 4).
+- **A drawing follows it too.** An emblem or a scene shows as much light, depth and material as the finish, unless a wish gives it a style, such as "like an old woodcut" (DEC-096 point 2; [Drawings](#drawings)).
 - **Whose it follows.** A brand also follows the house style of each brand above it in the folders, but not the shipped neutral brand's. The one a project keeps in `standard/brand` is the project's own file, for pieces that draw in that brand (DEC-096 point 1).
 - **In no version.** No release fixes it and no hash covers it, so a wish costs no new version. A piece drawn again follows today's wishes. `pkit visual move` carries it with its brand, and a brand fetched into another project comes without it.
 - **Read by no command that draws, and by no review.** The check holds its binding, and that each wish's piece is there ([A brand's house style](checks.md#a-brands-house-style)).

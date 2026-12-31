@@ -1,0 +1,10 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: |-
+  The designer draws an emblem or a cover scene itself, as one SVG file that a component shows. A sentence of yours, such as "like an old woodcut", sets the style. With none, the drawing follows the brand's finish, and the designer tells you once that a sentence changes it. In a new style it draws one drawing first, and the rest once you agree (#4387).
+
+  - It looks at each drawing alone, large and small, on light and on dark, before a piece shows it, and sets it beside those you accepted. Where Chrome cannot start on its side, it asks you to run `pkit visual produce`.
+  - It keeps the old colours' names where it can, so what your brand gave them still holds. It imitates no living artist, and copies no work.
+  - The design knowledge has a new topic, on drawing an emblem or a scene, with a lantern in four styles as the level to reach.

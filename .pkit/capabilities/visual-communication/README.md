@@ -188,7 +188,9 @@ pkit:
         - visual-communication:DEC-092#2
         - visual-communication:DEC-092#3
         - visual-communication:DEC-092#6
+        - visual-communication:DEC-097#1
         - visual-communication:DEC-097#4
+        - visual-communication:DEC-097#7
         - visual-communication:DEC-097#8
       artefact:
         - .pkit/capabilities/visual-communication/files.md#contents
@@ -723,7 +725,7 @@ Writes a brand out as code, as the declaration `code/<name>.yaml` in the locatio
 
 ## The designer
 
-`graphic-designer` turns a piece's brief into a piece ([visual-communication:DEC-030-design-agents] point 2). It names the content's structure, and the order each page explains in, before it chooses a form. It settles where a page's path starts before it ranks the page's head, its focal point and the action it asks above the rest, takes type, colour and space from the brand's roles, and writes the reason for each choice into the brief. It draws at the brand's finish and by your wishes, which the brand's house style keeps ([The house style](#the-house-style)), and asks you what to do where the engine lacks a finish the design needs. It writes the piece's own file, its content in every language, its brief and its local components. It also builds the project's own libraries, in a version not yet released, and releases such a version itself ([Its releases](#its-releases)). It renders, checks and looks at a piece only through the commands, as the skill `visual-author` walks them ([Drawing a piece](#drawing-a-piece)). Where a choice of form or of a brand is open, it draws two or three variants for you to choose among ([Variants](#variants)). A new presentation, or one redesigned whole, it starts from the sketch you choose among two or three, which it reads outside the commands ([The sketch](#the-sketch)). The adapter deploys it as it deploys any agent ([Deploy mechanics](../../agents/README.md#deploy-mechanics)).
+`graphic-designer` turns a piece's brief into a piece ([visual-communication:DEC-030-design-agents] point 2). It names the content's structure, and the order each page explains in, before it chooses a form. It settles where a page's path starts before it ranks the page's head, its focal point and the action it asks above the rest, takes type, colour and space from the brand's roles, and writes the reason for each choice into the brief. It draws at the brand's finish and by your wishes, which the brand's house style keeps ([The house style](#the-house-style)), and draws an emblem or a cover scene itself ([Its drawings](#its-drawings)). It asks you what to do where neither the engine nor a drawing can draw a finish the design needs. It writes the piece's own file, its content in every language, its brief and its local components. It also builds the project's own libraries, in a version not yet released, and releases such a version itself ([Its releases](#its-releases)). It renders, checks and looks at a piece only through the commands, as the skill `visual-author` walks them ([Drawing a piece](#drawing-a-piece)). Where a choice of form or of a brand is open, it draws two or three variants for you to choose among ([Variants](#variants)). A new presentation, or one redesigned whole, it starts from the sketch you choose among two or three, which it reads outside the commands ([The sketch](#the-sketch)). The adapter deploys it as it deploys any agent ([Deploy mechanics](../../agents/README.md#deploy-mechanics)).
 
 **Its grant.** It writes within the location, which the overlay category `visual-communication.work` grants it ([visual-communication:DEC-030-design-agents] point 5):
 
@@ -771,9 +773,19 @@ A brand may keep a *house style*: one small file beside the brand's versions, `h
 - **You say your wishes as you go,** such as "less shine", for the brand or for one piece. The agent you tell writes each down in your words, and only your word changes or withdraws one. Say a board game's brand is quiet, with "no shiny plastic", and of its box you say "make it dark, like night": the box turns dark, and the rulebook stays as it was.
 - **Your wishes come first:** a piece's, then the brand's, then a sketch you chose, the finish, and the way of drawing. None overrides what the piece says, a check, or a rule that binds. At each hand-over, the designer names the wishes it followed and those it set aside, and each clash between a sketch and a wish.
 - **The designer writes how the brand draws,** such as where the light comes from, and tells you what it changed there. Before a review reads new pages, it sets them beside a piece of the brand you have shipped, and mends or names what differs. For each new part, it looks first in the project's libraries and its other pieces.
-- **A finish the engine cannot draw** is drawn plain, never faked. You get the need as a question, and the rest of the piece goes on.
+- **A finish neither the engine nor a drawing can draw** is drawn plain, never faked. You get the need as a question, and the rest of the piece goes on.
 
 No release fixes the file, so a wish costs no new version, and no review reads it.
+
+### Its drawings
+
+The designer draws an emblem or a cover scene itself, as one SVG file that a component shows ([visual-communication:DEC-097-svg-drawings] points 1, 7 and 8; [Drawings](files.md#drawings)). The design knowledge holds its method, and shows the level it aims at: [a lantern in four styles](design-knowledge/lanterns/lanterns.jpg).
+
+- **A sentence of yours sets the style,** such as "like an old woodcut", as any wish does. With none, the drawing shows as much light, depth and material as the brand's finish. With a brand's first drawing, the designer tells you once that a sentence of yours changes the style.
+- **One drawing first.** In a new style it draws one, and the rest once you agree. A new style is drawn anew, and keeps the old colours' names where it can, so what a brand gave them still holds.
+- **Looked at before you see it.** It looks at each drawing alone, large and small, on light and on dark, then beside those you accepted in the brand, and then in the piece.
+- **Where Chrome cannot start** on its side, it asks you to run [`pkit visual produce --drawing <file>`](#pkit-visual-produce---drawing-file) for a drawing alone, or [`pkit visual produce <piece>`](#pkit-visual-produce-piece-output) for a piece, and reads the pictures that leaves.
+- **Its own work.** It imitates no living artist, and copies or traces no work.
 
 ### Its releases
 
