@@ -1,0 +1,1 @@
+../../../.pkit/capabilities/product-development/skills/product-development/questions-of-a-thing.md

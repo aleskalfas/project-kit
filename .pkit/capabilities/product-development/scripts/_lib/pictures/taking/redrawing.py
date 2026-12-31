@@ -20,6 +20,7 @@ import select
 import signal
 import subprocess
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from types import TracebackType
 from typing import Any
@@ -121,7 +122,7 @@ class Redrawing:
         _trace: TracebackType | None,
     ) -> None:
         if self._ready is not None:
-            _stop(self._ready)
+            stop(self._ready)
 
     def redraw(self, file: bytes) -> Redrawn:
         """The picture `file` holds, made anew from its pixels. Raises NotRedrawn."""
@@ -133,7 +134,7 @@ class Redrawing:
                 raise NotRedrawn(OUT_OF_TIME, RAN_OUT) from exc
             raise NotRedrawn(TOO_SLOW, "the imaging library took too long over it") from exc
         finally:
-            _stop(process)
+            stop(process)
         if process.returncode != 0:
             raise NotRedrawn(STOPPED, "the imaging library stopped on it")
         return self._read(answer)
@@ -146,39 +147,9 @@ class Redrawing:
         limits = self._limits
         most = (limits.pixels, limits.longer_side, limits.kept_bytes)
         try:
-            process = subprocess.Popen(
-                [*_START, *map(str, most)],
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                bufsize=0,
-                env={name: os.environ[name] for name in ENVIRONMENT if name in os.environ},
-                start_new_session=True,
-            )
-        except OSError as exc:
-            raise NoLibrary(f"`uv`, which starts the imaging library, does not: {exc}") from exc
-        try:
-            self._await(process)
-        except BaseException:
-            _stop(process)
-            raise
-        return process
-
-    def _await(self, process: subprocess.Popen[bytes]) -> None:
-        """Wait until `process` says that it is ready."""
-        said, _, _ = select.select([process.stdout], [], [], self._left())
-        if not said:
-            raise NotRedrawn(OUT_OF_TIME, RAN_OUT)
-        assert process.stdout is not None
-        if process.stdout.readline() != _READY:
-            why = b""
-            with contextlib.suppress(subprocess.TimeoutExpired):
-                _, why = process.communicate(timeout=_GONE)
-            last = why.decode("utf-8", "replace").strip().splitlines()[-1:]
-            raise NoLibrary(
-                "the imaging library is not on this computer, or does not start"
-                + "".join(f": {each}" for each in last)
-            )
+            return start([str(each) for each in most], self._left())
+        except TimeoutError as exc:
+            raise NotRedrawn(OUT_OF_TIME, RAN_OUT) from exc
 
     def _read(self, answer: bytes) -> Redrawn:
         """The program's answer, held to what it may be."""
@@ -210,12 +181,60 @@ class Redrawing:
 _FIELDS = ("owner", "licence", "notice")
 
 
-def _stop(process: subprocess.Popen[bytes]) -> None:
-    """End `process` and all it started, and let go of what it held."""
+# --- the process ------------------------------------------------------------------------------
+
+
+def start(arguments: Sequence[str], seconds: float) -> subprocess.Popen[bytes]:
+    """The program started with `arguments`, its library there. Whoever starts it ends it, with
+    `stop`. Raises NoLibrary, or TimeoutError where it is not ready within `seconds`."""
+    try:
+        process = subprocess.Popen(
+            [*_START, *arguments],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env={name: os.environ[name] for name in ENVIRONMENT if name in os.environ},
+            start_new_session=True,
+        )
+    except OSError as exc:
+        raise NoLibrary(f"`uv`, which starts the imaging library, does not: {exc}") from exc
+    try:
+        _await(process, seconds)
+    except BaseException:
+        stop(process)
+        raise
+    return process
+
+
+def _await(process: subprocess.Popen[bytes], seconds: float) -> None:
+    """Wait until `process` says that it is ready."""
+    said, _, _ = select.select([process.stdout], [], [], seconds)
+    if not said:
+        raise TimeoutError
+    assert process.stdout is not None
+    if process.stdout.readline() != _READY:
+        why = b""
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            _, why = process.communicate(timeout=_GONE)
+        last = why.decode("utf-8", "replace").strip().splitlines()[-1:]
+        raise NoLibrary(
+            "the imaging library is not on this computer, or does not start"
+            + "".join(f": {each}" for each in last)
+        )
+
+
+def kill(process: subprocess.Popen[bytes]) -> None:
+    """Kill `process` and all it started, and wait for nothing."""
     with contextlib.suppress(ProcessLookupError, PermissionError):
         os.killpg(process.pid, signal.SIGKILL)
+
+
+def stop(process: subprocess.Popen[bytes]) -> None:
+    """End `process` and all it started, and let go of what it held."""
+    kill(process)
     with contextlib.suppress(subprocess.TimeoutExpired):
         process.wait(_GONE)
     for pipe in (process.stdin, process.stdout, process.stderr):
         if pipe is not None:
-            pipe.close()
+            with contextlib.suppress(BrokenPipeError):  # what it was never handed is let go of too
+                pipe.close()

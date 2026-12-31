@@ -8,7 +8,7 @@ This file adds to `field-places.md` what models ask for. Its steps, its rules on
 
 - **When the person asks,** as in "let us compare how they pressed the water", or "what would I need to know to build that one again?".
 - **After a report is read** that tells of more than one model: offer it before the places are written (`research.md`, step 7).
-- **Not where there is one machine,** or where the person wants to compare nothing. `field-places.md` alone holds then, and you ask nothing of models.
+- **Not where there is one model,** or where the person wants to compare nothing. `field-places.md` alone holds then, and you ask nothing of models.
 
 ## How to talk about it
 
@@ -16,7 +16,7 @@ As `field-places.md` says, and:
 
 - **One thing asked at a time,** with a small example, and your recommendation. Do not ask in one breath which models there were, which to compare and what a picture shows.
 - **In words anyone knows.** Say "machine", or whatever the field's things are. Say "how they pressed the water", "what it was made of" and "the one in the museum is one of these", never *tie*, *mark*, *slug* or *used thing*.
-- **The trade's word once,** beside the plain one: "the holder the coffee sits in, which the trade calls a portafilter". After that, the plain one.
+- **The field's own word once,** beside the plain one: "the holder the coffee sits in, which baristas call a portafilter". After that, the plain one.
 - **No file names and no ids,** unless they ask. A picture goes by what it shows, with its code only where they have its page before them.
 - **A picture never without its reason.** Say which model it shows, how you know, and what on it is the thing you talk about: "this is the Gaggia, by the page's caption; the long lever on the right is what the barista pulled". A picture that does not show the thing you talk about has no place in that talk.
 
@@ -84,7 +84,7 @@ A control is made of pieces, and each piece stands at a place. Where the place i
 **Cut it into what did each job.** Ask of the passages: what did somebody move, what did that set going, and what showed that it worked? For pressing the water that gives what the barista moved, what pushed the water, and what showed the pressure. A piece may be something nobody touched, such as a pump. It may stand at another place, and belong to several controls. A piece has no pieces of its own.
 
 - **One job, one piece.** A lever on one model and a switch on another are one piece, *what the barista moved*. Two things that did one job in the same model, as a button and the hand wheel for when its motor failed, are two.
-- **Named for what it did,** in words anyone knows. The trade's word, and what a model's own page calls it, stand under `other-names`, each with its source. A name you made proves nothing: that the piece did what you called it still needs a passage.
+- **Named for what it did,** in words anyone knows. The field's own word, and what a model's own page calls it, stand under `other-names`, each with its source. A name you made proves nothing: that the piece did what you called it still needs a passage.
 - **A thing written already becomes a piece** by its `number`: give it the new `name`, and keep the old one under `other-names` where a source uses it.
 - **Said at the piece, or at the control, never at both.** The control keeps what the whole was for, and what went wrong with the whole. Where the draft says "perhaps said twice", settle it before you show the draft.
 - **Each compared model at each piece** has a statement or a mark, so that the person sees that you looked.

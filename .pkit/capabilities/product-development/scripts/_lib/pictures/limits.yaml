@@ -1,6 +1,6 @@
-# The limits a picture taken from a page, and the look at it, are held to (product-development
-# DEC-010 points 3 to 5), in the one place that states them: the commands and the README read them
-# here. They change here alone.
+# The limits a picture taken from a page, the look at it and its smaller copies are held to
+# (product-development DEC-010 points 3 to 5 and 10), in the one place that states them: the commands
+# and the README read them here. They change here alone.
 # A megabyte is a million bytes.
 
 # How long one call has, everything it does included. A harness gives a command nobody watches two
@@ -41,6 +41,15 @@ shown:
   longer-side: 1400
   megapixels: 1.1
 
+# The smaller WebP copies a page holds in place of its pictures, so that it can be sent (point 10):
+# the longer side in pixels, to which no picture is made larger, and how well WebP keeps it, from 0
+# to 100. `overview` is for a picture among many, and the others for one that was opened, by what its
+# description says it is: a drawing's lettering is often small, and stays readable at that size.
+copies:
+  overview: {longer-side: 240, quality: 50}
+  photograph: {longer-side: 800, quality: 50}
+  drawing: {longer-side: 1200, quality: 50}
+
 # How much one part of an exploration may look at, for each picture the person lets it keep, and how
 # much one call may ask for. A look that ended by time, or whose run could not start, gives its count
 # back, once for each picture, and for no more pictures of a part than it may look at.
@@ -72,10 +81,13 @@ look:
   small-side: 250
 
 # The most characters of each text of a description, the most things it names, and the most points it
-# gives for one. A longer text is cut. A record written before descriptions had a title may hold a
-# longer name, so the record's schema allows one.
+# gives for one. A longer text is cut, and so is a short name of more words than it may have. A
+# record written before descriptions had a title may hold a longer name of a thing, so the record's
+# schema allows one.
 description:
   title: 60
+  short-name: 60
+  short-name-words: 4
   visible: 700
   lettering: 400
   asks: 200

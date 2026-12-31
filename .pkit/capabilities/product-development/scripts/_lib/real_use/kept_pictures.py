@@ -13,11 +13,11 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from _lib.common import ids
+from _lib.common import ids, layout, model
 from _lib.common.model import Holdings, Record
 from _lib.common.plain_text import one_line
 from _lib.common.writes import Refused
-from _lib.pictures import field_pictures, picture_things, project_pictures
+from _lib.pictures import field_pictures, picture_things, project_pictures, short_names
 from _lib.pictures.looking import picture_description as form
 from _lib.pictures.part_pictures import PartPictures
 from _lib.pictures.picture_things import Thing
@@ -82,9 +82,10 @@ class File:
 
 @dataclass(frozen=True)
 class Kept:
-    """A picture a report keeps: its code; the kind of its file; how it shows what was looked for,
-    one of `SHOWN`; what was looked for; what an agent saw in it, none where nobody looked, and all
-    else that is said of it; why the guide waits for the person's word before it opens it, None
+    """A picture a report keeps: its code; its short name, which every picture has, by
+    `short_names`; the kind of its file; how it shows what was looked for, one of `SHOWN`; what was
+    looked for; what an agent saw in it, none where nobody looked, and all else that is said of it;
+    why the guide waits for the person's word before it opens it, None
     where it need not; and its file, or why there is none to open. Some of what is said stands
     apart too: the things in it and how it stands against what was looked for, none where nobody
     looked, the title the agent that looked gave it, None where it gave none, its caption, its page,
@@ -94,6 +95,7 @@ class Kept:
     Where it `awaits_yes`, all this is by a new description that waits for the person's yes."""
 
     code: str
+    short_name: str
     kind: str
     shown: str
     looked_for: str
@@ -161,7 +163,11 @@ def with_waiting(picture: Kept, description: Mapping[str, Any]) -> Kept:
         picture.seen[0].words if picture.seen else picture.waits or "",
     )
     return replace(
-        picture, **_as_seen(description), found=(before, *picture.found), awaits_yes=True
+        picture,
+        **_as_seen(description),
+        short_name=short_names.of(description, picture.caption.words),
+        found=(before, *picture.found),
+        awaits_yes=True,
     )
 
 
@@ -199,6 +205,25 @@ def without_a_record(note: Mapping[str, Any], kept: Sequence[Kept]) -> list[Mapp
     return [
         each for each in notes.picture_entries(note) if CODE in each and each[CODE] not in codes
     ]
+
+
+def refuse_without_a_record(note: Record, kept: Sequence[Kept]) -> None:
+    """Raise Refused where the report `note` names a picture that is not among the `kept`, so what
+    tells of its pictures never leaves one out unsaid."""
+    if without := without_a_record(note.data, kept):
+        codes = ", ".join(str(each[CODE]) for each in without)
+        raise Refused(
+            f"the report `{note.data.get('id')}` keeps {codes}, which its record of them, "
+            f"`{layout.pictures_path(note.rel)}`, does not hold"
+        )
+
+
+def page_addresses(root: Path, note: Record) -> dict[str, str]:
+    """The address of each page the product's evidence file holds, by its slug: the file lies in the
+    folder that holds the folder of notes of the report `note`."""
+    folder = Path(note.rel).parent.as_posix()
+    records = model.evidence_records(root, layout.evidence_beside(folder)) or {}
+    return {slug: str(record.get("source_url", "")) for slug, record in records.items()}
 
 
 def not_looked_at(held: Holdings, exploration_id: str) -> dict[str, list[str]]:
@@ -253,6 +278,7 @@ def _kept(
     shows = _shows(picture, models)
     return Kept(
         code=code,
+        short_name=short_names.of(description, picture[field_pictures.CAPTION]),
         kind=kind,
         looked_for=one_line(picture[field_pictures.LOOKED_FOR]),
         found=(*_found(picture, caption, page, licence), *([shows] if shows else [])),

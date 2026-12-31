@@ -40,7 +40,7 @@ _STATES = {
 #: That what is told of a picture is by a new description, which waits.
 _AWAITS = _state("New description, waiting for your yes", "new")
 
-#: The most characters of a picture's short name.
+#: The most characters of the name cut for a picture without a title.
 _NAMED = 60
 
 #: How many of the report's sentences stand open on a card.
@@ -106,7 +106,7 @@ def card(
 
 
 def _name(picture: Kept) -> str:
-    """The title the agent that looked gave the picture or, where it gave none, a short name that no
+    """The title the agent that looked gave the picture or, where it gave none, a name that no
     record holds: the start of what it saw or, where nobody looked, of its page's words, cut at a
     word."""
     if picture.title:

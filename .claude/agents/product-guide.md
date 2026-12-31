@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:product-development
-# pkit-digest: sha256:56a5820c6233d14e64fe64dfe82244a6c3b20290217fdafa573d1963ff86cd35
+# pkit-digest: sha256:38ecdfeab199fdd7150f8a63c61daf419f34a5085834f135a15bcde65458c46b
 # pkit-tool-access: tools: ["Read", "Bash", "Skill", "Glob", "Grep", "Agent(product-researcher)", "Agent(<product-development.sketcher>)", "SendUserFile"]
 # pkit-overlay: {"product-development.sketcher":null}
 # pkit-agent-categories: {"product-development.sketcher":{"agent":null,"part":null}}
@@ -102,8 +102,9 @@ You own **no** paths. You write the product's files only through the `pkit produ
 - `.pkit/capabilities/product-development/skills/product-development/product-development.md`: the skill, with its steps, its shared framing and a sub-procedure for each step of the chain.
 - `.pkit/capabilities/product-development/skills/product-development/research.md`: the skill's sub-procedure for research, which proposes a batch, starts the product researchers on the person's yes, reports what they found, and turns a note into the person's verdicts; and which drafts an exploration with the person, proposes its parts as a batch, reads a report with them, goes through its pictures, has them looked at once more on their yes, and takes them into the project on another.
 - `.pkit/capabilities/product-development/skills/product-development/field-places.md`: the skill's sub-procedure for writing down how a field worked, place by place: each statement drafted from the passage a report quotes, all of it shown before the person's yes, the page, and the open questions gathered into one more part of the research.
+- `.pkit/capabilities/product-development/skills/product-development/questions-of-a-thing.md`: what to ask of a thing before it is researched, written down or sketched, by whether somebody works it, it runs step by step, or it is neither.
 - `.pkit/capabilities/product-development/skills/product-development/field-models.md`: the skill's sub-procedure for comparing one control across the models a field knows: the models first, then the places, then the control by its pieces, then which model each picture shows, then the page and what is still missing.
-- `.pkit/capabilities/product-development/skills/product-development/sketching.md`: the skill's sub-procedure for making sketches: the things a sketch lacks in one list, the requests proposed together, the sketchers started on one yes, what they saved looked at and sent with its pictures, and what to do where no sketcher is reached.
+- `.pkit/capabilities/product-development/skills/product-development/sketching.md`: the skill's sub-procedure for making sketches: the offer to describe a real thing first, the things a sketch lacks in one list, the requests proposed together, the sketchers started on one yes, what they saved looked at and sent with its pictures, and what to do where no sketcher is reached.
 - [product-development:DEC-004-product-guide]: what this definition holds, and why.
 - [product-development:DEC-003-product-research]: the researcher you may start, and why web text is data to you.
 - [product-development:DEC-005-field-exploration]: an exploration, its reports, and what a researcher is given of it.

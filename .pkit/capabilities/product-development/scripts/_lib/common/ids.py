@@ -23,8 +23,9 @@ after its id (DEC-007 points 2, 4 and 6). A sketch's page names an element witho
 DEC-008 point 1). A view the person kept has an id made of its element's, its code's request number
 and letter, and a short name, `<product>--el-<number>-<name>--vw-<request>-<letter>-<short name>`:
 both names may change, so its numbers and its letter alone say which view is meant. A field
-picture's id is its report's and its number there, `<report>--pic-<number>` (DEC-010 point 1). A
-field place is numbered and named as a shaping point is, `<product>--fp-<number>-<slug>`, and a used
+picture's id is its report's and its number there, `<report>--pic-<number>` (DEC-010 point 1), and
+its label the three numbers alone, `pic-<exploration>-<report>-<number>` (DEC-010 point 10). A field
+place is numbered and named as a shaping point is, `<product>--fp-<number>-<slug>`, and a used
 thing of it by the place's id and its number there, `<place>--ut-<number>` (DEC-012 point 1). A
 product's list of its field's models is `<product>--field-models`, and each model in it is numbered
 and named as a field place is, `<product>--mo-<number>-<slug>` (DEC-014 point 1). Each number of a
@@ -164,6 +165,10 @@ _KEPT = re.compile(
 _DRAWN = re.compile(rf"{DRAWN}\Z")
 _VIEW = re.compile(rf"{VIEW}\Z")
 _PICTURE_CODE = re.compile(rf"{PICTURE_CODE}\Z")
+_LABEL = re.compile(
+    rf"{PICTURE_KIND}-(?P<exploration>[0-9]{{1,9}})-(?P<report>[0-9]{{1,9}})"
+    r"-(?P<picture>[0-9]{1,9})\Z"
+)
 _USED_THING = re.compile(
     rf"(?P<place>(?P<product>{SEGMENT})--{FIELD_PLACE_KIND}-[0-9]{{{DIGITS},}}-{SEGMENT})"
     rf"--{USED_THING_KIND}-(?P<number>[0-9]{{{DIGITS},}})\Z"
@@ -447,6 +452,40 @@ def read_picture(text: object) -> FieldPicture | None:
     if owner is None or owner.product is None or not is_picture_code(code):
         return None
     return FieldPicture(owner.product, report_id, code)
+
+
+@dataclass(frozen=True)
+class PictureLabel:
+    """A field picture's label within its product: the numbers of its exploration, its report and
+    itself, such as `pic-1-2-14` (DEC-010 point 10). No file stores one."""
+
+    exploration: int
+    report: int
+    picture: int
+
+    def __str__(self) -> str:
+        return f"{PICTURE_KIND}-{self.exploration}-{self.report}-{self.picture}"
+
+
+def label_of(text: object) -> PictureLabel | None:
+    """The label of the field picture whose id is `text`, or None where it is no picture's id."""
+    picture = read_picture(text)
+    report = read_report(picture.report) if picture is not None else None
+    exploration = read_numbered(report.exploration) if report is not None else None
+    if picture is None or report is None or exploration is None:
+        return None
+    number = int(picture.code.removeprefix(f"{PICTURE_KIND}-"))
+    return PictureLabel(exploration.number, report.part, number)
+
+
+def read_label(text: str) -> PictureLabel | None:
+    """`text` read as a field picture's label, or None where it is none, a number written with more
+    digits than it takes among them."""
+    found = _LABEL.match(text)
+    if found is None:
+        return None
+    label = PictureLabel(int(found["exploration"]), int(found["report"]), int(found["picture"]))
+    return label if str(label) == text else None
 
 
 def used_thing_id(place: str, number: int) -> str:
