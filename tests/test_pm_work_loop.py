@@ -37,6 +37,8 @@ yet (DEC-060). Held here:
   again (#3796), then a fix round, before
   the next Task. A released seat's pull request in Review is the person's to
   hand over, and the storyboard and the README show each situation
+- **a Task whose claim was lost is not picked up again** (#4383): parked as the loop
+  and the storyboard say, its branch is no longer read as the Task's
 - **the README's exit table of `next-task`** names a declined prompt
 - the checks flag a verb or a flag the capability does not ship, and pass one it does
 """
@@ -44,6 +46,7 @@ yet (DEC-060). Held here:
 from __future__ import annotations
 
 import re
+import shlex
 import subprocess
 import sys
 from functools import cache
@@ -54,12 +57,18 @@ import pytest
 from ruamel.yaml import YAML
 
 from project_kit import refs
+from tests.adopter_repo import sign_nothing
 from tests.pm_agent_texts import AGENT_FOLDER, CAPABILITY, LOOP, REPO, SKILL, STORYBOARD
 from tests.pm_agent_texts import flat as _flat
 from tests.pm_agent_texts import read as _text
 from tests.pm_agent_texts import section as _section
 
 SCRIPTS = CAPABILITY / "scripts"
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+
+from _lib import issue_branch  # noqa: E402
+
 DISPATCHER = SKILL / "pm.md"
 BATCH_PLAN = SKILL / "batch-plan.md"
 CREATE_ISSUE = SKILL / "create-issue.md"
@@ -257,6 +266,32 @@ def test_the_worker_mends_its_own_pull_requests_before_the_next_task() -> None:
     assert "fix only the blocking ones" in flat
     # The next round comes back to step 1.
     assert "go back to 1" in _flat(worker.split("6. **Take the next Task.**", 1)[1])
+
+
+@pytest.mark.parametrize("path", [LOOP, STORYBOARD], ids=lambda p: p.name)
+def test_the_branch_of_a_task_whose_claim_was_lost_is_parked_out_of_the_loop_s_reading(
+    path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Once the rename the text gives has run, the clone holds no branch of the Task's,
+    so the next round leaves the Task out, and `start-work` cuts a fresh branch where
+    `next-task` gives the Task again (#4383)."""
+    [command] = re.findall(r"`(git branch -m [^`]+)`", _text(path))
+    for placeholder, value in {"<type>": "feat", "<N>": "344", "<slug>": "a-task"}.items():
+        command = command.replace(placeholder, value)
+    *_rename, branch, parked = shlex.split(command)
+    monkeypatch.chdir(tmp_path)
+    subprocess.run(["git", "init", "-q", "-b", branch], check=True)
+    sign_nothing(tmp_path)
+    identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run(["git", *identity, "commit", "-q", "--allow-empty", "-m", "built"], check=True)
+    assert issue_branch.read(344, {}).branch == branch
+
+    subprocess.run(shlex.split(command), check=True)
+
+    reading = issue_branch.read(344, {})
+    assert (reading.matching, reading.misshapen) == ((), ())
+    # Every reader of a Task's branch asks for `<type>/<N>-`, so a name with no slash is none's.
+    assert "/" not in parked
 
 
 def test_a_released_seat_s_pull_request_in_review_is_the_person_s_to_hand_over() -> None:
