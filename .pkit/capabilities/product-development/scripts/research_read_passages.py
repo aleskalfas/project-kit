@@ -7,9 +7,9 @@
 # ///
 """product-development capability — research read-passages, `pkit product research read-passages
 <product> [--thing <name> <what it is for> <questions>...]... [--request <request>]
-[--person-decided]`: have what research quoted for a product read for how real things were, before a
-sketch of them is judged (DEC-015 points 2 and 3). Without a thing it lists the readings there are,
-and starts nothing.
+[--person-decided | --goes-on]`: have what research quoted for a product read for how real things
+were, before a sketch of them is judged (DEC-015 points 2 and 3). Without a thing it lists the
+readings there are, and starts nothing.
 
 Each thing comes with which questions fit it: `worked`, `runs` or `neither`, one or more, whose
 words the skill holds (`fact_questions`). It asks with what the runs may cost at most, and says that
@@ -23,23 +23,25 @@ anything, and the rest are counted aloud. What each run came to is kept as soon 
 (`fact_call`), and joined to the things' readings (`fact_readings`) once the call's runs have ended.
 A later call reads only passages added or changed since, those no run got to or a failed one left,
 those an answer was dropped from for its quote, those whose file was too much for one run, in
-smaller files, and those of a thing or a question not read for yet. It goes on under the same yes
-as long as the sum that named covers it (`fact_yes`).
+smaller files, and those of a thing or a question not read for yet. With `--goes-on`, as the command
+printed to run again has it, it goes on under the yes that stands for these very things, as long as
+the sum that named covers it, and asks anew where none does. `--person-decided` is always a new yes,
+to the sum the question before it named (`fact_asking`, `fact_yes`).
 
 Exit codes:
   0  answered: how much was read, with how to go on where more is left, or that nothing is left
   1  refused, or interrupted, or a run failed, though what the others read is kept
   2  usage error
-  3  the person's word is needed, and no run was started"""
+  3  the person's word is needed, for a first yes or a new one, and no run was started"""
 
 from __future__ import annotations
 
 import argparse
-import math
 import shlex
 import sys
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -55,6 +57,7 @@ from _lib.records import acting, recording
 from _lib.records.acting import Context
 from _lib.research.facts import (
     fact_answers,
+    fact_asking,
     fact_call,
     fact_call_lines,
     fact_limits,
@@ -62,23 +65,24 @@ from _lib.research.facts import (
     fact_plan,
     fact_questions,
     fact_readings,
-    fact_tries,
     fact_yes,
 )
 from _lib.research.facts.fact_answers import Said
+from _lib.research.facts.fact_asking import quoted
 from _lib.research.facts.fact_call import Came
 from _lib.research.facts.fact_call_lines import many
 from _lib.research.facts.fact_limits import FactLimits
-from _lib.research.facts.fact_passages import Passage
-from _lib.research.facts.fact_plan import Plan
+from _lib.research.facts.fact_plan import Wanted
 from _lib.research.facts.fact_questions import Thing
-from _lib.research.facts.fact_readings import Reading
 from _lib.research.facts.fact_reviewer import NotRead
 from _lib.research.facts.fact_tries import Tries
 from _lib.research.facts.fact_yes import Yes
 from _lib.sketches.requests import sketch_real_things
 
 PROGRAM = "pkit product research read-passages"
+
+#: The flag of the command that goes on under a yes given before.
+GOES_ON = "--goes-on"
 
 
 def parser() -> argparse.ArgumentParser:
@@ -108,7 +112,15 @@ def parser() -> argparse.ArgumentParser:
         help="A sketch request, by its id: refused where one of its real things is not among those "
         "given with `--thing`.",
     )
-    acting.person_decided(made)
+    yes = made.add_mutually_exclusive_group()
+    acting.person_decided(yes)
+    yes.add_argument(
+        GOES_ON,
+        action="store_true",
+        help="Go on under the yes you gave, as the command this one prints to run again says. "
+        "Where no yes stands for just these things, or its sum covers no more, it reads nothing, "
+        "and asks for a new one.",
+    )
     return made
 
 
@@ -120,39 +132,52 @@ def run(args: argparse.Namespace, ctx: Context) -> int | None:
     recording.product_held(held, args.product)
     if args.request:
         _refuse_one_left_out(ctx.root, held, args, things)
-    passages = fact_passages.of_product(ctx.root, target.path, args.product)
-    readings = fact_readings.of_product(ctx.root, target.path, args.product)
-    tries = fact_tries.of_product(ctx.root, args.product)
+    wanted = Wanted(
+        things=things,
+        readings=fact_readings.of_product(ctx.root, target.path, args.product),
+        passages=fact_passages.of_product(ctx.root, target.path, args.product),
+        tries=Tries(ctx.root, args.product),
+    )
     if not things:
-        _list(ctx, args.product, readings, passages, tries)
+        _list(ctx, args.product, wanted)
         return acting.DONE
-    if not passages:
+    if not wanted.passages:
         raise Refused(
             f"no source was kept: research quoted no passage for `{args.product}`, so there is "
             f"nothing to read, and no run was started. More research may bring one"
         )
-    plan = fact_plan.planned(things, readings, passages, tries, limits)
-    if not plan.runs:
-        _take_in(ctx, args.product, "Joined what an earlier call left waiting to")
-        given_up = fact_plan.given_up(things, readings, passages, tries)
-        if given_up:
-            _keep_why_nothing_was_read(ctx, args.product, things, NotRead(TIMED_OUT))
-        read = len(passages) - len(given_up)
-        far = fact_call_lines.how_far(read, len(passages), goes_on=False)
-        ctx.say(f"Nothing is left to read. {far}")
-        for line in fact_call_lines.given_up(given_up):
-            ctx.say(line)
-        _tell_readings(ctx, args.product, things, passages)
+    if not fact_plan.planned(wanted, limits, anew=not args.goes_on).runs:
+        _nothing_left(ctx, args.product, wanted)
         return acting.DONE
 
-    yes = _yes(ctx, args, things, readings, plan, limits)
-    came = fact_call.read(ctx.root, args.product, plan.runs, yes, tries, limits)
+    if args.goes_on:
+        yes = fact_asking.going_on(ctx, args.product, wanted, limits)
+    else:
+        yes = fact_asking.new(ctx, args.product, wanted, limits, decided=args.person_decided)
+    runs = fact_plan.planned(wanted, limits, anew=False).runs
+    came = fact_call.read(ctx.root, args.product, runs, yes, wanted.tries, limits)
     _take_in(ctx, args.product, "Kept what was read in")
     if came.failed or came.cut:
         why = came.failed[0][1] if came.failed else NotRead(TIMED_OUT)
         _keep_why_nothing_was_read(ctx, args.product, things, why)
-    _say(ctx, args, things, readings, passages, tries, came, yes, limits)
+    _say(ctx, args, wanted, came, yes, limits)
     return acting.REFUSED if came.broke_off else acting.DONE
+
+
+def _nothing_left(ctx: Context, product: str, wanted: Wanted) -> None:
+    """Say that no run is left to start, or none under the yes that stood, which ends."""
+    _take_in(ctx, product, "Joined what an earlier call left waiting to")
+    given_up = fact_plan.given_up(wanted)
+    if given_up:
+        _keep_why_nothing_was_read(ctx, product, wanted.things, NotRead(TIMED_OUT))
+    if yes := fact_yes.standing(ctx.root, product, wanted.things):
+        yes.end()
+    read = len(wanted.passages) - len(given_up)
+    far = fact_call_lines.how_far(read, len(wanted.passages), goes_on=False)
+    ctx.say(f"Nothing is left to read. {far}")
+    for line in fact_call_lines.given_up(given_up, GOES_ON):
+        ctx.say(line)
+    _tell_readings(ctx, product, wanted)
 
 
 # --- what was asked -------------------------------------------------------------------------------
@@ -206,55 +231,9 @@ def _refuse_one_left_out(
     left = [each.name for each in real if fact_questions.key_of(each.name) not in given]
     if left:
         raise Refused(
-            f"`{args.request}` shows {_quoted(dict.fromkeys(left))} too: give each with `--thing`, "
+            f"`{args.request}` shows {quoted(dict.fromkeys(left))} too: give each with `--thing`, "
             f"what it is for and the questions that fit it"
         )
-
-
-def _question(
-    product: str,
-    things: Sequence[Thing],
-    readings: Mapping[str, Reading],
-    plan: Plan,
-    limits: FactLimits,
-) -> str:
-    """The question that takes the person's yes, with the most it may cost in all, which is the sum
-    up to which the yes covers the later calls too."""
-    price = fact_plan.price(plan.runs, limits)
-    # Rounded up, so that no less is said than it may take.
-    dollars = math.ceil(round(price.cents, 3)) / 100
-    of_all = f"the first {plan.in_the_sum} of " if plan.past else ""
-    others = [each.name for key, each in readings.items() if key not in {t.key for t in things}]
-    kept = f" Read before, under names of their own: {_quoted(others)}." if others else ""
-    return (
-        f"Have {of_all}{many(plan.passages)} that research quoted for `{product}` read for how "
-        f"{_quoted(each.name for each in things)} really {'was' if len(things) == 1 else 'were'}? "
-        f"That costs at most {dollars:.2f} US dollars in all, with what may have to be read "
-        f"again, and takes some {count(price.minutes, 'minute', 'minutes')}. The passages go to "
-        f"the model's provider again.{kept}"
-    )
-
-
-def _yes(
-    ctx: Context,
-    args: argparse.Namespace,
-    things: Sequence[Thing],
-    readings: Mapping[str, Reading],
-    plan: Plan,
-    limits: FactLimits,
-) -> Yes:
-    """The person's yes the call runs under: the one an earlier call left to go on under, or a new
-    one. Raises acting.Asked where the first covers no run any more, or none is given."""
-    question = _question(args.product, things, readings, plan, limits)
-    standing = fact_yes.standing(ctx.root, args.product, things) if args.person_decided else None
-    if standing is not None:
-        if standing.covers(plan.runs[0].cents(limits)):
-            return standing
-        standing.end()
-        raise acting.Asked(question)
-    acting.consent(ctx, question, args.person_decided)
-    price = fact_plan.price(plan.runs, limits)
-    return fact_yes.given(ctx.root, args.product, things, price.cents)
 
 
 # --- what is kept ---------------------------------------------------------------------------------
@@ -279,7 +258,7 @@ def _take_in(ctx: Context, product: str, done: str) -> None:
         names = fact_readings.take_in(files, product)
         if names:
             folder = layout.readings_folder(files.location, product)
-            acting.content(ctx, files, f"{done} `{folder}/`: {_quoted(names)}.")
+            acting.content(ctx, files, f"{done} `{folder}/`: {quoted(names)}.")
 
 
 # --- what is said ---------------------------------------------------------------------------------
@@ -288,28 +267,28 @@ def _take_in(ctx: Context, product: str, done: str) -> None:
 def _say(
     ctx: Context,
     args: argparse.Namespace,
-    things: Sequence[Thing],
-    before: Mapping[str, Reading],
-    passages: Mapping[str, Passage],
-    tries: Tries,
+    before: Wanted,
     came: Came,
     yes: Yes,
     limits: FactLimits,
 ) -> None:
-    """Say how far the reading is, what was dropped and what the readings hold, what went wrong,
-    where anything did, and what comes next. Ends `yes` where no later call goes on under it."""
+    """Say how far the reading of what was wanted `before` the call is, what was dropped and what
+    the readings hold, what went wrong, where anything did, and what comes next. Ends `yes` where no
+    later call goes on under it."""
     location = writes.recorded_alone(ctx.root, "a reading of its passages").path
     readings = fact_readings.of_product(ctx.root, location, args.product)
-    rest = fact_plan.planned(things, readings, passages, tries, limits)
-    goes_on = bool(rest.runs) and not came.broke_off and yes.covers(rest.runs[0].cents(limits))
+    wanted = replace(before, readings=readings)
+    rest = fact_plan.planned(wanted, limits, anew=False).runs
+    stood = yes.stands()
+    goes_on = bool(rest) and not came.broke_off and yes.covers(rest[0].cents(limits))
     if not goes_on:
         yes.end()
-    read = len(passages) - len(fact_plan.unread(things, readings, passages))
-    ctx.say(fact_call_lines.how_far(read, len(passages), goes_on=goes_on))
+    read = len(wanted.passages) - len(fact_plan.unread(wanted))
+    ctx.say(fact_call_lines.how_far(read, len(wanted.passages), goes_on=goes_on))
     _say_dropped(ctx, came.said)
-    _tell_readings(ctx, args.product, things, passages, goes_on=goes_on)
-    for each in things:
-        kept = before.get(each.key)
+    _tell_readings(ctx, args.product, wanted, goes_on=goes_on)
+    for each in wanted.things:
+        kept = before.readings.get(each.key)
         if kept is not None and kept.purpose != each.purpose:
             ctx.say(
                 f"`{each.name}` keeps what it was said to be for when it was first read: "
@@ -320,16 +299,18 @@ def _say(
     for line in (
         *fact_call_lines.broke_off(came),
         *fact_call_lines.left(came, limits),
-        *fact_call_lines.given_up(fact_plan.given_up(things, readings, passages, tries)),
+        *fact_call_lines.given_up(fact_plan.given_up(wanted), GOES_ON),
     ):
         ctx.say(line)
     if goes_on:
-        again = _again(args, covered=True)
+        again = _again(args, GOES_ON)
         ctx.say(f"Your yes covers the next call too, so run again: `{again}`")
-    elif rest.runs:
-        if not came.broke_off:
+    elif rest:
+        if not stood:
+            ctx.say("Another call for the same things ended the yes this one read under.")
+        elif not came.broke_off:
             ctx.say("The sum you said yes to is used up.")
-        ctx.say(f"With a new yes, run again: `{_again(args, covered=False)}`")
+        ctx.say(f"With a new yes, run again: `{_again(args)}`")
 
 
 def _say_dropped(ctx: Context, said: Sequence[Said]) -> None:
@@ -349,21 +330,15 @@ def _say_dropped(ctx: Context, said: Sequence[Said]) -> None:
         )
 
 
-def _tell_readings(
-    ctx: Context,
-    product: str,
-    things: Sequence[Thing],
-    passages: Mapping[str, Passage],
-    *,
-    goes_on: bool = False,
-) -> None:
-    """Say of each of `things` what its reading holds, which of its questions nothing answers but
+def _tell_readings(ctx: Context, product: str, wanted: Wanted, *, goes_on: bool = False) -> None:
+    """Say of each thing `wanted` what its reading holds, which of its questions nothing answers but
     what addresses an AI, and which passages do. While the reading `goes_on`, no question is named,
     since the passages left may answer it."""
     location = writes.recorded_alone(ctx.root, "a reading of its passages").path
     readings = fact_readings.of_product(ctx.root, location, product)
+    passages = wanted.passages
     told = fact_readings.addressing(readings, passages)
-    for thing in things:
+    for thing in wanted.things:
         reading = readings.get(thing.key)
         if reading is None:
             ctx.say(f"`{thing.name}`: nothing was read for it{' yet' if goes_on else ''}.")
@@ -379,45 +354,35 @@ def _tell_readings(
         ctx.say(f"`{thing.name}`: {found} from {many(len({a.passage for a in answers}))}.{said}")
     if told:
         ctx.say(
-            f"Addressing an AI: {many(len(told))}, {_quoted(sorted(told))}. What rests on such a "
+            f"Addressing an AI: {many(len(told))}, {quoted(sorted(told))}. What rests on such a "
             f"passage alone is never said to hold, and nobody follows what one asks."
         )
 
 
-def _list(
-    ctx: Context,
-    product: str,
-    readings: Mapping[str, Reading],
-    passages: Mapping[str, Passage],
-    tries: Tries,
-) -> None:
+def _list(ctx: Context, product: str, held: Wanted) -> None:
     """Say which things have a reading, so that a thing is asked about by the name it has."""
-    if not readings:
+    if not held.readings:
         ctx.say(f"No real thing of `{product}` was read for yet: name one with `--thing`.")
-    for reading in readings.values():
-        thing = [Thing(reading.name, reading.purpose, reading.asked)]
-        given_up = fact_plan.given_up(thing, readings, passages, tries)
-        left = fact_plan.unread(thing, readings, passages) - set(given_up)
+    for reading in held.readings.values():
+        of_one = replace(held, things=[Thing(reading.name, reading.purpose, reading.asked)])
+        given_up = fact_plan.given_up(of_one)
+        left = fact_plan.unread(of_one) - set(given_up)
         ctx.say(
             f"`{reading.name}`, {reading.purpose}: {', '.join(reading.asked)}; "
-            f"{count(len(reading.standing(passages)), 'answer', 'answers')}; "
-            f"{len(left)} of {many(len(passages))} left to read for it."
+            f"{count(len(reading.standing(held.passages)), 'answer', 'answers')}; "
+            f"{len(left)} of {many(len(held.passages))} left to read for it."
         )
-        for line in fact_call_lines.given_up(given_up):
+        for line in fact_call_lines.given_up(given_up, GOES_ON):
             ctx.say(line)
 
 
-def _again(args: argparse.Namespace, covered: bool) -> str:
-    """The command as it was asked, to run again."""
+def _again(args: argparse.Namespace, *flags: str) -> str:
+    """The command as it was asked, to run again, with `flags` for the yes it runs under."""
     words = [PROGRAM, shlex.quote(args.product)]
     for each in args.thing:
         words += ["--thing", *map(shlex.quote, each)]
     words += ["--request", shlex.quote(args.request)] if args.request else []
-    return " ".join([*words, acting.PERSON_DECIDED] if covered else words)
-
-
-def _quoted(names: Iterable[str]) -> str:
-    return ", ".join(f"`{each}`" for each in names)
+    return " ".join([*words, *flags])
 
 
 def main() -> int:

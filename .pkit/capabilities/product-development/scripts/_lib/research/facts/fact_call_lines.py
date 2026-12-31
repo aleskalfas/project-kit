@@ -47,13 +47,16 @@ def left(came: Came, limits: FactLimits) -> list[str]:
     return lines
 
 
-def given_up(slugs: Collection[str]) -> list[str]:
-    """That no run is asked for the passages `slugs` any more; nothing where there are none."""
+def given_up(slugs: Collection[str], goes_on: str) -> list[str]:
+    """That no run is asked for the passages `slugs` any more under a yes given before, which the
+    flag `goes_on` stands for, and when one is; nothing where there are none."""
     if not slugs:
         return []
     return [
-        f"Not read, and not tried again, {many(len(slugs))}, {_quoted(slugs)}: a run on each alone "
-        f"took longer than one has, twice. Once its words change, it is tried anew."
+        f"Not read, and given up on, {many(len(slugs))}, {_quoted(slugs)}: a run on each alone "
+        f"took longer than one has, twice, as every run does while the network is down. A new yes "
+        f"has it tried again, which this command asks for when it is run without `{goes_on}`. So "
+        f"do new words of the passage."
     ]
 
 

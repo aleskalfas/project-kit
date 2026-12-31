@@ -168,11 +168,12 @@ def cafe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reviewer: Viewer) -> W
 def _read(here: World) -> None:
     board.with_the_cafe(here)
     keep(here, PASSAGES)
-    ok(
-        here,
+    reading = (
         *("research_read_passages", PRODUCT, "--thing", "order wheel", "picks a drink", "worked"),
-        *("--thing", "table bell", "calls the guest", "worked", DECIDED),
+        *("--thing", "table bell", "calls the guest", "worked"),
     )
+    here.run(*reading)
+    ok(here, *reading, DECIDED)
 
 
 @pytest.fixture

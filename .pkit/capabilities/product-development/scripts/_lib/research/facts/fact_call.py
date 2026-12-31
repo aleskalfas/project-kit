@@ -15,7 +15,7 @@ from _lib.research.facts import fact_readings, fact_reviewer
 from _lib.research.facts.fact_answers import Said
 from _lib.research.facts.fact_limits import FactLimits
 from _lib.research.facts.fact_plan import Asked
-from _lib.research.facts.fact_reviewer import NotRead
+from _lib.research.facts.fact_reviewer import NotPaid, NotRead
 from _lib.research.facts.fact_tries import Tries
 from _lib.research.facts.fact_yes import Yes
 
@@ -57,8 +57,8 @@ def read(
     have room for. No lock is held while an agent reads."""
     came = Came()
 
-    def pay(asked: Asked) -> None:
-        yes.pay(asked.cents(limits))
+    def pay(asked: Asked) -> bool:
+        return yes.pay(asked.cents(limits))
 
     def keep(asked: Asked, said: Said | None) -> None:
         several = len(asked.passages) > 1
@@ -80,26 +80,17 @@ def read(
             came.in_smaller |= slugs
 
     by = time.monotonic() + limits.call
-    paid_for = _covered(runs, yes, limits)
     try:
-        missing = fact_reviewer.read_all(root, paid_for, by, limits, pay, keep)
+        missing = fact_reviewer.read_all(root, runs, by, limits, pay, keep)
     except KeyboardInterrupt:
         came.interrupted = True
     else:
-        came.failed = [(paid_for[at], why) for at, why in missing.items() if why.why != NO_TIME]
+        came.failed = [
+            (runs[at], why)
+            for at, why in missing.items()
+            if why.why != NO_TIME and not isinstance(why, NotPaid)
+        ]
     return came
-
-
-def _covered(runs: Iterable[Asked], yes: Yes, limits: FactLimits) -> list[Asked]:
-    """The first of `runs` that what is left of `yes` covers together."""
-    found: list[Asked] = []
-    cents = 0.0
-    for each in runs:
-        cents += each.cents(limits)
-        if not yes.covers(cents):
-            break
-        found.append(each)
-    return found
 
 
 def _marked(held: Iterable[Iterable[frozenset[str]]]) -> set[str]:

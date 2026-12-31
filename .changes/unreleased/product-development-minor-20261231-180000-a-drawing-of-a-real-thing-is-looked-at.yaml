@@ -24,9 +24,12 @@ body: >
   no error: the command says how far it is, such as "Read 459 of the 914
   passages; run it again to go on". A passage read alone that gives 80 answers
   counts as read, and the command and the review say that it may say more. One
-  on which a run alone was cut off twice is named as not read, and asked for no
-  more. One yes covers all these calls, up to the sum the command names before
-  it. That sum counts a run at 30 US cents at the most, and adds at most half of
+  on which a run alone was cut off twice is named as not read, and tried again
+  only under a new yes. One yes covers all these calls, up to the sum the
+  command names before it. The command prints the line that goes on, with the
+  new `--goes-on`, which reads only while a yes for just these things stands
+  and its sum covers it. `--person-decided` answers the question before it,
+  once. In every other case the command starts nothing, and asks. That sum counts a run at 30 US cents at the most, and adds at most half of
   the first reading for what is read again. A judging, of the words and of the
   pictures, has up to four minutes, and its question and its help say how many
   minutes to give the command, more than a harness may give one nobody watches.
