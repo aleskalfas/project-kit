@@ -41,6 +41,7 @@ from _lib.records.shaping import shaping
 from _lib.sketches import sketch_versions
 from _lib.sketches.requests import sketch_real_things
 from _lib.sketches.requests import sketch_requests as requests
+from _lib.sketches.reviews import sketch_review_lines
 from _lib.sketches.saving import sketch_page
 
 #: Where a record of another kind keeps the words the page names it by, the first it has.
@@ -237,6 +238,7 @@ def _request(held: Holdings, product: str, record: Record, read_by: Around) -> d
             }
             for each in sketch_real_things.of_request(data, read_by)
         ],
+        "review": sketch_review_lines.document(held, data),
         "again": _again(held, product, data),
         "state": requests.state(data),
         "elements": asked,

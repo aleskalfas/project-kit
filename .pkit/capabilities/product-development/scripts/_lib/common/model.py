@@ -6,9 +6,9 @@ location its file lies, an element's id read by its number and a kept view's by 
 letter, so an earlier name still leads to either (DEC-007 point 3; DEC-008 point 1), each research
 file by the principle, factor or exploration it names, each findings file by the principle use it
 names, each yes to pictures by its exploration and each record of pictures by its report, each
-research note by its id, each product by its folder, and each folder's evidence slugs. A file that
-names no schema of the capability is left out, and one that cannot be read is noted, so the check
-and the commands read one answer."""
+sketch request's fact reviews by the request, each research note by its id, each product by its
+folder, and each folder's evidence slugs. A file that names no schema of the capability is left
+out, and one that cannot be read is noted, so the check and the commands read one answer."""
 
 from __future__ import annotations
 
@@ -82,9 +82,9 @@ class Found:
 class Holdings:
     """What the location holds: its records by their kind and id, the research files and the
     findings files by the id each serves, the yes to pictures by the exploration it is given on, the
-    records of pictures by their report, the files that lie among the reports' pictures, the
-    research notes by their id, its products by their id with their folders, the file of the ids
-    given, and each file that could not be read, with why."""
+    records of pictures by their report, the fact reviews by their sketch request, the files that
+    lie among the reports' pictures, the research notes by their id, its products by their id with
+    their folders, the file of the ids given, and each file that could not be read, with why."""
 
     location: str
     records: dict[str, dict[str, Record]] = field(
@@ -94,6 +94,7 @@ class Holdings:
     findings: dict[str, Record] = field(default_factory=dict)
     pictures_yes: dict[str, Record] = field(default_factory=dict)
     pictures: dict[str, Record] = field(default_factory=dict)
+    fact_reviews: dict[str, Record] = field(default_factory=dict)
     picture_files: list[str] = field(default_factory=list)
     notes: dict[str, Record] = field(default_factory=dict)
     products: dict[str, str] = field(default_factory=dict)
@@ -246,6 +247,10 @@ def _take(held: Holdings, schema: str, record: Record) -> None:
         served = ids.referred(record.data.get("report"), ids.NOTE_NAMESPACE)
         if served is not None:
             held.pictures.setdefault(served, record)
+    elif schema == layout.FACT_REVIEW:
+        served = ids.referred(record.data.get("request"), ids.SKETCH_REQUEST_NAMESPACE)
+        if served is not None:
+            held.fact_reviews.setdefault(served, record)
     elif schema == layout.NOTE and isinstance(record.data.get("id"), str):
         held.notes.setdefault(record.data["id"], record)
     elif schema == layout.NUMBERED and held.numbering is None:

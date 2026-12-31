@@ -24,8 +24,8 @@ only passages added or changed since, those a cut or a failed run left, those an
 from for its quote, and those of a thing or a question not read for yet.
 
 Exit codes:
-  0  answered: what was read, or that nothing was left to read
-  1  refused, or interrupted, or nothing that was left could be read
+  0  answered: what was read, and what the time left for the next call, or that nothing was left
+  1  refused, or interrupted, or a run failed, though what the others read is kept
   2  usage error
   3  the person's word is needed, and no run was started"""
 
@@ -119,6 +119,11 @@ class Came:
             found[str(why)] += len(self.plan.runs[at].passages)
         return found
 
+    @property
+    def failed(self) -> list[NotRead]:
+        """Why each run that started gave nothing."""
+        return [each for each in self.missing.values() if each.why != NO_TIME]
+
     def to_read_again(self) -> int:
         """From how many passages an answer was dropped for its quote."""
         return len({slug for each in self.said for slugs in each.again.values() for slug in slugs})
@@ -155,8 +160,10 @@ def run(args: argparse.Namespace, ctx: Context) -> int | None:
     came = Came(plan)
     _read(ctx.root, args.product, came, limits)
     _take_in(ctx, args.product, "Kept what was read in")
+    _keep_why_nothing_was_read(ctx, args.product, things, came)
     _say(ctx, args, things, readings, passages, came)
-    return acting.DONE if came.read and not came.interrupted else acting.REFUSED
+    whole = came.read and not came.interrupted and not came.failed
+    return acting.DONE if whole else acting.REFUSED
 
 
 # --- what was asked -------------------------------------------------------------------------------
@@ -227,6 +234,13 @@ def _question(
     dollars = runs * limits.cents / 100
     waves = math.ceil(runs / limits.at_once)
     minutes = math.ceil(waves * (limits.seconds + limits.ending) / 60)
+    calls = math.ceil(runs / limits.runs_a_call)
+    in_calls = (
+        f" One call starts only the runs its time allows, so it may take {calls} calls of this "
+        f"command, and your one yes covers them."
+        if calls > 1
+        else ""
+    )
     past = f" {_past(plan)}" if plan.past else ""
     others = [each.name for key, each in readings.items() if key not in {t.key for t in things}]
     kept = f" Read before, under names of their own: {_quoted(others)}." if others else ""
@@ -234,9 +248,9 @@ def _question(
         f"Have {_many(plan.passages)} that research quoted for `{product}` read for how "
         f"{_quoted(each.name for each in things)} really {'was' if len(things) == 1 else 'were'}? "
         f"That takes {count(runs, 'run', 'runs')} of an agent, about {dollars:.2f} "
-        f"US dollars at the most, and some {count(minutes, 'minute', 'minutes')} at the most. The "
-        f"passages go to the model's provider again. The agent is told nothing of what the sketch "
-        f"is to say.{past}{kept}"
+        f"US dollars at the most, and some {count(minutes, 'minute', 'minutes')} at the most."
+        f"{in_calls} The passages go to the model's provider again. The agent is told nothing of "
+        f"what the sketch is to say.{past}{kept}"
     )
 
 
@@ -257,6 +271,21 @@ def _read(root: Path, product: str, came: Came, limits: FactLimits) -> None:
         came.missing = fact_reviewer.read_all(root, came.plan.runs, by, limits, keep)
     except KeyboardInterrupt:
         came.interrupted = True
+
+
+def _keep_why_nothing_was_read(
+    ctx: Context, product: str, things: Sequence[Thing], came: Came
+) -> None:
+    """Where runs failed, keep why for each thing that still has no reading, so that a sketch of it
+    can say why nothing could review it."""
+    if not came.failed:
+        return
+    location = writes.recorded_alone(ctx.root, "a reading of its passages").path
+    readings = fact_readings.of_product(ctx.root, location, product)
+    if unread := [each.key for each in things if each.key not in readings]:
+        why = came.failed[0]
+        failed = fact_readings.Failed(why.why, str(why))
+        fact_readings.keep_failed(ctx.root, product, unread, failed, ctx.on.isoformat())
 
 
 def _take_in(ctx: Context, product: str, done: str) -> None:

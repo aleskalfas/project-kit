@@ -4,7 +4,8 @@ a request that serves, as the product as a whole, a product other than its own, 
 change start from a view the product neither keeps nor placed in a sketch (DEC-008 point 4), one
 that names a field picture no record holds, or another product's (DEC-010 point 9), and one that
 shows as real a used thing no field place holds, or names for it a model the product's list lacks,
-or another product's (DEC-015 point 1). An element it names that was retired or moved since, a
+or another product's (DEC-015 point 1), and one that shows how something real was with neither a
+fact review nor why there is none (point 5). An element it names that was retired or moved since, a
 picture removed since, or a used thing or a model set aside since, is no error (DEC-007 point 5).
 Each finding's label is listed in the README's "The check"."""
 
@@ -33,6 +34,7 @@ def findings(root: Path, held: Holdings) -> list[Finding]:
     for request_id, record in held.of_kind(ids.SKETCH_REQUEST_NAMESPACE).items():
         named = ids.named(request_id)
         if named is not None and named.product is not None:
+            found += _unreviewed(held, request_id, record)
             found += _starts_from_nothing(held, named.product, request_id, record)
             found += _pictures(held, named.product, request_id, record)
             if requests.real(record.data):
@@ -48,7 +50,29 @@ def findings(root: Path, held: Holdings) -> list[Finding]:
         )
         place = f"{record.rel}#/{requests.SERVES}/{requests.PRODUCT}"
         found.append(Finding(ERROR, place, message, "product"))
-    return found
+    return [*found, *_reviews_of_none(held)]
+
+
+def _unreviewed(held: Holdings, request_id: str, record: Record) -> Iterator[Finding]:
+    """That the request `record` shows how something real was, and holds neither what a review
+    found nor why none could be made."""
+    if requests.shows(record.data) == requests.HOW_IT_WAS and request_id not in held.fact_reviews:
+        message = (
+            f"the sketch request `{request_id}` shows how something real was, and has neither a "
+            f"fact review nor why there is none: `pkit product sketch request judge {request_id}`"
+        )
+        yield Finding(ERROR, f"{record.rel}#/{requests.SHOWS}", message, "review")
+
+
+def _reviews_of_none(held: Holdings) -> Iterator[Finding]:
+    """Each file of fact reviews where the location holds no sketch request at all, which the core's
+    data validation only warns of."""
+    if held.of_kind(ids.SKETCH_REQUEST_NAMESPACE):
+        return
+    for request_id, record in held.fact_reviews.items():
+        named = ids.reference(ids.SKETCH_REQUEST_NAMESPACE, request_id)
+        message = f"the fact reviews are of `{named}`, and the location holds no sketch request"
+        yield Finding(ERROR, f"{record.rel}#/request", message, "serves")
 
 
 def _starts_from_nothing(

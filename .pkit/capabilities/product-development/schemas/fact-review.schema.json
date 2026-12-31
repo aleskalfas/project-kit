@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fact-review.schema.json",
+  "title": "The fact reviews of a sketch request — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<request>.fact-review.yaml` (product-development DEC-015 points 4, 5 and 7): beside a sketch request that shows how something real was, what the capability's fact reviewer, an agent, found when it held the request's words against what it had read of the real things, or why no review could be made. Each review holds the answers it rests on, and points into no reading. `pkit product sketch request new` and `redraw` write it with the request, and `sketch request judge` adds a later one. That the file's name repeats the request's id, and that a request of how something real was has one, are the capability's check's to hold. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "request",
+    "reviews"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:fact-review`.",
+      "const": "product-development:fact-review"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "request": {
+      "description": "The sketch request whose words were judged, `[sketch-request:<id>]`.",
+      "$ref": "product-shapes.schema.json#/$defs/sketch-request-ref"
+    },
+    "reviews": {
+      "description": "Each review, the latest last, which is the one that counts.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/review"
+      }
+    }
+  },
+  "$defs": {
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "some": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "review": {
+      "type": "object",
+      "required": [
+        "at",
+        "judged"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "description": "The moment it was made.",
+          "$ref": "product-shapes.schema.json#/$defs/moment"
+        },
+        "judged": {
+          "description": "The fingerprint of the words it judged: all the sketcher is given that concerns a real element, each element held by its number, with the real things and the models named. No sketcher is started on others.",
+          "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+        },
+        "passages": {
+          "description": "How many passages research had kept for the product, and how many of them had been read for every one of the real things.",
+          "type": "object",
+          "required": [
+            "kept",
+            "read"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kept": {
+              "$ref": "#/$defs/some"
+            },
+            "read": {
+              "$ref": "#/$defs/count"
+            },
+            "answers-not-given": {
+              "description": "How many answers were too many for the one run. Left out where it was given all.",
+              "$ref": "#/$defs/some"
+            }
+          }
+        },
+        "claims": {
+          "description": "Each claim of the words, a sentence of them, with its verdict.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/claim"
+          }
+        },
+        "left-out": {
+          "description": "What the answers say and the words lack, what misleads first.",
+          "type": "array",
+          "items": {
+            "$ref": "product-shapes.schema.json#/$defs/left-out"
+          }
+        },
+        "answers": {
+          "description": "The answers the verdicts and what is left out rest on, each whole, since the reading they come from is a working copy.",
+          "type": "array",
+          "items": {
+            "$ref": "product-shapes.schema.json#/$defs/answer"
+          }
+        },
+        "not-reviewed": {
+          "$ref": "product-shapes.schema.json#/$defs/not-reviewed"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "passages",
+            "claims",
+            "left-out",
+            "answers"
+          ],
+          "properties": {
+            "not-reviewed": false
+          }
+        },
+        {
+          "required": [
+            "not-reviewed"
+          ],
+          "properties": {
+            "passages": false,
+            "claims": false,
+            "left-out": false,
+            "answers": false
+          }
+        }
+      ]
+    },
+    "claim": {
+      "type": "object",
+      "required": [
+        "number",
+        "place",
+        "words",
+        "verdict"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "description": "Its number, by which the person answers it, as `claim-4`.",
+          "$ref": "product-shapes.schema.json#/$defs/review-number"
+        },
+        "place": {
+          "description": "Where it stands in the request, or among an element's words, such as `el-002 in frame 3`.",
+          "$ref": "product-shapes.schema.json#/$defs/reviewed-words"
+        },
+        "words": {
+          "description": "What was judged.",
+          "$ref": "product-shapes.schema.json#/$defs/reviewed-words"
+        },
+        "verdict": {
+          "description": "What stands of it: the worst of what the reviewer said. `not-judged` where nothing it said stands, never `holds`. `of-no-real-thing` where the claim says nothing of any real thing, so there is nothing to judge.",
+          "enum": [
+            "contradicted",
+            "says-more",
+            "another-model",
+            "no-source",
+            "not-judged",
+            "holds",
+            "of-no-real-thing"
+          ]
+        },
+        "because": {
+          "description": "Why it is not judged, in the command's words.",
+          "$ref": "product-shapes.schema.json#/$defs/reviewed-words"
+        },
+        "said": {
+          "description": "Each verdict the reviewer gave that stands, the worst first. Several where its answers disagree: a claim contradicted that also holds by another answer is told as one its sources disagree on, never as false.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "product-shapes.schema.json#/$defs/said"
+          }
+        },
+        "despite": {
+          "$ref": "product-shapes.schema.json#/$defs/despite"
+        }
+      }
+    }
+  }
+}

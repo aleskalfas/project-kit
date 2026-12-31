@@ -177,6 +177,7 @@ def _names(held: model.Holdings) -> list[Finding]:
         (held.findings, "findings", layout.FINDINGS_SUFFIX),
         (held.pictures, "pictures", layout.PICTURES_SUFFIX),
         (held.pictures_yes, "pictures' yes", layout.PICTURES_YES_SUFFIX),
+        (held.fact_reviews, "fact review", layout.FACT_REVIEW_SUFFIX),
     ):
         for served_id, record in files.items():
             if layout.name_of(record.rel) != served_id:
@@ -198,6 +199,7 @@ def _products(held: model.Holdings) -> list[Finding]:
     ]
     placed.extend(held.findings.items())
     placed.extend(held.pictures_yes.items())
+    placed.extend(held.fact_reviews.items())
     for record_id, record in placed:
         named = ids.named(record_id)
         product = named.product if named is not None else None
