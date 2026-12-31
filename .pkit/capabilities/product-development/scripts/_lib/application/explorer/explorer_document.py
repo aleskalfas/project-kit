@@ -35,6 +35,7 @@ from _lib.common.model import Holdings, Record
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.real_use.places import field_places
 from _lib.real_use.places.field_places import Around
+from _lib.real_use.takes_after import takes_after
 from _lib.records import kinds
 from _lib.records.elements import elements
 from _lib.records.shaping import shaping
@@ -65,7 +66,7 @@ def of(root: Path, held: Holdings, product: str, pictures_page: str | None) -> d
         request_id: _request(held, product, record, read_by)
         for request_id, record in requests.of_product(held, product).items()
     }
-    needing = looks_of(held, product)
+    needing = looks_of(root, held, product)
     shipped = sketch_page.shipped()
     saved = {each.cited: each.page for each in drawn.versions if each.page is not None}
     return {
@@ -75,7 +76,10 @@ def of(root: Path, held: Holdings, product: str, pictures_page: str | None) -> d
         "requests": asked,
         "sketches": drawn.sketches,
         "views": placed.views,
-        "others": _others(held, every, asked, needing),
+        "others": {
+            **_others(held, every, asked, needing),
+            **_links(root, held, product, needing),
+        },
         "events": explorer_history.of_product(held, product),
         "looks": needing,
         "pictures": {"many": all_pictures.how_many(held, product), "page": pictures_page},
@@ -84,17 +88,17 @@ def of(root: Path, held: Holdings, product: str, pictures_page: str | None) -> d
     }
 
 
-def looks_of(held: Holdings, product: str) -> list[dict[str, Any]]:
+def looks_of(root: Path, held: Holdings, product: str) -> list[dict[str, Any]]:
     """What needs a look in `product`, in the order and the words `status` gives it. The page reads
     it here alone, so whatever kind of record comes to need one shows once `looks` lists it."""
     return [
         {
             "id": record_id,
-            "kind": ids.spoken(needs.kind),
+            "kind": needs.spoken,
             "reasons": [look.said() for look in needs.looks],
             "grounds": [look.ground for look in needs.looks],
         }
-        for record_id, needs in looks.of_product(held, product).items()
+        for record_id, needs in looks.of_product(root, held, product).items()
     ]
 
 
@@ -353,3 +357,24 @@ def _others(
             "concerns": _present(held, kinds.CONCERNS.ids(data)),
         }
     return found
+
+
+def _links(
+    root: Path, held: Holdings, product: str, needing: Iterable[Mapping[str, Any]]
+) -> dict[str, dict[str, Any]]:
+    """Each link that says what an element takes after and needs a look, as `_others` gives a
+    record, since it has no record of its own: named by the two it joins, with what to take. One
+    whose element the product lacks needs no look, and is none of them."""
+    asked = {look["id"] for look in needing if look["kind"] == takes_after.SPOKEN}
+    links = takes_after.of_product(root, held, product) if asked else ()
+    return {
+        link.name: {
+            "kind": takes_after.SPOKEN,
+            "words": link.take,
+            "name": f"{ids.element_name(link.element_id)} after {link.thing.name}",
+            "state": None,
+            "concerns": [link.element_id],
+        }
+        for link in links
+        if link.name in asked
+    }

@@ -14,11 +14,11 @@ requests do (`sketch_request_checks`), what its saved sketches and kept views do
 reads (`sketch_saved_checks`, `kept_view_checks`), what its field pictures do (`picture_checks`),
 what its field places do (`field_place_checks`), what the lists of its field's models do
 (`field_model_checks`), and what its elements take after does (`takes_after_checks`); and, as a
-warning, each judgement that needs a look (`looks`), and each Markdown copy of a report, an
-exploration or a product's shaping that differs from what it is generated from, or is missing
-(`copies`, `shaping_copy`). What is at risk, a factor's support and the findings taken against an
-earlier version are the status's, never the check's. Each finding's label is listed in the README's
-"The check"."""
+warning, each judgement that needs a look (`looks`), what an element takes after among them, and
+each Markdown copy of a report, an exploration or a product's shaping that differs from what it is
+generated from, or is missing (`copies`, `shaping_copy`). What is at risk, a factor's support and
+the findings taken against an earlier version are the status's, never the check's. Each finding's
+label is listed in the README's "The check"."""
 
 from __future__ import annotations
 
@@ -81,6 +81,10 @@ _LOOKED = {
         "have it drawn again, `pkit product sketch request redraw`, or set it aside"
     ),
     ids.VIEW_NAMESPACE: "retire it, `pkit product view retire`",
+    ids.TAKES_AFTER_NAMESPACE: (
+        "change it, `pkit product element takes-after change`, or its element's words, `pkit "
+        "product element change` with `--answers`, or drop it, `drop`"
+    ),
 }
 
 
@@ -114,7 +118,7 @@ def check(root: Path) -> Report:
     found.extend(_names(held))
     found.extend(_products(held))
     found.extend(_named_nothing(held))
-    found.extend(_looks(held))
+    found.extend(_looks(root, held))
     for served_id, research in held.research.items():
         found.extend(_studies(root, research))
         served = model.served_by(research)
@@ -249,14 +253,14 @@ def _references(kind: str, record: model.Record) -> list[Reference]:
     return [each for refs in kinds.NAMES[kind] for each in refs.references(record.data)]
 
 
-def _looks(held: model.Holdings) -> list[Finding]:
+def _looks(root: Path, held: model.Holdings) -> list[Finding]:
     """Each record a judgement rests on that asks for a look at it, as a warning (DEC-002 point
     11)."""
     found: list[Finding] = []
-    for record_id, needs in looks.everything(held).items():
+    for record_id, needs in looks.everything(root, held).items():
         for look in needs.looks:
             message = (
-                f"the {ids.spoken(needs.kind)} `{record_id}` needs a look: {look.said()}; "
+                f"the {needs.spoken} `{record_id}` needs a look: {look.said()}; "
                 f"{_LOOKED.get(needs.kind, 'edit it')}, or confirm that it still holds, "
                 f"`pkit product confirm {record_id} --because <reason>`"
             )

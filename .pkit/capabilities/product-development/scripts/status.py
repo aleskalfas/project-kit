@@ -23,10 +23,11 @@ sketch requests, each with its question, what it serves and the latest start of 
 its sketches, those set aside marked, and apart those saved unopened, each with why, and those of
 how something real was that no fact review judged (DEC-015 point 7), its shaping,
 how many skeleton points and variations it holds and the open shaping points of the skeleton and of
-each variation tried, and each of its records that needs a look, with why, its kept views and then
-its sketches last, in the order to draw them again (DEC-001 point 5; DEC-002 points 7 to 11; DEC-003
-point 3; DEC-005 point 3; DEC-006 point 7; DEC-007 points 3, 5 and 6; DEC-008 point 7; DEC-010 point
-6; DEC-014 points 2 and 4); read-only."""
+each variation tried, and each of its records that needs a look, with why, then what an element
+takes after, and its kept views and then its sketches last, in the order to draw them again (DEC-001
+point 5; DEC-002 points 7 to 11; DEC-003 point 3; DEC-005 point 3; DEC-006 point 7; DEC-007 points
+3, 5 and 6; DEC-008 point 7; DEC-010 point 6; DEC-014 points 2 and 4; DEC-016 point 4);
+read-only."""
 
 from __future__ import annotations
 
@@ -149,7 +150,7 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
         ctx.say(line)
     for line in shaping_lines.status_lines(held, product, "    "):
         ctx.say(line)
-    for line in record_lines.needing_a_look(looks.of_product(held, product), "    "):
+    for line in record_lines.needing_a_look(looks.of_product(ctx.root, held, product), "    "):
         ctx.say(line)
 
 

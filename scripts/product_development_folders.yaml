@@ -185,9 +185,14 @@ folders:
     modules:
       - field_said
       - takes_after
+      - takes_after_answers
       - takes_after_checks
       - takes_after_commits
+      - takes_after_gaps
       - takes_after_lines
+      - takes_after_look_lines
+      - takes_after_looks
+      - takes_after_reworded
       - takes_after_writes
   sketches:
     holds: >-
