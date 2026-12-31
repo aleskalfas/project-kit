@@ -34,7 +34,7 @@ const has = id => [elements, sketches, requests, views, others].some(kind => hel
 
 const code = id => h('small', { class: 'explorer-id' }, short(id));
 const tag = (text, title = null) => h('span', { class: title ? 'explorer-tag explorer-tag-look' : 'explorer-tag', title }, text);
-const whyLook = id => lookOf.get(id).reasons.join('\n').replaceAll('`', '');
+const whyLook = id => [...lookOf.get(id).field.map(ofField), ...lookOf.get(id).reasons].join('\n').replaceAll('`', '');
 const standing = id => held(views, id) && views[id].kept && tag(views[id].kept.retired ? 'retired' : 'kept');
 const tags = id => [held(elements, id) && elements[id].retired && tag('retired'), held(requests, id) && requests[id].state !== 'fulfilled' && tag(plain(requests[id].state)), held(sketches, id) && sketches[id].set_aside && tag('set aside'), standing(id), lookOf.has(id) && tag('needs a look', whyLook(id))].filter(Boolean).flatMap(each => [' ', each]);
 
@@ -67,4 +67,4 @@ const decided = ({ by, at, why }) => [note([when(at), by && `by ${by}`].filter(B
 
 /* words a command says, each id between backticks a link where the page holds it */
 const said = words => words.split('`').map((each, at) => (at % 2 ? (has(keyOf(each)) ? link(each) : h('code', {}, each)) : each));
-const reasons = id => lines(lookOf.get(id).reasons.map(said));
+const reasons = id => [lookOf.get(id).field.length > 0 && items(lookOf.get(id).field.map(otherwise)), lookOf.get(id).reasons.length > 0 && lines(lookOf.get(id).reasons.map(said))];

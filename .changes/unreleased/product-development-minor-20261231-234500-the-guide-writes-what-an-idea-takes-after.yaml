@@ -16,7 +16,10 @@ body: >
   sketch was told was not found. You type no command. The skill has a new part
   for it, `takes-after.md`. The sketch explorer shows, for an element, what it
   takes after and, for a sketch and its request, what the sketcher was given,
-  and says where the sketcher did not say that it read it. The page of field
+  and says where the sketcher did not say that it read it. Under "Needs a look"
+  it shows each part of the real thing the field says otherwise of by itself,
+  such as "Brewing lever, what it was for", with what it said and what it now
+  says, and for what was set aside, what takes its place. The page of field
   places names, on a used thing's card, what in your product takes after it.
   The next `pkit sync` deploys the skill and the guide. Start a new session with
   the guide after it.

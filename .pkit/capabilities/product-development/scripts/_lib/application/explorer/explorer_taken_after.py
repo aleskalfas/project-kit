@@ -35,7 +35,7 @@ def needing_a_look(links: Iterable[Link], asked: Iterable[str]) -> dict[str, dic
         each.name: {
             "kind": takes_after.SPOKEN,
             "words": one_line(each.take),
-            "name": f"{ids.element_name(each.element_id)} after "
+            "name": f"{(ids.element_name(each.element_id) or '').replace('-', ' ')} after "
             f"{field_place_lines.called(each.thing)}",
             "state": None,
             "concerns": [each.element_id],

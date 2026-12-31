@@ -25,6 +25,7 @@ from typing import Any
 
 from _lib.application import all_pictures
 from _lib.application.explorer import (
+    explorer_field_looks,
     explorer_history,
     explorer_names,
     explorer_sketches,
@@ -37,7 +38,7 @@ from _lib.common.model import Holdings, Record
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.real_use.places import field_places
 from _lib.real_use.places.field_places import Around
-from _lib.real_use.takes_after import takes_after
+from _lib.real_use.takes_after import field_said, takes_after
 from _lib.real_use.takes_after.takes_after import Link
 from _lib.records import kinds
 from _lib.records.elements import elements
@@ -71,7 +72,7 @@ def of(root: Path, held: Holdings, product: str, pictures_page: str | None) -> d
         request_id: _request(held, product, record, read_by)
         for request_id, record in requests.of_product(held, product).items()
     }
-    needing = looks_of(root, held, product)
+    needing = _looks(root, held, product, links)
     shipped = sketch_page.shipped()
     saved = {each.cited: each.page for each in drawn.versions if each.page is not None}
     return {
@@ -93,14 +94,17 @@ def of(root: Path, held: Holdings, product: str, pictures_page: str | None) -> d
     }
 
 
-def looks_of(root: Path, held: Holdings, product: str) -> list[dict[str, Any]]:
-    """What needs a look in `product`, in the order and the words `status` gives it. The page reads
-    it here alone, so whatever kind of record comes to need one shows once `looks` lists it."""
+def _looks(root: Path, held: Holdings, product: str, links: Iterable[Link]) -> list[dict[str, Any]]:
+    """What needs a look in `product`, in the order `status` gives it, with the `reasons` in its
+    words or, for one of `links`, what the `field` says otherwise. The page reads it here alone, so
+    whatever kind of record comes to need one shows once `looks` lists it."""
+    otherwise = explorer_field_looks.by_link(links, field_said.of_product(root, held, product))
     return [
         {
             "id": record_id,
             "kind": needs.spoken,
-            "reasons": [look.said() for look in needs.looks],
+            "reasons": [] if record_id in otherwise else [look.said() for look in needs.looks],
+            "field": otherwise.get(record_id, []),
             "grounds": [look.ground for look in needs.looks],
         }
         for record_id, needs in looks.of_product(root, held, product).items()

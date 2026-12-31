@@ -1,9 +1,10 @@
 """What product-development's elements take after, as both pages a person opens show it (DEC-016
 points 1 to 4): the sketch explorer tells of an element the real things it was thought up from, and
 of a request and of the sketch drawn for it what its sketcher was given of them, and where that one
-did not say that it read it; and the page of a product's field places names, beside a used thing,
-the elements that take after it. Each is built by its command from what the commands wrote, and
-read in a real browser, down to a window 320 pixels wide."""
+did not say that it read it, and tells why one needs a look item by item; and the page of a
+product's field places names, beside a used thing, the elements that take after it. Each is built
+by its command from what the commands wrote, and read in a real browser, down to a window 320 pixels
+wide."""
 
 from __future__ import annotations
 
@@ -17,8 +18,16 @@ import pytest
 
 from tests import product_development_world as pd
 from tests.product_development_brings import LINKS_FILE, ORDER, SKETCH, brought_file, cafe
-from tests.product_development_field_place import LEVER
-from tests.product_development_models import GAGGIA, PRESSING
+from tests.product_development_field_place import LEVER, PLACE
+from tests.product_development_models import (
+    FAEMA,
+    GAGGIA,
+    MOVED,
+    PRESSING,
+    PUMP,
+    SHOWED,
+    said_of,
+)
 from tests.product_development_pages import WINDOWS, amiss_in
 from tests.product_development_viewer import PRODUCT
 from tests.product_development_world import DECIDED, World, ok
@@ -27,6 +36,7 @@ from tests.test_product_development_explore import goes
 from tests.test_product_development_sketch_brought import WHEEL_LEVER, saves, wheel_brings
 from tests.test_product_development_sketch_page_sizes import Shown, Window
 from tests.test_product_development_takes_after import (
+    HALL,
     MEND,
     NOTE,
     PULL,
@@ -34,7 +44,9 @@ from tests.test_product_development_takes_after import (
     WHY,
     in_part,
     links,
+    written,
 )
+from tests.test_product_development_takes_after_looks import aside, drafts_a_gap, model_aside
 
 BUILT = ".agent-workspace/product-development/{}/" + f"{PRODUCT}.html"
 UNREAD = "Its sketcher did not say that it read what the elements take after."
@@ -51,6 +63,13 @@ PART = """named => [...document.querySelectorAll('main section')]
 #: The same of the card of the used thing `id` on the page of field places.
 CARD = """id => document.getElementById(id).innerText.split('\\n').map(each => each.trim())
   .filter(Boolean)"""
+
+#: The lines of the page shown, likewise.
+MAIN = """() => document.querySelector('main').innerText.split('\\n').map(each => each.trim())
+  .filter(Boolean)"""
+
+#: What pointing at the mark of the page's first thing that needs a look says.
+POINTED = "() => document.querySelector('main .explorer-tag-look').title.split('\\n')"
 
 #: What a press on the name of an item in that part leads to.
 PRESS = """name => { [...document.querySelectorAll('main section a')]
@@ -146,6 +165,76 @@ def test_a_thing_the_field_says_otherwise_of_leads_to_what_it_said_and_says(
     assert PULL in ok(here, "show", told_by)
 
 
+def test_each_part_the_field_says_otherwise_of_is_an_item_with_both_sides(
+    here: World, shared: Any
+) -> None:
+    links(here, WHEEL, LEVER)
+    by_hand = said_of("It was pushed up by hand.", "lever-manual", GAGGIA, FAEMA)
+    in_part(here, "how-worked", {**by_hand, "holds-for": "Machines of 1961"})
+    in_part(here, "purpose", {"mark": "not-found", "models": [GAGGIA]})
+    page = explored(here, shared)
+    for at in ("looks", WHEEL_LEVER):
+        goes(page, at)
+        said = page.ask(MAIN)
+        assert after(said, "Brewing lever, what it was for", 5) == [
+            *("It said", "“It pressed the water through the coffee.”", "Model not asked yet"),
+            *("It now says", "Nothing"),
+        ]
+        assert after(said, "Brewing lever, how it was worked", 9) == [
+            "It said",
+            "“It was pulled down, and a spring drove it back up.”",
+            "Holds for: Machines with a spring · model not asked yet",
+            "“It was held down, then pushed up by hand.”",
+            "Model not asked yet",
+            "It now says",
+            "“It was pushed up by hand.”",
+            "Holds for: Machines of 1961 · of Gaggia Classica; Faema E61",
+            LEVER,
+        ]
+        assert not [each for each in said if "the field says otherwise" in each]
+        assert page.ask(POINTED) == [
+            "Brewing lever, what it was for",
+            "Brewing lever, how it was worked",
+        ]
+
+
+def test_a_piece_no_longer_one_and_a_gap_the_person_is_asked_about_say_so(
+    here: World, shared: Any
+) -> None:
+    links(here, WHEEL, PRESSING)
+    links(here, NOTE, LEVER)
+    drafts_a_gap(here)
+    ok(here, "place_write", PLACE, "--goes-against", f"{NOTE}:{LEVER}", DECIDED)
+    written(here, PLACE, {"used-things": [{"number": 5, "pieces": [MOVED, SHOWED]}]})
+    page = explored(here, shared)
+    goes(page, "looks")
+    said = page.ask(MAIN)
+    assert "Nothing, since it is no piece of the thing any more" in said
+    assert after(said, "Brewing lever, what showed the effect", 5) == [
+        "This was newly written, and goes against what to take.",
+        *("It said", "Nothing", "It now says", "“It went back at once, with a click.”"),
+    ]
+
+
+def test_what_was_set_aside_names_what_takes_its_place(here: World, shared: Any) -> None:
+    links(here, WHEEL, PUMP, "--models", FAEMA)
+    links(here, NOTE, MEND)
+    aside(here, PUMP, "--replaced-by", LEVER)
+    aside(here, HALL)
+    model_aside(here, FAEMA)
+    page = explored(here, shared)
+    goes(page, "looks")
+    said = page.ask(MAIN)
+    why = ("Why", "The hand tells it so")
+    assert after(said, "The pump, set aside", 5) == [*why, "In its place", "Brewing lever", PUMP]
+    assert after(said, "Faema E61, set aside", 5) == [
+        *("Why", "It was found double", "In its place", "Nothing", FAEMA)
+    ]
+    assert after(said, "The village hall, set aside", 7) == [
+        *(*why, "In its place", "Nothing", "What stood there", "The mend in sight", HALL)
+    ]
+
+
 def test_a_request_and_its_sketch_show_each_line_the_sketcher_was_given(
     here: World, shared: Any
 ) -> None:
@@ -224,7 +313,7 @@ def test_both_pages_fit_each_window_and_a_finger(here: World, shared: Any, windo
     assert (here.root / LINKS_FILE).is_file()
     page = explored(here, shared, window)
     shown = Shown(page, window)
-    for at in (WHEEL, NOTE, ORDER, SKETCH, WHEEL_LEVER):
+    for at in (WHEEL, NOTE, ORDER, SKETCH, WHEEL_LEVER, "looks"):
         goes(page, at)
         assert amiss_in(shown, window) == [], at
     assert page.messages == []

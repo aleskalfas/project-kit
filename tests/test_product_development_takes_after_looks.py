@@ -674,7 +674,7 @@ def test_the_explorer_names_a_link_that_needs_a_look(here: World) -> None:
     [look] = document["looks"]
     assert (look["id"], look["kind"]) == (WHEEL_LEVER, "takes-after link")
     told = document["others"][WHEEL_LEVER]
-    assert (told["name"], told["words"]) == ("order-wheel after Brewing lever", PULL)
+    assert (told["name"], told["words"]) == ("order wheel after Brewing lever", PULL)
     assert told["concerns"] == [WHEEL]
 
 
