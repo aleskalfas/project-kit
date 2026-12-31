@@ -6,7 +6,7 @@ exploration or a report that keeps no picture is left out. It draws nothing and 
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -95,11 +95,27 @@ class Exploration:
     sentence: str
     groups: tuple[Group, ...]
 
+    @property
+    def reports(self) -> Iterator[Report]:
+        return (report for group in self.groups for report in group.reports)
+
+    @property
+    def pictures(self) -> Iterator[Picture]:
+        return (picture for report in self.reports for picture in report.pictures)
+
 
 @dataclass(frozen=True)
 class AllPictures:
     product: str
     explorations: tuple[Exploration, ...]
+
+    @property
+    def reports(self) -> Iterator[Report]:
+        return (report for each in self.explorations for report in each.reports)
+
+    @property
+    def pictures(self) -> Iterator[Picture]:
+        return (picture for each in self.explorations for picture in each.pictures)
 
 
 def how_many(held: Holdings, product: str) -> int:
@@ -126,8 +142,9 @@ def of_product(root: Path, held: Holdings, product: str) -> AllPictures:
         if with_pictures := [each for each in reports if each.pictures]:
             explorations.append(_exploration(exploration_id, record, with_pictures, models))
     _refuse_without_a_report(_records(held, product), read)
-    _refuse_one_label_twice(explorations)
-    return AllPictures(product, tuple(explorations))
+    found = AllPictures(product, tuple(explorations))
+    _refuse_one_label_twice(found.pictures)
+    return found
 
 
 def _records(held: Holdings, product: str) -> dict[str, Record]:
@@ -236,15 +253,8 @@ def _refuse_without_a_report(records: Mapping[str, Record], read: Iterable[str])
         )
 
 
-def _refuse_one_label_twice(explorations: Iterable[Exploration]) -> None:
+def _refuse_one_label_twice(pictures: Iterable[Picture]) -> None:
     owners: dict[str, str] = {}
-    pictures = (
-        picture
-        for exploration in explorations
-        for group in exploration.groups
-        for report in group.reports
-        for picture in report.pictures
-    )
     for picture in pictures:
         owner = owners.setdefault(picture.label, picture.id)
         if owner != picture.id:

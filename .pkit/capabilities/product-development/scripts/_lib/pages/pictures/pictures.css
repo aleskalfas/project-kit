@@ -2,31 +2,9 @@
 
 /* Each picture small, leading to its card. */
 .pictures-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:18px 0 28px;list-style:none}
-.pictures-tile{display:block;height:100%;overflow:hidden;background:var(--base-paper);border:1px solid var(--base-line);border-radius:8px;color:inherit;text-decoration:none}
-.pictures-tile-image{display:block;width:100%;height:104px;object-fit:cover}
-.pictures-tile-gone{padding:40px 24px;background:#f1f1ee;color:var(--base-warn);text-align:center}
-.pictures-tile-about{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:8px 10px 10px}
-.pictures-tile-name{font-size:14px;line-height:1.3;font-weight:600}
-.pictures-tile-models{font-size:14px}
 
-/* How a picture shows what was looked for, and that it is told anew. */
-.pictures-state{font-size:14px}
-.pictures-state-full{color:#17693a}
-.pictures-state-part{color:var(--base-doubt)}
-.pictures-state-new{color:var(--base-accent);font-weight:600}
-
-/* The cards, and what each says of its picture. */
+/* The cards. */
 .pictures-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;margin-bottom:24px}
-.pictures-states{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}
-.pictures-models{font-size:15px}
-.pictures-models-what{font-weight:600}
-.pictures-part-head{margin-bottom:8px}
-.pictures-whose{font-weight:400}
-.pictures-details{padding-top:4px;border-top:1px solid var(--base-line)}
-
-/* What a thing in a picture was for, under its line. */
-.pictures-purpose{font-size:15px}
-.pictures-purpose+.pictures-purpose{margin-top:4px}
 
 /* The lists after the cards. */
 .pictures-after{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:28px}

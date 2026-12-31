@@ -210,8 +210,16 @@ def test_both_pages_that_only_show_stand_on_the_base(pages: dict[str, str], name
     held = looks(pages[name])
     assert all(_read(file) in held for file in SHARED.values())
     assert policy(pages[name]) == policy(page_base.shows("", [], [], ""))
-    shown = {begun for tag in pieces(pages[name]) for begun in owners(tag, name)}
-    assert shown == {*SHARED, name}
+    assert {"base", name} <= shown_on(pages[name], name) <= {*SHARED, name}
+
+
+def test_each_shared_look_stands_on_a_page(pages: dict[str, str]) -> None:
+    assert set().union(*(shown_on(page, name) for name, page in pages.items())) >= {*SHARED}
+
+
+def shown_on(page: str, name: str) -> set[str]:
+    """What the names on the page `name` belong to."""
+    return {begun for tag in pieces(page) for begun in owners(tag, name)}
 
 
 @pytest.mark.parametrize("name", ["pictures"])

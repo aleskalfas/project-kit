@@ -16,12 +16,13 @@
 .picture-numbers-under>.picture-numbers-lines{top:100%}
 .picture-numbers-edge{stroke:#000a;stroke-width:3.6}
 .picture-numbers-unsure .picture-numbers-inner{stroke-dasharray:4 5;stroke-linecap:butt}
-.picture-numbers-ring{stroke-dasharray:none}
-.picture-numbers-place:target{z-index:1}
+/* How far a ring's rim is from its middle is a value, since a value alone reaches the copy drawn as
+   the edge. */
+.picture-numbers-ring{r:var(--picture-numbers-rim,5px);stroke-dasharray:none}
+.picture-numbers-place:target{--picture-numbers-rim:8px;z-index:1}
 .picture-numbers-place:target>.picture-numbers-number{background:#ffd400;color:#000;box-shadow:0 0 0 3px #000}
 .picture-numbers-place:target>.picture-numbers-lines{stroke:#ffd400;stroke-width:3}
 .picture-numbers-place:target .picture-numbers-edge{stroke:#000;stroke-width:6}
-.picture-numbers-place:target .picture-numbers-ring{r:8px}
 
 /* The switch that hides all that stands beside the picture. */
 .picture-numbers-hides{position:absolute;opacity:0}

@@ -180,6 +180,25 @@ def test_each_old_place_of_the_shared_code_is_emptied_where_the_new_one_holds_it
         assert folders == {"scripts", "pictures", "sketching"}
 
 
+@pytest.mark.parametrize("shared", [True, False])
+def test_the_card_of_a_picture_leaves_its_page_where_the_blocks_hold_it(
+    tmp_path: Path, shared: bool
+) -> None:
+    pages = library(tmp_path) / "pages"
+    old = {"pictures/picture_card.py", "pictures/picture_purposes.py"}
+    new = {"blocks/picture_card.py", "blocks/picture_purposes.py"} if shared else set()
+    stays = {"pictures/pictures_page.py", "blocks/picture_frame.py"}
+    for rel in old | new | stays:
+        (pages / rel).parent.mkdir(parents=True, exist_ok=True)
+        (pages / rel).write_text("", encoding="utf-8")
+
+    for _ in range(2):
+        upgraded(tmp_path, "0.2.0/007-a-pictures-card-is-shared.sh")
+
+        held = {each.relative_to(pages).as_posix() for each in pages.rglob("*.py")}
+        assert held == new | stays | (set() if shared else old)
+
+
 def test_a_project_with_none_of_the_old_places_is_left_as_it_is(tmp_path: Path) -> None:
     capability = tmp_path / ".pkit/capabilities/product-development"
     (capability / "scripts/_lib/common").mkdir(parents=True)
