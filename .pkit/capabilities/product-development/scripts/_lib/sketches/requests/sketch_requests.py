@@ -2,11 +2,12 @@
 point 5): a request's state, open, withdrawn or fulfilled; what it serves; the elements it brings,
 its elements' branches; its annotations and behaviour notes, each by its number; what it says of
 each frame of a storyboard; the field pictures it names (DEC-010 point 9); whether it shows how it
-was or an idea, and which elements are real (DEC-015 point 1); the sketch it draws again, where it
-does, and its answer to each reason that sketch needs a look; the elements it asks to be changed or
-drawn afresh (DEC-008 point 4); its starts, each a sketcher started on it; the requests that name an
-element, whether to draw it or in a note; and each reference a request keeps, wherever it lies in
-it. What a request that redraws leaves to its sketch's earlier ones is `sketch_versions`'."""
+was or an idea, and which elements are real (DEC-015 point 1); the file it names of what its
+elements take after (DEC-016 point 2); the sketch it draws again, where it does, and its answer to
+each reason that sketch needs a look; the elements it asks to be changed or drawn afresh (DEC-008
+point 4); its starts, each a sketcher started on it; the requests that name an element, whether to
+draw it or in a note; and each reference a request keeps, wherever it lies in it. What a request
+that redraws leaves to its sketch's earlier ones is `sketch_versions`'."""
 
 from __future__ import annotations
 
@@ -57,6 +58,10 @@ AN_IDEA = "an-idea"
 REAL = "real"
 THING = "thing"
 USED_THING = "used-thing"
+
+#: The key under which a request names the file beside it that holds what it brings of the real
+#: things its elements take after (DEC-016 point 2).
+TAKES_AFTER = "takes-after"
 
 #: The keys of what a request says of an element's drawing: each to be changed, with words and the
 #: views to start `from`. And of a start, each kept view the sketcher may look at, with its `use`:
@@ -194,6 +199,12 @@ def real(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     meant, as the file holds them, in their order. `sketch_real_things` reads them with the
     names its product has for them."""
     return [as_mapping(each) for each in as_list(data.get(REAL))]
+
+
+def takes_after(data: Mapping[str, Any]) -> str | None:
+    """The name of the file beside the request `data` that holds what it brings of the real things
+    its elements take after, or None where it brings nothing."""
+    return as_text(data.get(TAKES_AFTER))
 
 
 def redraws(data: Mapping[str, Any]) -> str | None:

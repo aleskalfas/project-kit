@@ -22,16 +22,17 @@ from tests import test_product_development_explore as cart
 from tests import test_product_development_picture_purposes as purposes
 from tests import test_product_development_pictures_page as pictures
 from tests.in_process import route_pkit
-from tests.product_development_field_place import BAR, data, lay
+from tests.product_development_field_place import BAR, LEVER, data, lay
 from tests.product_development_models import (
     GAGGIA,
     LIST_FILE,
     PICTURES_FILE,
     models,
+    said_of,
     side,
     with_models,
 )
-from tests.product_development_viewer import REPORT, Viewer
+from tests.product_development_viewer import PRODUCT, REPORT, Viewer
 from tests.product_development_world import DECIDED, World, ok, write
 from tests.test_product_development_sketch_page_sizes import FINGER, Shown, Window
 
@@ -48,6 +49,10 @@ LONG = "lever-" * 30
 
 #: One word no line of a phone holds, with nowhere to break it.
 UNBROKEN = "lever" * 40
+
+#: What the coffee stand takes after, in a field place of its product.
+SHOP = f"{cart.CART}--fp-001-corner-shop"
+BELL = f"{SHOP}--ut-001"
 
 #: On whose word a picture shows a model, and the day.
 SAID = {"by": pd.PERSON, "on": "2026-12-12"}
@@ -179,8 +184,8 @@ def _page_of_all_pictures(here: World, patch: pytest.MonkeyPatch) -> str:
 
 
 def _page_of_places(here: World) -> str:
-    """The models compared, numbers on a picture, a warning, a source with no passage, and words
-    written anew."""
+    """The models compared, numbers on a picture, a warning, a source with no passage, words written
+    anew, and an element that takes after a thing."""
     with_models(here)
     record = here.read(PICTURES_FILE)
     bar, boiler = (each["description"] for each in record["pictures"][:2])
@@ -196,6 +201,11 @@ def _page_of_places(here: World) -> str:
     changed = {"changed": ["how-worked"], "by": pd.PERSON, "at": "2026-12-14T10:00:00+01:00"}
     things[5]["history"] = [changed]
     lay(here, place)
+    grinder = ("--element", LONG[:-1], "product", "Grinds the beans")
+    ok(here, "element_new_together", PRODUCT, *grinder, DECIDED)
+    [made] = here.root.glob(f"{pd.LOCATION}/products/{PRODUCT}/{PRODUCT}--el-*.yaml")
+    after = (made.stem, LEVER, "--take", LONG, "--models", GAGGIA)
+    ok(here, "element_takes_after_new", *after, DECIDED)
     return purposes.places_page(here)
 
 
@@ -214,6 +224,7 @@ EXPLORED = {
     "request-open": cart.OPEN,
     "redraw": cart.NOON,
     "experience": cart.EXPERIENCE,
+    "takes-after-link": f"{cart.STAND}:{BELL}",
     "nothing": "nowhere",
 }
 
@@ -221,7 +232,8 @@ EXPLORED = {
 def explorer(root: Path, words: str = UNBROKEN) -> str:
     """The sketch explorer of the coffee cart, built in a project under `root`, with all it tells
     of: views kept, retired and marked, what nobody described, a note set aside, an annotation, a
-    field picture, and `words` wherever a person writes some."""
+    field picture, what an element takes after and what of that a sketcher was given, and `words`
+    wherever a person writes some."""
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(webbrowser, "open", lambda _: True)
         here = pd.world(root, patch)
@@ -241,7 +253,46 @@ def explorer(root: Path, words: str = UNBROKEN) -> str:
         }.items():
             file = f"{cart.HOME}/{name}.yaml"
             write(here.root, file, {**here.read(file), **more})
+        _takes_after(here, words)
         return cart.page_of(here, "--no-open")
+
+
+def _takes_after(here: World, words: str) -> None:
+    """The coffee stand takes after the bell of a corner shop, of which the field says otherwise by
+    now; the first request brought two lines on it, and its sketcher did not say that it read
+    them."""
+    told = {"by": pd.PERSON, "at": "2026-12-12T11:00:00+01:00"}
+    states = [{"state": "active", **told}]
+    purpose = [said_of(words, "shop-history")]
+    bell = {"number": 1, "name": words, "purpose": purpose, "states": states}
+    place = {"id": SHOP, "name": "The corner shop", "used-things": [bell], "states": states}
+    kind = {"pkit_schema": "product-development:field-place", "schema_version": 1}
+    write(here.root, f"{cart.HOME}/{SHOP}.yaml", kind | place)
+    after = {
+        **{"element": 2, "used-thing": BELL, "take": words, "states": states},
+        "said": [{"used-thing": BELL, "purpose": [{"words": "It rang."}]}],
+    }
+    kind = {"pkit_schema": "product-development:takes-after", "schema_version": 1}
+    links = {"id": f"{cart.CART}--takes-after", "links": [after]}
+    write(here.root, f"{cart.HOME}/{cart.CART}--takes-after.yaml", kind | links)
+    lines = [
+        {"part": "purpose", "words": words, "holds-for": words, "of": words, "question": words},
+        {"asked": "worked-6", "question": words, "nothing": "not-written-yet"},
+    ]
+    given = {
+        **{"element": 2, "used-thing": BELL, "name": words, "of": words, "take": words},
+        "lines": lines,
+    }
+    kind = {"pkit_schema": "product-development:takes-after-brought", "schema_version": 1}
+    brought = {"request": f"[sketch-request:{cart.FIRST}]", "takes-after": [given]}
+    file = f"{cart.FIRST}.takes-after.yaml"
+    write(here.root, f"{cart.HOME}/{file}", kind | brought)
+    request = f"{cart.HOME}/{cart.FIRST}.yaml"
+    write(here.root, request, here.read(request) | {"takes-after": file})
+    sketch = f"{cart.HOME}/{cart.SKETCH}/{cart.SKETCH}.yaml"
+    held = here.read(sketch)
+    held["versions"][0]["takes-after-read"] = False
+    write(here.root, sketch, held)
 
 
 #: With every fold open, each thing that `held` selects and that reaches past the window, and each

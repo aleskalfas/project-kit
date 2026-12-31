@@ -1,18 +1,24 @@
 """product-development: the skill a session guides a person by (DEC-001 point 3), and most of all
-its sub-procedure for making sketches with them, `sketching.md` (DEC-007 point 9).
+its sub-procedures for making sketches with them, `sketching.md` (DEC-007 point 9), for having one
+of a real thing reviewed, `fact-review.md` (DEC-015 points 5, 6 and 8), and for what an idea of
+theirs takes after, `takes-after.md` (DEC-016 points 1, 2 and 4).
 
 Held here:
 
 - **its shape**: a composite skill (COR-020) whose `composes` is exactly the files beside its main
   one, each of which its table leads to, clean under `pkit refs validate`, and deployed whole;
 - **it matches the commands it walks**: every `pkit product` command it names is one the capability
-  registers. Every command `sketching.md` runs is declared in the skill's `wraps_commands`, takes
+  registers. Every command those three run is declared in the skill's `wraps_commands`, takes
   each option it is given, and carries the person's word where it writes on that word. The table
   of what may be sent gives each command what it takes, and leads to each page of pictures;
 - **what one part cites in another is there,** a step or a heading, and each part that asks how a
   thing was leads to the one that holds the questions;
+- **the most a review may cost, as the guide says it,** is what the commands say, and the sum
+  its example names follows from that;
 - **the examples of `sketching.md` run as they stand,** those of a control that stops in between and
-  of something that runs among them.
+  of something that runs among them, the first with the reading its words are judged by. So does the
+  one of `takes-after.md`, whose proposal shows all that its command has the sketcher given, and
+  stays as short as that part asks.
 
 How the guide speaks, and what it recommends, are words an agent follows, and no test holds them.
 """
@@ -33,23 +39,35 @@ from ruamel.yaml import YAML
 from project_kit import refs
 from project_kit.cli import agents_appoint
 from tests import product_development_world as pd
-from tests.product_development_review import reviewed
-from tests.product_development_world import DECIDED, World, kept, ok
+from tests.in_process import route_pkit
+from tests.product_development_review import all_hold, reads, reviewed
+from tests.product_development_viewer import Viewer
+from tests.product_development_world import DECIDED, World, kept, ok, write
 
 REPO = Path(__file__).resolve().parent.parent
 SKILL = pd.CAPABILITY / "skills" / "product-development"
 MAIN = SKILL / "product-development.md"
 DEPLOYED = REPO / ".claude" / "skills" / "product-development"
 SKETCHING = "sketching.md"
+REVIEWING = "fact-review.md"
+TAKING_AFTER = "takes-after.md"
 QUESTIONS = "questions-of-a-thing.md"
 #: The examples of `sketching.md` that show how something was, by their headings.
 STOPS_IN_BETWEEN = "Example: a control that stops in between"
 RUNS = "Example: something that runs"
+#: The one of `takes-after.md`, and what of its proposal comes before the lines a sketcher is given.
+BOTH = "Example: from a mend to a sketch of both"
+GIVEN = "The sketcher also gets this:"
 PARTS = tuple(sorted(path.name for path in SKILL.glob("*.md") if path != MAIN))
 
 #: How the skill has a command of the capability run, and the one of the backbone it has run.
 PRODUCT = "pkit product"
 APPOINT = "pkit agents appoint"
+
+#: The parts whose commands are held to what each takes, and the section of `fact-review.md` that
+#: says what a review costs.
+WALKED = (SKETCHING, REVIEWING, TAKING_AFTER)
+COSTS = "What it costs"
 
 #: The commands of `sketching.md` that take no word of the person's: the pictures and the
 #: explorer, which write nothing of the product, and the end of a save, which judges nothing
@@ -219,14 +237,19 @@ def test_every_command_the_skill_declares_is_registered() -> None:
     assert [each for each in own if tuple(each) not in REGISTERED] == []
 
 
-def test_the_skill_declares_every_command_sketching_runs() -> None:
+def _walked() -> list[str]:
+    """Each command line the walked parts run."""
+    return [line for name in WALKED for line in _fenced(_text(name))]
+
+
+def test_the_skill_declares_every_command_these_parts_run() -> None:
     declared = set(_front()["metadata"]["wraps_commands"])
-    lines = list(_fenced(_text(SKETCHING)))
+    lines = _walked()
     run = {
         APPOINT if line.startswith(APPOINT) else f"{PRODUCT} {' '.join(_run(line)[0])}"
         for line in lines
     }
-    assert {APPOINT, f"{PRODUCT} sketch request new"} <= run
+    assert {APPOINT, f"{PRODUCT} sketch request new", f"{PRODUCT} sketch judge"} <= run
     assert run <= declared
 
 
@@ -238,21 +261,52 @@ def _taken(line: str) -> set[str]:
     return set(OPTION.findall(pd.SCRIPT[REGISTERED[command]].parser().format_help()))
 
 
-def test_every_option_sketching_gives_is_one_its_command_takes() -> None:
-    lines = list(_fenced(_text(SKETCHING)))
+def test_every_option_these_parts_give_is_one_its_command_takes() -> None:
+    lines = _walked()
     assert lines
     for line in lines:
         assert set(OPTION.findall(line)) <= _taken(line), line
 
 
-def test_each_write_sketching_runs_carries_the_persons_word() -> None:
-    lines = list(_fenced(_text(SKETCHING)))
+def test_each_write_or_review_these_parts_run_carries_the_persons_word() -> None:
+    lines = _walked()
     assert lines
     for line in lines:
         if line.startswith(APPOINT):
             assert line.endswith(" --yes"), line
         elif _run(line)[0] not in WITHOUT_A_WORD:
             assert line.endswith(f" {DECIDED}"), line
+
+
+def test_the_most_a_review_costs_is_what_the_commands_say() -> None:
+    """The guide names it before the person's yes, and the commands ask with it again."""
+    rows = [
+        [cell.strip() for cell in line.strip("|").split("|")]
+        for line in _section(_text(REVIEWING), COSTS).splitlines()
+        if line.startswith("| ")
+    ]
+    limits = pd.LIB["fact_limits"].read()
+    most = [[int(each) for each in re.findall(r"\d+", row[-1])] for row in rows[1:]]
+    assert most == [
+        [],
+        [limits.judging.cents],
+        [limits.pictures.cents, limits.pictures.cents_a_picture],
+    ]
+
+
+def test_the_most_the_example_of_the_question_names_is_the_sum_of_its_parts() -> None:
+    """The reading it is given, the words judged twice and each picture of the one sketch."""
+    [asked] = re.findall(
+        r"(\d+) dollars and (\d+) cents at the most for the reading, and one sketch of (\d+) "
+        r"pictures.*?It can cost (\d+) dollars and (\d+) cents at the most",
+        _text(REVIEWING),
+        re.DOTALL,
+    )
+    dollars, cents, pictures, most_dollars, most_cents = map(int, asked)
+    limits = pd.LIB["fact_limits"].read()
+    drawn = limits.pictures.cents + pictures * limits.pictures.cents_a_picture
+    most = 100 * dollars + cents + 2 * limits.judging.cents + drawn
+    assert 100 * most_dollars + most_cents == most
 
 
 # --- the pages it sends -----------------------------------------------------------------------
@@ -352,9 +406,9 @@ def test_the_example_of_sketching_runs_as_it_stands(here: World) -> None:
 
 
 def _asked_in(heading: str) -> tuple[list[str], list[str]]:
-    """What the one command under the example's `heading`, a request, is given, and the elements it
+    """What the last command under the example's `heading`, a request, is given, and the elements it
     names."""
-    [line] = _fenced(_section(_text(SKETCHING), heading))
+    *_, line = _fenced(_section(_text(SKETCHING), heading))
     command, _ = _run(line)
     assert command == ("sketch", "request", "new")
     given = shlex.split(line)[len(PRODUCT.split()) + len(command) :]
@@ -377,12 +431,42 @@ def _requested(here: World, given: Sequence[str]) -> dict[str, Any]:
     return kept(here, f"{home}/{request.name}")
 
 
-def test_the_example_of_a_control_that_stops_in_between_runs_as_it_stands(here: World) -> None:
-    """Its last frame is the moment the control is let go, at a value neither frame before it
-    shows, and says how what shows that value then stands."""
+@pytest.fixture
+def quoted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
+    """The café, with a passage that research quoted for it, and a stand-in for the agent that
+    reads it."""
+    root = pd.project(tmp_path / "repo")
+    world = World(root, route_pkit(monkeypatch, pd.LIB["backbone"], Viewer(reads)))
+    pd.started(world, "cafe")
+    manual = {
+        "id": "makers-manual",
+        "source_url": "https://example.org/manual",
+        "fetched_at": "2026-12-01",
+        "excerpt": "The knob stays at any opening you give it, half open too.",
+    }
+    evidence = {"schema_version": 1, "records": [manual]}
+    write(root, f"{pd.LOCATION}/products/cafe/evidence.yaml", evidence)
+    return world
+
+
+def test_the_example_of_a_control_that_stops_in_between_runs_as_it_stands(quoted: World) -> None:
+    """What it has read is what its words are judged by, thing for thing: a thing under another
+    name would refuse the judging. Its last frame is the moment the control is let go, at a value
+    neither frame before it shows, and says how what shows that value then stands."""
+    here = quoted
     given, named = _asked_in(STOPS_IN_BETWEEN)
     _in_the_tree(here, named)
-    held = _requested(here, given)
+    reading, _ = _fenced(_section(_text(SKETCHING), STOPS_IN_BETWEEN))
+    command, _ = _run(reading)
+    words = shlex.split(reading)[len(PRODUCT.split()) + len(command) :]
+    asked = here.run(REGISTERED[command], *words[:-1])
+    assert (asked.code, words[-1]) == (3, DECIDED), "the yes answers the question that names a sum"
+    ok(here, REGISTERED[command], *words)
+    assert isinstance(here.pkit, Viewer)
+    here.pkit.answer = all_hold
+    ok(here, "sketch_request_new", *given, "--judge")
+    ok(here, "sketch_request_new", *given)
+    held = kept(here, f"{pd.LOCATION}/products/cafe/cafe--rq-001-steam-knob.yaml")
     assert held["elements"] == [f"[element:{each}]" for each in named]
     assert held["shows"] == "how-it-was"
     stands = [
@@ -414,3 +498,122 @@ def test_the_example_of_something_that_runs_runs_as_it_stands(here: World) -> No
         {"element": baristas[1], "thing": "night barista"},
     ]
     assert [each["number"] for each in held["frames"]] == [1, 2, 3]
+
+
+# --- the example of what an idea takes after ------------------------------------------------------
+
+MENDERS_TABLE = "bike-repair--fp-001-menders-table"
+
+#: What is written of the mender's thread, by its parts, and the passages it was drafted from.
+_WRITTEN = {
+    "purpose": [("It showed where the coat had been mended.", "tailors-diary")],
+    "how-worked": [
+        ("It was sewn over the tear, on the outside.", "tailors-diary"),
+        (
+            "A fine coat got a thread of its own colour, so that nobody saw the mend.",
+            "guild-rules",
+        ),
+    ],
+    "went-wrong": [("It lost its colour in the wash.", "guild-rules")],
+}
+_QUOTED = {
+    "tailors-diary": "I sew red over the tear, outside, so that they see where it was mended.",
+    "guild-rules": "A fine coat takes thread of its hue, that none see it. Red runs in a wash.",
+}
+
+
+@pytest.fixture
+def mending(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
+    """A bicycle repair service whose person wrote down how a mender worked, with the passages
+    research quoted, and a stand-in for the agent that reads them and judges by them."""
+    root = pd.project(tmp_path / "repo")
+    world = World(root, route_pkit(monkeypatch, pd.LIB["backbone"], Viewer(reads)))
+    pd.started(world, "bike-repair")
+    records = [
+        {
+            "id": slug,
+            "source_url": f"https://example.org/{slug}",
+            "fetched_at": "2026-12-01",
+            "excerpt": words,
+        }
+        for slug, words in _QUOTED.items()
+    ]
+    evidence = {"schema_version": 1, "records": records}
+    write(root, f"{pd.LOCATION}/products/bike-repair/evidence.yaml", evidence)
+    parts = {
+        part: [{"words": words, "sources": [source]} for words, source in said]
+        for part, said in _WRITTEN.items()
+    }
+    draft = {"name": "The mender's table", "used-things": [{"name": "Red thread", **parts}]}
+    slug = ("--slug", "menders-table")
+    ok(world, "place_draft", "bike-repair", *slug, given=json.dumps(draft))
+    ok(world, "place_write", MENDERS_TABLE, DECIDED)
+    return world
+
+
+def _said_to_them(text: str) -> list[str]:
+    """Each message to the person that `text` quotes."""
+    quoted_there = re.findall(r"(?:^>.*\n)+", text, re.MULTILINE)
+    return [re.sub(r"^> ?", "", each, flags=re.MULTILINE) for each in quoted_there]
+
+
+def _proposed() -> str:
+    """What the person is shown before their yes to the sketch of that example."""
+    shown = _said_to_them(_section(_text(TAKING_AFTER), BOTH))
+    [proposal] = [each for each in shown if GIVEN in each]
+    return proposal
+
+
+def _alike(words: str) -> str:
+    return words.strip(" .").casefold()
+
+
+def test_the_example_of_what_an_idea_takes_after_runs_as_it_stands(mending: World) -> None:
+    """From the thread the tag takes after, to the sketch that shows a real coat as well, its words
+    judged, to the person's answer once something that goes against theirs is written. The proposal
+    shows each line the sketcher is given, no other, and what goes against the person's words."""
+    here = mending
+    takes_after, request, confirm = (
+        shlex.split(line)[len(PRODUCT.split()) :]
+        for line in _fenced(_section(_text(TAKING_AFTER), BOTH))
+    )
+    named = request[request.index("--elements") + 1 : request.index("--shows")]
+    names = [re.sub(r"^bike-repair--el-\d+-", "", each) for each in named]
+    elements = [word for name in names for word in ("--element", name, "scene", "Mends things")]
+    ok(here, "element_new_together", "bike-repair", *elements, DECIDED)
+    ok(here, "element_takes_after_new", *takes_after[3:])
+    reviewed(here, "sketch_request_new", *request[3:-1])
+
+    home = f"{pd.LOCATION}/products/bike-repair"
+    held = kept(here, f"{home}/bike-repair--rq-001-handing-back.yaml")
+    assert held["shows"] == "how-it-was" and len(held["real"]) == 3
+    [brought] = kept(here, f"{home}/{held['takes-after']}")["takes-after"]
+    proposal = _proposed()
+    said, _, rest = proposal.partition(GIVEN)
+    assert _alike(brought["take"]) in _alike(said)
+    shown = re.findall(r"^- (.*)$", rest.partition("\n\n")[0], re.MULTILINE)
+    given = [_alike(each["words"]) for each in brought["lines"] if "words" in each]
+    assert [_alike(each) for each in shown[: len(given)]] == given
+    [unanswered] = [each for each in brought["lines"] if "nothing" in each]
+    assert len(shown) == len(given) + 1
+    assert shown[-1].endswith(unanswered["nothing"].replace("-", " "))
+    against = _WRITTEN["how-worked"][1][0]
+    assert _alike(against) in rest.casefold() and _alike(against) not in given
+
+    sleeves = {"words": "It went on sleeves alone.", "sources": ["guild-rules"]}
+    gap = {"used-things": [{"number": 1, "acted-on": [sleeves]}]}
+    link = confirm[1]
+    assert link in ok(here, "place_draft", MENDERS_TABLE, given=json.dumps(gap))
+    ok(here, "place_write", MENDERS_TABLE, "--goes-against", link, DECIDED)
+    assert link in ok(here, "status")
+    ok(here, "confirm", *confirm[1:])
+    assert "needs a look" not in ok(here, "status")
+
+
+def test_each_proposal_of_the_examples_is_as_short_as_asked() -> None:
+    """Where one message proposes several, each has its share of it. Each tells its first frame."""
+    [most] = re.findall(r"under (\d+) characters", _text(SKETCHING))
+    shown = [each for name in (SKETCHING, TAKING_AFTER) for each in _said_to_them(_text(name))]
+    proposals = [(each, len(re.findall(r"^1\. ", each, re.MULTILINE))) for each in shown]
+    assert sorted(many for _, many in proposals if many) == [1, 1, 1, 2]
+    assert [each for each, many in proposals if many and len(each) >= many * int(most)] == []

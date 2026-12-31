@@ -15,6 +15,7 @@ from _lib.common import ids
 from _lib.common.findings import ERROR, Finding
 from _lib.common.model import Holdings
 from _lib.real_use.models import field_model_checks
+from _lib.real_use.models.field_model_checks import Wrong
 from _lib.real_use.takes_after import field_said, takes_after
 from _lib.real_use.takes_after.field_said import Field
 from _lib.real_use.takes_after.takes_after import Link
@@ -31,6 +32,18 @@ def findings(root: Path, held: Holdings) -> list[Finding]:
         links = takes_after.read(held, record.data, field)
         found += _Checking(record.rel, field, links).findings()
     return found
+
+
+def wrong_thing(field: Field, thing_id: str) -> Wrong | None:
+    """What is wrong with naming the used thing `thing_id` in what belongs to the product of
+    `field`; None where nothing is, and for an id of another form, which its schema refuses."""
+    used = ids.read_used_thing(thing_id)
+    if used is None or thing_id in field.things:
+        return None
+    if used.product != field.product:
+        said = f"the used thing `{thing_id}`, of the product `{used.product}`: name one of its own"
+        return Wrong(said, "product")
+    return Wrong(f"the used thing `{thing_id}`, which the product lacks", "refers")
 
 
 @dataclass(frozen=True)
@@ -60,18 +73,10 @@ class _Checking:
             yield self._found(link, takes_after.ELEMENT, message, "refers")
 
     def _thing(self, link: Link) -> Iterator[Finding]:
-        used = ids.read_used_thing(link.thing.id)
-        if used is None or link.thing.id in self.field.things:
-            return
-        says = f"{self._of(link)} names the used thing `{link.thing.id}`"
-        if used.product != self.field.product:
-            message, label = (
-                f"{says}, of the product `{used.product}`: name one of its own",
-                "product",
-            )
-        else:
-            message, label = f"{says}, which the product lacks", "refers"
-        yield self._found(link, takes_after.USED_THING, message, label)
+        wrong = wrong_thing(self.field, link.thing.id)
+        if wrong is not None:
+            message = f"{self._of(link)} names {wrong.said}"
+            yield self._found(link, takes_after.USED_THING, message, wrong.label)
 
     def _models(self, link: Link) -> Iterator[Finding]:
         for index, named in enumerate(link.models):

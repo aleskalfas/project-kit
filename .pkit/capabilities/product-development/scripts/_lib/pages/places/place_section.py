@@ -1,7 +1,8 @@
 """One field place on the page of a product's field places (DEC-012 points 1, 2 and 6): its account,
 its used things, each a card, and its questions. A part that holds nothing says why in the open, in
 the place of what it would hold; and a guess, or what a finding claims, stands apart from the
-question it is about. A thing made of others names them (DEC-014 point 3)."""
+question it is about. A thing made of others names them (DEC-014 point 3), and one that elements of
+the product take after names those (DEC-016 point 1)."""
 
 from __future__ import annotations
 
@@ -26,11 +27,12 @@ def section(
     names: Mapping[str, str],
     pictures: Mapping[str, Placed],
     at_cards: Mapping[str, str],
+    after: Mapping[str, str],
 ) -> str:
     """The section of `place`. `names` holds the name of each field place and used thing on the
     page, by its id, and `pictures` each picture on it, by its. A used thing the product holds and
-    the page does not is set aside, or its place is. `at_cards` holds what stands at the end of a
-    used thing's card, by its id."""
+    the page does not is set aside, or its place is. By the id of a used thing, `at_cards` holds
+    what stands at the end of its card, and `after` the fact of what takes after it."""
     account = place.account
     told = [
         _told(_part(account.purpose, statement_markup.statements)),
@@ -38,7 +40,9 @@ def section(
         _told(_part(account.received, statement_markup.statements)),
         _told(_part(account.passed_on, statement_markup.statements)),
     ]
-    things = "\n".join(_thing(each, place, names, pictures, at_cards) for each in place.in_use)
+    things = "\n".join(
+        _thing(each, place, names, pictures, at_cards, after) for each in place.in_use
+    )
     used = f'<div class="places-used">{things}</div>' if things else "<p>None yet.</p>"
     questions = [page_base.box(_question(each)) for each in place.open_questions]
     asked = page_base.listed(questions, page_base.ROOM) if questions else "<p>None.</p>"
@@ -121,6 +125,7 @@ def _thing(
     names: Mapping[str, str],
     pictures: Mapping[str, Placed],
     at_cards: Mapping[str, str],
+    after: Mapping[str, str],
 ) -> str:
     due = thing.unwritten
     parts = [
@@ -134,6 +139,8 @@ def _thing(
         parts.append(page_base.fact(what, made_of))
     if thing.pictures.written or thing.pictures in due:
         parts.append(_part(thing.pictures, lambda held: _shown(held, pictures)))
+    if thing.id in after:
+        parts.append(after[thing.id])
     code = thing.id.removeprefix(f"{place.id}--")
     way = at_cards.get(thing.id, "")
     beneath = f"<div>{way}</div>" if way else ""

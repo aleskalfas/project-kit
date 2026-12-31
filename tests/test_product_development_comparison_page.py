@@ -206,7 +206,7 @@ def test_an_explanation_says_what_it_draws_on_that_was_written_anew_since(here: 
     lay(here, place)
     shown = in_the_open(control(markup_of(here)))
     assert "Written anew since this was explained" in shown
-    assert "how it was worked, of What the barista moved" in shown
+    assert "how it was worked or ran, of What the barista moved" in shown
 
 
 def test_each_piece_stands_in_its_order_with_the_models_it_knows_beside_one_another(
@@ -228,7 +228,7 @@ def test_each_piece_stands_in_its_order_with_the_models_it_knows_beside_one_anot
         "The whole of it": [FAEMA, MUSEUM],
     }
     moved = cells(piece(root, "1. What the barista moved"))
-    assert "How it was worked A long lever was pulled down. 1 source" in read(moved[GAGGIA])
+    assert "How it was worked or ran A long lever was pulled down. 1 source" in read(moved[GAGGIA])
     assert "A switch was turned." in read(moved[FAEMA])
     assert "A switch was turned." not in read(moved[GAGGIA])
     assert "At The till" in in_the_open(piece(root, "2. The pump"))
@@ -385,7 +385,7 @@ def test_the_card_of_a_thing_leads_to_where_it_is_compared(here: World) -> None:
         assert f"#compared-{PRESSING}" in leads(at(root, thing_id)).values()
     made_of = parts(at(root, PRESSING))["What it was made of"]
     assert list(leads(made_of).values()) == [f"#{MOVED}", f"#{PUMP}", f"#{SHOWED}"]
-    assert "How it was worked" not in parts(at(root, PRESSING))
+    assert "How it was worked or ran" not in parts(at(root, PRESSING))
 
 
 # --- by model ---------------------------------------------------------------------------------
@@ -419,7 +419,7 @@ def test_a_model_holds_all_its_controls_with_what_is_said_and_what_is_still_miss
     pressing = by_control["Pressing the water"]
     assert "2 of 4, and 1 through a tie" in pressing
     assert "Its seal leaked. Known of The E61 in the museum , one of these" in pressing
-    assert "1. What the barista moved How it was worked A switch was turned." in pressing
+    assert "1. What the barista moved How it was worked or ran A switch was turned." in pressing
     assert "2. The pump What it was for It pushed the water." in pressing
     assert by_control["The called order"].endswith("Nothing is said of it here.")
     related, missing = (

@@ -5,7 +5,7 @@ point 3)."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 from _lib.common import ids
@@ -15,10 +15,13 @@ from _lib.real_use.places import field_places, uncommitted
 from _lib.real_use.places.field_places import FieldPlace
 
 
-def lines(root: Path, held: Holdings, product: str, place: FieldPlace) -> list[str]:
-    """What to say of each other file that `place`, a field place of `product`, waits with. Raises
-    Refused where git does not say what is committed."""
-    return uncommitted.lines(root, place.rel, _named(root, held, product, place))
+def lines(
+    root: Path, held: Holdings, product: str, place: FieldPlace, beside: Sequence[str] = ()
+) -> list[str]:
+    """What to say of the files that `place`, a field place of `product`, goes into one commit with,
+    those written `beside` it among them. Raises Refused where git does not say what is
+    committed."""
+    return uncommitted.lines(root, place.rel, _named(root, held, product, place), beside)
 
 
 def _named(

@@ -57,10 +57,10 @@ links:
             models: not-said
     gaps:
       - used-thing: cafe--fp-001-baristas-side--ut-001
+        part: went-wrong
         why: goes-against
         by: A. Person
         at: "2027-01-08T09:30:00+01:00"
-        part: went-wrong
     states:
       - state: active
         by: A. Person

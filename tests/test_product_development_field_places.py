@@ -220,7 +220,8 @@ def test_show_gives_each_statement_beside_the_passage_it_rests_on(here: World) -
 
 
 def test_show_lets_two_sources_that_disagree_stand_each_with_its_own(here: World) -> None:
-    [first, manual, second, memoir] = _after(ok(here, "show", LEVER), "how it was worked:", 4)
+    told = ok(here, "show", LEVER)
+    [first, manual, second, memoir] = _after(told, "how it was worked or ran:", 4)
     assert first.endswith("(holds for: Machines with a spring)")
     assert manual.startswith("lever-manual: ")
     assert second == "- It was held down, then pushed up by hand."

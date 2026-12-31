@@ -15,6 +15,7 @@ A *shaping point* is one question about the shaping, such as how often the app a
 - **What informs it.** Name the explorations and the reports of the product that inform it through `--informed-by`. A shaping point names them, never the reverse, and its words never go to a researcher (point 2).
 - **The elements it concerns.** Where the product's element tree holds what the question is about, name it through `--elements`, by its id, on the person's yes ([product-development:DEC-007-sketching-elements] point 3). `pkit product show <product>` lists the tree.
 - **What words do not settle.** Where the question is how something looks, or how a control works, offer to have it drawn (`sketching.md`).
+- **An idea that came from a real thing.** Where the person says so of something in the tree, such as an opening taken from an old dance, offer to write that down with what to take from it (`takes-after.md`).
 
 Writing it is the person's yes to its words, asked as the dispatcher's "Asking a judgement" says: run the command without `--person-decided`, show the person the question it prints, and on their yes run it again with the flag.
 

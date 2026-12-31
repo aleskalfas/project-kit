@@ -100,6 +100,7 @@ def _sketch(
                 "not_opened_because": as_text(each.data.get(sketches.NOT_OPENED)),
                 "file": layout.sketch_page_path(record.rel, each.earlier),
                 "pictures_review": sketch_picture_lines.document(root, held, record, each.data),
+                "takes_after_unread": sketches.takes_after_unread(each.data),
                 "annotations": sketches.annotations(each.data),
                 "notes": _notes(held, record.data, at),
                 "parts": [_part(part, of_number) for part in sketches.parts(each.data)],

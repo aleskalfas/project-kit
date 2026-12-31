@@ -113,7 +113,13 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         whole = "\n".join(shown)
         waits = [
             *field_place_waiting.lines(held, planned.product, planned.after),
-            *field_place_commits.lines(ctx.root, held, planned.product, planned.after),
+            *field_place_commits.lines(
+                ctx.root,
+                held,
+                planned.product,
+                planned.after,
+                [filled.record.rel] if filled is not None else [],
+            ),
         ]
         acting.act(
             ctx,

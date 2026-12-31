@@ -17,7 +17,8 @@ from _lib.common.reading import as_list, as_mapping
 from _lib.common.writes import Files, Refused
 from _lib.real_use.models import field_model_writes
 from _lib.real_use.places import used_thing_named
-from _lib.real_use.takes_after import field_said, takes_after, takes_after_answers
+from _lib.real_use.takes_after import field_open, field_said, takes_after, takes_after_answers
+from _lib.real_use.takes_after.field_open import OpenQuestion
 from _lib.real_use.takes_after.field_said import Field, OfAThing, Said
 from _lib.real_use.takes_after.takes_after import Differs, Link
 from _lib.records import words
@@ -45,12 +46,14 @@ _WHERE = "the link"
 @dataclass(frozen=True)
 class Planned:
     """A link as a command would leave it: the file of links as it would stand, all its links read,
-    and of the one written, how it stood before, None for a new one, and how it would stand."""
+    and of the one written, how it stood before, None for a new one, how it would stand, and the
+    questions the person's notes keep `open` where its thing stood."""
 
     record: Record
     links: tuple[Link, ...]
     before: Link | None
     after: Link
+    open: tuple[OpenQuestion, ...]
 
 
 @dataclass(frozen=True)
@@ -157,7 +160,9 @@ def _planned(acted: Acted, kept: _Kept, index: int, entry: Mapping[str, Any]) ->
         acted.files.put(rel, data)
     links = takes_after.read(acted.held, data, kept.field)
     before = kept.links[index] if index < len(kept.links) else None
-    return Planned(Record(rel, data), links, before, links[index])
+    after = links[index]
+    kept_open = field_open.questions(kept.field, after.thing.id)
+    return Planned(Record(rel, data), links, before, after, kept_open)
 
 
 def _index(links: Sequence[Link], acted: Acted, thing_id: str) -> int | None:

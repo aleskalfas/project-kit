@@ -53,7 +53,7 @@ def still_drawable(held: Holdings, product: str, request_id: str, data: Mapping[
     if lost:
         raise Refused(
             f"nothing drawn from the sketch request `{request_id}` could be saved any more: "
-            f"{'; '.join(lost)}. {_withdraw_and_ask_again(request_id, data, product)}"
+            f"{'; '.join(lost)}. {withdraw_and_ask_again(request_id, data, product)}"
         )
 
 
@@ -111,7 +111,7 @@ def all_answered(held: Holdings, product: str, request_id: str, data: Mapping[st
         raise Refused(
             f"since the sketch request `{request_id}` was written, its sketch needs a look for "
             f"more: {'; '.join(later)}. "
-            f"{_withdraw_and_ask_again(request_id, data, product)}, saying of each whether the "
+            f"{withdraw_and_ask_again(request_id, data, product)}, saying of each whether the "
             f"drawing changes for it"
         )
 
@@ -136,7 +136,8 @@ def _gone(held: Holdings, element_id: str) -> str | None:
     return "is retired" if elements.is_retired(record.data) else None
 
 
-def _withdraw_and_ask_again(request_id: str, data: Mapping[str, Any], product: str) -> str:
+def withdraw_and_ask_again(request_id: str, data: Mapping[str, Any], product: str) -> str:
+    """What a refused start leaves the person to do of the request `data`."""
     return (
         f"Withdraw it, `pkit product sketch request withdraw {request_id}`, and ask again, "
         f"{_asking_again(data, product)}"

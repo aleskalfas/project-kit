@@ -348,7 +348,7 @@ def test_show_says_which_models_each_statement_and_mark_is_of(here: World) -> No
     assert "what showed the effect: not found  (which model: not asked yet)" in _lines(
         ok(here, "show", SHOWED)
     )
-    assert "how it was worked: does not apply" in _lines(ok(here, "show", SHOWED))
+    assert "how it was worked or ran: does not apply" in _lines(ok(here, "show", SHOWED))
 
 
 def test_show_gives_a_control_with_its_pieces_its_names_and_how_much_is_known(
@@ -368,15 +368,15 @@ def test_show_gives_a_control_with_its_pieces_its_names_and_how_much_is_known(
     assert "- Group  (the trade's word)" in lines
     assert "- The lever group  (of: Gaggia Classica)" in lines
     assert _after(out, "known of each compared model:", 1) == ["Gaggia Classica: 1 of 3"]
-    assert "how it was worked: not written yet" not in lines, "that is said at its pieces"
+    assert "how it was worked or ran: not written yet" not in lines, "that is said at its pieces"
 
 
 def test_show_says_that_what_an_explanation_rests_on_was_written_anew(here: World) -> None:
     later = {"changed": ["how-worked"], "by": pd.OTHER, "at": "2026-12-13T10:00:00+01:00"}
     lay(here, _put(till(), "/used-things/0/history", [later]))
     assert (
-        "written anew since its pieces' work together was explained: how it was worked, of The pump"
-        in _lines(ok(here, "show", PRESSING))
+        "written anew since its pieces' work together was explained: how it was worked or ran, of "
+        "The pump" in _lines(ok(here, "show", PRESSING))
     )
 
 

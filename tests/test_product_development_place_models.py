@@ -137,7 +137,7 @@ def test_a_draft_shows_each_statement_and_mark_with_its_models_beside_the_passag
     here: World,
 ) -> None:
     out = shown(here, control())
-    [pulled, passage, turned] = after(out, "how it was worked:", 3)
+    [pulled, passage, turned] = after(out, "how it was worked or ran:", 3)
     assert pulled == "- A long lever was pulled down.  (of: Gaggia Classica)"
     assert passage.startswith('gaggia-page: "The Classica is a lever machine')
     assert turned == "- A switch was turned.  (of: Faema E61)"
@@ -173,7 +173,7 @@ def test_a_draft_shows_a_control_then_its_pieces_in_the_order_they_worked(here: 
         f"{PIECE}  Tray",
     ]
     told = out[out.index(f"{CONTROL}  Pressing") : out.index("(a piece of: Pressing)")]
-    assert "how it was worked" not in told, "that is said at its pieces"
+    assert "how it was worked or ran" not in told, "that is said at its pieces"
     assert "what went wrong: not written yet" in told
 
 
@@ -352,7 +352,7 @@ def _twice(out: str) -> list[str]:
     ("said_at_control", "alike"),
     [
         (said_of("The seal leaked there.", "museum-page", MUSEUM), "what went wrong"),
-        (said_of("a switch was  turned", "museum-page", FAEMA), "how it was worked"),
+        (said_of("a switch was  turned", "museum-page", FAEMA), "how it was worked or ran"),
         (said_of("The seal leaked there.", "museum-page", GAGGIA), None),
         (said_of("It flew up.", "repair-notes", MUSEUM), None),
     ],
@@ -470,13 +470,6 @@ def test_setting_a_place_aside_names_what_still_names_its_things(here: World) ->
 # --- committed no earlier than what it names -----------------------------------------------------
 
 
-def _waits(rel: str, names: str) -> str:
-    return (
-        f"Not to commit yet, or only together with `{rel}`: `{BAR_FILE}`, which names what no "
-        f"commit holds yet: {names}."
-    )
-
-
 def _written(here: World) -> list[str]:
     shown(here, control())
     return said(ok(here, "place_write", BAR, DECIDED))
@@ -491,9 +484,10 @@ def test_a_place_that_names_a_model_or_a_thing_not_committed_says_that_it_waits(
     repo.git("add", LIST_FILE)
     repo.git("commit", "-q", "-m", "the first models")
     write(here.root, LIST_FILE, kept)
-    lines = _written(here)
-    assert _waits(LIST_FILE, "Faema E61; The E61 in the museum") in lines
-    assert _waits(TILL_FILE, "The pump") in lines
+    assert (
+        f"To commit together, in one commit: `{BAR_FILE}`, `{LIST_FILE}`, `{TILL_FILE}`, since "
+        f"`{BAR_FILE}` names what no commit holds yet: Faema E61; The E61 in the museum; The pump."
+    ) in _written(here)
 
 
 def test_a_place_waits_for_no_file_that_is_committed_and_for_none_without_a_repository(
@@ -513,8 +507,10 @@ def test_a_thing_set_aside_for_one_not_committed_says_that_its_place_waits(here:
     GitRepo.init(here.root)
     words = ("--why", "It is the pump", "--replaced-by", PUMP)
     out = ok(here, "place_set_aside", LEVER, *words, DECIDED)
-    waits = f"Not to commit yet, or only together with `{TILL_FILE}`: `{PLACE_FILE}`"
-    assert f"{waits}, which names what no commit holds yet: The pump." in said(out)
+    [told] = [line for line in said(out) if "in one commit" in line]
+    listed, _, names = told.partition(f", since `{PLACE_FILE}` names what no commit holds yet: ")
+    assert f"`{PLACE_FILE}`" in listed and f"`{TILL_FILE}`" in listed
+    assert "The pump" in names.removesuffix(".").split("; ")
 
 
 # --- a product without models --------------------------------------------------------------------

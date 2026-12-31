@@ -1,0 +1,29 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  The product guide writes down which real thing an idea of yours came from, and
+  both pages show it (#4379, DEC-016). Say "our tag should do what her red thread
+  did", and the guide drafts what to take from the thread in your words, beside
+  what is written of it, and names what goes against them. When you ask for a
+  sketch, it picks the few lines on the thread its sketcher is given, and the
+  proposal shows each, says how many more there are and that nobody reviewed
+  them. Once something else is written of the thread, it tells you what was
+  written and what is now, and takes your answer: the tag stays, you take
+  something else from the thread, or the tag changes. As it writes down
+  something new, it says whether that goes against your words, or answers what a
+  sketch was told was not found. You type no command. The question that takes
+  your yes shows what your notes keep open where the thing stood. A dance or a
+  repair is written down as a used thing too, whose steps stand under "How it
+  was worked or ran", as that part now reads on both pages and in `show`. What
+  goes into one commit together is one list, no more a line for each file, of a
+  field place as well. The skill has a new part for all this, `takes-after.md`. The sketch explorer shows, for an element, what it
+  takes after and, for a sketch and its request, what the sketcher was given,
+  and says where the sketcher did not say that it read it. Under "Needs a look"
+  it shows each part of the real thing the field says otherwise of by itself,
+  such as "Brewing lever, what it was for", with what it said and what it now
+  says, and for what was set aside, what takes its place. The page of field
+  places names, on a used thing's card, what in your product takes after it.
+  The next `pkit sync` deploys the skill and the guide. Start a new session with
+  the guide after it.

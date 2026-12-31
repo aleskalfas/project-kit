@@ -8,7 +8,9 @@
 #   `<id>.html`, and each earlier version's, `<id>--v<number>.html`.
 # - `versions` — each version, the latest last: its `number`; the `request` it fulfilled,
 #   `[sketch-request:<id>]`; the moment it was saved, `at`; the `sketcher` that drew it; whether the
-#   check `opened` its page in a browser and, where it did not, `not-opened-because`; under `style`,
+#   check `opened` its page in a browser and, where it did not, `not-opened-because`; where
+#   the request brings what its elements take after, `takes-after-read`, whether the sketcher said
+#   that it read that (DEC-016 point 3); under `style`,
 #   the fingerprint of the style it was drawn in; the `annotations` it draws, each by its request's
 #   `number`; and its `parts`, each with its `name`, the `element` it shows, `[element:<id>]`, the
 #   part or parts it lies `within`, inside a view, its storyboard's `frame`, the code of the `view`
@@ -48,6 +50,7 @@ versions:
     at: "2026-12-23T10:00:00+01:00"
     opened: false
     not-opened-because: no browser built on Chrome's engine was found
+    takes-after-read: true
     style:
       form: 1
       sha256: 9d3c5b0e7f7a4c0f1b2a6e58d1c4f3a29b8e7d6c5f4a3b2c1d0e9f8a7b6c5d4e

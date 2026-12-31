@@ -593,6 +593,18 @@ WRONG = {
         "sketch-high",
     ),
     "a drawing of another width": ("0 0 1600 900", "0 0 800 450", "page", "1600"),
+    "another encoding": (
+        '<meta charset="utf-8">',
+        '<meta charset="windows-1250">',
+        "page",
+        "`windows-1250`, and it is saved as UTF-8",
+    ),
+    "another encoding in the older form": (
+        '<meta charset="utf-8">',
+        '<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-2">',
+        "page",
+        "iso-8859-2",
+    ),
 }
 
 
@@ -637,6 +649,11 @@ FINE = {
         "const at = { location: 1 }; at.location = location.hash === '';",
     ),
     "a reload in a word": (SCRIPT, "const important = /[/'\"]/; drawing.id = important;"),
+    "no encoding": ('<meta charset="utf-8">\n', ""),
+    "the encoding in the older form": (
+        '<meta charset="utf-8">',
+        '<meta http-equiv="content-type" content="text/html; charset=UTF-8">',
+    ),
     "a second showing": (
         GROUND,
         f'{GROUND}<g data-part="stranded-rider-2" data-element="el-001-stranded-rider">{RIDER}</g>',

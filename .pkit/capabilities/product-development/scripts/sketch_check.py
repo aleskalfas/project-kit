@@ -97,10 +97,8 @@ def _of_the_pictures(opened: Opened, pictures: str) -> Iterator[str]:
     """What to say of the pictures written into `pictures`."""
     if opened.pictures:
         many = count(len(opened.pictures), "picture", "pictures")
-        yield (
-            f"{many} to look at in `{pictures}/`: each state, and each new view beside those it "
-            f"followed."
-        )
+        yield f"{many} to look at, each state, and each new view beside those it followed:"
+        yield from (f"    `{pictures}/{each.name}`: {each.of}" for each in opened.pictures)
     if opened.could_not_be_pictured:
         codes = ", ".join(f"`{each}`" for each in opened.could_not_be_pictured)
         yield (

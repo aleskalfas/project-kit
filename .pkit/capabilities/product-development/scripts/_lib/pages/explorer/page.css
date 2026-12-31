@@ -122,7 +122,7 @@
 .explorer-look{position:relative;counter-increment:explorer-look}
 .explorer-look::before{content:counter(explorer-look);position:absolute;left:18px;top:17px;color:var(--base-accent);font-weight:650}
 .explorer-look-held{padding-left:32px}
-.explorer-look .explorer-item{padding-top:0;align-content:start}
+.explorer-look-held>.explorer-item{padding-top:0;align-content:start}
 
 @media (pointer:coarse){
 .explorer-item:has(.explorer-name-way),.explorer-state{min-height:44px}
