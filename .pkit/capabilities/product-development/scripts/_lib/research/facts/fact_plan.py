@@ -34,12 +34,6 @@ class Asked:
         """What the run costs at most, in US cents."""
         return limits.cents_of(self.size)
 
-    def in_smaller(self, limits: FactLimits) -> list[Asked]:
-        """The runs that read again what this one was asked, once its file was too much for it."""
-        most = limits.bytes_after(self.size)
-        files = fact_passages.shared_out((each, most) for each in self.passages)
-        return [replace(self, passages=file) for file in files]
-
 
 @dataclass(frozen=True)
 class Plan:
@@ -51,17 +45,20 @@ class Plan:
     @property
     def passages(self) -> int:
         """How many passages are left to read."""
-        return sum(len(each.passages) for each in self.runs) + len(self.past)
+        return self.in_the_sum + len(self.past)
+
+    @property
+    def in_the_sum(self) -> int:
+        """How many of them the runs read that the sum is worked out for."""
+        return sum(len(each.passages) for each in self.runs)
 
 
 @dataclass(frozen=True)
 class Price:
-    """What some runs take at most: how many they are, what they cost, in US cents, how many calls
-    of the command they need, and how many minutes these last."""
+    """What one yes to some runs is given for, with room to read again what was too much for one:
+    what they cost at most, in US cents, and about how many minutes they take."""
 
-    runs: int
     cents: float
-    calls: int
     minutes: int
 
 
@@ -138,43 +135,14 @@ def planned(
 
 
 def price(runs: Sequence[Asked], limits: FactLimits) -> Price:
-    """What `runs` take at the most."""
-    calls = math.ceil(len(runs) / limits.runs_a_call)
+    """What a yes to `runs` is given for. The minutes are those of calls that each take their whole
+    time: more calls, each a short one, may be needed where a file is split anew several times."""
+    more = 1 + limits.share_again
+    calls = math.ceil(len(runs) * more / limits.runs_a_call)
     return Price(
-        runs=len(runs),
-        cents=sum(each.cents(limits) for each in runs),
-        calls=calls,
-        minutes=_minutes(calls, limits),
+        cents=sum(each.cents(limits) for each in runs) * more,
+        minutes=math.ceil(calls * limits.call / 60),
     )
-
-
-def price_with_again(runs: Sequence[Asked], limits: FactLimits) -> Price:
-    """What `runs` take at the most where as many of them as a yes has room for, the dearest to read
-    again, were too much, and what they held is read again. A call that has room for more runs than
-    are left takes them all, and each such call leaves smaller files alone, so there are no more of
-    them than a file can be split anew."""
-    again = sorted(
-        (each.in_smaller(limits) for each in runs),
-        key=lambda smaller: sum(each.cents(limits) for each in smaller),
-        reverse=True,
-    )
-    many = math.ceil(len(runs) * limits.share_again)
-    whole = price([*runs, *(each for smaller in again[:many] for each in smaller)], limits)
-    splits = max((_splits(each, limits) for each in runs), default=0)
-    calls = min(whole.runs, whole.calls + splits)
-    return replace(whole, calls=calls, minutes=_minutes(calls, limits))
-
-
-def _minutes(calls: int, limits: FactLimits) -> int:
-    return math.ceil(calls * limits.call / 60)
-
-
-def _splits(run: Asked, limits: FactLimits) -> int:
-    """How often what `run` reads may be read again at the most, the second run on a passage alone
-    among them."""
-    if len(run.passages) == 1:
-        return 1
-    return 1 + max(_splits(each, limits) for each in run.in_smaller(limits))
 
 
 def _unread(

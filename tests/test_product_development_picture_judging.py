@@ -551,6 +551,23 @@ def test_what_was_said_of_a_drawing_is_not_said_of_the_one_drawn_after_it(
     assert len(kept(here, REVIEW)["pictures"]) == 1 and errors(here) == []
 
 
+def test_what_a_redraw_asks_for_may_be_said_to_claim_nothing_though_it_names_a_real_thing(
+    here: World, reviewer: Viewer
+) -> None:
+    asked = "Show how far the wheel turns, and how the bell is rung."
+    words = (SKETCH, "--version", "1", "--slug", "again", "--asks", asked)
+    of_none = [verdict(0, "of-no-real-thing")]
+    reviewer.answer = judging({"Show how far": of_none})
+    told = here.run("sketch_request_redraw", *words, "--judge", DECIDED).out
+    assert "1 sentence not judged, since it says nothing of a real thing" in told
+    assert "Dropped" not in told
+
+    # What a frame says of the wheel is a claim, whoever says that it is none.
+    reviewer.answer = judging({"The thumb rests on the wheel": of_none})
+    told = here.run("sketch_request_redraw", *words, "--judge", DECIDED).out
+    assert pd.LIB["fact_verdicts"].OF_A_REAL_THING in told and "since it says nothing" not in told
+
+
 def test_a_page_changed_by_hand_is_another_drawing(here: World, reviewer: Viewer) -> None:
     judged(here, reviewer, TWO_PLACES)
     page = here.root / HOME / SKETCH / f"{SKETCH}.html"
@@ -681,10 +698,19 @@ def test_the_forms_of_a_pictures_review_are_the_schemas_own() -> None:
     assert set(own["enum"]) == {finished.NO_PICTURE, pd.LIB["sketch_picture_judging"].NO_ANSWER}
 
 
-def test_the_judging_of_pictures_ends_before_a_harness_stops_it() -> None:
+def test_the_judging_of_pictures_has_as_long_as_that_of_words_and_says_how_long(
+    here: World, reviewer: Viewer
+) -> None:
     its = LIMITS.pictures
-    assert its.call + its.late + pd.LIB["backbone"].STOPPING < 120
-    assert its.call >= its.seconds + its.ending
+    assert (its.call, its.seconds) == (LIMITS.judging.call, LIMITS.judging.seconds)
+    minutes = pd.LIB["fact_limits"].minutes(its)
+    assert its.call + its.late + pd.LIB["backbone"].STOPPING <= 60 * minutes
+    assert f"up to {minutes} minutes" in here.run(*JUDGE).out
+    told = " ".join(pd.SCRIPT[JUDGE[0]].parser().format_help().split())
+    assert f"up to {minutes} minutes" in told
+    ok(here, *JUDGE, DECIDED)
+    argv = reviewer.handed[0].argv
+    assert argv[argv.index("--limit") + 1] == str(its.seconds)
 
 
 def test_a_run_too_much_of_whose_time_the_pictures_took_is_not_started(

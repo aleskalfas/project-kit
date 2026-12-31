@@ -22,8 +22,8 @@ on against one is the person's, `sketch request record-start --despite`.
 Prints what the review came to, then each finding, the worst first, with the quotes it rests on.
 What is left out and misleads nobody is only counted: `pkit product show` lists it.
 Refused for a request the location does not hold, one that does not show how it was, and one with a
-real thing nothing was read for. The person's word to what the run may cost: asked at a terminal,
-needed off one.
+real thing nothing was read for. The person's word to what the run may cost and how long it may
+take: asked at a terminal, needed off one.
 
 Exit codes:
   0  judged, whatever was found
@@ -43,6 +43,7 @@ from _lib.common.writes import Files, Refused
 from _lib.records import acting, recording
 from _lib.records.acting import Context
 from _lib.records.shaping import shaping_writes
+from _lib.research.facts import fact_limits
 from _lib.sketches.reviews import (
     sketch_judging,
     sketch_review_files,
@@ -59,7 +60,7 @@ def parser() -> argparse.ArgumentParser:
         "what research found, once they changed since they were judged, or where it holds no "
         "review. Prints what the review came to, then each finding, the worst first, with the "
         "quotes it rests on, and keeps it beside the request. It costs a run of an agent: asked "
-        "at a terminal, needed off one.",
+        f"at a terminal, needed off one. {fact_limits.time_told(fact_limits.read().judging)}",
         epilog="Example: pkit product sketch request judge cafe--rq-001-steam-knob",
     )
     made.add_argument("id", help="The request's id, such as `cafe--rq-001-steam-knob`.")

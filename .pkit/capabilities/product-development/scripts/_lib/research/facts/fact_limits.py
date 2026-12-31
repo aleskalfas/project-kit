@@ -3,9 +3,11 @@ read from `limits.yaml`, their one place (DEC-015 points 3, 4 and 8)."""
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
+from _lib import backbone
 from _lib.common.reading import as_mapping, read_yaml
 
 LIMITS = Path(__file__).with_name("limits.yaml")
@@ -56,11 +58,11 @@ class FactLimits:
     time it is waited for, how many go at once and what one costs at most, in US cents: before its
     file, for a thousand tokens of that and for its answer, and how many bytes a token has at the
     least; how many bytes a file of passages holds, and one of those read again, in how many files
-    what one held is read again, for how large a part of the files a yes has room for that, and for
-    how many files its sum is worked out; how many real things one call takes, and the most
-    characters of a name and of a purpose; the most characters of what an answer says, the fewest
-    words of a quote and the most answers of a run; and what holds for the `judging` and for the
-    judging of `pictures`."""
+    what one held is read again, how large a part of what reading each once costs a yes adds for
+    that, and for how many files its sum is worked out; how many real things one call takes, and the
+    most characters of a name and of a purpose; the most characters of what an answer says, the
+    fewest words of a quote and the most answers of a run; and what holds for the `judging` and for
+    the judging of `pictures`."""
 
     call: float
     seconds: int
@@ -100,6 +102,20 @@ class FactLimits:
         """How many bytes a file holds at most of what one of `size` bytes held, once that was too
         much for its run."""
         return min(self.file_bytes_again, size // self.split_again)
+
+
+def minutes(limits: JudgingLimits | PictureLimits) -> int:
+    """How many minutes a command that judges in one run may take, the stop of a run that is slow to
+    end among them, so that whoever runs it gives it as long."""
+    return math.ceil((limits.call + limits.late + backbone.STOPPING) / 60)
+
+
+def time_told(limits: JudgingLimits | PictureLimits) -> str:
+    """How the help of a command that judges in one run says how long it may take."""
+    return (
+        f"It may take up to {minutes(limits)} minutes, longer than a harness may give a command "
+        f"nobody watches: give it that long, or a run that was paid for is lost."
+    )
 
 
 def read() -> FactLimits:

@@ -70,7 +70,7 @@ from _lib.research.facts.fact_call import Came
 from _lib.research.facts.fact_call_lines import many
 from _lib.research.facts.fact_limits import FactLimits
 from _lib.research.facts.fact_passages import Passage
-from _lib.research.facts.fact_plan import Plan, Price
+from _lib.research.facts.fact_plan import Plan
 from _lib.research.facts.fact_questions import Thing
 from _lib.research.facts.fact_readings import Reading
 from _lib.research.facts.fact_reviewer import NotRead
@@ -218,34 +218,21 @@ def _question(
     plan: Plan,
     limits: FactLimits,
 ) -> str:
-    """The question that takes the person's yes, with what it may cost at most, and the sum up to
-    which the yes covers the later calls too."""
-    once = fact_plan.price(plan.runs, limits)
-    most = fact_plan.price_with_again(plan.runs, limits)
-    past = f" {_past(plan)}" if plan.past else ""
+    """The question that takes the person's yes, with the most it may cost in all, which is the sum
+    up to which the yes covers the later calls too."""
+    price = fact_plan.price(plan.runs, limits)
+    # Rounded up, so that no less is said than it may take.
+    dollars = math.ceil(round(price.cents, 3)) / 100
+    of_all = f"the first {plan.in_the_sum} of " if plan.past else ""
     others = [each.name for key, each in readings.items() if key not in {t.key for t in things}]
     kept = f" Read before, under names of their own: {_quoted(others)}." if others else ""
     return (
-        f"Have {many(plan.passages)} that research quoted for `{product}` read for how "
+        f"Have {of_all}{many(plan.passages)} that research quoted for `{product}` read for how "
         f"{_quoted(each.name for each in things)} really {'was' if len(things) == 1 else 'were'}? "
-        f"That takes {count(once.runs, 'run', 'runs')} of an agent, one for each file, in "
-        f"{_in_calls(once)}, and costs about {_dollars(once)} US dollars at the most. A file that "
-        f"holds more on this than one run has the time or the room to say is read again in "
-        f"smaller ones. Your one yes covers that too, up to {_dollars(most)} US dollars in all, "
-        f"in {_in_calls(most)}, at the most. Past that sum you are asked again. The passages go to "
-        f"the model's provider again. The agent is told nothing of what the sketch is to say."
-        f"{past}{kept}"
+        f"That costs at most {dollars:.2f} US dollars in all, with what may have to be read "
+        f"again, and takes some {count(price.minutes, 'minute', 'minutes')}. The passages go to "
+        f"the model's provider again.{kept}"
     )
-
-
-def _dollars(price: Price) -> str:
-    """The sum a price names, rounded up, so that no less is said than it may take."""
-    return f"{math.ceil(round(price.cents, 3)) / 100:.2f}"
-
-
-def _in_calls(price: Price) -> str:
-    calls = count(price.calls, "call", "calls")
-    return f"{calls} of this command, some {count(price.minutes, 'minute', 'minutes')}"
 
 
 def _yes(
@@ -266,8 +253,8 @@ def _yes(
         standing.end()
         raise acting.Asked(question)
     acting.consent(ctx, question, args.person_decided)
-    most = fact_plan.price_with_again(plan.runs, limits)
-    return fact_yes.given(ctx.root, args.product, things, most.cents)
+    price = fact_plan.price(plan.runs, limits)
+    return fact_yes.given(ctx.root, args.product, things, price.cents)
 
 
 # --- what is kept ---------------------------------------------------------------------------------
@@ -427,13 +414,6 @@ def _again(args: argparse.Namespace, covered: bool) -> str:
         words += ["--thing", *map(shlex.quote, each)]
     words += ["--request", shlex.quote(args.request)] if args.request else []
     return " ".join([*words, acting.PERSON_DECIDED] if covered else words)
-
-
-def _past(plan: Plan) -> str:
-    return (
-        f"{many(len(plan.past))} of those left are past what one yes covers, so once its sum is "
-        f"used up, you are asked again. Those that hold the name of one of the things go first."
-    )
 
 
 def _quoted(names: Iterable[str]) -> str:

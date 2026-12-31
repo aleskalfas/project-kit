@@ -27,7 +27,7 @@ reviewed* is kept, with why, unless a review of the very same drawing stands.
 Prints what each fault is, with what the pictures go against, and what nobody looked at.
 Refused for an id that names no sketch, for a sketch that does not show how something real was, one
 whose words were never judged, and one with a real thing nothing was read for. The person's word to
-what the run may cost: asked at a terminal, needed off one.
+what the run may cost and how long it may take: asked at a terminal, needed off one.
 
 Exit codes:
   0  judged, whatever was found
@@ -48,6 +48,7 @@ from _lib.common.writes import Files
 from _lib.records import acting, recording
 from _lib.records.acting import Context
 from _lib.records.shaping import shaping_writes
+from _lib.research.facts import fact_limits
 from _lib.sketches.reviews import (
     sketch_picture_judging,
     sketch_picture_lines,
@@ -66,7 +67,8 @@ def parser() -> argparse.ArgumentParser:
         "against the words it was drawn from and what research found. Prints what was found, with "
         "the quotes it rests on, and keeps it beside the sketch's request. It changes nothing of "
         "the sketch, and does not judge how it looks. It opens the page in a browser you have, and "
-        "costs a run of an agent: asked at a terminal, needed off one.",
+        "costs a run of an agent: asked at a terminal, needed off one. "
+        f"{fact_limits.time_told(fact_limits.read().pictures)}",
         epilog="Example: pkit product sketch judge cafe--sb-001-steam-tap",
     )
     made.add_argument(

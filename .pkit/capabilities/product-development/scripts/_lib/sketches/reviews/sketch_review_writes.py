@@ -21,7 +21,7 @@ from _lib.real_use.places import field_places
 from _lib.records import acting
 from _lib.records.acting import Context
 from _lib.records.shaping import shaping_writes
-from _lib.research.facts import fact_reviews
+from _lib.research.facts import fact_limits, fact_reviews
 from _lib.sketches.requests.sketch_request_writes import words_of
 from _lib.sketches.reviews import (
     sketch_judging,
@@ -50,7 +50,8 @@ def flags(parser: argparse.ArgumentParser) -> None:
         help="For how it was: write nothing, and have an agent hold these very words against what "
         "was read by `research read-passages`, on your yes to what that may cost. It prints what "
         "it found, the worst first, a line each with the quotes it rests on. Then give the same "
-        "command without it: a request of how it was is written only with this review.",
+        "command without it: a request of how it was is written only with this review. "
+        f"{fact_limits.time_told(fact_limits.read().judging)}",
     )
     either.add_argument(
         FINDINGS,

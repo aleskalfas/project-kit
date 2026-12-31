@@ -8,7 +8,6 @@ review says so, with why, in the command's own words. Nothing is written here.""
 
 from __future__ import annotations
 
-import math
 import time
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, replace
@@ -278,12 +277,11 @@ def _question(case: Case, basis: Basis, pictures: Finished, limits: FactLimits) 
     """The question that takes the person's yes to the run, with what it may cost at most."""
     its = limits.pictures
     dollars = (its.cents + its.cents_a_picture * len(case.pictures)) / 100
-    minutes = math.ceil((its.seconds + its.ending) / 60)
     not_seen = f" Not looked at: {'; '.join(pictures.not_seen)}." if pictures.not_seen else ""
     return (
         f"Have the {count(len(case.pictures), 'finished picture', 'finished pictures')} of this "
-        f"sketch held against its words and the {basis.said}? That takes one run of an agent, "
-        f"about {dollars:.2f} US dollars at the most, and some "
-        f"{count(minutes, 'minute', 'minutes')} at the most. The pictures, the words, what their "
-        f"review found and the answers with their quotes go to the model's provider.{not_seen}"
+        f"sketch held against its words and the {basis.said}? That costs at most {dollars:.2f} "
+        f"US dollars, and may take up to {fact_limits.minutes(its)} minutes. The pictures, the "
+        f"words, what their review found and the answers with their quotes go to the model's "
+        f"provider.{not_seen}"
     )
