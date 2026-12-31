@@ -72,3 +72,27 @@ judging:
   # leaves out.
   verdicts-a-claim: 3
   left-out: 12
+
+# The one run that judges the pictures of a finished drawing. It opens each picture, and one file,
+# which holds what they were to show and the answers.
+pictures:
+  # How long its call has, the making of the pictures included, how long the run has, and the least it
+  # is started with, so that a page with many states to picture leaves time for one. The rest is as
+  # for a reading above.
+  call-seconds: 100
+  seconds: 90
+  least-seconds: 45
+  ending-seconds: 5
+  late-seconds: 10
+  # What it costs at most, in US cents, and what each picture adds. By the figures of the judging, and
+  # not measured yet: 5 before it opens anything; 35 for `answers-bytes` and 5 for the rest of its file;
+  # and 25 for an answer that takes all its time. A picture is about 5,000 tokens at the most, 3 cents,
+  # and as much again for all that is read once more in the step that opens it.
+  cents: 70
+  cents-a-picture: 6
+  # How many pictures it is given, the first of them. The command names each one past them.
+  pictures: 12
+  # How many bytes of answers it is given, as for the judging.
+  answers-bytes: 150000
+  # The most it says is wrong.
+  faults: 12

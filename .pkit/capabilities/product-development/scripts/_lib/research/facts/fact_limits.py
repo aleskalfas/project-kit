@@ -31,14 +31,33 @@ class JudgingLimits:
 
 
 @dataclass(frozen=True)
+class PictureLimits:
+    """What `limits.yaml` holds for the one run that judges the pictures of a finished drawing: its
+    times, as for the `judging`; what it costs at most, in US cents, and how much each picture adds;
+    how many pictures it is given; how many bytes of answers; and how much it says is wrong, at the
+    most."""
+
+    call: float
+    seconds: int
+    least_seconds: int
+    ending: int
+    late: int
+    cents: float
+    cents_a_picture: float
+    pictures: int
+    answers_bytes: int
+    faults: int
+
+
+@dataclass(frozen=True)
 class FactLimits:
     """What `limits.yaml` holds: how long one `call` has; of one run, how long it has, the least it
     is started with, how much of the call's time is kept for its ending, how long past the call's
     time it is waited for, how many go at once and what one costs at most, in US cents; how many
-    bytes a file of passages holds, and one of those read again, and how many files one yes covers; how many real things one call
-    takes, and the most characters of a name and of a purpose; the most characters of what an
-    answer says, the fewest words of a quote and the most answers of a run; and what holds for the
-    `judging`."""
+    bytes a file of passages holds, and one of those read again, and how many files one yes covers;
+    how many real things one call takes, and the most characters of a name and of a purpose; the
+    most characters of what an answer says, the fewest words of a quote and the most answers of a
+    run; and what holds for the `judging` and for the judging of `pictures`."""
 
     call: float
     seconds: int
@@ -57,6 +76,7 @@ class FactLimits:
     quote_words: int
     answers: int
     judging: JudgingLimits
+    pictures: PictureLimits
 
     @property
     def runs_a_call(self) -> int:
@@ -68,7 +88,7 @@ def read() -> FactLimits:
     """The limits as the capability ships them."""
     data = as_mapping(read_yaml(LIMITS))
     run, answer = as_mapping(data["run"]), as_mapping(data["answer"])
-    judging = as_mapping(data["judging"])
+    judging, pictures = as_mapping(data["judging"]), as_mapping(data["pictures"])
     return FactLimits(
         call=float(data["call-seconds"]),
         seconds=int(run["seconds"]),
@@ -96,5 +116,17 @@ def read() -> FactLimits:
             answers_bytes=int(judging["answers-bytes"]),
             verdicts_a_claim=int(judging["verdicts-a-claim"]),
             left_out=int(judging["left-out"]),
+        ),
+        pictures=PictureLimits(
+            call=float(pictures["call-seconds"]),
+            seconds=int(pictures["seconds"]),
+            least_seconds=int(pictures["least-seconds"]),
+            ending=int(pictures["ending-seconds"]),
+            late=int(pictures["late-seconds"]),
+            cents=float(pictures["cents"]),
+            cents_a_picture=float(pictures["cents-a-picture"]),
+            pictures=int(pictures["pictures"]),
+            answers_bytes=int(pictures["answers-bytes"]),
+            faults=int(pictures["faults"]),
         ),
     )

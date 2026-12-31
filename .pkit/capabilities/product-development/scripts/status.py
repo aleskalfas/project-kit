@@ -48,7 +48,7 @@ from _lib.records.elements import element_lines
 from _lib.records.shaping import shaping_lines
 from _lib.sketches import sketch_lines
 from _lib.sketches.requests import sketch_request_lines
-from _lib.sketches.reviews import sketch_review_lines
+from _lib.sketches.reviews import sketch_picture_lines, sketch_review_lines
 
 
 def parser() -> argparse.ArgumentParser:
@@ -144,6 +144,8 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     for line in sketch_lines.unopened_lines(held, product, "    "):
         ctx.say(line)
     for line in sketch_review_lines.unreviewed_lines(held, product, "    "):
+        ctx.say(line)
+    for line in sketch_picture_lines.unreviewed_lines(ctx.root, held, product, "    "):
         ctx.say(line)
     for line in shaping_lines.status_lines(held, product, "    "):
         ctx.say(line)

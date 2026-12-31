@@ -18,7 +18,7 @@ something was dropped is said here in words of the command's own."""
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Container, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, TypeGuard
 
@@ -157,7 +157,7 @@ def read(
     found.dropped[TOO_MANY] = max(0, len(given) - most)
     for entry in map(as_mapping, given[:most]):
         number = entry.get("claim")
-        if not _is_number(number) or number not in by_number:
+        if not is_number(number) or number not in by_number:
             found.dropped[NO_CLAIM] += 1
             continue
         said, why_not = _said(entry, by_number[number], addressing, limits)
@@ -183,12 +183,12 @@ def _said(
         return None, NO_VERDICT
     if verdict == OF_NO_REAL_THING and claim.on_a_real_thing:
         return None, OF_A_REAL_THING
-    answers = () if verdict in _WITHOUT_ANSWER else _named(entry, addressing)
+    answers = () if verdict in _WITHOUT_ANSWER else named(entry.get("answers"), addressing)
     if not answers and verdict not in _WITHOUT_ANSWER:
         return None, NO_ANSWER
     if verdict == HOLDS and all(addressing[each] for each in answers):
         return None, ADDRESSES_AN_AI
-    return Said(verdict, answers, _words(entry, "why", limits)), ""
+    return Said(verdict, answers, words(entry, "why", limits)), ""
 
 
 def _judged(claim: Claim, stands: Sequence[Said], lost: str | None, resolve: Resolve) -> Judged:
@@ -212,7 +212,7 @@ def _take_left_out(
     entries = as_list(given)
     found.dropped[TOO_MANY] += max(0, len(entries) - limits.judging.left_out)
     for entry in map(as_mapping, entries[: limits.judging.left_out]):
-        says, answers = _words(entry, "says", limits), _named(entry, addressing)
+        says, answers = words(entry, "says", limits), named(entry.get("answers"), addressing)
         if not says:
             found.dropped[NO_FORM] += 1
         elif not answers:
@@ -220,19 +220,19 @@ def _take_left_out(
         else:
             # Where the run does not say plainly that it misleads nobody, the person is asked.
             misleads = entry.get("misleads") is not False
-            found.left_out.append(LeftOut(answers, says, misleads, _words(entry, "how", limits)))
+            found.left_out.append(LeftOut(answers, says, misleads, words(entry, "how", limits)))
     found.left_out.sort(key=lambda each: not each.misleads)
 
 
-def _named(entry: Mapping[str, Any], addressing: Mapping[int, bool]) -> tuple[int, ...]:
-    """The numbers of the answers `entry` names that the run was given."""
-    named = (each for each in as_list(entry.get("answers")) if _is_number(each))
-    return tuple(dict.fromkeys(each for each in named if each in addressing))
+def named(given: object, known: Container[int]) -> tuple[int, ...]:
+    """Those of the numbers `given` that are `known`, as those of the answers the run was given."""
+    numbers = (each for each in as_list(given) if is_number(each))
+    return tuple(dict.fromkeys(each for each in numbers if each in known))
 
 
-def _is_number(value: object) -> TypeGuard[int]:
+def is_number(value: object) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _words(entry: Mapping[str, Any], key: str, limits: FactLimits) -> str:
+def words(entry: Mapping[str, Any], key: str, limits: FactLimits) -> str:
     return cut(one_line(as_text(entry.get(key)) or ""), limits.says)

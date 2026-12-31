@@ -16,7 +16,6 @@ from _lib.common.plain_text import one_line
 from _lib.common.reading import as_text
 from _lib.research.facts import fact_judging, fact_questions, fact_readings
 from _lib.research.facts.fact_judging import Given, Meant
-from _lib.research.facts.fact_limits import FactLimits
 from _lib.research.facts.fact_passages import Passage
 from _lib.research.facts.fact_readings import Reading
 
@@ -48,13 +47,14 @@ def of(
     things: Sequence[Meant],
     readings: Mapping[str, Reading],
     passages: Mapping[str, Passage],
-    limits: FactLimits,
+    answers_bytes: int,
 ) -> Basis:
     """What a run goes by that judges a proposal on `things`, by the `readings` of `product`, each
-    by its thing's key, one for each of `things` among them, and the `passages` research keeps."""
+    by its thing's key, one for each of `things` among them, and the `passages` research keeps:
+    `answers_bytes` of answers at the most."""
     of_these = [readings[fact_questions.key_of(each.name)] for each in things]
     suspect = fact_readings.addressing(readings, passages)
-    answers, not_given = fact_judging.fitting(_numbered(of_these, passages, suspect), limits)
+    answers, not_given = fact_judging.fitting(_numbered(of_these, passages, suspect), answers_bytes)
     unread = {
         each.slug
         for reading in of_these

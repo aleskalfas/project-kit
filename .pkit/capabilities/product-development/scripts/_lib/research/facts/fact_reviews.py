@@ -6,9 +6,10 @@ reads by them what a review left open. The capability's shared shapes hold the f
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Container, Mapping
 from typing import Any
 
+from _lib.common.reading import as_mapping, as_text
 from _lib.records.shaping import shaping
 from _lib.research.facts.fact_basis import Basis
 from _lib.research.facts.fact_verdicts import Said, Verdicts
@@ -72,7 +73,28 @@ def made(at: str, judged: Mapping[str, Any], basis: Basis, verdicts: Verdicts) -
     ]
     named = {n for each in verdicts.claims for said in each.said for n in said.answers}
     named |= {n for each in verdicts.left_out for n in each.answers}
-    rested_on = [
+    return {
+        AT: at,
+        JUDGED: judged,
+        PASSAGES: passages(basis),
+        CLAIMS: claims,
+        LEFT_OUT: left_out,
+        ANSWERS: rested_on(basis, named),
+    }
+
+
+def passages(basis: Basis) -> dict[str, int]:
+    """How much of what research quoted, and of the answers read, `basis` takes in."""
+    return {
+        KEPT: basis.passages,
+        READ: basis.passages_read,
+        **({NOT_GIVEN: basis.not_given} if basis.not_given else {}),
+    }
+
+
+def rested_on(basis: Basis, named: Container[int]) -> list[dict[str, Any]]:
+    """Each answer of `basis` whose number is among those `named`, whole."""
+    return [
         {
             NUMBER: each.number,
             ABOUT: basis.things[each.thing - 1].name,
@@ -87,18 +109,6 @@ def made(at: str, judged: Mapping[str, Any], basis: Basis, verdicts: Verdicts) -
         for each in basis.answers
         if each.number in named
     ]
-    return {
-        AT: at,
-        JUDGED: judged,
-        PASSAGES: {
-            KEPT: basis.passages,
-            READ: basis.passages_read,
-            **({NOT_GIVEN: basis.not_given} if basis.not_given else {}),
-        },
-        CLAIMS: claims,
-        LEFT_OUT: left_out,
-        ANSWERS: rested_on,
-    }
 
 
 def _said(said: Said) -> dict[str, Any]:
@@ -107,6 +117,18 @@ def _said(said: Said) -> dict[str, Any]:
         **({ANSWERS: list(said.answers)} if said.answers else {}),
         **({WHY: said.why} if said.why else {}),
     }
+
+
+def why_none(review: Mapping[str, Any]) -> str | None:
+    """Why no review could be made, in the command's words; None where `review` is one."""
+    entry = as_mapping(review.get(NOT_REVIEWED))
+    return (as_text(entry.get(WORDS)) or "") if entry else None
+
+
+def how_many(review: Mapping[str, Any], key: str) -> int:
+    """What `review` counts under `key`, `KEPT`, `READ` or `NOT_GIVEN`."""
+    number = as_mapping(review.get(PASSAGES)).get(key)
+    return number if isinstance(number, int) else 0
 
 
 def none_made(at: str, judged: Mapping[str, Any], why: str, words: str) -> dict[str, Any]:

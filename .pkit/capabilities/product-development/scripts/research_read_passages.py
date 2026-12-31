@@ -342,9 +342,9 @@ def _say(
         )
     if came.not_to_the_end:
         ctx.say(
-            f"Not read to the end, {_many(came.not_to_the_end)}: an agent gave as many answers as one "
-            f"run may, {limits.answers}, so what else they say may be missing. They are left to read "
-            f"again, fewer at a time, and what was answered stays."
+            f"Not read to the end, {_many(came.not_to_the_end)}: an agent gave as many answers as "
+            f"one run may, {limits.answers}, so what else they say may be missing. They are left "
+            f"to read again, fewer at a time, and what was answered stays."
         )
     again = again or came.not_to_the_end
     if came.missing or came.interrupted or came.plan.past or again:

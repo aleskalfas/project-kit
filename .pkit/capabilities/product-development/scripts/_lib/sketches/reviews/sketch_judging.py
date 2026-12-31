@@ -71,7 +71,8 @@ def judged(
     limits = fact_limits.read()
     at, words = shaping.written(ctx.moment), proposal.fingerprint().as_data()
     try:
-        basis = sketch_readings.of(ctx.root, held, product, proposal, limits, ctx.on.isoformat())
+        most = limits.judging.answers_bytes
+        basis = sketch_readings.of(ctx.root, held, product, proposal, most, ctx.on.isoformat())
         case = _case(ctx.root, held, proposal, basis, before)
         acting.consent(ctx, _question(case, basis, limits), decided)
         verdicts = fact_judging.judge(ctx.root, case, limits, OF_A_SKETCH)

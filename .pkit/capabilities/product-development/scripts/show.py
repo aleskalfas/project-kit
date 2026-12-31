@@ -67,7 +67,7 @@ from _lib.research import notes
 from _lib.sketches import sketch_lines, sketches
 from _lib.sketches.kept_views import kept_view_lines
 from _lib.sketches.requests import sketch_request_lines
-from _lib.sketches.reviews import sketch_review_lines
+from _lib.sketches.reviews import sketch_picture_lines, sketch_review_lines
 
 #: How a verdict that does not count reads, by how its fingerprint stands.
 _NOT_COUNTING = {
@@ -218,15 +218,16 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 
 def _reviewed(ctx: Context, held: Holdings, kind: str, record: Record) -> None:
     """What the fact review found of a sketch request, or of the one a sketch's latest version was
-    drawn for (DEC-015 point 7)."""
+    drawn for, and of the pictures drawn for it (DEC-015 points 6 and 7)."""
     if kind == ids.SKETCH_NAMESPACE:
         request = sketches.request_of(held, sketches.latest(record.data))
     else:
         request = record
     if request is not None:
         product = field_places.product_of(request)
-        for line in sketch_review_lines.request_lines(ctx.root, held, product, request.data):
-            ctx.say(line)
+        for lines in (sketch_review_lines.request_lines, sketch_picture_lines.request_lines):
+            for line in lines(ctx.root, held, product, request.data):
+                ctx.say(line)
 
 
 def _judged(ctx: Context, held: Holdings, of: str, record_id: str, record: Record) -> None:

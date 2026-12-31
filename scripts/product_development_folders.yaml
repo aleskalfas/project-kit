@@ -90,6 +90,9 @@ folders:
       - fact_judging
       - fact_limits
       - fact_passages
+      - fact_picture_faults
+      - fact_picture_judging
+      - fact_picture_reviews
       - fact_questions
       - fact_readings
       - fact_reviewer
@@ -210,8 +213,12 @@ folders:
     holds: >-
       Holding what a sketch says of real things against what research found.
     modules:
+      - sketch_finished_pictures
       - sketch_judging
       - sketch_names
+      - sketch_picture_judging
+      - sketch_picture_lines
+      - sketch_picture_reviews
       - sketch_proposal
       - sketch_readings
       - sketch_review_files
