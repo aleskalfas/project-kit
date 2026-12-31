@@ -1282,7 +1282,7 @@ A token file is a JSON file of the brand's version folder. It holds groups and t
 - **Each key** of a group is a segment of a token path.
 - **The types:** `color` is sRGB, `{colorSpace: srgb, components, alpha, hex}`: three `components` and an `alpha`, each from 0 to 1. `alpha` and `hex` (`#rrggbb`) may be left out. A colour may also hold [gradients](#gradients). `dimension` is `{value, unit: px}`. `fontFamily` is a name, or a list of names. `fontWeight` is a number from 1 to 1000. `number` is a number. `typography` holds exactly `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing` and `lineHeight`.
 - **An alias**, `{a.b}`, takes another token's value, of the same type. A typography's member may alias too. An alias that leads nowhere, or a loop of aliases, fails.
-- **One path,** a token in one file, is never a group in another.
+- **One path,** a token in one file, is never a group that holds tokens in another.
 
 ### The Resolver document
 
