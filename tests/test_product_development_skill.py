@@ -33,6 +33,7 @@ from ruamel.yaml import YAML
 from project_kit import refs
 from project_kit.cli import agents_appoint
 from tests import product_development_world as pd
+from tests.product_development_review import reviewed
 from tests.product_development_world import DECIDED, World, kept, ok
 
 REPO = Path(__file__).resolve().parent.parent
@@ -368,10 +369,11 @@ def _in_the_tree(here: World, named: Sequence[str]) -> None:
 
 
 def _requested(here: World, given: Sequence[str]) -> dict[str, Any]:
-    """The one request the café holds, once it is written with the words `given`."""
-    ok(here, "sketch_request_new", *given)
+    """The one request the café holds, once its words `given` were judged and it is written."""
+    assert given[-1] == DECIDED
+    reviewed(here, "sketch_request_new", *given[:-1])
     home = f"{pd.LOCATION}/products/cafe"
-    [request] = (here.root / home).glob("cafe--rq-*.yaml")
+    [request] = (here.root / home).glob("cafe--rq-*[!w].yaml")
     return kept(here, f"{home}/{request.name}")
 
 

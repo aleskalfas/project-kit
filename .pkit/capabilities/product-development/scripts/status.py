@@ -20,7 +20,8 @@ project, each field place with its open questions under it, the models of its fi
 known of each compared one, and the statements, marks and field pictures nobody was asked about,
 which model they are of, its element tree, each element with its mark and what it is for, its open
 sketch requests, each with its question, what it serves and the latest start of a sketcher on it,
-its sketches, those set aside marked, and apart those saved unopened, each with why, its shaping,
+its sketches, those set aside marked, and apart those saved unopened, each with why, and those of
+how something real was that no fact review judged (DEC-015 point 7), its shaping,
 how many skeleton points and variations it holds and the open shaping points of the skeleton and of
 each variation tried, and each of its records that needs a look, with why, then what an element
 takes after, and its kept views and then its sketches last, in the order to draw them again (DEC-001
@@ -48,6 +49,7 @@ from _lib.records.elements import element_lines
 from _lib.records.shaping import shaping_lines
 from _lib.sketches import sketch_lines
 from _lib.sketches.requests import sketch_request_lines
+from _lib.sketches.reviews import sketch_review_lines
 
 
 def parser() -> argparse.ArgumentParser:
@@ -141,6 +143,8 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     for line in sketch_lines.product_lines(held, product, "    "):
         ctx.say(line)
     for line in sketch_lines.unopened_lines(held, product, "    "):
+        ctx.say(line)
+    for line in sketch_review_lines.unreviewed_lines(held, product, "    "):
         ctx.say(line)
     for line in shaping_lines.status_lines(held, product, "    "):
         ctx.say(line)

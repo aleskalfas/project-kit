@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import hashlib
 import re
+import secrets
 import textwrap
+import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -61,8 +63,8 @@ _PARTS = r"[\s\u2010-\u2015-]+"
 
 @dataclass(frozen=True)
 class Passage:
-    """A passage: the slug of its evidence record, its words on one line, and what tells whether
-    they changed."""
+    """A passage: the slug of its evidence record, its words on one line and in one Unicode form
+    (`composed`), and what tells whether they changed."""
 
     slug: str
     words: str
@@ -70,12 +72,12 @@ class Passage:
 
     def holds(self, name: str) -> bool:
         """Whether its words hold `name`, however it is written in capitals."""
-        return name.casefold() in self.words.casefold()
+        return composed(name).casefold() in self.words.casefold()
 
     def quoted(self, quote: str) -> str | None:
         """The words of the passage that `quote` gives, as the passage writes them. None where they
         do not stand in it from one whole word to another."""
-        asked = one_line(quote).translate(_MARKS)
+        asked = composed(one_line(quote)).translate(_MARKS)
         whole = rf"(?<!{_SPACED}){re.escape(asked)}(?!{_SPACED})"
         found = re.search(whole, self.words.translate(_MARKS))
         return self.words[found.start() : found.end()] if found else None
@@ -85,6 +87,12 @@ class Passage:
         """How a file gives it."""
         lines = textwrap.wrap(self.words, _WIDTH, break_on_hyphens=False)
         return "\n".join([f"passage {self.slug}", *(f"{_INDENT}{each}" for each in lines)])
+
+
+def composed(text: str) -> str:
+    """`text` in the one Unicode form passages and quotes are compared in, so that an accented
+    letter is one sign however a page or an agent wrote it."""
+    return unicodedata.normalize("NFC", text)
 
 
 def words_in(text: str) -> float:
@@ -109,12 +117,21 @@ def of_product(root: Path, location: str, product: str) -> dict[str, Passage]:
         return {}
     if odd := [slug for slug in records if not _SLUG.fullmatch(slug)]:
         raise Refused(f"`{rel}` holds {len(odd)} records whose id is no slug: `pkit data validate`")
-    found = {slug: one_line(as_text(each.get("excerpt")) or "") for slug, each in records.items()}
+    found = {
+        slug: composed(one_line(as_text(each.get("excerpt")) or ""))
+        for slug, each in records.items()
+    }
     return {slug: _passage(slug, words) for slug, words in found.items() if words}
 
 
 def _passage(slug: str, words: str) -> Passage:
     return Passage(slug, words, hashlib.sha256(words.encode("utf-8")).hexdigest()[:16])
+
+
+def new_code() -> str:
+    """A code for a file's last line. It begins with a letter, since one of digits alone can come
+    back as a number."""
+    return secrets.choice("abcdef") + secrets.token_hex(4)[1:]
 
 
 def file_of(passages: Iterable[Passage], code: str) -> str:

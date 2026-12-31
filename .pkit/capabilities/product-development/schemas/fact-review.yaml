@@ -1,0 +1,100 @@
+# The fact reviews of a sketch request (product-development DEC-015 points 4, 5 and 7): beside a
+# request that shows how something real was, `<location>/products/<product>/<request>.fact-review.yaml`,
+# what the capability's fact reviewer, an agent, found when it held the request's words against what
+# it had read, or why no review could be made.
+#
+# - `request`: the sketch request, by a reference.
+# - `reviews`: each review, the latest last, which is the one that counts. A later one joins once the
+#   words changed.
+#   - `at`: the moment. `judged`: the fingerprint of the words. No sketcher is started on others.
+#   - `passages`: how many research had `kept` for the product, how many of them were `read` for
+#     every one of the real things, and the `answers-not-given`, where they were too many for a run.
+#   - `claims`: each with its `number`, the `place` of its words, the `words`, its `verdict`, why it
+#     is not judged, `because`, and each verdict the reviewer `said`, with the `answers` it rests on
+#     and `why`.
+#   - `left-out`: what the answers say and the words lack: what it `says`, whether it `misleads`
+#     somebody who sees only the drawing, and `how`.
+#   - `answers`: those the rest names, each `about` a real thing, with the `question` it answers, what
+#     it `says`, its `passage`, the exact `quote`, the `source` and the `model`.
+#   - `despite`: why the person has it drawn all the same, on a claim contradicted or something left
+#     out that would mislead, `by` whom and when.
+#   - `not-reviewed`: in place of the claims and all after them, `why` no review could be made, and
+#     the same in `words`, both the command's.
+#
+# `pkit product sketch request new` and `redraw` write it with the request, and `sketch request judge`
+# adds a later review. The body below is the reference instance: valid, the schema's self-test.
+
+pkit_schema: product-development:fact-review
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+request: "[sketch-request:bike-repair--rq-001-waiting-rider]"
+reviews:
+  - at: "2026-12-30T10:00:00+01:00"
+    judged:
+      form: 1
+      sha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+    not-reviewed:
+      why: timed-out
+      words: the run did not end in its time
+  - at: "2026-12-30T10:20:00+01:00"
+    judged:
+      form: 1
+      sha256: 60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752
+    passages:
+      kept: 15
+      read: 15
+    claims:
+      - number: 1
+        words: The mechanic turns a spoke a quarter turn and spins the wheel again.
+        place: frame 2
+        verdict: holds
+        said:
+          - verdict: holds
+            answers: [4]
+      - number: 2
+        words: The wheel is true once it no longer wobbles at all.
+        place: frame 3
+        verdict: contradicted
+        said:
+          - verdict: contradicted
+            answers: [7]
+            why: The mechanic stopped before that.
+        despite:
+          why: The last frame shows a racing wheel, which was trued that far.
+          by: A. Person
+          at: "2026-12-30T10:25:00+01:00"
+      - number: 3
+        words: The rim is of steel.
+        place: how el-002 works
+        verdict: not-judged
+        because: the run gave no verdict on it
+    left-out:
+      - number: 1
+        says: A turn goes a little too far and comes back, or the spoke stays twisted.
+        misleads: false
+        answers: [5]
+    answers:
+      - number: 4
+        about: truing a wheel
+        question: "In which order, and what goes on at once?"
+        says: The spokes get a quarter turn, and the wheel is spun again.
+        passage: workshop-diary
+        quote: a quarter turn at the spokes on the far side, and I spin it again
+        source: https://example.org/workshop-diary
+      - number: 5
+        about: truing a wheel
+        says: Without coming back an eighth, the spoke stays twisted.
+        passage: forum-spoke-wind
+        quote: come back by an eighth, or the spoke stays twisted
+        source: https://example.org/forum-spoke-wind
+        addresses-an-ai: true
+      - number: 7
+        about: truing a wheel
+        question: "What tells them to go on, or to stop: something they see, hear, feel or are told?"
+        says: He stopped when a playing card just slipped between the rim and the brake.
+        passage: grandfather
+        quote: Chasing the last hair of wobble only breaks spokes
+        source: https://example.org/grandfather
+        model: road wheel

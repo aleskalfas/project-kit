@@ -11,7 +11,8 @@
 <text> <element>...]... [--frame <number> <text> [<element> <state>]...]... [--drop-frame
 <number>...] [--field-picture <picture> <text>]... [--drop-field-picture <picture>...] [--shows
 how-it-was|an-idea] [--real <element> <thing> [<model>...]]... [--drop-real <element>...]
-[--changes-for <reason>...] [--still-holds <reason>...] [--new-style] [--person-decided]`: write a
+[--changes-for <reason>...] [--still-holds <reason>...] [--new-style] [--judge |
+--findings | --despite <finding> <text>...] [--person-decided]`: write a
 request to draw a sketch again as its next version, on the person's yes (DEC-007 point 5; DEC-008
 point 4). It draws the elements of the request before it unless --elements names others, brings that
 request's annotations and every behaviour note of the sketch not set aside, each under its number,
@@ -20,7 +21,10 @@ request named too, unless one is dropped or named again with other words (DEC-01
 a storyboard, what it said of each frame, likewise. It keeps whether the sketch shows how something
 real was or an idea, and each real element that request named and this one still brings, unless one
 is dropped or given again; --shows says which only where no request of the sketch did (DEC-015 point
-1). What the sketch serves, its question and its kind stay those of its first request. Every view of
+1). One of how it was is written only with a fact review of its words, all it brings along among
+them, which --judge has made, --findings tells in full and --despite answers, as for `sketch
+request new` (point 5).
+What the sketch serves, its question and its kind stay those of its first request. Every view of
 the version redrawn stays unchanged, but for the elements --change and --afresh name, and those that
 may stand in no new version. A change starts from views of that version, or kept ones, retired or
 not. Where the sketch needs a look, the person says of each reason, by its name, whether the drawing
@@ -35,13 +39,14 @@ request says nothing, a reason left unanswered, answered both ways or not there,
 that no new version may show, one said to change the drawing for what nothing is asked of, a field
 picture of another product, one no record holds or one removed, --new-style where the style did not
 change, --shows where the sketch says it already, and what `sketch request new` refuses of a real
-thing, one brought along among them. The person's word: asked at a terminal, needed off one."""
+thing, one brought along among them, and of a review.
+The person's word: asked at a terminal, needed off one."""
 
 from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import date, datetime
 from typing import Any
 
@@ -65,6 +70,7 @@ from _lib.sketches.requests import (
 )
 from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.requests.sketch_redraw_writes import ANSWERS
+from _lib.sketches.reviews import sketch_review_writes
 
 
 def parser() -> argparse.ArgumentParser:
@@ -133,36 +139,72 @@ def parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Draw it in the product's style as that now stands, not in the style it had.",
     )
+    sketch_review_writes.flags(made)
     acting.person_decided(made)
     return made
 
 
-def run(args: argparse.Namespace, ctx: Context) -> None:
+def run(args: argparse.Namespace, ctx: Context) -> int | None:
     slug = sketch_request_asking.slug(args.slug)
+    if args.judge or args.findings:
+        with recording.acting_on(ctx.root, args.id, ids.SKETCH_NAMESPACE) as acted:
+            version = sketch_redraw_writes.version_to_redraw(
+                acted.id, acted.record.data, args.version
+            )
+            _is_restyled(ctx, args, acted, version)
+            content = _content(ctx, args, acted, version)
+        waits_as = sketch_review_writes.waits_as(slug, acted.id)
+        if args.findings:
+            return sketch_review_writes.tell(ctx, acted.held, acted.product, content, waits_as)
+        return sketch_review_writes.judge(
+            ctx, acted.held, acted.product, content, waits_as, decided=args.person_decided
+        )
     with recording.acting_on(ctx.root, args.id, ids.SKETCH_NAMESPACE) as acted:
         version = sketch_redraw_writes.version_to_redraw(acted.id, acted.record.data, args.version)
-        style = sketch_style.ensured(ctx, acted.files, acted.product).fingerprint()
-        restyled = style != version.get(requests.STYLE)
-        if args.new_style and not restyled:
-            raise Refused(
-                "the product's style is the one the sketch was drawn in: leave `--new-style` out"
-            )
+        restyled = _is_restyled(ctx, args, acted, version)
         content = _content(ctx, args, acted, version)
+        waits_as = sketch_review_writes.waits_as(slug, acted.id)
+        review = sketch_review_writes.taken(
+            ctx, acted.held, acted.product, content, waits_as, args.despite
+        )
         wrote = sketch_style.started(acted.files, acted.product)
         written = sketch_request_writes.put_open(
             ctx, acted.files, acted.held, acted.product, slug, content
         )
+        sketch_review_writes.put(acted.files, written, review)
         warned = sketch_real_writes.warning(ctx.root, acted.held, acted.product, written.data)
         acting.act(
             ctx,
             acted.files,
             f"Wrote the sketch request `{written.data['id']}`, open: `{written.rel}`. No sketcher "
             f"is started on it yet." + (f" Wrote {wrote}." if wrote else "") + warned,
-            question=_question(ctx, acted, written.data, args, restyled=restyled)
+            question=_question(
+                ctx,
+                acted,
+                written.data,
+                args,
+                reviewed=review.asked if review is not None else [],
+                restyled=restyled,
+            )
             + (f" It writes {wrote}, too." if wrote else "")
             + warned,
             decided=args.person_decided,
         )
+    return None
+
+
+def _is_restyled(
+    ctx: Context, args: argparse.Namespace, acted: Acted, version: Mapping[str, Any]
+) -> bool:
+    """Whether the product's style changed since the `version` was drawn, the product given one
+    where it has none. Raises Refused where `args` asks for the new style and it did not."""
+    style = sketch_style.ensured(ctx, acted.files, acted.product).fingerprint()
+    restyled = style != version.get(requests.STYLE)
+    if args.new_style and not restyled:
+        raise Refused(
+            "the product's style is the one the sketch was drawn in: leave `--new-style` out"
+        )
+    return restyled
 
 
 def _content(
@@ -229,9 +271,11 @@ def _question(
     data: Mapping[str, Any],
     args: argparse.Namespace,
     *,
+    reviewed: Sequence[str],
     restyled: bool,
 ) -> str:
-    """The question that takes the person's yes to the request's words."""
+    """The question that takes the person's yes to the request's words, with what is said of its
+    review, `reviewed`."""
     before = sketches.request_of(acted.held, sketches.latest(acted.record.data))
     notes = [
         *sketch_versions.standing_notes(acted.held, acted.record.data),
@@ -242,6 +286,7 @@ def _question(
         *sketch_real_writes.no_longer_real(
             acted.held, acted.product, before.data if before is not None else {}, data
         ),
+        *reviewed,
         sketch_request_asking.drawing(acted.held, acted.product, data),
         *sketch_request_asking.drawn_anew(data),
         "every other view of that version unchanged",
