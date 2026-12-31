@@ -4,10 +4,12 @@ judged and nothing is drawn yet (visual-communication DEC-095 point 6).
 - **A declared pair over a gradient** (`pair_shortfall`) fails where no colour the gradient runs
   through passes. Where only some fall short, the version states the weakest ratio as a fact,
   since the check of contrast as drawn (`contrast`) decides there.
+- **What is see-through under a declared pair** (`see_through`), its plain colour or some
+  stops of its gradient, which leaves the pair to the check as drawn.
 - **An order's text against one of its ends** (`sides`, `compared`): lighter or darker than the
   end's plain colour, and than each colour its gradient runs through.
 
-`tokens` calls both as it judges a brand. Standard library, `_lib.findings`, `_lib.gradients`
+`tokens` calls each as it judges a brand. Standard library, `_lib.findings`, `_lib.gradients`
 and `_lib.wcag` only.
 """
 
@@ -65,6 +67,24 @@ def pair_shortfall(
             where=pair.under,
         )
     return None
+
+
+def see_through(role: str, under: gradients.Colour) -> tuple[str, str] | None:
+    """What of the colour `under` of `role` is see-through, in words, and what to give an opaque
+    colour in its place: its plain colour, or where that is opaque, each see-through stop of its
+    gradient. None where neither is."""
+    if float(under.get("alpha", 1)) < 1:
+        return f"`{role}` is translucent", f"`{role}`"
+    held = gradients.of(under)
+    stops = gradients.see_through_stops(held) if held is not None else {}
+    if not stops:
+        return None
+    named = " and ".join(f"stop {place} (at {position:g})" for place, position in stops.items())
+    return (
+        f"`{role}` is opaque in its plain colour, but its `{gradients.FILL}` is see-through at "
+        f"{named}",
+        "that stop" if len(stops) == 1 else "those stops",
+    )
 
 
 def contrast_over(text: gradients.Colour, under: gradients.Gradient) -> tuple[float, float]:
