@@ -14,13 +14,14 @@ and names no harness.
   manifest registers.
 - :func:`read` reads the session: its process, named by the backbone
   (`recorded_processes`), only once a null signal finds a process with the declared
-  id in this command's process space (ADR-103 point 5) and the command shows that it
-  is the session's (`session_process`, ADR-125 point 3), and its messaging address
-  only where it names that process as the declaration says (ADR-103 point 5).
+  id in this command's process space and the command shows by more than the id that it
+  is the session's (`session_process`), and its messaging address only once that signal
+  finds that process and the address names it as the declaration says (ADR-103 point 5).
 - :func:`reply` brings a message's reply address into the address's form.
 - :func:`reader` gives `recorded_processes` the command that asks: its process
   space, whether the declaration names its platform for a reading by the id
-  alone, and its session's process for that reading's guard (ADR-103 point 4).
+  alone, and, for that reading's guard, its session's process where the same check
+  shows it (ADR-103 point 4).
 
 A command that finds a session runs on the agent's call, whatever these checks
 find (ADR-103 point 5, "The agent's call stands"). The declaration lies in the
@@ -283,11 +284,16 @@ def session_pid(found: Found, env: Mapping[str, str]) -> int | None:
 def reader(root: Path, found: Found, env: Mapping[str, str], system: rp.System) -> rp.Reader:
     """The command that asks, for `recorded_processes`: its process space, derived
     for the repository; whether the declaration names its platform for a reading
-    by the id alone; and its session's process, which that reading signals first."""
+    by the id alone; and, there, its session's process, which that reading signals first,
+    only where this command shows it to be the session's."""
     space = rp.space_of(system.space(), rp.repository(root))
     declared = found.declaration
     id_alone = declared is not None and system.platform in declared.id_alone_platforms
-    return rp.Reader(space, system.platform, id_alone, session_pid(found, env))
+    pid = session_pid(found, env)
+    if declared is None or not id_alone or pid is None:
+        return rp.Reader(space, system.platform, id_alone)
+    why = _why_not_shown(declared, env, pid, system)
+    return rp.Reader(space, system.platform, id_alone, pid if why is None else None, why)
 
 
 def read(
@@ -341,22 +347,31 @@ def _process(
     declared: Declaration, env: Mapping[str, str], pid: int, asking: rp.Reader, system: rp.System
 ) -> tuple[str | None, str | None]:
     """The name of the session's process ``pid`` where this command shows that it is the
-    session's, else None with why (ADR-125 point 3)."""
-    if declared.program_variable is None:
-        return None, (
-            f"the adapter {declared.adapter} declares no program the session's process runs, so "
-            "nothing but its id tells it"
-        )
-    program = env.get(declared.program_variable, "").strip()
-    if not program:
-        return None, f"`{declared.program_variable}` names no program"
+    session's, else None with why (ADR-103 point 5)."""
     # Named first: a process this command descends from started before it, so the one shown
     # below held the id when it was named.
     named = rp.name(pid, asking, system)
     if named.name is None:
         return None, named.why
-    why = session_process.why_not_shown(pid, program, system)
+    why = _why_not_shown(declared, env, pid, system)
     return (named.name, None) if why is None else (None, why)
+
+
+def _why_not_shown(
+    declared: Declaration, env: Mapping[str, str], pid: int, system: rp.System
+) -> str | None:
+    """Why this command cannot show that the process ``pid`` is its session's, or None
+    where it can: the one check a name of it and a reading's guard rest on (ADR-103
+    points 4 and 5)."""
+    if declared.program_variable is None:
+        return (
+            f"the adapter {declared.adapter} declares no program the session's process runs, so "
+            "nothing but its id tells it"
+        )
+    program = env.get(declared.program_variable, "").strip()
+    if not program:
+        return f"`{declared.program_variable}` names no program"
+    return session_process.why_not_shown(pid, program, system)
 
 
 def _address(

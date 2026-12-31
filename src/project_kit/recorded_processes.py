@@ -38,7 +38,8 @@ read, and no form this module does not know, reads as *ended*.
 
 **By the id alone** (point 4): where the start time cannot be compared, a null
 signal stands in only on a platform the adapter's declaration names, and only
-once the same signal finds the process of the session this command runs in.
+once the same signal finds the process of the session this command runs in, shown to
+be that session's by more than its id (`session_process`, point 5).
 
 The operating system is reached through a :class:`System`, so a test gives its
 own. Failure-posture neutral: each answer says what it found, and each part that
@@ -504,12 +505,15 @@ def parse(text: object) -> Name | None:
 class Reader:
     """The command that asks: the process space it runs in, the platform, whether
     the adapter's declaration names that platform for a reading by the id alone,
-    and the process of the session it runs in, as the declaration names it."""
+    and the process of the session it runs in, given only where the command showed it to
+    be that session's (point 5). ``session_why`` says why a session's process was not
+    shown, None where it was or no session runs the command."""
 
     space: Space
     platform: str
     id_alone: bool = False
     session_pid: int | None = None
+    session_why: str | None = None
 
 
 @dataclass(frozen=True)
@@ -607,7 +611,7 @@ def _read_one(text: object, reader: Reader, system: System) -> Answer:
 
 def _by_id_alone(text: object, pid: int, unread: str, reader: Reader, system: System) -> Answer:
     """ADR-103 point 4: by the id alone, only on a declared platform, and only once
-    the same signal finds this command's own session's process."""
+    the same signal finds this command's own session's process, shown to be its."""
     if not reader.id_alone:
         return Answer(
             text,
@@ -617,9 +621,12 @@ def _by_id_alone(text: object, pid: int, unread: str, reader: Reader, system: Sy
             f"{reader.platform}",
         )
     if reader.session_pid is None:
-        return Answer(
-            text, CANNOT_TELL, None, f"{unread}, and this command runs in no session to guard by"
+        unguarded = (
+            "this command runs in no session to guard by"
+            if reader.session_why is None
+            else f"this command cannot show its own session's process: {reader.session_why}"
         )
+        return Answer(text, CANNOT_TELL, None, f"{unread}, and {unguarded}")
     if system.signal(reader.session_pid) != FOUND:
         return Answer(
             text,

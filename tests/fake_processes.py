@@ -47,6 +47,19 @@ class FakeSystem:
 #: The program the harness of a test runs.
 HARNESS = "/opt/harness/bin/harness"
 
+#: A declaration of a session, as an adapter of a test ships it.
+DECLARED = """\
+schema_version: 1
+process:
+  variable: HARNESS_PID
+  program_variable: HARNESS_PROGRAM
+messaging:
+  variable: HARNESS_SOCKET
+  reply_prefix: "uds:"
+  names_process: '/tmp/socks/(?P<pid>[1-9][0-9]*)\\.sock'
+id_alone_platforms: [linux]
+"""
+
 
 def in_session(pid: int, **changed: Any) -> FakeSystem:
     """A system whose session's process ``pid`` runs :data:`HARNESS`, and this command two

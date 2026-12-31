@@ -32,6 +32,8 @@ pkit:
         - src/project_kit/harness_session.py
         - src/project_kit/harness_support.py
         - src/project_kit/install.py
+        - src/project_kit/recorded_processes.py
+        - src/project_kit/session_process.py
         - src/project_kit/loaded_rules.py
         - src/project_kit/permissions.py
         - src/project_kit/schemas_validate.py
@@ -251,14 +253,16 @@ Its keys:
 
 - `schema_version`: `1`. The backbone refuses a version it does not read, and a key it does not know.
 - `process.variable`: the environment variable that holds the id of the session's process, in a command the session's shell runs. That process ends when the session ends. A command whose environment does not set the variable runs in no session.
-- `process.program_variable`, left out where the harness names no such program: the environment variable that holds the path of the program that process runs. In a sandbox's own process space, the id may be another process's. So the backbone takes a process for the session's only where it runs this program and the command descends from it.
-  - **Left out:** a command still finds its session, and the backbone gives no process for it, since nothing but the id would tell it.
+- `process.program_variable`, left out where the harness names no such program: the environment variable that holds the path of the program that process runs. In a sandbox's own process space, the id may be another process's. So the backbone takes a process for the session's only where the command descends from it and the process runs this program.
+  - **What rests on it:** the name the backbone gives the session's process, and any reading of a process by its id alone. The first process of a process space never counts as the session's.
+  - **Left out:** a command still finds its session, and the backbone gives no process for it, since nothing but the id would tell it. The backbone reads no process by its id alone either.
+  - **Replaced on the disk:** where the program's file is replaced while the session runs, as by an update, the process may not be shown to run it. The command then finds its session, and may get no process for it.
 - `messaging`, left out where the harness gives no messaging between sessions:
   - `variable`: the environment variable that holds the session's messaging address. The harness delivers messages to the session at that address.
   - `reply_prefix`: what a message's reply address carries before that address. So the backbone brings both into one form.
   - `names_process`: a pattern in Python's dialect that matches a whole address. Its group `pid` names the process the harness names the address after.
   - **No user in an address.** The backbone gives no address of any other form. A part that records a session may put its address where every reader of the tracker sees it. So the pattern admits only a form that names no user.
-- `id_alone_platforms`: each platform where a null signal was measured to tell a running process id from a free one, as Python names it (`darwin`, `linux`). The backbone may read a process by its id alone there. The list names a platform only once that was measured there, and never makes a command read by less than it can.
+- `id_alone_platforms`: each platform where a null signal was measured to tell a running process id from a free one, as Python names it (`darwin`, `linux`). The backbone may read a process by its id alone there, once the command shows its own session's process. The list names a platform only once that was measured there, and never makes a command read by less than it can.
 
 How it is read:
 
