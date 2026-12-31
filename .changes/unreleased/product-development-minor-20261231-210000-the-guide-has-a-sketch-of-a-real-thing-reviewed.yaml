@@ -20,5 +20,10 @@ body: >
   something was is asked for, since it needs a review, or one that was tried.
   The guide says so, with what costs nothing: what the sources say, in words, or
   the pictures research kept.
+  Nothing is judged twice by a slip: where a review stands of these very words,
+  or of this very drawing, `--judge`, `pkit product sketch request judge` and
+  `pkit product sketch judge` say so, print it again and start nothing.
+  `--again` has them judged once more. A later reading, of things your yes did
+  not name, asks for a sum of its own.
   The skill has a new part for it, `fact-review.md`. The next `pkit sync`
   deploys the guide, whose shell may now start these reviews.

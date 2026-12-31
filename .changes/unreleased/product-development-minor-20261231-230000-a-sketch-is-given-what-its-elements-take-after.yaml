@@ -13,7 +13,10 @@ body: >
   with its model, how many more there are, and that no reviewer judged them. It
   shows each that goes against what to take, by `--goes-against`, and what was
   found otherwise, by `--otherwise`. *Not found* stands only where the passages
-  were searched for it, and else it reads *not written yet*. No passage, no
+  were searched for it, and else it reads *not written yet*. Beside such a line
+  the question names each piece of the thing that may answer it, and lists what
+  your notes keep open at its field place. A line brought though it goes against
+  your words is marked so for the sketcher, under `goes-against`. No passage, no
   source, no guess and nothing a finding or a reading claims is brought, and a
   line that rests on a passage that addresses an AI is held back. A redraw
   proposes the same lines, as the field then stands. They lie in
@@ -24,6 +27,8 @@ body: >
   hand-back gains the optional keys `read-takes-after`,
   `differs-from-takes-after` and `takes-after-suggests`, and a sketch whose
   hand-back does not say that the lines were read says so in `show` and
-  `status`. The sketcher point keeps its version: a sketcher that never opens
+  `status`. What a sketcher notes as differing or suggests, `sketch add` prints
+  for whoever started it to tell you, since no file keeps it, and `sketch check`
+  names each picture it wrote. The sketcher point keeps its version: a sketcher that never opens
   the file still keeps its promise. A request written before this stays valid,
   and to draw its sketch again you say once what is brought.
