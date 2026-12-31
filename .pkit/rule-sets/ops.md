@@ -154,6 +154,12 @@ rules:
     pkit:
       friction:
         unanchored-because: "A rule about how an agent talks with the person; no record or file carries it out."
+  RS-OPS-026:
+    status: proposed
+    origin: {decision: COR-086}
+    pkit:
+      friction:
+        anchors: {record: ["COR-086#1", "COR-086#2"]}
 ---
 
 *Operational rules shipped by the methodology core, kept as the backbone's loaded rule set `OPS` (COR-068). The loaded file is generated from `.pkit/rule-sets/ops.md`, where the set is authored, by `pkit rule-sets generate`; a project that receives them by sync edits neither (core rule 1). A rule cites the record or issue its reason lives in, and where it cites neither, its origin in the set holds the reason: read it when the why is not obvious, and keep the rule meanwhile. Every layer's rules bind at once: core's, each installed capability's and the project's. A capability's rules and a project's add to core's and never loosen them, and where a rule cannot be kept with one of a layer above it, the upper layer's binds (COR-070).*
@@ -237,6 +243,12 @@ Violating any of these breaks the methodology's invariants. Treat them as gates,
 ### RS-OPS-018 — Reference by meaning, then identifier
 
 **Reference by meaning, then identifier.** Where a person will read what you write, say what each rule, record, issue, pull request, commit or other thing known by a code says or is, then give its code in brackets: "closed the login timeout fix (#214) and the retry limit (#215)", not "closed #214, #215". Use its title, looked up if need be, or a short plain summary. Once named, a short name may stand for it, never the code alone. A code in brackets that cites where a statement comes from meets this rule, and text a tool reads, such as a command, a branch name, a closing keyword or data, keeps the form the tool needs. Use no glyph such as § (project-kit#13; project-kit#3590).
+
+## Thinking a question through
+
+### RS-OPS-026 — Try no idea of an open question before a person's go
+
+**Try or build no idea of an open scratchpad note before a person says go for it (COR-086).** A trial is anything whose result would speak for or against an idea, a comparison over old data included. First write the ideas side by side, and ask the person whether one is missing. A yes counts as a go only once they have read that text, and only for the ideas it names.
 
 ## Working across repositories
 
