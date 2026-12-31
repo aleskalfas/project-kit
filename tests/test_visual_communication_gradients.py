@@ -299,6 +299,41 @@ def test_a_colour_holds_its_gradients_and_nothing_else_there(tmp_path: Path, giv
     assert (found.code, found.where) == ("tokens-shape", "accent")
 
 
+@pytest.mark.parametrize(
+    ("place", "lone", "fix"),
+    [
+        (("scheme", "accent"), "gradient", "`$value`"),
+        (("scheme", "accent"), "line-gradient", "`$value`"),
+        (("scheme",), "gradient", "the token of each colour"),
+        ((), "gradient", "the token of each colour"),
+    ],
+    ids=["a-fills", "a-lines", "a-group-of-tokens", "the-files-top"],
+)
+def test_a_gradient_with_no_value_beside_it_gives_nothing_and_asks_for_attention(
+    tmp_path: Path, place: tuple[str, ...], lone: str, fix: str
+) -> None:
+    """It fails nothing, as `tight-lines` in a group's `$extensions` does not (DEC-053 point
+    4), and the token keeps what the base file gives it."""
+
+    def dark(given: dict[str, Any]) -> None:
+        node = given
+        for name in place:
+            node = node[name]
+        node.pop("$value", None)
+        node["$extensions"] = {KEY: {lone: TAIL if lone == "line-gradient" else STRAIGHT}}
+
+    brand = read_brand(tmp_path, lambda given: None, dark)
+
+    assert [each.code for each in brand.findings] == ["gradient-alone"]
+    [found] = brand.findings
+    assert (found.level, found.where) == (findings.ATTENTION, ".".join(place))
+    assert found.file.endswith("tokens/dark.tokens.json")
+    assert found.who == "the releaser of the brand `test-brand`"
+    assert f"`{lone}`" in found.message
+    assert fix in found.fix
+    assert brand.gradients_of("accent", {"colour-scheme": "dark"}) == {}
+
+
 # --- a brand's pairs --------------------------------------------------------------------------
 
 
@@ -348,6 +383,32 @@ def test_a_pair_s_plain_colour_still_fails_and_a_see_through_stop_leaves_it_to_t
 
     assert on_the_ground(plain) == ([f"pair-contrast {findings.FAILS}"], [])
     assert on_the_ground(clear) == ([f"pair-translucent {findings.ATTENTION}"], [])
+
+
+@pytest.mark.parametrize(
+    ("plain", "first", "said", "mended"),
+    [
+        (1, 1, "its `gradient` is see-through at stop 2 (at 1) in", "that stop"),
+        (1, 0.5, "see-through at stop 1 (at 0) and stop 2 (at 1) in", "those stops"),
+        (0.5, 1, "`background` is translucent", "`background`"),
+    ],
+    ids=["one-stop", "two-stops", "the-plain-colour"],
+)
+def test_a_see_through_pair_names_what_is_see_through(
+    tmp_path: Path, plain: float, first: float, said: str, mended: str
+) -> None:
+    stops = ((0, {**WHITE, "alpha": first}), (1, {**WHITE, "alpha": 0.5}))
+    brand = read_brand(tmp_path, ground(*stops, plain={**WHITE, "alpha": plain}))
+
+    [found] = [
+        each
+        for each in brand.findings
+        if "`text-primary` on" in each.message and "`default`" in each.message
+    ]
+    assert found.code == "pair-translucent"
+    assert said in found.message
+    assert ("is translucent" in found.message) == (plain < 1)
+    assert found.fix.startswith(f"give {mended} an opaque colour")
 
 
 # --- an order's steps and ends ----------------------------------------------------------------
@@ -1050,6 +1111,33 @@ def test_a_project_whose_own_brand_gives_gradients_passes_its_check_and_its_rele
     released = run_main(release, "test-brand", cwd=root)
     assert released.returncode == 0, released.stderr
     assert failing() == []
+
+
+def test_the_check_reports_a_gradient_a_modes_file_gives_alone_and_says_what_to_write(
+    tmp_path: Path,
+) -> None:
+    """The dark file changes the accent's gradient alone, in place of the token whole. Written
+    as the fix says, it gives the gradient, and nothing is reported."""
+    root = own_project(tmp_path)
+    dark = version_folder(root, "test-brand", "1.0.0") / "tokens" / "dark.tokens.json"
+    whole = json.loads(dark.read_text(encoding="utf-8"))["scheme"]["accent"]
+
+    def reported() -> list[dict[str, Any]]:
+        return [
+            found
+            for found in checked(root)
+            if found["location"].endswith("tokens/dark.tokens.json#scheme.accent")
+        ]
+
+    edited(dark, lambda given: given["scheme"]["accent"].pop("$value"))
+    found = next(iter(reported()), None)
+    assert found is not None, "the check says nothing of the gradient"
+    assert found["severity"] == "warning"
+    assert "`scheme.accent` gives a `gradient` and a `line-gradient`" in found["message"]
+    assert "`$value`" in json.dumps(found)
+
+    edited(dark, lambda given: given["scheme"].update(accent=whole))
+    assert reported() == []
 
 
 def test_the_check_says_written_code_approximates_a_colour_with_a_gradient(tmp_path: Path) -> None:
