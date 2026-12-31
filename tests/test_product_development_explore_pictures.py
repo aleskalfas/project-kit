@@ -3,8 +3,9 @@ reports keep (DEC-010 point 10): how many there are, and the way to the page of 
 is built, or the command that builds it; that an explorer with no sketch says so first; and that one
 of a product with no picture says nothing of pictures.
 
-The page of all pictures is laid down as a file here, since only where it lies matters. Each page is
-read in a real browser, where `test_product_development_browser` has one."""
+One test has the page's own command build it, and follows the link to it. The others lay a file down
+in its place, since only that it lies there matters to them. Each page is read in a real browser,
+where `test_product_development_browser` has one."""
 
 from __future__ import annotations
 
@@ -20,10 +21,13 @@ from tests import test_product_development_explore as cart
 from tests.in_process import route_pkit
 from tests.product_development_field_place import with_a_report
 from tests.product_development_pages import WINDOWS, amiss
+from tests.product_development_site import imaging_library
 from tests.product_development_viewer import PRODUCT, REPORT, Viewer
 from tests.product_development_world import DECIDED, World, ok
 from tests.test_product_development_all_pictures import report_like
 from tests.test_product_development_browser import shared_browser_in
+
+__all__ = ["imaging_library"]
 
 FOLDER = ".agent-workspace/product-development"
 COMMAND = "pkit product research show-pictures --product {}"
@@ -87,17 +91,21 @@ def test_an_explorer_with_no_sketch_says_so_first_and_then_where_the_pictures_ar
     assert page.ask(LEAD_OUT) == [] and page.messages == []
 
 
-def test_it_leads_to_the_page_of_all_pictures_where_that_lies_on_the_computer(
+@pytest.mark.process("the page's copies are made by the library's one process, whole path held")
+@pytest.mark.usefixtures("imaging_library")
+def test_it_leads_to_the_page_of_all_pictures_that_the_command_built(
     cafe: World, shared: Any
 ) -> None:
-    built = with_the_page_of_all(cafe)
+    ok(cafe, "research_show_pictures", "--product", PRODUCT, "--no-open")
     text = explorer(cafe)
     page = shared.open(text)
-    lead_to = [posixpath.normpath(f"{FOLDER}/explorer/{each}") for each in page.ask(LEAD_OUT)]
-    assert lead_to == [built]
+    [address] = page.ask(LEAD_OUT)
     assert str(cafe.root) not in text  # A page sent on tells nobody where the project lies.
     words = page.ask(WORDS)
     assert "on the computer" in words and "On a phone" in words and COMMAND[:20] not in words
+    built = cafe.root / posixpath.normpath(f"{FOLDER}/explorer/{address}")
+    led_to = shared.open(built.read_text(encoding="utf-8"))
+    assert led_to.ask("() => document.title") == f"All pictures: {PRODUCT}"
 
 
 def test_the_pictures_are_told_beside_the_sketches_too_each_products_own(
