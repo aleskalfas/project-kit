@@ -10,6 +10,7 @@ import dataclasses
 import json
 import re
 import time
+import unicodedata
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,7 @@ import pytest
 from tests import product_development_agents as agents
 from tests import product_development_world as pd
 from tests.in_process import route_pkit
+from tests.product_development_review import reviewed
 from tests.product_development_viewer import FINISHED, Handed, Viewer
 from tests.product_development_world import DECIDED, World, check_findings, ok, snapshot
 
@@ -193,14 +195,16 @@ def a_request(here: World) -> str:
         *("--element", "barista", "scene", "Makes the coffee", DECIDED),
     )
     knob, barista = (f"{PRODUCT}--el-{each}" for each in ("001-steam-knob", "002-barista"))
-    ok(
+    keep(here, {})
+    reviewed(
         here,
         *("sketch_request_new", PRODUCT, "--slug", "knob", "--kind", "storyboard"),
         *("--serves", PRODUCT, "--question", "How was the steam set?"),
         *("--elements", knob, barista, "--shows", "how-it-was"),
         *("--real", knob, "Steam knob", "--real", barista, "barista"),
-        *("--frame", "1", "It snaps open or shut", knob, "clicked shut", DECIDED),
+        *("--frame", "1", "It snaps open or shut", knob, "clicked shut"),
     )
+    keep(here, PASSAGES)
     return f"{PRODUCT}--rq-001-knob"
 
 
@@ -270,6 +274,16 @@ def test_it_says_what_it_may_cost_and_where_the_passages_go_and_waits_for_the_ye
         assert words in asked.out
     assert "go to the model's provider again" in asked.out
     assert reviewer.handed == [] and snapshot(here.root) == before
+
+
+def test_it_says_before_the_yes_how_many_calls_the_reading_takes(
+    here: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert "calls" not in here.run("research_read_passages", PRODUCT, *KNOB).out
+    # One call has the time of one run, so four files read one after another take four.
+    limited(monkeypatch, file_bytes=1, at_once=1)
+    asked = here.run("research_read_passages", PRODUCT, *KNOB).out
+    assert "it may take 4 calls of this command" in asked
 
 
 def test_no_run_starts_where_research_kept_no_passage(here: World, reviewer: Viewer) -> None:
@@ -429,6 +443,28 @@ def test_a_short_quote_is_kept_and_one_common_word_is_dropped_as_too_short_in_an
     told = read(here, *KNOB)
     assert [each["quote"] for each in kept(here)["steam knob"]["answers"]] == [short]
     assert f"Dropped 1 answer: 1 {answering.TOO_SHORT}." in told
+
+
+def test_an_accented_letter_is_one_sign_however_the_page_and_the_agent_wrote_it(
+    here: World, reviewer: Viewer
+) -> None:
+    apart = unicodedata.normalize("NFD", "La molette reste où on la lâche, même à moitié ouverte.")
+    keep(here, {"page": apart, "notice": unicodedata.normalize("NFC", apart)})
+    whole = unicodedata.normalize("NFC", "reste où on la lâche, même à moitié")
+    reviewer.answer = lambda handed: said(
+        handed,
+        an_answer("page", whole),
+        an_answer("notice", unicodedata.normalize("NFD", whole)),
+    )
+    read(here, *KNOB)
+    assert [each["quote"] for each in kept(here)["steam knob"]["answers"]] == [whole, whole]
+
+
+def test_a_files_code_is_never_a_number(here: World, reviewer: Viewer) -> None:
+    codes = {passing.new_code() for _ in range(200)}
+    assert all(each[0].isalpha() and len(each) == 8 for each in codes)
+    read(here, *KNOB)
+    assert code_of(reviewer.handed[0])[0].isalpha()
 
 
 def test_a_quote_as_long_as_the_brief_asks_is_long_enough_in_any_script(
@@ -610,7 +646,10 @@ def test_a_file_whose_code_the_answer_lacks_counts_as_not_read(
     reviewer.answer = lambda handed: said(
         handed, code="00000000" if "memoir" in in_file(handed) else code_of(handed)
     )
-    told = read(here, *KNOB)
+    done = here.run("research_read_passages", PRODUCT, *KNOB, DECIDED)
+    told = done.out
+    # What the others read is kept, and the call says all the same that a run failed.
+    assert done.code == 1
     assert "Read 3 of the 4 passages" in told
     assert "Not read, 1 passage: the answer does not show" in told
     assert "memoir" not in kept(here)["steam knob"]["read"]["worked"]

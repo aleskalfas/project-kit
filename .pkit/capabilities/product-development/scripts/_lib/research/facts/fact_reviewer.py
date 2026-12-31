@@ -6,7 +6,6 @@ cost before any starts."""
 
 from __future__ import annotations
 
-import secrets
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -150,7 +149,7 @@ def read_all(
 
 def read(root: Path, asked: Asked, by: float, limits: FactLimits) -> Said:
     """What one run said of `asked` that holds, by the moment `by`. Raises NotRead."""
-    code = secrets.token_hex(4)
+    code = fact_passages.new_code()
     try:
         with tempfile.TemporaryDirectory(prefix="product-passages-") as folder:
             file = Path(folder) / FILE

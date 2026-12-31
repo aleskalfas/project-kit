@@ -84,11 +84,13 @@ folders:
       Having an agent read what research quoted, for how the real things a sketch shows worked.
     modules:
       - fact_answers
+      - fact_judging
       - fact_limits
       - fact_passages
       - fact_questions
       - fact_readings
       - fact_reviewer
+      - fact_verdicts
   pictures:
     holds: >-
       Finding a picture, looking at it, and its rights.
@@ -200,6 +202,17 @@ folders:
       - sketch_request_writes
       - sketch_requests
       - sketch_start_pictures
+  sketches/reviews:
+    holds: >-
+      Holding what a sketch says of real things against what research found.
+    modules:
+      - sketch_judging
+      - sketch_proposal
+      - sketch_readings
+      - sketch_review_files
+      - sketch_review_lines
+      - sketch_review_writes
+      - sketch_reviews
   sketches/checks:
     holds: >-
       Judging a page a sketcher hands in.

@@ -20,6 +20,7 @@ from tests.in_process import route_pkit
 from tests.product_development_drawings import page, part, saves, starts
 from tests.product_development_field_place import BAR, HANDLE, LEVER, ORDER, PLACE
 from tests.product_development_models import FAEMA, GAGGIA, SHORT, UNKNOWN, with_models
+from tests.product_development_review import judge, reviewed
 from tests.product_development_viewer import PRODUCT, Viewer
 from tests.product_development_world import DECIDED, World, kept, ok, set_up_once, snapshot, write
 from tests.test_product_development_browser import shared_browser_in
@@ -82,7 +83,10 @@ def asking(
 
 @set_up_once
 def requested(here: World, *more: str) -> Any:
-    ok(here, "sketch_request_new", *asking(*more), DECIDED)
+    if HOW[1] in more:
+        reviewed(here, "sketch_request_new", *asking(*more))
+    else:
+        ok(here, "sketch_request_new", *asking(*more), DECIDED)
     return data_of(here, REQUEST)
 
 
@@ -138,6 +142,7 @@ def test_a_request_that_does_not_say_what_it_shows_is_refused(
 
 
 def test_how_it_was_names_each_real_thing_and_the_models_meant(here: World) -> None:
+    judge(here, "sketch_request_new", *asking(*HOW, *KNOB_REAL, *CALL_REAL))
     waiting = here.run("sketch_request_new", *asking(*HOW, *KNOB_REAL, *CALL_REAL))
     assert waiting.code == 3 and "showing how it was" in waiting.out
     assert f"`{KNOB}` real: steam knob, of Faema E61" in waiting.out
@@ -174,7 +179,7 @@ def test_a_product_with_nothing_kept_of_its_field_names_a_real_thing_in_words(
     real = ("--real", turn, "first turn of the village waltz")
     asked = asking(*HOW, *real, elements=(turn,), product=PLAIN_PRODUCT)
 
-    ok(here, "sketch_request_new", *asked, DECIDED)
+    reviewed(here, "sketch_request_new", *asked)
 
     request = f"{PLAIN_PRODUCT}--rq-001-steam"
     data = kept(here, f"{pd.LOCATION}/products/{PLAIN_PRODUCT}/{request}.yaml")
@@ -248,6 +253,7 @@ def test_an_idea_that_names_something_of_the_field_is_warned_of(
 
 def test_how_it_was_is_not_warned_of(here: World) -> None:
     told = ("--annotation", "An arrow as on the Faema E61", "--field-picture", BAR, "The lever")
+    judge(here, "sketch_request_new", *asking(*HOW, *KNOB_REAL, *told))
     waiting = here.run("sketch_request_new", *asking(*HOW, *KNOB_REAL, *told))
     assert waiting.code == 3 and "not reviewed" not in waiting.out
 
@@ -257,6 +263,7 @@ def test_how_it_was_is_not_warned_of(here: World) -> None:
 
 def test_a_redraw_keeps_what_the_sketch_shows(here: World) -> None:
     sketched(here, *HOW, *KNOB_REAL, *CALL_REAL)
+    judge(here, "sketch_request_redraw", *redrawing())
     waiting = here.run("sketch_request_redraw", *redrawing())
     assert "showing how it was" in waiting.out and f"`{KNOB}` real: steam knob" in waiting.out
     assert "stays so" in refused(here, "sketch_request_redraw", *redrawing(*IDEA), DECIDED)
@@ -276,6 +283,7 @@ def test_a_redraw_gives_one_anew_drops_one_and_leaves_out_what_it_no_longer_brin
     knob = ("--real", KNOB, "steam tap", GAGGIA)
     narrower = redrawing("--elements", MACHINE, *machine, *knob)
 
+    judge(here, "sketch_request_redraw", *narrower)
     asked = here.run("sketch_request_redraw", *narrower).out
     assert f"`{CALL}` no longer called real, since the sketch no longer draws it" in asked
     assert f"`{KNOB}` no longer" not in asked
@@ -287,6 +295,7 @@ def test_a_redraw_gives_one_anew_drops_one_and_leaves_out_what_it_no_longer_brin
     }
 
     dropping = redrawing("--drop-real", CALL)
+    judge(here, "sketch_request_redraw", *dropping)
     assert f"`{CALL}` no longer called real" in here.run("sketch_request_redraw", *dropping).out
     ok(here, "sketch_request_redraw", *dropping, DECIDED)
     assert data_of(here, f"{PRODUCT}--rq-003-again")["real"] == [KNOB_KEPT]
@@ -316,7 +325,7 @@ def test_a_redraw_keeps_no_retired_element_as_real(here: World) -> None:
     said = refused(here, "sketch_request_redraw", *without, DECIDED)
     assert f"`{KNOB}` real, which is retired" in said and f"`--drop-real {KNOB}`" in said
 
-    ok(here, "sketch_request_redraw", *without, "--drop-real", KNOB, DECIDED)
+    reviewed(here, "sketch_request_redraw", *without, "--drop-real", KNOB)
     assert data_of(here, AGAIN)["real"] == [CALL_KEPT]
     starts(here, AGAIN)
 
@@ -342,7 +351,7 @@ def test_a_request_written_before_stays_valid_and_reads_not_asked(here: World) -
     assert document(here)["requests"][REQUEST]["shows"] == "not asked"
 
     assert "nothing says yet" in refused(here, "sketch_request_redraw", *redrawing(), DECIDED)
-    ok(here, "sketch_request_redraw", *redrawing(*HOW, *KNOB_REAL), DECIDED)
+    reviewed(here, "sketch_request_redraw", *redrawing(*HOW, *KNOB_REAL))
     assert data_of(here, AGAIN)["real"] == [KNOB_KEPT]
 
 

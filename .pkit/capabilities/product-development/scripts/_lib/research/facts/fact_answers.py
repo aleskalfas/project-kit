@@ -2,7 +2,7 @@
 points 2 and 3). The answer is one JSON object that repeats the code on its file's last line, which
 shows that the file was opened to its end:
 
-    {"code": "3f9a1c2e",
+    {"code": "bf9a1c2e",
      "answers": [{"thing": 1, "question": "worked-2", "says": "It stays where the hand leaves it.",
                   "passage": "old-manual", "quote": "the knob stays where it is left",
                   "model": null}],
@@ -22,14 +22,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from _lib.common.plain_text import one_line
+from _lib.common.plain_text import cut, one_line
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.research.facts import fact_passages
 from _lib.research.facts.fact_limits import FactLimits
 from _lib.research.facts.fact_passages import Passage
 from _lib.research.facts.fact_questions import Thing
-
-_CUT = "…"
 
 # --- why an answer, or a part of one, was dropped -------------------------------------------------
 
@@ -78,6 +76,20 @@ class NoCode(Exception):
     """That an answer does not repeat its file's code."""
 
 
+def document(answer: str, code: str, lists: Sequence[str]) -> Mapping[str, Any]:
+    """The JSON object `answer` holds, on a file that ends in `code`, with a list under each of
+    `lists`. Raises BrokenForm and NoCode."""
+    try:
+        data = json.loads(answer[answer.index("{") : answer.rindex("}") + 1])
+    except (ValueError, RecursionError) as exc:
+        raise BrokenForm("it is no JSON object") from exc
+    if (as_text(as_mapping(data).get("code")) or "").strip() != code:
+        raise NoCode
+    if not all(isinstance(data.get(each), list) for each in lists):
+        raise BrokenForm(f"it lacks its {' or its '.join(f'`{each}`' for each in lists)}")
+    return data
+
+
 def read(
     answer: str,
     code: str,
@@ -87,14 +99,7 @@ def read(
 ) -> Said:
     """What holds of the `answer` on a file of `passages`, by their slugs, that ends in `code`, to
     `things`, each by its place in the order they were asked in. Raises BrokenForm and NoCode."""
-    try:
-        data = json.loads(answer[answer.index("{") : answer.rindex("}") + 1])
-    except (ValueError, RecursionError) as exc:
-        raise BrokenForm("it is no JSON object") from exc
-    if (as_text(as_mapping(data).get("code")) or "").strip() != code:
-        raise NoCode
-    if not isinstance(data.get("answers"), list) or not isinstance(data.get("addressing"), list):
-        raise BrokenForm("it lacks its `answers` or its `addressing`")
+    data = document(answer, code, ("answers", "addressing"))
     said = Said()
     given = data["answers"]
     said.dropped[TOO_MANY] = max(0, len(given) - limits.answers)
@@ -139,7 +144,7 @@ def _take(
     named = one_line(as_text(entry.get("model")) or "")
     model = passage.quoted(named) if named else None
     said.models_dropped += bool(named) and model is None
-    kept = Answer(question, _cut(says, limits.says), passage.slug, words, model)
+    kept = Answer(question, cut(says, limits.says), passage.slug, words, model)
     answers = said.answers.setdefault(key, [])
     if kept not in answers:
         answers.append(kept)
@@ -148,10 +153,6 @@ def _take(
 def _asked(thing: Thing, question: object) -> bool:
     """Whether `question` was asked of `thing`, as None is of each: whatever else is said of it."""
     return question is None or question in list(thing.questions)
-
-
-def _cut(text: str, most: int) -> str:
-    return text if len(text) <= most else f"{text[: most - 1].rstrip()}{_CUT}"
 
 
 def sums(of: Sequence[Said]) -> Counter[str]:

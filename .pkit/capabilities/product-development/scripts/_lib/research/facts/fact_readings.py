@@ -7,7 +7,8 @@ again too, so that the answer is not lost, and what else was answered from it st
 
 What a run came to waits in the agent workspace as soon as the run ended (`keep_waiting`), so that a
 call cut short loses nothing that was paid for. Each call takes what waits into the readings with
-one write (`take_in`), and until then `of_product` reads both as one."""
+one write (`take_in`), and until then `of_product` reads both as one. Of a thing nothing could be
+read for, why waits there too, for the day it was tried (`keep_failed`)."""
 
 from __future__ import annotations
 
@@ -32,6 +33,9 @@ _VERSION = 1
 
 #: Where what a run came to waits, a folder for each product.
 WORKSPACE = ".agent-workspace/product-development/readings"
+
+#: The file there that says of each thing nothing could be read for why, by the thing's key.
+_FAILED = "failed.json"
 
 #: The most characters of a thing's name in its file's.
 _NAMED = 40
@@ -198,6 +202,50 @@ def _waiting(root: Path, product: str) -> dict[str, list[Reading]]:
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
             raise _unreadable(rel, exc) from exc
     return found
+
+
+# --- what could not be read ----------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Failed:
+    """That nothing could be read for a thing: why, by its name, and in words."""
+
+    why: str
+    words: str
+
+
+def keep_failed(root: Path, product: str, keys: Iterable[str], failed: Failed, on: str) -> None:
+    """Keep that a reading tried on the day `on` gave nothing for the things of `keys`."""
+    path = root / WORKSPACE / product / _FAILED
+    path.parent.mkdir(parents=True, exist_ok=True)
+    held = _failures(path)
+    entry = {"on": on, "why": failed.why, "words": failed.words}
+    text = json.dumps({**held, **dict.fromkeys(keys, entry)}, ensure_ascii=False, indent=1)
+    writes.write_whole(path, text.encode("utf-8"))
+
+
+def failed(root: Path, product: str, on: str) -> dict[str, Failed]:
+    """Why nothing could be read for each thing it was tried for on the day `on`, by its key. What
+    failed on an earlier day may go well now, so it is left out."""
+    held = _failures(root / WORKSPACE / product / _FAILED)
+    return {
+        key: Failed(entry["why"], entry["words"])
+        for key, entry in held.items()
+        if entry["on"] == on
+    }
+
+
+def _failures(path: Path) -> dict[str, dict[str, str]]:
+    """What the file holds, nothing where there is none or it is broken: the next try writes it."""
+    try:
+        held = json.loads(path.read_text(encoding="utf-8"))
+        return {
+            str(key): {each: str(v[each]) for each in ("on", "why", "words")}
+            for key, v in held.items()
+        }
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
 
 
 # --- the files -----------------------------------------------------------------------------------

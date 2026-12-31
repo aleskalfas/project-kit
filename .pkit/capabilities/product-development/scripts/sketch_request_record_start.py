@@ -6,7 +6,8 @@
 # ]
 # ///
 """product-development capability — sketch request record-start, `pkit product sketch request
-record-start <id> --sketcher <name> [--may-use <picture>...] [--person-decided]`: record on an open
+record-start <id> --sketcher <name> [--may-use <picture>...] [--despite
+<finding> <text>]... [--person-decided]`: record on an open
 sketch request that a sketcher is started on it (DEC-007 point 5): which sketcher, who said so and
 the moment; the fingerprints of the shaping point or the variation the request serves and of the
 style the sketcher draws in, the product's as it stands or, for a sketch drawn again in the style it
@@ -21,7 +22,9 @@ file yet gets one, as `new` gives it. A request may be started on again, and eac
 Refused for a request the location does not hold, one withdrawn or fulfilled, one whose page could
 no longer be saved, since an element it names was retired, a note names one it no longer brings, or
 the sketch it redraws was set aside or has a version since, one whose sketch needs a look for a
-reason that came after it was written (DEC-008 point 4), one naming a field picture whose file is
+reason that came after it was written (DEC-008 point 4), one of how something real was with no fact
+review of its words as they stand, or with a finding that asks for the person's why, which --despite
+gives (DEC-015 point 5), one naming a field picture whose file is
 not in this checkout, that was removed, or that waits for the person's word, and a name of another
 form than an agent's. The person's word: asked at a terminal, needed off one."""
 
@@ -37,6 +40,7 @@ from _lib.common.writes import Refused
 from _lib.real_use import kept_pictures
 from _lib.records import acting, recording
 from _lib.records.acting import Context
+from _lib.records.shaping.shaping_writes import quoted
 from _lib.sketches import sketch_style
 from _lib.sketches.requests import (
     sketch_anew_writes,
@@ -46,6 +50,7 @@ from _lib.sketches.requests import (
     sketch_start_pictures,
 )
 from _lib.sketches.requests import sketch_requests as requests
+from _lib.sketches.reviews import sketch_review_writes
 
 
 def parser() -> argparse.ArgumentParser:
@@ -72,6 +77,7 @@ def parser() -> argparse.ArgumentParser:
         help="Each field picture the request names that waits for your word, by its id, once you "
         "have seen it and say that it may be used.",
     )
+    sketch_review_writes.despite_flag(made)
     acting.person_decided(made)
     return made
 
@@ -94,6 +100,9 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         sketch_drawable.still_open(acted.id, data)
         sketch_drawable.still_drawable(acted.held, acted.product, acted.id, data)
         sketch_drawable.all_answered(acted.held, acted.product, acted.id, data)
+        sketch_review_writes.for_start(
+            ctx, acted.files, acted.held, acted.product, acted.record, args.despite
+        )
         style = sketch_style.ensured(ctx, acted.files, acted.product)
         wrote = sketch_style.started(acted.files, acted.product)
         offered = sketch_anew_writes.offered(acted.held, acted.product, data)
@@ -116,6 +125,10 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
                 f", say that you have seen the field picture `{each}`, which waited for your word "
                 f"({kept[each].waits}), and that it may be used"
                 for each in args.may_use
+            )
+            + "".join(
+                f", say why it is drawn against {name} of its review, {quoted(why)}"
+                for name, why in args.despite
             )
             + (f", and write {wrote}?" if wrote else "?"),
             decided=args.person_decided,

@@ -1,6 +1,6 @@
-# The limits the reading of a product's passages is held to (product-development DEC-015 points 3 and
-# 8), in the one place that states them: the command, the agent's brief and the README read them
-# here. They change here alone.
+# The limits the reading of a product's passages, and the judging of a proposal by it, are held to
+# (product-development DEC-015 points 3, 4 and 8), in the one place that states them: the commands,
+# the agent's briefs and the README read them here. They change here alone.
 
 # How long one call has for its runs. A harness gives a command nobody watches two minutes, and what
 # the runs came to is written after them. What is not read by then is named.
@@ -45,3 +45,24 @@ answer:
   says: 300
   quote-words: 3
   answers: 80
+
+# The one run that judges the words of a sketch by what was read. It opens one file, which holds the
+# answers, the proposal's claims and what was seen in its pictures.
+judging:
+  # How long its call has, a harness giving a command nobody watches two minutes, how long the run
+  # has, and the least it is started with. The rest is as for a reading above.
+  call-seconds: 100
+  seconds: 90
+  least-seconds: 90
+  ending-seconds: 5
+  late-seconds: 10
+  # What it costs at most, in US cents, worked out from a reading's most, for a file twice as large.
+  # No run was measured yet.
+  cents: 100
+  # How many bytes of answers it is given: about two openings of the tool. Past them, those that
+  # answer a question go first, and the command says how many were not given.
+  answers-bytes: 150000
+  # The most verdicts on one claim, since its answers may disagree, and the most it says the proposal
+  # leaves out.
+  verdicts-a-claim: 3
+  left-out: 12

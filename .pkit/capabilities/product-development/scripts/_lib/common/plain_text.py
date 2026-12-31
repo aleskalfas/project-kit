@@ -20,6 +20,12 @@ def capital(text: str) -> str:
     return f"{first}{text[1:]}" if len(first) == 1 else text
 
 
+def cut(text: str, most: int) -> str:
+    """`text` in `most` characters at the most, with the mark that some are left out where they
+    are."""
+    return text if len(text) <= most else f"{text[: most - 1].rstrip()}\u2026"
+
+
 def first_words(text: str, most: int) -> str:
     """The first words of `text`, as many as `most`, without a stop or a dash at their end, and with
     the mark that some are left out where they are."""
