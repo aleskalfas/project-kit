@@ -1,0 +1,18 @@
+component: claude-code
+kind: patch
+custom:
+  category: Security
+body: >
+  On Linux, a confined run's shell no longer reads a file another program left
+  in the folder where programs share memory, `/dev/shm` (ADR-118 point 6). The
+  harness's sandbox gives the shell a `/dev` of its own, which hides that
+  folder on an ordinary system. Where `/dev/shm` is a link to a folder
+  elsewhere, such as `/run/shm`, the shell read the files there on Claude Code
+  2.1.358, and the run's settings now deny it that folder by its real path.
+  Python's `multiprocessing`, git and the run's `pkit` still work. The probe of
+  a confined run plants a file there, has the shell try `multiprocessing`, and
+  says whether a memory segment and a message queue, which programs share
+  through the kernel and no folder's deny reaches, are open to the shell; the
+  README's "What stays open" names both. No confined run starts on a released
+  harness yet, since the runner's tested range stays empty until the adapter's
+  author widens it.
