@@ -111,8 +111,12 @@ answers:
       - 20261230T204550Z-6442910e.yaml
       - 20261230T210724Z-54ea542b.yaml
       - 20261230T230751Z-63707b68.yaml
+      - 20261230T231357Z-0ca08fc3.yaml
+      - 20261230T231421Z-cfe8e174.yaml
+      - 20261231T001027Z-8d19a4f0.yaml
+      - 20261231T005807Z-d163b406.yaml
     revalidated:
-      at: 2026-12-31T00:05:20Z
+      at: 2026-12-31T01:09:47Z
       outcome: updated
       deferred:
         - anchor:
@@ -130,11 +134,11 @@ answers:
         - anchor:
             kind: record
             value: product-development:DEC-002
-          reason: "Deferred until #4353 has the check find a number given twice, which the record's list of errors now holds. What the README says of the check stands. — also: The README's account of the files, the references, the errors and the status lacks fact reviews and readings, as DEC-015 has DEC-002 say. #4362 builds the readings and #4363 the reviews, and each describes its own."
+          reason: "The README's account of the files, the references, the errors and the status lacks fact reviews and readings, as DEC-015 has DEC-002 say. #4362 builds the readings and #4363 the reviews, and each describes its own. The error for a number given twice is built and described."
         - anchor:
             kind: record
             value: product-development:DEC-002#11
-          reason: "Deferred until #4353 has the check find two explorations of a product, or two reports of one exploration, that hold the same number. No check finds them yet, and the README names none. — also: The README's tables lack the error for a request of how a real thing worked with neither a review nor why there is none, and the status's sketches of a real thing not reviewed. #4363 builds the review they read, and describes what is refused without one."
+          reason: "The README's tables lack the error for a request of how a real thing worked with neither a review nor why there is none, and the status's sketches of a real thing not reviewed. #4363 builds the review they read, and describes what is refused without one. The error for two explorations, or two reports of one, with one number is built and described."
         - anchor:
             kind: record
             value: product-development:DEC-002#2
@@ -186,11 +190,7 @@ answers:
         - anchor:
             kind: record
             value: product-development:DEC-010
-          reason: "Deferred until #4355 describes the page of all of a product's pictures as built, #4353 a picture's label and #4354 its short name, which the record now decides. None of the three is built yet, and what the README says of field pictures today stands."
-        - anchor:
-            kind: record
-            value: product-development:DEC-010#4
-          reason: "Deferred until #4354 describes the short name a look gives a picture beside its title as built. Today a look gives a title and no short name, as the README says."
+          reason: "Deferred until #4355 describes the page of all of a product's pictures as built, which the record decides. No command builds it yet. A picture's label and its short name are built and described, and what else the README says of field pictures stands."
         - anchor:
             kind: record
             value: product-development:DEC-010#6
@@ -203,19 +203,3 @@ answers:
             kind: record
             value: product-development:DEC-011#5
           reason: "Deferred until #4357 describes the page of all of a product's pictures as one that opens without a script and says that search then does not work. No command builds that page yet, and what the README says of the pages there are stands."
-        - anchor:
-            kind: record
-            value: product-development:DEC-013
-          reason: "Deferred until #4354 describes a picture's short name as built, which the record now puts beside its title. No look gives one yet, and what the README says of titles and numbers stands."
-        - anchor:
-            kind: record
-            value: product-development:DEC-013#1
-          reason: "Deferred until #4354 describes a picture's short name as built, and what stands in its place for a picture looked at before. No look gives one yet, and what the README says of titles stands."
-        - anchor:
-            kind: record
-            value: product-development:DEC-013#2
-          reason: "Deferred until #4354 describes a picture's short name as built, which the record's lead now names beside the title. What this point decides did not change."
-        - anchor:
-            kind: record
-            value: product-development:DEC-013#3
-          reason: "Deferred until #4354 describes a picture's short name as built, which the record's lead now names beside the title. What this point decides did not change."
