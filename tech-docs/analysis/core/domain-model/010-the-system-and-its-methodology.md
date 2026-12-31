@@ -29,6 +29,10 @@ pkit:
         - COR-066#1
         - COR-068#7
         - COR-070#2
+        - COR-086#1
+        - COR-086#3
+        - COR-086#4
+        - COR-086#5
         - ADR-076#2
         - PRJ-011
       artefact:
@@ -286,11 +290,14 @@ A scratchpad note is a working draft that explores one such question, and binds 
 **Attributes:**
 
 - its file's name: the day it started and a short slug, such as `2026-05-04-inventory.md` (COR-012)
-- who works on it and since when, and once it retires, when and what it produced, in its front matter (COR-012)
+- who works on it and since when, and once it retires, when, in its front matter (COR-012)
+- while it is open, the one question that comes next, whom it is for and since when, in its front matter ([COR-086 point 3](../../../../.pkit/decisions/core/COR-086-scratchpad-go.md#3-a-note-says-at-its-top-what-is-settled-and-what-comes-next))
+- what it produced, in its front matter ([COR-086 point 4](../../../../.pkit/decisions/core/COR-086-scratchpad-go.md#4-whoever-carries-an-answer-out-of-a-note-writes-into-it-where-it-went))
+- a folder beside it with its name, where something would make the note long ([COR-086 point 5](../../../../.pkit/decisions/core/COR-086-scratchpad-go.md#5-the-first-page-is-short-and-what-is-long-lies-in-a-folder-beside-it))
 
 **Relations:**
 
-- It may produce decision records, which it names once it retires (COR-012).
+- It may produce decision records, and names each as soon as one holds what it found (COR-086 point 4).
 
 **States:** A note is active while it is filled or referenced. It retires as done once other documents hold its content, or as dropped when its line of thought fails. The folder it lies in is its state (COR-012).
 
@@ -307,6 +314,7 @@ stateDiagram-v2
 
 - A scratchpad note binds nothing (COR-012).
 - Its state is the folder it lies in, never a field of its own (COR-012).
+- No AI agent tries or builds an idea of an open note before a person who read its ideas agrees to that one ([COR-086 point 1](../../../../.pkit/decisions/core/COR-086-scratchpad-go.md#1-an-idea-of-an-open-note-is-tried-or-built-only-on-a-persons-go)).
 
 ## Rule
 
