@@ -28,6 +28,10 @@ run:
 # size is given whole. A single longer passage gets a file of its own, which the agent opens in parts.
 file-bytes: 75000
 
+# How large a file is of passages that are read again, where a run gave as many answers as one may,
+# and so may have left some out. A third, so that the same passages have three times the answers.
+file-bytes-again: 25000
+
 # How many files one yes covers. Past them, the passages that hold the name of a real thing go
 # first, and the rest are named as not read.
 files: 20

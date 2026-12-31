@@ -511,6 +511,26 @@ def test_a_passage_an_answer_was_dropped_from_for_its_quote_is_read_again_and_ke
     assert "Nothing is left to read" in read(here, *KNOB)
 
 
+def test_a_run_that_gave_as_many_answers_as_one_may_is_read_again_in_smaller_parts(
+    here: World, reviewer: Viewer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What it had no room for is not left out in silence, whether it stopped by itself or not."""
+    limited(monkeypatch, answers=1, file_bytes_again=1)
+    reviewer.answer = lambda handed: said(handed, STAYS)
+    told = read(here, *KNOB)
+    assert "Not read to the end, 4 passages" in told and "Dropped" not in told
+    assert told.splitlines()[-1].startswith("With a new yes") and DECIDED not in told
+    assert "4 of 4 passages left to read" in ok(here, "research_read_passages", PRODUCT)
+    assert check_findings(here) == []
+
+    reviewer.answer = nothing_said
+    apart = of_the_last_call(here, reviewer, lambda: read(here, *KNOB))
+    assert sorted(map(sorted, apart)) == [[each] for each in sorted(PASSAGES)]
+    held = kept(here)["steam knob"]
+    assert [each["quote"] for each in held["answers"]] == [STAYS["quote"]]
+    assert "Nothing is left to read" in read(here, *KNOB)
+
+
 def test_a_model_is_kept_only_where_the_passage_names_it(here: World, reviewer: Viewer) -> None:
     keep(here, {"manual": "On the Gaggia Classica the steam knob stays at any opening."})
     quote = "the steam knob stays at any opening"

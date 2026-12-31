@@ -21,7 +21,8 @@ An answer is kept only where its quote stands in the passage it names and is not
 anything, and the rest are counted aloud. What each run came to is kept as soon as it ended, and
 joined to the things' readings (`fact_readings`) once the call's runs have ended. A later call reads
 only passages added or changed since, those a cut or a failed run left, those an answer was dropped
-from for its quote, and those of a thing or a question not read for yet.
+from for its quote, those of a run that gave as many answers as one may, in smaller files, and those
+of a thing or a question not read for yet.
 
 Exit codes:
   0  answered: what was read, and what the time left for the next call, or that nothing was left
@@ -109,6 +110,7 @@ class Came:
     plan: Plan
     said: list[Said] = field(default_factory=list)
     read: int = 0
+    not_to_the_end: int = 0
     missing: Mapping[int, NotRead] = field(default_factory=dict)
     interrupted: bool = False
 
@@ -161,7 +163,7 @@ def run(args: argparse.Namespace, ctx: Context) -> int | None:
     _read(ctx.root, args.product, came, limits)
     _take_in(ctx, args.product, "Kept what was read in")
     _keep_why_nothing_was_read(ctx, args.product, things, came)
-    _say(ctx, args, things, readings, passages, came)
+    _say(ctx, args, things, readings, passages, came, limits)
     whole = came.read and not came.interrupted and not came.failed
     return acting.DONE if whole else acting.REFUSED
 
@@ -265,6 +267,7 @@ def _read(root: Path, product: str, came: Came, limits: FactLimits) -> None:
         fact_readings.keep_waiting(root, product, fact_reviewer.parts(product, asked, said))
         came.said.append(said)
         came.read += len(asked.passages)
+        came.not_to_the_end += len(asked.passages) if said.full else 0
 
     by = time.monotonic() + limits.call
     try:
@@ -308,6 +311,7 @@ def _say(
     before: Mapping[str, Reading],
     passages: Mapping[str, Passage],
     came: Came,
+    limits: FactLimits,
 ) -> None:
     """Say what was read and what was not, with why; what was dropped; and what comes next."""
     ctx.say(
@@ -336,6 +340,13 @@ def _say(
             f"Left to read again, {_many(again)}: an answer from each was dropped for its quote, "
             f"and another reading may quote it right."
         )
+    if came.not_to_the_end:
+        ctx.say(
+            f"Not read to the end, {_many(came.not_to_the_end)}: an agent gave as many answers as one "
+            f"run may, {limits.answers}, so what else they say may be missing. They are left to read "
+            f"again, fewer at a time, and what was answered stays."
+        )
+    again = again or came.not_to_the_end
     if came.missing or came.interrupted or came.plan.past or again:
         # The yes covered each run once, so it covers still only those that never started.
         never_started = all(each.why == NO_TIME for each in came.missing.values())

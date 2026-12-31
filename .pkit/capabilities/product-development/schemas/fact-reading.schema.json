@@ -63,7 +63,7 @@
       }
     },
     "read-again": {
-      "description": "Those of them that the next call reads again for the questions of each kind, by their slugs, since an answer from them was dropped for its quote. What else was answered from them stands. Left out where there are none.",
+      "description": "Those of them that the next call reads again for the questions of each kind, by their slugs, since an answer from them was dropped for its quote, or the run that read them gave as many answers as one may and so was not read to its end. What else was answered from them stands. Left out where there are none.",
       "type": "object",
       "minProperties": 1,
       "propertyNames": {

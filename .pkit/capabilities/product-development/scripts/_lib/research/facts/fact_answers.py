@@ -57,8 +57,9 @@ class Said:
     """What one run said that holds: the answers to each thing, by its key; the passages to read
     again for each, by their slugs, since the quote of an answer from them was at fault; the
     passages that address an AI, by their slugs; how many answers were dropped, by why; how many
-    named a model their passage does not, and are kept without it; and how many of its warnings of
-    words to an AI named no passage of its file."""
+    named a model their passage does not, and are kept without it; how many of its warnings of
+    words to an AI named no passage of its file; and whether it gave as many answers as one run
+    may, so that its passages may say more (`full`)."""
 
     answers: dict[str, list[Answer]] = field(default_factory=dict)
     again: dict[str, set[str]] = field(default_factory=dict)
@@ -66,6 +67,7 @@ class Said:
     dropped: Counter[str] = field(default_factory=Counter)
     models_dropped: int = 0
     warnings_dropped: int = 0
+    full: bool = False
 
 
 class BrokenForm(Exception):
@@ -100,8 +102,8 @@ def read(
     """What holds of the `answer` on a file of `passages`, by their slugs, that ends in `code`, to
     `things`, each by its place in the order they were asked in. Raises BrokenForm and NoCode."""
     data = document(answer, code, ("answers", "addressing"))
-    said = Said()
     given = data["answers"]
+    said = Said(full=len(given) >= limits.answers)
     said.dropped[TOO_MANY] = max(0, len(given) - limits.answers)
     for entry in given[: limits.answers]:
         _take(said, as_mapping(entry), things, passages, limits)

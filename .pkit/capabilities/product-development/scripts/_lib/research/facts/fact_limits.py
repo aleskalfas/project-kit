@@ -35,7 +35,7 @@ class FactLimits:
     """What `limits.yaml` holds: how long one `call` has; of one run, how long it has, the least it
     is started with, how much of the call's time is kept for its ending, how long past the call's
     time it is waited for, how many go at once and what one costs at most, in US cents; how many
-    bytes a file of passages holds, and how many files one yes covers; how many real things one call
+    bytes a file of passages holds, and one of those read again, and how many files one yes covers; how many real things one call
     takes, and the most characters of a name and of a purpose; the most characters of what an
     answer says, the fewest words of a quote and the most answers of a run; and what holds for the
     `judging`."""
@@ -48,6 +48,7 @@ class FactLimits:
     at_once: int
     cents: float
     file_bytes: int
+    file_bytes_again: int
     files: int
     things: int
     name: int
@@ -77,6 +78,7 @@ def read() -> FactLimits:
         at_once=int(run["at-once"]),
         cents=float(run["cents"]),
         file_bytes=int(data["file-bytes"]),
+        file_bytes_again=int(data["file-bytes-again"]),
         files=int(data["files"]),
         things=int(data["things"]),
         name=int(data["name"]),

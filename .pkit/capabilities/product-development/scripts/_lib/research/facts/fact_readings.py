@@ -3,7 +3,8 @@ file for each thing in the product's folder of readings, which holds the questio
 passages read for each kind of them, and the answers that held. It is a working copy: nothing cites
 it, and it can be made again. A passage whose words changed since counts as not read, and what was
 answered from it no longer stands. One that an answer was dropped from for its quote is left to read
-again too, so that the answer is not lost, and what else was answered from it stands.
+again too, so that the answer is not lost, and so is each of a run that gave as many answers as one
+may, since it was not read to its end. What else was answered from these stands.
 
 What a run came to waits in the agent workspace as soon as the run ended (`keep_waiting`), so that a
 call cut short loses nothing that was paid for. Each call takes what waits into the readings with

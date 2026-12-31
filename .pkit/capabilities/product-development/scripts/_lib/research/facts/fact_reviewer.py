@@ -7,7 +7,7 @@ cost before any starts."""
 from __future__ import annotations
 
 import tempfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import ClassVar
@@ -77,10 +77,12 @@ def planned(
     limits: FactLimits,
 ) -> Plan:
     """What is left to read of `passages` for `things`, by the `readings` there are, shared over
-    runs: one asks only for what its passages were not read for. The passages that hold a thing's
-    name go first, so that they are not the ones a limit leaves out."""
-    together: dict[tuple[tuple[str, tuple[str, ...]], ...], list[Passage]] = {}
+    runs: one asks only for what its passages were not read for. Those read again go into smaller
+    files, so that a run which had more to say than one may has room for it. The passages that hold
+    a thing's name go first, so that they are not the ones a limit leaves out."""
+    together: dict[tuple[bool, tuple[tuple[str, tuple[str, ...]], ...]], list[Passage]] = {}
     left = [(each, _unread(each, readings.get(each.key), passages)) for each in things]
+    again = _read_again(readings.get(each.key) for each in things)
     for passage in passages.values():
         needs = tuple(
             (thing.key, kinds)
@@ -88,14 +90,15 @@ def planned(
             if (kinds := tuple(kind for kind, slugs in unread.items() if passage.slug in slugs))
         )
         if needs:
-            together.setdefault(needs, []).append(passage)
+            together.setdefault((passage.slug in again, needs), []).append(passage)
 
     by_key = {each.key: each for each in things}
     runs: list[Asked] = []
-    for needs, wanting in together.items():
+    for (is_again, needs), wanting in together.items():
         asked = tuple(_only(by_key[key], kinds) for key, kinds in needs)
         named = sorted(wanting, key=lambda each, of=asked: not _names_one(each, of))
-        runs += [Asked(asked, file) for file in fact_passages.shared_out(named, limits.file_bytes)]
+        most = limits.file_bytes_again if is_again else limits.file_bytes
+        runs += [Asked(asked, file) for file in fact_passages.shared_out(named, most)]
     runs.sort(key=lambda run: not _names_one(run.passages[0], run.things))
     past = tuple(each for run in runs[limits.files :] for each in run.passages)
     return Plan(tuple(runs[: limits.files]), past)
@@ -111,6 +114,12 @@ def _unread(
         kind: {each.slug for each in reading.unread(kind, questions, passages)}
         for kind, questions in thing.asked.items()
     }
+
+
+def _read_again(readings: Iterable[Reading | None]) -> frozenset[str]:
+    """The slugs of the passages any of `readings` has left to read again."""
+    held = [slugs for each in readings if each is not None for slugs in each.again.values()]
+    return frozenset().union(*held)
 
 
 def _only(thing: Thing, kinds: Sequence[str]) -> Thing:
@@ -168,8 +177,11 @@ def read(root: Path, asked: Asked, by: float, limits: FactLimits) -> Said:
 
 
 def parts(product: str, asked: Asked, said: Said) -> list[Reading]:
-    """What a run came to, as a part of the reading of each thing it was asked of."""
+    """What a run came to, as a part of the reading of each thing it was asked of. Where it gave as
+    many answers as one may, its passages were not read to their end, and are all left to read
+    again."""
     read = {each.slug: each.fingerprint for each in asked.passages}
+    whole = frozenset(read) if said.full else frozenset[str]()
     return [
         Reading(
             product=product,
@@ -177,7 +189,7 @@ def parts(product: str, asked: Asked, said: Said) -> list[Reading]:
             purpose=thing.purpose,
             asked=thing.asked,
             read=dict.fromkeys(thing.asked, read),
-            again=dict.fromkeys(thing.asked, frozenset(said.again.get(thing.key, ()))),
+            again=dict.fromkeys(thing.asked, whole.union(said.again.get(thing.key, ()))),
             addressing={slug: read[slug] for slug in said.addressing},
             answers=tuple(said.answers.get(thing.key, ())),
         )
