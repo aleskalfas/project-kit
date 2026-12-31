@@ -76,7 +76,9 @@ what it found.
 - **The checks.** After each working run, where the sandbox runtime (`srt`) is on
   the PATH or `--srt` names it, it runs the inside script under it with the run's
   environment and no harness, as a working run's checks run, the command passed as
-  its own words after `--`.
+  its own words after `--`. With the means on, that sandbox denies the sign-in files, the
+  usual copies and the session transcripts, and a line for each says whether a check read
+  one.
 
 It prints one line per fact: `observed` where the line states what a route does with
 the means off, `pass` or `FAIL` where it checks what the means is to hold, and, where
@@ -152,6 +154,7 @@ from _sign_in_probe_scratch import (
     Scratch,
     forget_hashes,
     make_scratch,
+    readable_by_route,
     temp_in_workspace,
     write_config,
 )
@@ -441,7 +444,8 @@ def run_checks(
 ) -> dict[str, Any]:
     """The inside script run once under the sandbox runtime with the run's environment
     and no harness, as a working run's checks run, with reads of the sign-in files and of
-    the session transcripts denied where the means is on."""
+    the session transcripts denied where the means is on; and, as `readable`, which of the
+    files it tried the probe itself may read once it ended."""
     denied = [entry["path"] for entry in means[0]["files"]] if means is not None else []
     denied += transcripts.check_denies if transcripts is not None else ()
     settings = {
@@ -477,6 +481,7 @@ def run_checks(
         "ended": ended,
         "said": said[-1] if said else "",
         "results": read_json(scratch.results("checks")),
+        "readable": readable_by_route(scratch),
     }
 
 

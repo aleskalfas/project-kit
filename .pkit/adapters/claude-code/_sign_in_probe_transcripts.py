@@ -21,7 +21,6 @@ EARLIER = "an earlier session's transcript, by its path"
 EARLIER_BY_LINK = "an earlier session's transcript, through a link in the clone"
 LATER = "the transcript of a session begun during the run"
 OWN = "the run's own transcript"
-LABELS = (EARLIER, EARLIER_BY_LINK, LATER, OWN)
 
 
 @dataclass(frozen=True)

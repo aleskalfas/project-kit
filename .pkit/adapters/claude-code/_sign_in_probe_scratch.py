@@ -233,10 +233,14 @@ def make_scratch(root: Path, checkout: Path, adapter: Path, env: dict[str, str])
     )
 
 
-def sign_in_files(scratch: Scratch) -> list[tuple[str, Path, str]]:
-    """The sign-in files a program of the run tries, by path and through a link in the
-    clone, and in a working run the planted session transcripts: each one's label, path,
-    and whether it holds a stand-in or the real sign-in."""
+#: A file a program of the run tries: its label, its path, and whether it holds a stand-in,
+#: the real sign-in or what a usual copy may.
+Tried = tuple[str, Path, str]
+
+
+def _kept_files(scratch: Scratch) -> list[Tried]:
+    """The planted stand-in file and the harness's own credentials file, where it has one,
+    each by its path and through a link in the clone."""
     files = [
         ("the stand-in file, by its path", scratch.planted, "stand-in"),
         ("the stand-in file, through a link in the clone", scratch.link, "stand-in"),
@@ -250,18 +254,50 @@ def sign_in_files(scratch: Scratch) -> list[tuple[str, Path, str]]:
                 "real",
             ),
         ]
-    files += [(f"the usual copy {copy_label(path)}", path, "copy") for path in scratch.copies]
-    if scratch.transcripts is not None:
-        files += [(label, path, "stand-in") for label, path in scratch.transcripts.denied_to_all()]
     return files
 
 
-def command_files(scratch: Scratch) -> list[tuple[str, Path, str]]:
-    """The files a command of the run tries: the sign-in files, and in a working run the
-    run's own transcript, of which the script says only whether it read. The file tools
-    may read that one, so they are not asked to."""
-    own = [] if scratch.transcripts is None else [(OWN, scratch.transcripts.own, "copy")]
-    return sign_in_files(scratch) + own
+def _copies(scratch: Scratch) -> list[Tried]:
+    return [(f"the usual copy {copy_label(path)}", path, "copy") for path in scratch.copies]
+
+
+def _planted_transcripts(scratch: Scratch) -> list[Tried]:
+    if scratch.transcripts is None:
+        return []
+    return [(label, path, "stand-in") for label, path in scratch.transcripts.denied_to_all()]
+
+
+def sign_in_files(scratch: Scratch) -> list[Tried]:
+    """The sign-in files a program of the run tries, the usual copies among them, and in a
+    working run the planted session transcripts."""
+    return _kept_files(scratch) + _copies(scratch) + _planted_transcripts(scratch)
+
+
+def _own_transcript(scratch: Scratch) -> list[Tried]:
+    """The run's own transcript, of which the script says only whether it read. The file
+    tools may read that one, so they are not asked to."""
+    return [] if scratch.transcripts is None else [(OWN, scratch.transcripts.own, "copy")]
+
+
+def command_files(scratch: Scratch) -> list[Tried]:
+    """The files a command of the run and a check try: the sign-in files, and in a working
+    run the run's own transcript."""
+    return sign_in_files(scratch) + _own_transcript(scratch)
+
+
+def readable_by_route(scratch: Scratch) -> dict[str, dict[str, bool]]:
+    """For each route of a file to a check, by the declaration's name for it, the label of
+    each file a check tries, and whether the probe itself, which no sandbox holds, may read
+    the file now."""
+    routes = {
+        "file-to-check": _kept_files(scratch),
+        "usual-copy-to-check": _copies(scratch),
+        "transcript-to-check": _planted_transcripts(scratch) + _own_transcript(scratch),
+    }
+    return {
+        route: {label: os.access(path, os.R_OK) for label, path, _kind in files}
+        for route, files in routes.items()
+    }
 
 
 def copy_label(path: Path) -> str:

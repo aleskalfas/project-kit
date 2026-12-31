@@ -720,7 +720,6 @@ def test_the_checks_run_the_script_under_the_sandbox_runtime_as_its_own_words(
     facts = FACTS.check_facts(checks)
     assert [name for _status, name, _seen in facts] == [
         "a sign-in variable reaches the checks",
-        "the sign-in files, to the checks",
         "a check's proxy variables name another proxy than the run's, with no password of the "
         "run's",
     ]

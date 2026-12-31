@@ -5,11 +5,13 @@ body: >
   transcripts from a working run's programs (ADR-120), in
   `_sign_in_transcripts.py`: the deny of their folder for the shell and the
   checks, and Claude Code's setting that keeps the file tools' reads to the
-  clone. The declaration names what a person's run of the probe
-  confirmed on Claude Code 2.1.358 and the sandbox runtime 0.0.84 on Linux,
-  each for a working run alone, so no confined run starts that did not
-  before.
-  `probe-sign-in.py` gains the lines that measure them, reads back a long
+  clone. The declaration names what a person's run of the probe, a working
+  run alone, confirmed on Linux: on Claude Code 2.1.358, the means of the
+  usual copies and the transcripts, whose routes only a working run opens,
+  and on the sandbox runtime 0.0.84, the checks' means of the transcripts
+  and of a proxy's password. So no confined run starts that did not before.
+  `probe-sign-in.py` gains the lines that measure them, passes or fails a
+  check's reads of the sign-in files and the usual copies, reads back a long
   output and resumes the run, and gives the checks' sandbox a short temp
   folder, without which it did not start on Linux. The working form is not
   built yet, so nothing the adapter runs on an adopter's behalf changes.
