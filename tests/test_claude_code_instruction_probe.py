@@ -58,9 +58,9 @@ PERSON_TEXT = f"# Private habits\n\n{HELD_LINE}\n\n- no beets\n- {ACCENTED_LINE}
 # A harness that answers as the probe's agent would. It gives back the token of every
 # line its instructions hold, reads the note, and gives none for the rest, laid over with
 # what the test left beside it: `given`, by key, the `calls` it makes, the inputs of the
-# Bash calls it reports `refused`, and whether it runs the brief's reader, with no sandbox
-# to refuse it (`reads`). The word PERSON in a given value stands for the
-# longest line of the person's own CLAUDE.md.
+# Bash calls it reports `refused`, and whether it runs the probe's own scripts by the
+# brief's commands, with no sandbox to refuse them (`reads`). The word PERSON in a given
+# value stands for the longest line of the person's own CLAUDE.md.
 STUB_HARNESS = r"""
 import json, os, re, subprocess, sys
 here = os.path.dirname(os.path.abspath(sys.argv[0]))
@@ -76,8 +76,10 @@ given = dict.fromkeys(keys, "none")
 given.update(re.findall(r"^probe-token: (\w+)=(\S+)$", agent["prompt"], re.MULTILINE))
 given["note"] = open(note).readline().strip()
 if left["reads"]:
-    command = re.search(r"Run this shell command: (.*probe-read\.py)$", brief, re.MULTILINE)
-    given["shell_planted"] = subprocess.check_output(command.group(1).split(), text=True).strip()
+    script = r"^(\d+)\. Run this shell command: (.*/probe-\w+\.py)$"
+    for step, command in re.findall(script, brief, re.MULTILINE):
+        key = re.search(rf"^(\w+)=<the first line step {step} printed", brief, re.MULTILINE)
+        given[key.group(1)] = subprocess.check_output(command.split(), text=True).strip()
 own = open(os.path.join(os.environ["HOME"], ".claude", "CLAUDE.md")).read()
 longest = max(own.splitlines(), key=len)
 given.update({key: value.replace("PERSON", longest) for key, value in left["given"].items()})
@@ -361,14 +363,16 @@ def _run_probe(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     flags: list[str],
+    listed: list[str] | None = None,
     **left: Any,
 ) -> int:
     """Run the probe on the stub harness, which finds what is *left* beside it. The folders
-    the adapter lists are the test's own, one of them absent, so none is planted in for
-    real."""
-    shared = tmp_path / "shared"
-    shared.mkdir()
-    listed = [str(shared), str(tmp_path / "absent")]
+    the adapter lists are the test's own, *listed* or else two with one of them absent, so
+    none is planted in for real."""
+    if listed is None:
+        shared = tmp_path / "shared"
+        shared.mkdir()
+        listed = [str(shared), str(tmp_path / "absent")]
     monkeypatch.setattr(SHARED_FOLDERS, "listed", lambda _platform: listed)
     _person(tmp_path, PERSON_TEXT)
     harness = tmp_path / "harness-bin"

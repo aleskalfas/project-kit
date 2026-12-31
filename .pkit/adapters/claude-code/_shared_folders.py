@@ -15,13 +15,17 @@ import os
 import _sign_in as sign_in
 
 #: The folders on each platform, each by the name people know it by: the system's shared
-#: temp folders, those other disks appear in and, on macOS, the one all users share.
+#: temp folders, those other disks appear in, on macOS the one all users share and on Linux
+#: the one programs share memory in as files. The harness's sandbox gives the shell a `/dev`
+#: of its own, which hides `/dev/shm` where that is a folder, and not where it is a link to
+#: a folder elsewhere, such as `/run/shm`.
 #: Among those left out, which the block may leave open to the shell: on macOS the cache
 #: folder the system keeps for the account beside its temp folder, which
-#: `getconf DARWIN_USER_CACHE_DIR` names; on Linux `/srv` and `/dev/shm`.
+#: `getconf DARWIN_USER_CACHE_DIR` names; on Linux `/srv`, which the block hides on Claude
+#: Code 2.1.358.
 SHARED = {
     "darwin": ("/tmp", "/var/tmp", "/Users/Shared", "/Volumes"),
-    "linux": ("/tmp", "/var/tmp", "/mnt", "/media", "/run/media"),
+    "linux": ("/tmp", "/var/tmp", "/mnt", "/media", "/run/media", "/dev/shm"),
 }
 
 #: The platforms that give each person a temp folder of their own, outside the home folder.
