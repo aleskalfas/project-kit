@@ -1,11 +1,12 @@
 """Whether a command can show that a process is the one its harness session runs in
-(ADR-125 point 3).
+(ADR-103 point 5).
 
 A harness gives its session's process by an id of its own process space. Inside a
 sandbox with another space, another process may hold that id. So a command takes the
 process for its session's only where it descends from it, the process runs the program
 the harness names, and it is not the first of its space, which every command in a
-sandbox descends from.
+sandbox descends from. A session's name, a reading by the id alone (ADR-103 point 4) and
+a helper's entry in the register of a clone's runs (ADR-125 point 3) all rest on it.
 """
 
 from __future__ import annotations

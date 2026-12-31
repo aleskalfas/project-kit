@@ -2283,13 +2283,13 @@ It is not a member of `validate`: it answers about the harness, not the project'
 Gives the harness session whose shell runs the command, as the project's adapter declares it in `session.yaml` ([ADR-100](../../tech-docs/architecture/decisions/ADR-100-runs-in-seat-clone.md) point 9). A capability's command learns its session here, so it names no harness. Read-only, offline; exit 0 whenever it read, the document saying what it found. Without `--json`, it prints lines for people.
 
 - **The declaration** is read as [the adapters README, "The declaration of a session"](../adapters/README.md#the-declaration-of-a-session) says. Where none is read, no session is found.
-- **The session's process** is given by the name the backbone gives it ([`recorded-process`](#recorded-process-commands)), only where the command can show that it is the session's by more than its id, which in a sandbox's own process space may be another process's ([ADR-125](../../tech-docs/architecture/decisions/ADR-125-runs-told-by-lock.md) point 3). All of these hold then:
-  - a null signal finds a process with the declared id in this command's process space ([ADR-103](../../tech-docs/architecture/decisions/ADR-103-process-liveness-reading.md) point 5)
+- **The session's process** is given by the name the backbone gives it ([`recorded-process`](#recorded-process-commands)), only where the command can show that it is the session's by more than its id, which in a sandbox's own process space may be another process's ([ADR-103](../../tech-docs/architecture/decisions/ADR-103-process-liveness-reading.md) point 5). All of these hold then:
+  - a null signal finds a process with the declared id in this command's process space
   - this command descends from it
   - it runs the program the harness names, by the variable the declaration gives
   - it is not the first process of the space, which every command in a sandbox descends from
 
-  Where one does not hold, or cannot be read, or the adapter declares no program, `process` is `null` and `process_why` says why. The session is found all the same.
+  Where one does not hold, or cannot be read, or the adapter declares no program, `process` is `null` and `process_why` says why. The session is found all the same. For example, a session whose program an update replaced on the disk while it runs may get no name.
 - **The messaging address** is given only where it names the process with the declared id as the declaration says, and that signal found it. It waits on none of the other checks.
 - **Each `--reply`,** a message's reply address, is given in the form of a session's messaging address, as the declaration says a reply address is brought into it, and only where it then names a process as the declaration says.
 
@@ -3152,7 +3152,7 @@ Reads `{"names": [<name>, ...]}`, and gives `{"schema_version": 1, "answers": [.
 - **`by`** is the reading that told: `start-time`, `id-alone` or `earlier-boot`, and `null` for `cannot-tell`.
 - **`why`** says it for people.
 
-**By the id alone.** Where the start time cannot be compared, a null signal stands in only on a platform the adapter's declaration names, and only once the same signal finds the process of the session this command runs in. A start time that can be read is always compared.
+**By the id alone.** Where the start time cannot be compared, a null signal stands in only on a platform the adapter's declaration names, and only once the same signal finds the process of the session this command runs in. The command must also show that process to be the session's by more than its id, as [`harness session`](#harness-session---reply-address---json) does before it names it (ADR-103 points 4 and 5). Where it runs in no session, or cannot show that, the answer is `cannot-tell`, and `why` gives the reason. A start time that can be read is always compared.
 
 ### `recorded-process compare [--json]`
 
