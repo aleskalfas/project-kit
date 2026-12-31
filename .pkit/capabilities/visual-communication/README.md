@@ -484,21 +484,21 @@ Checks every piece of the location, or the one named, without drawing anything.
 
 Makes the pictures a producer makes for a piece, and keeps them: the picture of each drawing its components show, and each output its `piece.yaml` declares.
 
-- **With the piece alone,** makes every picture the piece lacks or holds stale, and says so where there is none. Render the piece first, which measures the frame of each drawing, and again after, to see the pictures.
+- **With the piece alone,** makes every picture the piece lacks or holds stale, and says so where there is none. One it cannot make stops no other: it makes the rest, then names each it could not make, and each drawing it cannot read. Render the piece first, which measures the frame of each drawing, and again after, to see the pictures.
 - **With an output,** makes that one, stale or not: a drawing's by the name the render and the check give it, such as `games.cover.scene` ([A drawing's output](outputs.md#a-drawings-output)).
 - **Starts Chrome** for a drawing, the browser the configuration names or the first found ([The browser](files.md#the-browser)). Where it cannot start, as inside some sandboxes, the command stops and keeps nothing. It says how to go on: a person runs the same command in a terminal of their own, and an agent asks for that and never takes the command out of the sandbox itself (DEC-024 points 6 and 8).
 - **Works out the variants** the producer makes ([Variants](outputs.md#variants)), and hands it their values ([The hand-over](outputs.md#the-hand-over)).
 - **Keeps the picture** only when no input changed during the run and every variant is of the pixel size asked, exposing the same points. Then it writes each variant and the record in the piece's folder, under `produced/<output>/`, and removes a variant file left from before.
 - **Prints** each loss the producer reports that the piece does not accept ([Accepting a loss](outputs.md#accepting-a-loss)).
 - **Refuses** a final piece, and a piece with no lock yet. For a draft, run `pkit visual render <piece>` first. Set a published piece back to a draft for its first render ([The lock](files.md#the-lock)). Before it runs, it refuses a producer it cannot run here ([Plugins](outputs.md#plugins)). What a producer is handed and returns is under [Produced pictures](outputs.md#produced-pictures).
-- **Exits** 0 when it wrote the variants and their record, or found nothing to make; 1 when it refused, stopped or a write failed ([Commands](#commands)). The pictures made before that one stay, and running it again goes on with the rest.
+- **Exits** 0 when it wrote the variants and their record, or found nothing to make; 1 when it refused or could not make a picture, stopped or a write failed ([Commands](#commands)). The pictures it made stay, and running it again goes on with the rest.
 
 ### `pkit visual produce --drawing <file>`
 
 Shows a drawing alone, for whoever draws it: large and small, on a light ground and on a dark one, in its own colours. It needs no piece and no brand.
 
-- **Writes** `light.png` and `dark.png` in the clone's local folder, under `drawings/<name>/`, never committed.
-- **Says** what in the file breaks a rule ([What a drawing's file holds](files.md#what-a-drawings-file-holds)), and the colours it names. It shows a file that breaks one all the same, but one that cannot be read as a drawing at all.
+- **Writes** `light.png` and `dark.png` in [the clone's local folder](files.md#the-clones-local-folder), under `drawings/<name>/`, never committed.
+- **Says** what in the file breaks a rule ([What a drawing's file holds](files.md#what-a-drawings-file-holds)), and the colours it names. It shows a file that breaks one all the same, but not one that cannot be read as a drawing at all.
 - **Exits** 0 when it showed the drawing and no rule is broken; 1 when one is, or the browser stopped.
 
 ### `pkit visual export <piece>`

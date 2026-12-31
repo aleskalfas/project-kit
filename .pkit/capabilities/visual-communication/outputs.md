@@ -126,6 +126,7 @@ pkit:
         - visual-communication:DEC-017#8
         - visual-communication:DEC-018
         - visual-communication:DEC-019#2
+        - visual-communication:DEC-019#4
         - visual-communication:DEC-020#1
         - visual-communication:DEC-020#2
         - visual-communication:DEC-020#3
