@@ -139,7 +139,17 @@ def asked(here: World, kind: str, named: Sequence[str], *more: str, product: str
     give its id."""
     words = ("--slug", "booking", "--kind", kind, "--serves", product, "--question", "How?")
     drawn = [f"{product}--{each}" for each in named]
-    done = ok(here, "sketch_request_new", product, *words, "--elements", *drawn, *more, DECIDED)
+    done = ok(
+        here,
+        "sketch_request_new",
+        product,
+        *words,
+        *pd.AN_IDEA,
+        "--elements",
+        *drawn,
+        *more,
+        DECIDED,
+    )
     request = str(re.findall(rf"{product}--rq-\d+-booking", done)[0])
     ok(here, "sketch_request_record_start", request, "--sketcher", "product-sketcher", DECIDED)
     return request
@@ -999,7 +1009,7 @@ def test_a_request_nothing_can_be_saved_for_is_refused(here: World) -> None:
 
     words = ("--slug", "later", "--kind", "sketch", "--serves", PRODUCT, "--question", "How?")
     element = ("--elements", f"{PRODUCT}--el-005-breakdown-street")
-    ok(here, "sketch_request_new", PRODUCT, *words, *element, DECIDED)
+    ok(here, "sketch_request_new", PRODUCT, *words, *pd.AN_IDEA, *element, DECIDED)
     assert "record-start" in refused(here, f"{PRODUCT}--rq-002-later")
 
     ok(here, "element_retire", f"{PRODUCT}--el-001-stranded-rider", *WHY, DECIDED)

@@ -74,7 +74,7 @@ def with_a_page_to_save(world: World) -> None:
     names = ("--elements", RIDER, SCREEN, "--annotation", "A tap here hand")
     words = ("--slug", "booking", "--kind", "sketch", "--question", "How does a rider book?")
     serves = ("--serves", f"{PRODUCT}--sp-001-how-to-book", "--note", NOTE, SCREEN, PICKER)
-    ok(world, "sketch_request_new", PRODUCT, *words, *names, *serves, DECIDED)
+    ok(world, "sketch_request_new", PRODUCT, *words, *pd.AN_IDEA, *names, *serves, DECIDED)
     ok(world, "sketch_request_record_start", REQUEST, "--sketcher", "earlier-one", DECIDED)
     ok(world, "sketch_request_record_start", REQUEST, "--sketcher", "product-sketcher", DECIDED)
     drawn(world)
@@ -227,7 +227,7 @@ def test_a_storyboard_takes_a_number_of_its_own_and_its_parts_their_frames(saved
         "--question",
         "How?",
     )
-    ok(saved, "sketch_request_new", PRODUCT, *words, *names, DECIDED)
+    ok(saved, "sketch_request_new", PRODUCT, *words, *pd.AN_IDEA, *names, DECIDED)
     request = f"{PRODUCT}--rq-002-first-call"
     ok(saved, "sketch_request_record_start", request, "--sketcher", "product-sketcher", DECIDED)
 

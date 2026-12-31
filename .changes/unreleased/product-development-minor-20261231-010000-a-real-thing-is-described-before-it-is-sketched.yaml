@@ -1,0 +1,21 @@
+component: product-development
+kind: minor
+custom:
+  category: Changed
+body: >
+  Before the guide sketches how a real thing was, it offers to describe that
+  thing first, and it asks what fits the thing, whatever the field (#4372,
+  DEC-012, DEC-015 point 2). Say you ask how a bicycle wheel was trued. Where a
+  report tells of it and no field place describes it, the guide offers once to
+  write it down with you, so that the sketch rests on it. Say no, and it
+  sketches from the reports. Where a field place describes the thing, the
+  answers come from there first. The six questions of a control stay as they
+  were. Two sets stand beside them. Of something that runs, such as a wheel
+  trued, a café's evening shift handed over or a dance, the guide asks who does
+  each step, in which order, what starts it, what tells them to go on or to
+  stop, what varies, and how long it takes. Of a thing that is neither, such as
+  a garment or a room, it asks what it is made of, how large it is, where it
+  stands or how it is worn, and who uses it for what. It says which it asked,
+  and asks the same when a thing is researched or written down. The next `pkit
+  sync` deploys the skill, the guide and the sketcher. Start a new session with
+  the guide after it.

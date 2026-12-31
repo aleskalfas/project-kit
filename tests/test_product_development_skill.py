@@ -8,15 +8,17 @@ Held here:
 - **it matches the commands it walks**: every `pkit product` command it names is one the capability
   registers. Every command `sketching.md` runs is declared in the skill's `wraps_commands`, takes
   each option it is given, and carries the person's word where it writes on that word;
-- **what one part cites in another is there,** a step or a heading;
-- **the examples of `sketching.md` run as they stand,** the one of a control that stops in between
-  among them.
+- **what one part cites in another is there,** a step or a heading, and each part that asks how a
+  thing was leads to the one that holds the questions;
+- **the examples of `sketching.md` run as they stand,** those of a control that stops in between and
+  of something that runs among them.
 
 How the guide speaks, and what it recommends, are words an agent follows, and no test holds them.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import shlex
 from collections.abc import Iterator, Mapping, Sequence
@@ -36,6 +38,10 @@ SKILL = pd.CAPABILITY / "skills" / "product-development"
 MAIN = SKILL / "product-development.md"
 DEPLOYED = REPO / ".claude" / "skills" / "product-development"
 SKETCHING = "sketching.md"
+QUESTIONS = "questions-of-a-thing.md"
+#: The examples of `sketching.md` that show how something was, by their headings.
+STOPS_IN_BETWEEN = "Example: a control that stops in between"
+RUNS = "Example: something that runs"
 PARTS = tuple(sorted(path.name for path in SKILL.glob("*.md") if path != MAIN))
 
 #: How the skill has a command of the capability run, and the one of the backbone it has run.
@@ -260,6 +266,14 @@ def test_each_step_or_heading_a_part_cites_in_another_exists() -> None:
     assert [each for each in sorted(cited) if each[2] not in holds.get(each[1], set())] == []
 
 
+@pytest.mark.parametrize("name", ["research.md", "field-places.md", SKETCHING])
+def test_each_part_that_asks_how_a_thing_was_leads_to_the_questions(name: str) -> None:
+    """Those three ask of a thing before it is researched, written down or sketched, and the part
+    with the questions leads back to each."""
+    assert f"`{QUESTIONS}`" in _text(name)
+    assert name in {cited for cited, _ in _cited(_text(QUESTIONS))}
+
+
 # --- the example ------------------------------------------------------------------------------
 
 
@@ -297,6 +311,7 @@ def test_the_example_of_sketching_runs_as_it_stands(here: World) -> None:
     assert [each["number"] for each in held["frames"]] == [1, 2, 3]
     assert {f"[element:{each}]" for each in scene} <= set(held["elements"])
     assert [each["number"] for each in held["annotations"]] == [1]
+    assert held["shows"] == "an-idea"
 
     # The last command is the explorer's, whose path the guide sends (DEC-011 point 1).
     explorer = ".agent-workspace/product-development/explorer/cafe.html"
@@ -304,25 +319,65 @@ def test_the_example_of_sketching_runs_as_it_stands(here: World) -> None:
     assert request.stem in (here.root / explorer).read_text(encoding="utf-8")
 
 
-def test_the_example_of_a_control_that_stops_in_between_runs_as_it_stands(here: World) -> None:
-    """Its last frame is the moment the control is let go, at a value neither frame before it
-    shows, and says how what shows that value then stands."""
-    [line] = _fenced(_section(_text(SKETCHING), "Example: a control that stops in between"))
+def _asked_in(heading: str) -> tuple[list[str], list[str]]:
+    """What the one command under the example's `heading`, a request, is given, and the elements it
+    names."""
+    [line] = _fenced(_section(_text(SKETCHING), heading))
     command, _ = _run(line)
+    assert command == ("sketch", "request", "new")
     given = shlex.split(line)[len(PRODUCT.split()) + len(command) :]
-    named = given[given.index("--elements") + 1 : given.index("--frame")]
+    return given, given[given.index("--elements") + 1 : given.index("--shows")]
+
+
+def _in_the_tree(here: World, named: Sequence[str]) -> None:
+    """Write the elements `named`, in the order of their numbers."""
     names = [re.sub(r"^cafe--el-\d+-", "", each) for each in named]
     elements = [word for name in names for word in ("--element", name, "scene", "Makes coffee")]
     ok(here, "element_new_together", "cafe", *elements, DECIDED)
-    ok(here, REGISTERED[command], *given)
 
+
+def _requested(here: World, given: Sequence[str]) -> dict[str, Any]:
+    """The one request the café holds, once it is written with the words `given`."""
+    ok(here, "sketch_request_new", *given)
     home = f"{pd.LOCATION}/products/cafe"
     [request] = (here.root / home).glob("cafe--rq-*.yaml")
-    held = kept(here, f"{home}/{request.name}")
+    return kept(here, f"{home}/{request.name}")
+
+
+def test_the_example_of_a_control_that_stops_in_between_runs_as_it_stands(here: World) -> None:
+    """Its last frame is the moment the control is let go, at a value neither frame before it
+    shows, and says how what shows that value then stands."""
+    given, named = _asked_in(STOPS_IN_BETWEEN)
+    _in_the_tree(here, named)
+    held = _requested(here, given)
     assert held["elements"] == [f"[element:{each}]" for each in named]
+    assert held["shows"] == "how-it-was"
     stands = [
         {each["element"]: each["words"] for each in frame["states"]} for frame in held["frames"]
     ]
     knob, gauge = (f"[element:cafe--el-{each}]" for each in ("002-steam-knob", "003-steam-gauge"))
     for shown in (knob, gauge):
         assert len({frame[shown] for frame in stands}) == len(stands) == 3
+
+
+def test_the_example_of_something_that_runs_runs_as_it_stands(here: World) -> None:
+    """The place was written down first, so the till and the keys go by their ids there. The things
+    of the example before it stand in the tree already."""
+    given, named = _asked_in(RUNS)
+    _in_the_tree(here, [*_asked_in(STOPS_IN_BETWEEN)[1], *named])
+    place = "cafe--fp-001-counter-at-closing"
+    things = [{"name": name, "purpose": "not-found"} for name in ("Till", "Keys")]
+    draft = json.dumps({"name": "The counter, at closing", "used-things": things})
+    ok(here, "place_draft", "cafe", "--slug", "counter-at-closing", given=draft)
+    ok(here, "place_write", place, DECIDED)
+
+    held = _requested(here, given)
+    assert held["shows"] == "how-it-was"
+    till, keys, *baristas = (f"[element:{each}]" for each in named)
+    assert held["real"] == [
+        {"element": till, "used-thing": f"{place}--ut-001"},
+        {"element": keys, "used-thing": f"{place}--ut-002"},
+        {"element": baristas[0], "thing": "evening barista"},
+        {"element": baristas[1], "thing": "night barista"},
+    ]
+    assert [each["number"] for each in held["frames"]] == [1, 2, 3]

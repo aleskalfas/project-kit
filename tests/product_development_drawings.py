@@ -81,7 +81,17 @@ TOLD = {
 def asks(here: World, slug: str, elements: Sequence[str], *more: str) -> str:
     """Ask for a new sketch of `elements` and record a sketcher's start on it; the request's id."""
     words = ("--slug", slug, "--kind", "sketch", "--serves", PRODUCT, "--question", "How?")
-    done = ok(here, "sketch_request_new", PRODUCT, *words, "--elements", *elements, *more, DECIDED)
+    done = ok(
+        here,
+        "sketch_request_new",
+        PRODUCT,
+        *words,
+        *pd.AN_IDEA,
+        "--elements",
+        *elements,
+        *more,
+        DECIDED,
+    )
     request = str(re.findall(rf"{PRODUCT}--rq-\d+-{slug}", done)[0])
     starts(here, request)
     return request

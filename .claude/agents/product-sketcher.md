@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:product-development
-# pkit-digest: sha256:43a86de93e07aa721d0850bfc1b7c5824997792c7bf0021b54ede3a2a044fcd7
+# pkit-digest: sha256:090fc80379226b4acdde70436af01e679c3e700234734e7dc007ed019f2d5762
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Write", "Bash"]
 # pkit-overlay: {}
 # pkit-agent-categories: {}
@@ -122,7 +122,7 @@ A good sketch keeps to these:
 - **Things are built as they are, and meet as they would.** Feet stand on the ground, a hand reaches what it holds, and what is in front hides what is behind. A figure posed for one place looks wrong in another, so give it a pose for this one.
 - **What moves shows how it works.** Declare a state for each look the question needs, each one plainly different, and none for show. A click plays a prepared change, and never computes one.
 - **A storyboard tells one story.** Each frame is one moment. Keep the same side and size from frame to frame unless the moment needs another, so that what differs is what happened. Let the caption say it in a sentence. Draw each frame about 500 units wide, three side by side. It then reads on a phone, where the person sees it by itself.
-- **Its first frame shows the whole scene.** Draw all that its words name, each thing in its place, such as the guest at the table, and the control the question is about where it stands before them. The things may be smaller there, and seen from further off, than in the later frames. Where a view would then break the limits, draw one for that size, and leave out what would not read. The caption is the words the request gives that frame. They say who is there, where, and what they want.
+- **Its first frame shows the whole scene.** Draw all that its words name, each thing in its place, such as the guest at the table, and what the question is about where it stands before them. The things may be smaller there, and seen from further off, than in the later frames. Where a view would then break the limits, draw one for that size, and leave out what would not read. The caption is the words the request gives that frame. They say who is there, where, and what they want.
 - **A frame shows what its words say.** Where the request tells of a frame, draw it under that number, with every state its words name:
   - **Each state looks plainly different,** and is one the element's view declares. The element's part in that frame names it, in `data-state`, as the page loads. So a lamp that is dark in frame 2 and lit in frame 3 is one view, placed twice, in two states.
   - **A control that turns or slides** is drawn plainly between its two positions in the frame where it moves, never as it stood in the frame before. An arrow that says which way stands there only where the request asks for one.
