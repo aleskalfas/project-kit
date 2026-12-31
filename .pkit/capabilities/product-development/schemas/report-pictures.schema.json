@@ -362,6 +362,13 @@
           "maxLength": 60,
           "pattern": "\\S"
         },
+        "short-name": {
+          "description": "The main thing's name alone, in four words at most, for where many pictures stand (DEC-013 point 1). One kept before the viewer gave it has none.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "^\\S+( \\S+){0,3}$"
+        },
         "visible": {
           "description": "What is visible, in plain words.",
           "type": "string",

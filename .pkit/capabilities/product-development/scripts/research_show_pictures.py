@@ -26,15 +26,13 @@ from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from datetime import date
-from pathlib import Path
-from typing import Any
 
 from _lib.application import running
 from _lib.application.second_look import picture_unnumbered, waiting_descriptions
 from _lib.application.status import record_lines
-from _lib.common import ids, layout, model
+from _lib.common import ids, model
 from _lib.common.reading import as_list
 from _lib.common.writes import Refused
 from _lib.pages import person_page
@@ -86,7 +84,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     unnumbered = picture_unnumbered.why(
         found.held, {ids.picture_id(report_id, each.code): each for each in kept}
     )
-    page = pictures_page.of(note.data, kept, _pages(ctx.root, note), at_places, unnumbered, folder)
+    addresses = kept_pictures.page_addresses(ctx.root, note)
+    page = pictures_page.of(note.data, kept, addresses, at_places, unnumbered, folder)
     rel = person_page.write(ctx.root, folder, report_id, page)
     _say(ctx, report_id, rel, kept)
     person_page.hand_over(ctx, rel, opens=not args.no_open)
@@ -95,24 +94,9 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 def _with_pictures(note: model.Record, kept: Sequence[Kept]) -> None:
     """Refuse where the report has nothing to look through, or its record does not hold each
     picture it names."""
-    if without := kept_pictures.without_a_record(note.data, kept):
-        codes = ", ".join(str(each["code"]) for each in without)
-        raise Refused(
-            f"the report keeps {codes}, which its record of them, "
-            f"`{layout.pictures_path(note.rel)}`, does not hold"
-        )
+    kept_pictures.refuse_without_a_record(note, kept)
     if not (kept or kept_pictures.linked(note.data) or as_list(note.data.get(notes.NOT_FOUND))):
         raise Refused("the report names no picture, and nothing it looked for and did not find")
-
-
-def _pages(root: Path, note: model.Record) -> Mapping[str, str]:
-    """The address of each page the product's evidence file holds, by its slug: the file lies in the
-    folder that holds the report's folder of notes."""
-    folder = Path(note.rel).parent.as_posix()
-    records: Mapping[str, Mapping[str, Any]] = (
-        model.evidence_records(root, layout.evidence_beside(folder)) or {}
-    )
-    return {slug: str(record.get("source_url", "")) for slug, record in records.items()}
 
 
 def _say(ctx: Context, report_id: str, rel: str, kept: Sequence[Kept]) -> None:

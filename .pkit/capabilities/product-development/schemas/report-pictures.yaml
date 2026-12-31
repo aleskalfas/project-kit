@@ -16,11 +16,11 @@
 #   `not-looked-at`, why it has none; `second-look`, where its description is a second look's, who
 #   said yes to it and the day; `in-project`, whether its file lies in the project; and `removed`,
 #   who removed it and the day, where the person did.
-# - `description` — what the capability's picture viewer, an agent, saw: a `title`; what is
-#   `visible`; the `lettering` that belongs to what is shown; `to-the-viewer`, whether any words
-#   address whoever looks, an AI or a program, and what they ask, which nobody follows; its
-#   `kind`; the `things` it shows, each `at` up to four points on the picture, across and down in
-#   thousandths of it; and the picture `against-caption` and `against-looked-for`, each with why.
+# - `description` — what the capability's picture viewer, an agent, saw: a `title`; a
+#   `short-name`, the main thing's alone; what is `visible`; the `lettering` that belongs to what
+#   is shown; `to-the-viewer`, whether any words address whoever looks, an AI or a program, and
+#   what they ask, which nobody follows; its `kind`; the `things` it shows, each `at` up to four
+#   points on the picture, across and down in thousandths of it; and the picture `against-caption` and `against-looked-for`, each with why.
 #
 # `pkit product research add` writes it with the report, and `take-in-pictures`,
 # `take-in-descriptions`, `state-rights`, `state-models` and `remove-pictures` beside it change it
@@ -68,6 +68,7 @@ pictures:
       on: "2026-12-28"
     description:
       title: Five-pin battery connector with a bent pin
+      short-name: Battery connector
       kind: photograph
       visible: A round five-pin connector, held in a gloved hand. One pin is bent to the left.
       lettering: "On the cable: 36 V. On a label: switch off before unplugging"

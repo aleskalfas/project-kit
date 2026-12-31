@@ -40,6 +40,7 @@ ORDER = (
     "people",
     "container",
     "title",
+    "short-name",
     "statement",
     "idea",
     "kind",
