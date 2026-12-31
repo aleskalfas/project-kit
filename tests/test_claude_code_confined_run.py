@@ -35,6 +35,7 @@ A stub harness on a PATH the test builds stands in for `claude`: no real agent s
 from __future__ import annotations
 
 import ast
+import importlib
 import importlib.util
 import json
 import os
@@ -69,6 +70,8 @@ REFS = REPO_ROOT / "src" / "project_kit" / "refs.py"
 # run puts first on the import path, and a load by path does not.
 if str(ADAPTER) not in sys.path:
     sys.path.insert(0, str(ADAPTER))
+
+KERNEL = importlib.import_module("_confined_probe_kernel")
 
 # The operational rules a request carries, as the backbone composes them (ADR-123).
 CARRIED = "**The operational rules of this project.** They bind.\n\n1. Žádný krok navíc.\n"
@@ -923,11 +926,22 @@ def _denied(scene: Scene) -> list[str] | None:
     return denied
 
 
+LINUX_FOLDERS = (
+    "/tmp",
+    "/var/tmp",
+    "/mnt",
+    "/media",
+    "/run/media",
+    "/dev/shm",
+    "/run/user/4711",
+)
+
+
 @pytest.mark.parametrize(
     ("platform", "folders"),
     [
-        ("linux", ("/tmp", "/var/tmp", "/mnt", "/media", "/run/media", "/run/user/4711")),
-        ("linux-gnu", ("/tmp", "/var/tmp", "/mnt", "/media", "/run/media", "/run/user/4711")),
+        ("linux", LINUX_FOLDERS),
+        ("linux-gnu", LINUX_FOLDERS),
         ("darwin", ("/tmp", "/var/tmp", "/Users/Shared", "/Volumes")),
     ],
 )
@@ -2769,6 +2783,13 @@ class StoppedProbe:
         checkouts = self.root.glob("*/checkout/*")
         return sorted([*self.home.glob("pkit-probe-*"), *checkouts, *self.shared.iterdir()])
 
+    def through_the_kernel(self) -> dict[str, Any]:
+        """The names of the memory segment and the message queue the probe made, by kind."""
+        lists = list(self.root.glob(f"*/clone/{KERNEL.LIST}"))
+        assert len(lists) == 1, "the probe made nothing the kernel shares"
+        names: dict[str, Any] = json.loads(lists[0].read_text(encoding="utf-8"))
+        return names
+
     def output(self) -> str:
         return self.said.read_text(encoding="utf-8")
 
@@ -2820,7 +2841,7 @@ def test_asked_to_stop_the_probe_ends_the_harness_and_clears_up(
     """A signal that asks the probe to stop, sent while the harness still writes, leaves
     neither the file that may hold the sign-in nor a harness that could write it again
     (#3910). The files planted outside the scratch folder go too, or are named with
-    `--keep` (#3985)."""
+    `--keep` (#3985). The memory segment and the message queue go in either case (#4085)."""
     probe = _start_probe(tmp_path, keep)
     pid = probe.home / "pid"
     try:
@@ -2830,6 +2851,7 @@ def test_asked_to_stop_the_probe_ends_the_harness_and_clears_up(
             time.sleep(0.05)
         assert pid.exists(), probe.output()
         planted = probe.planted()
+        shared = probe.through_the_kernel()
         probe.process.send_signal(signum)
         exit_code = probe.process.wait(timeout=30)
         left = [path.name for path in probe.root.rglob("*") if path.name == "shell-env.txt"]
@@ -2844,6 +2866,9 @@ def test_asked_to_stop_the_probe_ends_the_harness_and_clears_up(
     assert len(list(probe.root.iterdir())) == (1 if keep else 0)
     assert len(planted) == 3
     assert left_planted == (planted if keep else [])
+    for kind, name in shared.items():
+        with pytest.raises(FileNotFoundError):
+            KERNEL.KINDS[kind].read(name)
     assert probe.named_as_kept() == ({*planted, *probe.root.iterdir()} if keep else set())
 
 
@@ -2912,16 +2937,19 @@ def _imports(path: Path) -> set[str]:
 def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
     """It loads the runner's functions, so it runs where the runner runs. It imports by
     name only its own parts beside it: `_probe_ending`, tested above, those
-    `test_claude_code_instruction_probe` tests, and `_confined_probe_planted`, whose reader
-    it copies into its run and which imports the standard library alone."""
+    `test_claude_code_instruction_probe` tests, those `test_claude_code_confined_probe_memory`
+    tests, and `_confined_probe_planted`. What it copies into its run imports the standard
+    library alone."""
     path = PROBE
     beside = {f"_instruction_probe_{part}" for part in ("facts", "person", "plant")}
-    beside |= {"_confined_probe_planted", "_probe_ending"}
+    beside |= {f"_confined_probe_{part}" for part in ("kernel", "planted", "processes")}
+    beside.add("_probe_ending")
     assert _imports(path) <= {*sys.stdlib_module_names, *beside}
     planted = _imports(ADAPTER / "_confined_probe_planted.py")
     assert planted <= {*sys.stdlib_module_names, "_confined_probe_reader"}
-    for part in ("_confined_probe_reader.py", "_probe_ending.py"):
-        assert _imports(ADAPTER / part) <= set(sys.stdlib_module_names)
+    alone = ("_confined_probe_kernel", "_confined_probe_processes", "_confined_probe_reader")
+    for part in (*alone, "_probe_ending"):
+        assert _imports(ADAPTER / f"{part}.py") <= set(sys.stdlib_module_names)
     assert path.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
     assert os.access(path, os.X_OK)
 
@@ -3237,6 +3265,17 @@ def test_a_checkout_in_the_home_folder_is_named_as_no_test_of_the_runners_own_de
     planted = _plant(probe, scratch["clone"], places)
     (line,) = probe.planted_files.untested(planted, tmp_path)
     assert "the person's checkout" in line
+
+
+def test_a_folder_of_dev_is_named_as_no_test_of_the_runners_own_deny(
+    probe: ModuleType, tmp_path: Path
+) -> None:
+    """The harness's sandbox hides `/dev/shm` itself, and not the folder a link of that name
+    leads to elsewhere, whose real path the adapter lists (#4085)."""
+    files = {"checkout": tmp_path / "checkout", "/dev/shm": tmp_path, "/run/shm": tmp_path}
+    planted = probe.planted_files.Planted(files, {})
+    lines = probe.planted_files.untested(planted, tmp_path / "home")
+    assert [line.partition(": ")[0] for line in lines] == ["the runner's own deny of /dev/shm"]
 
 
 def test_a_home_or_a_checkout_the_probe_cannot_plant_in_leaves_nothing_planted(
