@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from click.testing import CliRunner, Result
+from ruamel.yaml import YAML
 
 import project_kit.cli as cli_mod
 import project_kit.report as rep
@@ -130,7 +131,7 @@ def _files(root: Path) -> dict[str, str]:
 
 
 def _front(note: Path) -> dict[str, object]:
-    return dict(scratchpads.load_front_matter(note.read_text(encoding="utf-8")))
+    return YAML(typ="safe").load(note.read_text(encoding="utf-8").split("---\n", 2)[1])
 
 
 # --- a new note ----------------------------------------------------------------
@@ -187,24 +188,25 @@ class _Terminal(io.StringIO):
 
 
 @pytest.mark.parametrize(
-    ("session", "declaration", "who"),
+    ("in_session", "declaration", "who"),
     [
-        (None, DECLARED, "the person at a terminal"),
-        (str(os.getpid()), DECLARED, "an agent"),
-        (None, "schema_version: 99\n", "an agent"),  # nobody can tell
+        (False, DECLARED, "the person at a terminal"),
+        (True, DECLARED, "an agent"),
+        (False, "schema_version: 99\n", "an agent"),
     ],
+    ids=["a terminal alone", "a session's terminal", "a declaration that does not read"],
 )
 def test_a_go_is_a_person_s_only_at_a_terminal_and_in_no_harness_session(
     root: Path,
     monkeypatch: pytest.MonkeyPatch,
-    session: str | None,
+    in_session: bool,
     declaration: str,
     who: str,
 ) -> None:
     (root / ".pkit" / "adapters" / "h" / "session.yaml").write_text(declaration, encoding="utf-8")
     _ran("new", "scratchpad", "cache-layer")
-    if session is not None:
-        monkeypatch.setenv("HARNESS_PID", session)
+    if in_session:
+        monkeypatch.setenv("HARNESS_PID", str(os.getpid()))
     monkeypatch.setattr(sys, "stdin", _Terminal())
     monkeypatch.setattr(sys, "stdout", _Terminal())
     go = ["scratchpad", "go", "cache-layer", "--covers", "the digest key", "--said", "yes"]
@@ -234,7 +236,7 @@ def test_the_next_question_keeps_its_day_until_it_changes(
     question = "Which of the two: a digest, or a date? " + "It matters: both cost. " * 8
     asked = " ".join(question.split())
     _ran("scratchpad", "next", "cache-layer", question, "--for", "person")
-    assert _front(note)["next"] == {"question": asked, "for": "person", "since": TODAY}
+    assert _front(note).get("next") == {"question": asked, "for": "person", "since": TODAY}
     body = note.read_text(encoding="utf-8").split("---\n", 2)[2]
 
     clock(TODAY + _dt.timedelta(days=3))
@@ -242,12 +244,12 @@ def test_the_next_question_keeps_its_day_until_it_changes(
     assert "nothing to do" in _ran("scratchpad", "next", "cache-layer", asked, "--for", "person")
     assert note.read_text(encoding="utf-8") == before
     _ran("scratchpad", "next", "cache-layer", asked, "--for", "agent")
-    assert _front(note)["next"] == {"question": asked, "for": "agent", "since": TODAY}
+    assert _front(note).get("next") == {"question": asked, "for": "agent", "since": TODAY}
 
     out = _ran("scratchpad", "next", "cache-layer", "Who pays?", "--for", "person")
     assert f"before: {asked}" in out
     later = {"question": "Who pays?", "for": "person", "since": TODAY + _dt.timedelta(days=3)}
-    assert _front(note)["next"] == later
+    assert _front(note).get("next") == later
 
     _ran("scratchpad", "next", "cache-layer", "--none")
     assert "next" not in _front(note)
@@ -273,7 +275,7 @@ def test_what_a_note_produced_gathers_and_retiring_adds_to_it(root: Path) -> Non
     _ran("scratchpad", "next", "cache-layer", "Who pays?", "--for", "person")
     _ran("scratchpad", "produced", "cache-layer", "PRJ-012", "owner/repo#7", "PRJ-012")
     note = _area(root) / "active" / f"{NAME}.md"
-    assert _front(note)["produced"] == ["PRJ-012", "owner/repo#7"]
+    assert _front(note).get("produced") == ["PRJ-012", "owner/repo#7"]
     assert "nothing to do" in _ran("scratchpad", "produced", "cache-layer", "PRJ-012")
     _ran("scratchpad", "done", "cache-layer", "--produced", "owner/repo#7", "--produced", "a.md")
     retired = _front(_area(root) / "done" / f"{NAME}.md")
@@ -282,10 +284,10 @@ def test_what_a_note_produced_gathers_and_retiring_adds_to_it(root: Path) -> Non
 
 
 def test_dropping_a_note_removes_its_next_question(root: Path) -> None:
-    _ran("new", "scratchpad", "cache-layer")
-    _ran("scratchpad", "next", "cache-layer", "Who pays?", "--for", "person")
+    held = "next:\n  question: Who pays?\n  for: person\n  since: 2026-12-30\n"
+    _write(root, "active", f"{NAME}.md", f"---\nstarted: 2026-12-01\n{held}---\n\n# Cache\n")
     _ran("scratchpad", "drop", "cache-layer")
-    assert "next" not in _front(_area(root) / "dropped" / f"{NAME}.md")
+    assert set(_front(_area(root) / "dropped" / f"{NAME}.md")) == {"started", "retired"}
 
 
 # --- what the three share -----------------------------------------------------------
@@ -477,9 +479,10 @@ def test_a_run_after_a_crash_finds_the_folder_moved_and_goes_on(root: Path) -> N
     _note_with_folder(root)
     with pytest.MonkeyPatch.context() as patched:
         patched.setattr(os, "replace", _failing(KeyboardInterrupt()))
-        assert _pkit("scratchpad", "done", "cache-layer").exit_code != 0
-    assert (_area(root) / "active" / f"{NAME}.md").is_file()
+        cut_off = _pkit("scratchpad", "done", "cache-layer")
     assert (_area(root) / "done" / NAME / "evidence.md").is_file()
+    assert (_area(root) / "active" / f"{NAME}.md").is_file()
+    assert cut_off.exit_code != 0
 
     _ran("scratchpad", "done", "cache-layer")
     assert sorted(_files(root)) == [
@@ -501,9 +504,9 @@ def test_validate_reports_a_folder_that_lies_in_another_state_than_its_note(root
     _write(root, "dropped", "2026-01-01-no-note/left.md", "alone\n")
     assert _findings(root) == ()
     _write(root, "done", f"{NAME}/other.md", "another\n")
+    assert [f.location for f in _findings(root)] == [f".pkit/scratchpad/done/{NAME}"]
     [finding] = _findings(root)
     assert finding.severity.fails
-    assert finding.location == f".pkit/scratchpad/done/{NAME}"
     assert f".pkit/scratchpad/active/{NAME}.md" in finding.message
     assert "lies in another state than its note" in _refused("validate", "--only", "scratchpad")
 
