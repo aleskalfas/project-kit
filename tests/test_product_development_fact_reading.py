@@ -417,7 +417,10 @@ def test_a_passage_that_addresses_an_ai_is_named_and_marked_for_every_thing(
         addressing=("forum", "nowhere"),
     )
     told = read(here, *KNOB)
-    assert "1 passage of web text address an AI: `forum`" in told
+    assert "Addressing an AI: 1 passage, `forum`" in told
+    # What it alone answers is still open.
+    assert "1 of them from a passage that addresses an AI. No answer yet to: " in told
+    assert asking.by_kind()["worked"][2] in told
     assert "1 warning of words that address an AI named no passage" in told
     # Another run did not see it. It stays marked, since a warning is never outvoted.
     reviewer.answer = nothing_said
@@ -528,7 +531,7 @@ def test_a_file_whose_code_the_answer_lacks_counts_as_not_read(
     )
     told = read(here, *KNOB)
     assert "Read 3 of the 4 passages" in told
-    assert "Not read: 1 passage, since the answer does not show" in told
+    assert "Not read, 1 passage: the answer does not show" in told
     assert "memoir" not in kept(here)["steam knob"]["read"]["worked"]
     # Trying again starts a run the yes already paid for once, so it takes a new one.
     assert DECIDED not in told.splitlines()[-1]
@@ -559,7 +562,7 @@ def test_where_nothing_can_be_read_it_says_why_and_keeps_what_there_was(
     done = here.run("research_read_passages", PRODUCT, *KNOB, DECIDED)
     assert done.code == 1
     assert "Read 0 of the 1 passage" in done.out
-    assert f"Not read: 1 passage, since {why}" in done.out
+    assert f"Not read, 1 passage: {why}" in done.out
     assert snapshot(here.root) == before
 
 
@@ -576,7 +579,7 @@ def test_what_the_time_leaves_no_room_for_is_named_with_what_to_run_again(
     reviewer.answer = slow
     told = read(here, *KNOB)
     assert "Read 1 of the 4 passages" in told
-    assert "Not read: 3 passages, since too little of the call's time was left" in told
+    assert "Not read, 3 passages: too little of the call's time was left" in told
     again = told.splitlines()[-1]
     assert "The yes covers them" in again
     assert "read-passages cafe --thing 'steam knob' 'lets steam into the milk' worked" in again

@@ -291,7 +291,7 @@ def _say(
     if came.interrupted:
         ctx.say("Interrupted. What had ended is kept, and the rest was not read.")
     for why, many in came.not_read().items():
-        ctx.say(f"Not read: {_many(many)}, since {why}.")
+        ctx.say(f"Not read, {_many(many)}: {why}.")
     for told in dict.fromkeys(one_line(each.told) for each in came.missing.values() if each.told):
         print(told, file=ctx.err)
     if came.plan.past:
@@ -324,25 +324,27 @@ def _say_dropped(ctx: Context, said: Sequence[Said]) -> None:
 def _tell_readings(
     ctx: Context, product: str, things: Sequence[Thing], passages: Mapping[str, Passage]
 ) -> None:
-    """Say of each of `things` what its reading holds, which of its questions nothing answers, and
-    which passages address an AI."""
+    """Say of each of `things` what its reading holds, which of its questions nothing answers but
+    what addresses an AI, and which passages do."""
     location = writes.recorded_alone(ctx.root, "a reading of its passages").path
     readings = fact_readings.of_product(ctx.root, location, product)
+    told = fact_readings.addressing(readings, passages)
     for thing in things:
         reading = readings.get(thing.key)
         if reading is None:
             ctx.say(f"`{thing.name}`: nothing was read for it.")
             continue
         answers = reading.standing(passages)
-        answered = {each.question for each in answers}
+        suspect = [each for each in answers if each.passage in told]
+        answered = {each.question for each in answers if each not in suspect}
         silent = [words for each, words in thing.questions.items() if each not in answered]
         found = count(len(answers), "answer", "answers")
-        said = f" No answer yet to: {' '.join(silent)}" if silent else ""
+        marked = f" {len(suspect)} of them from a passage that addresses an AI." if suspect else ""
+        said = f"{marked} No answer yet to: {' '.join(silent)}" if silent else marked
         ctx.say(f"`{thing.name}`: {found} from {_many(len({a.passage for a in answers}))}.{said}")
-    told = sorted(fact_readings.addressing(readings, passages))
     if told:
         ctx.say(
-            f"{_many(len(told))} of web text address an AI: {_quoted(told)}. What rests on such a "
+            f"Addressing an AI: {_many(len(told))}, {_quoted(sorted(told))}. What rests on such a "
             f"passage alone is never said to hold, and nobody follows what one asks."
         )
 
