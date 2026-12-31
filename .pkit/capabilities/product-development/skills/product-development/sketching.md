@@ -211,7 +211,7 @@ Say the person wants the lamp larger. Read `pkit product show <sketch>`: its lat
 pkit product sketch request redraw <sketch> --version <number> --slug <slug> --asks "<what changes>" [--change <element> "<what changes>" <code>...]... [--changes-for <reason>...] [--still-holds <reason>...] --person-decided
 ```
 
-Its `--help` gives the options that drop or change what comes along. One of how something was is reviewed again, with all that comes along, before you propose it (`fact-review.md`, step 3). Go on from step 5.
+Its `--help` gives the options that drop or change what comes along. One of how something was is reviewed again before you propose it, with all that comes along, however small the change: go by `fact-review.md` from its step 1. Only what research quoted since is read. Go on from step 5.
 
 ## An open request, when a session starts
 
