@@ -36,9 +36,11 @@ JUDGE = "--judge"
 DESPITE = "--despite"
 
 
-def judge_flag(parser: argparse.ArgumentParser) -> None:
-    """Add the flag that has the words of the request judged, in place of writing it."""
-    parser.add_argument(
+def flags(parser: argparse.ArgumentParser) -> None:
+    """Add the flag that has the words of the request judged, in place of writing it, and the one
+    that answers what the review found, as it is written: one or the other."""
+    either = parser.add_mutually_exclusive_group()
+    either.add_argument(
         JUDGE,
         action="store_true",
         help="For how it was: write nothing, and have an agent hold these very words against what "
@@ -46,9 +48,10 @@ def judge_flag(parser: argparse.ArgumentParser) -> None:
         "it found, the worst first, a line each with the quotes it rests on. Then give the same "
         "command without it: a request of how it was is written only with this review.",
     )
+    despite_flag(either)
 
 
-def despite_flag(parser: argparse.ArgumentParser) -> None:
+def despite_flag(parser: argparse._ActionsContainer) -> None:
     """Add the flag that gives the person's why for going on against a finding."""
     parser.add_argument(
         DESPITE,

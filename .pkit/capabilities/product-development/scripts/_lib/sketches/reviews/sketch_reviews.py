@@ -125,6 +125,15 @@ class Finding:
             return "left out, and it would mislead" if self.misleads else "left out"
         return SAID_OF[self.verdict]
 
+    @property
+    def told(self) -> str:
+        """The finding as a line of prose tells it: what kind it is, the words, where they stand
+        and why."""
+        words = f"\u201c{self.words}\u201d"
+        where = f" ({self.where})" if self.where else ""
+        stop = "" if not where and self.words.endswith((".", "!", "?")) else "."
+        return f"{self.said}: {words}{where}{stop}{f' {self.why}' if self.why else ''}"
+
 
 @dataclass(frozen=True)
 class Review:

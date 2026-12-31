@@ -71,7 +71,7 @@ def _case(
         pictures=tuple(_seen(root, held, proposal)),
         ideas=proposal.ideas,
         claims=proposal.claims,
-        found_before=tuple(_found(before)) if before is not None else (),
+        found_before=tuple(each.told for each in before.findings) if before is not None else (),
     )
 
 
@@ -83,14 +83,6 @@ def _seen(root: Path, held: Holdings, proposal: Proposal) -> Iterator[Seen]:
             yield Seen(picture_id, tuple(f"{each.what}: {each.words}" for each in picture.seen))
 
 
-def _found(before: Review) -> Iterator[str]:
-    """What the review `before` left open, a line each, as the next run is told it."""
-    for each in before.findings:
-        where = f" ({each.where})" if each.where else ""
-        why = f" {each.why}" if each.why else ""
-        yield f"{each.said}: “{each.words}”{where}.{why}"
-
-
 def _question(case: Case, read: Read, limits: FactLimits) -> str:
     """The question that takes the person's yes to the run, with what it may cost at most."""
     judging = limits.judging
@@ -98,8 +90,8 @@ def _question(case: Case, read: Read, limits: FactLimits) -> str:
     pictures = ", and what an agent saw in its pictures" if case.pictures else ""
     unread = read.passages - read.passages_read
     left = (
-        f" {count(unread, 'passage', 'passages')} research quoted were not read for them yet, so "
-        f"something may be missing: `pkit product research read-passages` reads on."
+        f" Not read for them yet: {count(unread, 'passage', 'passages')} research quoted, so "
+        f"something may be missing. `pkit product research read-passages` reads on."
         if unread
         else ""
     )

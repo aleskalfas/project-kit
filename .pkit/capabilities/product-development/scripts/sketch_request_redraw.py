@@ -138,8 +138,7 @@ def parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Draw it in the product's style as that now stands, not in the style it had.",
     )
-    sketch_review_writes.judge_flag(made)
-    sketch_review_writes.despite_flag(made)
+    sketch_review_writes.flags(made)
     acting.person_decided(made)
     return made
 

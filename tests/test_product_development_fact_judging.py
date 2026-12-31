@@ -463,6 +463,9 @@ def test_an_idea_is_written_as_ever_and_has_nothing_to_judge(here: World) -> Non
     )
     why = ("--despite", "claim-1", "So it is.")
     assert "leave `--despite` out" in refused(here, NEW, *idea, *why, DECIDED)
+    with pytest.raises(SystemExit) as ended:
+        here.run(NEW, *WORDS, "--judge", *why, DECIDED)
+    assert ended.value.code == 2
     ok(here, NEW, *idea, DECIDED)
     assert not (here.root / REVIEW).exists()
     ok(here, *START, DECIDED)
@@ -641,7 +644,10 @@ def test_the_check_finds_a_request_with_neither_a_review_nor_why_there_is_none(
 
     (here.root / REVIEW).unlink()
     (here.root / f"{HOME}/other.fact-review.yaml").write_bytes(review)
-    assert ("name", f"{HOME}/other.fact-review.yaml") in check_findings(here)
+    other = f"{HOME}/other.fact-review.yaml"
+    assert ("name", other) in check_findings(here)
+    (here.root / f"{HOME}/{REQUEST}.yaml").unlink()
+    assert ("serves", f"{other}#/request") in check_findings(here)
 
 
 def test_show_says_how_many_claims_held_and_what_stayed_open(here: World, reviewer: Viewer) -> None:
@@ -656,8 +662,13 @@ def test_show_says_how_many_claims_held_and_what_stayed_open(here: World, review
     assert "quoted by research since: 2 passages" in ok(here, "show", REQUEST)
 
 
-def test_the_explorer_holds_what_the_review_came_to(here: World) -> None:
+def test_what_was_not_read_is_said_and_the_explorer_holds_what_the_review_came_to(
+    here: World,
+) -> None:
+    keep(here, {**PASSAGES, "diary": "The tap was cold."})
+    assert "Not read for them yet: 1 passage" in here.run(NEW, *WORDS, "--judge").out
     reviewed(here, NEW, *WORDS)
+    assert "not read for it: 1 passage" in ok(here, "show", REQUEST)
     held = pd.LIB["model"].read(here.root, pd.LOCATION)
     document = pd.LIB["explorer_document"].of(here.root, held, PRODUCT, None)
     assert document["requests"][REQUEST]["review"] == {

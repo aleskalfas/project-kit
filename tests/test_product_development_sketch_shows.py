@@ -20,7 +20,15 @@ from tests.in_process import route_pkit
 from tests.product_development_drawings import page, part, saves, starts
 from tests.product_development_field_place import BAR, HANDLE, LEVER, ORDER, PLACE
 from tests.product_development_models import FAEMA, GAGGIA, SHORT, UNKNOWN, with_models
-from tests.product_development_review import judge, reviewed
+from tests.product_development_review import (
+    blocks,
+    claims,
+    judge,
+    judging,
+    left_out,
+    place_of,
+    reviewed,
+)
 from tests.product_development_viewer import PRODUCT, Viewer
 from tests.product_development_world import DECIDED, World, kept, ok, set_up_once, snapshot, write
 from tests.test_product_development_browser import shared_browser_in
@@ -99,9 +107,15 @@ def sketched(here: World, *more: str) -> None:
     """The machine with its knob, and the order called out, asked for with `more` words, drawn and
     saved."""
     requested(here, *more)
+    drawn(here)
+
+
+def drawn(here: World, *notes: str) -> None:
+    """Draw and save the first request, with the marks of its `notes`."""
     starts(here, REQUEST)
     machine, knob, call = (f"vw-001-el-00{number}-a" for number in (1, 2, 4))
-    whole = page(part("old-machine", machine, part("steam-knob", knob)), part("called-order", call))
+    machines = part("old-machine", machine, part("steam-knob", knob))
+    whole = page(machines, part("called-order", call), *notes)
     saves(here, REQUEST, whole, {each: {"shows": "It"} for each in (machine, knob, call)})
 
 
@@ -338,6 +352,62 @@ def test_a_redraw_of_an_idea_stays_one_and_names_nothing_real(here: World) -> No
     assert data_of(here, AGAIN)["shows"] == "an-idea"
 
 
+#: How a page draws a note: its number, the element it names, and its words; and two of these.
+NOTE = '<g data-note="{}" data-elements="{}"><text>{}</text></g>'
+NOTED = (
+    ("el-002-steam-knob", "It stays where it is left"),
+    ("el-004-called-order", "Called once"),
+)
+
+
+def test_a_redraw_is_judged_with_all_it_brings_along(here: World) -> None:
+    note = [
+        w for (_, words), of in zip(NOTED, (KNOB, CALL), strict=True) for w in ("--note", words, of)
+    ]
+    requested(here, *HOW, *KNOB_REAL, *CALL_REAL, *note)
+    drawn(here, *(NOTE.format(number, *each) for number, each in enumerate(NOTED, start=1)))
+    more = redrawing("--annotation", "An arrow to the left")
+    assert "`--judge`" in refused(here, "sketch_request_redraw", *more, DECIDED)
+
+    judge(here, "sketch_request_redraw", *more)
+
+    handed = here.pkit.handed[-1]
+    told = {place_of(handed, number): words for number, words in claims(handed).items()}
+    assert told["what to change"] == "Make it wider"
+    assert told["the question"] == "How?"
+    assert told["note 1"] == "It stays where it is left"
+    assert told["annotation 1"] == "An arrow to the left"
+    assert "note 2" in told and "what el-003 is for" not in told
+    ok(here, "sketch_request_redraw", *more, DECIDED)
+    assert errors(here) == []
+
+
+def test_what_an_agent_saw_in_the_pictures_named_is_given_to_the_run(here: World) -> None:
+    judge(
+        here, "sketch_request_new", *asking(*HOW, *KNOB_REAL, "--field-picture", BAR, "The lever")
+    )
+    handed = here.pkit.handed[-1]
+    [seen] = blocks(handed, "picture").values()
+    assert "An agent saw:" in seen
+    places = {place_of(handed, number): words for number, words in claims(handed).items()}
+    assert places[f"what to take from the picture {BAR}"] == "The lever"
+
+
+def test_status_lists_a_sketch_of_how_it_was_that_was_not_reviewed(here: World) -> None:
+    sketched(here, *HOW, *KNOB_REAL, *CALL_REAL)
+    listed = "sketches of how something real was, not reviewed"
+    assert listed not in ok(here, "status")
+    rel = f"{HOME}/{REQUEST}.fact-review.yaml"
+    held = kept(here, rel)
+    [review] = held["reviews"]
+    late = {"why": "timed-out", "words": "the run did not end in its time"}
+    given_up = {"at": review["at"], "judged": review["judged"], "not-reviewed": late}
+    write(here.root, rel, {**held, "reviews": [review, given_up]})
+    assert errors(here) == []
+    assert f"{SKETCH}  {late['words']}" in ok(here, "status").partition(listed)[2]
+    assert f"not reviewed: {late['words']}" in ok(here, "show", SKETCH)
+
+
 # --- written before anyone was asked --------------------------------------------------------------
 
 
@@ -454,7 +524,12 @@ def shared(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Any]:
 def test_a_browser_tells_it_on_the_requests_page_and_on_the_sketchs(
     here: World, shared: Any
 ) -> None:
-    sketched(here, *HOW, *KNOB_REAL, *CALL_REAL)
+    lacks = left_out("It stops at any opening", how="They take it for a <b>switch</b>.")
+    given = asking(*HOW, *KNOB_REAL, *CALL_REAL)
+    judge(here, "sketch_request_new", *given, answer=judging(left=[lacks]))
+    why = ("--despite", "left-out-1", "The next one shows it.")
+    ok(here, "sketch_request_new", *given, *why, DECIDED)
+    drawn(here)
     ok(here, "explore", PRODUCT, "--no-open")
     built = here.root / f".agent-workspace/product-development/explorer/{PRODUCT}.html"
     opened = shared.open(built.read_text(encoding="utf-8"), (1400, 3000))
@@ -462,6 +537,11 @@ def test_a_browser_tells_it_on_the_requests_page_and_on_the_sketchs(
         opened.ask("at => { location.hash = at; }", at)
         until(opened, f"() => location.hash === '#{at}'")
         told = opened.ask(WORDS)
-        for said in ("how it was", "What in it is real", "Steam knob, of Faema E61", ORDER):
+        for said in (
+            *("how it was", "What in it is real", "Steam knob, of Faema E61", ORDER),
+            *("Held against research", "claims held; 1 left out, and it would mislead"),
+            *("What its fact review left open", "It stops at any opening"),
+            *("They take it for a <b>switch</b>.", "Drawn all the same: The next one shows it."),
+        ):
             assert said in told, (at, said)
     assert opened.messages == [] and left(opened) == []

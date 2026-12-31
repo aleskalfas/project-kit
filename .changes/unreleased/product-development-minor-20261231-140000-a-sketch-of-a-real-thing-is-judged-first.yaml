@@ -1,0 +1,27 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A sketch of how something real was is held against what research found before
+  it is asked for (#4363, DEC-015 points 4, 5 and 7). Say a storyboard shows a
+  tap opened, then shut. Each frame is true, and the drawing still misleads,
+  since the maker's manual says that the tap stays at any opening. `pkit product
+  sketch request new ... --judge` says what one run of an agent may cost, and on
+  your yes holds each claim of the words against the answers `research
+  read-passages` kept. It prints how many claims held, then what went against
+  the sources or beyond them and what the words leave out, the worst first, each
+  with its quotes. A claim with no verdict that stands reads *not judged*. The
+  same command without `--judge` then writes the request, with the review beside
+  it. New refusals: a request of how something real was is not written without a
+  review of its very words, or why none could be made, which only the command
+  says; a claim contradicted, or something left out that would mislead, takes
+  your why, `--despite`; and no sketcher is started once the words changed, until
+  `sketch request judge` has them judged again. `show`, `status` and the sketch
+  explorer say what the review found, or that there is none. A request of how
+  something real was that a release candidate wrote before this one holds no
+  review, which the check now finds as an error: `sketch request judge` gives it
+  one. A request of an idea, and one that never said what it shows, change
+  nothing. `research read-passages` now says how many calls a reading takes, and
+  exits 1 where a run failed, though it keeps what the others read. The next
+  `pkit sync` deploys the fact reviewer and the sketcher, which reads no review.

@@ -50,7 +50,7 @@ def findings(root: Path, held: Holdings) -> list[Finding]:
         )
         place = f"{record.rel}#/{requests.SERVES}/{requests.PRODUCT}"
         found.append(Finding(ERROR, place, message, "product"))
-    return found
+    return [*found, *_reviews_of_none(held)]
 
 
 def _unreviewed(held: Holdings, request_id: str, record: Record) -> Iterator[Finding]:
@@ -62,6 +62,17 @@ def _unreviewed(held: Holdings, request_id: str, record: Record) -> Iterator[Fin
             f"fact review nor why there is none: `pkit product sketch request judge {request_id}`"
         )
         yield Finding(ERROR, f"{record.rel}#/{requests.SHOWS}", message, "review")
+
+
+def _reviews_of_none(held: Holdings) -> Iterator[Finding]:
+    """Each file of fact reviews where the location holds no sketch request at all, which the core's
+    data validation only warns of."""
+    if held.of_kind(ids.SKETCH_REQUEST_NAMESPACE):
+        return
+    for request_id, record in held.fact_reviews.items():
+        named = ids.reference(ids.SKETCH_REQUEST_NAMESPACE, request_id)
+        message = f"the fact reviews are of `{named}`, and the location holds no sketch request"
+        yield Finding(ERROR, f"{record.rel}#/request", message, "serves")
 
 
 def _starts_from_nothing(

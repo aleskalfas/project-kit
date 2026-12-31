@@ -104,8 +104,7 @@ def parser() -> argparse.ArgumentParser:
     sketch_request_asking.mark_flags(made)
     sketch_frame_words.flag(made)
     sketch_request_asking.field_picture_flag(made)
-    sketch_review_writes.judge_flag(made)
-    sketch_review_writes.despite_flag(made)
+    sketch_review_writes.flags(made)
     acting.person_decided(made)
     return made
 

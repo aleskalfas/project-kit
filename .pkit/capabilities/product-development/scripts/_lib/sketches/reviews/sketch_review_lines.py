@@ -45,9 +45,7 @@ def summary(review: Review) -> str:
 
 def finding_lines(finding: Finding, indent: str) -> list[str]:
     """What `finding` says, with the words it rests on under it, and why the person went on."""
-    where = f" ({finding.where})" if finding.where else ""
-    why = f" {finding.why}" if finding.why else ""
-    lines = [f"{indent}{finding.name}, {finding.said}: “{finding.words}”{where}.{why}"]
+    lines = [f"{indent}{finding.name}, {finding.told}"]
     lines += [f"{indent}  {_quoted(each)}" for each in finding.quotes]
     if finding.despite is not None:
         lines.append(f"{indent}  drawn all the same: {finding.despite}")
