@@ -731,7 +731,7 @@ pkit product confirm cafe--el-001-order-wheel:cafe--fp-001-baristas-side--ut-001
 | How the pieces worked together, for a link in general | Yes. |
 | The thing, its place or a piece of it is set aside | Yes. |
 | A model you meant is set aside, and nothing takes its place | Yes. |
-| A gap is filled | Only where the guide says so as it is written, as below. |
+| A gap is filled | Only where you have the guide say so as it is written, as below. |
 | A name, a source or a picture | No. |
 | A statement moved unchanged to a piece | No. |
 | A model is set aside for another | No. It is read as that one, so what was written of that one since you last answered counts from then on. |
@@ -741,7 +741,7 @@ pkit product confirm cafe--el-001-order-wheel:cafe--fp-001-baristas-side--ut-001
 - **It stays listed until you answer,** and one answer may cover several links, given one after another with one reason. The link keeps your reason, with who and when, and then what the field now says.
 - **Or you change the link.** `element takes-after change` is an answer too, and so is dropping the link.
 - **Or you change the element's words.** Say the wheel is now to stay where the hand leaves it: `pkit product element change cafe--el-001-order-wheel --how-it-works "It stays where the hand leaves it" --answers cafe--el-001-order-wheel:cafe--fp-001-baristas-side--ut-001 --why "The lever never went back by itself"`. `--answers` takes one link of the element or several. Each then keeps what the field now says, and its history says that a change of the element's words answered it, with your why. A link you do not name stays listed, and the command says so, since a change made for another reason must not quiet it unseen.
-- **A gap filled** is told once, by `place write`. Where the new statement goes against what to take, or answers what a sketch request showed as not found, the guide says so as it is written, once you agree, with `--goes-against <link>` or `--answers-request <link>`. `place draft` names each link in which the draft fills a gap. The link then needs a look.
+- **A gap filled** is told once, by `place write`. Where the new statement goes against what to take, or answers what a sketch request showed as not found, tell the guide, and it says so as it is written, with `--goes-against <link>` or `--answers-request <link>`. `place draft` names each link in which the draft fills a gap. The link then needs a look.
 - **What still holds stays quiet.** Once you said that a link holds though its thing, a piece or a model was set aside, you are not asked about that again.
 - **Not listed:** a link you dropped, and those of an element you retired.
 
