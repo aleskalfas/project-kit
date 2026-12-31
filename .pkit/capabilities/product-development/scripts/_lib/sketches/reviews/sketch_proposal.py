@@ -7,12 +7,13 @@ real element, those a redraw brings along among them. A word on an element that 
 idea is none of it, save the state it stands in within a frame. The proposal is judged claim by
 claim, a sentence each. Its fingerprint tells whether the words drawn are still the words judged
 (DEC-002 point 7), and no rename of an element changes it. A claim is on a real thing where its
-place says so, or where it names one (`sketch_names`): a run may not wave such a one through."""
+place says so, or where it names one (`sketch_names`): a run may not wave such a one through. What
+a redraw asks for is an order to whoever draws, so naming a thing there claims nothing of it."""
 
 from __future__ import annotations
 
 from collections.abc import Collection, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from _lib.common import ids
@@ -39,12 +40,13 @@ _WORDS_OF = "sketch-request-words-of-the-real"
 
 @dataclass(frozen=True)
 class Words:
-    """Words of the proposal: where they stand, the words, and whether their place makes them words
-    on a real element."""
+    """Words of the proposal: where they stand, the words, whether their place makes them words on
+    a real element, and whether they are an order to whoever draws."""
 
     place: str
     text: str
     on_a_real_thing: bool
+    an_order: bool = False
 
 
 @dataclass(frozen=True)
@@ -70,7 +72,8 @@ class Proposal:
                 number,
                 each.place,
                 words,
-                each.on_a_real_thing or sketch_names.says_of_one(words, self.names),
+                each.on_a_real_thing
+                or (not each.an_order and sketch_names.says_of_one(words, self.names)),
             )
             for number, (each, words) in enumerate(told, start=1)
         )
@@ -98,10 +101,7 @@ def of(held: Holdings, product: str, data: Mapping[str, Any], read_by: Around) -
     }
     named = tuple(map(_named, requests.real(data)))
     real = {each[requests.NUMBER] for each in named}
-    told = (
-        Words(each.place, one_line(each.text), each.on_a_real_thing)
-        for each in _words(held, data, tree, real)
-    )
+    told = (replace(each, text=one_line(each.text)) for each in _words(held, data, tree, real))
     things = sketch_real_things.of_request(data, read_by)
     names = {number: elements.name_of(each) for number, each in tree.items()}
     return Proposal(
@@ -148,7 +148,7 @@ def _words(
 ) -> Iterator[Words]:
     purpose = sketch_versions.purpose(held, data)
     yield Words("the question", _text(purpose, requests.QUESTION), False)
-    yield Words("what to change", _text(data, requests.ASKS), False)
+    yield Words("what to change", _text(data, requests.ASKS), False, an_order=True)
     for number in tree:
         if number in real:
             element = ids.drawn_number(number)

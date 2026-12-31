@@ -8,7 +8,8 @@
 #   words changed.
 #   - `at`: the moment. `judged`: the fingerprint of the words. No sketcher is started on others.
 #   - `passages`: how many research had `kept` for the product, how many of them were `read` for
-#     every one of the real things, and the `answers-not-given`, where they were too many for a run.
+#     every one of the real things, how many of these `may-say-more`, each having given as many
+#     answers as one run may, and the `answers-not-given`, where they were too many for a run.
 #   - `claims`: each with its `number`, the `place` of its words, the `words`, its `verdict`, why it
 #     is not judged, `because`, and each verdict the reviewer `said`, with the `answers` it rests on
 #     and `why`.

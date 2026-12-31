@@ -6,7 +6,7 @@ take the person's why is the caller's to say, since it hangs on what the words a
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from _lib.common.plain_text import capital, one_line
@@ -42,9 +42,10 @@ _ORDER = tuple(SAID_OF)
 
 @dataclass(frozen=True)
 class Quote:
-    """An answer a finding rests on: what it says, its passage's exact words, that passage, by its
-    slug, the address it is from, the model it is of, None where it names none, and whether the
-    passage addresses an AI."""
+    """What a finding rests on: what an answer says, its passage's exact words, that passage, by
+    its slug, the address it is from, the model it is of, None where it names none, and whether the
+    passage addresses an AI. Where several reports kept these words of one page, `passage` names
+    each of theirs."""
 
     says: str
     quote: str
@@ -157,8 +158,23 @@ def _of_left_out(
 
 
 def quotes(numbers: Sequence[Any], answers: Mapping[Any, Quote]) -> tuple[Quote, ...]:
-    """Those of `answers` whose numbers are given, each once."""
-    return tuple(answers[each] for each in dict.fromkeys(numbers) if each in answers)
+    """Those of `answers` whose numbers are given, the same words of one page once."""
+    found: dict[tuple[str, str], list[Quote]] = {}
+    for each in dict.fromkeys(numbers):
+        if each in answers:
+            quote = answers[each]
+            found.setdefault((quote.quote, quote.source), []).append(quote)
+    return tuple(map(_as_one, found.values()))
+
+
+def _as_one(alike: Sequence[Quote]) -> Quote:
+    """Quotes of the same words of one page as one, with each passage and each model they name."""
+    return replace(
+        alike[0],
+        passage=", ".join(dict.fromkeys(each.passage for each in alike)),
+        model=", ".join(dict.fromkeys(each.model for each in alike if each.model)) or None,
+        addresses_an_ai=any(each.addresses_an_ai for each in alike),
+    )
 
 
 def _quote(entry: Mapping[str, Any]) -> Quote:

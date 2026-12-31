@@ -58,6 +58,8 @@ SHAPE = pd.CAPABILITY / "schemas" / "fact-review.schema.json"
 SHARED = pd.CAPABILITY / "schemas" / "product-shapes.schema.json"
 
 LIMITS = pd.LIB["fact_limits"].read()
+#: How long whoever runs a judging is to give it.
+MINUTES = pd.LIB["fact_limits"].minutes(LIMITS.judging)
 verdicts, names = pd.LIB["fact_verdicts"], pd.LIB["sketch_names"]
 
 PASSAGES = {
@@ -146,12 +148,18 @@ def _set_up(here: World) -> None:
     keep(here, PASSAGES)
 
 
-def keep(here: World, passages: dict[str, str]) -> None:
-    """Have the product's evidence file hold `passages`."""
+def helped(command: str) -> str:
+    """The help of `command`, on one line."""
+    return " ".join(pd.SCRIPT[command].parser().format_help().split())
+
+
+def keep(here: World, passages: dict[str, str], pages: dict[str, str] | None = None) -> None:
+    """Have the product's evidence file hold `passages`, each from a page of its own name, or from
+    the one `pages` gives for it."""
     records = [
         {
             "id": slug,
-            "source_url": f"https://example.org/{slug}",
+            "source_url": f"https://example.org/{(pages or {}).get(slug, slug)}",
             "fetched_at": "2026-12-01",
             "excerpt": words,
         }
@@ -271,6 +279,30 @@ def test_answers_past_what_one_run_takes_are_counted_and_those_to_no_question_go
     given = blocks(reviewer.handed[0], "answer")
     assert str(CLICKS) not in given and 0 < len(given) < 4
     assert f"not weighed: {4 - len(given)} answer" in told
+
+
+def test_a_passage_too_full_for_one_run_is_told_with_the_review(
+    here: World, reviewer: Viewer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    keep(here, {**PASSAGES, "diary": "The tap was cold in winter."})
+    monkeypatch.setattr(
+        pd.LIB["fact_limits"], "read", lambda: dataclasses.replace(LIMITS, answers=1)
+    )
+
+    def fills_it(handed: Handed) -> dict[str, Any]:
+        cold = {"thing": 1, "question": None, "says": "It was cold.", "passage": "diary"}
+        answers = [{**cold, "quote": "The tap was cold", "model": None}]
+        output = {"code": code_of(handed), "answers": answers, "addressing": []}
+        return {**FINISHED, "output": json.dumps(output)}
+
+    reviewer.answer = fills_it
+    assert "may say more, 1 passage, `diary`" in _read(here).out
+    reviewer.answer = all_hold
+    told = ok(here, NEW, *WORDS, "--judge", DECIDED)
+    assert "may say more than was read: 1 passage" in told and "not read for it" not in told
+    ok(here, NEW, *WORDS, DECIDED)
+    assert review_of(here)["passages"] == {"kept": 5, "read": 5, "may-say-more": 1}
+    assert errors(here) == []
 
 
 # --- which verdicts stand -------------------------------------------------------------------------
@@ -411,6 +443,31 @@ def test_the_findings_are_told_the_worst_first(here: World, reviewer: Viewer) ->
     assert len(lines) == 5
     assert [next(each for each in order if each in line) for line in lines] == order
     assert "They take it for a switch." in lines[1]
+
+
+def test_the_same_words_two_reports_kept_of_one_page_are_printed_once(
+    bare: World, reviewer: Viewer
+) -> None:
+    again = {"notes": PASSAGES["manual"], "leaflet": PASSAGES["manual"]}
+    keep(bare, {**PASSAGES, **again}, {"notes": "manual"})
+
+    def reading(handed: Handed) -> dict[str, Any]:
+        output = json.loads(_reading(handed)["output"])
+        [stays] = [each for each in output["answers"] if each["passage"] == "manual"]
+        output["answers"] += [{**stays, "passage": slug} for slug in again]
+        return {**FINISHED, "output": json.dumps(output)}
+
+    reviewer.answer = reading
+    assert _read(bare).code == 0
+    # The three that say that it stays come first, as they answer the first of the questions.
+    denied = {TWO_STATES: [verdict(0, "contradicted", 1, 2, 3)]}
+    told = judged(bare, reviewer, judging(denied)).out
+    quotes = [each.strip() for each in told.splitlines() if "“stays at any opening”" in each]
+    # The same words on another page are another source.
+    assert quotes == [
+        "“stays at any opening” (manual, notes; https://example.org/manual)",
+        "“stays at any opening” (leaflet; https://example.org/leaflet)",
+    ]
 
 
 def test_what_is_left_out_and_misleads_nobody_is_counted_and_listed_when_asked_for(
@@ -587,7 +644,7 @@ def test_a_thing_nothing_was_read_for_is_read_for_first_and_once_that_failed_it_
     assert reviewer.handed == []
 
     reviewer.answer = {**FINISHED, "ending": "timed-out"}
-    assert _read(bare).code == 1
+    assert _read(bare).code == 0
     runs = len(reviewer.handed)
     done = bare.run(NEW, *WORDS, "--judge")
     assert done.code == 1 and len(reviewer.handed) == runs
@@ -776,8 +833,22 @@ def test_the_forms_of_a_review_are_the_schemas_own() -> None:
     assert set(not_reviewed) == whys
 
 
-def test_the_judging_ends_before_a_harness_stops_it() -> None:
-    judging_limits = LIMITS.judging
-    whole = judging_limits.call + judging_limits.late + pd.LIB["backbone"].STOPPING
-    assert whole < 120
-    assert judging_limits.call >= judging_limits.seconds + judging_limits.ending
+def test_the_judging_has_the_time_a_large_storyboard_takes_and_ends_in_the_time_it_names() -> None:
+    its = LIMITS.judging
+    # The longest that was measured, 50 claims against 188 answers, and as much again.
+    assert its.seconds >= its.least_seconds >= 2 * 92
+    assert its.call >= its.seconds + its.ending
+    assert its.call + its.late + pd.LIB["backbone"].STOPPING <= 60 * MINUTES
+
+
+def test_the_one_run_is_given_its_whole_time(here: World, reviewer: Viewer) -> None:
+    judge(here, NEW, *WORDS)
+    argv = reviewer.handed[0].argv
+    assert argv[argv.index("--limit") + 1] == str(LIMITS.judging.seconds)
+
+
+def test_whoever_runs_the_judging_is_told_how_long_to_give_it(here: World) -> None:
+    """A harness stops a command nobody watches sooner, and the run is paid for all the same."""
+    assert f"up to {MINUTES} minutes" in here.run(NEW, *WORDS, "--judge").out
+    for command in (NEW, "sketch_request_redraw", "sketch_request_judge"):
+        assert f"up to {MINUTES} minutes" in helped(command), command

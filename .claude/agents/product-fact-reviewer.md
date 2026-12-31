@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:product-development
-# pkit-digest: sha256:74787057faf7d49ae5714d2bedf66a9cc0d17fd4b9abff27e141dc99ad4864ad
+# pkit-digest: sha256:ed0b02642f16a0770ecc9731253e609080ee21648c926404bba61b33f961b6e9
 # pkit-tool-access: tools: ["Read"]
 # pkit-overlay: {}
 # pkit-agent-categories: {}
@@ -140,7 +140,7 @@ Give every claim a verdict, by the answers alone:
 | `contradicted` | An answer says something that cannot be true together with the claim. |
 | `another-model` | What says it says it of another model, another make, or another place or time than the one meant, and the claim does not say so itself. |
 | `no-source` | No answer says anything of it. |
-| `of-no-real-thing` | It names none of the real things, by any name the file gives them, and says nothing one of them does or is, such as what a guest at the next table wants. Or it only asks something. |
+| `of-no-real-thing` | It names none of the real things, by any name the file gives them, and says nothing one of them does or is, such as what a guest at the next table wants. Or it only asks something, or only tells whoever draws what to show, as "show how far the tap opens" does. |
 
 - **What was usual denies nothing that was possible.** One answer says that the weavers pressed the pedal right down, and the claim says that it can rest halfway: both can be true, so the claim is not contradicted by it.
 - **Judge only what it says of the real things.** Who stands beside them, what they want, and how the drawing is laid out are the person's to choose. A claim that also says something of a real thing gets its verdict for that alone.

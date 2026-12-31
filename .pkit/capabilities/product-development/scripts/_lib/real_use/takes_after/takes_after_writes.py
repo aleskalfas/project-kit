@@ -234,7 +234,8 @@ def fill(files: Files, held: Holdings, product: str) -> Filled | None:
         said = with_gaps_filled(link, field.says(link.thing.id))
         if link.dropped is None and said != link.said:
             entries[index] = {**entries[index], takes_after.SAID: field_said.as_data(said)}
-            took.append(Took(index, link, link.differing(said)))
+            filled = (each for each in link.differing(said) if set(each.now) - set(each.before))
+            took.append(Took(index, link, tuple(filled)))
     if not took:
         return None
     after = Record(record.rel, {**record.data, takes_after.LINKS: entries})
@@ -244,19 +245,58 @@ def fill(files: Files, held: Holdings, product: str) -> Filled | None:
 
 def with_gaps_filled(link: Link, now: Iterable[OfAThing]) -> tuple[OfAThing, ...]:
     """What `link` keeps of the field, with each statement of `now`, what the field says, that fills
-    a gap: one in a part of which the link kept nothing, or nothing it is compared by. All it kept
-    stays, and a statement that joins one it is compared by is left out, since the link is then
-    asked about (DEC-016 point 4)."""
-    kept = takes_after.by_thing(link.said)
-    for each in now:
-        stood = kept.get(each.thing.id)
-        before = stood.parts if stood is not None else {}
+    a gap: one in a part of which the link kept nothing, or nothing it is compared by. A statement
+    that joins one it is compared by is left out, since the link is then asked about (DEC-016 point
+    4). All it kept stays, but for one that moved to the piece whose gap it fills: it is kept there
+    alone, so that it does not read as one the piece said all along."""
+    says = takes_after.by_thing(now)
+    stood = takes_after.by_thing(link.said)
+    kept = dict(stood)
+    for thing_id, each in says.items():
+        before = _parts(stood, thing_id)
         parts = {
             part: _filled(link, part, before.get(part, ()), each.parts.get(part, ()))
             for part in field_said.PARTS
         }
-        kept[each.thing.id] = field_said.of_a_thing(each.thing, parts)
+        kept[thing_id] = field_said.of_a_thing(each.thing, parts)
+    for thing_id, part, said in _moved(link, stood, kept, says):
+        parts = _parts(kept, thing_id)
+        left = {**parts, part: tuple(each for each in parts[part] if each != said)}
+        kept[thing_id] = field_said.of_a_thing(kept[thing_id].thing, left)
     return tuple(kept.values())
+
+
+def _parts(of: Mapping[str, OfAThing], thing_id: str) -> Mapping[str, tuple[Said, ...]]:
+    found = of.get(thing_id)
+    return found.parts if found is not None else {}
+
+
+def _moved(
+    link: Link,
+    stood: Mapping[str, OfAThing],
+    kept: Mapping[str, OfAThing],
+    says: Mapping[str, OfAThing],
+) -> list[tuple[str, str, Said]]:
+    """Each statement `link` kept, as `stood` has it, that left its thing for the gap of a piece,
+    which `kept` has taken it into: the thing it left, its part, and the statement. Where another
+    came in its stead, by what the field `says`, it is left out, since the link is then asked
+    about."""
+    taken = {
+        (part, said)
+        for thing_id in says
+        if thing_id != link.thing.id
+        for part, held in _parts(kept, thing_id).items()
+        for said in set(held) - set(_parts(stood, thing_id).get(part, ()))
+    }
+    return [
+        (thing_id, part, said)
+        for thing_id, one in stood.items()
+        for part, held in one.parts.items()
+        if part != field_said.WORKED_TOGETHER
+        and not set(_parts(says, thing_id).get(part, ())) - set(held)
+        for said in held
+        if (part, said) in taken and said not in _parts(says, thing_id).get(part, ())
+    ]
 
 
 def _filled(

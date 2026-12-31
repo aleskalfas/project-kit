@@ -93,6 +93,9 @@ def not_taken_in(review: Mapping[str, Any], indent: str) -> list[str]:
     if kept > read:
         not_read = count(kept - read, "passage", "passages")
         lines.append(f"{indent}not read for it: {not_read} research had quoted")
+    if many := fact_reviews.how_many(review, fact_reviews.MAY_SAY_MORE):
+        more = count(many, "passage", "passages")
+        lines.append(f"{indent}may say more than was read: {more}, each too full for one run")
     if many := fact_reviews.how_many(review, fact_reviews.NOT_GIVEN):
         not_given = count(many, "answer", "answers")
         lines.append(f"{indent}not weighed: {not_given}, too many for one run")

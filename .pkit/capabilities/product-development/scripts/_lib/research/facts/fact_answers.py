@@ -58,8 +58,9 @@ class Said:
     again for each, by their slugs, since the quote of an answer from them was at fault; the
     passages that address an AI, by their slugs; how many answers were dropped, by why; how many
     named a model their passage does not, and are kept without it; how many of its warnings of
-    words to an AI named no passage of its file; and whether it gave as many answers as one run
-    may, so that its passages may say more (`full`)."""
+    words to an AI named no passage of its file; and whether it gave as many answers as one run may
+    (`full`), counted before any is dropped, since one dropped took up room all the same, so that
+    its passages may say more."""
 
     answers: dict[str, list[Answer]] = field(default_factory=dict)
     again: dict[str, set[str]] = field(default_factory=dict)

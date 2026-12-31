@@ -20,6 +20,7 @@ JUDGED = "judged"
 PASSAGES = "passages"
 KEPT = "kept"
 READ = "read"
+MAY_SAY_MORE = "may-say-more"
 NOT_GIVEN = "answers-not-given"
 CLAIMS = "claims"
 LEFT_OUT = "left-out"
@@ -88,6 +89,7 @@ def passages(basis: Basis) -> dict[str, int]:
     return {
         KEPT: basis.passages,
         READ: basis.passages_read,
+        **({MAY_SAY_MORE: basis.may_say_more} if basis.may_say_more else {}),
         **({NOT_GIVEN: basis.not_given} if basis.not_given else {}),
     }
 
@@ -126,7 +128,7 @@ def why_none(review: Mapping[str, Any]) -> str | None:
 
 
 def how_many(review: Mapping[str, Any], key: str) -> int:
-    """What `review` counts under `key`, `KEPT`, `READ` or `NOT_GIVEN`."""
+    """What `review` counts under `key`, `KEPT`, `READ`, `MAY_SAY_MORE` or `NOT_GIVEN`."""
     number = as_mapping(review.get(PASSAGES)).get(key)
     return number if isinstance(number, int) else 0
 
