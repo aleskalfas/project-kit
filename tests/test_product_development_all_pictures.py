@@ -316,7 +316,7 @@ def test_explorations_and_reports_go_by_their_numbers_short_names_and_sentences(
 def test_a_short_name_is_the_ids_last_part_in_the_words_of_its_sentence(
     slug: str, sentence: str, name: str
 ) -> None:
-    of = pd.LIB["short_names"].of
+    of = pd.LIB["research_names"].of
     assert of(f"cafe--ex-001-{slug}", sentence) == name
     assert of(f"{EXPLORATION}--01-{slug}", sentence) == name
 

@@ -23,7 +23,7 @@ from _lib.real_use.models import asked_models, field_models
 from _lib.real_use.models.field_models import FieldModels
 from _lib.real_use.places import field_places, things_at_places
 from _lib.real_use.places.things_at_places import AtPlace
-from _lib.research import notes, short_names
+from _lib.research import notes, research_names
 
 #: Where a picture lies, as `Picture.lies` says it.
 IN_PROJECT = "in-project"
@@ -145,7 +145,7 @@ def _exploration(
     return Exploration(
         number=_number(exploration_id),
         id=exploration_id,
-        short_name=short_names.of(exploration_id, sentence),
+        short_name=research_names.of(exploration_id, sentence),
         sentence=sentence,
         groups=_groups(reports, models),
     )
@@ -175,7 +175,7 @@ def _report(
     return Report(
         number=_number(report_id),
         id=report_id,
-        short_name=short_names.of(report_id, question),
+        short_name=research_names.of(report_id, question),
         question=question,
         pictures=_pictures(root, held, report_id, note, at_places),
     )

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import subprocess
 import time
 from collections.abc import Callable
@@ -85,6 +86,8 @@ def test_nothing_around_the_one_object_is_handed_on() -> None:
         {"things": [{"name": "lever", "known": STRANGER, "sure": "sure"}]},
         {"things": [{"name": "lever", "known": "seen", "sure": "sure", STRANGER: []}]},
         {"title": None},
+        {"short-name": None},
+        {"short-name": " - "},
         {"to-the-viewer": {"any": "no", "asks": None}},
         {"to-the-viewer": {"any": True, "asks": None}},
         {"to-the-viewer": {"any": False, "asks": STRANGER}},
@@ -119,6 +122,7 @@ def test_each_text_is_held_to_its_limit_and_to_one_line() -> None:
             {
                 **SAID,
                 "title": long,
+                "short-name": long.replace(" ", ""),
                 "visible": long,
                 "lettering": long,
                 "to-the-viewer": {"any": True, "asks": long},
@@ -131,6 +135,7 @@ def test_each_text_is_held_to_its_limit_and_to_one_line() -> None:
     )
     texts = {
         "title": read["title"],
+        "short-name": read["short-name"],
         "visible": read["visible"],
         "lettering": read["lettering"],
         "asks": read["to-the-viewer"]["asks"],
@@ -158,10 +163,15 @@ def test_the_form_and_its_limits_are_the_schemas_own() -> None:
     assert "at" in thing
     assert thing["at"]["maxItems"] == LIMITS.points
     assert thing["at"]["items"]["items"]["maximum"] == describing.FULL
+    words = ["Lever"] * LIMITS.short_name_words
+    fits = form["short-name"]["pattern"]
+    assert re.search(fits, " ".join(words))
+    assert not re.search(fits, " ".join([*words, "Lever"]))
     limits = dict(LIMITS.texts)
     assert limits.pop("name") <= thing["name"]["maxLength"]
     assert limits == {
         "title": form["title"]["maxLength"],
+        "short-name": form["short-name"]["maxLength"],
         "visible": form["visible"]["maxLength"],
         "lettering": form["lettering"]["anyOf"][0]["maxLength"],
         "asks": form["to-the-viewer"]["properties"]["asks"]["anyOf"][0]["maxLength"],
@@ -229,6 +239,20 @@ def test_a_title_and_each_name_start_with_a_capital_letter() -> None:
     assert describing.read(lower, LIMITS, SIZE)["title"] == "Lever machine, Milan"
 
 
+@pytest.mark.parametrize(
+    ("said", "kept"),
+    [
+        ("lever machine", "Lever machine"),
+        ("Old lever espresso machine", "Old lever espresso machine"),
+        ("Old lever machine, seen from the left", "Old lever machine, seen\u2026"),
+        ("Old chrome lever machine, from the left", "Old chrome lever machine\u2026"),
+    ],
+)
+def test_a_short_name_has_four_words_at_most(said: str, kept: str) -> None:
+    answer = json.dumps({**SAID, "short-name": said})
+    assert describing.read(answer, LIMITS, SIZE)["short-name"] == kept
+
+
 def test_no_two_things_share_a_name_and_no_guess_passes_for_what_was_seen() -> None:
     kept = things_read(
         {"name": "Steam tap", "at": [[100, 400]]},
@@ -258,6 +282,7 @@ def test_the_viewer_is_told_every_limit_it_is_held_to(
     [handed] = viewer.handed
     assert all(f"`{key}` {most}" in handed.brief for key, most in LIMITS.texts.items())
     assert f"points for each thing: {LIMITS.points}" in handed.brief
+    assert f"words of `short-name`: {LIMITS.short_name_words}" in handed.brief
 
 
 @pytest.mark.parametrize("size", [(1400, 785), (785, 1400), (1048, 1048)], ids=str)

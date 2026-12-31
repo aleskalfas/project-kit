@@ -1,5 +1,5 @@
-"""The limits a picture taken from a page is held to, and those of the look at it, read from
-`limits.yaml`, their one place (DEC-010 points 3 to 5)."""
+"""The limits a picture taken from a page is held to, and those of the look at it and of its smaller
+copies, read from `limits.yaml`, their one place (DEC-010 points 3 to 5 and 10)."""
 
 from __future__ import annotations
 
@@ -54,6 +54,36 @@ def read() -> Limits:
 
 
 @dataclass(frozen=True)
+class CopySize:
+    """How large a smaller copy of a picture is at most, by its longer side in pixels, and how well
+    WebP keeps it, from 0 to 100."""
+
+    longer_side: int
+    quality: int
+
+
+@dataclass(frozen=True)
+class CopySizes:
+    """The sizes a page's copies are made in: of a picture among many, and of an opened photograph
+    and an opened drawing."""
+
+    overview: CopySize
+    photograph: CopySize
+    drawing: CopySize
+
+
+def read_copies() -> CopySizes:
+    """The sizes of the copies as the capability ships them."""
+    copies = as_mapping(as_mapping(read_yaml(LIMITS))["copies"])
+    return CopySizes(
+        **{
+            name: CopySize(int(size["longer-side"]), int(size["quality"]))
+            for name, size in copies.items()
+        }
+    )
+
+
+@dataclass(frozen=True)
 class LookLimits:
     """How many looks and pages a part has for each picture it may keep; how many pictures one call
     asks for, how many a listing of a page holds, and with how many characters of each one's words;
@@ -61,8 +91,8 @@ class LookLimits:
     kept for its ending, and how long past the call's time it is still waited for; what one costs at
     most, in US cents; the longer side, in pixels, up to which a picture is `small`; the longer side
     and the number of pixels up to which a picture is shown to the viewer as it is; and the most
-    characters of each text of a description, by its key, the most things it names, and the most
-    points each is given."""
+    characters of each text of a description, by its key, the most words of its short name, the most
+    things it names, and the most points each is given."""
 
     looks: int
     pages: int
@@ -78,6 +108,7 @@ class LookLimits:
     shown_side: int
     shown_pixels: int
     texts: Mapping[str, int]
+    short_name_words: int
     things: int
     points: int
 
@@ -88,7 +119,7 @@ def read_looks() -> LookLimits:
     counted, look, shown, described = (
         as_mapping(data[key]) for key in ("counted", "look", "shown", "description")
     )
-    counts = {key: int(described[key]) for key in ("things", "points")}
+    counts = {key: int(described[key]) for key in ("short-name-words", "things", "points")}
     return LookLimits(
         looks=int(counted["looks-for-each-kept"]),
         pages=int(counted["pages-for-each-kept"]),
@@ -104,5 +135,7 @@ def read_looks() -> LookLimits:
         shown_side=int(shown["longer-side"]),
         shown_pixels=round(shown["megapixels"] * _MILLION),
         texts={key: int(most) for key, most in described.items() if key not in counts},
-        **counts,
+        short_name_words=counts["short-name-words"],
+        things=counts["things"],
+        points=counts["points"],
     )

@@ -385,6 +385,7 @@ def test_show_tells_what_waits_with_the_pages_numbers(here: World) -> None:
     shown = told_in_show(here)
     assert "waits for the person's yes" in shown[PLAIN]
     assert "1 Brewing lever" in shown[PLAIN] and SEEN["title"] in shown[PLAIN]
+    assert shown[PLAIN].startswith(f"002  {SEEN['short-name']}\n")
     assert "waits for the person's yes" not in shown[OTHER]
 
 

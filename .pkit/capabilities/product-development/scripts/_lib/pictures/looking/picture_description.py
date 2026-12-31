@@ -13,11 +13,15 @@ import json
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
-from _lib.common.plain_text import capital, one_line
+from _lib.common.plain_text import capital, first_words, one_line
 from _lib.pictures.picture_limits import LookLimits
 
 #: Which picture this is, in a few words. A description kept before DEC-013 has none.
 TITLE = "title"
+
+#: The main thing's name alone, for where many pictures stand. One kept before the viewer gave it
+#: has none, and `short_names` says what is shown for it.
+SHORT_NAME = "short-name"
 
 #: What is visible, and the lettering that belongs to what is shown.
 VISIBLE = "visible"
@@ -69,7 +73,10 @@ SHOWN_SAID = {
 WHY = "why"
 
 #: The keys of an answer.
-KEYS = (TITLE, VISIBLE, LETTERING, TO_THE_VIEWER, KIND, THINGS, CAPTION, LOOKED_FOR)
+KEYS = (
+    *(TITLE, SHORT_NAME, VISIBLE, LETTERING, TO_THE_VIEWER, KIND, THINGS),
+    *(CAPTION, LOOKED_FOR),
+)
 
 _CUT = "\u2026"
 
@@ -110,6 +117,7 @@ def read(answer: str, limits: LookLimits, size: tuple[int, int]) -> dict[str, An
         raise BrokenForm(f"its `{TO_THE_VIEWER}` does not say whether any words do")
     return {
         TITLE: form.heading(data, TITLE),
+        SHORT_NAME: form.short_name(data),
         VISIBLE: form.text(data, VISIBLE),
         LETTERING: form.text(data, LETTERING, optional=True),
         TO_THE_VIEWER: {ANY: viewer[ANY], ASKS: asks},
@@ -158,6 +166,13 @@ class _Form:
     def heading(self, data: Mapping[str, Any], key: str) -> str:
         """The words of `key`, as a line of its own opens."""
         return capital(self.text(data, key) or "")
+
+    def short_name(self, data: Mapping[str, Any]) -> str:
+        """The short name, cut as a text is where it has more words than it may."""
+        name = first_words(self.heading(data, SHORT_NAME), self._limits.short_name_words)
+        if not name:
+            raise BrokenForm(f"its `{SHORT_NAME}` says nothing")
+        return name
 
     def one_of(self, data: Mapping[str, Any], key: str, values: tuple[str, ...]) -> str:
         if data[key] not in values:
