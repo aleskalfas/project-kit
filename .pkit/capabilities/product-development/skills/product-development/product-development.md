@@ -27,6 +27,7 @@ metadata:
     - pkit product research look-again
     - pkit product research take-in-descriptions
     - pkit product research take-in-pictures
+    - pkit product research read-passages
     - pkit product research state-rights
     - pkit product research state-models
     - pkit product research remove-pictures

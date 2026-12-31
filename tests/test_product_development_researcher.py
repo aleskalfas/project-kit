@@ -83,6 +83,7 @@ SECOND_LOOKS = (
 #: Every other command, and the save with another word.
 OTHERS = (
     *SECOND_LOOKS,
+    "pkit product research read-passages cafe --thing knob steam worked --person-decided",
     "ls",
     "cat .pkit/capabilities/product-development/project/config.yaml",
     "curl https://example.com",
