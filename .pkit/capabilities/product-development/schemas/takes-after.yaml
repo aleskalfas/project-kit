@@ -1,0 +1,70 @@
+# What a product's elements take after, its file of links (product-development DEC-016 point 1): each
+# link says that an element was thought up from a real thing, and what to take from that.
+#
+# - `id` — the product's id and `takes-after`, `<product>--takes-after`, which the file's name
+#   repeats: `<location>/products/<product>/<id>.yaml`. A product keeps one file.
+# - `links` — each with its `element`, by the number within the product; the `used-thing` of a field
+#   place it takes after, by its id; the `models` of it that are meant, by their ids, left out where
+#   the thing in general is; and what to `take` from it, in the person's words. An element has one
+#   link to a thing, and may have links to several.
+# - `said` — of each link: what the field said of the thing and then of each of its pieces, as it
+#   stood when the link was written or last answered. Each names its `used-thing`, and holds the
+#   parts a field place holds that had a statement: `purpose`, `how-worked`, `acted-on`,
+#   `showed-effect` and `went-wrong`, each statement with its `words`, what it `holds-for` and the
+#   `models` it is of, and `worked-together`, step by step. What was set aside then is left out.
+#   Where a part held nothing the link is compared by, `place write` adds what is later written there.
+# - `states` — of each link: `active`, or `dropped`, with `why`.
+# - `history` — of each link: each change, with what `changed`, what stood `before`, and `why`.
+#
+# Each state and each change keeps who said so and the moment, under `by` and `at`. `pkit product
+# element takes-after new`, `change` and `drop` write it, each on the person's yes. The body below is
+# the reference instance: valid, the schema's self-test.
+
+pkit_schema: product-development:takes-after
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+id: cafe--takes-after
+links:
+  - element: 1
+    used-thing: cafe--fp-001-baristas-side--ut-001
+    models:
+      - cafe--mo-002-gaggia-classica
+    take: One slow pull, then it goes back by itself
+    said:
+      - used-thing: cafe--fp-001-baristas-side--ut-001
+        purpose:
+          - words: It pressed the water through the coffee.
+            models: not-said
+        how-worked:
+          - words: It was pulled down, and a spring drove it back up.
+            holds-for: Machines with a spring
+            models:
+              - cafe--mo-002-gaggia-classica
+    states:
+      - state: active
+        by: A. Person
+        at: "2026-12-31T10:15:00+01:00"
+    history:
+      - changed:
+          - take
+          - models
+        before:
+          take: One pull
+        why: The slow way back is what the hand waits for
+        by: A. Person
+        at: "2026-12-31T10:20:00+01:00"
+  - element: 4
+    used-thing: cafe--fp-003-menders-bench--ut-002
+    take: The mend stays in sight
+    said:
+      - used-thing: cafe--fp-003-menders-bench--ut-002
+    states:
+      - state: active
+        by: A. Person
+        at: "2026-12-31T11:00:00+01:00"
+      - state: dropped
+        why: The cup shows no repair any more
+        by: A. Person
+        at: "2026-12-31T11:30:00+01:00"

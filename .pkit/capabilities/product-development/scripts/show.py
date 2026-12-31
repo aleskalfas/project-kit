@@ -17,7 +17,9 @@ exploration, with its task, its purpose, what it follows from and its reports, e
 a field place, with its account, its used things and its questions, each statement with the passages
 it rests on, or one used thing of it (DEC-012 points 1 and 2); the list of a field's models, or one
 of them, with its ties, all that is known of it, control by control, what comes across a tie and
-whose it is, and what is missing (DEC-014 points 1 to 4); or a research note or a report, with
+whose it is, and what is missing (DEC-014 points 1 to 4); what the elements of a product take after,
+each link with what it keeps of the field, an element listing its own and a used thing those that
+take after it (DEC-016 point 1); or a research note or a report, with
 its findings, and a report's leads and pictures, each it keeps with all that is said of it, whose
 word that is, its file, whether opening it waits for the person's word, and whether it is in the
 project (DEC-005 points 1 to 3; DEC-010 points 6 and 8); a shaping point, with its question,
@@ -46,6 +48,7 @@ import argparse
 import sys
 from collections.abc import Sequence
 from datetime import date
+from pathlib import Path
 
 from _lib.application import running
 from _lib.application.second_look import waiting_descriptions
@@ -58,6 +61,7 @@ from _lib.pictures import labelled_picture, project_picture_lines
 from _lib.real_use import field_picture_lines, kept_pictures
 from _lib.real_use.models import field_comparison, field_model_lines, field_models
 from _lib.real_use.places import field_place_lines, field_places
+from _lib.real_use.takes_after import takes_after, takes_after_lines
 from _lib.records import confirmation, fingerprint, kinds, support, uses
 from _lib.records.acting import Context
 from _lib.records.elements import element_lines
@@ -90,25 +94,27 @@ _WORDS = {
 }
 
 
-def _element_lines(held: Holdings, element_id: str, record: Record) -> list[str]:
-    """What is said about the element `record`, then the sketch requests that name it, its kept
-    views and the sketches that show it."""
+def _element_lines(root: Path, held: Holdings, element_id: str, record: Record) -> list[str]:
+    """What is said about the element `record`, what it takes after, then the sketch requests that
+    name it, its kept views and the sketches that show it."""
     current = str(record.data["id"])
+    product, number = field_places.product_of(record), ids.read_numbered(current)
+    links = takes_after.of_product(root, held, product)
     return [
         *element_lines.element_lines(held, element_id, record),
+        *takes_after_lines.of_element(links, number.number if number is not None else 0),
         *sketch_request_lines.naming_lines(held, current),
         *kept_view_lines.of_element(held, current, "  "),
         *sketch_lines.showing_lines(held, current, "  "),
     ]
 
 
-#: How each kind of a product's shaping, an element and a kept view show, by their kind (DEC-006
-#: points 2 to 6; DEC-007 point 4).
+#: How each kind of a product's shaping and a kept view show, by their kind (DEC-006 points 2 to 6;
+#: DEC-008 point 3).
 _LINES = {
     ids.SHAPING_POINT_NAMESPACE: shaping_lines.point_lines,
     ids.VARIATION_NAMESPACE: shaping_lines.variation_lines,
     ids.SPLIT_FROM_NAMESPACE: shaping_lines.split_from_lines,
-    ids.ELEMENT_NAMESPACE: _element_lines,
     ids.VIEW_NAMESPACE: kept_view_lines.view_lines,
 }
 
@@ -125,7 +131,8 @@ def parser() -> argparse.ArgumentParser:
         prog="pkit product show",
         description="Show a principle, a product, its intended experience, a quality, a "
         "factor, a principle use, a product choice, an exploration, a field place or a used thing "
-        "of it, the models of a field or one of them, a research note, a report, a shaping point, "
+        "of it, the models of a field or one of them, what a product's elements take after, a "
+        "research note, a report, a shaping point, "
         "a variation, where a product was split from, an element, a sketch request, a sketch or a "
         "kept view, with its support where it has one, or which field picture a label names. "
         "Read-only.",
@@ -137,7 +144,7 @@ def parser() -> argparse.ArgumentParser:
         "`habit-app--rn-001`, `bike-repair--ex-002-battery-failures` or "
         "`bike-repair--ex-002-battery-failures--01-roadside-repairs`, "
         "`cafe--fp-001-baristas-side`, `cafe--fp-001-baristas-side--ut-003`, "
-        "`cafe--field-models`, `cafe--mo-002-faema-e61`, "
+        "`cafe--field-models`, `cafe--mo-002-faema-e61`, `cafe--takes-after`, "
         "`bike-repair--sp-004-how-fast-we-arrive`, `bike-repair--va-002-cargo-bike-mechanic`, "
         "`bike-repair--el-004-spares-drawer`, an element's id read by its number, "
         "`bike-repair--rq-001-booking-screen`, `bike-repair--sk-001-booking-screen`, or "
@@ -200,6 +207,13 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             ctx.say(line)
     elif hit.kind == ids.FIELD_MODELS_NAMESPACE:
         _models(ctx, found.held, record_id)
+    elif hit.kind == ids.ELEMENT_NAMESPACE:
+        for line in _element_lines(ctx.root, found.held, record_id, hit.record):
+            ctx.say(line)
+    elif hit.kind == ids.TAKES_AFTER_NAMESPACE:
+        links = takes_after.of_product(ctx.root, found.held, field_places.product_of(hit.record))
+        for line in takes_after_lines.of_file(record_id, links):
+            ctx.say(line)
     elif hit.kind in _WITH_THE_FIELD:
         read_by = field_places.around(ctx.root, found.held, field_places.product_of(hit.record))
         for line in _WITH_THE_FIELD[hit.kind](found.held, record_id, hit.record, read_by):
@@ -389,8 +403,9 @@ def _exploration(ctx: Context, held: Holdings, exploration_id: str, record: Reco
 
 
 def _used_thing(ctx: Context, found: record_lines.Seen, used: ids.UsedThing) -> None:
-    """The used thing `used` of a field place, with its place, and how much of it is known of each
-    compared model. Raises Refused where the location holds no such thing."""
+    """The used thing `used` of a field place, with its place, how much of it is known of each
+    compared model, and the elements that take after it. Raises Refused where the location holds no
+    such thing."""
     record = found.held.of_kind(ids.FIELD_PLACE_NAMESPACE).get(used.place)
     lines: list[str] = []
     if record is not None:
@@ -400,7 +415,10 @@ def _used_thing(ctx: Context, found: record_lines.Seen, used: ids.UsedThing) -> 
     if record is None or not lines:
         raise Refused(f"`{found.where.path}/` holds no used thing `{used_id}`")
     comparison = field_comparison.of_product(ctx.root, found.held, used.product)
-    for line in (*lines, *field_model_lines.control_lines(comparison, used_id, "  ")):
+    links = takes_after.of_product(ctx.root, found.held, used.product)
+    lines += field_model_lines.control_lines(comparison, used_id, "  ")
+    lines += takes_after_lines.of_used_thing(links, used_id, "  ")
+    for line in lines:
         ctx.say(line)
     ctx.say(f"  file: {record.rel}")
 
