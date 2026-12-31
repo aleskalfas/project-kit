@@ -96,7 +96,9 @@ format may add:
   colour takes each of the two keys it does not hold itself, so every role, family and
   order's end takes a gradient with no library edited, and a mode that gives the token a
   value replaces it whole. `Brand.resolve` gives the plain colour, and
-  `Brand.gradients_of` the gradients.
+  `Brand.gradients_of` the gradients. Either key with no `$value` beside it, as where a
+  mode's file gives a token its gradient alone, lies in a group's `$extensions`, where it
+  says nothing: it asks the brand's releaser for attention, `gradient-alone`.
 - *A picture role's value* is an empty group at the role's path, with no `$type`, since
   DTCG has no type for a file (DEC-025 point 4). Its `$extensions` name the file in the
   capability's extension key, `{"file": "<name>"}`, by its bare name in the version's
@@ -305,6 +307,10 @@ TIGHT_LINES = "tight-lines"
 #: The call for attention on `tight-lines` in a group's `$extensions`, where it says nothing
 #: (DEC-053 point 4).
 TIGHT_LINES_REFUSED = "tight-lines-refused"
+
+#: The call for attention on a gradient with no `$value` beside it, which lies in a group's
+#: `$extensions`, where it says nothing.
+GRADIENT_ALONE = "gradient-alone"
 
 _ALIAS = re.compile(r"^\{([^{}]+)\}$")
 _HASH = re.compile(r"^sha256:[0-9a-f]{64}$")
@@ -2672,6 +2678,7 @@ class _BrandReader:
             )
             return
         self._group_word(node, prefix, file)
+        self._lone_gradient(node, prefix, file)
         for key, child in node.items():
             if key.startswith("$"):
                 if key not in _GROUP_KEYS and not (top and key == "$schema"):
@@ -2721,6 +2728,36 @@ class _BrandReader:
             ATTENTION,
             fix=f"take `{TIGHT_LINES}` out of {group}'s `$extensions`, and write it on the token "
             f"of each role whose lines are set tight on purpose",
+            who=f"the releaser of the brand {self.scope.said(self.name)}",
+        )
+
+    def _lone_gradient(self, node: Mapping[str, Any], prefix: str, file: str) -> None:
+        """A gradient in a group's `$extensions`, most often of a token whose mode's file gives
+        the gradient and leaves out the `$value`, reaches no colour. It asks the releaser of the
+        brand for attention, and fails nothing, as format 1 fails nothing in a group's
+        `$extensions` but a picture role's (DEC-053 point 4)."""
+        extensions = node.get("$extensions")
+        given = extensions.get(EXTENSION) if isinstance(extensions, Mapping) else None
+        if not _holds_gradients(given):
+            return
+        held = [key for key in gradients.KEYS if key in given]
+        it, named = ("it", "the gradient") if len(held) == 1 else ("them", "the gradients")
+        if not prefix or any(not key.startswith("$") for key in node):
+            fix = f"write {named} on the token of each colour meant, beside its `$value`"
+        else:
+            fix = (
+                f"write the token `{prefix}` whole in this file, since it replaces the token "
+                f"whole: `$type: color`, and its plain colour as its `$value`, beside {named}"
+            )
+        self._keep(
+            GRADIENT_ALONE,
+            f"{f'`{prefix}`' if prefix else 'the top of the file'} gives "
+            f"{' and '.join(f'a `{key}`' for key in held)} with no `$value` beside {it}, so it "
+            f"is read as a group, and no colour takes {named}",
+            file,
+            prefix,
+            ATTENTION,
+            fix=f"{fix}; or take {named} out",
             who=f"the releaser of the brand {self.scope.said(self.name)}",
         )
 
@@ -3743,21 +3780,22 @@ class _BrandReader:
                     and held == gradients.of(below[pair.under].gradients)
                 ):
                     continue
-                translucent = under["alpha"] < 1
-                if translucent or not gradients.opaque(values[pair.under].colour):
+                clear = gradient_contrast.see_through(pair.under, values[pair.under].colour)
+                if clear is not None:
+                    said, mended = clear
                     self._keep(
                         "pair-translucent",
-                        f"`{pair.under}` is translucent in the combination `{key}`, so the "
-                        f"contrast of `{pair.text}` on it depends on what lies under it",
+                        f"{said} in the combination `{key}`, so the contrast of "
+                        f"`{pair.text}` on it depends on what lies under it",
                         "",
                         pair.under,
                         level=ATTENTION,
-                        fix=f"give `{pair.under}` an opaque colour in `{key}`, or judge the "
-                        f"contrast where it is drawn",
+                        fix=f"give {mended} an opaque colour in `{key}`, or judge the contrast "
+                        f"where it is drawn",
                         who=f"the releaser of the brand {self.scope.said(self.name)}",
                     )
                     held = None
-                if translucent:
+                if under["alpha"] < 1:
                     continue
                 ratio = contrast_ratio(text, under)
                 if ratio < pair.minimum:

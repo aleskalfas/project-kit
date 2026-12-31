@@ -1,0 +1,12 @@
+component: visual-communication
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The check reports a gradient a brand's token file gives with no `$value`
+  beside it, such as a dark scheme's file that changes a colour's gradient alone
+  (#4368). No colour took it, and nothing said so. It now asks the brand's
+  releaser for attention, `gradient-alone`, and says to write the token whole,
+  its plain colour beside the gradient. It fails nothing. `pair-translucent`
+  now names the see-through stop of a gradient whose plain colour is opaque,
+  where it said that the colour was translucent.

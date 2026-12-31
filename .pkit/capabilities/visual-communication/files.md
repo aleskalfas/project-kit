@@ -1282,7 +1282,7 @@ A token file is a JSON file of the brand's version folder. It holds groups and t
 - **Each key** of a group is a segment of a token path.
 - **The types:** `color` is sRGB, `{colorSpace: srgb, components, alpha, hex}`: three `components` and an `alpha`, each from 0 to 1. `alpha` and `hex` (`#rrggbb`) may be left out. A colour may also hold [gradients](#gradients). `dimension` is `{value, unit: px}`. `fontFamily` is a name, or a list of names. `fontWeight` is a number from 1 to 1000. `number` is a number. `typography` holds exactly `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing` and `lineHeight`.
 - **An alias**, `{a.b}`, takes another token's value, of the same type. A typography's member may alias too. An alias that leads nowhere, or a loop of aliases, fails.
-- **One path,** a token in one file, is never a group in another.
+- **One path,** a token in one file, is never a group that holds tokens in another.
 
 ### The Resolver document
 
@@ -1340,6 +1340,7 @@ A brand may give any of its colours a *gradient* beside the plain colour, in the
 - **A `line-gradient` holds `stops` alone,** and runs from the line's start to its end.
 - **An alias carries it.** A token that aliases the colour takes the plain colour, and each of the two keys it does not hold itself. So every role, colour family, component token and order's end that leads to the colour takes the gradient, with no library edited.
 - **A mode that gives the token a value replaces it whole.** So a plain colour there draws flat. Any other mode keeps the gradient, and its stops follow the mode where they alias colours it changes. Write a gradient on the token the mode's file replaces, so each mode gives its own.
+- **A gradient is never written alone.** A mode's file that changes only a colour's gradient still writes the token whole, its plain colour beside the gradient. With no `$value` beside it, the gradient reaches no colour, which the check reports as `gradient-alone` ([Brands, tokens and contrast](checks.md#brands-tokens-and-contrast)).
 - **Nothing compares the plain colour with the gradient.** Every text, code and program that reads the brand reads the plain colour, so choose one that stands for the whole.
 
 A gradient of another shape is `token-value`, and any other key beside the two, or either on a token of another type, is `tokens-shape`, but on a font family's token it is `font-shape`. What the check measures over a gradient is under [Brands, tokens and contrast](checks.md#brands-tokens-and-contrast) and [Scenes](checks.md#scenes).

@@ -185,7 +185,17 @@ def opaque(colour: Colour) -> bool:
     held = of(colour)
     if held is None:
         return float(colour.get("alpha", 1)) >= 1
-    return all(float(stop["alpha"]) >= 1 for stop in held["stops"])
+    return not see_through_stops(held)
+
+
+def see_through_stops(gradient: Gradient) -> dict[int, float]:
+    """The position of each stop of `gradient` that is see-through, by its place among the
+    stops, counted from 1 as a brand's reader counts them."""
+    return {
+        place: stop["position"]
+        for place, stop in enumerate(gradient["stops"], start=1)
+        if float(stop["alpha"]) < 1
+    }
 
 
 def alike(first: Colour | None, second: Colour | None) -> bool:
