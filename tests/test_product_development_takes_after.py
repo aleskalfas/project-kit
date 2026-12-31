@@ -114,8 +114,15 @@ def links(here: World, element: str, thing: str, *more: str) -> str:
     return ok(here, "element_takes_after_new", element, thing, *TAKE, *more, DECIDED)
 
 
+def links_file(here: World) -> Path:
+    """The café's file of links, which a command must have written."""
+    path = here.root / FILE
+    assert path.is_file(), "no file of links was written"
+    return path
+
+
 def kept(here: World) -> list[dict[str, Any]]:
-    return read(here.root, FILE)["links"]
+    return pd.kept(here, FILE)["links"]
 
 
 def errors(here: World) -> list[tuple[str, str]]:
@@ -409,6 +416,7 @@ def test_what_no_link_is_compared_by_is_told_as_no_change(
     links(here, WHEEL, MOVED, "--models", GAGGIA, FAEMA)
     case(here)
     assert "since you last answered" not in changes(here, "--take", "One pull", thing=MOVED)
+    assert kept(here)[0]["take"] == "One pull"
 
 
 def test_a_link_whose_thing_was_set_aside_may_still_be_changed_and_keeps_nothing_more(
@@ -470,7 +478,7 @@ def test_show_tells_a_link_from_the_element_the_thing_and_the_file(here: World) 
 
 
 def test_a_rename_a_move_a_mark_and_a_retirement_leave_the_file_as_it_is(linked: World) -> None:
-    stood = (linked.root / FILE).read_bytes()
+    stood = links_file(linked).read_bytes()
     renamed = f"{PRODUCT}--el-001-drink-wheel"
     ok(linked, "element_rename", WHEEL, "--name", "drink-wheel", *WHY, DECIDED)
     assert f"{renamed}, in general: {PULL}" in said(ok(linked, "show", LEVER))
@@ -478,7 +486,7 @@ def test_a_rename_a_move_a_mark_and_a_retirement_leave_the_file_as_it_is(linked:
     ok(linked, "element_move", renamed, "--container", NOTE, *WHY, DECIDED)
     ok(linked, "element_mark", renamed, "scene", *WHY, DECIDED)
     ok(linked, "element_retire", renamed, *WHY, DECIDED)
-    assert (linked.root / FILE).read_bytes() == stood
+    assert links_file(linked).read_bytes() == stood
     assert errors(linked) == []
 
 
@@ -499,6 +507,9 @@ def test_no_sketch_needs_a_look_for_a_link(tmp_path: Path, monkeypatch: pytest.M
     links(here, rider, turn)
     ok(here, "element_takes_after_change", rider, turn, "--take", "One leads", *WHY, DECIDED)
     ok(here, "element_takes_after_drop", rider, turn, *WHY, DECIDED)
+    file_id = f"{SKETCHED}--takes-after"
+    [link] = pd.kept(here, f"{pd.LOCATION}/products/{SKETCHED}/{file_id}.yaml")["links"]
+    assert [each["state"] for each in link["states"]] == ["active", "dropped"]
     held = pd.LIB["model"].read(here.root, pd.LOCATION)
     data = held.element(rider).data
     assert taken == [
@@ -541,7 +552,7 @@ def test_a_product_split_off_takes_no_link(linked: World) -> None:
 def test_the_check_finds_a_link_that_names_what_the_product_does_not_hold(
     linked: World, key: str, value: object, label: str, at: str
 ) -> None:
-    data = read(linked.root, FILE)
+    data = pd.kept(linked, FILE)
     data["links"][0][key] = value
     write(linked.root, FILE, data)
     assert errors(linked) == [(label, f"{FILE}#/links/0/{at}")]
@@ -550,7 +561,7 @@ def test_the_check_finds_a_link_that_names_what_the_product_does_not_hold(
 def test_the_check_finds_two_links_of_one_element_to_one_thing_and_a_drop_mends_it(
     linked: World,
 ) -> None:
-    data = read(linked.root, FILE)
+    data = pd.kept(linked, FILE)
     data["links"].append(dict(data["links"][0]))
     write(linked.root, FILE, data)
     assert errors(linked) == [("takes-after", f"{FILE}#/links/1/used-thing")]
@@ -559,8 +570,8 @@ def test_the_check_finds_two_links_of_one_element_to_one_thing_and_a_drop_mends_
 
 
 def test_a_link_file_outside_its_products_folder_is_found(linked: World) -> None:
-    data = read(linked.root, FILE)
-    (linked.root / FILE).unlink()
+    data = pd.kept(linked, FILE)
+    links_file(linked).unlink()
     strayed = f"{pd.LOCATION}/products/teahouse/{FILE_ID}.yaml"
     write(linked.root, strayed, data)
     assert ("product", strayed) in errors(linked)
@@ -581,7 +592,7 @@ def test_a_link_file_outside_its_products_folder_is_found(linked: World) -> None
     ],
 )
 def test_the_schema_refuses_what_a_link_may_not_hold(linked: World, key: str, value: Any) -> None:
-    data = read(linked.root, FILE)
+    data = pd.kept(linked, FILE)
     data["links"][0][key] = value
     write(linked.root, FILE, data)
     found = [(label, place.partition("#")[0]) for label, place in errors(linked)]
@@ -610,11 +621,11 @@ def test_a_statement_that_fills_an_empty_part_is_taken_in_by_the_write_that_brin
 
 
 def test_a_statement_that_joins_or_replaces_one_is_not_taken_in(linked: World) -> None:
-    stood = (linked.root / FILE).read_bytes()
+    stood = links_file(linked).read_bytes()
     first = {"words": "Let go too early, it flew up.", "sources": ["repair-notes"]}
     in_part(linked, "went-wrong", first, said_of("It stuck.", "repair-notes"))
     in_part(linked, "purpose", said_of("It let the water in.", "lever-manual"))
-    assert (linked.root / FILE).read_bytes() == stood
+    assert links_file(linked).read_bytes() == stood
 
 
 def test_a_gap_of_a_piece_at_another_place_is_filled_too(here: World) -> None:
@@ -642,9 +653,9 @@ def test_a_part_that_says_nothing_of_the_models_meant_is_a_gap_for_the_link(here
 
 def test_a_dropped_link_takes_nothing_in(linked: World) -> None:
     ok(linked, "element_takes_after_drop", WHEEL, LEVER, *WHY, DECIDED)
-    stood = (linked.root / FILE).read_bytes()
+    stood = links_file(linked).read_bytes()
     assert FILE not in in_part(linked, "showed-effect", said_of("It clicked.", "lever-manual"))
-    assert (linked.root / FILE).read_bytes() == stood
+    assert links_file(linked).read_bytes() == stood
 
 
 def test_the_place_and_the_file_of_links_are_written_together_or_not_at_all(
@@ -652,6 +663,7 @@ def test_the_place_and_the_file_of_links_are_written_together_or_not_at_all(
 ) -> None:
     draft = {"number": 1, "showed-effect": [said_of("It clicked.", "lever-manual")]}
     ok(linked, "place_draft", PLACE, given=json.dumps({"used-things": [draft]}))
+    links_file(linked)
     stood = {rel: (linked.root / rel).read_bytes() for rel in (FILE, PLACE_FILE)}
     writes = pd.LIB["writes"]
     whole, wrote = writes.write_whole, []
