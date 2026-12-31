@@ -100,15 +100,15 @@ def _drawable(project: pl.Project, needed: Needed) -> svg_drawings.Drawing:
     return judged.drawing
 
 
-def unmakeable(project: pl.Project, shown: Mapping[str, Needed]) -> set[str]:
+def unmakeable(project: pl.Project, shown: Mapping[str, Needed]) -> dict[str, str]:
     """The outputs of the drawings `shown` that no run can make until the drawing's file is
-    mended."""
-    found: set[str] = set()
+    mended, each with why."""
+    found: dict[str, str] = {}
     for output, needed in shown.items():
         try:
             _drawable(project, needed)
-        except framing.Refused:
-            found.add(output)
+        except framing.Refused as exc:
+            found[output] = str(exc)
     return found
 
 

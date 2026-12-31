@@ -20,7 +20,8 @@ widest frame the piece shows the drawing in.
 
 - **With the piece alone,** the command makes every picture the piece lacks or holds stale. It
   reads what the piece shows from its findings record, or computes its scenes where that is out
-  of date. Render the piece again to see them.
+  of date. One it cannot make stops no other: it makes the rest, then names each it could
+  not make. Render the piece again to see them.
 - **With an output too,** it makes that one, whether or not it is stale.
 - **With `--drawing <file>`,** it shows a drawing alone, large and small, on a light ground and
   on a dark one, in the clone's local folder, and says what in the file breaks a rule. It needs
@@ -57,15 +58,17 @@ Usage:
 Exit codes:
   0  produced: the variants and their record written, or nothing to make; or the drawing
      shown, with no rule broken
-  1  refused: nothing written in the location for the output it names. Or a write failed: it
-     names the file, and every file is as it was before that output, or each it could not put
-     back is named. Or the drawing breaks a rule, which it names
+  1  refused: nothing written in the location for each output it names, nor for a drawing it
+     cannot read, and with the piece alone every other picture made. Or a write failed: it names
+     the file, and every file is as it was before that output, or each it could not put back is
+     named. Or a sandbox stopped the browser. Or the drawing breaks a rule, which it names
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 _HERE = Path(__file__).parent
@@ -76,6 +79,7 @@ from _lib import (
     checks,
     chromium,
     component_drawings,
+    drawing_files,
     drawing_outputs,
     drawing_sheet,
     framing,
@@ -136,8 +140,9 @@ def main() -> int:
         drawing_sheet.Refused,
     ) as exc:
         print(f"error: {exc}", file=sys.stderr)
-        if isinstance(exc.__cause__, chromium.Stopped):
-            _print_stop(exc.__cause__)
+        stop = _stop_of(exc)
+        if stop is not None:
+            _print_stop(stop)
         return 1
 
 
@@ -157,32 +162,58 @@ class _Run:
         framing.refuse_final(self.root, self.where.path, self.piece)
         project = self._project()
         shown = self._shown(project)
+        unread = list(project.env.drawings_refused.values())
         if output is None:
-            found = [
-                *framing.findings(self.root, self.where.path, self.piece),
-                *drawing_outputs.findings(project, shown),
-            ]
-            # One that cannot be made is asked for too, so the run refuses it and says why.
-            unmakeable = drawing_outputs.unmakeable(project, shown)
-            wanting = sorted({*drawing_outputs.to_make(found), *unmakeable})
-        elif output in shown:
-            wanting = [output]
-        else:
+            return self._make_wanting(project, shown, unread)
+        if output not in shown:
             said = ", ".join(f"`{each}`" for each in shown) or "none"
             raise framing.Refused(
                 f"the piece `{self.piece}` shows no drawing whose picture is `{output}`; those "
-                f"it shows: {said}"
+                f"it shows: {'; '.join([said, *unread])}"
             )
-        if not wanting:
-            print(f"nothing to make: no picture of `{self.piece}` is missing or stale")
-            return 0
-        for each in wanting:
-            if each in shown:
-                self._made(self._drawn(shown[each]))
-            else:
-                self._made(framing.produce(self.root, self.where, self.piece, each))
-        print(f"render `{self.piece}` again to see {'it' if len(wanting) == 1 else 'them'}")
+        self._made(self._drawn(shown[output]))
+        self._say_render(1)
         return 0
+
+    def _make_wanting(
+        self, project: pl.Project, shown: Mapping[str, Needed], unread: Sequence[str]
+    ) -> int:
+        """Makes every picture the piece lacks or holds stale. One that cannot be made stops no
+        other, and is named at the end, as is each drawing that cannot be read, whose reasons
+        `unread` gives."""
+        found = [
+            *framing.findings(self.root, self.where.path, self.piece),
+            *drawing_outputs.findings(project, shown),
+        ]
+        wanting = drawing_outputs.to_make(found)
+        failed = [*unread, *drawing_outputs.unmakeable(project, shown).values()]
+        stop = None
+        made = 0
+        for each in wanting:
+            try:
+                if each in shown:
+                    self._made(self._drawn(shown[each]))
+                else:
+                    self._made(framing.produce(self.root, self.where, self.piece, each))
+                made += 1
+            except framing.Refused as exc:
+                stopped = _stop_of(exc)
+                if stopped is not None and (stopped.sandbox or stopped.as_root):
+                    raise  # it stops every drawing alike
+                stop = stop or stopped
+                failed.append(f"the picture `{each}` was not made: {exc}")
+        if made:
+            self._say_render(made)
+        elif not failed:
+            print(f"nothing to make: no picture of `{self.piece}` is missing or stale")
+        for why in failed:
+            print(f"error: {why}", file=sys.stderr)
+        if stop is not None:
+            _print_stop(stop)
+        return 1 if failed else 0
+
+    def _say_render(self, made: int) -> None:
+        print(f"render `{self.piece}` again to see {'it' if made == 1 else 'them'}")
 
     def _project(self) -> pl.Project:
         """The piece under the lock its file holds, read from the files as they are now."""
@@ -196,9 +227,13 @@ class _Run:
 
     def _shown(self, project: pl.Project) -> dict[str, Needed]:
         """Each drawing the piece shows, from its findings record while that holds, else from its
-        scenes computed now."""
+        scenes computed now. A record names no drawing that cannot be read, so where a finding of
+        it may be on one, the scenes are computed, and the project's `Env` then keeps each
+        (`drawings_refused`)."""
         kept = checks.read_findings_record(self.root, project.held, project.piece)
-        return (kept or checks.computed_record(project)).drawings
+        if kept is None or any(each.code in drawing_files.UNREAD for each in kept.findings):
+            kept = checks.computed_record(project)
+        return kept.drawings
 
     def _drawn(self, needed: Needed) -> framing.Produced:
         def planned() -> framing.Plan:
@@ -241,6 +276,11 @@ def _show(root: Path, file: Path) -> int:
     for problem in drawing.problems:
         print(f"error: {file.name} {problem.message} — {problem.fix}", file=sys.stderr)
     return 1 if drawing.problems else 0
+
+
+def _stop_of(exc: BaseException) -> chromium.Stopped | None:
+    """What stopped the browser, where that is why a producer's run was refused."""
+    return exc.__cause__ if isinstance(exc.__cause__, chromium.Stopped) else None
 
 
 def _print_stop(stop: chromium.Stopped) -> None:

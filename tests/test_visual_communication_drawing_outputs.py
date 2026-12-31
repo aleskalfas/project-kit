@@ -42,6 +42,7 @@ from tests.visual_communication_games import (
     SEA,
     SHELF,
     colour,
+    component,
     components,
     drawing_file,
     games_project,
@@ -105,8 +106,11 @@ EXPORTS = f"{LOCAL}/exports/{PIECE}"
 ACCENT = "#0969da"
 ACCENT_DARK = "#4493f8"
 
-#: A drawing no program is handed, since it holds a script.
+#: A drawing no program is handed, since it holds a script; one that cannot be read at all; and
+#: one the stand-in for the browser fails on.
 SCRIPTED = LANTERN.replace("</svg>", "<script>1</script></svg>")
+UNREADABLE = LANTERN.replace(' viewBox="0 0 120 60"', "")
+UNDRAWN = LANTERN.replace("A lantern", "Undrawn")
 
 
 @pytest.fixture(autouse=True)
@@ -138,6 +142,8 @@ def stand_in(monkeypatch: pytest.MonkeyPatch) -> list[tuple[int, int]]:
         yield None, "Chrome/1.2.3"
 
     def draw(started: None, data: bytes, width: int, height: int) -> tuple[bool, bytes]:
+        if b"Undrawn" in data:
+            raise chromium.Stopped("the browser did not answer in time", program="b")
         asked.append((width, height))
         sea = re.findall(rb"--sea:(#[0-9a-f]{6})", data)[-1].decode()
         return False, producer.png(width, height, (*rgb(sea), 200))
@@ -348,6 +354,66 @@ def test_a_drawing_that_comes_to_hold_a_script_is_never_said_to_need_no_picture(
     assert "holds a script" in refused.stderr
 
 
+@pytest.mark.parametrize("rendered", [True, False], ids=["from-the-record", "computed"])
+@pytest.mark.parametrize(
+    ("broken", "said"),
+    [
+        (SCRIPTED, f"`{CARD}` cannot be made: the drawing `badge.svg` holds a script"),
+        (UNREADABLE, "the drawing `badge.svg` gives no `viewBox`"),
+        (None, "names `badge.svg`, which"),
+        (UNDRAWN, f"`{CARD}` was not made"),
+    ],
+    ids=["a-script", "no-viewbox", "no-file", "the-browser-fails"],
+)
+def test_a_drawing_that_cannot_be_drawn_stops_no_other_picture_and_is_named(
+    tmp_path: Path,
+    stand_in: list[tuple[int, int]],
+    broken: str | None,
+    said: str,
+    rendered: bool,
+) -> None:
+    """The card's picture comes first by name, and the shelf's, which can be made, is made."""
+    root = shelf(tmp_path)
+    card = {**components()["card"], "parts": {"emblem": image("badge.svg", width="=30 * @space.1")}}
+    games = version_folder(root, "games", "1.0.0")
+    write(games / "components" / "card.yaml", yaml_text(card))
+    badge = write(games / "pictures" / "badge.svg", LANTERN)
+    done(render, root, PIECE)
+    if broken is None:
+        badge.unlink()
+    else:
+        write(badge, broken)
+    if rendered:
+        done(render, root, PIECE)
+
+    failed = run(produce, root, PIECE)
+
+    assert failed.returncode == 1
+    assert f"produced `{SHELF}`" in failed.stdout
+    assert said in failed.stderr
+
+    again = run(produce, root, PIECE)
+    assert again.returncode == 1
+    assert "nothing to make" not in again.stdout and said in again.stderr
+
+    write(badge, LANTERN)
+    mended = done(produce, root, PIECE)
+    assert f"produced `{CARD}`" in mended and SHELF not in mended
+
+
+def test_an_output_named_of_a_drawing_that_cannot_be_read_says_why(
+    tmp_path: Path, stand_in: list[tuple[int, int]]
+) -> None:
+    root = games_project(tmp_path)
+    write(drawing_file(root), UNREADABLE)
+    done(render, root, PIECE)
+
+    refused = run(produce, root, PIECE, COVER)
+
+    assert refused.returncode == 1
+    assert "gives no `viewBox`" in refused.stderr
+
+
 def test_where_no_browser_starts_the_command_stops_and_says_how_to_go_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -441,7 +507,7 @@ def test_a_missing_picture_fails_and_a_stale_one_asks_for_attention(
     ("broken", "label"),
     [
         (SCRIPTED, "svg-drawing-holds"),
-        (LANTERN.replace(' viewBox="0 0 120 60"', ""), "svg-drawing-unreadable"),
+        (UNREADABLE, "svg-drawing-unreadable"),
     ],
     ids=["a-script", "no-viewbox"],
 )
@@ -525,6 +591,33 @@ def test_a_folder_of_a_drawing_no_longer_shown_asks_for_attention(
     write(folder / "components" / "cover.yaml", yaml_text(top(parts)))
     done(render, root, PIECE)
     assert labels(root) == [("produced-undeclared", "warning")]
+
+
+def test_the_pictures_of_every_layout_are_kept_while_their_drawing_cannot_be_read(
+    tmp_path: Path, stand_in: list[tuple[int, int]]
+) -> None:
+    """Each layout's part has a picture of its own, and none is said to be of a drawing no longer
+    shown, whose fix is to remove its folder."""
+    root = games_project(tmp_path)
+    listed = {"type": "array", "items": {"type": "object"}, "x-pkit-pages": True}
+    page = {"slots": {}, "parts": top({"scene": image("lantern.svg", width="=:width")})["parts"]}
+    size = {"width": "=100 * @space.1", "height": "=100 * @space.1"}
+    cover = component(
+        {}, fields={"pages": listed}, layouts={"tall": page, "wide": page}, preferred=size
+    )
+    del cover["parts"]
+    folder = version_folder(root, "games", "1.0.0")
+    write(folder / "components" / "cover.yaml", yaml_text(cover))
+    pages = [{"id": layout, "layout": layout} for layout in cover["layouts"]]
+    write(root / FOLDER / "content.en.yaml", yaml_text(bound("content", pages=pages)))
+    ready(root)
+    kept = sorted(each.name for each in (root / FOLDER / "produced").iterdir())
+    assert kept == ["games.cover.tall.scene", "games.cover.wide.scene"]
+
+    write(drawing_file(root), UNREADABLE)
+    done(render, root, PIECE)
+
+    assert labels(root, "svg-drawing-", "produced-") == [("svg-drawing-unreadable", "error")]
 
 
 def test_an_export_refuses_a_missing_picture_and_a_stale_one_until_it_is_named(

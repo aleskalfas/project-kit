@@ -19,6 +19,19 @@ from _lib.findings import FAILS, Finding
 BARE_NAME = "lower-case letters, digits and hyphens, from a letter, then `.svg`"
 
 
+#: The labels of the findings that leave a drawing unread. A picture file shares all but the
+#: first.
+UNREAD = (
+    svg_drawings.UNREADABLE,
+    pictures.NAME,
+    pictures.MISSING,
+    pictures.LINK,
+    pictures.UNLISTED,
+    pictures.STORED,
+    pictures.UNREADABLE,
+)
+
+
 @dataclass(frozen=True)
 class Judged:
     """A drawing's file judged: the drawing, or None where it cannot be read as one; and what

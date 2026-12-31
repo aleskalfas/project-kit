@@ -973,7 +973,7 @@ class _Read:
     each produced picture that is missing is; the records read; the font files read from
     the location's `fonts/`; the `pictures/` folder of the piece and of each library
     version, by its holder (`piece` or the library's name); and why each picture file that
-    cannot be read cannot, by its holder and its name."""
+    cannot be read cannot, by its holder and its name, the drawings among them apart too."""
 
     components: dict[str, dict[str, Any] | None] = field(default_factory=dict)
     unreadable: dict[str, str] = field(default_factory=dict)
@@ -982,6 +982,7 @@ class _Read:
     fonts_read: set[Path] = field(default_factory=set)
     folders: dict[str, pictures.Folder] = field(default_factory=dict)
     refused: dict[tuple[str, str], str] = field(default_factory=dict)
+    drawings_refused: dict[tuple[str, str], str] = field(default_factory=dict)
 
 
 class ProjectEnv:
@@ -998,7 +999,8 @@ class ProjectEnv:
     It keeps what the engine asked for that a check needs, across every key: why a produced
     picture is missing (`missing`), the records read (`records`), the font files read from
     the location's `fonts/` (`fonts_read`), and why a picture file a drawn image names or
-    the brand gives a picture role it shows cannot be read (`refused`)."""
+    the brand gives a picture role it shows cannot be read (`refused`), and which of those are
+    drawings (`drawings_refused`)."""
 
     def __init__(
         self, project: Project, size_key: str = keys.DEFAULT_KEY, read: _Read | None = None
@@ -1028,6 +1030,10 @@ class ProjectEnv:
     @property
     def refused(self) -> dict[tuple[str, str], str]:
         return self._read.refused
+
+    @property
+    def drawings_refused(self) -> dict[tuple[str, str], str]:
+        return self._read.drawings_refused
 
     def component(self, use: str) -> dict:
         read = self._read
@@ -1124,7 +1130,8 @@ class ProjectEnv:
         judged = drawing_files.judge(self._folder(holder), name, named=named, file="", where=where)
         if judged.drawing is None:
             said = [f"{f.message} — {f.fix}" if f.fix else f.message for f in judged.findings]
-            self.refused[holder, str(name)] = "; ".join(said) or "it cannot be read"
+            why = "; ".join(said) or "it cannot be read"
+            self.refused[holder, str(name)] = self.drawings_refused[holder, str(name)] = why
         return judged
 
     def drawing_path(self, holder: str, name: str) -> Path:
