@@ -191,6 +191,7 @@ folders:
     holds: >-
       What a product's elements take after: links from an element to a used thing of a field place.
     modules:
+      - field_open
       - field_said
       - takes_after
       - takes_after_answers

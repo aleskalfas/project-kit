@@ -3,7 +3,7 @@
 rests on a passage a reading named as addressing an AI, and one of models set aside with none in
 their stead. Those the link means may come as they are, and one of another model only for a question
 the models meant leave open. Nothing else of a field place is ever offered: no source, no passage,
-no guess, no question kept there and nothing a finding claims.
+no guess and nothing a finding claims. A question kept there is told beside them, and never brought.
 
 Each is told by a name taken from what it says. So a name given once the field changed leads to
 nothing, and never to words the person was not shown."""
@@ -16,7 +16,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from _lib.real_use.models.field_models import Mention
-from _lib.real_use.takes_after import field_said
+from _lib.real_use.takes_after import field_open, field_said
+from _lib.real_use.takes_after.field_open import OpenQuestion
 from _lib.real_use.takes_after.field_said import Field, Said
 from _lib.real_use.takes_after.takes_after import Link
 
@@ -40,11 +41,13 @@ class Offered:
 @dataclass(frozen=True)
 class Offers:
     """What a request may bring for `link`: the statements, those of the thing first, then each
-    piece's; and the names of those `held_back`, since a passage they rest on addresses an AI."""
+    piece's; those `held_back`, since a passage they rest on addresses an AI; and the questions the
+    person's notes keep `open` there, which none brings."""
 
     link: Link
     statements: tuple[Offered, ...]
     held_back: tuple[Offered, ...]
+    open: tuple[OpenQuestion, ...]
 
     @property
     def meant(self) -> tuple[Offered, ...]:
@@ -72,6 +75,7 @@ def of(link: Link, field: Field, addressing: frozenset[str]) -> Offers:
         link=link,
         statements=tuple(each for each in found if addressing.isdisjoint(each.said.sources)),
         held_back=tuple(each for each in found if not addressing.isdisjoint(each.said.sources)),
+        open=field_open.questions(field, link.thing.id),
     )
 
 

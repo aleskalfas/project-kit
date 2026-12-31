@@ -76,7 +76,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             acted.files,
             f"Wrote that `{acted.id}` takes after `{planned.after.thing.id}`: "
             f"`{planned.record.rel}`.",
-            question=takes_after_lines.asks_new(planned.after),
+            question=takes_after_lines.asks_new(planned.after, planned.open),
             decided=args.person_decided,
         )
         for line in waits:

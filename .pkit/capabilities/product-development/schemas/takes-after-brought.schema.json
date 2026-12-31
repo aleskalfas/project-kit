@@ -109,7 +109,7 @@
           "$ref": "product-shapes.schema.json#/$defs/text"
         },
         "part": {
-          "description": "What it says of the thing: what it was for, how it was worked, what it acted on, what showed the effect, what went wrong, or, in one step, how its pieces worked together.",
+          "description": "What it says of the thing: what it was for, how it was worked or ran, what it acted on, what showed the effect, what went wrong, or, in one step, how its pieces worked together.",
           "enum": [
             "purpose",
             "how-worked",
@@ -137,6 +137,10 @@
         },
         "models": {
           "$ref": "product-shapes.schema.json#/$defs/models-of"
+        },
+        "goes-against": {
+          "description": "That the person was told that it goes against what they said to take, or against the element's words, and let it through all the same; left out where it does not. Their words hold.",
+          "const": true
         },
         "of": {
           "description": "Which models it is of, in words, where the link does not name them: their names, and that they are of another model than those meant, or that its source names none.",

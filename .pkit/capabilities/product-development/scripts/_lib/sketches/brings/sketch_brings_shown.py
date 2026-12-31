@@ -24,8 +24,8 @@ from _lib.sketches.requests import sketch_requests as requests
 class Line:
     """A line a sketcher is given, in words: what it is `about`, a part of the thing, of which piece
     where it is of one, or the question nothing answers; what it `says`, that nothing does among it;
-    the question it answers, `asked`, where one was named; and what it holds for and whose model it
-    is, `beside`."""
+    the question it answers, `asked`, where one was named; and what it holds for, whose model it is
+    and that it goes against what to take, `beside`."""
 
     about: str
     says: str
@@ -105,7 +105,11 @@ def _lines(entry: Mapping[str, Any]) -> Iterator[Line]:
         part = _text(line, brought.PART)
         piece = f", of {name}" if (name := _text(line, brought.NAME)) else ""
         holds_for = _text(line, field_places.HOLDS_FOR)
-        beside = (f"holds for: {holds_for}" if holds_for else "", _text(line, brought.OF))
+        beside = (
+            f"holds for: {holds_for}" if holds_for else "",
+            _text(line, brought.OF),
+            "goes against what to take" if line.get(brought.GOES_AGAINST) is True else "",
+        )
         yield Line(
             about=f"{field_places.SAID.get(part, part)}{piece}",
             says=_text(line, field_places.WORDS),

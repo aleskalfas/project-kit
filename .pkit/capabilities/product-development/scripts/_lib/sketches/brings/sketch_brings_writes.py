@@ -56,25 +56,30 @@ def beside(request: Record) -> str:
         return ""
     return (
         f" What its sketcher is given of what its elements take after lies beside it, in "
-        f"`{layout.brought_path(request.rel)}`: commit the two together."
+        f"`{layout.brought_path(request.rel)}`."
     )
 
 
 def waits(root: Path, held: Holdings, product: str, request: Record, brings: Brings) -> list[str]:
-    """What to say of each other file that the file beside `request` waits with, since that names
-    what no commit holds yet. Raises Refused where git does not say what is committed."""
+    """What to say of the files that the file beside `request` goes into one commit with: the
+    request, and each that holds what it names and no commit does. Raises Refused where git does not
+    say what is committed."""
     if not brings.links:
         return []
     links = [each.link for each in brings.links]
     rel = layout.brought_path(request.rel)
-    return takes_after_commits.lines(root, held, product, rel, links)
+    return takes_after_commits.lines(root, held, product, rel, links, [request.rel])
 
 
 def _link(of: ForLink) -> dict[str, Any]:
     link = of.link
     models = [each.id for each in link.models]
     meant = "; ".join(field_place_lines.called(each) for each in link.models)
-    lines = [_line(link, each) for each in of.lines]
+    against = {each.name for each in of.against}
+    lines = [
+        {**_line(link, each), **({brought.GOES_AGAINST: True} if each.key in against else {})}
+        for each in of.lines
+    ]
     return {
         brought.ELEMENT: link.element,
         brought.USED_THING: link.thing.id,

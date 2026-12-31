@@ -89,7 +89,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             acted.files,
             f"Changed what `{acted.id}` takes from `{planned.after.thing.id}`: "
             f"`{planned.record.rel}`.",
-            question=takes_after_lines.asks_change(planned.before, planned.after),
+            question=takes_after_lines.asks_change(planned.before, planned.after, planned.open),
             decided=args.person_decided,
         )
         if args.person_decided:

@@ -164,7 +164,7 @@ def _another_limit(here: World) -> None:
 SAYS_OTHERWISE: dict[str, tuple[Callable[[World], None], str, str]] = {
     "changed words": (
         _changed_words,
-        f'on how it was worked, of Brewing lever: it said "{PULLED}" (holds for: Machines',
+        f'on how it was worked or ran, of Brewing lever: it said "{PULLED}" (holds for: Machines',
         '"It was pushed up by hand." (model not said)',
     ),
     "gone": (_gone, "on what it was for, of Brewing lever: it said", "nothing"),
@@ -544,9 +544,8 @@ def test_an_answer_says_what_the_file_of_links_waits_with(here: World) -> None:
     piece = [{"number": 1, "pieces": ["The spring"]}, {"name": "The spring"}]
     written(here, PLACE, {"used-things": piece})
     _changed_words(here)
-    assert f"together with `{pd.LOCATION}/products/{PRODUCT}/{PLACE}.yaml`" in confirms(
-        here, WHEEL_LEVER
-    )
+    told = confirms(here, WHEEL_LEVER).partition("To commit together, in one commit: ")[2]
+    assert f"`{pd.LOCATION}/products/{PRODUCT}/{PLACE}.yaml`" in told
 
 
 # --- a gap filled that the guide says to ask about ------------------------------------------------

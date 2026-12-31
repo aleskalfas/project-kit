@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from tests import product_development_world as pd
 from tests.adopter_repo import GitRepo
 from tests.product_development_brings import (
     LINKS_FILE,
@@ -34,7 +35,16 @@ from tests.product_development_brings import (
     starts,
 )
 from tests.product_development_field_place import EVIDENCE, GAUGE, LEVER, PASSAGES, PLACE, lay
-from tests.product_development_models import FAEMA, GAGGIA, MOVED, PRESSING, said_of, side
+from tests.product_development_models import (
+    FAEMA,
+    GAGGIA,
+    MOVED,
+    PRESSING,
+    PUMP,
+    SHOWED,
+    said_of,
+    side,
+)
 from tests.product_development_models import PASSAGES as OF_MODELS
 from tests.product_development_viewer import FOLDER, Viewer
 from tests.product_development_world import DECIDED, World, kept, ok, snapshot, write
@@ -52,6 +62,7 @@ from tests.test_product_development_takes_after import (
 
 WHEEL_LEVER = f"{WHEEL}:{LEVER}"
 WHEEL_MOVED = f"{WHEEL}:{MOVED}"
+SHOWED_IT = f"What showed the pressure (`{SHOWED}`)"
 PULLED = "It was pulled down, and a spring drove it back up."
 HELD = "It was held down, then pushed up by hand."
 
@@ -81,7 +92,7 @@ def test_a_link_nobody_spoke_of_refuses_the_request_with_what_the_field_says(her
     assert f"to take: {PULL}" in said
     listed = says(here)
     assert (
-        f'how it was worked, "{PULLED}" (holds for: Machines with a spring'
+        f'how it was worked or ran, "{PULLED}" (holds for: Machines with a spring'
         in listed[name_of(listed, PULLED)]
     )
     assert len(listed) == 5, "each statement of the lever, by its name, and no mark"
@@ -161,7 +172,8 @@ def test_a_sign_that_shows_as_nothing_is_not_brought(here: World) -> None:
 
 def test_nothing_but_statements_is_offered_and_none_of_the_rest_is_brought(here: World) -> None:
     """Neither a passage, a source, a guess, a question kept at the place, what a finding claims, an
-    account, another name nor what a reading claims."""
+    account, another name nor what a reading claims. The question alone is told, and not the guess
+    at it."""
     links(here, WHEEL, PRESSING)
     links(here, WHEEL, LEVER)
     reads(here, "Brewing lever", ("worked-2", "lever-manual", "It answered with a hiss."))
@@ -184,7 +196,8 @@ def test_nothing_but_statements_is_offered_and_none_of_the_rest_is_brought(here:
     for what, words in never.items():
         for each in words:
             assert each not in whole, f"{what} was brought"
-            assert each not in question, f"{what} was shown"
+            told = what == "a question kept at the place"
+            assert (each in question) is told, f"{what} was shown, or was not"
             assert not any(each in statement for statement in listed.values()), what
 
 
@@ -204,6 +217,65 @@ def test_a_reading_that_answers_is_named_beside_the_question_and_never_brought(
     assert "not written yet, though an agent read an answer in what research quoted" in question
     assert "`pkit product place draft`" in question
     assert "At once." not in question
+
+
+def test_what_the_notes_keep_open_is_told_to_whoever_picks_and_beside_the_lines(
+    here: World,
+) -> None:
+    """A line then reads as open in the person's notes where one of these asks the same, which no
+    data says. A place that keeps none open says nothing of it."""
+    links(here, WHEEL, LEVER)
+    kept_open = 'open in your notes there: "What was the second lever for?", at The barista\'s side'
+    assert kept_open in refused(here, "sketch_request_new", *asking())
+    question = asked(here, "--brings", WHEEL_LEVER, "worked-6")
+    assert "not written yet, or *open in your notes* where one below asks the same" in question
+    assert question.count(kept_open) == 1
+    requested(here, "--brings", WHEEL_LEVER, "worked-6")
+    assert [each["nothing"] for each in brought(here)[0]["lines"]] == ["not-written-yet"]
+    links(here, NOTE, TURN)
+    lines = asking("--brings", f"{NOTE}:{TURN}", "runs-6", elements=[NOTE], slug="turn")
+    assert "in your notes" not in here.run("sketch_request_new", *lines).out
+
+
+@pytest.mark.parametrize("asked_for", ["showed-effect", "worked-4"])
+def test_a_piece_that_may_answer_a_question_is_named_beside_it(here: World, asked_for: str) -> None:
+    """The wheel takes after what the barista moved. What showed the pressure is a piece beside it,
+    of the same control."""
+    links(here, WHEEL, MOVED, "--models", GAGGIA)
+    named = f"though a piece says what showed the effect, which may answer it: {SHOWED_IT}"
+    lines = ("--brings", WHEEL_MOVED, asked_for)
+    assert named not in asked(here, *lines)
+    in_part(here, "showed-effect", said_of("A needle rose.", "e61-manual", FAEMA), number=7)
+    assert named not in asked(here, *lines), "of a model the link does not mean"
+    in_part(here, "showed-effect", said_of("A needle rose.", "gaggia-page", GAGGIA), number=7)
+    question = asked(here, *lines)
+    assert named in question and "A needle rose." not in question
+    requested(here, *lines)
+    assert "nothing" in brought(here)[0]["lines"][0]
+    reads(here, "The pump", addressing=["gaggia-page"])
+    assert named not in asked(here, *lines), "on a passage that addresses an AI"
+
+
+def test_a_piece_of_the_thing_itself_is_named_too(here: World) -> None:
+    """How a thing was worked is where the skill has most answers written."""
+    links(here, WHEEL, PRESSING)
+    question = asked(here, "--brings", f"{WHEEL}:{PRESSING}", "worked-6")
+    assert f"What the barista moved (`{MOVED}`); The pump (`{PUMP}`)" in question
+
+
+def test_the_part_an_answer_would_stand_in_follows_the_skills_questions() -> None:
+    """The code tells the questions by their numbers, and the skill orders them."""
+    part_of = pd.LIB["field_open"].part_of
+    asks = pd.LIB["fact_questions"].by_kind()
+    found = {
+        words: part_of(f"{kind}-{number}")
+        for kind, questions in asks.items()
+        for number, words in enumerate(questions, start=1)
+    }
+    elsewhere = {words: part for words, part in found.items() if part != "how-worked"}
+    assert sorted(elsewhere.values()) == ["purpose", "showed-effect", "showed-effect"]
+    for words, part in elsewhere.items():
+        assert ("stop" in words) if part == "showed-effect" else words.startswith("Who uses it")
 
 
 def test_what_is_said_otherwise_stands_beside_the_line_and_is_not_brought(here: World) -> None:
@@ -360,8 +432,11 @@ def test_what_goes_against_what_to_take_is_shown_whether_it_is_brought_or_not(
     assert HELD in question
     question = asked(here, "--brings", WHEEL_LEVER, held, *against)
     assert ", which goes against what to take or the element's words" in question
-    requested(here, "--brings", WHEEL_LEVER, pulled, *against)
-    assert [each["words"] for each in brought(here)[0]["lines"]] == [PULLED]
+    requested(here, "--brings", WHEEL_LEVER, held, pulled, *against)
+    [first, second] = brought(here)[0]["lines"]
+    assert (first["words"], first["goes-against"]) == (HELD, True), "the sketcher is told so too"
+    assert second["words"] == PULLED and "goes-against" not in second
+    assert errors(here) == []
 
 
 def test_a_link_left_out_whole_brings_nothing_and_the_question_says_so(here: World) -> None:
@@ -630,9 +705,11 @@ def test_the_write_says_what_the_file_waits_with(here: World) -> None:
     repo = GitRepo.init(here.root)
     repo.git("add", LINKS_FILE)
     repo.git("commit", "-q", "-m", "the links")
-    out = requested(here, *lines)
-    assert f"Not to commit yet, or only together with `{FOLDER}/{PLACE}.yaml`" in out
-    assert f"`{brought_file()}`, which names what no commit holds yet" in out
+    [told] = [each for each in requested(here, *lines).splitlines() if "in one commit" in each]
+    listed, _, since = told.partition(", since ")
+    together = [brought_file(), f"{FOLDER}/{ORDER}.yaml", f"{FOLDER}/{PLACE}.yaml"]
+    assert all(f"`{each}`" in listed for each in together)
+    assert since.startswith(f"`{brought_file()}` names what no commit holds yet: ")
 
 
 def test_a_draft_that_fills_a_gap_leaves_the_file_as_it_was(here: World) -> None:

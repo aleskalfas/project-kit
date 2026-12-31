@@ -180,7 +180,7 @@ def test_each_part_the_field_says_otherwise_of_is_an_item_with_both_sides(
             *("It said", "“It pressed the water through the coffee.”", "Model not asked yet"),
             *("It now says", "Nothing"),
         ]
-        assert after(said, "Brewing lever, how it was worked", 9) == [
+        assert after(said, "Brewing lever, how it was worked or ran", 9) == [
             "It said",
             "“It was pulled down, and a spring drove it back up.”",
             "Holds for: Machines with a spring · model not asked yet",
@@ -194,7 +194,7 @@ def test_each_part_the_field_says_otherwise_of_is_an_item_with_both_sides(
         assert not [each for each in said if "the field says otherwise" in each]
         assert page.ask(POINTED) == [
             "Brewing lever, what it was for",
-            "Brewing lever, how it was worked",
+            "Brewing lever, how it was worked or ran",
         ]
 
 
@@ -248,7 +248,7 @@ def test_a_request_and_its_sketch_show_each_line_the_sketcher_was_given(
             "What the sketcher was given. No reviewer judged these lines."
         ]
         assert after(said, "Takes after: Brewing lever", 1) == [f"To take: “{PULL}”"]
-        assert after(said, "How it was worked", 2) == [
+        assert after(said, "How it was worked or ran", 2) == [
             "It was pulled down, and a spring drove it back up.",
             "Holds for: Machines with a spring · model not asked yet",
         ]

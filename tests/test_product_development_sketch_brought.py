@@ -127,7 +127,8 @@ def test_what_the_lines_differ_in_and_suggest_is_told_to_the_person(here: World)
         "differs-from-takes-after: [The words say a click and the lever had none]",
         "takes-after-suggests: [A spring under the wheel]",
     )
-    told = out.partition("data that the sketch does not keep:")[2]
+    head = "For whoever started the sketcher to tell the person"
+    told = out.partition(head)[2].partition("does not keep:")[2]
     assert "differs from what was asked: The words say a click and the lever had none" in told
     assert "nobody asked for: A spring under the wheel" in told
 
@@ -139,7 +140,7 @@ def test_show_tells_what_a_request_and_its_sketch_were_given(here: World) -> Non
     for shown in (request, ok(here, "show", SKETCH)):
         assert f"{WHEEL} takes after Brewing lever ({LEVER}), in general" in shown
         assert f"to take: {PULL}" in shown
-        assert f'- how it was worked, "{PULLED}"' in shown
+        assert f'- how it was worked or ran, "{PULLED}"' in shown
         assert "- what showed the effect: not found in what research kept" in shown
 
 
@@ -191,6 +192,28 @@ def test_a_redraw_proposes_them_as_the_field_then_stands(here: World) -> None:
         *("It let the water in.", "A drop fell.", "not-found")
     ]
     assert brought(here) == stood
+
+
+def test_a_line_that_goes_against_their_words_stays_marked_until_it_reads_otherwise(
+    here: World,
+) -> None:
+    links(here, WHEEL, LEVER)
+    held, water = (name_of(says(here), words) for words in ("pushed up by hand", "in the chamber"))
+    against = ("--goes-against", WHEEL_LEVER, held, water)
+    requested(here, "--brings", WHEEL_LEVER, held, water, *against)
+    assert starts(here).code == 0
+    assert "goes against what to take" in ok(here, "show", ORDER)
+    saves(here, "read-takes-after: true")
+    in_part(here, "acted-on", said_of("The water in the cup.", "lever-manual"))
+    confirms(here)
+    question = again(here)
+    assert question.count("which goes against what to take or the element's words") == 1
+    marks = {each["words"]: each.get("goes-against") for each in brought(here, AGAIN)[0]["lines"]}
+    assert marks == {
+        "It was held down, then pushed up by hand.": True,
+        "The water in the cup.": None,
+    }
+    assert errors(here) == []
 
 
 def test_a_redraw_takes_what_is_given_in_place_of_what_came_along(here: World) -> None:
@@ -381,6 +404,7 @@ def test_an_element_retired_and_a_thing_set_aside_since_are_no_error(here: World
         ("lines", [{"part": "purpose", "words": "x", "sources": ["lever-manual"]}]),
         ("lines", [{"asked": "worked-1", "question": "How?", "nothing": "a guess"}]),
         ("lines", [{"asked": "worked-1", "question": "How?", "words": "x"}]),
+        ("lines", [{"part": "purpose", "words": "x", "goes-against": False}]),
         ("link", None),
     ],
 )

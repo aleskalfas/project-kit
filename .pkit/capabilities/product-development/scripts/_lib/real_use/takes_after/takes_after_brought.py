@@ -37,6 +37,7 @@ PART = "part"
 ASKED = "asked"
 QUESTION = "question"
 NOTHING = "nothing"
+GOES_AGAINST = "goes-against"
 
 #: What a question without an answer says: that the product's passages were searched for one, or
 #: that nothing is written yet.
@@ -51,15 +52,16 @@ SAID_NOTHING = {
 @dataclass(frozen=True)
 class Line:
     """A line brought of a thing. A statement has its `part` and what it `said`, of the used thing
-    `thing`, the one taken after or a piece of it, and the question it answers, `asked`, where the
-    person was told of one. A question that nothing answers has what was `asked`, and that
-    `nothing` does."""
+    `thing`, the one taken after or a piece of it, the question it answers, `asked`, where the
+    person was told of one, and whether they were told that it goes `against` what to take. A
+    question that nothing answers has what was `asked`, and that `nothing` does."""
 
     thing: str
     part: str | None
     said: Said | None
     asked: str | None
     nothing: str | None
+    against: bool
 
 
 @dataclass(frozen=True)
@@ -133,4 +135,5 @@ def _line(entry: Mapping[str, Any], thing: str, field: Field) -> Line:
         said=field.statement(entry) if part is not None else None,
         asked=as_text(entry.get(ASKED)),
         nothing=as_text(entry.get(NOTHING)),
+        against=entry.get(GOES_AGAINST) is True,
     )

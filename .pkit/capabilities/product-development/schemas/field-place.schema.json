@@ -325,7 +325,7 @@
           "$ref": "#/$defs/part"
         },
         "how-worked": {
-          "description": "How it was worked.",
+          "description": "How it was worked, or how it ran, where it is something that ran, such as a dance.",
           "$ref": "#/$defs/part"
         },
         "acted-on": {

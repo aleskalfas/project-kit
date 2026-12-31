@@ -239,7 +239,9 @@ def _for_the_person(hand_back: Mapping[str, Any]) -> Iterator[str]:
         for each in as_list(hand_back.get(sketch_folder.GUESSED))
     ]
     yield from _told(
-        "The sketcher's words for the person, data that the sketch does not keep:", found
+        "For whoever started the sketcher to tell the person, the sketcher's words, data that the "
+        "sketch does not keep:",
+        found,
     )
 
 

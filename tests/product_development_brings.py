@@ -128,6 +128,8 @@ def reads(
     before, route.answer = route.answer, answer
     try:
         given = ("--thing", thing, "is worked by hand", kind)
+        # A yes answers the question before it, so the sum is asked for first.
+        here.run("research_read_passages", PRODUCT, *given)
         ok(here, "research_read_passages", PRODUCT, *given, DECIDED)
     finally:
         route.answer = before

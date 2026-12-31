@@ -707,8 +707,8 @@ def test_a_picture_that_names_a_model_not_committed_says_that_its_record_waits(
 ) -> None:
     repo = GitRepo.init(here.root)
     waits = (
-        f"Not to commit yet, or only together with `{LIST_FILE}`: `{PICTURES_FILE}`, which names "
-        f"what no commit holds yet: Faema E61; Pump switch."
+        f"To commit together, in one commit: `{PICTURES_FILE}`, `{LIST_FILE}`, since "
+        f"`{PICTURES_FILE}` names what no commit holds yet: Faema E61; Pump switch."
     )
     assert waits in lines(ok(here, *ANSWER, DECIDED))
     not_said = ("research_state_models", REPORT, "--not-said", "pic-003")

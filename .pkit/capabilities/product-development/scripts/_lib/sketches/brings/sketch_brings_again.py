@@ -2,7 +2,8 @@
 DEC-016 point 2): the lines of the request before it, as the field then stands. A statement the
 field still says comes again. In place of one it says no longer comes what it now says there, of the
 same models. A question comes again with what stands of it now, and where the thing's part it asked
-of holds something by now, that comes in its place. The person sees them all, and what was brought
+of holds something by now, that comes in its place. A statement that comes again as it was still
+goes against what to take, where they were told so. The person sees them all, and what was brought
 before and is said no longer."""
 
 from __future__ import annotations
@@ -26,7 +27,9 @@ def proposed(brought: Brought, offers: Offers, searched: Searched, field: Field)
     lines = [line for each in brought.lines for line in _again(each, offers, searched, field)]
     says = {each.said for each in (*offers.statements, *offers.held_back)}
     gone = (each.said for each in brought.lines if each.said is not None and each.said not in says)
-    return ForLink(offers, once(lines), no_longer=tuple(each.words for each in gone))
+    told = {(each.part, each.said) for each in brought.lines if each.against}
+    against = tuple(each for each in offers.statements if (each.part, each.said) in told)
+    return ForLink(offers, once(lines), against, no_longer=tuple(each.words for each in gone))
 
 
 def _again(before: Before, offers: Offers, searched: Searched, field: Field) -> Iterator[Line]:

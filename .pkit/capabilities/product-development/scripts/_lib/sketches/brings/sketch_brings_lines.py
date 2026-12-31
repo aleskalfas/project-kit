@@ -13,8 +13,8 @@ from _lib.common.phrasing import count
 from _lib.common.plain_text import one_line
 from _lib.real_use.models import field_models
 from _lib.real_use.places import field_place_lines, field_places
+from _lib.real_use.takes_after import field_open, takes_after_lines
 from _lib.real_use.takes_after import takes_after_brought as brought
-from _lib.real_use.takes_after import takes_after_lines
 from _lib.real_use.takes_after.takes_after import Link
 from _lib.real_use.takes_after.takes_after_offers import Offered, Offers
 from _lib.records.shaping.shaping_writes import quoted
@@ -54,7 +54,7 @@ def to_pick_from(unsaid: Sequence[Offers]) -> str:
                 "`<question>=<line>`:"
             )
         lines += [f"    {each.name}  {_statement(link, each)}" for each in offers.of_others]
-        lines += [f"    {each}" for each in _held_back(offers)]
+        lines += [f"    {each}" for each in (*_held_back(offers), *_open(offers))]
         if not offers.statements:
             lines.append("    the field says nothing of it that may be brought")
     return "\n".join([*lines, f"  A question nothing answers is a line too: {QUESTIONS}."])
@@ -99,7 +99,8 @@ def _for_link(of: ForLink) -> Iterator[str]:
     for each in of.lines:
         name = each.statement.name if each.statement is not None else ""
         goes = ", which goes against what to take or the element's words" if name in against else ""
-        yield f"{line_said(link, each)}{goes}{_otherwise(of, name)}{_read(each)}"
+        beside = f"{_otherwise(of, name)}{_read(each)}{_may_be_answered(of, each)}"
+        yield f"{line_said(link, each)}{goes}{beside}"
     for each in of.against:
         if each.name not in of.statements:
             yield (
@@ -114,6 +115,7 @@ def _for_link(of: ForLink) -> Iterator[str]:
             f"{more} of it not given, none said to go against what to take, and shown where you ask"
         )
     yield from _held_back(of.offers)
+    yield from _open(of.offers)
 
 
 def _otherwise(of: ForLink, name: str) -> str:
@@ -129,6 +131,28 @@ def _read(line: Line) -> str:
         ", though an agent read an answer in what research quoted: better written down first, "
         "`pkit product place draft`"
     )
+
+
+def _may_be_answered(of: ForLink, line: Line) -> str:
+    """Where else to look before a question is said to be open: at a piece that says something where
+    its answer would stand, and at what the person's notes keep open."""
+    if line.nothing is None:
+        return ""
+    pieces = "; ".join(
+        f"{field_place_lines.called(each)} (`{each.id}`)" for each in line.nothing.beside
+    )
+    part = field_places.SAID[field_open.part_of(line.nothing.asked)]
+    told = f", though a piece says {part}, which may answer it: {pieces}"
+    kept = ", or *open in your notes* where one below asks the same" if of.offers.open else ""
+    return f"{told if pieces else ''}{kept}"
+
+
+def _open(offers: Offers) -> list[str]:
+    """The questions the person's notes keep open where the thing stood. Which of them is about the
+    thing, no data says."""
+    if not offers.open:
+        return []
+    return [f"open in your notes there: {'; '.join(map(takes_after_lines.open_said, offers.open))}"]
 
 
 def _held_back(offers: Offers) -> list[str]:

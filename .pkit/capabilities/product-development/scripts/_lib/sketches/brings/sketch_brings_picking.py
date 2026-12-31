@@ -39,14 +39,13 @@ def once(lines: Iterable[Line]) -> tuple[Line, ...]:
 
 
 def with_what_stands_beside(of: ForLink, given: Given) -> ForLink:
-    """`of` with the statements that go against what to take, and what is said otherwise than one it
-    shows, as `given`. Raises Refused for a statement that is none the field offers, and for one
-    said otherwise that is not shown."""
+    """`of` with the statements that go against what to take, those `given` after those it has, and
+    what is said otherwise than one it shows. Raises Refused for a statement that is none the field
+    offers, and for one said otherwise that is not shown."""
     name = of.link.name
-    against = dict.fromkeys(given.against.get(name, ()))
-    found = replace(
-        of, against=tuple(_statement(of.offers, each, f"`{AGAINST_FLAG}`") for each in against)
-    )
+    also = (_statement(of.offers, e, f"`{AGAINST_FLAG}`") for e in given.against.get(name, ()))
+    against = {each.name: each for each in (*of.against, *also)}
+    found = replace(of, against=tuple(against.values()))
     otherwise = dict(given.otherwise.get(name, ()))
     for each in otherwise:
         if each not in found.shown:

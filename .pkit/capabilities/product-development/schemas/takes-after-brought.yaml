@@ -12,9 +12,11 @@
 #   - `lines` — the lines on the thing they let through. A statement has its `part`, such as
 #     `how-worked`, and its `words`; the piece it is said of, `used-thing` and `name`, where it is not
 #     the thing itself; what it `holds-for`, where only for some; its `models`, or `not-said`; and `of`,
-#     its models in words, where the link does not name them. `asked` and `question` name the question
-#     it answers, where one was named. A question nothing answers has `nothing` in place of words:
-#     `not-found`, where the product's passages were searched for it, or `not-written-yet`.
+#     its models in words, where the link does not name them. `goes-against` is `true` where the
+#     person was told that it goes against what they said to take, or the element's words. `asked`
+#     and `question` name the question it answers, where one was named. A question nothing answers
+#     has `nothing` in place of words: `not-found`, where the product's passages were searched for
+#     it, or `not-written-yet`.
 #   - `link` — the fingerprint of the link as it stood. No sketcher is started once it changed.
 #
 # `pkit product sketch request new` and `redraw` write it with the request. No command changes it
@@ -65,6 +67,9 @@ takes-after:
         models:
           - bike-repair--mo-003-faema-e61
         of: Faema E61, another model
+      - part: went-wrong
+        words: Let go too early, it flew up at once.
+        goes-against: true
       - asked: showed-effect
         question: what showed the effect
         nothing: not-found
