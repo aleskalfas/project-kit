@@ -61,7 +61,7 @@ from _lib.pictures import labelled_picture, project_picture_lines
 from _lib.real_use import field_picture_lines, kept_pictures
 from _lib.real_use.models import field_comparison, field_model_lines, field_models
 from _lib.real_use.places import field_place_lines, field_places
-from _lib.real_use.takes_after import takes_after, takes_after_lines
+from _lib.real_use.takes_after import takes_after, takes_after_lines, takes_after_look_lines
 from _lib.records import confirmation, fingerprint, kinds, support, uses
 from _lib.records.acting import Context
 from _lib.records.elements import element_lines
@@ -71,7 +71,7 @@ from _lib.research import notes
 from _lib.sketches import sketch_lines, sketches
 from _lib.sketches.kept_views import kept_view_lines
 from _lib.sketches.requests import sketch_request_lines
-from _lib.sketches.reviews import sketch_review_lines
+from _lib.sketches.reviews import sketch_picture_lines, sketch_review_lines
 
 #: How a verdict that does not count reads, by how its fingerprint stands.
 _NOT_COUNTING = {
@@ -101,9 +101,10 @@ def _element_lines(root: Path, held: Holdings, element_id: str, record: Record) 
     current = str(record.data["id"])
     product, number = field_places.product_of(record), ids.read_numbered(current)
     links = takes_after.of_product(root, held, product)
+    asked = takes_after_look_lines.of_product(root, held, product)
     return [
         *element_lines.element_lines(held, element_id, record),
-        *takes_after_lines.of_element(links, number.number if number is not None else 0),
+        *takes_after_lines.of_element(links, number.number if number is not None else 0, asked),
         *sketch_request_lines.naming_lines(held, current),
         *kept_view_lines.of_element(held, current, "  "),
         *sketch_lines.showing_lines(held, current, "  "),
@@ -212,8 +213,10 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         for line in _element_lines(ctx.root, found.held, record_id, hit.record):
             ctx.say(line)
     elif hit.kind == ids.TAKES_AFTER_NAMESPACE:
-        links = takes_after.of_product(ctx.root, found.held, field_places.product_of(hit.record))
-        for line in takes_after_lines.of_file(record_id, links):
+        product = field_places.product_of(hit.record)
+        links = takes_after.of_product(ctx.root, found.held, product)
+        asked = takes_after_look_lines.of_product(ctx.root, found.held, product)
+        for line in takes_after_lines.of_file(record_id, links, asked):
             ctx.say(line)
     elif hit.kind in _WITH_THE_FIELD:
         read_by = field_places.around(ctx.root, found.held, field_places.product_of(hit.record))
@@ -232,15 +235,16 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 
 def _reviewed(ctx: Context, held: Holdings, kind: str, record: Record) -> None:
     """What the fact review found of a sketch request, or of the one a sketch's latest version was
-    drawn for (DEC-015 point 7)."""
+    drawn for, and of the pictures drawn for it (DEC-015 points 6 and 7)."""
     if kind == ids.SKETCH_NAMESPACE:
         request = sketches.request_of(held, sketches.latest(record.data))
     else:
         request = record
     if request is not None:
         product = field_places.product_of(request)
-        for line in sketch_review_lines.request_lines(ctx.root, held, product, request.data):
-            ctx.say(line)
+        for lines in (sketch_review_lines.request_lines, sketch_picture_lines.request_lines):
+            for line in lines(ctx.root, held, product, request.data):
+                ctx.say(line)
 
 
 def _judged(ctx: Context, held: Holdings, of: str, record_id: str, record: Record) -> None:
@@ -323,7 +327,7 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
         ctx.say(line)
     for line in shaping_lines.product_lines(held, product, "  "):
         ctx.say(line)
-    for line in record_lines.needing_a_look(looks.of_product(held, product), "  "):
+    for line in record_lines.needing_a_look(looks.of_product(ctx.root, held, product), "  "):
         ctx.say(line)
     ctx.say(f"  folder: {held.products[product]}")
 

@@ -169,7 +169,7 @@ def needing_a_look(found: dict[str, looks.Needs], indent: str) -> list[str]:
     lines = [f"{indent}needs a look:"]
     for record_id, needs in found.items():
         said = "; ".join(look.said() for look in needs.looks)
-        lines.append(f"{indent}  {record_id}  {ids.spoken(needs.kind)}: {said}")
+        lines.append(f"{indent}  {record_id}  {needs.spoken}: {said}")
     return lines
 
 

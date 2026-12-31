@@ -15,7 +15,6 @@ from _lib.common.writes import Refused
 from _lib.research.facts import fact_basis, fact_passages, fact_questions, fact_readings
 from _lib.research.facts.fact_basis import Basis
 from _lib.research.facts.fact_judging import Meant
-from _lib.research.facts.fact_limits import FactLimits
 from _lib.research.facts.fact_readings import Reading
 from _lib.sketches.requests.sketch_real_things import RealThing
 from _lib.sketches.reviews import sketch_proposal
@@ -44,10 +43,11 @@ class _Shown:
 
 
 def of(
-    root: Path, held: Holdings, product: str, proposal: Proposal, limits: FactLimits, on: str
+    root: Path, held: Holdings, product: str, proposal: Proposal, answers_bytes: int, on: str
 ) -> Basis:
-    """What was read of the things of `proposal`, a request's of `product`, on the day `on`. Raises
-    Refused where one was never read for, and NoReview where none can be."""
+    """What was read of the things of `proposal`, a request's of `product`, on the day `on`, with
+    `answers_bytes` of answers at the most. Raises Refused where one was never read for, and
+    NoReview where none can be."""
     passages = fact_passages.of_product(root, held.location, product)
     if not passages:
         raise NoReview(
@@ -65,7 +65,8 @@ def of(
         )
         for key, each in shown.items()
     ]
-    return fact_basis.of(root, held.location, product, things, readings, passages, limits)
+    location = held.location
+    return fact_basis.of(root, location, product, things, readings, passages, answers_bytes)
 
 
 def _shown(held: Holdings, things: Iterable[RealThing]) -> dict[str, _Shown]:

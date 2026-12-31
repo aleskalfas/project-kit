@@ -6,7 +6,7 @@ before anyone was asked, have no review and nothing is said of one."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -50,10 +50,15 @@ def summary(review: Review) -> str:
 def finding_lines(finding: Finding, indent: str) -> list[str]:
     """What `finding` says, with the words it rests on under it, and why the person went on."""
     lines = [f"{indent}{finding.name}, {finding.told}"]
-    lines += [f"{indent}  {_quoted(each)}" for each in finding.quotes]
+    lines += quote_lines(finding.quotes, f"{indent}  ")
     if finding.despite is not None:
         lines.append(f"{indent}  drawn all the same: {finding.despite}")
     return lines
+
+
+def quote_lines(quotes: Iterable[Quote], indent: str) -> list[str]:
+    """The words of the sources a finding rests on, a line each."""
+    return [f"{indent}{_quoted(each)}" for each in quotes]
 
 
 def _quoted(quote: Quote) -> str:
@@ -75,12 +80,25 @@ def review_lines(review: Review, indent: str = "", *, listed_by: str = "") -> li
             lines += finding_lines(each, f"{indent}  ")
     if unlisted:
         lines.append(f"{indent}  what is left out and misleads nobody is not listed: {listed_by}")
-    if review.passages_not_read:
-        not_read = count(review.passages_not_read, "passage", "passages")
-        lines.append(f"{indent}  not read for it: {not_read} research had quoted")
-    if review.answers_not_given:
-        not_given = count(review.answers_not_given, "answer", "answers")
-        lines.append(f"{indent}  not weighed: {not_given}, too many for one run")
+    return [*lines, *not_taken_in(review.data, f"{indent}  ")]
+
+
+def not_taken_in(review: Mapping[str, Any], indent: str) -> list[str]:
+    """What of the passages research had quoted, and of the answers read, the review `review`
+    did not take in; none where it took in all."""
+    lines = []
+    kept, read = (
+        fact_reviews.how_many(review, key) for key in (fact_reviews.KEPT, fact_reviews.READ)
+    )
+    if kept > read:
+        not_read = count(kept - read, "passage", "passages")
+        lines.append(f"{indent}not read for it: {not_read} research had quoted")
+    if many := fact_reviews.how_many(review, fact_reviews.MAY_SAY_MORE):
+        more = count(many, "passage", "passages")
+        lines.append(f"{indent}may say more than was read: {more}, each too full for one run")
+    if many := fact_reviews.how_many(review, fact_reviews.NOT_GIVEN):
+        not_given = count(many, "answer", "answers")
+        lines.append(f"{indent}not weighed: {not_given}, too many for one run")
     return lines
 
 
@@ -157,12 +175,14 @@ def document(held: Holdings, data: Mapping[str, Any]) -> dict[str, Any] | None:
                 "said": each.said,
                 "words": each.words,
                 "why": each.why,
-                "quotes": [
-                    {"quote": quote.quote, "source": quote.source, "model": quote.model}
-                    for quote in each.quotes
-                ],
+                "quotes": quotes_shown(each.quotes),
                 "despite": each.despite,
             }
             for each in review.findings
         ],
     }
+
+
+def quotes_shown(quotes: Iterable[Quote]) -> list[dict[str, Any]]:
+    """The words of the sources a finding rests on, as the sketch explorer shows them."""
+    return [{"quote": q.quote, "source": q.source, "model": q.model} for q in quotes]

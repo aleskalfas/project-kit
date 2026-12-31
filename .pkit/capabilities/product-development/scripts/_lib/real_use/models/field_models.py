@@ -162,15 +162,27 @@ class FieldModels:
     def read_as(self, model_id: str | None) -> Model | None:
         """The model `model_id` is read as: itself, or the one that takes its place where it is set
         aside. None where nothing takes its place, or the list holds no such model."""
+        found = self._last(model_id)
+        return found if found is not None and found.set_aside is None else None
+
+    def gone(self, model_id: str) -> SetAside | None:
+        """That the model `model_id`, or the last to take its place, is set aside with none in its
+        stead; None where it is read as one, or the list holds no such model."""
+        found = self._last(model_id)
+        return found.set_aside if found is not None else None
+
+    def _last(self, model_id: str | None) -> Model | None:
+        """The last model `model_id` leads to, from each set aside to the one that takes its
+        place."""
+        last: Model | None = None
         passed: set[str] = set()
-        while (found := self.by_id.get(model_id or "")) is not None:
+        while (found := self.by_id.get(model_id or "")) is not None and found.id not in passed:
+            last = found
             if found.set_aside is None:
-                return found
-            if found.id in passed:
-                return None
+                break
             passed.add(found.id)
             model_id = found.set_aside.replaced_by
-        return None
+        return last
 
     @cached_property
     def standing_ties(self) -> tuple[tuple[Model, Tie, Model], ...]:

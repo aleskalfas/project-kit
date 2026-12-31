@@ -7,7 +7,6 @@ own and nobody else's. Nothing is written here: whoever asked keeps the review."
 
 from __future__ import annotations
 
-import math
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -71,7 +70,8 @@ def judged(
     limits = fact_limits.read()
     at, words = shaping.written(ctx.moment), proposal.fingerprint().as_data()
     try:
-        basis = sketch_readings.of(ctx.root, held, product, proposal, limits, ctx.on.isoformat())
+        most = limits.judging.answers_bytes
+        basis = sketch_readings.of(ctx.root, held, product, proposal, most, ctx.on.isoformat())
         case = _case(ctx.root, held, proposal, basis, before)
         acting.consent(ctx, _question(case, basis, limits), decided)
         verdicts = fact_judging.judge(ctx.root, case, limits, OF_A_SKETCH)
@@ -116,19 +116,17 @@ def _seen(root: Path, held: Holdings, proposal: Proposal) -> Iterator[Seen]:
 def _question(case: Case, basis: Basis, limits: FactLimits) -> str:
     """The question that takes the person's yes to the run, with what it may cost at most."""
     judging = limits.judging
-    minutes = math.ceil((judging.seconds + judging.ending) / 60)
-    pictures = ", and what an agent saw in its pictures" if case.pictures else ""
+    pictures = ", and what an agent saw in its pictures," if case.pictures else ""
     unread = basis.passages - basis.passages_read
     left = (
         f" Not read for them yet: {count(unread, 'passage', 'passages')} research quoted, so "
-        f"something may be missing. `pkit product research read-passages` reads on."
+        f"something may be missing, and `pkit product research read-passages` reads on."
         if unread
         else ""
     )
     return (
         f"Have the words of this sketch, {count(len(case.claims), 'claim', 'claims')}, judged "
-        f"against the {basis.said}? That takes one run of an agent, about "
-        f"{judging.cents / 100:.2f} US dollars at the most, and some "
-        f"{count(minutes, 'minute', 'minutes')} at the most. The words, the answers with their "
-        f"quotes{pictures} go to the model's provider.{left}"
+        f"against the {basis.said}? That costs at most {judging.cents / 100:.2f} US dollars, "
+        f"and may take up to {fact_limits.minutes(judging)} minutes. The words and the answers "
+        f"with their quotes{pictures} go to the model's provider.{left}"
     )

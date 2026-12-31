@@ -19,7 +19,7 @@ const framesTold = given => items(given.map(each => [item({ name: `Frame ${each.
 const realThings = given => items(given.map(each => thing(each.element, {}, whole(capital([each.thing, each.models].filter(Boolean).join(', '))),
   each.used_thing && note('A field place tells of it: ', h('code', {}, `pkit product show ${each.used_thing}`)))));
 
-/* what a fact review left open, the worst first, each with the words of the sources it rests on */
+/* what a fact review left open, of the words or of the pictures, the worst first, each with the words of the sources it rests on */
 const leftOpen = given => items(given.map(each => [item({ name: capital(each.said) }, whole(each.words), each.why && note(each.why), each.despite && note('Drawn all the same: ', each.despite)),
   each.quotes.length > 0 && inside(lines(each.quotes.map(({ quote, source, model }) => `“${quote}” (${[model, source].filter(Boolean).join(', ')})`)))]));
 
@@ -86,12 +86,14 @@ function sketchPage(id, at) {
   return [
     latest ? [heading(id), read(look(id), aside(id))]
       : heading(version.id, { below: note('An earlier version, as it was saved then. ', link(id, 'The sketch now')) }),
-    read(facts([['Question', it.question], ['Shows', request?.shows], ['Held against research', request?.review?.said], ['Asked to change', request?.again?.asks], ['Serves', serving(it.serves)],
+    read(facts([['Question', it.question], ['Shows', request?.shows], ['Held against research', request?.review?.said], ['Its pictures', version.pictures_review?.said], ['Asked to change', request?.again?.asks], ['Serves', serving(it.serves)],
       ['Drawn for', one(version.request)], ['Drawn by', version.sketcher], ['Drawn at', when(version.at)],
       ['Not opened by the check', !version.opened && version.not_opened_because], ['Its page', h('code', {}, version.file)]])),
     sketchFrame(version.id),
     request?.real.length > 0 && section('What in it is real', realThings(request.real)),
     request?.review?.findings.length > 0 && section('What its fact review left open', leftOpen(request.review.findings)),
+    version.pictures_review?.findings.length > 0 && section('What was found in its pictures', leftOpen(version.pictures_review.findings)),
+    version.pictures_review?.not_seen.length > 0 && section('What of it nobody looked at', lines(version.pictures_review.not_seen)),
     request?.frames.length > 0 && section('What was to happen, frame by frame', framesTold(request.frames)),
     at > 0 && wide(latest ? 'The version before, beside the one now' : 'The version before, beside this one', beside(version.id)),
     h('div', { class: 'explorer-two' },

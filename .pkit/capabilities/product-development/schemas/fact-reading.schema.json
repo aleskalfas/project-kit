@@ -63,20 +63,12 @@
       }
     },
     "read-again": {
-      "description": "Those of them that the next call reads again for the questions of each kind, by their slugs, since an answer from them was dropped for its quote. What else was answered from them stands. Left out where there are none.",
-      "type": "object",
-      "minProperties": 1,
-      "propertyNames": {
-        "$ref": "#/$defs/kind"
-      },
-      "additionalProperties": {
-        "type": "array",
-        "minItems": 1,
-        "uniqueItems": true,
-        "items": {
-          "$ref": "#/$defs/slug"
-        }
-      }
+      "description": "Those of them that the next call reads again for the questions of each kind, by their slugs, since an answer from them was dropped for its quote, or the run that read several of them at once gave as many answers as one may, and so they were not read to their end. What else was answered from them stands. Left out where there are none.",
+      "$ref": "#/$defs/marked"
+    },
+    "may-say-more": {
+      "description": "Those of them that each gave as many answers as one run may though the run read it alone, by the kind of the questions. They count as read, and may say more than the answers here. Left out where there are none.",
+      "$ref": "#/$defs/marked"
     },
     "addressing": {
       "description": "Those passages that address an AI, each with the same fingerprint. What rests on such a passage alone is never said to hold.",
@@ -106,6 +98,21 @@
     "slug": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "marked": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/kind"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "$ref": "#/$defs/slug"
+        }
+      }
     },
     "passages": {
       "type": "object",

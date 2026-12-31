@@ -20,6 +20,7 @@ folders:
       - layout
       - listing
       - location
+      - locking
       - looking_run
       - markup
       - model
@@ -85,16 +86,26 @@ folders:
       on them against it.
     modules:
       - fact_answers
+      - fact_asking
       - fact_basis
+      - fact_call
+      - fact_call_lines
       - fact_findings
       - fact_judging
+      - fact_left
       - fact_limits
       - fact_passages
+      - fact_picture_faults
+      - fact_picture_judging
+      - fact_picture_reviews
+      - fact_plan
       - fact_questions
       - fact_readings
       - fact_reviewer
       - fact_reviews
+      - fact_tries
       - fact_verdicts
+      - fact_yes
   pictures:
     holds: >-
       Finding a picture, looking at it, and its rights.
@@ -182,9 +193,14 @@ folders:
     modules:
       - field_said
       - takes_after
+      - takes_after_answers
       - takes_after_checks
       - takes_after_commits
+      - takes_after_gaps
       - takes_after_lines
+      - takes_after_look_lines
+      - takes_after_looks
+      - takes_after_reworded
       - takes_after_writes
   sketches:
     holds: >-
@@ -221,8 +237,12 @@ folders:
     holds: >-
       Holding what a sketch says of real things against what research found.
     modules:
+      - sketch_finished_pictures
       - sketch_judging
       - sketch_names
+      - sketch_picture_judging
+      - sketch_picture_lines
+      - sketch_picture_reviews
       - sketch_proposal
       - sketch_readings
       - sketch_review_files

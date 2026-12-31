@@ -1,0 +1,40 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  The finished pictures of a sketch of how something real was are held against
+  the words they were drawn from and against what research found (#4364, DEC-015
+  point 6). Say a storyboard's words have a tap stay at any opening, and the
+  frames show it only shut and wide open. `pkit product sketch judge <sketch>`
+  makes the pictures from the saved page, in a browser you have, says what one
+  run of an agent may cost, and on your yes has it say what each picture shows
+  before it reads what they were to show. Then it names a control that seems to
+  have fewer values than it had, a picture that shows something else than its
+  words, and a guess drawn as if it were known, each with what it goes against.
+  How the drawing looks is not judged, and nothing of the sketch changes. The
+  review is kept beside the sketch's request, under `pictures`, and `show`, the
+  sketch explorer and `status` tell of it. A sketch says *pictures not
+  reviewed*, and why, where no picture could be made, nothing says how the real
+  thing was, the run gave nothing or nobody asked. What was found of one drawing
+  is never said of the one drawn after it. `research read-passages` now shares
+  the passages over files a third as large, so that fewer runs are cut off. A
+  file that is still too much for one, cut off by its time or with 80 answers,
+  the most one may give, is read again in smaller ones, never as it was, and is
+  no error: the command says how far it is, such as "Read 459 of the 914
+  passages; run it again to go on". A passage read alone that gives 80 answers
+  counts as read, and the command and the review say that it may say more. One
+  on which a run alone was cut off twice is named as not read, and tried again
+  only under a new yes. One yes covers all these calls, up to the sum the
+  command names before it. The command prints the line that goes on, with the
+  new `--goes-on`, which reads only while a yes for just these things stands
+  and its sum covers it. `--person-decided` answers the question before it,
+  once. In every other case the command starts nothing, and asks. That sum counts a run at 30 US cents at the most, and adds at most half of
+  the first reading for what is read again. A judging, of the words and of the
+  pictures, has up to four minutes, and its question and its help say how many
+  minutes to give the command, more than a harness may give one nobody watches.
+  Words several reports quoted from one page are printed once under a finding,
+  and what a redraw asks for, such as "show how far the tap opens", may be said
+  to claim nothing of a real thing. A reading and a review gain the optional
+  `may-say-more`. The next `pkit sync` deploys the fact reviewer, which looks at
+  pictures too.

@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from _lib.common.plain_text import plain
 from _lib.common.writes import Refused
 from _lib.sketches.opening.sketch_reading import State
 
@@ -26,10 +27,11 @@ _OTHER = re.compile(r"[^a-z0-9]+")
 
 @dataclass(frozen=True)
 class Picture:
-    """A picture, and the `name` of its file."""
+    """A picture, the `name` of its file, and what of the page it is `of`, in words."""
 
     name: str
     png: bytes
+    of: str
 
 
 def of_state(number: int, state: State, png: bytes) -> Picture:
@@ -39,7 +41,7 @@ def of_state(number: int, state: State, png: bytes) -> Picture:
     else:
         whose = "page" if state.called is None else state.called
         named = f"{_plain(whose)}--{_plain(state.name)}"
-    return Picture(f"{number:02d}-{named[:LONGEST]}.png", png)
+    return Picture(f"{number:02d}-{named[:LONGEST]}.png", png, plain(str(state)))
 
 
 def of_frame(place: int | None, png: bytes) -> Picture:
@@ -47,13 +49,15 @@ def of_frame(place: int | None, png: bytes) -> Picture:
     none, of a whole sketch, as the state it loads in is named."""
     if place is None:
         return of_state(1, State(), png)
-    return Picture(f"frame-{place:02d}.png", png)
+    return Picture(f"frame-{place:02d}.png", png, f"frame {place}")
 
 
 def of_view(number: int, code: str, png: bytes) -> Picture:
     """The picture of the page's `number`th new view, whose code is `code`, such as
     `view-02-vw-001-el-004-a.png`."""
-    return Picture(f"view-{number:02d}-{_plain(code)[:LONGEST]}.png", png)
+    return Picture(
+        f"view-{number:02d}-{_plain(code)[:LONGEST]}.png", png, f"the view {plain(code)}"
+    )
 
 
 def place(folder: Path) -> Path:

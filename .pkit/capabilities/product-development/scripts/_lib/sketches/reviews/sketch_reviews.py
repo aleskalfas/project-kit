@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from _lib.common.model import Holdings
-from _lib.common.reading import as_list, as_mapping, as_text
+from _lib.common.reading import as_list, as_mapping
 from _lib.research.facts import fact_findings, fact_reviews, fact_verdicts
 from _lib.research.facts.fact_findings import Finding
 from _lib.sketches.reviews.sketch_proposal import Proposal
@@ -36,8 +36,7 @@ class Review:
     @property
     def not_reviewed(self) -> str | None:
         """Why no review could be made, in the command's words; None where one was."""
-        entry = as_mapping(self.data.get(fact_reviews.NOT_REVIEWED))
-        return (as_text(entry.get(fact_reviews.WORDS)) or "") if entry else None
+        return fact_reviews.why_none(self.data)
 
     @property
     def verdicts(self) -> Counter[str]:
@@ -48,17 +47,7 @@ class Review:
     @property
     def passages_kept(self) -> int:
         """How many passages research had kept for the product when it was made."""
-        return self._count(fact_reviews.KEPT)
-
-    @property
-    def passages_not_read(self) -> int:
-        """How many of those were not read for each of the real things."""
-        return self._count(fact_reviews.KEPT) - self._count(fact_reviews.READ)
-
-    @property
-    def answers_not_given(self) -> int:
-        """How many answers were too many for the one run."""
-        return self._count(fact_reviews.NOT_GIVEN)
+        return fact_reviews.how_many(self.data, fact_reviews.KEPT)
 
     @property
     def findings(self) -> list[Finding]:
@@ -92,10 +81,6 @@ class Review:
                 fact_reviews.LEFT_OUT: kept(fact_reviews.LEFT_OUT, fact_findings.LEFT_OUT),
             }
         )
-
-    def _count(self, key: str) -> int:
-        number = as_mapping(self.data.get(fact_reviews.PASSAGES)).get(key)
-        return number if isinstance(number, int) else 0
 
 
 # --- a request's ---------------------------------------------------------------------------------

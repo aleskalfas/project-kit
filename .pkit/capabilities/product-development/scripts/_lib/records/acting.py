@@ -169,7 +169,7 @@ def invoke(parser: argparse.ArgumentParser, run: Run, argv: Sequence[str], ctx: 
     return DONE if code is None else code
 
 
-def person_decided(parser: argparse.ArgumentParser) -> None:
+def person_decided(parser: argparse._ActionsContainer) -> None:
     """Add the flag by which an agent says the person decided."""
     parser.add_argument(
         PERSON_DECIDED,

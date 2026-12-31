@@ -6,7 +6,7 @@ take the person's why is the caller's to say, since it hangs on what the words a
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from _lib.common.plain_text import capital, one_line
@@ -42,9 +42,10 @@ _ORDER = tuple(SAID_OF)
 
 @dataclass(frozen=True)
 class Quote:
-    """An answer a finding rests on: what it says, its passage's exact words, that passage, by its
-    slug, the address it is from, the model it is of, None where it names none, and whether the
-    passage addresses an AI."""
+    """What a finding rests on: what an answer says, its passage's exact words, that passage, by
+    its slug, the address it is from, the model it is of, None where it names none, and whether the
+    passage addresses an AI. Where several reports kept these words of one page, `passage` names
+    each of theirs."""
 
     says: str
     quote: str
@@ -89,10 +90,7 @@ class Finding:
 def of(review: Mapping[str, Any], needs_a_why: Callable[[str], bool]) -> list[Finding]:
     """What the review `review` left open, the worst first. `needs_a_why` tells of a kind whether
     the person goes on against it only with their why."""
-    answers = {
-        each.get(fact_reviews.NUMBER): _quote(each)
-        for each in map(as_mapping, as_list(review.get(fact_reviews.ANSWERS)))
-    }
+    answers = answers_of(review)
     claims = map(as_mapping, as_list(review.get(fact_reviews.CLAIMS)))
     left_out = map(as_mapping, as_list(review.get(fact_reviews.LEFT_OUT)))
     found = [
@@ -104,6 +102,12 @@ def of(review: Mapping[str, Any], needs_a_why: Callable[[str], bool]) -> list[Fi
         *(_of_left_out(each, answers, needs_a_why) for each in left_out),
     ]
     return sorted(found, key=lambda each: _ORDER.index(each.kind))
+
+
+def answers_of(review: Mapping[str, Any]) -> dict[Any, Quote]:
+    """The answers the review `review` rests on, by their numbers."""
+    entries = map(as_mapping, as_list(review.get(fact_reviews.ANSWERS)))
+    return {each.get(fact_reviews.NUMBER): _quote(each) for each in entries}
 
 
 def name(prefix: str, entry: Mapping[str, Any]) -> str:
@@ -132,7 +136,7 @@ def _of_claim(
         where=one_line(as_text(claim.get(fact_reviews.PLACE)) or ""),
         words=one_line(as_text(claim.get(fact_reviews.WORDS)) or ""),
         why=" ".join(capital(one_line(each)) for each in dict.fromkeys(whys) if each),
-        quotes=_quotes(named, answers),
+        quotes=quotes(named, answers),
         despite=_despite(claim),
     )
 
@@ -148,13 +152,29 @@ def _of_left_out(
         where="",
         words=one_line(as_text(entry.get(fact_reviews.SAYS)) or ""),
         why=one_line(as_text(entry.get(fact_reviews.HOW)) or ""),
-        quotes=_quotes(as_list(entry.get(fact_reviews.ANSWERS)), answers),
+        quotes=quotes(as_list(entry.get(fact_reviews.ANSWERS)), answers),
         despite=_despite(entry),
     )
 
 
-def _quotes(numbers: Sequence[Any], answers: Mapping[Any, Quote]) -> tuple[Quote, ...]:
-    return tuple(answers[each] for each in dict.fromkeys(numbers) if each in answers)
+def quotes(numbers: Sequence[Any], answers: Mapping[Any, Quote]) -> tuple[Quote, ...]:
+    """Those of `answers` whose numbers are given, the same words of one page once."""
+    found: dict[tuple[str, str], list[Quote]] = {}
+    for each in dict.fromkeys(numbers):
+        if each in answers:
+            quote = answers[each]
+            found.setdefault((quote.quote, quote.source), []).append(quote)
+    return tuple(map(_as_one, found.values()))
+
+
+def _as_one(alike: Sequence[Quote]) -> Quote:
+    """Quotes of the same words of one page as one, with each passage and each model they name."""
+    return replace(
+        alike[0],
+        passage=", ".join(dict.fromkeys(each.passage for each in alike)),
+        model=", ".join(dict.fromkeys(each.model for each in alike if each.model)) or None,
+        addresses_an_ai=any(each.addresses_an_ai for each in alike),
+    )
 
 
 def _quote(entry: Mapping[str, Any]) -> Quote:

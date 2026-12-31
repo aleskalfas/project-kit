@@ -2,8 +2,9 @@
 # (product-development DEC-015 points 3, 4 and 8), in the one place that states them: the commands,
 # the agent's briefs and the README read them here. They change here alone.
 
-# How long one call has for its runs. A harness gives a command nobody watches two minutes, and what
-# the runs came to is written after them. What is not read by then is named.
+# How long one call of the reading has for its runs. It ends within the two minutes a harness gives
+# a command nobody watches, where the caller asks for no more, since a later call goes on from there.
+# What the runs came to is written after them. What is not read by then is named.
 call-seconds: 90
 
 # One run of the capability's fact reviewer, which reads one file of passages. The runs of one call go
@@ -18,19 +19,36 @@ run:
   # to stop.
   late-seconds: 10
   at-once: 4
-  # What one costs at most, in US cents, from which the highest cost is worked out that the person is
-  # told before their yes. By what the judging's runs cost, below: 5 before it opens its file, 17 for
-  # one of `file-bytes`, 25,000 tokens, and 20 for an answer that takes all its time.
-  cents: 45
+  # What one costs at most, in US cents, from which the sum is worked out that the person says yes
+  # to: before it opens its file, for each thousand tokens of that file, a token being three bytes at
+  # the least, and for its answer. A run on a whole file of `file-bytes` comes to 30.
+  # Measured on such files: seven runs, which read 455 passages in two calls, cost 2 to 23 each and
+  # 99 in all. They took 3 to 58 seconds, and none was cut off.
+  cents:
+    before: 5
+    a-thousand-tokens: 0.6
+    answer: 20
+  bytes-a-token: 3
 
-# How large a file of passages is, in bytes. The tool that opens it gives about 25,000 tokens at a
-# time, and a token of plain English is about four bytes, of other languages three. So a file of this
-# size is given whole. A single longer passage gets a file of its own, which the agent opens in parts.
-file-bytes: 75000
+# How large a file of passages is, in bytes. What takes a run's time is the length of its answer, so
+# a file that holds much on the things asked for takes the longest. At three times this size such
+# files did not end in their time, and at this size each did, as measured above. A single longer
+# passage gets a file of its own, which the agent opens in parts where it is long.
+file-bytes: 25000
 
-# How many files one yes covers. Past them, the passages that hold the name of a real thing go
-# first, and the rest are named as not read.
-files: 20
+# How large a file is at most of passages that are read again, and in how many files, at the least,
+# what one file held is read again, where its run was cut off by its time or gave as many answers as
+# one may. So no file of several passages is read twice as it was.
+file-bytes-again: 8000
+split-again: 3
+
+# How much reading again may add to the sum the person says yes to, as a part of what reading each
+# file once costs at most. What is read past that sum takes a new yes.
+share-again: 0.5
+
+# How many files the sum of one yes is worked out for. The passages that hold the name of a real
+# thing go first.
+files: 60
 
 # How many real things one call takes, and the most characters of the name of one and of what it is
 # for. The words are short, so that no proposal and none of its claims reach the agent in them.
@@ -49,17 +67,18 @@ answer:
 # The one run that judges the words of a sketch by what was read. It opens one file, which holds the
 # answers, the proposal's claims and what was seen in its pictures.
 judging:
-  # How long its call has, a harness giving a command nobody watches two minutes, how long the run
-  # has, and the least it is started with. The rest is as for a reading above.
-  call-seconds: 100
-  seconds: 90
-  least-seconds: 90
+  # How long its call has, how long the run has, and the least it is started with. The rest is as
+  # for a reading above. One run judges all the claims, so no later call could go on from one cut
+  # off. The longest measured, of 50 claims against 188 answers, took 92 seconds, and a run may
+  # take longer than the two minutes a harness gives a command nobody watches. So the command says
+  # how long it may take, in its help and in its question, and whoever runs it gives it that long.
+  call-seconds: 240
+  seconds: 220
+  least-seconds: 220
   ending-seconds: 5
   late-seconds: 10
-  # What it costs at most, in US cents. Ten runs on files of 9,000 bytes cost 7 to 13 and took up to
-  # 34 seconds, and a look at a small picture costs 5. So 5 before it opens its file; 35 for one with
-  # all of `answers-bytes`, 50,000 tokens at 0.6 a thousand and a little for each later step; and 25
-  # for an answer that takes all its time, three times what the longest measured took.
+  # What it costs at most, in US cents. Ten runs on files of 9,000 bytes cost 7 to 13, and the one
+  # of 92 seconds cost 42, with an answer of 10,000 tokens. None that took all its time was measured.
   cents: 65
   # How many bytes of answers it is given: about two openings of the tool. Past them, those that
   # answer a question go first, and the command says how many were not given.
@@ -68,3 +87,27 @@ judging:
   # leaves out.
   verdicts-a-claim: 3
   left-out: 12
+
+# The one run that judges the pictures of a finished drawing. It opens each picture, and one file,
+# which holds what they were to show and the answers.
+pictures:
+  # How long its call has, the making of the pictures included, how long the run has, and the least it
+  # is started with, so that a page with many states to picture leaves time for one: more than the
+  # longest judging of words took. The rest is as for the judging, how long the command says it may
+  # take among it.
+  call-seconds: 240
+  seconds: 220
+  least-seconds: 120
+  ending-seconds: 5
+  late-seconds: 10
+  # What it costs at most, in US cents, and what each picture adds. Not measured yet: as much as the
+  # judging, and 5 for what its file holds besides. A picture is about 5,000 tokens at the most, 3
+  # cents, and as much again for all that is read once more in the step that opens it.
+  cents: 70
+  cents-a-picture: 6
+  # How many pictures it is given, the first of them. The command names each one past them.
+  pictures: 12
+  # How many bytes of answers it is given, as for the judging.
+  answers-bytes: 150000
+  # The most it says is wrong.
+  faults: 12
