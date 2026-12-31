@@ -11,7 +11,8 @@ standard output.
 
 - **The full run,** where the input asks nothing: for each project the files lie in
   (`_lib.projects`), what its tools find (`_lib.gathered`), or how to install the Biome it
-  lacks (`_lib.installed`).
+  lacks (`_lib.installed`); and what TypeScript's checker finds over each program of the tree
+  (`_lib.checker`).
 - **`ask: "formatted"`:** the files asked, as Biome's formatter writes them.
 
 It installs nothing, reaches no network and writes no file. Standard library only, on Python
@@ -28,10 +29,11 @@ from __future__ import annotations
 import json
 import sys
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from _lib import answer, formatting, gathered, installed, projects, tools
+from _lib import answer, checker, formatting, gathered, installed, projects, tools
 from _lib.projects import Biome
 
 #: The rule of a path the commit holds that leads to no file.
@@ -49,7 +51,8 @@ def main() -> int:
         print(f"error: the input {problem}", file=sys.stderr)
         return 2
     try:
-        printed = ANSWERS[data.get("ask")](Path(data["tree"]), list(data["files"]))
+        request = Request(Path(data["tree"]), list(data["files"]), list(data["checkouts"]))
+        printed = ANSWERS[data.get("ask")](request)
     except tools.NoAnswer as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -65,13 +68,28 @@ def _problem(data: Any) -> str | None:
     files = data.get("files")
     if not isinstance(files, list) or not all(isinstance(f, str) and f for f in files):
         return "names no list of files"
+    checkouts = data.get("checkouts")
+    if not isinstance(checkouts, list) or not all(isinstance(c, str) for c in checkouts):
+        return "names no list of the repository's checkouts"
     if data.get("ask") not in ANSWERS:
         return f"asks for {data.get('ask')!r}, which the command does not answer"
     return None
 
 
-def check(tree: Path, files: list[str]) -> dict[str, Any]:
-    """The full answer for one side: what each project's tools find in its files."""
+@dataclass(frozen=True)
+class Request:
+    """What the input asks of: the tree under check, the files to check in it, and the
+    repository's checkouts."""
+
+    tree: Path
+    files: list[str]
+    checkouts: list[str]
+
+
+def check(request: Request) -> dict[str, Any]:
+    """The full answer for one side: what each project's tools find in its files, and what
+    TypeScript's checker finds over each program."""
+    tree, files = request.tree, request.files
     found = answer.Answer()
     held = [f for f in files if (tree / f).is_file()]
     for file in sorted(set(files) - set(held)):
@@ -80,18 +98,20 @@ def check(tree: Path, files: list[str]) -> dict[str, Any]:
     for project in projects.grouped(tree, held):
         program = installed.program(Path.cwd(), project.folder)
         if program is None:
-            install = installed.missing(tree, project.folder)
+            install = installed.missing(tree, project.folder, root=Path.cwd())
             entry = {"tool": answer.BIOME, "install": install}
             if entry not in found.missing:
                 found.missing.append(entry)
             continue
         gathered.add(found, Biome(program, tree, project))
+    checker.add(found, tree, held, request.checkouts)
     return found.document()
 
 
-def formatted(tree: Path, files: list[str]) -> dict[str, Any]:
+def formatted(request: Request) -> dict[str, Any]:
     """The files asked, as Biome's formatter writes them, in their order, one that leads to no
     file as empty."""
+    tree, files = request.tree, request.files
     texts = dict.fromkeys(files, "")
     for project in projects.grouped(tree, [f for f in files if (tree / f).is_file()]):
         program = installed.program(Path.cwd(), project.folder)
@@ -102,7 +122,7 @@ def formatted(tree: Path, files: list[str]) -> dict[str, Any]:
 
 
 #: What the command answers, by the request the input makes: `None` asks for the full run.
-ANSWERS: dict[str | None, Callable[[Path, list[str]], dict[str, Any]]] = {
+ANSWERS: dict[str | None, Callable[[Request], dict[str, Any]]] = {
     None: check,
     "formatted": formatted,
 }

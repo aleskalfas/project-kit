@@ -1,0 +1,22 @@
+component: software-engineering-javascript
+kind: minor
+custom:
+  category: Added
+body: >
+  The bundle runs TypeScript 7's own checker over each whole program a project
+  holds, each `tsconfig.json` and those it references, at the head and at the
+  base (DEC-001 points 2, 4 and 5, #4316). So a change that renames a field fails
+  on every file that still reads the old name, also one it did not touch, and a
+  type error the base already had fails nothing. Programs are checked in strict
+  mode, JavaScript's types among them, save a parameter JavaScript leaves
+  untyped; an `enum` and other syntax that does not vanish with the types fails,
+  and so does a script that no program reads, as `no-program`. Each
+  `tsconfig.json` extends the bundle's new settings,
+  `settings/tsconfig-floor.json`, in one line, which the check prints where it
+  is missing, and a check of strict mode turned off is a loosening that needs
+  its reason. The checker writes no output and no record of a run. The bundle
+  names `node_modules` as its folder of installed packages, so the floor's check
+  links them into its copies of a commit: a `node_modules` that is itself a
+  link, or a package that leads out of the repository, now fails the check as
+  `unlinked`. TypeScript not installed is a missing tool, with how to install
+  `typescript@7.1.2`.

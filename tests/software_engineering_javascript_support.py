@@ -1,11 +1,13 @@
-"""What the tests of software-engineering-javascript's bundle share: Biome as the lock in
-`tests/javascript_tools` pins it, and a folder of scripts and styles checked by the bundle's
-command, in this process."""
+"""What the tests of software-engineering-javascript's bundle share: Biome and TypeScript as
+the lock in `tests/javascript_tools` pins them, installed as a folder of packages of the
+tree's own, and a folder of scripts and styles checked by the bundle's command, in this
+process."""
 
 from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 from collections.abc import Mapping, Sequence
 from io import StringIO
@@ -24,6 +26,7 @@ JS = REPO_ROOT / ".pkit" / "capabilities" / CAPABILITY
 
 #: The bundle's settings, relative to an adopter's root.
 FLOOR = f".pkit/capabilities/{CAPABILITY}/settings/biome-floor.json"
+CHECKER_FLOOR = f".pkit/capabilities/{CAPABILITY}/settings/tsconfig-floor.json"
 
 #: The packages the tests run Biome from.
 MODULES = REPO_ROOT / "tests" / "javascript_tools" / "node_modules"
@@ -31,16 +34,48 @@ MODULES = REPO_ROOT / "tests" / "javascript_tools" / "node_modules"
 #: Biome's rules on what a snippet leaves unused, which no test here is about.
 UNUSED = "correctness/noUnused"
 
+#: TypeScript's checker, as findings name it.
+TSC = "tsc"
+
 
 def need_biome() -> None:
     """Skip the test where Biome is not installed, with how to install it; in CI, whose
     workflow installs it, fail."""
-    if (MODULES / "@biomejs" / "biome").is_dir():
+    _need("Biome", MODULES / "@biomejs" / "biome")
+
+
+def need_typescript() -> None:
+    """Skip the test where TypeScript is not installed, as `need_biome` does."""
+    _need("TypeScript", MODULES / "typescript")
+
+
+def _need(tool: str, package: Path) -> None:
+    if package.is_dir():
         return
-    why = "Biome is not installed: run `npm ci --ignore-scripts` in tests/javascript_tools"
+    why = f"{tool} is not installed: run `npm ci --ignore-scripts` in tests/javascript_tools"
     if os.environ.get("CI"):
         pytest.fail(why)
     pytest.skip(why)
+
+
+def install(root: Path, folder: str = "") -> None:
+    """The tests' packages installed in `folder` of the tree at `root`, as a folder of the
+    tree's own, as the floor's check links them into its copies of a commit: each file a
+    hard link to the tests' own, or a copy where the two lie on different file systems."""
+
+    def link(source: str, target: str) -> None:
+        try:
+            os.link(source, target)
+        except OSError:
+            shutil.copy2(source, target)
+
+    shutil.copytree(MODULES, root / folder / "node_modules", symlinks=True, copy_function=link)
+
+
+def checker_configuration(depth: str = "", **more: Any) -> str:
+    """A `tsconfig.json` that extends the bundle's settings, `depth` the `../` before their
+    path, with `more` of its own."""
+    return json.dumps({"extends": (depth or "./") + CHECKER_FLOOR, **more}, indent=2) + "\n"
 
 
 def only(held: Sequence[Held]) -> Held:
@@ -79,7 +114,7 @@ class Tree:
         document: dict[str, Any] = {
             "side": "head",
             "tree": str(self.root),
-            "checkouts": [str(self.root)],
+            "checkouts": [],
             "files": list(files),
             "environment": None,
         }
@@ -100,12 +135,13 @@ class Tree:
 
     def found(self, files: Mapping[str, str]) -> list[tuple[str, int | None, str]]:
         """What the command finds in `files`, written first: each finding's rule, line and
-        message, less what the snippets leave unused and unformatted."""
+        message, less what the snippets leave unused and unformatted, and what TypeScript's
+        checker finds, which the tests of types read apart."""
         self.write(files)
         return [
             (f["rule"], f["line"], f["message"])
             for f in self.answer(*files)["findings"]
-            if f["rule"] != "format" and not f["rule"].startswith(UNUSED)
+            if f["rule"] != "format" and not f["rule"].startswith(UNUSED) and f["tool"] != TSC
         ]
 
     def rules(self, name: str, text: str) -> list[str]:

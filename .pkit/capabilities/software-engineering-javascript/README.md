@@ -13,8 +13,10 @@ pkit:
       record:
         - "software-engineering-javascript:DEC-001"
         - "software-engineering:DEC-005"
+        - "software-engineering:DEC-023#2"
       artefact:
         - .pkit/capabilities/software-engineering/README.md#the-floors-project-file
+        - .pkit/capabilities/software-engineering/README.md#the-installed-packages-in-a-copy
         - .pkit/capabilities/software-engineering/README.md#pkit-software-engineering-check
         - .pkit/cli/README.md#capabilities--two-ways-in
 ---
@@ -23,7 +25,7 @@ pkit:
 
 This capability brings the checks for JavaScript, TypeScript and style sheets to software-engineering's floor of checks, the checks that tools run on every change to a project's code ([software-engineering:DEC-005-floor-of-checks]). A project that writes any of the three and has software-engineering installed installs it.
 
-Say a change writes `cell.innerHTML = run.name` and `color: crimson`. Both fail. The first message says to write `cell.textContent`, since a run's name could carry a script. The second says to use a named style value, as `var(--failed)`. An old function of 60 statements fails nothing.
+Say a change writes `cell.innerHTML = run.name` and `color: crimson`. Both fail. The first message says to write `cell.textContent`, since a run's name could carry a script. The second says to use a named style value, as `var(--failed)`. An old function of 60 statements fails nothing. And where the change renames `score` to `result` in a run's type, the chart that still reads `score` fails, though the change did not touch it.
 
 ## What it checks
 
@@ -36,6 +38,7 @@ The floor's check runs it on the files a change touches, and fails only on what 
   - `eval`, `new Function`, a timer given a string, and a written `javascript:` address
   - `srcdoc` or a handler such as `onclick` set as an attribute, and any of these set through `Object.assign`
 - **A colour outside the files the project names for its colours:** any form in a style sheet, and a hex or `rgb()`-like one in an element's `style`. While the project names none, every colour is refused.
+- **Wrong types,** by TypeScript's own checker over each whole program, in strict mode ([Types](#types), below). Beside them, an `any` written in TypeScript, `@ts-ignore`, and syntax that does not vanish with the types, such as an `enum`.
 - **Sizes,** each on trial:
 
 | Measure | Limit | How it is counted |
@@ -48,15 +51,27 @@ The floor's check runs it on the files a change touches, and fails only on what 
 **Left to the reviewers:** an address or a property's name taken from data, a size written in place, any other colour a script sets, such as a chart's or a named one, a colour set by a class name, and a style value nobody declared.
 
 > [!NOTE]
-> **Types and copied code are not checked yet.** Until they are, a project's own `tsc` checks its types. The record below lists the Tasks that build both.
+> **Copied code is not checked yet.** The record below lists the Task that builds it.
 
 A function goes by a name that holds the names around it, as `Board.draw`. One with no name is `<anonymous>` under those names. Functions of one scope that share a name, or have none, count as one, at the largest.
+
+### Types
+
+The checker runs over every program the project holds, at the head and at the base, and reports what it finds in any file. So a change answers for a caller it broke in a file it left alone, and a type error the base already had fails nothing.
+
+- **A program** is each `tsconfig.json`, and each configuration one of them names among its `references`. A browser frontend and Node scripts each keep a program of their own, such as `frontend/tsconfig.json` with `"lib": ["ES2024", "DOM"]` and a `tsconfig.json` at the root with `"types": ["node"]`.
+- **Strict mode,** with JavaScript's types checked too, from the comments that hold them. A parameter JavaScript leaves untyped is no finding.
+- **A script in no program** fails as `no-program`, since nothing checks its types.
+- **Each finding** takes TypeScript's code as its rule, as `TS2322`. One in an installed package is not the project's.
+- **The base reads its own code.** The bundle names `node_modules` as its folder of installed packages, so the floor's check links them into its copy of the base, and a package of the project's own, as in npm workspaces, leads there to the base's own code ([The installed packages in a copy](../software-engineering/README.md#the-installed-packages-in-a-copy), [software-engineering:DEC-023-bundles-languages-and-links]).
+- **It writes nothing:** no output, and no record of a run, even where a program builds incrementally.
+- **Not tried:** a package of the project's own whose types are built rather than written, which the base's copy does not hold.
 
 ## Add it to a project
 
 The project installs the capability first: `pkit capabilities install software-engineering-javascript`. The software-engineer then does these steps in the first change the check fails, and the project reviews them there:
 
-1. **Add Biome,** in the folder that holds the `package.json`: `npm install --save-dev --save-exact --ignore-scripts @biomejs/biome@2.6.11`. Commit `package.json` and the lock. A project with no `package.json` gets one from `npm init --yes`.
+1. **Add Biome and TypeScript,** in the folder that holds the `package.json`: `npm install --save-dev --save-exact --ignore-scripts @biomejs/biome@2.6.11 typescript@7.1.2`, with `@types/node` beside them where the project has Node scripts. Commit `package.json` and the lock. A project with no `package.json` gets one from `npm init --yes`.
 2. **Extend the settings,** in a `biome.json` in that same folder. In a frontend one folder below the repository's root, the path starts with `../`:
 
    ```json
@@ -65,7 +80,15 @@ The project installs the capability first: `pkit capabilities install software-e
    }
    ```
 
-3. **Name the files that hold the colours,** in the same `package.json`, each by its own path from that folder:
+3. **Extend the checker's settings,** in each `tsconfig.json`, by its path from that file's folder, in a list beside an `extends` it already has. Add a `tsconfig.json` where a script lies in no program:
+
+   ```json
+   {
+     "extends": "./.pkit/capabilities/software-engineering-javascript/settings/tsconfig-floor.json"
+   }
+   ```
+
+4. **Name the files that hold the colours,** in the same `package.json`, each by its own path from that folder:
 
    ```json
    "software-engineering-javascript": {
@@ -73,14 +96,16 @@ The project installs the capability first: `pkit capabilities install software-e
    }
    ```
 
-4. **Keep `node_modules/` out of git.**
-5. **Run the check:** `pkit software-engineering check`. A change to any of these files touches every file the bundle covers, so format them all in this change: `npx biome format --write .`.
+5. **Keep `node_modules/` out of git.**
+6. **Run the check:** `pkit software-engineering check`. A change to any of these files touches every file the bundle covers, so format them all in this change: `npx biome format --write .`.
 
 **In a new checkout or worktree,** install the packages first, with `npm ci --ignore-scripts`, or with `--offline` too where npm's cache holds them. Until then the check fails and gives that command. It never uses another checkout's packages.
 
 **With another package manager,** the project keeps its lock, where the manager fills `node_modules`. The check gives the command for npm, pnpm, Yarn or Bun, by the lock it finds. Yarn without a `node_modules` folder is reported as a missing tool.
 
-**Checking needs no Node.** Biome's own program runs, from the project's installed packages. A program git tracks, or one that lies outside a `node_modules` folder, is never run, so no commit supplies its own checker.
+**Checking needs no Node.** Biome's own program and TypeScript 7's own checker run, from the project's installed packages, found from the folder of a file's settings, or of a program's `tsconfig.json`, upward. An earlier TypeScript has no such program, so the check reports it as missing. A program git tracks, or one that lies outside a `node_modules` folder, is never run, so no commit supplies its own checker.
+
+**`node_modules` is a folder of its own in each checkout.** A `node_modules` that is itself a link, or a package in it that leads out of the repository, fails the check as `unlinked`.
 
 ## Which settings reach a file
 
@@ -103,6 +128,7 @@ Each loosening needs its reason in [the floor's project file](../software-engine
 | The formatter turned off | `biome.json` | `biome`, `format` |
 | A function's limit raised, by the option of its rule | `biome.json` | `biome`, as `function-statements` |
 | A file's lines raised, as `"file-lines": 400` | `package.json`, under `software-engineering-javascript` | `js-adapter`, `file-lines` |
+| A check of strict mode turned off, or `strict` itself, or JavaScript's types or the refusal of an `enum` | `tsconfig.json`, or one it extends | `tsc`, as `noImplicitAny`, `checkJs` or `erasableSyntaxOnly` |
 
 A lower number, or a rule the project adds, asks for nothing. **An option that weakens a rule in another way,** such as a list of names a rule is to ignore, is not seen by the check, so a reviewer judges it in the diff.
 
@@ -124,11 +150,12 @@ Each is reported with its reason on every run, and one without a reason fails:
 
 ## How it is built
 
-- **The command,** `scripts/check.py`, runs on the bare `python3`, from 3.9 on, standard library only. It installs nothing, reaches no network and writes no file.
-- **The settings a project extends,** `settings/biome-floor.json`, keep their path for good. `settings/biome-patterns.json` and `settings/patterns/` hold the bundle's own patterns, and `settings/limits.json` the limit on a file's lines.
+- **The command,** `scripts/check.py`, runs on the bare `python3`, from 3.9 on, standard library only. It installs nothing, reaches no network and writes no file. The checker runs with `--noEmit`, and with `--incremental` and `--composite` off.
+- **The settings a project extends,** `settings/biome-floor.json` and `settings/tsconfig-floor.json`, keep their paths for good. `settings/biome-patterns.json` and `settings/patterns/` hold the bundle's own patterns, and `settings/limits.json` the limit on a file's lines.
+- **The checker's settings in force** are read from each program's `tsconfig.json` and those it extends, as TypeScript 7 reads them: a check of strict mode is on unless one turns it or `strict` off.
 - **No parser of its own.** A function's name and its lines, and every comment, come from the syntax tree `biome inspect file` prints. The settings in force come from `biome inspect config` and `biome rage --linter`. Each is Biome's to change with its version, so output the command cannot read is no answer, which fails the check.
 - **A pattern can fail on a file,** and its other findings there are then lost. The file fails as `pattern-failed`.
-- **The versions it is written for:** Biome 2.6.11, on macOS and Linux. Windows is not tried. Its tests run it from the lock in `tests/javascript_tools/`.
+- **The versions it is written for:** Biome 2.6.11 and TypeScript 7.1.2, on macOS and Linux. Windows is not tried. Its tests run them from the lock in `tests/javascript_tools/`.
 
 ## Its decisions
 
@@ -137,5 +164,5 @@ Each is reported with its reason on every run, and one without a reason fails:
 ## Dependencies
 
 - **software-engineering,** whose slot for the floor's checks it fills. Its install is refused without it.
-- **Biome,** from the project's own packages. npm, or another package manager, installs it.
+- **Biome and TypeScript 7,** from the project's own packages. npm, or another package manager, installs them.
 - **git and `python3`,** which [the floor's check](../software-engineering/README.md#pkit-software-engineering-check) needs too.
