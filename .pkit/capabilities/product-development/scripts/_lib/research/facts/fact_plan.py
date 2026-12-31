@@ -6,7 +6,7 @@ may give, is never planned again as it was: what it held goes into smaller ones.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from _lib.research.facts import fact_passages
@@ -15,6 +15,17 @@ from _lib.research.facts.fact_passages import Passage
 from _lib.research.facts.fact_questions import Thing
 from _lib.research.facts.fact_readings import Reading
 from _lib.research.facts.fact_tries import Tries
+
+
+@dataclass(frozen=True)
+class Wanted:
+    """What is to be read: the `things` it is read for, the product's `readings` by their things'
+    keys, its `passages` by their slugs, and what earlier `tries` of them came to."""
+
+    things: Sequence[Thing]
+    readings: Mapping[str, Reading]
+    passages: Mapping[str, Passage]
+    tries: Tries
 
 
 @dataclass(frozen=True)
@@ -31,8 +42,9 @@ class Asked:
         return fact_passages.size_of(self.passages)
 
     def cents(self, limits: FactLimits) -> float:
-        """What the run costs at most, in US cents."""
-        return limits.cents_of(self.size)
+        """What the run costs at most, in US cents, by the whole file it opens."""
+        file = fact_passages.file_of(self.passages, fact_passages.new_code())
+        return limits.cents_of(len(file.encode("utf-8")))
 
 
 @dataclass(frozen=True)
@@ -62,48 +74,35 @@ class Price:
     minutes: int
 
 
-def unread(
-    things: Iterable[Thing], readings: Mapping[str, Reading], passages: Mapping[str, Passage]
-) -> set[str]:
-    """The slugs of the passages not read, or left to read again, for one of `things`."""
-    left = (_unread(each, readings.get(each.key), passages) for each in things)
-    return {slug for of_thing in left for slugs in of_thing.values() for slug in slugs}
+def unread(wanted: Wanted) -> set[str]:
+    """The slugs of the passages not read, or left to read again, for one of the things `wanted`."""
+    return {slug for _, of_thing in _left(wanted) for slugs in of_thing.values() for slug in slugs}
 
 
-def given_up(
-    things: Sequence[Thing],
-    readings: Mapping[str, Reading],
-    passages: Mapping[str, Passage],
-    tries: Tries,
-) -> list[str]:
-    """The slugs of the passages not read for one of `things`, for which no run is asked any
-    more."""
-    left = [(each, _unread(each, readings.get(each.key), passages)) for each in things]
+def given_up(wanted: Wanted) -> list[str]:
+    """The slugs of the passages not read for one of the things `wanted`, for which no run is asked
+    any more under the yes that stands."""
+    left = _left(wanted)
     return [
         slug
-        for slug, passage in passages.items()
+        for slug, passage in wanted.passages.items()
         if any(
-            slug in slugs and tries.given_up(thing, kind, passage)
+            slug in slugs and wanted.tries.given_up(thing, kind, passage)
             for thing, of_thing in left
             for kind, slugs in of_thing.items()
         )
     ]
 
 
-def planned(
-    things: Sequence[Thing],
-    readings: Mapping[str, Reading],
-    passages: Mapping[str, Passage],
-    tries: Tries,
-    limits: FactLimits,
-) -> Plan:
-    """What is left to read of `passages` for `things`, by the `readings` there are and what earlier
-    `tries` came to, shared over runs: one asks only for what its passages were not read for. The
-    passages that hold a thing's name go first, so that they are not the ones a limit leaves out."""
+def planned(wanted: Wanted, limits: FactLimits, *, anew: bool) -> Plan:
+    """What is left to read of what is `wanted`, shared over runs: one asks only for what its
+    passages were not read for. Those given up on are among them only where a yes is given `anew`.
+    The passages that hold a thing's name go first, so that they are not the ones a limit leaves
+    out."""
     together: dict[tuple[tuple[str, tuple[str, ...]], ...], list[tuple[Passage, int]]] = {}
-    by_key = {each.key: each for each in things}
-    left = [(each, _unread(each, readings.get(each.key), passages)) for each in things]
-    for passage in passages.values():
+    by_key = {each.key: each for each in wanted.things}
+    left = _left(wanted)
+    for passage in wanted.passages.values():
         needs = tuple(
             (thing.key, kinds)
             for thing, of_thing in left
@@ -111,13 +110,14 @@ def planned(
                 kinds := tuple(
                     kind
                     for kind, slugs in of_thing.items()
-                    if passage.slug in slugs and not tries.given_up(thing, kind, passage)
+                    if passage.slug in slugs
+                    and (anew or not wanted.tries.given_up(thing, kind, passage))
                 )
             )
         )
         if needs:
             most = min(
-                _most(by_key[key], kind, passage, readings.get(key), tries, limits)
+                _most(wanted, by_key[key], kind, passage, limits)
                 for key, kinds in needs
                 for kind in kinds
             )
@@ -157,18 +157,21 @@ def _unread(
     }
 
 
-def _most(
-    thing: Thing,
-    kind: str,
-    passage: Passage,
-    reading: Reading | None,
-    tries: Tries,
-    limits: FactLimits,
-) -> int:
-    """How many bytes the file that `passage` is next read in may hold."""
-    known = tries.most(thing, kind, passage)
+def _left(wanted: Wanted) -> list[tuple[Thing, dict[str, set[str]]]]:
+    """Each thing `wanted`, with the slugs of the passages not read for it, by the kind of the
+    questions."""
+    return [
+        (each, _unread(each, wanted.readings.get(each.key), wanted.passages))
+        for each in wanted.things
+    ]
+
+
+def _most(wanted: Wanted, thing: Thing, kind: str, passage: Passage, limits: FactLimits) -> int:
+    """How many bytes the file that `passage` is next read in for `thing` may hold."""
+    known = wanted.tries.most(thing, kind, passage)
     if known is not None:
         return known
+    reading = wanted.readings.get(thing.key)
     is_again = reading is not None and passage.slug in reading.again.get(kind, ())
     return limits.file_bytes_again if is_again else limits.file_bytes
 

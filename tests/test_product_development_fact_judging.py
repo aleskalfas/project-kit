@@ -171,6 +171,7 @@ def keep(here: World, passages: dict[str, str], pages: dict[str, str] | None = N
 def _read(here: World) -> pd.Run:
     tap = ("--thing", "steam tap", "lets steam into the milk", "worked")
     dance = ("--thing", "feast dance", "ends the evening", "runs")
+    here.run("research_read_passages", PRODUCT, *tap, *dance)
     return here.run("research_read_passages", PRODUCT, *tap, *dance, DECIDED)
 
 

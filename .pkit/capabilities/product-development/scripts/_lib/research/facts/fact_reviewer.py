@@ -43,24 +43,34 @@ class NotRead(NoAnswer):
     }
 
 
+class NotPaid(NotRead):
+    """That no run was started, since what is left of the person's yes does not cover it."""
+
+    WORDS: ClassVar[Mapping[str, str]] = {"not-paid": "the sum of the yes has no room for it"}
+
+    def __init__(self) -> None:
+        super().__init__("not-paid")
+
+
 def read_all(
     root: Path,
     runs: Sequence[Asked],
     by: float,
     limits: FactLimits,
-    pay: Callable[[Asked], None],
+    pay: Callable[[Asked], bool],
     keep: Callable[[Asked, Said | None], None],
 ) -> dict[int, NotRead]:
     """Have each of `runs` read, by the moment `by` of the monotonic clock, as many at once as the
     limits let go. One is started only while its whole time is left, so that the call's time cuts
-    none short, and `pay` is told of it first. What each said goes to `keep` as soon as it is there,
-    or None where the run was cut off by its own time, which says that its file was too much for
-    one. Returns why each of the others gave nothing, by its place in `runs`."""
+    none short, and once `pay` says that it is paid for. What each said goes to `keep` as soon as it
+    is there, or None where the run was cut off by its own time, which says that its file was too
+    much for one. Returns why each of the others gave nothing, by its place in `runs`."""
 
     def read_one(asked: Asked) -> Said | None:
         if not looking_run.has_whole_time(by, limits):
             raise NotRead(NO_TIME)
-        pay(asked)
+        if not pay(asked):
+            raise NotPaid
         try:
             return read(root, asked, by, limits)
         except NotRead as exc:

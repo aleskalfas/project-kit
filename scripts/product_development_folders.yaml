@@ -20,6 +20,7 @@ folders:
       - layout
       - listing
       - location
+      - locking
       - looking_run
       - markup
       - model
@@ -85,11 +86,13 @@ folders:
       on them against it.
     modules:
       - fact_answers
+      - fact_asking
       - fact_basis
       - fact_call
       - fact_call_lines
       - fact_findings
       - fact_judging
+      - fact_left
       - fact_limits
       - fact_passages
       - fact_picture_faults

@@ -116,6 +116,8 @@ def read_for(here: World, product: str, *names: str) -> None:
     """Have what research quoted read for the things `names`."""
     for at in range(0, len(names), 6):
         things = [w for each in names[at : at + 6] for w in ("--thing", each, "is real", "worked")]
+        # A yes answers the question before it, so the sum is asked for first.
+        here.run("research_read_passages", product, *things)
         _answered(here, reads, "research_read_passages", product, *things)
 
 
