@@ -1,0 +1,17 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  The guide shows and sends all of a product's pictures on one page (#4357,
+  DEC-010 point 10, DEC-011). Say you follow a session on a café from a phone,
+  recall a picture of a hand wheel, and do not know which report keeps it. You
+  ask for it, and the guide builds the page of all the pictures and, on your yes
+  to sending, sends it into your conversation. It never asks which report holds a
+  picture. Ask for one report's pictures, and it sends that report's page as
+  before. Before the first page of a session it says what leaves the computer,
+  and the first time it sends this one, that it holds every picture the research
+  kept, most without a licence, for study. Where the page is much to send, it
+  offers one exploration's. Name a picture by its label, `pic-1-2-14`, or by its
+  short name, and the guide finds it, asking for the label where several go by
+  that name.
