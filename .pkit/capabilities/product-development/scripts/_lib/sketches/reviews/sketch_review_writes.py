@@ -4,7 +4,8 @@ and a sketcher started on it, only with a review of its words as they stand, or 
 be made, which only a judging the command ran says. A claim left contradicted, and something left
 out that would mislead, take the person's why. The words of a request not written yet are judged by
 the command that writes it, given `--judge`, and the review waits under that request's name until
-then. A request of an idea, and one written before anyone was asked, is asked for nothing."""
+then, for `--findings` to tell in full. A request of an idea, and one written before anyone was
+asked, is asked for nothing."""
 
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ from _lib.real_use.places import field_places
 from _lib.records import acting
 from _lib.records.acting import Context
 from _lib.records.shaping import shaping_writes
+from _lib.research.facts import fact_reviews
 from _lib.sketches.requests.sketch_request_writes import words_of
 from _lib.sketches.reviews import (
     sketch_judging,
@@ -31,14 +33,16 @@ from _lib.sketches.reviews import (
 from _lib.sketches.reviews.sketch_proposal import Proposal
 from _lib.sketches.reviews.sketch_reviews import Review
 
-#: The flag that has the words judged and writes nothing, and the one that gives the person's why.
+#: The flags that have the words judged, and that tell all the review found, each writing nothing,
+#: and the one that gives the person's why.
 JUDGE = "--judge"
+FINDINGS = "--findings"
 DESPITE = "--despite"
 
 
 def flags(parser: argparse.ArgumentParser) -> None:
-    """Add the flag that has the words of the request judged, in place of writing it, and the one
-    that answers what the review found, as it is written: one or the other."""
+    """Add the flags that have the words of the request judged, or tell all their review found, in
+    place of writing it, and the one that answers what it found, as it is written: one of them."""
     either = parser.add_mutually_exclusive_group()
     either.add_argument(
         JUDGE,
@@ -47,6 +51,13 @@ def flags(parser: argparse.ArgumentParser) -> None:
         "was read by `research read-passages`, on your yes to what that may cost. It prints what "
         "it found, the worst first, a line each with the quotes it rests on. Then give the same "
         "command without it: a request of how it was is written only with this review.",
+    )
+    either.add_argument(
+        FINDINGS,
+        action="store_true",
+        help="For how it was, once these words were judged: write nothing and start nothing, and "
+        "print all the review found, with what the words leave out that misleads nobody, which "
+        f"`{JUDGE}` only counts.",
     )
     despite_flag(either)
 
@@ -103,7 +114,7 @@ def judge(
         ctx.say(f"{sketch_review_lines.summary(review)}. The earlier review of these words stands.")
         return acting.REFUSED
     sketch_review_files.keep_waiting(ctx.root, product, name, review)
-    say(ctx, review)
+    say(ctx, review, listed_by=f"the same command with `{FINDINGS}` lists them")
     or_else = (
         "with this review, or mend the words and have them judged again"
         if review.not_reviewed is None
@@ -116,6 +127,31 @@ def judge(
     return code_of(review)
 
 
+def tell(ctx: Context, held: Holdings, product: str, content: Mapping[str, Any], name: str) -> int:
+    """Tell all that the review waiting under `name` found of the words of the request `content`,
+    not written yet, and whether they changed since. Raises Refused where none waits."""
+    proposal = proposal_of(ctx.root, held, product, content)
+    if proposal is None:
+        raise Refused(f"only a sketch of how something real was is judged: leave `{FINDINGS}` out")
+    review = _waiting(ctx, product, name)
+    for line in sketch_review_lines.review_lines(review):
+        ctx.say(line)
+    if not review.judged(proposal):
+        ctx.say(f"The words changed since: `{JUDGE}` has them judged as they stand.")
+    return acting.DONE
+
+
+def _waiting(ctx: Context, product: str, name: str) -> Review:
+    """The review that waits under `name`. Raises Refused where none does."""
+    review = sketch_review_files.waiting(ctx.root, product, name)
+    if review is None:
+        raise Refused(
+            f"a sketch of how something real was is written only once its words were held against "
+            f"what research found: give the same command with `{JUDGE}` first"
+        )
+    return review
+
+
 def stands_before(before: Review | None, now: Review, proposal: Proposal) -> bool:
     """Whether the review `before`, of these same words, stands though `now` could not be made."""
     return (
@@ -126,9 +162,10 @@ def stands_before(before: Review | None, now: Review, proposal: Proposal) -> boo
     )
 
 
-def say(ctx: Context, review: Review) -> None:
-    """Say all that `review` found, and which findings take the person's why."""
-    for line in sketch_review_lines.review_lines(review):
+def say(ctx: Context, review: Review, *, listed_by: str) -> None:
+    """Say what `review` found, and which findings take the person's why. What misleads nobody is
+    counted, with the command that lists it, `listed_by`."""
+    for line in sketch_review_lines.review_lines(review, listed_by=listed_by):
         ctx.say(line)
     if review.unanswered:
         ctx.say(f"To have it drawn all the same, give your why for each: {_flags(review)}")
@@ -175,12 +212,7 @@ def taken(
     if proposal is None:
         _none_given(despite)
         return None
-    review = sketch_review_files.waiting(ctx.root, product, name)
-    if review is None:
-        raise Refused(
-            f"a sketch of how something real was is written only once its words were held against "
-            f"what research found: give the same command with `{JUDGE}` first"
-        )
+    review = _waiting(ctx, product, name)
     if not review.judged(proposal):
         raise Refused(
             f"the words changed since they were judged: have them judged again, by the same "
@@ -251,7 +283,7 @@ def _answered(ctx: Context, review: Review, despite: Sequence[Sequence[str]]) ->
             listed = ", ".join(f"`{each}`" for each in sorted(asking)) or "none"
             raise Refused(f"the review asks for no why against `{name}`: it does for {listed}")
         why = words_of(DESPITE, given)
-        whys[name] = shaping_writes.stamped(ctx, {sketch_reviews.WHY: why})
+        whys[name] = shaping_writes.stamped(ctx, {fact_reviews.WHY: why})
     answered = review.with_whys(whys) if whys else review
     if left := answered.unanswered:
         found = "; ".join(f"{each.name}, {each.said}: “{each.words}”" for each in left)

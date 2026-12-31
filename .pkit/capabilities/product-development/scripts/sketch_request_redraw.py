@@ -12,7 +12,7 @@
 <number>...] [--field-picture <picture> <text>]... [--drop-field-picture <picture>...] [--shows
 how-it-was|an-idea] [--real <element> <thing> [<model>...]]... [--drop-real <element>...]
 [--changes-for <reason>...] [--still-holds <reason>...] [--new-style] [--judge |
---despite <finding> <text>...] [--person-decided]`: write a
+--findings | --despite <finding> <text>...] [--person-decided]`: write a
 request to draw a sketch again as its next version, on the person's yes (DEC-007 point 5; DEC-008
 point 4). It draws the elements of the request before it unless --elements names others, brings that
 request's annotations and every behaviour note of the sketch not set aside, each under its number,
@@ -22,7 +22,8 @@ a storyboard, what it said of each frame, likewise. It keeps whether the sketch 
 real was or an idea, and each real element that request named and this one still brings, unless one
 is dropped or given again; --shows says which only where no request of the sketch did (DEC-015 point
 1). One of how it was is written only with a fact review of its words, all it brings along among
-them, which --judge has made and --despite answers, as for `sketch request new` (point 5).
+them, which --judge has made, --findings tells in full and --despite answers, as for `sketch
+request new` (point 5).
 What the sketch serves, its question and its kind stay those of its first request. Every view of
 the version redrawn stays unchanged, but for the elements --change and --afresh name, and those that
 may stand in no new version. A change starts from views of that version, or kept ones, retired or
@@ -145,20 +146,18 @@ def parser() -> argparse.ArgumentParser:
 
 def run(args: argparse.Namespace, ctx: Context) -> int | None:
     slug = sketch_request_asking.slug(args.slug)
-    if args.judge:
+    if args.judge or args.findings:
         with recording.acting_on(ctx.root, args.id, ids.SKETCH_NAMESPACE) as acted:
             version = sketch_redraw_writes.version_to_redraw(
                 acted.id, acted.record.data, args.version
             )
             _is_restyled(ctx, args, acted, version)
             content = _content(ctx, args, acted, version)
+        waits_as = sketch_review_writes.waits_as(slug, acted.id)
+        if args.findings:
+            return sketch_review_writes.tell(ctx, acted.held, acted.product, content, waits_as)
         return sketch_review_writes.judge(
-            ctx,
-            acted.held,
-            acted.product,
-            content,
-            sketch_review_writes.waits_as(slug, acted.id),
-            decided=args.person_decided,
+            ctx, acted.held, acted.product, content, waits_as, decided=args.person_decided
         )
     with recording.acting_on(ctx.root, args.id, ids.SKETCH_NAMESPACE) as acted:
         version = sketch_redraw_writes.version_to_redraw(acted.id, acted.record.data, args.version)

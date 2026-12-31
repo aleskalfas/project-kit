@@ -15,11 +15,12 @@ from _lib.common.model import Holdings
 from _lib.common.phrasing import count
 from _lib.common.reading import as_text
 from _lib.real_use.places import field_places
-from _lib.research.facts import fact_verdicts
+from _lib.research.facts import fact_findings, fact_reviews, fact_verdicts
+from _lib.research.facts.fact_findings import Finding, Quote
 from _lib.sketches import sketches
 from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.reviews import sketch_proposal, sketch_reviews
-from _lib.sketches.reviews.sketch_reviews import Finding, Quote, Review
+from _lib.sketches.reviews.sketch_reviews import Review
 
 #: What is said where a request holds neither a review nor why there is none.
 NONE_KEPT = "no review is kept, nor why there is none"
@@ -39,7 +40,10 @@ def summary(review: Review) -> str:
         kinds[each.said] = kinds.get(each.said, 0) + 1
     said = [f"{verdicts[fact_verdicts.HOLDS]} of {count(judged, 'claim', 'claims')} held"]
     said += [f"{many} {kind}" for kind, many in kinds.items()]
-    said += [f"{without} said nothing of a real thing"] if without else []
+    if without:
+        sentences = count(without, "sentence", "sentences")
+        they = "it says" if without == 1 else "they say"
+        said.append(f"{sentences} not judged, since {they} nothing of a real thing")
     return "; ".join(said)
 
 
@@ -58,12 +62,19 @@ def _quoted(quote: Quote) -> str:
     return f"“{quote.quote}” ({quote.passage}{of}{suspect}; {quote.source})"
 
 
-def review_lines(review: Review, indent: str = "") -> list[str]:
-    """All that `review` says: what it came to, each finding, the worst first, and what it did not
-    take in."""
+def review_lines(review: Review, indent: str = "", *, listed_by: str = "") -> list[str]:
+    """What `review` says: what it came to, each finding, the worst first, and what it did not take
+    in. Given the command that lists what is left out and misleads nobody, `listed_by`, no more is
+    said of that than how much there is, and that command."""
     lines = [f"{indent}{summary(review)}"]
+    unlisted = False
     for each in review.findings:
-        lines += finding_lines(each, f"{indent}  ")
+        if listed_by and each.kind == fact_findings.HARMLESS:
+            unlisted = True
+        else:
+            lines += finding_lines(each, f"{indent}  ")
+    if unlisted:
+        lines.append(f"{indent}  what is left out and misleads nobody is not listed: {listed_by}")
     if review.passages_not_read:
         not_read = count(review.passages_not_read, "passage", "passages")
         lines.append(f"{indent}  not read for it: {not_read} research had quoted")
@@ -84,7 +95,7 @@ def request_lines(root: Path, held: Holdings, product: str, data: Mapping[str, A
     review = sketch_reviews.latest(held, str(data.get("id")))
     if review is None:
         return [f"  what the fact review found: not reviewed: {NONE_KEPT}"]
-    lines = [f"  what the fact review found, {review.data.get(sketch_reviews.AT, '')}:"]
+    lines = [f"  what the fact review found, {review.data.get(fact_reviews.AT, '')}:"]
     lines += review_lines(review, "    ")
     if newer := _newer(root, held, product, review):
         passages = count(newer, "passage", "passages")

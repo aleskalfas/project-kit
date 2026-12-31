@@ -10,7 +10,7 @@
 how-it-was|an-idea [--real <element> <thing> [<model>...]]... [--change <element> <text>
 <view>...]... [--afresh <id>...] [--annotation <text>]... [--note <text> <element>...]... [--frame
 <number> <text> [<element> <state>]...]... [--field-picture <picture> <text>]... [--sketch-slug]
-[--judge | --despite <finding> <text>...] [--person-decided]`: write a request
+[--judge | --findings | --despite <finding> <text>...] [--person-decided]`: write a request
 for a new sketch or storyboard of a product on the person's yes
 (DEC-007 point 5): the elements to draw, each bringing all it contains, what the sketch serves, the
 one question it answers, and the annotations and behaviour notes asked for, each numbered within the
@@ -25,10 +25,11 @@ there, and the models meant, where the field has any (DEC-015 point 1). It warns
 a model or a field picture. With --judge it writes nothing, and has an agent hold the words of a
 sketch of how it was against what was read of the real things, on the person's yes to what that may
 cost. The review waits in the agent workspace, and such a request is written only with a review of
-its very words, or with why none could be made. --despite gives why the person has it drawn against
-a finding that asks for it (points 4 and 5). Its id is
-the product's, `rq`, the next number never given within the
-product and the slug, `<product>--rq-<NNN>-<slug>`, written to the product's folder. The sketch
+its very words, or with why none could be made. --findings tells all that review found, what is left
+out and misleads nobody among it, which --judge only counts. --despite gives why the person has it
+drawn against a finding that asks for it (points 4 and 5). Its id is the product's, `rq`,
+the next number never given within the product and the slug, `<product>--rq-<NNN>-<slug>`, written
+to the product's folder. The sketch
 takes a slug of its own through `--sketch-slug`, the request's where it is left out. A product with
 no style file yet gets one with it, how its sketches look, a copy of the one the capability ships,
 with its reference drawing (point 6). It starts no sketcher. Refused for a product the location does
@@ -113,10 +114,12 @@ def run(args: argparse.Namespace, ctx: Context) -> int | None:
     product = str(args.product)
     slug = sketch_request_asking.slug(args.slug)
     waits_as = sketch_review_writes.waits_as(slug)
-    if args.judge:
+    if args.judge or args.findings:
         with numbering.locked(ctx.root):
             held = recording.held(writes.Files(ctx.root, writes.for_writing(ctx.root)))
             content = _content(ctx, args, held)
+        if args.findings:
+            return sketch_review_writes.tell(ctx, held, product, content, waits_as)
         return sketch_review_writes.judge(
             ctx, held, product, content, waits_as, decided=args.person_decided
         )

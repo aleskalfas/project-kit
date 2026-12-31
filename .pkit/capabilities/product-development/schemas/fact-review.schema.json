@@ -34,27 +34,13 @@
     }
   },
   "$defs": {
-    "words": {
-      "type": "string",
-      "minLength": 1,
-      "pattern": "\\S"
-    },
-    "number": {
-      "type": "integer",
-      "minimum": 1
-    },
     "count": {
       "type": "integer",
       "minimum": 0
     },
-    "numbers": {
-      "description": "The answers it rests on, by their numbers.",
-      "type": "array",
-      "minItems": 1,
-      "uniqueItems": true,
-      "items": {
-        "$ref": "#/$defs/number"
-      }
+    "some": {
+      "type": "integer",
+      "minimum": 1
     },
     "review": {
       "type": "object",
@@ -82,14 +68,14 @@
           "additionalProperties": false,
           "properties": {
             "kept": {
-              "$ref": "#/$defs/number"
+              "$ref": "#/$defs/some"
             },
             "read": {
               "$ref": "#/$defs/count"
             },
             "answers-not-given": {
               "description": "How many answers were too many for the one run. Left out where it was given all.",
-              "$ref": "#/$defs/number"
+              "$ref": "#/$defs/some"
             }
           }
         },
@@ -104,44 +90,18 @@
           "description": "What the answers say and the words lack, what misleads first.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/left-out"
+            "$ref": "product-shapes.schema.json#/$defs/left-out"
           }
         },
         "answers": {
           "description": "The answers the verdicts and what is left out rest on, each whole, since the reading they come from is a working copy.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/answer"
+            "$ref": "product-shapes.schema.json#/$defs/answer"
           }
         },
         "not-reviewed": {
-          "description": "In place of all these, why no review could be made. Only the command writes it, from what it tried itself.",
-          "type": "object",
-          "required": [
-            "why",
-            "words"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "why": {
-              "description": "Why, by its name: no source was kept, or how the run ended.",
-              "enum": [
-                "no-source-kept",
-                "no-run",
-                "no-folder",
-                "no-time",
-                "timed-out",
-                "failed",
-                "withheld",
-                "no-code",
-                "broken-form"
-              ]
-            },
-            "words": {
-              "description": "The same in the command's words, none of them an agent's.",
-              "$ref": "#/$defs/words"
-            }
-          }
+          "$ref": "product-shapes.schema.json#/$defs/not-reviewed"
         }
       },
       "oneOf": [
@@ -181,15 +141,15 @@
       "properties": {
         "number": {
           "description": "Its number, by which the person answers it, as `claim-4`.",
-          "$ref": "#/$defs/number"
+          "$ref": "product-shapes.schema.json#/$defs/review-number"
         },
         "place": {
           "description": "Where it stands in the request, or among an element's words, such as `el-002 in frame 3`.",
-          "$ref": "#/$defs/words"
+          "$ref": "product-shapes.schema.json#/$defs/reviewed-words"
         },
         "words": {
           "description": "What was judged.",
-          "$ref": "#/$defs/words"
+          "$ref": "product-shapes.schema.json#/$defs/reviewed-words"
         },
         "verdict": {
           "description": "What stands of it: the worst of what the reviewer said. `not-judged` where nothing it said stands, never `holds`. `of-no-real-thing` where the claim says nothing of any real thing, so there is nothing to judge.",
@@ -205,150 +165,18 @@
         },
         "because": {
           "description": "Why it is not judged, in the command's words.",
-          "$ref": "#/$defs/words"
+          "$ref": "product-shapes.schema.json#/$defs/reviewed-words"
         },
         "said": {
-          "description": "Each verdict the reviewer gave that stands, the worst first. Several where its answers disagree.",
+          "description": "Each verdict the reviewer gave that stands, the worst first. Several where its answers disagree: a claim contradicted that also holds by another answer is told as one its sources disagree on, never as false.",
           "type": "array",
           "minItems": 1,
           "items": {
-            "$ref": "#/$defs/said"
+            "$ref": "product-shapes.schema.json#/$defs/said"
           }
         },
         "despite": {
-          "$ref": "#/$defs/despite"
-        }
-      }
-    },
-    "said": {
-      "type": "object",
-      "required": [
-        "verdict"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "verdict": {
-          "enum": [
-            "contradicted",
-            "says-more",
-            "another-model",
-            "no-source",
-            "holds",
-            "of-no-real-thing"
-          ]
-        },
-        "answers": {
-          "$ref": "#/$defs/numbers"
-        },
-        "why": {
-          "description": "Why, in the reviewer's words.",
-          "$ref": "#/$defs/words"
-        }
-      }
-    },
-    "left-out": {
-      "type": "object",
-      "required": [
-        "number",
-        "says",
-        "misleads",
-        "answers"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "number": {
-          "description": "Its number, by which the person answers it, as `left-out-1`.",
-          "$ref": "#/$defs/number"
-        },
-        "says": {
-          "description": "What the answers say, in the reviewer's words.",
-          "$ref": "#/$defs/words"
-        },
-        "misleads": {
-          "description": "Whether somebody who sees only the drawing would believe something else.",
-          "type": "boolean"
-        },
-        "how": {
-          "description": "What they would believe, in the reviewer's words.",
-          "$ref": "#/$defs/words"
-        },
-        "answers": {
-          "$ref": "#/$defs/numbers"
-        },
-        "despite": {
-          "$ref": "#/$defs/despite"
-        }
-      }
-    },
-    "despite": {
-      "description": "Why the person has it drawn all the same, for a claim contradicted, or something left out that would mislead, with who and when.",
-      "type": "object",
-      "required": [
-        "why",
-        "by",
-        "at"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "why": {
-          "$ref": "#/$defs/words"
-        },
-        "by": {
-          "$ref": "product-shapes.schema.json#/$defs/person"
-        },
-        "at": {
-          "$ref": "product-shapes.schema.json#/$defs/moment"
-        }
-      }
-    },
-    "answer": {
-      "type": "object",
-      "required": [
-        "number",
-        "about",
-        "says",
-        "passage",
-        "quote",
-        "source"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "number": {
-          "description": "Its number among all the run was given, so there may be gaps.",
-          "$ref": "#/$defs/number"
-        },
-        "about": {
-          "description": "The real thing it is of, by its name.",
-          "$ref": "#/$defs/words"
-        },
-        "question": {
-          "description": "The question it answers. Left out for whatever else a passage says of the thing.",
-          "$ref": "#/$defs/words"
-        },
-        "says": {
-          "description": "What the passage says, in the reviewer's words.",
-          "$ref": "#/$defs/words"
-        },
-        "passage": {
-          "description": "The passage, by the slug of its evidence record in the product's evidence file, as it stood then.",
-          "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]*$"
-        },
-        "quote": {
-          "description": "The passage's own words, which a program found in it.",
-          "$ref": "#/$defs/words"
-        },
-        "source": {
-          "description": "Where research found the passage, as its evidence record says.",
-          "$ref": "#/$defs/words"
-        },
-        "model": {
-          "description": "The model the passage says it of, as the passage writes it. Left out where it names none.",
-          "$ref": "#/$defs/words"
-        },
-        "addresses-an-ai": {
-          "description": "That the passage addresses an AI. Nothing is said to hold on such passages alone. Left out where it does not.",
-          "const": true
+          "$ref": "product-shapes.schema.json#/$defs/despite"
         }
       }
     }

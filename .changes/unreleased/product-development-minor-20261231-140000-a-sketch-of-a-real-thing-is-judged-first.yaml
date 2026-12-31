@@ -11,7 +11,10 @@ body: >
   your yes holds each claim of the words against the answers `research
   read-passages` kept. It prints how many claims held, then what went against
   the sources or beyond them and what the words leave out, the worst first, each
-  with its quotes. A claim with no verdict that stands reads *not judged*. The
+  with its quotes. What is left out and misleads nobody is only counted:
+  `--findings` in place of `--judge` lists it, at no cost. Where one source says
+  a claim and another denies it, it reads *sources disagree*, with both quotes.
+  A claim with no verdict that stands reads *not judged*. The
   same command without `--judge` then writes the request, with the review beside
   it. New refusals: a request of how something real was is not written without a
   review of its very words, or why none could be made, which only the command

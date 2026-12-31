@@ -1,6 +1,5 @@
-"""How a fact review is made and kept (product-development DEC-015 points 4, 5 and 7): from what a
-judging run came to, or from why none could be made, which the command alone says; in one file
-beside its request, with those before it; and, until that request is written, in the agent
+"""Where the fact reviews of a sketch request are kept (product-development DEC-015 points 5 and 7):
+in one file beside the request, the latest last; and, until that request is written, in the agent
 workspace, under the name the command that asked for it gives it."""
 
 from __future__ import annotations
@@ -8,15 +7,10 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
 
 from _lib.common import ids, layout, writes
 from _lib.common.writes import Files, Refused
-from _lib.research.facts import fact_verdicts
-from _lib.research.facts.fact_verdicts import Verdicts
 from _lib.sketches.reviews import sketch_reviews as reviews
-from _lib.sketches.reviews.sketch_proposal import Proposal
-from _lib.sketches.reviews.sketch_readings import Read
 from _lib.sketches.reviews.sketch_reviews import Review
 
 _VERSION = 1
@@ -26,79 +20,6 @@ WORKSPACE = ".agent-workspace/product-development/fact-reviews"
 
 #: The key by which a file of reviews names its request.
 REQUEST = "request"
-
-
-def made(at: str, proposal: Proposal, read: Read, verdicts: Verdicts) -> Review:
-    """The review `verdicts` come to, made at the moment `at` of the words of `proposal`, with those
-    of the answers `read` that it rests on."""
-    claims = [
-        {
-            reviews.NUMBER: each.claim.number,
-            reviews.PLACE: each.claim.place,
-            reviews.WORDS: each.claim.words,
-            reviews.VERDICT: each.verdict,
-            **({reviews.BECAUSE: each.because} if each.because else {}),
-            **({reviews.SAID: [_said(said) for said in each.said]} if each.said else {}),
-        }
-        for each in verdicts.claims
-    ]
-    left_out = [
-        {
-            reviews.NUMBER: number,
-            reviews.SAYS: each.says,
-            reviews.MISLEADS: each.misleads,
-            **({reviews.HOW: each.how} if each.how else {}),
-            reviews.ANSWERS: list(each.answers),
-        }
-        for number, each in enumerate(verdicts.left_out, start=1)
-    ]
-    named = {n for each in verdicts.claims for said in each.said for n in said.answers}
-    named |= {n for each in verdicts.left_out for n in each.answers}
-    rested_on = [
-        {
-            reviews.NUMBER: each.number,
-            reviews.ABOUT: read.things[each.thing - 1].name,
-            **({reviews.QUESTION: each.question} if each.question else {}),
-            reviews.SAYS: each.answer.says,
-            reviews.PASSAGE: each.answer.passage,
-            reviews.QUOTE: each.answer.quote,
-            **({reviews.MODEL: each.answer.model} if each.answer.model else {}),
-            reviews.SOURCE: read.sources.get(each.answer.passage, each.answer.passage),
-            **({reviews.ADDRESSES_AN_AI: True} if each.addresses_an_ai else {}),
-        }
-        for each in read.answers
-        if each.number in named
-    ]
-    return Review(
-        {
-            reviews.AT: at,
-            reviews.JUDGED: proposal.fingerprint().as_data(),
-            reviews.PASSAGES: {
-                reviews.KEPT: read.passages,
-                reviews.READ: read.passages_read,
-                **({reviews.NOT_GIVEN: read.not_given} if read.not_given else {}),
-            },
-            reviews.CLAIMS: claims,
-            reviews.LEFT_OUT: left_out,
-            reviews.ANSWERS: rested_on,
-        }
-    )
-
-
-def _said(said: fact_verdicts.Said) -> dict[str, Any]:
-    return {
-        reviews.VERDICT: said.verdict,
-        **({reviews.ANSWERS: list(said.answers)} if said.answers else {}),
-        **({reviews.WHY: said.why} if said.why else {}),
-    }
-
-
-def none_made(at: str, proposal: Proposal, why: str, words: str) -> Review:
-    """That no review could be made at the moment `at` of the words of `proposal`: `why`, by its
-    name, and in the command's own words."""
-    fingerprint = proposal.fingerprint().as_data()
-    not_reviewed = {reviews.WHY: why, reviews.WORDS: words}
-    return Review({reviews.AT: at, reviews.JUDGED: fingerprint, reviews.NOT_REVIEWED: not_reviewed})
 
 
 # --- beside the request ---------------------------------------------------------------------------

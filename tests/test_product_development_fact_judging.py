@@ -55,9 +55,10 @@ REQUEST = f"{PRODUCT}--rq-001-evening"
 REVIEW = f"{HOME}/{REQUEST}.fact-review.yaml"
 WAITING = f".agent-workspace/product-development/fact-reviews/{PRODUCT}"
 SHAPE = pd.CAPABILITY / "schemas" / "fact-review.schema.json"
+SHARED = pd.CAPABILITY / "schemas" / "product-shapes.schema.json"
 
 LIMITS = pd.LIB["fact_limits"].read()
-verdicts, answering = pd.LIB["fact_verdicts"], pd.LIB["fact_answers"]
+verdicts, names = pd.LIB["fact_verdicts"], pd.LIB["sketch_names"]
 
 PASSAGES = {
     "manual": "The tap stays at any opening you give it, half open too.",
@@ -253,7 +254,8 @@ def test_the_run_asks_for_a_yes_that_names_its_cost_and_starts_nothing_without_i
     before = snapshot(here.root)
     asked = here.run(NEW, *WORDS, "--judge")
     assert asked.code == 3
-    for words in ("11 claims", "4 answers", "`steam tap`, `feast dance`", "1.00 US dollars"):
+    dollars = f"{LIMITS.judging.cents / 100:.2f} US dollars"
+    for words in ("11 claims", "4 answers", "`steam tap`, `feast dance`", dollars):
         assert words in asked.out
     assert "go to the model's provider" in asked.out
     assert reviewer.handed == [] and snapshot(here.root) == before
@@ -318,17 +320,33 @@ def test_nothing_holds_on_a_passage_alone_that_addresses_an_ai(
     assert "11 of 11 claims held" in judged(here, reviewer, beside).out
 
 
-def test_where_answers_disagree_the_worst_stands_and_both_quotes_are_shown(
+def test_where_one_source_says_a_claim_and_another_denies_it_the_sources_are_said_to_disagree(
     here: World, reviewer: Viewer
 ) -> None:
+    """The worst verdict stands, with both quotes, and the claim is never told as false."""
     both = [
         verdict(0, "holds", TWO_WAYS),
         verdict(0, "contradicted", STAYS, why="The manual has it stay half open."),
     ]
     done = judged(here, reviewer, judging({TWO_STATES: both}))
-    assert "10 of 11 claims held; 1 contradicted" in done.out
+    assert "10 of 11 claims held; 1 sources disagree" in done.out
+    assert "contradicted" not in done.out
     assert "“stays at any opening” (manual; https://example.org/manual)" in done.out
     assert "“Open or shut, the tap” (sales-page, of Gaggia Classica;" in done.out
+    # Going on takes the person's why, as against any claim a source denies.
+    assert "claim-4, sources disagree" in refused(here, NEW, *WORDS, DECIDED)
+    ok(here, NEW, *WORDS, "--despite", "claim-4", "I saw both.", DECIDED)
+    assert of_words(review_of(here), TWO_STATES)["verdict"] == "contradicted"
+
+
+def test_the_caller_says_which_of_several_verdicts_on_a_claim_holds() -> None:
+    claim = verdicts.Claim(1, "the place", "It is open or shut.", True)
+    given = [verdict(1, "holds", TWO_WAYS), verdict(1, "contradicted", STAYS)]
+    answer = json.dumps({"code": "a1", "verdicts": given, "left-out": []})
+    suspect = {STAYS: False, TWO_WAYS: False}
+    for resolve, holds in ((verdicts.worst, "contradicted"), (lambda each: each[-1], "holds")):
+        [found] = verdicts.read(answer, "a1", [claim], suspect, LIMITS, resolve).claims
+        assert found.verdict == holds and len(found.said) == 2
 
 
 def test_a_verdict_that_holds_beside_one_that_was_dropped_does_not_count(
@@ -345,9 +363,33 @@ def test_only_words_that_need_not_speak_of_a_real_thing_may_be_said_to_be_of_non
 ) -> None:
     of_none = [verdict(0, "of-no-real-thing")]
     loose = judged(here, reviewer, judging({"A guest waits": of_none, "at tea": of_none}))
-    assert "9 of 9 claims held; 2 said nothing of a real thing" in loose.out
-    waved_off = judged(here, reviewer, judging({TWO_STATES: of_none}))
-    assert verdicts.OF_A_REAL_THING in waved_off.out and "1 not judged" in waved_off.out
+    assert "9 of 9 claims held; 2 sentences not judged, since they say nothing" in loose.out
+    # A real element's own words, its state in a frame, and a sentence of a frame that names it.
+    for words in (TWO_STATES, "open", "The hand opens the tap"):
+        waved_off = judged(here, reviewer, judging({words: of_none}))
+        assert verdicts.OF_A_REAL_THING in waved_off.out, words
+        assert "since it says nothing" not in waved_off.out and "not judged" in waved_off.out
+
+
+@pytest.mark.parametrize(
+    ("sentence", "names_one"),
+    [
+        ("She polishes the steam-tap.", True),
+        ("The Tap\N{RIGHT SINGLE QUOTATION MARK}s handle is of wood.", True),
+        ("Two taps drip.", True),
+        ("The feast dances last until dawn.", True),
+        ("The old pressure gauge trembles.", True),
+        ("The wheel turns.", False),
+        ("The tapestry hangs.", False),
+        ("How was the steam tap set?", False),
+        ("A guest wants tea.", False),
+    ],
+)
+def test_a_sentence_names_a_real_thing_by_its_name_or_the_last_word_of_its_elements(
+    sentence: str, names_one: bool
+) -> None:
+    known = names.of(["steam-tap", "feast-dance", "van-wheel"], ["pressure gauge"], ["order-wheel"])
+    assert names.says_of_one(sentence, known) is names_one
 
 
 def test_the_findings_are_told_the_worst_first(here: World, reviewer: Viewer) -> None:
@@ -366,10 +408,32 @@ def test_the_findings_are_told_the_worst_first(here: World, reviewer: Viewer) ->
     told = judged(here, reviewer, answer).out
     order = ["contradicted", "it would mislead", "says more", "of another model", "no source"]
     lines = [line for line in told.splitlines() if line.startswith(("  claim-", "  left-out-"))]
-    assert len(lines) == 6
-    assert [next(each for each in order if each in line) for line in lines[:5]] == order
-    assert "“The letter is old.”" in lines[5]
+    assert len(lines) == 5
+    assert [next(each for each in order if each in line) for line in lines] == order
     assert "They take it for a switch." in lines[1]
+
+
+def test_what_is_left_out_and_misleads_nobody_is_counted_and_listed_when_asked_for(
+    here: World, reviewer: Viewer
+) -> None:
+    findings = (NEW, *WORDS, "--findings")
+    assert "`--judge`" in refused(here, *findings)
+    harmless = [left_out(says, REFRAIN, misleads=False) for says in ("It is old.", "It is long.")]
+    done = judged(here, reviewer, judging(left=harmless))
+    assert "11 of 11 claims held; 2 left out, misleading nobody" in done.out
+    assert "It is old." not in done.out and "`--findings`" in done.out
+
+    before, runs = snapshot(here.root), len(reviewer.handed)
+    listed = ok(here, *findings)
+    assert "“It is old.”" in listed and "“It is long.”" in listed
+    assert snapshot(here.root) == before and len(reviewer.handed) == runs
+    changed = ok(here, *findings[:-1], "--annotation", "An arrow", "--findings")
+    assert "The words changed since" in changed and "The words changed since" not in listed
+
+    ok(here, NEW, *WORDS, DECIDED)
+    again = ok(here, "sketch_request_judge", REQUEST, DECIDED)
+    assert "It is old." not in again and f"`pkit product show {REQUEST}`" in again
+    assert "“It is old.”" in ok(here, "show", REQUEST)
 
 
 # --- what a request is refused without ------------------------------------------------------------
@@ -461,6 +525,7 @@ def test_an_idea_is_written_as_ever_and_has_nothing_to_judge(here: World) -> Non
     assert "only a sketch of how something real was" in refused(
         here, NEW, *idea, "--judge", DECIDED
     )
+    assert "leave `--findings` out" in refused(here, NEW, *idea, "--findings")
     why = ("--despite", "claim-1", "So it is.")
     assert "leave `--despite` out" in refused(here, NEW, *idea, *why, DECIDED)
     with pytest.raises(SystemExit) as ended:
@@ -562,7 +627,9 @@ def test_mending_repeats_only_the_judging_which_is_told_what_was_found_before(
     here: World, reviewer: Viewer
 ) -> None:
     lacks = left_out("It stays half open.", STAYS, how="They take it for a switch.")
-    judged(here, reviewer, judging({TWO_STATES: [verdict(0, "contradicted", STAYS)]}, [lacks]))
+    harmless = left_out("The letter is old.", REFRAIN, misleads=False)
+    denied = {TWO_STATES: [verdict(0, "contradicted", STAYS)]}
+    judged(here, reviewer, judging(denied, [lacks, harmless]))
     assert "EARLIER DRAFT" not in reviewer.handed[0].files[PROPOSAL_FILE].decode("utf-8")
 
     mended = "Turned by hand. It stays wherever it is let go."
@@ -577,6 +644,8 @@ def test_mending_repeats_only_the_judging_which_is_told_what_was_found_before(
     earlier = text.partition("WHAT WAS FOUND OF AN EARLIER DRAFT")[2]
     assert "contradicted" in earlier and TWO_STATES in earlier
     assert "They take it for a switch." in earlier
+    # What misleads nobody was no fault, so nobody is asked to look whether it is mended.
+    assert "The letter is old." not in earlier
     assert "earlier draft" in again.brief
 
 
@@ -685,7 +754,12 @@ def test_the_answer_its_definition_shows_for_judging_is_in_the_form() -> None:
     given = [verdicts.Claim(each["claim"], "frame 1", "So.", True) for each in shown["verdicts"]]
     named = {n for each in (*shown["verdicts"], *shown["left-out"]) for n in each["answers"]}
     held = verdicts.read(
-        json.dumps(shown), shown["code"], given, dict.fromkeys(named, False), LIMITS
+        json.dumps(shown),
+        shown["code"],
+        given,
+        dict.fromkeys(named, False),
+        LIMITS,
+        verdicts.worst,
     )
     assert [each.verdict for each in held.claims] == [each["verdict"] for each in shown["verdicts"]]
     assert [each.says for each in held.left_out] == [each["says"] for each in shown["left-out"]]
@@ -695,8 +769,9 @@ def test_the_answer_its_definition_shows_for_judging_is_in_the_form() -> None:
 def test_the_forms_of_a_review_are_the_schemas_own() -> None:
     form = json.loads(SHAPE.read_text(encoding="utf-8"))["$defs"]
     assert set(form["claim"]["properties"]["verdict"]["enum"]) == set(verdicts.WORST_FIRST)
-    assert set(form["said"]["properties"]["verdict"]["enum"]) == set(verdicts.GIVEN)
-    not_reviewed = form["review"]["properties"]["not-reviewed"]["properties"]["why"]["enum"]
+    shared = json.loads(SHARED.read_text(encoding="utf-8"))["$defs"]
+    assert set(shared["said"]["properties"]["verdict"]["enum"]) == set(verdicts.GIVEN)
+    not_reviewed = shared["not-reviewed"]["properties"]["why"]["enum"]
     whys = {*pd.LIB["fact_judging"].NotJudged.WORDS, pd.LIB["sketch_readings"].NO_SOURCE_KEPT}
     assert set(not_reviewed) == whys
 

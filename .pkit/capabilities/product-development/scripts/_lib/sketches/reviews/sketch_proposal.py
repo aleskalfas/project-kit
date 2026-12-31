@@ -6,7 +6,8 @@ take from each picture, since these speak of the whole drawing; and each behavio
 real element, those a redraw brings along among them. A word on an element that is the person's own
 idea is none of it, save the state it stands in within a frame. The proposal is judged claim by
 claim, a sentence each. Its fingerprint tells whether the words drawn are still the words judged
-(DEC-002 point 7), and no rename of an element changes it."""
+(DEC-002 point 7), and no rename of an element changes it. A claim is on a real thing where its
+place says so, or where it names one (`sketch_names`): a run may not wave such a one through."""
 
 from __future__ import annotations
 
@@ -29,6 +30,8 @@ from _lib.sketches import sketch_versions
 from _lib.sketches.requests import sketch_real_things
 from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.requests.sketch_real_things import RealThing
+from _lib.sketches.reviews import sketch_names
+from _lib.sketches.reviews.sketch_names import Name
 
 #: What the fingerprint of a proposal is taken of.
 _WORDS_OF = "sketch-request-words-of-the-real"
@@ -48,20 +51,27 @@ class Words:
 class Proposal:
     """What a request says of the real `things` it shows: its `words`, in the order they are told;
     the ids of the field `pictures` it names; the names of the elements that are the person's own
-    `ideas`; and how it names each real thing, as the fingerprint covers it."""
+    `ideas`; how it names each real thing, as the fingerprint covers it; and what in a sentence
+    names one of them."""
 
     things: tuple[RealThing, ...]
     words: tuple[Words, ...]
     pictures: tuple[str, ...]
     ideas: tuple[str, ...]
     named: tuple[Mapping[str, Any], ...]
+    names: frozenset[Name]
 
     @property
     def claims(self) -> tuple[Claim, ...]:
         """The proposal claim by claim, each a sentence of its words, numbered from 1."""
         told = [(each, words) for each in self.words for words in sentences.split(each.text)]
         return tuple(
-            Claim(number, each.place, words, each.on_a_real_thing)
+            Claim(
+                number,
+                each.place,
+                words,
+                each.on_a_real_thing or sketch_names.says_of_one(words, self.names),
+            )
             for number, (each, words) in enumerate(told, start=1)
         )
 
@@ -92,12 +102,19 @@ def of(held: Holdings, product: str, data: Mapping[str, Any], read_by: Around) -
         Words(each.place, one_line(each.text), each.on_a_real_thing)
         for each in _words(held, data, tree, real)
     )
+    things = sketch_real_things.of_request(data, read_by)
+    names = {number: elements.name_of(each) for number, each in tree.items()}
     return Proposal(
-        things=sketch_real_things.of_request(data, read_by),
+        things=things,
         words=tuple(each for each in told if each.text),
         pictures=tuple(str(each.get(requests.PICTURE)) for each in requests.field_pictures(data)),
         ideas=tuple(_drawn_as(number, tree[number]) for number in tree if number not in real),
         named=named,
+        names=sketch_names.of(
+            real_elements=[name for number, name in names.items() if number in real],
+            real_things=[each.name for each in things],
+            ideas=[name for number, name in names.items() if number not in real],
+        ),
     )
 
 

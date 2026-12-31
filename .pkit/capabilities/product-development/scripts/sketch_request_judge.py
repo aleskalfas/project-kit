@@ -20,6 +20,7 @@ is written as soon as the run ends, with no other question: a review is an agent
 on against one is the person's, `sketch request record-start --despite`.
 
 Prints what the review came to, then each finding, the worst first, with the quotes it rests on.
+What is left out and misleads nobody is only counted: `pkit product show` lists it.
 Refused for a request the location does not hold, one that does not show how it was, and one with a
 real thing nothing was read for. The person's word to what the run may cost: asked at a terminal,
 needed off one.
@@ -89,7 +90,7 @@ def run(args: argparse.Namespace, ctx: Context) -> int:
         every = sketch_reviews.of_request(recording.held(files), request_id)
         rel = sketch_review_files.put(files, request_id, request.rel, [*every, review])
         acting.content(ctx, files, f"Kept the review of `{request_id}`: `{rel}`.")
-    sketch_review_writes.say(ctx, review)
+    sketch_review_writes.say(ctx, review, listed_by=f"`pkit product show {request_id}` lists them")
     return sketch_review_writes.code_of(review)
 
 

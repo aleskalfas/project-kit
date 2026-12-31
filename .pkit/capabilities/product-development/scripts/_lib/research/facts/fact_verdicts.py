@@ -11,13 +11,14 @@ out. The answer is one JSON object that repeats the code on its file's last line
 Every verdict but *no source* names an answer that stands, and so does whatever is left out. One
 that names none is dropped, and counted under why. A claim is said to hold only where nothing said
 of it is worse and nothing said of it was dropped, and never on passages alone that address an AI.
-One with no verdict left is *not judged*. The words are an agent's, on a stranger's text, so why
+One with no verdict left is *not judged*. Where several verdicts on one claim stand, the caller says
+which holds of it (`Resolve`). The words are an agent's, on a stranger's text, so why
 something was dropped is said here in words of the command's own."""
 
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, TypeGuard
 
@@ -41,7 +42,7 @@ OF_NO_REAL_THING = "of-no-real-thing"
 #: That nothing the run said of a claim stands: the command's word, never the run's.
 NOT_JUDGED = "not-judged"
 
-#: The verdicts, the worst first: where several are given of one claim, the first of these stands.
+#: The verdicts, the worst first.
 WORST_FIRST = (
     CONTRADICTED,
     SAYS_MORE,
@@ -57,6 +58,15 @@ GIVEN = tuple(each for each in WORST_FIRST if each != NOT_JUDGED)
 
 #: Those that rest on no answer.
 _WITHOUT_ANSWER = (NO_SOURCE, OF_NO_REAL_THING)
+
+#: Which verdict holds of a claim, by those that stand of it, the worst first, one at least.
+Resolve = Callable[[Sequence[str]], str]
+
+
+def worst(verdicts: Sequence[str]) -> str:
+    """The worst of `verdicts`, where the worst is the one to hold."""
+    return min(verdicts, key=WORST_FIRST.index)
+
 
 # --- why a verdict, or something left out, was dropped --------------------------------------------
 
@@ -132,10 +142,11 @@ def read(
     claims: Sequence[Claim],
     addressing: Mapping[int, bool],
     limits: FactLimits,
+    resolve: Resolve,
 ) -> Verdicts:
     """What holds of the `answer` on a file that ends in `code`, to `claims`. `addressing` holds the
-    number of each answer the run was given, with whether its passage addresses an AI. Raises
-    fact_answers.BrokenForm and NoCode."""
+    number of each answer the run was given, with whether its passage addresses an AI. `resolve`
+    says which of several verdicts on one claim holds. Raises fact_answers.BrokenForm and NoCode."""
     data = fact_answers.document(answer, code, ("verdicts", "left-out"))
     found = Verdicts()
     by_number = {each.number: each for each in claims}
@@ -155,7 +166,9 @@ def read(
             lost.setdefault(number, why_not)
         elif said not in stands[number]:
             stands[number].append(said)
-    found.claims = [_judged(each, stands[each.number], lost.get(each.number)) for each in claims]
+    found.claims = [
+        _judged(each, stands[each.number], lost.get(each.number), resolve) for each in claims
+    ]
     _take_left_out(found, data["left-out"], addressing, limits)
     found.dropped = +found.dropped
     return found
@@ -178,18 +191,18 @@ def _said(
     return Said(verdict, answers, _words(entry, "why", limits)), ""
 
 
-def _judged(claim: Claim, stands: Sequence[Said], lost: str | None) -> Judged:
-    """What stands of `claim`: the worst of what `stands`, but *not judged* where nothing does, or
-    where all that does is good and something said of it was dropped, for `lost`, which may have
-    been worse."""
+def _judged(claim: Claim, stands: Sequence[Said], lost: str | None, resolve: Resolve) -> Judged:
+    """What stands of `claim`: what `resolve` makes of what `stands`, but *not judged* where nothing
+    does, or where all that does is good and something said of it was dropped, for `lost`, which
+    may have been worse."""
     said = tuple(sorted(stands, key=lambda each: WORST_FIRST.index(each.verdict)))
-    worst = said[0].verdict if said else NOT_JUDGED
-    if lost is not None and WORST_FIRST.index(worst) > WORST_FIRST.index(NOT_JUDGED):
-        worst = NOT_JUDGED
-    if worst != NOT_JUDGED:
-        return Judged(claim, worst, said)
+    verdict = resolve([each.verdict for each in said]) if said else NOT_JUDGED
+    if lost is not None and WORST_FIRST.index(verdict) > WORST_FIRST.index(NOT_JUDGED):
+        verdict = NOT_JUDGED
+    if verdict != NOT_JUDGED:
+        return Judged(claim, verdict, said)
     because = f"the run gave a verdict {lost}" if lost is not None else SILENT
-    return Judged(claim, worst, said, because)
+    return Judged(claim, verdict, said, because)
 
 
 def _take_left_out(
