@@ -232,13 +232,16 @@ def _question(
     restyled: bool,
 ) -> str:
     """The question that takes the person's yes to the request's words."""
+    before = sketches.request_of(acted.held, sketches.latest(acted.record.data))
     notes = [
         *sketch_versions.standing_notes(acted.held, acted.record.data),
         *requests.notes(data),
     ]
     parts = [
         *sketch_real_writes.asked(ctx.root, acted.held, acted.product, data),
-        *(f"`{each}` no longer called real" for each in args.drop_real),
+        *sketch_real_writes.no_longer_real(
+            acted.held, acted.product, before.data if before is not None else {}, data
+        ),
         sketch_request_asking.drawing(acted.held, acted.product, data),
         *sketch_request_asking.drawn_anew(data),
         "every other view of that version unchanged",

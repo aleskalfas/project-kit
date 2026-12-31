@@ -155,7 +155,8 @@ def _carried(
 ) -> dict[str, Entry]:
     """The real elements of the request `before`, by their ids, but those `dropped`, and those no
     longer among `brought`, of which a drawing that lacks them says nothing. Raises Refused for one
-    dropped that it does not call real."""
+    dropped that it does not call real, and for one brought that is retired, which no sketcher
+    could be started on."""
     kept = {
         element_id: dict(entry)
         for entry in requests.real(before)
@@ -168,7 +169,15 @@ def _carried(
             raise Refused(
                 f"the request before this one does not call `{element_id}` real: it does {listed}"
             )
-    return {element_id: entry for element_id, entry in kept.items() if element_id in brought}
+    carried = {element_id: entry for element_id, entry in kept.items() if element_id in brought}
+    for element_id in carried:
+        gone = sketch_drawable.not_brought(held, element_id, brought)
+        if gone is not None:
+            raise Refused(
+                f"the request before this one calls `{element_id}` real, which {gone}: leave it "
+                f"out, `{DROP_FLAG} {element_id}`"
+            )
+    return carried
 
 
 @dataclass(frozen=True)
@@ -269,6 +278,21 @@ def asked(root: Path, held: Holdings, product: str, data: Mapping[str, Any]) -> 
         read_by = field_places.around(root, held, product)
         for each in sketch_real_things.of_request(data, read_by):
             yield f"`{each.element}` real: {each.said}"
+
+
+def no_longer_real(
+    held: Holdings, product: str, before: Mapping[str, Any], data: Mapping[str, Any]
+) -> Iterator[str]:
+    """Each element the request `before` calls real and the request `data` of `product`, which draws
+    its sketch again, does not, as a question lists them: one dropped, or one it no longer
+    brings."""
+    brought = requests.brought(held, product, data)
+    still = {each for entry in requests.real(data) for each in requests.IS_REAL.ids(entry)}
+    for entry in requests.real(before):
+        for element_id in requests.IS_REAL.ids(entry):
+            if element_id not in still:
+                why = "" if element_id in brought else ", since the sketch no longer draws it"
+                yield f"`{element_id}` no longer called real{why}"
 
 
 def warning(root: Path, held: Holdings, product: str, data: Mapping[str, Any]) -> str:

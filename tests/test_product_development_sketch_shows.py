@@ -274,11 +274,12 @@ def test_a_redraw_gives_one_anew_drops_one_and_leaves_out_what_it_no_longer_brin
     sketched(here, *HOW, *KNOB_REAL, *CALL_REAL)
     machine = ("--real", MACHINE, "old espresso machine", FAEMA)
     knob = ("--real", KNOB, "steam tap", GAGGIA)
+    narrower = redrawing("--elements", MACHINE, *machine, *knob)
 
-    ok(
-        here,
-        *("sketch_request_redraw", *redrawing("--elements", MACHINE, *machine, *knob), DECIDED),
-    )
+    asked = here.run("sketch_request_redraw", *narrower).out
+    assert f"`{CALL}` no longer called real, since the sketch no longer draws it" in asked
+    assert f"`{KNOB}` no longer" not in asked
+    ok(here, "sketch_request_redraw", *narrower, DECIDED)
     told = {each["element"]: each["thing"] for each in data_of(here, AGAIN)["real"]}
     assert told == {
         f"[element:{KNOB}]": "steam tap",
@@ -305,6 +306,19 @@ def test_a_redraw_cannot_drop_what_was_not_real_or_all_that_was(
 ) -> None:
     sketched(here, *HOW, *KNOB_REAL, *CALL_REAL)
     assert why in refused(here, "sketch_request_redraw", *redrawing(*more), DECIDED)
+
+
+def test_a_redraw_keeps_no_retired_element_as_real(here: World) -> None:
+    sketched(here, *HOW, *KNOB_REAL, *CALL_REAL)
+    ok(here, "element_retire", KNOB, "--why", "It has none.", DECIDED)
+    without = redrawing("--changes-for", "el-002:place")
+
+    said = refused(here, "sketch_request_redraw", *without, DECIDED)
+    assert f"`{KNOB}` real, which is retired" in said and f"`--drop-real {KNOB}`" in said
+
+    ok(here, "sketch_request_redraw", *without, "--drop-real", KNOB, DECIDED)
+    assert data_of(here, AGAIN)["real"] == [CALL_KEPT]
+    starts(here, AGAIN)
 
 
 def test_a_redraw_of_an_idea_stays_one_and_names_nothing_real(here: World) -> None:
