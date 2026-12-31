@@ -240,9 +240,11 @@ def test_the_worker_goes_on_with_what_its_clone_has_in_flight_first() -> None:
     assert resume < worker.index("`pkit pm next-task --yes`")
     flat = _flat(worker)
     assert (
-        "take a new Task only once nothing is in flight, no pull request of yours waits on "
-        "you, and the working tree is clean." in flat
+        "take a new Task once no pull request of yours waits on you, you build no other Task "
+        "here, and the working tree is clean." in flat
     )
+    # What waits on others holds back no new Task (DEC-082 point 2).
+    assert "A Task that waits on its checks, its verdicts, the person or a question" in flat
     assert "**A Task taken over.**" in flat and "Never force-push" in flat
 
 

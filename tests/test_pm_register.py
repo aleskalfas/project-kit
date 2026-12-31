@@ -395,6 +395,19 @@ def test_a_write_replaces_an_entry_and_follows_no_link_at_its_place(
         entered.run.leave()
 
 
+def test_a_link_at_a_helpers_entry_is_not_removed_and_leads_nothing_outside(
+    folder: Path, backbone: Backbone, tmp_path: Path
+) -> None:
+    outside = _outside(tmp_path)
+    helper = _helper(folder, backbone)
+    entry = folder / f"{helper.name}.json"
+    entry.unlink()
+    entry.symlink_to(outside / "kept.txt")
+    with _unchanged(outside), pytest.raises(register_files.Unsafe, match=helper.name):
+        register.end_helper(folder, helper.name)
+    assert entry.is_symlink()
+
+
 def test_a_named_pipe_at_the_registers_lock_hangs_nothing(folder: Path, backbone: Backbone) -> None:
     folder.mkdir(parents=True)
     os.mkfifo(folder / "register-lock.json")

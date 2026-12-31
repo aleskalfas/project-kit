@@ -139,6 +139,8 @@ Per [project-management:DEC-029-project-manager-agent-shape]'s reviewer-invocati
 - **Cross-component work (≥3 components touched, or any work introducing a new abstraction)** additionally invoke the `architect` agent.
 - **Narrow single-issue work** skips the reviewer pass.
 
+Each reviewer takes a slot while it runs, after what your work in flight waits for and before any new Task ([project-management:DEC-082-pace-of-subagents] point 4). No command counts it, so read your pace first and count it yourself, as [work-loop](work-loop.md)'s "Your slots" says. With one slot free, run the two in turn.
+
 Capture each reviewer's findings. Decide per finding whether to (a) revise the slicing to incorporate the concern, (b) annotate the EPIC body's Approach / Notes section to record the unresolved concern, or (c) note the disagreement and let the user resolve at the approval gate.
 
 ### 5. Single approval gate
