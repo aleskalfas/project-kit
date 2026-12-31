@@ -17,7 +17,7 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 **An example.** Two reviewers run in a virtual machine, and the machine restarts. Both are gone, but the methodology cannot be sure: a copied virtual machine can carry the same identity, so "this ran before the restart" does not prove it ran *here*. The next review says that two slots are held by runs it cannot tell of, which ran before a restart. The person knows it was this machine, tells the agent to remove that note, and the slots are free. On an ordinary Mac the restart itself settles it, and nobody is asked.
 
-**What it leaves.** What a build does on "cannot tell", as it is resumed, recovered or brought back, stays under the cautious rule that already holds, until a record of its own decides it. How runs are counted where one command cannot see the processes of another, as inside a sandbox on Linux, [ADR-125](ADR-125-runs-told-by-lock.md) decides.
+**What it leaves.** What a build does on "cannot tell", as it is resumed, recovered or brought back, [ADR-133](ADR-133-held-builds-freed.md) decides. How runs are counted where one command cannot see the processes of another, as inside a sandbox on Linux, [ADR-125](ADR-125-runs-told-by-lock.md) decides.
 
 **Why an ADR.** Several commands share one register, and the backbone's reading decides what it counts. How those parts fit together is an architecture record's question ([COR-025](../../../.pkit/decisions/core/COR-025-adr-decision-space.md), "Distinct from PRJ").
 
@@ -64,7 +64,7 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 - **A later reading.** Every count reads again, so a hold comes free at the first count whose reading tells: once a failed read works, or after a restart where the backbone reads a process of an earlier boot as ended (ADR-103 point 3).
 - **A run's lock.** Where the entry's processes cannot be read, its lock found free in the entry's own boot tells that they ended (refinement per [ADR-125](ADR-125-runs-told-by-lock.md) point 2).
 - **The agent looks first.** Before it asks the person, the agent tells them what it can see of the hold: what the run was, when it started, whether the machine has restarted since, and what only the person can confirm.
-- **A person.** A person who has confirmed that the processes ended removes the entry, as they remove one that cannot be read (ADR-100 point 10), or has the agent remove it on their word for that entry. A build's state file they remove as ADR-100 point 10 says for a slot held by a process that never ends.
+- **A person.** A person who has confirmed that the processes ended removes the entry, as they remove one that cannot be read (ADR-100 point 10), or has the agent remove it on their word for that entry. A build they free by its own command (refinement per [ADR-133](ADR-133-held-builds-freed.md) point 3).
 - **Never the agent alone, and never time.** The agent removes no hold on its own reading, and no time limit frees one, as none ends an entry (ADR-100 point 6).
 
 ## Rationale
