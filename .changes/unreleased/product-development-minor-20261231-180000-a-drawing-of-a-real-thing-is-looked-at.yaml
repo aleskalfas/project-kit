@@ -1,0 +1,23 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  The finished pictures of a sketch of how something real was are held against
+  the words they were drawn from and against what research found (#4364, DEC-015
+  point 6). Say a storyboard's words have a tap stay at any opening, and the
+  frames show it only shut and wide open. `pkit product sketch judge <sketch>`
+  makes the pictures from the saved page, in a browser you have, says what one
+  run of an agent may cost, and on your yes has it say what each picture shows
+  before it reads what they were to show. Then it names a control that seems to
+  have fewer values than it had, a picture that shows something else than its
+  words, and a guess drawn as if it were known, each with what it goes against.
+  How the drawing looks is not judged, and nothing of the sketch changes. The
+  review is kept beside the sketch's request, under `pictures`, and `show`, the
+  sketch explorer and `status` tell of it. A sketch says *pictures not
+  reviewed*, and why, where no picture could be made, nothing says how the real
+  thing was, the run gave nothing or nobody asked. What was found of one drawing
+  is never said of the one drawn after it. `research read-passages` now says
+  where a run gave as many answers as one may, 80, so that its passages were not
+  read to the end, and leaves them to read again, fewer at a time. The next
+  `pkit sync` deploys the fact reviewer, which looks at pictures too.
