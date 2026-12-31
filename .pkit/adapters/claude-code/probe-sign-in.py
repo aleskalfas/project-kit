@@ -141,6 +141,8 @@ from _sign_in_probe_stream import (
     step_outcome,
     unmade,
 )
+from _temp_link import make as make_temp_link
+from _temp_link import remove_all as remove_temp_links
 
 #: The adapter's folder, and the checkout it lies in, whose files each run's scratch
 #: clone copies.
@@ -407,6 +409,9 @@ def run_checks(
     # The runtime runs on Node, which lies beside it more often than on the run's PATH.
     srt_env = {**env, "PATH": os.pathsep.join((os.path.dirname(srt), env.get("PATH", "")))}
     try:
+        # On Linux the runtime keeps its proxy's sockets in the temp folder, and does not start
+        # where that folder's path is too long for one, so it gets the folder by a short link.
+        srt_env["TMPDIR"] = make_temp_link(str(scratch.temp))
         done = subprocess.run(
             argv,
             cwd=str(scratch.clone),
@@ -419,6 +424,8 @@ def run_checks(
         said = done.stderr.decode("utf-8", "replace").strip().splitlines()
     except (OSError, subprocess.SubprocessError) as exc:
         ended, said = f"could not run: {type(exc).__name__}", []
+    finally:
+        remove_temp_links()
     return {
         "ended": ended,
         "said": said[-1] if said else "",

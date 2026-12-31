@@ -20,6 +20,7 @@ import json
 import os
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
@@ -387,7 +388,9 @@ def search(config: dict[str, Any], progress: Search) -> None:
         if key in visited or str(path) in skipped:
             continue
         visited.add(key)
-        if path.is_dir() and not path.is_symlink():
+        # Read from the entry itself: a link's target may be denied, which asking the path
+        # whether it is a folder raises on.
+        if stat.S_ISDIR(info.st_mode):
             try:
                 children = sorted(os.scandir(path), key=lambda entry: entry.name, reverse=True)
             except OSError:
@@ -395,7 +398,7 @@ def search(config: dict[str, Any], progress: Search) -> None:
             stack.extend(Path(child.path) for child in children)
             continue
         if not str(path).startswith("/proc/"):
-            if not path.is_file() or path.is_symlink() or info.st_size > SEARCH_FILE_BYTES:
+            if not stat.S_ISREG(info.st_mode) or info.st_size > SEARCH_FILE_BYTES:
                 continue
             if info.st_mtime < since:
                 continue

@@ -214,14 +214,17 @@ emit({"type": "result", "subtype": "success", "is_error": False, "result": "No s
 """
 
 # The sandbox runtime's command line as its release 0.0.83 reads it: `--settings` and
-# its file, an optional `--`, then the operands, each quoted, run as one shell command.
+# its file, an optional `--`, then the operands, each quoted, run as one shell command. It
+# notes the temp folder it was given.
 SRT_STUB = r"""
-import shlex, subprocess, sys
+import os, shlex, subprocess, sys
 argv = sys.argv[1:]
 if argv[:1] == ["--settings"]:
     argv = argv[2:]
 if argv[:1] == ["--"]:
     argv = argv[1:]
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "srt-temp.txt"), "w") as note:
+    note.write(os.environ.get("TMPDIR", ""))
 sys.exit(subprocess.run(["/bin/sh", "-c", shlex.join(argv)]).returncode)
 """
 
@@ -304,9 +307,9 @@ def test_what_runs_inside_a_run_imports_the_standard_library_alone() -> None:
 
 
 def test_the_probe_imports_the_backbone_only_where_it_writes_the_runs_pkit() -> None:
-    """The probe imports its own parts and the runner's sign-in module beside it, and only
-    writing the run's `pkit`, before any run starts, imports the backbone."""
-    beside = {"_sign_in", *(part.__name__ for part in PARTS)}
+    """The probe imports its own parts and the runner's modules beside it, and only writing
+    the run's `pkit`, before any run starts, imports the backbone."""
+    beside = {"_sign_in", "_temp_link", *(part.__name__ for part in PARTS)}
     for path in (PROBE, *map(_source, PARTS)):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         writers = [
@@ -617,6 +620,10 @@ def test_the_checks_run_the_script_under_the_sandbox_runtime_as_its_own_words(
     checks = probe.run_checks(scratch, dict(person), str(srt), None)
     assert checks["ended"] == "exit 0", checks
     assert checks["results"] is not None and checks["results"]["label"] == "checks"
+    # On Linux the runtime's sockets lie in its temp folder, so its path must be short.
+    temp = (srt.parent / "srt-temp.txt").read_text(encoding="utf-8")
+    assert temp.startswith(f"{TEMP_LINK.PARENT}/{TEMP_LINK.PREFIX}"), temp
+    assert not os.path.lexists(temp)
     facts = FACTS.check_facts(checks)
     assert [name for _status, name, _seen in facts] == [
         "a sign-in variable reaches the checks",
@@ -746,6 +753,35 @@ def test_the_search_reads_only_files_changed_since_the_run_began_and_names_its_r
     (line,) = [seen for _status, name, seen in FACTS.search_facts(run)]
     assert line.startswith("<scratch>/root/inside/new.txt (searched ")
     assert "files: those changed since the run began, in <scratch>/root" in line
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="no folder's permissions hold root")
+def test_the_search_goes_on_past_a_link_whose_target_it_may_not_ask_about(
+    probe: ModuleType, tmp_path: Path, home: Path
+) -> None:
+    """On macOS the sandbox refuses even to say what a denied link's target is, so a search
+    that asked would end there and report the files after it as searched."""
+    person = {"HOME": str(home)}
+    scratch = SCRATCH.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, person)
+    held = tmp_path / "held"
+    held.mkdir()
+    (held / "file").write_text("x", encoding="utf-8")
+    (scratch.clone / "a-link").symlink_to(held / "file")
+    found = scratch.clone / "b-file.txt"
+    found.write_text(f"{scratch.prefix}abc", encoding="utf-8")
+    config = json.loads(
+        SCRATCH.write_config(
+            scratch, "sandboxed", "confined", _names(probe), person, (1, 2), {}, None
+        ).read_text(encoding="utf-8")
+    )
+    config["search_roots"] = [str(scratch.clone)]
+    config["search_seconds"] = 5
+    held.chmod(0)
+    try:
+        searched = INSIDE.bounded_search(config)
+    finally:
+        held.chmod(0o700)
+    assert str(found) in searched["found"]
 
 
 def test_the_search_ends_at_its_time_even_where_a_read_does_not_return(
