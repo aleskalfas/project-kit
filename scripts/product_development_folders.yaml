@@ -304,6 +304,7 @@ folders:
     holds: >-
       Saving a sketch's page, and reading it back.
     modules:
+      - page_encoding
       - sketch_before
       - sketch_folder
       - sketch_handed

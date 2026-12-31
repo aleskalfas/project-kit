@@ -9,8 +9,11 @@ import json
 import math
 import re
 import subprocess
+import threading
+import time
 from collections.abc import Callable
 from html.parser import HTMLParser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
@@ -117,6 +120,45 @@ def opens(browser: Path, tmp_path: Path) -> Opens:
         return json.loads(html.unescape(said[1]))
 
     return opened
+
+
+def read_in_pieces(browser: Path, page: str, tmp_path: Path) -> str:
+    """What the browser holds of `page`, which a server gives it in two pieces, naming no encoding:
+    first all that comes before the first letter beyond ASCII, then, once that was read, the rest. A
+    browser that has to guess then guesses wrong, as it now and then does of a file."""
+    whole = page.encode("utf-8")
+    beyond = next(at for at, each in enumerate(whole) if each > 127)
+
+    class Pieces(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(whole)))
+            self.end_headers()
+            self.wfile.write(whole[:beyond])
+            self.wfile.flush()
+            time.sleep(0.5)
+            self.wfile.write(whole[beyond:])
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Pieces)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    argv = [str(browser), "--headless=new", f"--user-data-dir={tmp_path / 'profile'}"]
+    argv += ["--no-first-run", "--disable-background-networking", "--virtual-time-budget=4000"]
+    try:
+        address = f"http://127.0.0.1:{server.server_port}/"
+        return subprocess.run(
+            [*argv, "--dump-dom", address],
+            capture_output=True,
+            encoding="utf-8",
+            check=False,
+            timeout=PATIENCE,
+        ).stdout
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 # --- a small page of its own --------------------------------------------------------------------
@@ -310,6 +352,17 @@ def storyboard(*frames: str) -> str:
         '<!DOCTYPE html>\n<html lang="en">\n<head><title>Frames</title></head>\n<body>\n'
         f'<svg data-drawing viewBox="0 0 1600 900">\n{held}\n</svg>\n</body>\n</html>'
     )
+
+
+@real_browser
+def test_a_page_that_declares_no_encoding_reads_right_whatever_a_browser_guesses(
+    browser: Path, tmp_path: Path
+) -> None:
+    caption = "1. Café – the rider picks"
+    page = storyboard(f"<text data-caption>{caption}</text>{box()}")
+    assert "charset" not in page
+    held = read_in_pieces(browser, put_together(page, {}, "return null;"), tmp_path)
+    assert f'<text data-caption="">{caption}</text>' in held
 
 
 @real_browser

@@ -14,6 +14,7 @@ from _lib.sketches.opening import sketch_open_checks, sketch_states
 from _lib.sketches.opening.browser import Browser
 from _lib.sketches.opening.sketch_open_checks import Expected
 from _lib.sketches.opening.sketch_states import Visits
+from _lib.sketches.saving import page_encoding
 
 WINDOW = (1600, 400)
 
@@ -32,7 +33,7 @@ _BOX = '<rect width="80" height="60"/>'
 
 #: The page carries no policy, so that it is the browser's own holding that must refuse its request.
 PAGE = (
-    "<!DOCTYPE html><html><head><title>The check's own page</title><style>"
+    f"<!DOCTYPE html><html><head>{page_encoding.TAG}<title>The check's own page</title><style>"
     "@keyframes grows{from{transform:scale(.5)}to{transform:scale(1)}}"
     ".moving>svg{animation:grows .3s linear infinite}</style></head>"
     '<body style="margin:0"><svg data-drawing viewBox="0 0 1600 400" width="1600" height="400">'
