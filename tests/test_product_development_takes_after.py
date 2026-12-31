@@ -39,7 +39,7 @@ from tests.product_development_models import (
     with_models,
 )
 from tests.product_development_viewer import FOLDER, PRODUCT, Viewer
-from tests.product_development_world import DECIDED, World, ok, read, write
+from tests.product_development_world import DECIDED, World, ok, write
 from tests.test_product_development_sketch_check import PRODUCT as SKETCHED
 from tests.test_product_development_sketch_check import product
 from tests.test_product_development_sketch_save import (
@@ -459,6 +459,7 @@ def test_a_dropped_link_stays_with_why_and_a_new_one_may_follow(linked: World) -
 def test_show_tells_a_link_from_the_element_the_thing_and_the_file(here: World) -> None:
     links(here, WHEEL, LEVER, "--models", GAGGIA)
     element = said(ok(here, "show", WHEEL))
+    assert "takes after:" in element
     at = element.index("takes after:")
     assert element[at + 1 : at + 3] == [
         f"Brewing lever ({LEVER}), of Gaggia Classica",
