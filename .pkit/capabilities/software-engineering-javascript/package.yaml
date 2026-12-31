@@ -2,13 +2,13 @@ schema_version: 1
 component:
   kind: capability
   name: software-engineering-javascript
-  version: 0.1.0
+  version: 0.2.0rc15
 description: The checks for JavaScript, TypeScript and style sheets for software-engineering's floor of checks — Biome lints and formats the files a change touches and holds functions to limits on size and complexity, patterns of its own refuse writes that could run a script in a page and colours outside the files that hold them, and an adapter counts a file's lines and holds each suppression to its reason, from the project's own packages, under settings a project extends in one line.
 # The floor reads this capability's mandatory mark on its contribution, and the clone's
 # cleanup reads the folder it declares under `rebuilt`, both from the release this
 # capability first ships with; its changeset raises the floor to it (`requires_backbone:
 # release`).
-requires_backbone: ">=2.2.0,<3.0.0"
+requires_backbone: ">=2.2.0,<3.1.0"
 commands:
   check:
     script: scripts/check.py
