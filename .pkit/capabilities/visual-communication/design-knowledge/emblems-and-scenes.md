@@ -16,7 +16,7 @@ The steps are this topic's own.
 1. **Write three things down first:** where the light comes from; the few colours, each a ramp from light to dark that shifts in hue, never through grey, as the topic on light, depth and finish says; and one idea of form that every drawing of the family shares, such as a ridge between a lit side and a shaded one.
 2. **Build a made thing from simple solids.** A lantern is a six-sided prism under a pyramid, and a crown's points stand on a tilted ring. Work out in a script where the corners fall.
 3. **Look at a living or irregular thing.** Leaves, rock and waves come out dull where one rule is repeated. Look at pictures of the thing, and trace none. Write down what the rule would miss, such as the one leaf that folds. With no picture, ask the person for some, or choose another subject.
-4. **Check the silhouette at 48 px,** before any detail. In a copy of the file, group the thing without its ground or its glow, give the group a filter that turns it black, `<feFlood/><feComposite in2="SourceAlpha" operator="in"/>`, and show the copy with `pkit visual produce --drawing`. Thicken what vanishes, and part what runs together.
+4. **Check the silhouette at 64 px,** before any detail. In a copy of the file, group the thing without its ground or its glow, give the group a filter that turns it black, `<feFlood/><feComposite in2="SourceAlpha" operator="in"/>`, and show the copy with `pkit visual produce --drawing`. Thicken what vanishes, and part what runs together.
 5. **Draw from back to front.** Give each plane its tone by how it faces the light. Where one part lies over another, cut its shadow to the shape of the part below. Where two shapes meet along one edge, run the lower on under the upper, or a hairline shows.
 6. **Add the edges and highlights as slivers,** filled shapes that swell and die away, since a line that simply stops looks cheap. Then add two or three exact details to each object, and stop. A group of things, such as fruit in a bowl, reads as one mass first, with one outline and one range of values.
 7. **Look large and small, on light and on dark.** List the faults, and mend each at its cause, never with a patch over it, until the list is short and small.
@@ -74,7 +74,7 @@ Read the first and the third whole. Take the care, the build and how an effect i
 ## Designing and judging by it
 
 - Where does the light come from, and does each plane, shadow and highlight agree with it?
-- Is the thing known at once by its silhouette, at 48 px? Which parts came from one rule repeated, and which shapes touch by accident?
+- Is the thing known at once by its silhouette, at 64 px? Which parts came from one rule repeated, and which shapes touch by accident?
 - Do a figure's feet carry its weight, and do its pose and its face say one thing?
 - Does any colour turn grey as it darkens, or an edge go pale on a dark ground?
 - Which effect could go, and the drawing lose nothing? Could a person name the style from the drawing alone?

@@ -781,10 +781,10 @@ No release fixes the file, so a wish costs no new version, and no review reads i
 
 The designer draws an emblem or a cover scene itself, as one SVG file that a component shows ([visual-communication:DEC-097-svg-drawings] points 1, 7 and 8; [Drawings](files.md#drawings)). The design knowledge holds its method, and shows the level it aims at: [a lantern in four styles](design-knowledge/lanterns/lanterns.jpg).
 
-- **A sentence of yours sets the style,** such as "like an old woodcut", as any wish does. With none, the drawing shows as much light, depth and material as the brand's finish. The designer tells you so once, with a brand's first drawing.
+- **A sentence of yours sets the style,** such as "like an old woodcut", as any wish does. With none, the drawing shows as much light, depth and material as the brand's finish. With a brand's first drawing, the designer tells you once that a sentence of yours changes the style.
 - **One drawing first.** In a new style it draws one, and the rest once you agree. A new style is drawn anew, and keeps the old colours' names where it can, so what a brand gave them still holds.
 - **Looked at before you see it.** It looks at each drawing alone, large and small, on light and on dark, then beside those you accepted in the brand, and then in the piece.
-- **Where Chrome cannot start** on its side, it asks you to run [`pkit visual produce`](#pkit-visual-produce-piece-output) yourself, and reads the pictures that leaves.
+- **Where Chrome cannot start** on its side, it asks you to run [`pkit visual produce --drawing <file>`](#pkit-visual-produce---drawing-file) for a drawing alone, or [`pkit visual produce <piece>`](#pkit-visual-produce-piece-output) for a piece, and reads the pictures that leaves.
 - **Its own work.** It imitates no living artist, and copies or traces no work.
 
 ### Its releases
