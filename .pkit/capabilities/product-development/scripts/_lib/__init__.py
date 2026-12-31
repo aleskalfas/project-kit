@@ -1,8 +1,8 @@
 """The product-development capability's library, which its commands share, in folders by what each
 is for (ADR-129). They stand in one order, and each uses only itself and those before it:
 
-- `common/`: Reading, writing and numbering files, and where each file lies. It knows of a record
-  only its name, its place and which others it names.
+- `common/`: Reading, writing and numbering files, where each file lies, and starting an agent that
+  can only open files. It knows of a record only its name, its place and which others it names.
 - `records/`: What a person writes down, such as principles and choices, and how each is saved and
   confirmed.
 - `research/`: Research notes and reports.
