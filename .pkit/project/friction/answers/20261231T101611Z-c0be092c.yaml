@@ -114,8 +114,10 @@ answers:
       - 20261230T231357Z-0ca08fc3.yaml
       - 20261230T231421Z-cfe8e174.yaml
       - 20261231T001027Z-8d19a4f0.yaml
+      - 20261231T005807Z-d163b406.yaml
+      - 20261231T010947Z-598aa0dd.yaml
     revalidated:
-      at: 2026-12-31T01:10:21Z
+      at: 2026-12-31T10:16:11Z
       outcome: updated
       deferred:
         - anchor:
@@ -125,7 +127,7 @@ answers:
         - anchor:
             kind: record
             value: product-development:DEC-001#3
-          reason: "The README does not say that you decide whether a sketch shows how a real thing worked and which elements are real, which #4360 builds, nor why to go on against a fact review, which #4363 builds. Each describes its own."
+          reason: "The README says that you decide whether a sketch shows how a real thing was and which elements are real, but not yet why to go on against a fact review. #4363 builds the review and describes it."
         - anchor:
             kind: record
             value: product-development:DEC-001#4
@@ -146,10 +148,6 @@ answers:
             kind: record
             value: product-development:DEC-002#3
           reason: "The README's layout of a product's folder shows no fact review and no reading. #4362 builds the reading's file and #4363 the review's, and each describes its own."
-        - anchor:
-            kind: record
-            value: product-development:DEC-002#6
-          reason: "The README does not say that a sketch request names its real elements, their used things and models, each of which must resolve. #4360 builds it and describes what a request holds."
         - anchor:
             kind: record
             value: product-development:DEC-002#7
@@ -177,7 +175,7 @@ answers:
         - anchor:
             kind: record
             value: product-development:DEC-007
-          reason: "The README does not say that a request tells whether its sketch shows how a real thing worked, which #4360 builds, or that such a sketch is reviewed before your yes, which #4363 builds. Each describes its own."
+          reason: "The README says that a request tells whether its sketch shows how a real thing was, but not yet that such a sketch is reviewed before your yes. #4363 builds the review and describes it."
         - anchor:
             kind: record
             value: product-development:DEC-007#10
@@ -185,19 +183,11 @@ answers:
         - anchor:
             kind: record
             value: product-development:DEC-007#5
-          reason: "The README's account of a request lacks whether the sketch shows how a real thing worked, which #4360 builds, and that such a request is written with its fact review and not started once its words changed, which #4363 builds. Each describes its own."
+          reason: "The README's account of a request says whether the sketch shows how a real thing was, but not yet that such a request is written with its fact review and not started once its words changed. #4363 builds both and describes them."
         - anchor:
             kind: record
             value: product-development:DEC-007#9
           reason: "The README does not say that the guide shows what the fact review found before it asks for your yes. #4365 builds it and describes what you see."
-        - anchor:
-            kind: record
-            value: product-development:DEC-010
-          reason: "Deferred until #4355 describes the page of all of a product's pictures as built, which the record decides. No command builds it yet. A picture's label and its short name are built and described, and what else the README says of field pictures stands."
-        - anchor:
-            kind: record
-            value: product-development:DEC-010#6
-          reason: "Deferred until #4355 describes the page of all of a product's pictures as built, which the point now leads to. What the README says of the page of one report stands."
         - anchor:
             kind: record
             value: product-development:DEC-011
@@ -205,4 +195,4 @@ answers:
         - anchor:
             kind: record
             value: product-development:DEC-011#5
-          reason: "Deferred until #4357 describes the page of all of a product's pictures as one that opens without a script and says that search then does not work. No command builds that page yet, and what the README says of the pages there are stands."
+          reason: "Deferred until #4357 describes how the guide sends the page of all of a product's pictures, which opens without a script and says that search then does not work. What the README says of the page itself, and of the pages sent today, stands."
