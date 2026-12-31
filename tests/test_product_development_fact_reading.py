@@ -7,6 +7,7 @@ from the file and the brief it was handed."""
 from __future__ import annotations
 
 import dataclasses
+import itertools
 import json
 import re
 import time
@@ -805,7 +806,7 @@ def test_no_file_of_several_passages_is_ever_read_twice_as_it_was_and_the_readin
     with_it = [frozenset(f) for f in map(in_file, reviewer.handed) if "page-7" in f]
     several = [each for each in with_it if len(each) > 1]
     assert len(set(several)) == len(several) and with_it.count(frozenset({"page-7"})) == 2
-    assert all(later < earlier for earlier, later in zip(several, several[1:], strict=False))
+    assert all(later < earlier for earlier, later in itertools.pairwise(several))
 
     assert "Read 11 of the 12 passages." in told[-1]
     assert "Not read, and not tried again, 1 passage, `page-7`" in told[-1]
