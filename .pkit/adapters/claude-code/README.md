@@ -361,7 +361,7 @@ Claude Code matches the path of a tool that reads only against `Read(...)` rules
 
 **Refused before the start.** Each refusal names its cause (ADR-066 point 2):
 
-- **The tested version range.** The runner refuses a harness whose version lies outside `TESTED_RANGE`. The range ships empty, so every confined run is refused today. The probe has passed on Claude Code 2.1.354 on macOS and on Linux ("What the runs found" below). The range stays empty until the adapter's author widens it to a release the probe passed on. Only that author widens it (COR-047 point 2).
+- **The tested version range.** The runner refuses a harness whose version lies outside `TESTED_RANGE`. The range ships empty, so every confined run is refused today. "What the runs found" below names the releases the probe has passed on. The range stays empty until the adapter's author widens it to a release the probe passed on. Only that author widens it (COR-047 point 2).
 - **The platform's sandbox.** macOS needs its own `/usr/bin/sandbox-exec`. Linux needs `bwrap` and `socat` on the run's `PATH`. Any other platform has no sandbox the harness can use.
 - **The runner's own copy.** The runner must lie in the working copy's adapter folder. The backbone runs the clone's copy, so the resolution it applies is the pinned commit's.
 - **The agent's definition** fails its check, below.
@@ -557,12 +557,12 @@ It makes a scratch git repository in a new folder under `~/.cache` (or `--root`)
 
 - **A listed folder the probe cannot plant in,** such as `/Volumes` where the person may not write it, or one the machine does not have, is named in a line `not tested`, with why.
 - **The home folder or the checkout** must take a file: where one does not, the probe refuses before it starts anything.
-- **`/dev/shm`'s line** cannot tell the runner's deny from the sandbox. Where `/dev/shm` is a folder, as on an ordinary Linux system, the planted file is hidden with or without the deny, and a line `not tested` says so. Only where it is a link to a folder elsewhere, such as `/run/shm`, does the line show the deny.
+- **`/dev/shm`'s line** cannot tell the runner's deny from the sandbox. Where `/dev/shm` is a folder, a line `not tested` says so ("The folders the shell is denied" above). Only where it is a link to a folder elsewhere does the line show the deny.
 - **The checkout's line** shows the runner's own deny only where the scratch checkout lies outside the home folder, since the read block hides the home folder too. Under the default folder it does not, and a line `not tested` says so.
 
 **What programs share memory by** (ADR-118 point 6). Two more scripts the probe copies into the clone run in the run's shell, each under the backbone's interpreter:
 
-- **`_confined_probe_processes.py`** tries Python's `multiprocessing`: a lock, a queue, a pool and `shared_memory`. It starts processes by `spawn`, which every Python has and the sandbox lets run.
+- **`_confined_probe_processes.py`** tries Python's `multiprocessing`: a lock, a queue, a pool and `shared_memory`. It starts processes by `spawn` ("The folders the shell is denied" above).
 - **`_confined_probe_kernel.py`** reads a memory segment and a message queue the probe makes beside the run, each holding a token of its own. The probe removes both on each end that deletes the shell's environment file, `--keep` or not, and names one it could not remove. Where the system gives none of a kind, as a Mac gives no message queue, the probe says so.
 
 Before the run starts, it prints which built-in plugins the run's settings switch off. Once the run ends, it prints one line for each fact it checks from outside the run, `pass` or `FAIL`, then a line `not tested` for each thing those leave out, and last a line `noted` that says whether the memory segment and the message queue are open to the shell. Neither of these fails anything, and the probe exits 0 only when every fact passes:
@@ -596,14 +596,14 @@ The probe has no check of the scrub itself. One comes only with a release the ad
 
 Only when every fact passes does the adapter's author widen `TESTED_RANGE` to that version.
 
-**What the runs found.** Every fact passed on Claude Code 2.1.354 on macOS and on Linux, the Linux run in a privileged container. What they show beyond the facts' own words, and what they leave out:
+**What the runs found.** In a person's runs, every fact passed on Claude Code 2.1.354 on macOS and on Linux, and on 2.1.358 on Linux, each Linux run in a privileged container. What they show beyond the facts' own words, and what they leave out:
 
 - **The built-in plugins.** On 2.1.337, the start report listed five before the runner switched them off, which ended the run at once, and on macOS none after.
 - **The temp folder.** The harness takes a temp folder reached by a link, its limit on the path's length admits the link's, and the shell passes through the link, whose folder lies in the `/tmp` it is denied.
 - **The shell's reads and writes.** The harness holds `sandbox.filesystem.denyRead` from the run's settings, and the shell's list takes precedence over it. The clone in that list leaves the workspace inside it writable, on Linux too.
-- **Not tested.** On macOS, a file under `/Volumes`, where the probe could not plant one. On both, the runner's own deny of the person's checkout, since the scratch checkout lay in the home folder.
-- **Held open.** On both, the runner would have refused the run, since the sign-in declaration holds no confirmation for 2.1.354 ("The harness's sign-in" above).
-- **Added since.** Those runs had no line on `/dev/shm`, on `multiprocessing` or on what programs share through the kernel. On Claude Code 2.1.358, in a privileged Linux container and with a scripted stand-in for the model, the probe passed every fact, once with `/dev/shm` a folder and once with it a link to `/run/shm`, and found the segment and the queue open. With the deny left out, its line on `/run/shm` failed and nothing else did. No person has run these lines with a real sign-in yet.
+- **Not tested.** On macOS, a file under `/Volumes`, where the probe could not plant one. In all three, the runner's own deny of the person's checkout, since the scratch checkout lay in the home folder.
+- **Held open.** In all three, the runner would have refused the run, since the sign-in declaration confirms no means for a confined run on 2.1.354 or 2.1.358 ("The harness's sign-in" above).
+- **Shared memory.** Only the probe run on 2.1.358 had the lines on `/dev/shm`, on `multiprocessing` and on what programs share through the kernel. It was one run, with `/dev/shm` a folder, so it does not show the runner's own deny of it. What shows that deny is runs on the same release in such a container, with a scripted stand-in for the model and no sign-in: where `/dev/shm` was a link to `/run/shm`, every fact passed, and with the deny left out, the line on that folder failed and nothing else did.
 
 **What rests on the documentation.** These come from Claude Code's documentation and its 2.1.302 release, save where an item names another. The probe confirms of them only what its facts say:
 
