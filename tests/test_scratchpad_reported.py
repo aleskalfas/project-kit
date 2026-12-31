@@ -13,7 +13,7 @@ from click.testing import CliRunner
 
 import project_kit.cli as cli_mod
 import project_kit.report as rep
-from project_kit import scratchpads
+from project_kit import scratchpad_commands, scratchpads
 from project_kit.acting_account import Reading
 from project_kit.cli import main
 
@@ -558,6 +558,7 @@ def test_resolve_ref_reads_state_title_url_in_one_gh_read(
 @pytest.fixture
 def cli_target(kit_target: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(cli_mod, "find_target_root", lambda: kit_target)
+    monkeypatch.setattr(scratchpad_commands, "find_target_root", lambda: kit_target)
     return kit_target
 
 

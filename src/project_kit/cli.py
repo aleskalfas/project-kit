@@ -38,6 +38,7 @@ from project_kit.install import (
     source_checkout_root,
     sync_remedy,
 )
+from project_kit.scratchpad_commands import echo_moved, scratchpad
 
 
 class _OnFirstUse:
@@ -133,12 +134,7 @@ if TYPE_CHECKING:
         stamp_capability,
         stamp_migration,
     )
-    from project_kit.scratchpads import (
-        stamp_new_scratchpad,
-        stamp_reported,
-        transition_to_done,
-        transition_to_dropped,
-    )
+    from project_kit.scratchpads import stamp_new_scratchpad, stamp_reported
     from project_kit.status import report_status
     from project_kit.storyboards import ArtifactKind, stamp_new_storyboard
     from project_kit.stranded_migrations import refuse_stranded_scripts
@@ -210,8 +206,6 @@ else:
     stamp_migration = _OnFirstUse("project_kit.scaffolds", "stamp_migration")
     stamp_new_scratchpad = _OnFirstUse("project_kit.scratchpads", "stamp_new_scratchpad")
     stamp_reported = _OnFirstUse("project_kit.scratchpads", "stamp_reported")
-    transition_to_done = _OnFirstUse("project_kit.scratchpads", "transition_to_done")
-    transition_to_dropped = _OnFirstUse("project_kit.scratchpads", "transition_to_dropped")
     report_status = _OnFirstUse("project_kit.status", "report_status")
     stamp_new_storyboard = _OnFirstUse("project_kit.storyboards", "stamp_new_storyboard")
     refuse_stranded_scripts = _OnFirstUse(
@@ -6105,10 +6099,7 @@ def _stamp_reported_after_post(
         )
         return
     if stamp.src != stamp.dst:
-        click.echo(
-            f"Stamped reported: {stamp.src.relative_to(target_root)} -> "
-            f"{stamp.dst.relative_to(target_root)}"
-        )
+        echo_moved("Stamped reported", target_root, stamp.src, stamp.dst)
     elif stamp.added:
         click.echo(f"Recorded {', '.join(stamp.added)} on {stamp.dst.relative_to(target_root)}")
 
@@ -11267,145 +11258,7 @@ def new_scratchpad(slug: str, dry_run: bool) -> None:
     click.echo(f"{verb}: {rel}")
 
 
-@main.group()
-def scratchpad() -> None:
-    """Manage scratchpad notes (per COR-012 + COR-043): retire notes to done or
-    dropped, stamp them reported, and list them with live upstream read-back."""
-
-
-@scratchpad.command("done")
-@click.argument("slug")
-@click.option(
-    "--produced",
-    multiple=True,
-    metavar="REF",
-    help="Artifact reference the note produced (record ID, file path, or URL). Repeatable.",
-)
-@click.option(
-    "--dry-run",
-    is_flag=True,
-    default=False,
-    help="Show what would change without moving the file or writing frontmatter.",
-)
-def scratchpad_done(slug: str, produced: tuple[str, ...], dry_run: bool) -> None:
-    """Move an active scratchpad note to done/, appending retired/produced frontmatter."""
-    target_root = find_target_root()
-    if target_root is None:
-        raise click.ClickException("not in a project tree.")
-    src, dst = transition_to_done(target_root, slug=slug, produced=produced, dry_run=dry_run)
-    src_rel = src.relative_to(target_root)
-    dst_rel = dst.relative_to(target_root)
-    verb = "Would move" if dry_run else "Moved"
-    click.echo(f"{verb}: {src_rel} -> {dst_rel}")
-
-
-@scratchpad.command("drop")
-@click.argument("slug")
-@click.option(
-    "--dry-run",
-    is_flag=True,
-    default=False,
-    help="Show what would change without moving the file or writing frontmatter.",
-)
-def scratchpad_drop(slug: str, dry_run: bool) -> None:
-    """Move an active scratchpad note to dropped/, appending retired frontmatter."""
-    target_root = find_target_root()
-    if target_root is None:
-        raise click.ClickException("not in a project tree.")
-    src, dst = transition_to_dropped(target_root, slug=slug, dry_run=dry_run)
-    src_rel = src.relative_to(target_root)
-    dst_rel = dst.relative_to(target_root)
-    verb = "Would move" if dry_run else "Moved"
-    click.echo(f"{verb}: {src_rel} -> {dst_rel}")
-
-
-@scratchpad.command("reported")
-@click.argument("slug")
-@click.argument("refs", nargs=-1, required=True)
-@click.option(
-    "--dry-run",
-    is_flag=True,
-    default=False,
-    help="Show what would change without moving the file or writing frontmatter.",
-)
-def scratchpad_reported(slug: str, refs: tuple[str, ...], dry_run: bool) -> None:
-    """Manually stamp a note as sent through the report channel (per COR-043).
-
-    Moves an active note to the lazily-created reported/ and records the issue
-    REFS (owner/repo#N, or a GitHub issue URL — normalised), the date, and a
-    content hash of the file as sent. On an already-reported note, appends the
-    refs not yet recorded (idempotent for duplicates) and re-anchors the hash.
-    Covers URL-path posts (the compose flow ends by naming this exact
-    command as the required follow-up, #664) and retroactive marking — the
-    automatic stamp happens on a successful `pkit report` API post (direct
-    or via `report submit`).
-    """
-    target_root = find_target_root()
-    if target_root is None:
-        raise click.ClickException("not in a project tree.")
-    stamp = stamp_reported(target_root, slug, refs, dry_run=dry_run)
-    if not stamp.added:
-        click.echo(
-            f"Already recorded: {', '.join(stamp.duplicate)} on "
-            f"{stamp.dst.relative_to(target_root)} — nothing to do."
-        )
-        return
-    if stamp.src != stamp.dst:
-        verb = "Would move" if dry_run else "Moved"
-        click.echo(
-            f"{verb}: {stamp.src.relative_to(target_root)} -> {stamp.dst.relative_to(target_root)}"
-        )
-    verb = "Would record" if dry_run else "Recorded"
-    click.echo(f"{verb}: {', '.join(stamp.added)}")
-    if stamp.duplicate:
-        click.echo(f"Already recorded: {', '.join(stamp.duplicate)}")
-
-
-@scratchpad.command("list")
-def scratchpad_list() -> None:
-    """List scratchpad notes by state (per COR-012 + COR-043).
-
-    Reported notes resolve their upstream refs live via gh — pull-only,
-    nothing stored; offline degrades to "state unknown" — flag divergence
-    from the stamped hash, and prompt retirement when every ref is closed
-    (never auto-retired: retirement stays a human gesture).
-    """
-    target_root = find_target_root()
-    if target_root is None:
-        raise click.ClickException("not in a project tree.")
-    entries = scratchpads.list_notes(target_root)
-    if not entries:
-        click.echo("No scratchpad notes.")
-        return
-    for folder in ("active", "reported", "done", "dropped"):
-        group = [e for e in entries if e.folder == folder]
-        if not group:
-            continue
-        click.echo(f"{folder}/")
-        for entry in group:
-            if folder != "reported":
-                click.echo(f"  {entry.name}")
-                continue
-            refs_text = ", ".join(_reported_ref_text(r) for r in entry.refs) or "(no refs recorded)"
-            drift = "  [modified since reported]" if entry.drifted else ""
-            click.echo(f"  {entry.name}  -> {refs_text}{drift}")
-            if entry.refs and all(r.state == "closed" for r in entry.refs):
-                produced = " ".join(f"--produced {r.ref}" for r in entry.refs)
-                click.echo(
-                    "      all refs closed — retire with: pkit scratchpad done "
-                    f"{scratchpads.note_slug(entry.name)} {produced}"
-                )
-
-
-def _reported_ref_text(r: scratchpads.ReportedRefState) -> str:
-    """One resolved ref in a `scratchpad list` row (#678): ref + state, plus
-    the issue's title and URL when the live read resolved them — so the
-    listing says WHAT was reported, matching the report side's rollup rows.
-    Offline/unresolved degrades to ref + state exactly as before."""
-    state = "state unknown" if r.state == "unknown" else r.state
-    if r.title or r.url:
-        return f"{r.ref} ({state}) {r.title}  ({r.url})"
-    return f"{r.ref} ({state})"
+main.add_command(scratchpad)
 
 
 def _cast_area_variant(value: str) -> AreaVariant:

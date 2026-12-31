@@ -8,28 +8,35 @@ upstream read-back. The conversational layer (slug judgement, topic
 boundary, body-drafting opening) is the `scratchpad-author` skill's job
 per COR-005's "Skill / command pairing".
 
+What an open note says of itself — a person's go, the next question, what it
+produced — is `scratchpad_progress`, which reads this module and never the
+other way round. How a note's file moves, with the folder beside it, is
+`scratchpad_moves`.
+
 It also holds the `scratchpad` member of `pkit validate` (`outcome`): a note
-lies in one state folder, the folder being its state (COR-012).
+lies in one state folder, the folder being its state (COR-012), and the folder
+beside it lies there too (COR-086 point 5).
 """
 
 from __future__ import annotations
 
-import contextlib
 import datetime as _dt
 import hashlib
 import io
 import json
 import re
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import click
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 from ruamel.yaml.nodes import MappingNode, ScalarNode
 
+from project_kit import scratchpad_moves
 from project_kit.validators import Finding, Outcome
 
 RetiredState = Literal["done", "dropped"]
@@ -39,7 +46,7 @@ _SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 #: All state folders, most-specific-first for slug resolution. `reported/` is
 #: the optional side-state of active (COR-043): lazily created, removed when
 #: it empties.
-_ALL_STATES = ("active", "reported", "done", "dropped")
+ALL_STATES = ("active", "reported", "done", "dropped")
 
 #: The fields a note's first stamp writes in its front matter, as
 #: `_insert_reported_frontmatter` lays them out (COR-043 point 3). `project`
@@ -59,6 +66,16 @@ _ISSUE_REF_RE = re.compile(r"^[A-Za-z0-9][\w.-]*/[A-Za-z0-9][\w.-]*#\d+$")
 _ISSUE_URL_RE = re.compile(r"^https?://github\.com/([^/\s]+)/([^/\s]+)/issues/(\d+)/?(?:[?#].*)?$")
 
 
+#: A line width no front matter reaches, so a long question stays on one line.
+_UNFOLDED = 1_000_000
+
+#: An open note's front-matter field for the one question that comes next
+#: (COR-086 point 3), which retiring the note removes.
+NEXT_FIELD = "next"
+
+#: The heading of a note's body that holds each go (COR-086 point 2).
+GO_HEADING = "What may be tried or built"
+
 ACTIVE_TEMPLATE = """\
 ---
 authors:
@@ -67,6 +84,30 @@ started: {today}
 ---
 
 # {title}
+
+## What is settled
+
+<!-- Each answer reached so far, with its date. -->
+
+## What we want, and why now
+
+<!-- The question, and what makes it worth answering now. -->
+
+## What we know
+
+<!-- How things stand today, each fact with where it comes from. -->
+
+## The possibilities
+
+<!-- Every way we can see, side by side, for a person to read and add to. -->
+
+## What we believe, and what would show it wrong
+
+<!-- What we expect of each way, and the result that would make us give it up. -->
+
+## {go_heading}
+
+<!-- Each go of a person who has read the possibilities, entered by `pkit scratchpad go`. -->
 """
 
 
@@ -76,7 +117,8 @@ def stamp_new_scratchpad(target_root: Path, slug: str, dry_run: bool = False) ->
     Path: `.pkit/scratchpad/active/<YYYY-MM-DD>-<slug>.md`. Frontmatter
     is seeded with `authors` (from git config) and `started` (today).
     Body opens with a level-1 heading derived from the slug — the author
-    edits it on first pass.
+    edits it on first pass — and holds the area's headings, each empty
+    but for a comment that says what belongs there.
     """
     _validate_slug(slug)
     scratchpad_dir = target_root / ".pkit" / "scratchpad"
@@ -102,7 +144,9 @@ def stamp_new_scratchpad(target_root: Path, slug: str, dry_run: bool = False) ->
         )
 
     title = _slug_to_title(slug)
-    content = ACTIVE_TEMPLATE.format(author=_resolve_author(), today=today, title=title)
+    content = ACTIVE_TEMPLATE.format(
+        author=_resolve_author(), today=today, title=title, go_heading=GO_HEADING
+    )
     if not dry_run:
         target.write_text(content, encoding="utf-8")
     return target
@@ -114,12 +158,17 @@ def transition_to_done(
     produced: tuple[str, ...] = (),
     dry_run: bool = False,
 ) -> tuple[Path, Path]:
-    """Move a note from active/ (or reported/) to done/, appending retired/produced frontmatter."""
+    """Move a note from active/ (or reported/) to done/, with the folder beside it.
+
+    Writes `retired`, adds `produced` to what the note names already, and removes
+    its next question."""
     return _transition(target_root, slug, "done", produced=produced, dry_run=dry_run)
 
 
 def transition_to_dropped(target_root: Path, slug: str, dry_run: bool = False) -> tuple[Path, Path]:
-    """Move a note from active/ (or reported/) to dropped/, appending retired frontmatter."""
+    """Move a note from active/ (or reported/) to dropped/, with the folder beside it.
+
+    Writes `retired`, and removes the note's next question."""
     return _transition(target_root, slug, "dropped", produced=(), dry_run=dry_run)
 
 
@@ -149,43 +198,59 @@ def _transition(
             f"{scratchpad_dir.relative_to(target_root)}."
         )
 
-    dst_dir = scratchpad_dir / to_state
-    dst = dst_dir / src.name
-    if dst.exists():
-        raise click.ClickException(f"target already exists at {dst.relative_to(target_root)}.")
+    dst = scratchpad_dir / to_state / src.name
+    scratchpad_moves.refuse_blocked(src, dst)
 
     new_content = _add_retirement_frontmatter(src.read_text(encoding="utf-8"), produced=produced)
     if not dry_run:
-        dst_dir.mkdir(parents=True, exist_ok=True)
-        dst.write_text(new_content, encoding="utf-8")
-        src.unlink()
-        _remove_reported_dir_if_empty(src.parent)
+        scratchpad_moves.move_note(src, dst, new_content)
     return src, dst
 
 
-def _remove_reported_dir_if_empty(directory: Path) -> None:
-    """Drop a now-empty `reported/` — the directory is lazy (COR-043): created
-    when the first note enters, removed when it empties. Best-effort (a stray
-    non-note file simply keeps the directory)."""
-    if directory.name != "reported":
-        return
-    with contextlib.suppress(OSError):
-        directory.rmdir()
-
-
 def _add_retirement_frontmatter(content: str, *, produced: tuple[str, ...]) -> str:
-    """Parse YAML frontmatter, append `retired` (and optionally `produced`), re-serialise."""
-    yaml = YAML()
-    yaml.preserve_quotes = True
-    # Match the indentation style of the stamped active-state notes:
-    #   authors:
-    #     - Name <email>
-    yaml.indent(mapping=2, sequence=4, offset=2)
+    """The note with `retired`, what it produced, and no next question."""
 
-    fm_yaml, body = _split_frontmatter(content)
+    def retire(data: dict[str, Any]) -> None:
+        # Use a date object (not a string) so ruamel.yaml serialises bare
+        # (`retired: 2026-05-12`), not quoted (`retired: '2026-05-12'`).
+        data["retired"] = _today_date()
+        add_produced(data, produced)
+        data.pop(NEXT_FIELD, None)
+
+    return edit_front_matter(content, retire)
+
+
+def produced_places(data: dict[str, Any]) -> tuple[str, ...]:
+    """Each place the front matter `data` names under `produced`, a lone one included."""
+    held: object = data.get("produced")
+    if held is None:
+        return ()
+    if isinstance(held, list):
+        return tuple(str(place) for place in cast("list[object]", held))
+    if isinstance(held, dict):
+        raise click.ClickException("the note's `produced` is no list. Make it one, then run again.")
+    return (str(held),)
+
+
+def add_produced(data: dict[str, Any], refs: tuple[str, ...]) -> tuple[str, ...]:
+    """Add to `produced` each of `refs` that the front matter `data` does not name
+    yet, and return those added."""
+    named = produced_places(data)
+    added = tuple(ref for ref in dict.fromkeys(refs) if ref not in named)
+    if added and isinstance(data.get("produced"), list):
+        data["produced"].extend(added)  # in place, so a comment in the list stays
+    elif added:
+        data["produced"] = [*named, *added]
+    return added
+
+
+def load_front_matter(content: str) -> dict[str, Any]:
+    """The note's front matter, keeping its order and comments through `edit_front_matter`;
+    refused where there is none, it holds a key twice, or it is no YAML mapping."""
+    fm_yaml, _body = _split_frontmatter(content)
     _refuse_keys_held_twice(_frontmatter_keys(content))
     try:
-        data = yaml.load(io.StringIO(fm_yaml)) or {}
+        data: Any = _round_trip_yaml().load(io.StringIO(fm_yaml)) or {}
     except YAMLError as exc:
         problem = getattr(exc, "problem", None) or exc
         raise click.ClickException(
@@ -193,16 +258,28 @@ def _add_retirement_frontmatter(content: str, *, produced: tuple[str, ...]) -> s
         ) from None
     if not isinstance(data, dict):
         raise click.ClickException("scratchpad note has malformed frontmatter (not a mapping).")
+    return cast("dict[str, Any]", data)
 
-    # Use a date object (not a string) so ruamel.yaml serialises bare
-    # (`retired: 2026-05-12`), not quoted (`retired: '2026-05-12'`).
-    data["retired"] = _today_date()
-    if produced:
-        data["produced"] = list(produced)
 
+def edit_front_matter(content: str, change: Callable[[dict[str, Any]], object]) -> str:
+    """The note with `change` applied to its front matter, its body as it was."""
+    data = load_front_matter(content)
+    change(data)
     out = io.StringIO()
-    yaml.dump(data, out)
+    _round_trip_yaml().dump(data, out)
+    _fm_yaml, body = _split_frontmatter(content)
     return f"---\n{out.getvalue()}---\n\n{body}"
+
+
+def _round_trip_yaml() -> Any:
+    yaml: Any = YAML()
+    yaml.preserve_quotes = True
+    # Match the indentation style of the stamped active-state notes:
+    #   authors:
+    #     - Name <email>
+    yaml.indent(mapping=2, sequence=4, offset=2)
+    yaml.width = _UNFOLDED
+    return yaml
 
 
 def _split_frontmatter(content: str) -> tuple[str, str]:
@@ -247,7 +324,7 @@ def _resolve_in_state(state_dir: Path, slug: str) -> Path | None:
 def _find_in_any_state(scratchpad_dir: Path, slug: str) -> Path | None:
     """The first note, searching every state folder (incl. the reported
     side-state), that holds this whole slug."""
-    for state in _ALL_STATES:
+    for state in ALL_STATES:
         state_dir = scratchpad_dir / state
         if not state_dir.is_dir():
             continue
@@ -352,7 +429,8 @@ def stamp_reported(
 ) -> ReportedStamp:
     """Stamp a note as sent through the report channel (COR-043).
 
-    From `active/`: move to the lazily-created `reported/`, appending
+    From `active/`: move to the lazily-created `reported/`, with the folder
+    beside it (neither sent nor hashed, COR-086 point 5), appending
     `reported` (today), `reported_to` (normalized refs), `reported_hash`
     (SHA-256 of the full file as it was at send time), and optionally
     `project`/`workstream`. On an already-reported note: append the refs not
@@ -402,8 +480,7 @@ def stamp_reported(
         )
 
     dst = scratchpad_dir / "reported" / src.name
-    if dst.exists():
-        raise click.ClickException(f"target already exists at {dst.relative_to(target_root)}.")
+    scratchpad_moves.refuse_blocked(src, dst)
     _refuse_unrecordable(content, first=True, project=project, workstream=workstream)
     new_content = _insert_reported_frontmatter(
         content,
@@ -414,9 +491,7 @@ def stamp_reported(
         workstream=workstream,
     )
     if not dry_run:
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_text(new_content, encoding="utf-8")
-        src.unlink()
+        scratchpad_moves.move_note(src, dst, new_content)
     return ReportedStamp(src, dst, tuple(normalized), ())
 
 
@@ -429,12 +504,13 @@ def refuse_unrecordable_send(
     workstream: str | None = None,
 ) -> None:
     """Refuse, before a report sends `note`, a send that its stamp would refuse
-    to record (`_refuse_unrecordable`), so nothing is posted that the note
-    cannot record (#2923). `project` and `workstream` are what the stamp would
-    write. A note outside `active/` and `reported/` is never stamped, and is
+    to record (`_refuse_unrecordable`), or whose move is blocked, so nothing is
+    posted that the note cannot record (#2923). `project` and `workstream` are
+    what the stamp would write. A note outside `active/` and `reported/` is never stamped, and is
     never refused here."""
     area = target_root / ".pkit" / "scratchpad"
     if note.parent == area / "active":
+        scratchpad_moves.refuse_blocked(note, area / "reported" / note.name)
         _refuse_unrecordable(content, first=True, project=project, workstream=workstream)
     elif note.parent == area / "reported":
         _refuse_unrecordable(content, first=False)
@@ -490,11 +566,11 @@ def list_notes(target_root: Path) -> list[NoteEntry]:
     stored — COR-043; offline degrades to "unknown") and a drift flag."""
     scratchpad_dir = target_root / ".pkit" / "scratchpad"
     entries: list[NoteEntry] = []
-    for state in _ALL_STATES:
+    for state in ALL_STATES:
         state_dir = scratchpad_dir / state
         if not state_dir.is_dir():
             continue
-        for path in sorted(state_dir.glob("*.md")):
+        for path in sorted(p for p in state_dir.glob("*.md") if p.is_file()):
             if state != "reported":
                 entries.append(NoteEntry(path.name, state))
                 continue
@@ -508,11 +584,12 @@ def outcome(target_root: Path) -> Outcome:
     """The `scratchpad` member of `pkit validate`: each note lies in one state
     folder, which is its state (COR-012). A slug whose notes lie in more than
     one state folder is an error, one for each such slug, naming each of its
-    files. Two notes of one slug in one folder are not this member's concern.
-    Only `.md` files are notes."""
+    files. So is the folder beside a note where it lies in another state than the
+    note (COR-086 point 5); a folder with no note is left alone. Two notes of one
+    slug in one folder are not this member's concern. Only `.md` files are notes."""
     scratchpad_dir = target_root / ".pkit" / "scratchpad"
     by_slug: dict[str, list[Path]] = {}
-    for state in _ALL_STATES:
+    for state in ALL_STATES:
         state_dir = scratchpad_dir / state
         if not state_dir.is_dir():
             continue
@@ -532,9 +609,20 @@ def outcome(target_root: Path) -> Outcome:
                     "of its state, and remove or rename each other file.",
                 )
             )
-    notes = sum(len(paths) for paths in by_slug.values())
+    notes = [path for paths in by_slug.values() for path in paths]
+    states_held = [scratchpad_dir / state for state in ALL_STATES]
+    for folder, note in scratchpad_moves.folders_apart(notes, states_held):
+        findings.append(
+            Finding(
+                folder.relative_to(target_root).as_posix(),
+                f"this folder lies in another state than its note, "
+                f"{note.relative_to(target_root).as_posix()}. A note's folder moves with it "
+                "(COR-086 point 5). Move the folder beside its note, or run the command that "
+                "was moving the note again.",
+            )
+        )
     return Outcome(
-        (f"{notes} scratchpad note(s) checked; {len(findings)} error(s).",),
+        (f"{len(notes)} scratchpad note(s) checked; {len(findings)} error(s).",),
         tuple(findings),
     )
 
