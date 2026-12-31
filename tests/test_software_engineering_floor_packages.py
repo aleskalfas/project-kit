@@ -235,18 +235,22 @@ def test_a_change_that_breaks_a_caller_of_the_projects_own_package_fails(
 
 @pytest.mark.process(PROCESS)
 @pytest.mark.usefixtures("pkit_on_path")
-@pytest.mark.parametrize("committed", [False, True], ids=["the working tree", "a commit"])
+@pytest.mark.parametrize("how", ["unstaged", "staged", "committed"])
 def test_a_package_of_the_projects_own_the_change_moves_leads_where_the_base_has_it(
-    project: Project, committed: bool
+    project: Project, how: str
 ) -> None:
     """The installed link names the package's new folder, which the base's copy does not
-    hold: there it leads to the folder git says the package was moved from, so the call the
-    change broke is new. The package's settings, a file of the bundle's environment, follow it
-    there too."""
+    hold: there it leads to the folder the package was moved from, so the call the change
+    broke is new, whether git sees the move as renames or, unstaged, does not. The package's
+    settings, a file of the bundle's environment, follow it there too."""
     project.bundle({**ENTRY, "environment": ["**/web.toml"]})
     manifest = {"packages/shared/package.json": "shared\n", "packages/shared/web.toml": "a = 1\n"}
     base = project.repo.commit("its manifest", manifest)
-    project.repo.git("mv", "packages/shared", "packages/common")
+    committed = how == "committed"
+    if how == "unstaged":
+        (project.root / "packages" / "shared").rename(project.root / "packages" / "common")
+    else:
+        project.repo.git("mv", "packages/shared", "packages/common")
     project.repo.write(
         {"packages/common/index.ts": "takes 2\n", "packages/common/web.toml": "a = 2\n"}
     )
@@ -255,7 +259,7 @@ def test_a_package_of_the_projects_own_the_change_moves_leads_where_the_base_has
     args = ["--base", base]
     if committed:
         args += ["--head", project.repo.commit("moved", files=None)]
-    else:
+    elif how == "staged":
         project.repo.git("add", "--all")
     found = project.check(*args)
     copies = project.copies()

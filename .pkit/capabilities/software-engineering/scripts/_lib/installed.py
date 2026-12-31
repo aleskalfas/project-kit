@@ -13,7 +13,8 @@ A bundle's entry names the folder its language's packages are installed in, such
   checkout or another of the repository's. In the copy it leads to the same path there, by a
   relative link, so a copy of the copy keeps its own. Where the base holds no file there,
   since the change moved the package, it leads in a copy of the base to the folder the
-  change moved it from, which git's renames of its files name (`moved_from`).
+  change moved it from (`Change.moved_from`): the one git's renames of its files name, or
+  else the one whose files at the same paths in it the change removed, staged or not.
 - **Not linked, and reported** (`Unlinked`): an installed folder that is itself a link, and a
   package that leads out of the tree to anything else.
 - **Where a link is laid** (`Installed.lay`): only in a folder the copy holds, through no
@@ -106,7 +107,24 @@ class Change:
         there from another and the base holds no file in it; else None."""
         if any(_inside(path, folder) for path in self.base):
             return None
-        return moved_from(folder, self.renamed)
+        return moved_from(folder, self.renamed) or self._removed_from(folder)
+
+    def _removed_from(self, folder: str) -> str | None:
+        """The folder whose files the change removed at the paths the head holds in `folder`,
+        as a move git does not see as renames leaves them, unstaged or too changed to pair:
+        the one that held most of them. None where none did, or two held as many."""
+        inside = PurePosixPath(folder)
+        held = {PurePosixPath(p).relative_to(inside) for p in self.head if _inside(p, folder)}
+        counted: Counter[str] = Counter()
+        for path in self.base - self.head:
+            pure = PurePosixPath(path)
+            for above in pure.parents:
+                if above.parts and pure.relative_to(above) in held:
+                    counted[above.as_posix()] += 1
+        ranked = counted.most_common(2)
+        if not ranked or (len(ranked) == 2 and ranked[0][1] == ranked[1][1]):
+            return None
+        return ranked[0][0]
 
 
 def find(root: Path, checkouts: Iterable[str], names: Iterable[str], change: Change) -> Installed:
