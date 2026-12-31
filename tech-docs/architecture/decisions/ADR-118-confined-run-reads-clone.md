@@ -80,7 +80,7 @@ A release on which the harness ignores either list, or on which any of these fai
 ### 5. Writes, working runs and mismatched releases
 
 - **Writes stay as they are.** A listed path does not become a working directory, the run's write rules name only the workspace (ADR-066 point 5), the run's mode refuses a file-tool write no rule allows, and the sandbox's write set is the workspace and the temp folder (ADR-066 point 6). So neither list opens a write.
-- **A working run takes none of this.** It replaces ADR-066 point 6, and does not turn the block on (ADR-073 points 3 and 4). A working run that turned the block on would need a record of its own, since the shell's list would override that run's denies within it.
+- **A working run takes none of this.** It replaces ADR-066 point 6, and does not turn the block on (ADR-073 points 3 and 4). A working run that turned the block on would need a record of its own, since the shell's list would override that run's denies within it. The harness's setting that blocks only the file tools' reads is not that block, and a working run takes it (ADR-120 point 2) (refinement per [ADR-120](ADR-120-sign-in-kept-from-commands.md)).
 - **A backbone and a runner of different releases refuse the run.** The Claude Code runner refuses a request that lacks the new key, and its earlier releases refuse one that holds it (Context). So a confined run whose backbone and runner disagree on the request fails closed. Each side declares its change, and the adapter the backbone it needs (Implications).
 
 ### 6. The shell is denied the folders the block leaves open
