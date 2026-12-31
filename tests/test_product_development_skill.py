@@ -1,20 +1,23 @@
 """product-development: the skill a session guides a person by (DEC-001 point 3), and most of all
-its sub-procedures for making sketches with them, `sketching.md` (DEC-007 point 9), and for having
-one of a real thing reviewed, `fact-review.md` (DEC-015 points 5, 6 and 8).
+its sub-procedures for making sketches with them, `sketching.md` (DEC-007 point 9), for having one
+of a real thing reviewed, `fact-review.md` (DEC-015 points 5, 6 and 8), and for what an idea of
+theirs takes after, `takes-after.md` (DEC-016 points 1, 2 and 4).
 
 Held here:
 
 - **its shape**: a composite skill (COR-020) whose `composes` is exactly the files beside its main
   one, each of which its table leads to, clean under `pkit refs validate`, and deployed whole;
 - **it matches the commands it walks**: every `pkit product` command it names is one the capability
-  registers. Every command those two run is declared in the skill's `wraps_commands`, takes
+  registers. Every command those three run is declared in the skill's `wraps_commands`, takes
   each option it is given, and carries the person's word where it writes on that word. The table
   of what may be sent gives each command what it takes, and leads to each page of pictures;
 - **what one part cites in another is there,** a step or a heading, and each part that asks how a
   thing was leads to the one that holds the questions;
 - **the most a review may cost, as the guide says it,** is what the commands say;
 - **the examples of `sketching.md` run as they stand,** those of a control that stops in between and
-  of something that runs among them, the first with the reading its words are judged by.
+  of something that runs among them, the first with the reading its words are judged by. So does the
+  one of `takes-after.md`, whose proposal shows all that its command has the sketcher given, and
+  stays as short as that part asks.
 
 How the guide speaks, and what it recommends, are words an agent follows, and no test holds them.
 """
@@ -46,19 +49,23 @@ MAIN = SKILL / "product-development.md"
 DEPLOYED = REPO / ".claude" / "skills" / "product-development"
 SKETCHING = "sketching.md"
 REVIEWING = "fact-review.md"
+TAKING_AFTER = "takes-after.md"
 QUESTIONS = "questions-of-a-thing.md"
 #: The examples of `sketching.md` that show how something was, by their headings.
 STOPS_IN_BETWEEN = "Example: a control that stops in between"
 RUNS = "Example: something that runs"
+#: The one of `takes-after.md`, and what of its proposal comes before the lines a sketcher is given.
+BOTH = "Example: from a mend to a sketch of both"
+GIVEN = "The sketcher also gets this:"
 PARTS = tuple(sorted(path.name for path in SKILL.glob("*.md") if path != MAIN))
 
 #: How the skill has a command of the capability run, and the one of the backbone it has run.
 PRODUCT = "pkit product"
 APPOINT = "pkit agents appoint"
 
-#: The parts whose commands are held to what each takes, and the section of the second that says
-#: what a review costs.
-WALKED = (SKETCHING, REVIEWING)
+#: The parts whose commands are held to what each takes, and the section of `fact-review.md` that
+#: says what a review costs.
+WALKED = (SKETCHING, REVIEWING, TAKING_AFTER)
 COSTS = "What it costs"
 
 #: The commands of `sketching.md` that take no word of the person's: the pictures and the
@@ -473,3 +480,112 @@ def test_the_example_of_something_that_runs_runs_as_it_stands(here: World) -> No
         {"element": baristas[1], "thing": "night barista"},
     ]
     assert [each["number"] for each in held["frames"]] == [1, 2, 3]
+
+
+# --- the example of what an idea takes after ------------------------------------------------------
+
+MENDERS_TABLE = "bike-repair--fp-001-menders-table"
+
+#: What is written of the mender's thread, by its parts, and the passages it was drafted from.
+_WRITTEN = {
+    "purpose": [("It showed where the coat had been mended.", "tailors-diary")],
+    "how-worked": [
+        ("It was sewn over the tear, on the outside.", "tailors-diary"),
+        (
+            "A fine coat got a thread of its own colour, so that nobody saw the mend.",
+            "guild-rules",
+        ),
+    ],
+    "went-wrong": [("It lost its colour in the wash.", "guild-rules")],
+}
+_QUOTED = {
+    "tailors-diary": "I sew red over the tear, outside, so that they see where it was mended.",
+    "guild-rules": "A fine coat takes thread of its hue, that none see it. Red runs in a wash.",
+}
+
+
+@pytest.fixture
+def mending(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
+    """A bicycle repair service whose person wrote down how a mender worked, with the passages
+    research quoted, and a stand-in for the agent that reads them and judges by them."""
+    root = pd.project(tmp_path / "repo")
+    world = World(root, route_pkit(monkeypatch, pd.LIB["backbone"], Viewer(reads)))
+    pd.started(world, "bike-repair")
+    records = [
+        {
+            "id": slug,
+            "source_url": f"https://example.org/{slug}",
+            "fetched_at": "2026-12-01",
+            "excerpt": words,
+        }
+        for slug, words in _QUOTED.items()
+    ]
+    evidence = {"schema_version": 1, "records": records}
+    write(root, f"{pd.LOCATION}/products/bike-repair/evidence.yaml", evidence)
+    parts = {
+        part: [{"words": words, "sources": [source]} for words, source in said]
+        for part, said in _WRITTEN.items()
+    }
+    draft = {"name": "The mender's table", "used-things": [{"name": "Red thread", **parts}]}
+    slug = ("--slug", "menders-table")
+    ok(world, "place_draft", "bike-repair", *slug, given=json.dumps(draft))
+    ok(world, "place_write", MENDERS_TABLE, DECIDED)
+    return world
+
+
+def _proposed() -> str:
+    """What the person is shown before their yes to the sketch of that example."""
+    quoted_there = re.findall(r"(?:^>.*\n)+", _section(_text(TAKING_AFTER), BOTH), re.MULTILINE)
+    [proposal] = [each for each in quoted_there if GIVEN in each]
+    return re.sub(r"^> ?", "", proposal, flags=re.MULTILINE)
+
+
+def _alike(words: str) -> str:
+    return words.strip(" .").casefold()
+
+
+def test_the_example_of_what_an_idea_takes_after_runs_as_it_stands(mending: World) -> None:
+    """From the thread the tag takes after, to the sketch that shows a real coat as well, its words
+    judged, to the person's answer once something that goes against theirs is written. The proposal
+    shows each line the sketcher is given, no other, and what goes against the person's words."""
+    here = mending
+    takes_after, request, confirm = (
+        shlex.split(line)[len(PRODUCT.split()) :]
+        for line in _fenced(_section(_text(TAKING_AFTER), BOTH))
+    )
+    named = request[request.index("--elements") + 1 : request.index("--shows")]
+    names = [re.sub(r"^bike-repair--el-\d+-", "", each) for each in named]
+    elements = [word for name in names for word in ("--element", name, "scene", "Mends things")]
+    ok(here, "element_new_together", "bike-repair", *elements, DECIDED)
+    ok(here, "element_takes_after_new", *takes_after[3:])
+    reviewed(here, "sketch_request_new", *request[3:-1])
+
+    home = f"{pd.LOCATION}/products/bike-repair"
+    held = kept(here, f"{home}/bike-repair--rq-001-handing-back.yaml")
+    assert held["shows"] == "how-it-was" and len(held["real"]) == 3
+    [brought] = kept(here, f"{home}/{held['takes-after']}")["takes-after"]
+    proposal = _proposed()
+    said, _, rest = proposal.partition(GIVEN)
+    assert _alike(brought["take"]) in _alike(said)
+    shown = re.findall(r"^- (.*)$", rest.partition("\n\n")[0], re.MULTILINE)
+    given = [_alike(each["words"]) for each in brought["lines"] if "words" in each]
+    assert [_alike(each) for each in shown[: len(given)]] == given
+    [unanswered] = [each for each in brought["lines"] if "nothing" in each]
+    assert len(shown) == len(given) + 1
+    assert shown[-1].endswith(unanswered["nothing"].replace("-", " "))
+    against = _WRITTEN["how-worked"][1][0]
+    assert _alike(against) in rest.casefold() and _alike(against) not in given
+
+    sleeves = {"words": "It went on sleeves alone.", "sources": ["guild-rules"]}
+    gap = {"used-things": [{"number": 1, "acted-on": [sleeves]}]}
+    link = confirm[1]
+    assert link in ok(here, "place_draft", MENDERS_TABLE, given=json.dumps(gap))
+    ok(here, "place_write", MENDERS_TABLE, "--goes-against", link, DECIDED)
+    assert link in ok(here, "status")
+    ok(here, "confirm", *confirm[1:])
+    assert "needs a look" not in ok(here, "status")
+
+
+def test_the_proposal_with_a_review_and_what_an_idea_takes_after_is_as_short_as_asked() -> None:
+    [most] = re.findall(r"under (\d+) characters", _text(TAKING_AFTER))
+    assert len(_proposed()) < int(most)

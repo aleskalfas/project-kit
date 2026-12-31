@@ -78,6 +78,8 @@ Take the yes as "Asking a judgement" in `product-development.md` says, from its 
 pkit product place write <place>
 ```
 
+**Where something of theirs takes after a thing here,** the draft names each for which it fills a gap. Go by `takes-after.md`, its step 4, before you show it: what is new may go against what they said to take, or answer what a sketch was told was not found. Then say so beside that statement, and give the command `--goes-against` or `--answers-request` on their yes. Of a statement that changed, the write itself says what needs a look: take it up by that part's step 3.
+
 Show them the whole of it, in this order:
 
 1. **How much there is,** in a line: "Six steps, five things. For nine parts I found nothing. Three questions stay open."
@@ -129,7 +131,7 @@ Once its report is read, change the place, as step 7 says. A question whose answ
   pkit product place set-aside <id> --why "<why>" [--replaced-by <id>] --person-decided
   ```
 
-  The command names each step that still names the thing. Offer to change those next.
+  The command names each step that still names the thing. Offer to change those next. It names what of theirs takes after it, too, which then waits for their answer (`takes-after.md`, step 3).
 
 ## Example
 

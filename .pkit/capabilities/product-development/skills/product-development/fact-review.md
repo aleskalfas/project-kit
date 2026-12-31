@@ -44,7 +44,7 @@ pkit product research read-passages <product> --thing "<real thing>" "<what it i
 
 ## 3. Have your words judged, and mend them once
 
-Give the whole command of the request, `new` or `redraw`, with `--judge`. It writes no request:
+Give the whole command of the request, `new` or `redraw`, with `--judge`. It writes no request. Where a thing drawn as their own idea takes after a real one, the command first asks what the sketcher is given of that (`takes-after.md`, step 2), and the review judges none of it:
 
 ```
 pkit product sketch request new <product> ... --judge --person-decided

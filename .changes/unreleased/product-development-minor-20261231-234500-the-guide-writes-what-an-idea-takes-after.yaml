@@ -1,0 +1,22 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  The product guide writes down which real thing an idea of yours came from, and
+  both pages show it (#4379, DEC-016). Say "our tag should do what her red thread
+  did", and the guide drafts what to take from the thread in your words, beside
+  what is written of it, and names what goes against them. When you ask for a
+  sketch, it picks the few lines on the thread its sketcher is given, and the
+  proposal shows each, says how many more there are and that nobody reviewed
+  them. Once something else is written of the thread, it tells you what was
+  written and what is now, and takes your answer: the tag stays, you take
+  something else from the thread, or the tag changes. As it writes down
+  something new, it says whether that goes against your words, or answers what a
+  sketch was told was not found. You type no command. The skill has a new part
+  for it, `takes-after.md`. The sketch explorer shows, for an element, what it
+  takes after and, for a sketch and its request, what the sketcher was given,
+  and says where the sketcher did not say that it read it. The page of field
+  places names, on a used thing's card, what in your product takes after it.
+  The next `pkit sync` deploys the skill and the guide. Start a new session with
+  the guide after it.
