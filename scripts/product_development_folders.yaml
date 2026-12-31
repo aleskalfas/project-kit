@@ -317,8 +317,10 @@ folders:
     holds: >-
       The parts more than one page shows, each with its style.
     modules:
+      - picture_card
       - picture_frame
       - picture_numbers
+      - picture_purposes
       - picture_strips
       - statement_markup
     files:
@@ -329,8 +331,6 @@ folders:
     holds: >-
       The page of a report's pictures.
     modules:
-      - picture_card
-      - picture_purposes
       - pictures_page
     files:
       - pages/pictures.css

@@ -83,6 +83,12 @@ def read_copies() -> CopySizes:
     )
 
 
+def read_page() -> int:
+    """How many bytes the page of all of a product's pictures may have before smaller ones are
+    offered, as the capability ships it."""
+    return round(as_mapping(read_yaml(LIMITS))["page"]["megabytes"] * _MILLION)
+
+
 @dataclass(frozen=True)
 class LookLimits:
     """How many looks and pages a part has for each picture it may keep; how many pictures one call

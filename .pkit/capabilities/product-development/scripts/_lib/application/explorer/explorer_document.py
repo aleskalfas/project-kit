@@ -11,7 +11,9 @@ named. `tree` holds the elements as `status` lists them, each with those it cont
 once even where a broken file has some contain each other. `events` holds what happened, in order,
 and `looks` what needs a look, in the order `status` gives. `frames` holds the page each version and
 each view is shown by, in pieces, between which `shipped` stands: every page holds that same style
-and script, so the document holds them once."""
+and script, so the document holds them once. `pictures` holds how `many` field pictures the
+product's reports keep, none of which the explorer shows, and the address of the `page` that shows
+them, None where there is none (DEC-010 point 10)."""
 
 from __future__ import annotations
 
@@ -20,6 +22,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
+from _lib.application import all_pictures
 from _lib.application.explorer import (
     explorer_history,
     explorer_names,
@@ -50,8 +53,9 @@ ByElement = Mapping[str, list[Any]]
 Things = Mapping[str, Mapping[str, Any]]
 
 
-def of(root: Path, held: Holdings, product: str) -> dict[str, Any]:
-    """The document of `product`, one of those `held` in the project at `root`."""
+def of(root: Path, held: Holdings, product: str, pictures_page: str | None) -> dict[str, Any]:
+    """The document of `product`, one of those `held` in the project at `root`, whose pictures the
+    page at the address `pictures_page` shows, None where no such page is built."""
     drawn = explorer_sketches.of_product(root, held, product)
     placed = explorer_views.of_product(root, held, product, drawn.versions)
     every = _elements(held, product, drawn.sketches, placed.views)
@@ -73,6 +77,7 @@ def of(root: Path, held: Holdings, product: str) -> dict[str, Any]:
         "others": _others(held, every, asked, needing),
         "events": explorer_history.of_product(held, product),
         "looks": needing,
+        "pictures": {"many": all_pictures.how_many(held, product), "page": pictures_page},
         "frames": {each: page.split(shipped) for each, page in (saved | placed.frames).items()},
         "shipped": shipped,
     }

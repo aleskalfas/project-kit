@@ -41,11 +41,14 @@ ASKED = {
 }
 CODES = ("pic-001", "pic-002", "pic-003")
 
+#: The page of all the product's pictures.
+PAGE = f"{pd.LIB['all_pictures'].WORKSPACE}/{PRODUCT}.html"
+
 
 def report_like(here: World, report_id: str, question: str) -> None:
     """Lay down the café's report, its record and its pictures' files once more, as `report_id`,
     which asks `question`."""
-    exploration, _, part = report_id.rpartition("--")
+    exploration, _, _ = report_id.rpartition("--")
     notes = f"{pd.LOCATION}/products/{report_id.split('--', 1)[0]}/notes"
     for suffix in (".yaml", ".pictures.yaml"):
         text = (here.root / f"{FOLDER}/notes/{REPORT}{suffix}").read_text(encoding="utf-8")
@@ -56,10 +59,16 @@ def report_like(here: World, report_id: str, question: str) -> None:
         )
     note = f"{notes}/{report_id}.yaml"
     write(here.root, note, {**read(here.root, note), "question": question})
-    folder = here.root / Path(PICTURES).parents[1] / exploration / part.partition("-")[2]
+    folder = here.root / folder_of(report_id)
     folder.mkdir(parents=True)
     for file in (here.root / PICTURES).glob("*.png"):
         (folder / file.name).write_bytes(file.read_bytes())
+
+
+def folder_of(report_id: str) -> str:
+    """The folder of the report's pictures on this computer."""
+    exploration, _, part = report_id.rpartition("--")
+    return f"{Path(PICTURES).parents[1]}/{exploration}/{part.partition('-')[2]}"
 
 
 def record_of(report_id: str) -> str:

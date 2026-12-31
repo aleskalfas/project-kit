@@ -73,9 +73,14 @@ def called(name: str) -> str:
 
 
 def told(things: Iterable[Thing], *, numbered: bool) -> str:
-    """The `things` in one line, each with how the agent knows it and how sure it is, and after its
-    number where they are `numbered`."""
-    return "; ".join(
+    """The `things` in one line, as `each_told` tells them."""
+    return "; ".join(each_told(things, numbered=numbered))
+
+
+def each_told(things: Iterable[Thing], *, numbered: bool) -> tuple[str, ...]:
+    """Each of `things` with how the agent knows it and how sure it is, and after its number where
+    they are `numbered`."""
+    return tuple(
         f"{f'{each.number} ' if numbered and each.number else ''}{each.name} "
         f"({_KNOWN[each.known]}, {_SURE[each.sure]})"
         for each in things

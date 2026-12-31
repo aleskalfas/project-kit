@@ -1,0 +1,17 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  The sketch explorer says where a product's pictures are (#4356, DEC-010
+  point 10). It is empty until something is drawn, and never said that research
+  kept pictures elsewhere. Say a café's reports keep 14 pictures of old espresso
+  machines, and nothing is sketched yet: the first page of
+  `pkit product explore cafe` now says that there is no sketch yet, then that
+  the reports keep 14 pictures. It links to the page of them all where that lies
+  on the computer when the explorer is built, and otherwise names the command
+  that builds it, `pkit product research show-pictures --product cafe`. The link
+  works on that computer alone, so the page adds that on a phone you ask the
+  guide for the page. An explorer with sketches says the same of the pictures,
+  and one of a product with no picture says nothing of them. Build a page again
+  to see it so.

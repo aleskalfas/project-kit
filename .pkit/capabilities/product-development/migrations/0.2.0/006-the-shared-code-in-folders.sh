@@ -112,9 +112,10 @@ modules pages \
 modules pages/base \
     page_base page_text
 modules pages/blocks \
-    picture_frame picture_numbers picture_strips statement_markup
+    picture_card picture_frame picture_numbers picture_purposes picture_strips \
+    statement_markup
 modules pages/pictures \
-    picture_card picture_purposes pictures_page
+    pictures_page
 modules pages/places \
     compared_models comparison_board comparison_table comparison_views \
     control_section known_at_model model_section models_beside \

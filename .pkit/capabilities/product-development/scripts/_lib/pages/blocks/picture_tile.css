@@ -1,0 +1,7 @@
+/* A picture small, leading to the same picture large: `leading` and `opening`. */
+.picture-tile{display:block;height:100%;overflow:hidden;background:var(--base-paper);border:1px solid var(--base-line);border-radius:8px;color:inherit;text-decoration:none;cursor:pointer}
+.picture-tile-image{display:block;width:100%;height:104px;object-fit:cover}
+.picture-tile-gone{padding:40px 24px;background:#f1f1ee;color:var(--base-warn);text-align:center}
+.picture-tile-about{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:8px 10px 10px}
+.picture-tile-name{font-size:14px;line-height:1.3;font-weight:600}
+.picture-tile-models{font-size:14px}

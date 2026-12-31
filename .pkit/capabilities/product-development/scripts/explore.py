@@ -11,16 +11,20 @@ element tree, each element with its words, its views, playing and in each state 
 the person kept first and those they retired with why, and the sketches, requests, behaviour notes,
 shaping points and product choices that show or name it; each sketch with every version; what
 happened, in order; and what needs a look, as `status` lists it (DEC-007 points 3 to 6; DEC-008
-points 1, 3 and 7). It writes the page into the agent workspace and nothing into the product's
-folder, and opens it in the browser the person uses for pages, or says where it lies."""
+points 1, 3 and 7). Its first page also says how many pictures the product's reports keep, and
+leads to the page of them all where that is built, or names the command that builds it (DEC-010
+point 10). It writes the page into the agent workspace and nothing into the product's folder, and
+opens it in the browser the person uses for pages, or says where it lies."""
 
 from __future__ import annotations
 
 import argparse
+import posixpath
 import sys
 from datetime import date
+from pathlib import Path
 
-from _lib.application import running
+from _lib.application import all_pictures, running
 from _lib.application.explorer import explorer_document
 from _lib.application.status import record_lines
 from _lib.common.writes import Refused
@@ -56,10 +60,19 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     if found is None or not found.held.products:
         raise Refused("the location holds no product: `pkit product new-product <id>` starts one")
     product = record_lines.product_asked(found.held, args.product)
-    document = explorer_document.of(ctx.root, found.held, product)
+    pictures_page = _way_to_all_pictures(ctx.root, product)
+    document = explorer_document.of(ctx.root, found.held, product, pictures_page)
     rel = person_page.write(ctx.root, WORKSPACE, product, explorer_page.of(document))
     ctx.say(f"Built the page that shows `{product}`, as its files now stand: `{rel}`.")
     person_page.hand_over(ctx, rel, opens=not args.no_open)
+
+
+def _way_to_all_pictures(root: Path, product: str) -> str | None:
+    """The address, from the page built here, of the page of all the pictures of `product`, None
+    where that is not built. It goes from folder to folder, so a page sent on tells nobody where the
+    project lies."""
+    page = person_page.lies_at(all_pictures.WORKSPACE, product)
+    return posixpath.relpath(page, WORKSPACE) if (root / page).is_file() else None
 
 
 def main() -> int:
