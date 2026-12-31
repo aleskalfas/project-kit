@@ -15,7 +15,8 @@ product's folder as `<id>.yaml`, the record of where a product split off from a 
 as `<product>--split-from.yaml`, and the Markdown copy of the product's shaping beside them,
 `<product>--shaping.md` (DEC-006 points 2, 4, 6 and 8); each element in its product's folder as
 `<id>.yaml`, renamed with it, and each sketch request as `<id>.yaml` (DEC-007 points 3 and 5), its
-fact reviews beside it in `<id>.fact-review.yaml` (DEC-015 point 7); each
+fact reviews beside it in `<id>.fact-review.yaml` (DEC-015 point 7), and what it brings of the
+real things its elements take after in `<id>.takes-after.yaml` (DEC-016 point 2); each
 sketch in a folder of its own there, `<id>/`, with its data file, `<id>.yaml`, its latest page,
 `<id>.html`, and each earlier version's, `<id>--v<number>.html`, none of the pages a record (DEC-007
 point 6); each kept view as `<id>.yaml` with its page beside it, `<id>.html`, both renamed with it,
@@ -77,6 +78,10 @@ PICTURES_YES_SUFFIX = ".pictures-yes.yaml"
 #: The suffix of the fact reviews of a sketch request, beside it (DEC-015 point 7).
 FACT_REVIEW_SUFFIX = ".fact-review.yaml"
 
+#: The suffix of what a sketch request brings of the real things its elements take after, beside
+#: it (DEC-016 point 2).
+BROUGHT_SUFFIX = ".takes-after.yaml"
+
 #: What the name of the folder of a report's pictures ends in, after the report's (DEC-010 point 6).
 PICTURES_FOLDER = ".pictures"
 
@@ -87,6 +92,7 @@ _BESIDE = (
     PICTURES_SUFFIX,
     PICTURES_YES_SUFFIX,
     FACT_REVIEW_SUFFIX,
+    BROUGHT_SUFFIX,
 )
 
 #: The schemas of the location's files, by their kind.
@@ -115,6 +121,7 @@ FIELD_MODELS = f"{CAPABILITY}:field-models"
 TAKES_AFTER = f"{CAPABILITY}:takes-after"
 FACT_READING = f"{CAPABILITY}:fact-reading"
 FACT_REVIEW = f"{CAPABILITY}:fact-review"
+TAKES_AFTER_BROUGHT = f"{CAPABILITY}:takes-after-brought"
 
 #: The schemas of a product's own records, each in the product's folder.
 PRODUCT_SCHEMAS = (
@@ -155,6 +162,7 @@ LOCATION_SCHEMAS = (
     REPORT_PICTURES,
     PICTURES_YES,
     FACT_REVIEW,
+    TAKES_AFTER_BROUGHT,
     *PRODUCT_SCHEMAS,
 )
 
@@ -228,6 +236,12 @@ def fact_review_path(request_rel: str) -> str:
     """Where the fact reviews of the sketch request whose file is `request_rel` lie: beside it,
     sharing its name."""
     return f"{request_rel.removesuffix(SUFFIX)}{FACT_REVIEW_SUFFIX}"
+
+
+def brought_path(request_rel: str) -> str:
+    """Where what the sketch request whose file is `request_rel` brings of the real things its
+    elements take after lies: beside it, sharing its name."""
+    return f"{request_rel.removesuffix(SUFFIX)}{BROUGHT_SUFFIX}"
 
 
 def evidence_of(location: str, product: str) -> str:

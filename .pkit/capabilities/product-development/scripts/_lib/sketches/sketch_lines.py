@@ -27,6 +27,9 @@ from _lib.sketches.requests import sketch_request_lines
 from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.saving import sketch_folder
 
+#: What is said of a sketch whose hand-back does not say so (DEC-016 point 3).
+_UNREAD = "its sketcher did not say that it read what the elements take after"
+
 
 def product_lines(held: Holdings, product: str, indent: str) -> list[str]:
     """The lines that list the sketches of `product`; none where it has none."""
@@ -123,10 +126,11 @@ def _listed(held: Holdings, sketch_id: str, record: Record) -> str:
     asked = sketch_versions.purpose_of(held, record.data)
     aside = "set aside; " if sketches.is_set_aside(record.data) else ""
     question = _line(as_text(asked.get(requests.QUESTION)) or "")
+    unread = f"; {_UNREAD}" if sketches.takes_after_unread(latest) else ""
     return (
         f"{sketch_id}  a {asked.get(requests.KIND, 'sketch')}: {question}  ({aside}serves "
         f"{requests.served(asked)}; version {latest.get(requests.NUMBER, '')}, saved "
-        f"{latest.get(shaping.AT, '')})"
+        f"{latest.get(shaping.AT, '')}{unread})"
     )
 
 
@@ -219,6 +223,7 @@ def _version(sketch_id: str, version: Mapping[str, Any]) -> list[str]:
     return [
         f"    {cited}  drawn by {sketcher} for {fulfilled}, saved {version.get(shaping.AT, '')}",
         f"      {opened}",
+        *([f"      {_UNREAD}"] if sketches.takes_after_unread(version) else []),
     ]
 
 

@@ -2,16 +2,18 @@
 that says what an element takes after keeps it (product-development DEC-016 points 1 and 4). What
 the field says now and what a link kept are read into that shape alike, so the two compare
 statement by statement: by the words, the models, one set aside read as the one that takes its
-place, and the limit, never by the sources. A statement keeps no source, and a mark is none."""
+place, and the limit, never by the sources. What the field says now names the passages it rests on,
+and a statement a file keeps names none. A mark is no statement."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 from _lib.common.model import Holdings
+from _lib.common.plain_text import one_line
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.real_use.models import field_models
 from _lib.real_use.models.field_models import FieldModels, Mention, Of
@@ -33,12 +35,14 @@ class Said:
     """A statement as it is compared: its words, for which it holds, where it holds only for some,
     and the models it is of, by their ids, one set aside by the one that takes its place; none for
     a statement whose source names none, or of which nobody was asked. Two that agree in these are
-    equal. `of` is how prose tells its models."""
+    equal. `of` is how prose tells its models, and `sources` names the passages it rests on, by
+    their slugs, where the field says it now."""
 
     words: str
     holds_for: str | None
     models: frozenset[str]
     of: Of | None = field(compare=False)
+    sources: tuple[str, ...] = field(default=(), compare=False)
 
 
 @dataclass(frozen=True)
@@ -94,7 +98,9 @@ class Field:
     def _of(self, thing: UsedThing) -> OfAThing:
         parts = {
             key: tuple(
-                self._said(each.words, each.holds_for, each.of)
+                self._said(
+                    each.words, each.holds_for, each.of, tuple(one.slug for one in each.sources)
+                )
                 for each in field_places.statements_of(part)
             )
             for key, part in thing.parts.items()
@@ -104,7 +110,7 @@ class Field:
 
     def _kept(self, entry: Mapping[str, Any]) -> OfAThing:
         parts = {
-            key: tuple(self._statement(as_mapping(each)) for each in as_list(entry.get(key)))
+            key: tuple(self.statement(as_mapping(each)) for each in as_list(entry.get(key)))
             for key in field_places.THING_PARTS
         }
         steps = tuple(
@@ -113,15 +119,19 @@ class Field:
         thing = self.mention(as_text(entry.get(USED_THING)) or "")
         return of_a_thing(thing, {**parts, WORKED_TOGETHER: steps})
 
-    def _statement(self, entry: Mapping[str, Any]) -> Said:
+    def statement(self, entry: Mapping[str, Any]) -> Said:
+        """The statement a file keeps as `entry`, as `statement_data` writes it."""
         return self._said(
             as_text(entry.get(field_places.WORDS)) or "",
             as_text(entry.get(field_places.HOLDS_FOR)),
             self.models.of(entry.get(field_models.MODELS)),
         )
 
-    def _said(self, words: str, holds_for: str | None, of: Of | None) -> Said:
-        return Said(words, holds_for, self.read_as(of.models if of is not None else ()), of)
+    def _said(
+        self, words: str, holds_for: str | None, of: Of | None, sources: tuple[str, ...] = ()
+    ) -> Said:
+        models = self.read_as(of.models if of is not None else ())
+        return Said(words, holds_for, models, of, sources)
 
 
 def of_product(root: Path, held: Holdings, product: str) -> Field:
@@ -140,20 +150,31 @@ def of_a_thing(thing: Mention, parts: Mapping[str, tuple[Said, ...]]) -> OfAThin
     return OfAThing(thing, {part: held for part in PARTS if (held := parts.get(part, ()))})
 
 
+def shown(said: Said) -> Said:
+    """The statement `said` in the words a person is shown, each on one line, with no sign that
+    shows as nothing. A sketch request brings it so, and never what they could not see."""
+    holds_for = one_line(said.holds_for) if said.holds_for else None
+    return replace(said, words=one_line(said.words), holds_for=holds_for)
+
+
 def as_data(said: Iterable[OfAThing]) -> list[dict[str, Any]]:
     """What the field said, `said`, as a file keeps it."""
     return [
         {
             USED_THING: each.thing.id,
-            **{part: [_data(part, one) for one in held] for part, held in each.parts.items()},
+            **{
+                part: [
+                    one.words if part == WORKED_TOGETHER else statement_data(one) for one in held
+                ]
+                for part, held in each.parts.items()
+            },
         }
         for each in said
     ]
 
 
-def _data(part: str, said: Said) -> str | dict[str, Any]:
-    if part == WORKED_TOGETHER:
-        return said.words
+def statement_data(said: Said) -> dict[str, Any]:
+    """The statement `said` as a file keeps it."""
     data: dict[str, Any] = {field_places.WORDS: said.words}
     if said.holds_for:
         data[field_places.HOLDS_FOR] = said.holds_for

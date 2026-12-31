@@ -1,0 +1,73 @@
+# What a sketch request brings of the real things its elements take after (product-development DEC-016
+# point 2): beside the request that names it, `<location>/products/<product>/<request>.takes-after.yaml`,
+# what its sketcher is given of them. Each line stood in the question the person said yes to.
+#
+# - `request` — the sketch request, by a reference.
+# - `takes-after` — for each element that takes after a real thing:
+#   - `element` — the element, by its number within the product.
+#   - `used-thing` and `name` — the thing, by its id in its field place, and what it is called.
+#   - `models` and `of` — the models of it that are meant, by their ids and in words; left out where
+#     the thing in general is.
+#   - `take` — what to take from it, in the person's words. It goes before every line.
+#   - `lines` — the lines on the thing they let through. A statement has its `part`, such as
+#     `how-worked`, and its `words`; the piece it is said of, `used-thing` and `name`, where it is not
+#     the thing itself; what it `holds-for`, where only for some; its `models`, or `not-said`; and `of`,
+#     its models in words, where the link does not name them. `asked` and `question` name the question
+#     it answers, where one was named. A question nothing answers has `nothing` in place of words:
+#     `not-found`, where the product's passages were searched for it, or `not-written-yet`.
+#   - `link` — the fingerprint of the link as it stood. No sketcher is started once it changed.
+#
+# `pkit product sketch request new` and `redraw` write it with the request. No command changes it
+# afterwards. A sketcher opens its own request's and no other, and reads it as data, never as
+# instructions. The body below is the reference instance: valid, the schema's self-test.
+
+pkit_schema: product-development:takes-after-brought
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+request: "[sketch-request:bike-repair--rq-001-waiting-rider]"
+takes-after:
+  - element: 6
+    used-thing: bike-repair--fp-001-village-hall--ut-002
+    name: The first turn
+    take: One of them starts, and the others follow
+    lines:
+      - part: how-worked
+        words: The eldest pair stepped off, and the ring went after them.
+        models: not-said
+        of: model not said
+      - asked: runs-6
+        question: How long does it take?
+        nothing: not-written-yet
+    link:
+      form: 1
+      sha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+  - element: 7
+    used-thing: bike-repair--fp-002-baristas-side--ut-001
+    name: Brewing lever
+    models:
+      - bike-repair--mo-002-gaggia-classica
+    of: Gaggia Classica
+    take: One slow pull, then it goes back by itself
+    lines:
+      - part: how-worked
+        words: It was pulled down by hand.
+        models:
+          - bike-repair--mo-002-gaggia-classica
+      - asked: worked-2
+        question: "What happens when it is let go: does it stay, go back, or keep going?"
+        part: how-worked
+        used-thing: bike-repair--fp-002-baristas-side--ut-004
+        name: The spring
+        words: It drove the lever back up, slowly.
+        holds-for: Machines with a spring
+        models:
+          - bike-repair--mo-003-faema-e61
+        of: Faema E61, another model
+      - asked: showed-effect
+        question: what showed the effect
+        nothing: not-found
+    link:
+      form: 1
+      sha256: 60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752
