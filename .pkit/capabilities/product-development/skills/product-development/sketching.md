@@ -102,18 +102,19 @@ Then tell the storyboard frame by frame:
 Run the command below for each sketch without `--person-decided` before you show anything. It refuses what cannot hold, so mend that first. Its question holds every word their yes will cover:
 
 ```
-pkit product sketch request new <product> --slug <slug> --kind sketch|storyboard --serves <id> --question "<question>" --elements <id>... [--change <element> "<what changes>" <code>...]... [--afresh <id>...] [--frame <number> "<what happens>" [<element> "<state>"]...]... [--note "<words>" <element>...]... [--annotation "<words>"]... [--field-picture <picture> "<what to take from it>"]... --person-decided
+pkit product sketch request new <product> --slug <slug> --kind sketch|storyboard --serves <id> --question "<question>" --elements <id>... --shows how-it-was|an-idea [--real <element> "<real thing>" [<model>...]]... [--change <element> "<what changes>" <code>...]... [--afresh <id>...] [--frame <number> "<what happens>" [<element> "<state>"]...]... [--note "<words>" <element>...]... [--annotation "<words>"]... [--field-picture <picture> "<what to take from it>"]... --person-decided
 ```
 
 `--serves` takes the shaping point or the variation the sketch is about, or the product itself. Show the person all of it, for each sketch, in this order:
 
 1. **Its question,** the one thing it answers, in their words, and what it is about. For a single drawing, the question says the situation too.
-2. **What is drawn,** as a list, with what those things contain. Say where a kept drawing is used, and where that one needs a look. Where every kept drawing of a thing was retired, ask whether it is drawn from one of them, with a change, or afresh: `--change` or `--afresh`.
-3. **How each control works,** a line for each of its six answers, with where it comes from. Another model and *not found* stand there in plain sight, as the last example below shows. What the person decided may share a line, "as you said". Name too what nothing describes and will not be drawn, such as what joins a knob to its valve.
-4. **For a storyboard, each frame in a line:** what happens, with the state of each thing that matters there. The first says who is there, where, and what they want.
-5. **Notes** on how something should work, and **marks beside the drawing,** the arrow for each turn or slide among them, or that there are none. No sketcher adds one.
-6. **The pictures of the field** it follows, each with what to take from it.
-7. **Its short name,** which stands in its id.
+2. **How it was, or an idea:** `--shows how-it-was` for a sketch of how something real was, with `--real` for each element that is real, or `--shows an-idea` for one of the person's own.
+3. **What is drawn,** as a list, with what those things contain. Say where a kept drawing is used, and where that one needs a look. Where every kept drawing of a thing was retired, ask whether it is drawn from one of them, with a change, or afresh: `--change` or `--afresh`.
+4. **How each control works,** a line for each of its six answers, with where it comes from. Another model and *not found* stand there in plain sight, as the last example below shows. What the person decided may share a line, "as you said". Name too what nothing describes and will not be drawn, such as what joins a knob to its valve.
+5. **For a storyboard, each frame in a line:** what happens, with the state of each thing that matters there. The first says who is there, where, and what they want.
+6. **Notes** on how something should work, and **marks beside the drawing,** the arrow for each turn or slide among them, or that there are none. No sketcher adds one.
+7. **The pictures of the field** it follows, each with what to take from it.
+8. **Its short name,** which stands in its id.
 
 Say in a line who draws, and that the yes also starts them. The first time in a session, say too that a prompt may come from the sketcher while it draws. Tell the person to refuse one that asks to write outside the sketcher's own folder.
 
@@ -279,7 +280,7 @@ You try both requests without the flag, and see that you hold a tool that sends 
 They answer: "Two, please, and yes, send them." You write the wheel's request and record its start, then do the same for the buttons:
 
 ```
-pkit product sketch request new cafe --slug with-wheel --kind storyboard --serves cafe --question "How does a guest order with a wheel?" --elements cafe--el-002-order-wheel cafe--el-003-ready-lamp cafe--el-004-guest-thumb cafe--el-005-table-guest cafe--el-006-cafe-table --frame 1 "A guest sits at a café table and wants a mocha, the order wheel before them" cafe--el-002-order-wheel "at tea" cafe--el-003-ready-lamp "dark" --frame 2 "The thumb turns the wheel from tea to mocha" cafe--el-002-order-wheel "between tea and mocha" cafe--el-003-ready-lamp "dark" cafe--el-004-guest-thumb "turning" --frame 3 "The thumb lifts, and half a second later the lamp lights" cafe--el-002-order-wheel "at mocha" cafe--el-003-ready-lamp "lit" cafe--el-004-guest-thumb "lifted" --annotation "An arrow in frame 2 that says the wheel turns from tea to mocha" --person-decided
+pkit product sketch request new cafe --slug with-wheel --kind storyboard --serves cafe --question "How does a guest order with a wheel?" --elements cafe--el-002-order-wheel cafe--el-003-ready-lamp cafe--el-004-guest-thumb cafe--el-005-table-guest cafe--el-006-cafe-table --shows an-idea --frame 1 "A guest sits at a café table and wants a mocha, the order wheel before them" cafe--el-002-order-wheel "at tea" cafe--el-003-ready-lamp "dark" --frame 2 "The thumb turns the wheel from tea to mocha" cafe--el-002-order-wheel "between tea and mocha" cafe--el-003-ready-lamp "dark" cafe--el-004-guest-thumb "turning" --frame 3 "The thumb lifts, and half a second later the lamp lights" cafe--el-002-order-wheel "at mocha" cafe--el-003-ready-lamp "lit" cafe--el-004-guest-thumb "lifted" --annotation "An arrow in frame 2 that says the wheel turns from tea to mocha" --person-decided
 pkit product sketch request record-start cafe--rq-001-with-wheel --sketcher product-sketcher --person-decided
 ```
 
@@ -318,7 +319,7 @@ The person asks how the barista set the steam on the café's old machine: "It sh
 On their yes, you write it, and start its sketcher as above:
 
 ```
-pkit product sketch request new cafe --slug steam-knob --kind storyboard --serves cafe --question "How did the barista set the steam?" --elements cafe--el-001-old-machine cafe--el-002-steam-knob cafe--el-003-steam-gauge cafe--el-004-barista --frame 1 "A barista stands at the old machine and wants steam for the milk" cafe--el-002-steam-knob "shut" cafe--el-003-steam-gauge "at zero" --frame 2 "The hand turns the knob to the left, and the needle climbs" cafe--el-002-steam-knob "between shut and half open" cafe--el-003-steam-gauge "between zero and the red mark" --frame 3 "The hand lets go, and the knob stays half open, as on the Faema E61" cafe--el-002-steam-knob "half open" cafe--el-003-steam-gauge "at the red mark" cafe--el-004-barista "hand off the knob" --annotation "An arrow in frame 2 that says the knob turns to the left" --person-decided
+pkit product sketch request new cafe --slug steam-knob --kind storyboard --serves cafe --question "How did the barista set the steam?" --elements cafe--el-001-old-machine cafe--el-002-steam-knob cafe--el-003-steam-gauge cafe--el-004-barista --shows how-it-was --real cafe--el-001-old-machine "old espresso machine" --real cafe--el-002-steam-knob "steam knob" --real cafe--el-003-steam-gauge "steam gauge" --frame 1 "A barista stands at the old machine and wants steam for the milk" cafe--el-002-steam-knob "shut" cafe--el-003-steam-gauge "at zero" --frame 2 "The hand turns the knob to the left, and the needle climbs" cafe--el-002-steam-knob "between shut and half open" cafe--el-003-steam-gauge "between zero and the red mark" --frame 3 "The hand lets go, and the knob stays half open, as on the Faema E61" cafe--el-002-steam-knob "half open" cafe--el-003-steam-gauge "at the red mark" cafe--el-004-barista "hand off the knob" --annotation "An arrow in frame 2 that says the knob turns to the left" --person-decided
 ```
 
 In the last picture the needle stands past the red mark. You read the restorer's page again, which has the barista stop at the mark. You say so as you send it, and propose to have the gauge drawn again.

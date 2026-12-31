@@ -1,12 +1,12 @@
 """A product's sketch requests, worked out each time they are read (product-development DEC-007
 point 5): a request's state, open, withdrawn or fulfilled; what it serves; the elements it brings,
 its elements' branches; its annotations and behaviour notes, each by its number; what it says of
-each frame of a storyboard; the field pictures it names (DEC-010 point 9); the sketch it draws
-again, where it does, and its answer to each reason that sketch needs a look; the elements it asks
-to be changed or drawn afresh (DEC-008 point 4); its starts, each a sketcher started on it; the
-requests that name an element, whether to draw it or in a note; and each reference a request keeps,
-wherever it lies in it. What a request that redraws leaves to its sketch's earlier ones is
-`sketch_versions`'."""
+each frame of a storyboard; the field pictures it names (DEC-010 point 9); whether it shows how it
+was or an idea, and which elements are real (DEC-015 point 1); the sketch it draws again, where it
+does, and its answer to each reason that sketch needs a look; the elements it asks to be changed or
+drawn afresh (DEC-008 point 4); its starts, each a sketcher started on it; the requests that name an
+element, whether to draw it or in a note; and each reference a request keeps, wherever it lies in
+it. What a request that redraws leaves to its sketch's earlier ones is `sketch_versions`'."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from typing import Any
 
 from _lib.common import ids
 from _lib.common.model import Holdings, Record
-from _lib.common.reading import as_list, as_mapping
+from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.records import kinds
 from _lib.records.elements import elements
 from _lib.records.references import Reference, Refs, under
@@ -47,6 +47,16 @@ PLACE = "place"
 #: `words` for what to take from it, and, for one that waits for it, their word that it may be used.
 PICTURE = "picture"
 MAY_BE_USED = "may-be-used"
+
+#: What a request says it shows, how it was or an idea (DEC-015 point 1), and the keys of each
+#: element that is `real` in the first: the real thing it shows, by a plain name or, where a
+#: field place holds it, as that place's used thing, beside the `models` meant.
+SHOWS = "shows"
+HOW_IT_WAS = "how-it-was"
+AN_IDEA = "an-idea"
+REAL = "real"
+THING = "thing"
+USED_THING = "used-thing"
 
 #: The keys of what a request says of an element's drawing: each to be changed, with words and the
 #: views to start `from`. And of a start, each kept view the sketcher may look at, with its `use`:
@@ -104,6 +114,9 @@ CHANGES_ONE = Refs(
 STANDS_IN = Refs(
     "frame", {"element": ids.ELEMENT_NAMESPACE}, "The element whose state it says.", single=True
 )
+
+#: The element a request calls real.
+IS_REAL = Refs("real", {"element": ids.ELEMENT_NAMESPACE}, "The element that is real.", single=True)
 
 
 def of_product(held: Holdings, product: str) -> dict[str, Record]:
@@ -167,6 +180,20 @@ def field_pictures(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     """The field pictures the request `data` names, each with the person's words for what to take
     from it."""
     return [as_mapping(each) for each in as_list(data.get(FIELD_PICTURES))]
+
+
+def shows(data: Mapping[str, Any]) -> str | None:
+    """What the request `data` says it shows, `HOW_IT_WAS` or `AN_IDEA`, or None for one written
+    before anyone was asked."""
+    said = data.get(SHOWS)
+    return said if said in (HOW_IT_WAS, AN_IDEA) else None
+
+
+def real(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Each element the request `data` calls real, with the real thing it shows and the models
+    meant, as the file holds them, in their order. `sketch_real_things` reads them with the
+    names its product has for them."""
+    return [as_mapping(each) for each in as_list(data.get(REAL))]
 
 
 def redraws(data: Mapping[str, Any]) -> str | None:
@@ -239,8 +266,8 @@ def offered_to_place(start: Mapping[str, Any]) -> frozenset[str]:
 
 
 def naming(held: Holdings, element_id: str) -> dict[str, Record]:
-    """Each sketch request that names the element `element_id`, to draw it, in a behaviour note or
-    in a frame, by its id."""
+    """Each sketch request that names the element `element_id`, to draw it, in a behaviour note, in
+    a frame or as real, by its id."""
     named = ids.named(element_id)
     if named is None or named.product is None:
         return {}
@@ -250,6 +277,7 @@ def naming(held: Holdings, element_id: str) -> dict[str, Record]:
         if elements.concerns(record.data, element_id)
         or notes_naming(record.data, element_id)
         or frames_naming(record.data, element_id)
+        or real_as(record.data, element_id)
         or ids.read_numbered(element_id) in map(ids.read_numbered, drawn_anew(record.data))
     }
 
@@ -271,11 +299,22 @@ def frames_naming(data: Mapping[str, Any], element_id: str) -> list[tuple[Any, s
     ]
 
 
+def real_as(data: Mapping[str, Any], element_id: str) -> str | None:
+    """The real thing the request `data` says the element `element_id` shows, by its plain name or
+    its used thing's id, or None where it does not call it real."""
+    number = ids.read_numbered(element_id)
+    for each in real(data):
+        if number is not None and number in map(ids.read_numbered, IS_REAL.ids(each)):
+            return as_text(each.get(THING)) or as_text(each.get(USED_THING))
+    return None
+
+
 def references(data: Mapping[str, Any]) -> list[Reference]:
     """Each reference the request `data` keeps: what it serves, the sketch it draws again, the
     elements it names to draw, those it asks to be changed or drawn afresh, those each behaviour
-    note names, those it says the state of in a frame, and the sketch a save made from it. What a
-    start or an answer to a reason recorded is held by an element's number, and is no reference."""
+    note names, those it says the state of in a frame, those it calls real, and the sketch a save
+    made from it. What a start or an answer to a reason recorded is held by an element's number,
+    and is no reference."""
     found = [
         *under(f"/{SERVES}", kinds.SERVES.references(as_mapping(data.get(SERVES)))),
         *REDRAWS.references(data),
@@ -290,6 +329,8 @@ def references(data: Mapping[str, Any]) -> list[Reference]:
         for place, each in enumerate(element_states(frame)):
             at = f"/{FRAMES}/{index}/{ELEMENT_STATES}/{place}"
             found += under(at, STANDS_IN.references(each))
+    for index, each in enumerate(real(data)):
+        found += under(f"/{REAL}/{index}", IS_REAL.references(each))
     for index, entry in enumerate(as_list(data.get(shaping.STATES))):
         found += under(f"/{shaping.STATES}/{index}", MADE_IN.references(as_mapping(entry)))
     return found

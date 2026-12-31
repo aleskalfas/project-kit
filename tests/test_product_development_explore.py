@@ -128,6 +128,7 @@ def with_a_first_version(here: World) -> str:
         "--elements",
         *drawn,
         *note,
+        *pd.AN_IDEA,
         DECIDED,
     )
     ok(here, "sketch_request_record_start", FIRST, "--sketcher", "product-sketcher", DECIDED)
@@ -163,7 +164,7 @@ def with_a_street_sketched(here: World) -> None:
         "--question",
         "And wet?",
     )
-    ok(here, "sketch_request_new", CART, *rain, "--elements", STAND, DECIDED)
+    ok(here, "sketch_request_new", CART, *rain, *pd.AN_IDEA, "--elements", STAND, DECIDED)
     ok(here, "edit_factor", FACTOR, "--statement", "People silence all of them.", DECIDED)
 
 

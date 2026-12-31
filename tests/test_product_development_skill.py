@@ -297,6 +297,7 @@ def test_the_example_of_sketching_runs_as_it_stands(here: World) -> None:
     assert [each["number"] for each in held["frames"]] == [1, 2, 3]
     assert {f"[element:{each}]" for each in scene} <= set(held["elements"])
     assert [each["number"] for each in held["annotations"]] == [1]
+    assert held["shows"] == "an-idea"
 
     # The last command is the explorer's, whose path the guide sends (DEC-011 point 1).
     explorer = ".agent-workspace/product-development/explorer/cafe.html"
@@ -310,7 +311,7 @@ def test_the_example_of_a_control_that_stops_in_between_runs_as_it_stands(here: 
     [line] = _fenced(_section(_text(SKETCHING), "Example: a control that stops in between"))
     command, _ = _run(line)
     given = shlex.split(line)[len(PRODUCT.split()) + len(command) :]
-    named = given[given.index("--elements") + 1 : given.index("--frame")]
+    named = given[given.index("--elements") + 1 : given.index("--shows")]
     names = [re.sub(r"^cafe--el-\d+-", "", each) for each in named]
     elements = [word for name in names for word in ("--element", name, "scene", "Makes coffee")]
     ok(here, "element_new_together", "cafe", *elements, DECIDED)
@@ -320,6 +321,7 @@ def test_the_example_of_a_control_that_stops_in_between_runs_as_it_stands(here: 
     [request] = (here.root / home).glob("cafe--rq-*.yaml")
     held = kept(here, f"{home}/{request.name}")
     assert held["elements"] == [f"[element:{each}]" for each in named]
+    assert held["shows"] == "how-it-was"
     stands = [
         {each["element"]: each["words"] for each in frame["states"]} for frame in held["frames"]
     ]

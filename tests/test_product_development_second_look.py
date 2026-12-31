@@ -139,7 +139,7 @@ def names_a_picture(here: World, code: str) -> None:
     ok(
         here,
         *("sketch_request_new", PRODUCT, "--slug", "the-machine", "--kind", "sketch"),
-        *("--serves", PRODUCT, "--question", "What is pulled?"),
+        *("--serves", PRODUCT, "--question", "What is pulled?", *pd.AN_IDEA),
         *("--elements", f"{PRODUCT}--el-001-coffee-machine"),
         *("--field-picture", an_id(code), "The lever", DECIDED),
     )

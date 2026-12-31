@@ -2,10 +2,11 @@
 (product-development DEC-007 point 5; DEC-002 point 11): the open requests of a product, each with
 what it asks for and whether a sketcher was started on it; and one request, with what it serves, its
 question, the version it redraws and what changes of it, the elements it names and those they bring,
-its field pictures, its annotations and behaviour notes, those a sketch drawn again brings among
-them, what it says of each frame, its states and each start of a sketcher; and the requests that
-name one element, each with its behaviour notes and its frames that do. Each is worked out from the
-files and never stored, and returned as lines for the command to print."""
+what it shows, how it was, with each real thing, or an idea, its field pictures, its annotations and
+behaviour notes, those a sketch drawn again brings among them, what it says of each frame, its
+states and each start of a sketcher; and the requests that name one element, each with its behaviour
+notes and its frames that do. Each is worked out from the files and never stored, and returned as
+lines for the command to print."""
 
 from __future__ import annotations
 
@@ -17,10 +18,12 @@ from _lib.common.model import Holdings, Record
 from _lib.common.phrasing import count as _count
 from _lib.common.phrasing import line as _line
 from _lib.common.reading import as_list, as_mapping, as_text
+from _lib.real_use.places.field_places import Around
 from _lib.records import kinds
 from _lib.records.elements import element_lines
 from _lib.records.shaping import shaping
 from _lib.sketches import sketch_versions, sketches
+from _lib.sketches.requests import sketch_real_things
 from _lib.sketches.requests import sketch_requests as requests
 
 
@@ -47,9 +50,10 @@ def open_lines(held: Holdings, product: str, indent: str) -> list[str]:
     return lines
 
 
-def request_lines(held: Holdings, request_id: str, record: Record) -> list[str]:
+def request_lines(held: Holdings, request_id: str, record: Record, read_by: Around) -> list[str]:
     """The lines `show` gives the sketch request `record`: everything it asks for, its states and
-    its starts."""
+    its starts. `read_by` is what its product keeps of its field, which names the real things it
+    shows."""
     data = record.data
     named = ids.named(request_id)
     product = named.product if named is not None and named.product else ""
@@ -60,6 +64,7 @@ def request_lines(held: Holdings, request_id: str, record: Record) -> list[str]:
         *(_again(held, data) if requests.redraws(data) else _named(data)),
         *_drawn_anew(data),
         *purpose_lines(held, purpose),
+        *shown_lines(data, read_by),
         "  elements to draw:",
     ]
     asked = kinds.DRAWS.ids(data)
@@ -96,8 +101,8 @@ def request_lines(held: Holdings, request_id: str, record: Record) -> list[str]:
 
 def naming_lines(held: Holdings, element_id: str) -> list[str]:
     """The lines that list the sketch requests that name the element `element_id`, each with its
-    state, its question, each of its behaviour notes that names the element and its state in each
-    frame that says it."""
+    state, its question, each of its behaviour notes that names the element, its state in each
+    frame that says it and the real thing it shows, where it is called real."""
     found = requests.naming(held, element_id)
     lines = ["  sketch requests naming it:" if found else "  sketch requests naming it: none"]
     for request_id, record in found.items():
@@ -113,7 +118,21 @@ def naming_lines(held: Holdings, element_id: str) -> list[str]:
             lines.append(f"      behaviour note {number}{gone}: {words}")
         for number, stands in requests.frames_naming(record.data, element_id):
             lines.append(f"      in frame {number}: {_line(stands)}")
+        if (thing := requests.real_as(record.data, element_id)) is not None:
+            lines.append(f"      real there: {_line(thing)}")
     return lines
+
+
+def shown_lines(data: Mapping[str, Any], read_by: Around) -> list[str]:
+    """The lines that say whether the request `data` shows how it was or an idea, and each real
+    thing of the first, with the element that shows it (DEC-015 point 1)."""
+    return [
+        f"  shows: {sketch_real_things.shown(data)}",
+        *(
+            f"    {each.element} real: {each.said}"
+            for each in sketch_real_things.of_request(data, read_by)
+        ),
+    ]
 
 
 def frame_lines(data: Mapping[str, Any]) -> list[str]:

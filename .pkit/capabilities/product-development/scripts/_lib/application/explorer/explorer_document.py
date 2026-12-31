@@ -30,10 +30,13 @@ from _lib.application.status import looks
 from _lib.common import ids
 from _lib.common.model import Holdings, Record
 from _lib.common.reading import as_list, as_mapping, as_text
+from _lib.real_use.places import field_places
+from _lib.real_use.places.field_places import Around
 from _lib.records import kinds
 from _lib.records.elements import elements
 from _lib.records.shaping import shaping
 from _lib.sketches import sketch_versions
+from _lib.sketches.requests import sketch_real_things
 from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.saving import sketch_page
 
@@ -52,8 +55,9 @@ def of(root: Path, held: Holdings, product: str) -> dict[str, Any]:
     drawn = explorer_sketches.of_product(root, held, product)
     placed = explorer_views.of_product(root, held, product, drawn.versions)
     every = _elements(held, product, drawn.sketches, placed.views)
+    read_by = field_places.around(root, held, product)
     asked = {
-        request_id: _request(held, product, record)
+        request_id: _request(held, product, record, read_by)
         for request_id, record in requests.of_product(held, product).items()
     }
     needing = looks_of(held, product)
@@ -206,7 +210,9 @@ def _showing(drawn: Things) -> ByElement:
 # --- the requests, and whatever else is named --------------------------------------------------
 
 
-def _request(held: Holdings, product: str, record: Record) -> dict[str, Any]:
+def _request(held: Holdings, product: str, record: Record, read_by: Around) -> dict[str, Any]:
+    """What the page shows of the request `record` of `product`, each real thing named by what the
+    product keeps of its field, `read_by`."""
     data = record.data
     asked = _present(held, kinds.DRAWS.ids(data))
     brought = requests.brought(held, product, data)
@@ -216,6 +222,16 @@ def _request(held: Holdings, product: str, record: Record) -> dict[str, Any]:
         "kind": purpose.get(requests.KIND, requests.SKETCH),
         "question": as_text(purpose.get(requests.QUESTION)),
         "serves": requests.served(purpose),
+        "shows": sketch_real_things.shown(data),
+        "real": [
+            {
+                "element": next(iter(_present(held, [each.element])), None),
+                "thing": each.name,
+                "used_thing": each.used_thing,
+                "models": each.models,
+            }
+            for each in sketch_real_things.of_request(data, read_by)
+        ],
         "again": _again(held, product, data),
         "state": requests.state(data),
         "elements": asked,

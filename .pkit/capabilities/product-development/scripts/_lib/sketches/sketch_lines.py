@@ -1,10 +1,11 @@
 """The lines a product's saved sketches take in the read-only commands, `show` and `status`
 (product-development DEC-007 points 4 and 6; DEC-002 point 11): a product's sketches, and those
 saved unopened; one sketch, gathered from its data file and its requests: what it serves, its
-question, whether it is set aside or needs a look, its notes, what its latest request said of each
-frame, its parts, what its views show, its annotations and its versions, each as it is cited; and
-the sketches that show an element, with the parts that do. Each is worked out from the files and
-never stored, and returned as lines for the command to print."""
+question, whether its latest request shows how it was or an idea, whether it is set aside or needs a
+look, its notes, what that request said of each frame, its parts, what its views show, its
+annotations and its versions, each as it is cited; and the sketches that show an element, with the
+parts that do. Each is worked out from the files and never stored, and returned as lines for the
+command to print."""
 
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from _lib.common.model import Holdings, Record
 from _lib.common.phrasing import line as _line
 from _lib.common.plain_text import plain
 from _lib.common.reading import as_list, as_mapping, as_text
+from _lib.real_use.places.field_places import Around
 from _lib.records import kinds
 from _lib.records.elements import element_lines, elements
 from _lib.records.shaping import shaping
@@ -65,9 +67,10 @@ def showing_lines(held: Holdings, element_id: str, indent: str) -> list[str]:
     return lines
 
 
-def sketch_lines(held: Holdings, sketch_id: str, record: Record) -> list[str]:
+def sketch_lines(held: Holdings, sketch_id: str, record: Record, read_by: Around) -> list[str]:
     """The lines `show` gives the sketch `record`: all it was asked, all it draws, and each of its
-    versions."""
+    versions. `read_by` is what its product keeps of its field, which names the real things it
+    shows."""
     data = record.data
     latest = sketches.latest(data)
     request = sketches.request_of(held, latest)
@@ -76,6 +79,7 @@ def sketch_lines(held: Holdings, sketch_id: str, record: Record) -> list[str]:
     aside = ", set aside" if sketches.is_set_aside(data) else ""
     lines = [f"{sketch_id}  a {purpose.get(requests.KIND, 'sketch')}{aside}"]
     lines += sketch_request_lines.purpose_lines(held, purpose)
+    lines += sketch_request_lines.shown_lines(asked, read_by)
     lines += [f"  needs a look: {each.said()}" for each in sketch_looks.reasons(held, data)]
     lines += decided_lines(data)
     lines += _notes(held, sketch_id, data)

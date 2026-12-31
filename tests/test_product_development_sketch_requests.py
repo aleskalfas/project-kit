@@ -75,7 +75,7 @@ def asking(
 ) -> tuple[str, ...]:
     """What `sketch request new` is given, drawing `elements`, or the booking screen."""
     words = ("--slug", slug, "--kind", kind, "--serves", serves, "--question", QUESTION)
-    return (PRODUCT, *words, "--elements", *(elements or (SCREEN,)))
+    return (PRODUCT, *words, *pd.AN_IDEA, "--elements", *(elements or (SCREEN,)))
 
 
 @set_up_once

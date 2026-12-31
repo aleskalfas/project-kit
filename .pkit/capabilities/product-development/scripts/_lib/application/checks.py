@@ -124,7 +124,7 @@ def check(root: Path) -> Report:
     found.extend(_follows(held))
     found.extend(shaping_checks.findings(held))
     found.extend(element_checks.findings(held))
-    found.extend(sketch_request_checks.findings(held))
+    found.extend(sketch_request_checks.findings(root, held))
     found.extend(sketch_saved_checks.findings(root, held))
     found.extend(picture_checks.findings(root, held, visibility))
     found.extend(kept_view_checks.findings(root, held))

@@ -734,7 +734,17 @@ def board_page(request: str, riders: tuple[str, str], van: str) -> tuple[str, st
 
 def test_a_storyboard_is_drawn_again_in_every_frame_and_stays_one(here: World) -> None:
     words = ("--slug", "call", "--kind", "storyboard", "--serves", PRODUCT, "--question", "How?")
-    ok(here, "sketch_request_new", PRODUCT, *words, "--elements", RIDER_ID, VAN_ID, DECIDED)
+    ok(
+        here,
+        "sketch_request_new",
+        PRODUCT,
+        *words,
+        *pd.AN_IDEA,
+        "--elements",
+        RIDER_ID,
+        VAN_ID,
+        DECIDED,
+    )
     first, second = f"{PRODUCT}--rq-002-call", f"{PRODUCT}--rq-003-again"
     started(here, first)
     drawn(here, *board_page(first, ("vw-002-el-001-a", "vw-002-el-001-a"), "vw-002-el-004-a"))

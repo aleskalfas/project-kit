@@ -188,7 +188,17 @@ def asked(here: World, *more: str, slug: str = "order-wheel") -> str:
     words = ("--slug", slug, "--kind", "storyboard", "--serves", PRODUCT)
     question = ("--question", "How does a guest order with the wheel?")
     drawing = ("--elements", WHEEL, LAMP, BELL, THUMB)
-    done = ok(here, "sketch_request_new", PRODUCT, *words, *question, *drawing, *more, DECIDED)
+    done = ok(
+        here,
+        "sketch_request_new",
+        PRODUCT,
+        *words,
+        *pd.AN_IDEA,
+        *question,
+        *drawing,
+        *more,
+        DECIDED,
+    )
     request = str(re.findall(rf"{PRODUCT}--rq-\d+-{slug}", done)[0])
     ok(here, "sketch_request_record_start", request, "--sketcher", "product-sketcher", DECIDED)
     return request

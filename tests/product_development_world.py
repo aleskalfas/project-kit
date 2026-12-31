@@ -143,6 +143,9 @@ _LOADED = load_named(*LIB_NAMES, *(f"{name}.py" for name in COMMANDS))
 LIB: dict[str, ModuleType] = dict(zip(LIB_NAMES, _LOADED[: len(LIB_NAMES)], strict=True))
 SCRIPT: dict[str, ModuleType] = dict(zip(COMMANDS, _LOADED[len(LIB_NAMES) :], strict=True))
 
+#: What a request for a new sketch says it shows, where the test is of something else.
+AN_IDEA = ("--shows", "an-idea")
+
 #: A principle's words, as the tests give them.
 WORDS = (
     "--title",
