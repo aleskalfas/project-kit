@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
@@ -443,7 +444,7 @@ def test_each_modes_logo_draws_in_a_preview_and_an_svg_and_an_html_export(tmp_pa
             assert data_of(other) not in text
             assert data_of(root / PIECE_FOLDER / "pictures" / "photo.png") in text
     page = (root / EXPORTS / f"{PIECE}.v1.en.default.html").read_text(encoding="utf-8")
-    assert data_of(light) in page and data_of(dark) not in page
+    assert data_of(light) in page and data_of(dark) in page
 
 
 def test_each_modes_logo_draws_in_a_pdf_export_and_loses_none(tmp_path: Path) -> None:
@@ -482,26 +483,25 @@ def test_a_look_draws_each_modes_logo_and_loses_none(tmp_path: Path) -> None:
         assert LOGO in json.dumps(frames)
 
 
-def test_a_page_file_of_both_schemes_draws_the_light_logo_and_reports_the_dark_one(
+def test_a_page_file_of_both_schemes_holds_both_logos_and_switches_to_the_dark_one(
     tmp_path: Path,
 ) -> None:
-    """The page draws the first key's picture, until a page holds each mode's (DEC-023
-    point 8)."""
+    """The page shows the first key's logo, and a rule under the reader's signal shows the other
+    key's in its place, so no key loses its own (DEC-097 point 5, DEC-023 point 8)."""
     project = project_of(logo_project(tmp_path, exports=["html"]))
 
     [(_, held, drawn)] = list(pl.drawn(project, scenes_of(project), "html"))
 
     assert held == ("default", "colour-scheme.dark")
-    assert [loss.as_dict() for loss in drawn.losses if loss.what == LOGO] == [
-        {
-            "plugin": "html",
-            "what": LOGO,
-            "did": "approximated",
-            "why": "the page draws the picture of `default` of the picture role `picture.logo`, "
-            "and `colour-scheme.dark` takes another",
-            "key": "colour-scheme.dark",
-        }
-    ]
+    assert drawn.losses == []
+    page = drawn.document.decode()
+    first, other = re.findall(rf'<image data-id="{re.escape(LOGO)}" ([^>]*)href=', page)
+    assert 'data-shown-in="default"' in first and "display" not in first
+    assert 'data-shown-in="colour-scheme.dark"' in other and 'display="none"' in other
+    [rule] = re.findall(r"@media \(prefers-color-scheme:dark\)\{(.*?display:inline\})\}", page)
+    assert rule.endswith(
+        '[data-shown-in]{display:none}[data-shown-in~="colour-scheme.dark"]{display:inline}'
+    )
 
 
 # --- by size, and by brand ----------------------------------------------------------------------

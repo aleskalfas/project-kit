@@ -106,7 +106,7 @@ HOLDS_MODES = {
 DECLARATION = {
     "name": "html",
     "kind": "renderer",
-    "version": "1.11.0",
+    "version": "1.12.0",
     "seam": 10,
     "module": "html",
     "about": (

@@ -28,8 +28,8 @@ its own:
 
 The rest is how a scene is projected, whatever writes it: a stroke's inset, a text's
 anchoring, its baselines and the placing of its lines. What a subclass in another module
-writes with lies here too: `number`, `attribute_text`, `font_families`, `css_string`, and
-`find`, which finds a page in the tree.
+writes with lies here too: `font_families`, `css_string`, and `find`, which finds a page in the
+tree; `number` and `attribute_text` are `svg_text`'s.
 
 The canvas is no plugin. It lies outside `plugins/`, so the seam never reads it as one, and a
 renderer hands it its declaration, which names the renderer in each page and each loss and
@@ -72,7 +72,8 @@ says what it draws.
   SVG strokes a path. A path that holds no outline is refused, and left out.
 - **A picture** is embedded whole, as the picture its image shows in the combination drawn
   (`seam.Shown`), whatever its source: PNG data for a PNG and JPEG data for a JPEG, its bytes
-  as they are, so a colour profile it carries stays with it (DEC-025 points 5 and 7). An
+  as they are, so a colour profile it carries stays with it (DEC-025 points 5 and 7). One the
+  file shows in several places lies in it once (`held_pictures`, DEC-097 point 5). An
   image handed no picture there is left out, and reported (`unshown`).
 - **Every element carries its trace id** (`data-id`), and a group the component that drew
   it (`data-component`) with its library's version (`data-version`), the page's own group
@@ -102,8 +103,10 @@ from fontTools.ttLib import TTFont
 from _lib import gradient_laying
 from _lib.env import UnreadableFont
 from _lib.gradient_laying import Laid
+from _lib.held_pictures import Pictures
 from _lib.plugins import seam
 from _lib.scene_walk import route
+from _lib.svg_text import attribute_text, number
 
 #: A line's two ends, each of which may carry an arrowhead.
 ENDS = ("start", "end")
@@ -147,9 +150,6 @@ GRADIENT_ID = "pkit-gradient-"
 #: The spans of a line, each with the run it is part of.
 Spans = list[tuple[Mapping[str, Any], Mapping[str, Any]]]
 
-#: The media type each kind of picture is embedded as.
-MEDIA = {seam.PNG: "image/png", seam.JPEG: "image/jpeg"}
-
 logging.getLogger("fontTools.subset").setLevel(logging.ERROR)
 
 
@@ -184,15 +184,6 @@ def gradient_text(name: str, laid: Laid) -> str:
     return f"<{kind} {head}>{''.join(stops)}</{kind}>"
 
 
-def number(value: Any, places: int = 2) -> str:
-    """A number as SVG holds it: to `places` decimals, 1/100 where none are given, with no
-    trailing zero and no negative zero."""
-    rounded = round(float(value), places) + 0.0
-    if rounded == int(rounded):
-        return str(int(rounded))
-    return f"{rounded:.{places}f}".rstrip("0")
-
-
 def css_string(name: str) -> str:
     """A name as a CSS string between double quotes: `"` and `\\` escaped, and as the
     escape of its code point each character that could end the style element or start
@@ -224,15 +215,6 @@ def _plain(char: str) -> bool:
 def font_families(run: Mapping[str, Any]) -> str:
     """A run's font families, as the value of `font-family`."""
     return ", ".join(css_string(family) for family in run.get("font-family", []))
-
-
-def attribute_text(pairs: list[tuple[str, Any]]) -> str:
-    return " ".join(f'{name}="{_attribute(value)}"' for name, value in pairs if value is not None)
-
-
-def _attribute(value: Any) -> str:
-    """A value as the text of an attribute between double quotes."""
-    return escape(str(value), quote=False).replace('"', "&quot;")
 
 
 def shows(element: Mapping[str, Any]) -> str:
@@ -579,6 +561,8 @@ class Canvas:
         self._arrows: dict[str, tuple[str, str, str | None]] = {}
         # Each gradient the page draws, as it is defined under no name: its id.
         self._gradients: dict[str, tuple[str, Laid]] = {}
+        # Each picture the file shows, held once.
+        self._shown = Pictures()
 
     def _lose(self, what: str, did: str, why: str) -> None:
         loss = seam.Loss(self.declaration["name"], what, did, why)
@@ -591,6 +575,7 @@ class Canvas:
         self._faces = {}
         self._arrows = {}
         self._gradients = {}
+        self._shown = Pictures()
         body = "".join(self._element(child) for child in element.get("children", []))
         width, height = number(element["width"]), number(element["height"])
         renderer = f"{self.declaration['name']} {self.declaration['version']}"
@@ -616,6 +601,8 @@ class Canvas:
         )
         style = f"<style>{self._font_faces()}text{{white-space:pre}}</style>"
         defs = f"{style}{self._rules()}{self._arrow_markers()}{self._gradient_definitions()}"
+        often, body = self._shown.written(body)
+        defs += often
         return f"<svg {head}><defs>{defs}</defs><g {group}>{body}</g></svg>\n"
 
     def _rules(self) -> str:
@@ -969,22 +956,17 @@ class Canvas:
     def _picture(
         self, element: Mapping[str, Any], shown: seam.Shown, *more: tuple[str, Any]
     ) -> str:
-        """An image drawn as the picture `shown`, embedded whole as the data of its kind, with
-        `more` attributes after its trace id."""
-        data = base64.b64encode(shown.file.read_bytes()).decode("ascii")
-        attributes = attribute_text(
-            [
-                ("data-id", element["id"]),
-                *more,
-                ("x", number(element["x"])),
-                ("y", number(element["y"])),
-                ("width", number(element["width"])),
-                ("height", number(element["height"])),
-                ("preserveAspectRatio", element.get("preserveAspectRatio")),
-                ("href", f"data:{MEDIA[shown.kind]};base64,{data}"),
-            ]
-        )
-        return f"<image {attributes}/>"
+        """An image drawn as the picture `shown`, which the file holds whole, once however many
+        places show it (`held_pictures`), with `more` attributes after its trace id."""
+        attributes = [
+            ("data-id", element["id"]),
+            *more,
+            ("x", number(element["x"])),
+            ("y", number(element["y"])),
+            ("width", number(element["width"])),
+            ("height", number(element["height"])),
+        ]
+        return self._shown.placed(shown, attributes, element.get("preserveAspectRatio"))
 
     # -- arrowheads
 

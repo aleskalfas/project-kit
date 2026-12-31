@@ -136,7 +136,7 @@ def test_it_declares_svg_modes_with_the_colour_schemes_pairs_and_no_contrast_pai
             }
         }
     }
-    assert svg.VERSION == "1.6.0"
+    assert svg.VERSION == "1.7.0"
 
 
 @pytest.mark.parametrize("roles", foundations_majors(), ids=lambda path: path.parent.name)
@@ -326,7 +326,7 @@ def test_a_file_of_one_key_holds_no_rule_and_its_loss_names_no_key() -> None:
     ("form", "keys", "said"),
     [
         ("svg-pages", COMBINATIONS, "the svg renderer writes no format `svg-pages`"),
-        (MODES, {}, "a switching file holds at least one key"),
+        (MODES, {}, "a file of the format `svg-modes` holds at least one key"),
         (
             MODES,
             {"default": {"contrast": "standard"}, "contrast.high": {"contrast": "high"}},

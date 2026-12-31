@@ -61,11 +61,11 @@ points 1 to 6, DEC-039 points 1 to 4, DEC-005 points 4, 5, 9 and 10).
   files as the engine reads them, and each sign's square on the line. A run's ground lies
   in its line's ground there, so its span draws none of its own. Outside forced colours a
   ground draws nothing.
-- **A picture** draws as the first key shows it, embedded whole as the canvas embeds it, a
-  PNG or a JPEG with the colour profile it carries. Each other key that shows another
-  picture, such as another variant of a produced output, reports a loss (DEC-023 point 8).
-  A picture file is the same in every key, so it reports none. A loss in one key of a file
-  that holds several names that key.
+- **A picture** switches with the reader's mode as a colour does (DEC-097 point 5, DEC-023 point
+  8): each picture the file's keys show in a place is drawn there, a PNG or a JPEG with the
+  colour profile it carries, and a rule shows the reader's (`_lib/mode_canvas.py`). The file
+  holds each picture once, however many places show it (`_lib/held_pictures.py`). A key handed
+  no picture there reports the loss, which names that key where the file holds several.
 - **The tree's order is the file's.** The renderer walks a page's tree in order. Each text
   is written where it comes, and each run of shapes between two texts is one layer: an
   `svg` the size of the page, which takes no pointer. A group is no element of the page. A
@@ -102,7 +102,7 @@ points 1 to 6, DEC-039 points 1 to 4, DEC-005 points 4, 5, 9 and 10).
   the paper area gives, and painted at the page's. A share is written to more places than a
   length of px is, since 1/100 of it is over 1/10 px on a wide page.
 - **The file** holds all it needs: each face once, subset to every character the file draws
-  in it, each arrowhead once for its role, and every picture. It asks for nothing. Its
+  in it, each arrowhead once for its role, and every picture once. It asks for nothing. Its
   head declares its encoding, its language and its viewport. Its pages follow each other
   down the document, and in print down the sheets, with the gap the declaration names, and
   it sets no colour value around them.
@@ -153,7 +153,6 @@ from _lib.canvas import (
     ANCHORED,
     ENDS,
     NORMAL,
-    Canvas,
     Lay,
     Spans,
     attribute_text,
@@ -162,10 +161,9 @@ from _lib.canvas import (
     find,
     font_families,
     number,
-    shows,
-    unshown,
 )
 from _lib.env import UnreadableFont
+from _lib.mode_canvas import ModeCanvas
 from _lib.plugins import seam
 from _lib.plugins.css import name_of
 from _lib.plugins.html_declaration import DECLARATION, MARKS
@@ -440,35 +438,16 @@ class _Fill:
         return cls(len(shown) == len(colours) and not clear, bool(clear))
 
 
-class PageFile(Canvas):
+class PageFile(ModeCanvas):
     """The pages of one scene in the combinations `keys` holds, as one page file. The faces,
     the arrowheads and the roles painted gather over every page, since the file holds each
-    once. The canvas draws in the first key, whose pictures the page shows."""
+    once. The canvas draws in the first key."""
 
     #: The width of the page being written, of which every length on it is a share.
     _page_width: float = 1.0
 
-    def __init__(
-        self,
-        declaration: Mapping[str, Any],
-        scene: Mapping[str, Any],
-        form: str,
-        keys: Mapping[str, Mapping[str, str]],
-        colours: Mapping[str, Mapping[str, Mapping[str, Any]]],
-        font_file: Callable[[str], Path],
-        pictures: Mapping[str, Mapping[str, seam.Shown]],
-    ) -> None:
-        if form not in declaration["holds-modes"]:
-            raise ValueError(f"the {declaration['name']} renderer writes no format `{form}`")
-        if not keys:
-            raise ValueError("a page file holds at least one key")
-        first = next(iter(keys))
-        super().__init__(declaration, scene, first, colours[first], font_file, pictures[first])
-        self.pairs: Mapping[str, Mapping[str, Any]] = declaration["holds-modes"][form]
-        self.keys = dict(keys)
-        self.colours_of = colours
-        self.every_colours = [colours[key] for key in self.keys]
-        self.pictures_of = pictures
+    def __init__(self, *held: Any) -> None:
+        super().__init__(*held)
         # The roles the file paints, those a shape fills, and those a run's sign fills, by
         # their names.
         self._painted: set[str] = set()
@@ -487,32 +466,6 @@ class PageFile(Canvas):
         # How many shapes the file clips under forced colours, each numbered in the order the
         # file writes it (DEC-039 point 4).
         self._clips = 0
-        self._parted = {key: self._parting(key) for key in self.keys}
-
-    def _parting(self, key: str) -> dict[str, str]:
-        """The signals that part `key` from the first key, each with its value: one for each
-        axis whose mode differs. Raises ValueError where that mode pairs with no signal."""
-        first = self.keys[self.key]
-        found = {}
-        for axis, mode in self.keys[key].items():
-            if mode == first.get(axis):
-                continue
-            pair = self.pairs.get(axis, {})
-            if mode not in pair.get("pairs", {}):
-                raise ValueError(
-                    f"`{key}` and `{self.key}` differ in `{axis}`, whose mode `{mode}` pairs "
-                    f"with no signal, so no file holds both"
-                )
-            found[pair["signal"]] = pair["pairs"][mode]
-        return found
-
-    def _lose_in(self, key: str, what: str, did: str, why: str) -> None:
-        """A loss in the one combination `key`, which names it where the file holds several."""
-        loss = seam.Loss(
-            self.declaration["name"], what, did, why, key if len(self.keys) > 1 else None
-        )
-        if loss not in self.losses:
-            self.losses.append(loss)
 
     # -- paint
 
@@ -657,6 +610,7 @@ class PageFile(Canvas):
                 ("data-renderer", f"{NAME} {VERSION}"),
             ]
         )
+        pictures, pages = self._shown.written(pages)
         title = escape(str(self.scene.get("piece", "")), quote=False)
         fixed = fixed_sheet(self.declaration["pages"]["fixed"]) if self._fixed() else ""
         return (
@@ -669,7 +623,7 @@ class PageFile(Canvas):
             f"<style>{self._font_faces()}{self._modes()}{SHEET}{PRINT_SHEET}{fixed}"
             f"{self._forced()}</style>\n"
             "</head>\n"
-            f"<body>{self._arrowheads()}{pages}</body>\n"
+            f"<body>{self._arrowheads(pictures)}{pages}</body>\n"
             "</html>\n"
         ).encode()
 
@@ -693,11 +647,12 @@ class PageFile(Canvas):
             (key for key in self.keys if key != self.key),
             key=lambda key: len(self._parted[key]),
         )
-        for key in others if painted else ():
+        for key in others if painted or self._apart else ():
             signals = " and ".join(
                 f"({signal}:{value})" for signal, value in sorted(self._parted[key].items())
             )
-            rules.append(f"@media {signals}{{{self._values(key, roles)}}}")
+            values = self._values(key, roles) if painted else ""
+            rules.append(f"@media {signals}{{{values}{self._picture_rules(key)}}}")
         return "".join(rules)
 
     def _values(self, key: str, roles: list[str], first: list[str] | None = None) -> str:
@@ -817,11 +772,11 @@ class PageFile(Canvas):
             stroke is None or all(self.colours_of[key].get(stroke) is None for key in self.keys)
         )
 
-    def _arrowheads(self) -> str:
-        """The arrowheads and the gradients every layer of the file draws, in an `svg` of no
-        size. A layer reaches them by their ids, so each is defined once. Nothing where none is
-        drawn."""
-        held = f"{self._arrow_markers()}{self._gradient_definitions()}"
+    def _arrowheads(self, pictures: str) -> str:
+        """The arrowheads and the gradients every layer of the file draws, and `pictures`, the
+        definitions of those it shows more than once, in an `svg` of no size. A layer reaches
+        them by their ids, so each is defined once. Nothing where none is drawn."""
+        held = f"{self._arrow_markers()}{self._gradient_definitions()}{pictures}"
         if not held:
             return ""
         return f'<svg width="0" height="0" style="position:absolute"><defs>{held}</defs></svg>'
@@ -1127,30 +1082,3 @@ class PageFile(Canvas):
     def _edge_width(self) -> float:
         """The width of the edge an opaque fill takes under forced colours, in px of the page."""
         return float(self.declaration["forced-colours"]["edge"]["width"])
-
-    # -- a picture
-
-    def _image(self, element: Mapping[str, Any]) -> str:
-        """A picture as the first key shows it. Each other key that shows another picture
-        reports the loss, and each key it is handed no picture in (DEC-023 point 8). A
-        picture file is the same in every key, so it reports none."""
-        trace = str(element["id"])
-        handed = {key: self.pictures_of[key].get(trace) for key in self.keys}
-        first = handed[self.key]
-        shown = first is not None and first.file.is_file()
-        drawn = first.file.read_bytes() if first is not None and shown else None
-        # A produced output's picture is a variant; any other is a file.
-        held = "variant" if "output" in element else "picture"
-        for key, each in handed.items():
-            if each is None or not each.file.is_file():
-                why = unshown(element, key, self.scene.get("piece"))
-                self._lose_in(key, trace, seam.LEFT_OUT, why)
-            elif each != first and each.file.read_bytes() != drawn:
-                self._lose_in(
-                    key,
-                    trace,
-                    seam.APPROXIMATED if shown else seam.LEFT_OUT,
-                    f"the page draws the {held} of `{self.key}` of {shows(element)}, and `{key}` "
-                    f"takes another",
-                )
-        return super()._image(element) if shown else ""

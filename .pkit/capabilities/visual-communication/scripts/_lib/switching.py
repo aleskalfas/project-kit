@@ -24,7 +24,8 @@ them, so a slip in either shows as a difference.
   triangle paints, and one that paints nothing counts as none. A paint that names a gradient
   is read as the gradient the file defines under that name: its kind, its place and its
   stops. So two files that paint alike compare equal, whatever ids their markers and their
-  gradients take.
+  gradients take. A picture the file holds once and shows by a `use` is read as the `image` it
+  draws there, so a file that shows it in more modes than one key does compares equal too.
 - **The styles.** The text of each file's styles, every `@media` rule left out, is compared
   whole: the fonts each file embeds, and the rules it holds in every mode.
 
@@ -174,7 +175,12 @@ def painted(text: str, signals: Mapping[str, str]) -> Reading:
         for name in GRADIENTS
         for gradient in root.iter(f"{_SVG}{name}")
     }
-    reader = _Reader(page, rules, markers, gradients)
+    pictures = {
+        str(symbol.get("id")): symbol
+        for symbol in root.iter(f"{_SVG}symbol")
+        if symbol.find(f"{_SVG}image") is not None
+    }
+    reader = _Reader(page, rules, markers, gradients, pictures)
     return Reading(page, "".join(kept), tuple(reader.drawn(root)))
 
 
@@ -187,11 +193,13 @@ class _Reader:
         rules: list[tuple[str, str | None, str | None, dict[str, str]]],
         markers: Mapping[str, ElementTree.Element],
         gradients: Mapping[str, str],
+        pictures: Mapping[str, ElementTree.Element],
     ) -> None:
         self.page = page
         self.rules = rules
         self.markers = markers
         self.gradients = gradients
+        self.pictures = pictures
 
     def specified(self, element: ElementTree.Element) -> dict[str, str]:
         """The element's attributes, each property a rule that matches it sets put in its
@@ -221,6 +229,9 @@ class _Reader:
         markers = tuple(self.marker(held.pop(at, "")) for at in MARKERS)
         if name == "svg":
             held.pop("data-key", None)
+        if name == "use":
+            name = "image"
+            held.update(self.picture(held.get("href", "")))
         attributes = tuple(
             sorted((key, value) for key, value in held.items() if key not in UNDRAWN)
         )
@@ -254,6 +265,20 @@ class _Reader:
             if paint[0] != ("none",):
                 paths.append((held.get("d", ""), paint))
         return (own, tuple(paths)) if paths else None
+
+    def picture(self, place: str) -> dict[str, str]:
+        """What an `image` in the place of a `use` of a picture the file holds once would give:
+        the picture, and how it fits its frame. Raises Unreadable for a `use` of anything
+        else."""
+        symbol = self.pictures.get(place.removeprefix("#"))
+        image = symbol.find(f"{_SVG}image") if symbol is not None else None
+        if symbol is None or image is None:
+            raise Unreadable(f"a `use` of `{place}` names no picture of the file")
+        fit = symbol.get("preserveAspectRatio")
+        return {
+            "href": image.get("href", ""),
+            **({"preserveAspectRatio": fit} if fit is not None else {}),
+        }
 
     def paint(self, paints: Mapping[str, str]) -> tuple[Any, ...]:
         """A fill and a stroke as they paint, one that names a gradient as what the gradient

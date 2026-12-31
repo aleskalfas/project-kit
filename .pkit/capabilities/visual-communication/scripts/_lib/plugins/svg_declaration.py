@@ -60,7 +60,7 @@ HOLDS_MODES = {
 DECLARATION = {
     "name": "svg",
     "kind": "renderer",
-    "version": "1.6.0",
+    "version": "1.7.0",
     "seam": 10,
     "module": "svg",
     "about": (
