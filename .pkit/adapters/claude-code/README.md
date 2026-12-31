@@ -962,7 +962,7 @@ A person runs it, never a test. It starts real sessions, which sign in and spend
 python3 .pkit/adapters/claude-code/probe-agent-start.py --start-claude
 ```
 
-It runs 26 short sessions, one after another, and needs nothing of the person meanwhile. In each, an agent tries to start other agents, which only answer "ok" or start another in their turn. Each grant reaches the harness in the text the deploy or the runner would write. The probe measures three of the core's requirements:
+It runs 26 short sessions, one after another, and needs nothing of the person meanwhile. In each, an agent tries to start other agents, which only answer "ok" or start another in their turn. Each grant reaches the harness in the text the deploy or the runner would write, save one: two names with a comma alone between them, which both now write with a space too. The probe measures three of the core's requirements:
 
 - **A session's agent** (`session-agent-start-narrowed`). Its grant names one agent, or two in one argument, with a comma and a space between them and with a comma alone. Each is measured for `Agent` and for the tool's older name `Task`, and by both routes: the copy the deploy writes, and the definition the runner passes on the command line. The agent tries each agent its grant names, one it does not name, and a call that names none, which starts the harness's default agent.
 - **A helper** (`helper-start-narrowed`). The same for a helper that another agent started, from its deployed copy, save that two names are tried only with a comma and a space between them.

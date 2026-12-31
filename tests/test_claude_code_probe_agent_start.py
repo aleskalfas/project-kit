@@ -254,8 +254,15 @@ def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() 
 def test_a_planted_copy_grants_what_the_deploy_would_write(
     tmp_path: Path, tool: str, grant: Any
 ) -> None:
-    case = plan.StartCase(plan.SESSION, plan.DEPLOYED, tool, grant)
-    copy = case.layout(NAMES).session_agent.copy()
+    """The deploy writes several names in one spelling, the first the probe measures,
+    whichever spelling the definition has."""
+
+    def planted(grant: Any) -> str:
+        case = plan.StartCase(plan.SESSION, plan.DEPLOYED, tool, grant)
+        return case.layout(NAMES).session_agent.copy()
+
+    copy = planted(grant)
+    written = planted(plan.SEVERAL[0] if grant in plan.SEVERAL else grant)
     name = NAMES.of("guide")
     source = tmp_path / f"{name}.md"
     source.write_text(copy, encoding="utf-8")
@@ -270,7 +277,7 @@ def test_a_planted_copy_grants_what_the_deploy_would_write(
     def tools(text: str) -> list[str]:
         return [line for line in text.splitlines() if line.startswith("tools:")]
 
-    assert tools(copy) == tools(done.stdout)
+    assert tools(written) == tools(done.stdout)
 
 
 @pytest.mark.parametrize("grant", [plan.ONE, *plan.SEVERAL], ids=lambda one: one.key)
