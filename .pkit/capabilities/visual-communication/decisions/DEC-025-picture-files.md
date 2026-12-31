@@ -39,7 +39,7 @@ Terms:
 ### 2. A picture file lies in the piece's `pictures/` folder, under a bare name
 
 - **The folder.** A piece's picture files lie in one folder of its own folder, `pictures/`, apart from what a program writes ([visual-communication:DEC-002-files-and-validation] point 5).
-- **A bare name's shape.** Lower-case letters, digits and hyphens, starting with a letter, then a full stop and its extension: `png` for a PNG, `jpg` or `jpeg` for a JPEG.
+- **A bare name's shape.** Lower-case letters, digits and hyphens, starting with a letter, then a full stop and its extension: `png` for a PNG, `jpg` or `jpeg` for a JPEG. An image part's `file` may also name a drawing, an SVG file, with the extension `svg` (refinement per [visual-communication:DEC-097-svg-drawings] point 1).
 - **Found by its exact name** among the files of the folder as version control lists them, never by asking the file system. So a file the clone ignores is no picture.
 - **Only a name the content gives is judged.** A file of the folder that nothing names takes no finding.
 - **No symbolic link.**
@@ -53,7 +53,7 @@ Terms:
 - **A brand's own parts** name the brand's files so (DEC-004 point 1), but show the brand's logo by `role: picture.logo`, never by `file`.
 - **A local component's library is the piece,** so its `file` names a picture file of the piece.
 - **The component names it, not the content.**
-- **One file in every mode and under every brand.** A picture that must follow a mode is a picture role (point 4).
+- **One file in every mode and under every brand.** A picture that must follow a mode is a picture role (point 4). A drawing's file is one too, while its picture takes the colours a brand gives it in each mode (refinement per [visual-communication:DEC-097-svg-drawings] point 2).
 - **Under the lock.** A released version's hash reads every file of its folder, so its pictures change only when a person moves the lock (DEC-001 point 7).
 
 ### 4. A brand gives a picture role a file, and no brand owes one
@@ -182,7 +182,7 @@ Each finding below fails validation where it lies in a file the project can corr
 - **A shared picture role whose default is a blank picture.** Rejected. A blank would draw an empty frame under every brand without a logo.
 - **A path relative to the piece's folder.** Rejected. Each way out of the folder would need a rule of its own.
 - **One file for every language.** Rejected. It would refuse a screenshot, which shows its language.
-- **A `content` field that may also name a produced output.** Put off until a producer ships.
+- **A `content` field that may also name a produced output.** Put off until a piece needs one (refinement per [visual-communication:DEC-097-svg-drawings] point 1).
 - **A pinned decoding library for the PDF renderer.** Put off. It would add only a 16-bit or an interlaced PNG, and an animation, a turn and CMYK would still draw otherwise in a browser and in a PDF.
 - **A fact at each picture, or at each piece whose part shows no logo.** Rejected. Each fires on every piece and asks nothing of anyone, the shape DEC-009 rejects in its Alternatives considered.
 - **The change of brand stated by the check, from a brand recorded at the last render.** Rejected. The check would read a moment that has passed, not the files as they are.
@@ -213,4 +213,4 @@ Each finding below fails validation where it lies in a file the project can corr
   - **A bound on a picture's file size.**
   - **A notation's marks,** such as its logo, wait for a later change (DEC-004 point 10). Its icons are outlines, which the record of a concept's sign decides ([visual-communication:DEC-036-concept-signs] point 1).
   - **A picture that reads another piece,** so that a site shown in a slide follows the site, waits.
-  - **An SVG file as a picture, and a picture cropped to fill its frame.** A person saves a logo as a PNG large enough for its largest frame.
+  - **An SVG file that content or a picture role names, and a picture cropped to fill its frame.** A part's `file` may name one (refinement per [visual-communication:DEC-097-svg-drawings] point 1). A person saves a logo as a PNG large enough for its largest frame.

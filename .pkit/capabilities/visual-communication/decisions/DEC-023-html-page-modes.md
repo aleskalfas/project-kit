@@ -8,7 +8,7 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 > **Partially superseded by [visual-communication:DEC-095-brand-gradients].** Overturned: point 7's "A translucent fill stays", and that a line over such a fill may fade. Under forced colours, a box or an ellipse whose fill is translucent in some key draws no fill, and a sign takes what an opaque one does. The rest stands.
 
-**In plain terms:** for each language and size, one HTML file holds the modes a reader's system can name, and the page follows that system while it is open. It holds no control and no script, so a reader cannot pick a mode in the page. Each colour is a CSS custom property, and a mode is a set of their values at the file's own size. A switch changes colours, never the layout, and a window's width never changes the size. The viewing step sets a mode through the browser, and reads the real file. A page with no ground lies on the browser's own ground for that mode. Under forced colours its shapes take the reader's colours. A mode no system setting names takes a file of its own.
+**In plain terms:** for each language and size, one HTML file holds the modes a reader's system can name, and the page follows that system while it is open. It holds no control and no script, so a reader cannot pick a mode in the page. Each colour is a CSS custom property, and a mode is a set of their values at the file's own size. A switch changes colours and pictures, never the layout, and a window's width never changes the size. The viewing step sets a mode through the browser, and reads the real file. A page with no ground lies on the browser's own ground for that mode. Under forced colours its shapes take the reader's colours. A mode no system setting names takes a file of its own.
 
 ## Context
 
@@ -63,7 +63,7 @@ A small page in DEC-020's form held four keys over the foundations' two value ax
 - **The page picks a mode by a reader's signals, and nothing else.** A reader switches a mode where their system or browser sets it, and the open page repaints.
 - **No control, and no script.** So a renderer adds nothing to the scene, and no words, reading order or focus order arise.
 - **The plain rule is the first key's.** Each other key lies in a rule under the signals that part it from the first. A piece's keys are every combination of its modes (DEC-005 point 6), so a reader's signals always meet one key.
-- **A switch moves no frame.** The keys a file holds share its size, and a value axis moves nothing (DEC-004 point 2). So one scene serves them all. A page keeps one variant of each picture (point 8), so a switch changes colours alone.
+- **A switch moves no frame.** The keys a file holds share its size, and a value axis moves nothing (DEC-004 point 2). So one scene serves them all. A page holds each key's pictures (point 8), so a switch changes colours and pictures (refinement per [visual-communication:DEC-097-svg-drawings] point 5).
 
 ### 5. A renderer's declaration ties a mode to its signal
 
@@ -88,9 +88,9 @@ A small page in DEC-020's form held four keys over the foundations' two value ax
 - **A translucent fill stays.** A line over it, or over a picture, may fade.
 - **The renderer declares these choices,** the edge's width and the grounds' margin among them ([visual-communication:DEC-001-visual-communication-discipline] point 2; refinement per [visual-communication:DEC-039-forced-colours-grounds-and-edges] point 2). The colours are the reader's, so it adds none of its own.
 
-### 8. A picture keeps one variant, and a loss names its mode
+### 8. Pictures switch with the mode, and a loss names its mode
 
-- **A picture** keeps the first key's variant, and each key whose variant differs reports a loss. No producer ships yet, so the change that ships the first ([project-kit#2575](https://github.com/aleskalfas/project-kit/issues/2575)) decides how a page holds every variant.
+- **A picture** switches as a colour does: the page holds each picture its keys show once, and a rule shows the reader's (refinement per [visual-communication:DEC-097-svg-drawings] point 5).
 - **A renderer's loss in one mode of such a file names its key,** in a field no other loss carries. A role with no colour in one key draws nothing there, and reports that loss.
 
 ## Rationale
@@ -120,7 +120,7 @@ A small page in DEC-020's form held four keys over the foundations' two value ax
 ## Implications
 
 - **Edits to accepted records,** made once this record is accepted, each citing it. Accepting this record accepts them (COR-066 point 5).
-  - **DEC-006, point 3, "Every variant travels with the scene".** It comes to add that the HTML page keeps the first key's variant, with a loss in each other mode, until the change this record's point 8 names.
+  - **DEC-006, point 3, "Every variant travels with the scene".** It comes to say how the HTML page holds a picture's variants (point 8).
   - **DEC-006, point 7, "What a run makes".** Its last sentence comes to say that such a format holds in one file, for each language and each key over the size axes, the modes a reader's signal names. It adds that what becomes of any other mode is that format's own.
   - **DEC-005, point 9, "Each declares what it supports".** It comes to add that a renderer names each format that holds modes, with the signal pairs it reads.
   - **DEC-005, point 9, "One form of loss report".** It comes to add that a renderer's loss in one mode of such a file names its key.
@@ -132,7 +132,6 @@ A small page in DEC-020's form held four keys over the foundations' two value ax
   - **DEC-020, point 7, "What may not".** It comes to add that the small page holds a mode for each signal the file reads, and that the run stops if setting one does not repaint it.
   - **DEC-020, point 10, "How a page holds its modes".** It comes to cite this record in place of the issue.
   - **DEC-021, point 8, "A page file holds one size".** It comes to say that the file takes its values at that key as this record's point 3 says, in place of naming the issue.
-- **#2575's body** comes to name how a page holds every variant.
 - **The Task that holds every mode in one file** builds these points in the renderer and the step. It builds point 1's grouping whole, so a mode with no pair never lies unreached in a shared file. Only a test reaches that, until a piece can name a value mode no signal names. A new mode or value axis of the foundations may bring one, as may a brand's own axis. A test holds each pair to what each shipped major of the foundations declares, the axis's kind included.
 - **A test of a colour a size changes** lands with whichever comes second: the Task that holds every mode in one file, or the Task of the size axis (DEC-021, Implications). It holds a file at such a size to that size's colour in each mode.
 - **The Task of the `html` format** names the file, and widens the name patterns that allow only `.svg` and `.pdf`.

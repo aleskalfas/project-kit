@@ -35,6 +35,7 @@ A brand's *finish* is how much light, depth and material its pieces show:
 | `quiet` | Gentle light and depth that help a page read, as far as the engine draws them. Nothing imitates a material. |
 | `full` | Imitated materials, such as glass, paper or metal, or pictures prepared for their look. |
 
+- **A drawing follows it too,** in how much light and depth it shows, unless a wish gives it a style (refinement per [visual-communication:DEC-097-svg-drawings] point 7).
 - **A new brand.** The designer asks the person after the brand's brief ([visual-communication:DEC-086-brand-brief] point 1), before it draws the variants (DEC-083 point 1). Where they choose none, the brand takes the finish of the nearest brand above it, and otherwise `quiet`.
 - **A brand already drawn,** with no finish in its house style or above it, gets the finish it shows. The designer writes it down, tells the person, and goes on.
 - **Changed on the person's word alone.** The designer first shows one page redrawn at the new finish. No variants are drawn, since the brand does not change as a whole.
@@ -59,7 +60,7 @@ A brand's *finish* is how much light, depth and material its pieces show:
   5. the way of drawing, the nearer brand's first.
 - **A sketch is drawn without the wishes** (DEC-083 point 2), so the designer names each clash when it hands the sketches over.
 - **What no wish overrides:** what the piece says, a check, and a rule that binds. The nearest that keeps them is drawn, and the person told why. A wish against what the review steers is handled as DEC-083 point 4 handles a mend.
-- **A finish the engine cannot draw,** where a wish or `full` asks for it, is drawn plain, never faked. The person gets the need as a question, the rest of the piece goes on, and the wish stays written.
+- **A finish neither the engine nor a drawing can draw** (refinement per [visual-communication:DEC-097-svg-drawings] point 7), where a wish or `full` asks for it, is drawn plain, never faked. The person gets the need as a question, the rest of the piece goes on, and the wish stays written.
 - **Listed at each hand-over:** the wishes followed, and those set aside.
 - **Look before drawing.** The designer looks for each new part first in the project's libraries and its other pieces' local components.
 
@@ -71,7 +72,7 @@ A brand's *finish* is how much light, depth and material its pieces show:
 
 ### 6. The designer sets new pages beside a shipped piece
 
-Before any review reads new pages, the designer looks at them beside a piece of the brand that has had the person's ship call ([visual-communication:DEC-070-ship-call-and-one-round] point 1), if any. It mends each difference in drawing that neither the content nor a wish explains, or names it at the hand-over.
+Before any review reads new pages, the designer looks at them beside a piece of the brand that has had the person's ship call ([visual-communication:DEC-070-ship-call-and-one-round] point 1), if any. It mends each difference in drawing that neither the content nor a wish explains, or names it at the hand-over. It sets a new drawing beside those the person has accepted in the brand (refinement per [visual-communication:DEC-097-svg-drawings] point 7).
 
 ## Rationale
 
@@ -85,11 +86,11 @@ Before any review reads new pages, the designer looks at them beside a piece of 
 
 - **Edits to accepted records,** made and accepted with this one:
   - **[visual-communication:DEC-003-change-over-time] points 1 and 2:** the house style is an addition, and a file people write.
-  - **[visual-communication:DEC-030-design-agents] point 4,** "Stop": a finish the engine cannot draw stops nothing else. **Point 5,** "What people write": the designer writes the house style, under `standard` too.
+  - **[visual-communication:DEC-030-design-agents] point 4,** "Stop": a finish neither the engine nor a drawing can draw stops nothing else. **Point 5,** "What people write": the designer writes the house style, under `standard` too.
   - **[visual-communication:DEC-071-sketch-and-rebuild] point 4,** "What it keeps": the rebuild also departs from the sketch where a wish names it.
   - **DEC-083 point 3,** "What goes to the person at each hand-over": also what points 4 to 6 name.
   - **DEC-084 points 1, 2 and 6:** a brand's folder may also hold its house style, under `standard` too, and the check allows it there.
   - **DEC-086,** Rationale, "Why one file in the brand's version folder", and the alternative "A file beside the brand's versions": the layout is no reason against it. The other reason stands.
 - **Read against this record, and left as they stand:** DEC-002, DEC-070, DEC-090, and [visual-communication:DEC-029-piece-brief] with DEC-030 point 6, since no wish lies in a brief. DEC-030 points 2 and 4 already send a form others need to the library.
 - **The work resting on it,** under [project-kit#4341](https://github.com/aleskalfas/project-kit/issues/4341): the schema; the check, which allows the file only in a brand's folder and fails one that names no schema; tests; the designer's definition; the README on the designer, `files.md` and `checks.md`; the skill `visual-author`; and a changeset declaring a minor. It owes no migration, since a project without the file reads as before.
-- **Quiet gains from** gradients ([project-kit#4340](https://github.com/aleskalfas/project-kit/issues/4340)), free shapes ([project-kit#4343](https://github.com/aleskalfas/project-kit/issues/4343)) and soft shadows ([project-kit#4344](https://github.com/aleskalfas/project-kit/issues/4344)).
+- **Quiet gains from** gradients ([project-kit#4340](https://github.com/aleskalfas/project-kit/issues/4340)), a box's soft shadow ([project-kit#4344](https://github.com/aleskalfas/project-kit/issues/4344)) and drawings (refinement per [visual-communication:DEC-097-svg-drawings] point 7).

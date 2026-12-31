@@ -23,6 +23,7 @@ The Task that builds component tokens ([project-kit#2966](https://github.com/ale
 - **Under `tokens`,** an optional key of the component's file. It maps each token's name to its declaration, `{type, default}`, as a library's `roles.yaml` maps a role's path to its declaration. A component that declares no token reads as before.
 - **Keyed by the token's name alone.** The component's file gives the rest of its path (point 2).
 - **A brand's own components** declare and read their tokens by points 1 to 4, as a library's components do.
+- **A drawing's colours.** Each colour named in a drawing that a library's component shows is a token of that component, under that name, of the type `color`. The drawing's file declares and reads it, not the component's, and a name declared in both fails (refinement per [visual-communication:DEC-097-svg-drawings] point 2).
 
 ### 2. A token's path is its component's group and one name
 
@@ -48,6 +49,7 @@ The Task that builds component tokens ([project-kit#2966](https://github.com/ale
 - **Resolved as a library's own role is** (DEC-008 point 1). A brand's value wins where its sources cover the token. Elsewhere the default holds, and takes the brand's value for the role it aliases.
 - **Where its chain ends.** A token draws under every brand only where its default's chain ends at a shared role, as a library's own role does (DEC-008 point 3). Each token of the starter's components ends at one, as every role of the starter does (DEC-008 point 2).
 - **A role a token's default aliases is read through a default** by the token's component, as DEC-008 point 7 counts an own role a component reads. So an own role that a stable component's token aliases takes that component's promise.
+- **A drawing's colour is the exception:** its default is the colour in the drawing's file, so it draws under every brand (refinement per [visual-communication:DEC-097-svg-drawings] point 2).
 
 ### 5. A piece's own component declares no token
 
@@ -86,6 +88,7 @@ Each finding below fails validation where it lies in a file the project can corr
   - at a lock, a part that reads a token with no value under the brand, where the brand does not reach the library's roles (DEC-008 point 9; refinement per [visual-communication:DEC-044-brand-own-component-tokens] point 4)
 - **Asks for attention, never failing:** a token that an experimental component's file reads nowhere, naming the component's owner.
 - **Stated as a fact:** a token that a stable or deprecated component's file reads nowhere, and a token whose default's chain ends at no shared role (point 4).
+- **A drawing's colour** takes none of the findings on a default, on where its chain ends, or on a token the component's file reads nowhere (refinement per [visual-communication:DEC-097-svg-drawings] point 2).
 
 ## Rationale
 
