@@ -103,7 +103,25 @@ requirements:
       report listing no plugin. The runner gives the harness the run's temp
       folder by a short link, whose own folder lies in `/tmp`, which the shell
       is denied. With it, the probe on 2.1.354 on macOS and on Linux found the
-      shell's temp file in the workspace.
+      shell's temp file in the workspace. On Claude Code 2.1.358 a person ran
+      the probe once, on Linux on 31 December 2026, in a privileged container
+      of Debian bookworm, not as root, with the harness signed in by
+      `CLAUDE_CODE_OAUTH_TOKEN`, as recorded on project-kit#4085. It passed
+      every fact. The shell was refused the file planted in `/dev/shm`, and
+      ran Python's `multiprocessing`, its processes started by `spawn`. The
+      run does not show the runner's own deny of `/dev/shm`, which was a
+      folder there, so the `/dev` the sandbox gives the shell hides it too,
+      nor its deny of the person's checkout, since the scratch checkout lay in
+      the home folder. As on 2.1.354, the probe held open the runner's refusal
+      of a route to the harness's sign-in. In such a container, on the same
+      release, the probe also ran with a scripted stand-in for the model and
+      no account. It passed every fact with `/dev/shm` a folder and with it a
+      link to `/run/shm`. With the deny left out, the shell read the file
+      where `/dev/shm` was that link, and no other fact failed. In the
+      person's run and in these, the shell read a System V memory segment and
+      a POSIX message queue the probe had made beside it, since the sandbox
+      gave it no space of its own for these. In these, Python 3.11's own way
+      of starting processes, `fork`, worked too.
   unattended-working-run:
     grade: at-cost
     cost: >-

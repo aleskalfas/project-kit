@@ -75,11 +75,12 @@ point 7).
 Output is fixed for a version: lengths are written to 1/100 px, a page's scale to six
 decimals and colours to 1/10 000, objects in one order, the streams uncompressed, with no
 date and no random id: the file's `/ID` is taken from its own bytes. A picture's data is the
-file's own, and what the renderer decodes, a soft mask and the colours of a PNG with alpha,
-is written uncompressed too, so it rests on no build of zlib. So the same scene and values
-give the same bytes on every machine. A change that could give another output raises the
-version, and the reference outputs pinned to it in the tests catch one made without it
-(DEC-005 point 9).
+file's own, but for what the renderer decodes, a soft mask and the colours of a PNG with alpha,
+which it compresses, since a see-through picture's pixels take tens of MB as they are. So the
+same scene and values give the same bytes on every machine, save those pixels, whose compressed
+form rests on the build of zlib and whose picture never does. A change that could give another
+output raises the version, and the reference outputs pinned to it in the tests catch one made
+without it (DEC-005 point 9).
 """
 
 from __future__ import annotations
@@ -88,6 +89,7 @@ import hashlib
 import io
 import logging
 import math
+import zlib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -447,6 +449,9 @@ class _Image:
 #: kind it was handed as: the picture as a file embeds it, or why it cannot be drawn.
 _IMAGES: dict[tuple[str, str, str], _Image | str] = {}
 
+#: The entry that names the filter of data the renderer compressed itself.
+_FLATE = " /Filter /FlateDecode"
+
 #: Each kind of picture, as a message names it.
 _KIND_SAID = {seam.PNG: "PNG", seam.JPEG: "JPEG"}
 
@@ -492,14 +497,21 @@ def _png(decoded: png.Png, read: pictures.Picture) -> _Image:
     if decoded.colour in png.WITH_ALPHA:
         colours, alpha = png.alpha_apart(decoded, png.samples(decoded))
         return _Image(
-            decoded.width, decoded.height, colours, "", 8, read.grey, read.profile, mask=alpha
+            decoded.width,
+            decoded.height,
+            zlib.compress(colours),
+            _FLATE,
+            8,
+            read.grey,
+            read.profile,
+            mask=zlib.compress(alpha),
         )
     predicted = (
         f" /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors {decoded.channels} "
         f"/BitsPerComponent {decoded.depth} /Columns {decoded.width} >>"
     )
     if png.has_palette_alpha(decoded):
-        mask = png.palette_alpha(decoded, png.samples(decoded))
+        mask = zlib.compress(png.palette_alpha(decoded, png.samples(decoded)))
     else:
         png.check(decoded)
         mask = None
@@ -1213,7 +1225,7 @@ def _embedded_image(
     entries = f"{size} /ColorSpace {space} /BitsPerComponent {image.bits} /Interpolate true"
     if image.mask is not None:
         grey = f"{size} /ColorSpace /DeviceGray /BitsPerComponent 8 /Interpolate true"
-        entries += f" /SMask {add(stream(image.mask, grey))} 0 R"
+        entries += f" /SMask {add(stream(image.mask, grey + _FLATE))} 0 R"
     elif image.key is not None:
         entries += f" /Mask [{' '.join(f'{sample} {sample}' for sample in image.key)}]"
     return add(stream(image.data, entries + image.filter))

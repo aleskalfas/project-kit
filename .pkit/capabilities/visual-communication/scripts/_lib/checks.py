@@ -200,9 +200,12 @@ from _lib import (
     catalogue_checks,
     code,
     colour_steps,
+    component_drawings,
     copies,
     copy_position,
     current_copy,
+    drawing_files,
+    drawing_outputs,
     exports,
     fingerprint,
     framing,
@@ -217,12 +220,15 @@ from _lib import (
     location,
     names,
     paragraph_ends,
+    pictures,
     places,
     records,
     series,
     series_pins,
+    shown_drawings,
     signs,
     stated_width,
+    svg_drawings,
     text_size,
     tokens,
 )
@@ -951,6 +957,7 @@ class _Run:
                 found: Sequence[Finding] = [
                     *scope.findings_of(name),
                     *unread_tokens(self.held, library, env),
+                    *drawing_file_findings(self.held, library, env),
                     *drawing_findings(self.held, library, env),
                 ]
             elif library.kind == "components":
@@ -960,6 +967,7 @@ class _Run:
                     *scope.findings_of(name),
                     *default_clashes(self.held, library, env),
                     *unread_tokens(self.held, library, env),
+                    *drawing_file_findings(self.held, library, env),
                     *drawing_findings(self.held, library, env),
                 ]
             elif library.kind == "brand" and FOUNDATIONS in folders:
@@ -984,6 +992,7 @@ class _Run:
                     *brand.facts,
                     *default_clashes(self.held, library, env),
                     *unread_tokens(self.held, library, env, brand),
+                    *drawing_file_findings(self.held, library, env),
                     *drawing_findings(self.held, library, env, brand),
                 ]
             else:
@@ -1038,7 +1047,7 @@ class _Run:
         stored = read_findings_record(self.root, self.held, piece)
         if stored is not None:
             self.counts["read"] += 1
-            self._scene_findings(piece, stored, unmade)
+            self._kept(project, stored, unmade)
             return
         if self.deadline is not None and time.time() > self.deadline - MARGIN:
             self.counts["unchecked"] += 1
@@ -1054,7 +1063,13 @@ class _Run:
             )
             return
         self.counts["computed"] += 1
-        self._scene_findings(piece, computed(project), unmade)
+        self._kept(project, computed_record(project), unmade)
+
+    def _kept(self, project: pl.Project, kept: Kept, unmade: set[str]) -> None:
+        """What a piece's scenes show, read from its record or computed now: their findings, and
+        those on the picture of each drawing they show (DEC-097 point 6)."""
+        self._scene_findings(project.piece, kept.findings, unmade)
+        self.found.extend(drawing_outputs.findings(project, kept.drawings))
 
     def _scene_findings(self, piece: pl.Piece, found: Sequence[Finding], unmade: set[str]) -> None:
         """A piece's scene findings, each file relative to the project root, and each that
@@ -1062,6 +1077,8 @@ class _Run:
         piece (`scene_of`)."""
         for finding in found:
             placed = rooted(finding, piece, self.held)
+            if placed.code in svg_drawings.CODES and _mark(placed) in self.reported:
+                continue  # the version's own check says it
             if not _said(placed, unmade, self.unbound):
                 self.scene_of[len(self.found)] = piece
                 self.add(placed)
@@ -1172,6 +1189,37 @@ def _new_version_fix(piece: pl.Piece, name: str, said: str, mend: str) -> str:
     else:
         move = f"run {render}, which moves a draft's lock to it"
     return f"in a new version of {said}, {mend or 'mend it'}, and {move}; or change the content"
+
+
+def drawing_file_findings(held: Held, library: Library, env: pl.LibraryEnv) -> list[Finding]:
+    """What breaks a rule on a drawing's file, for each a component of the library version shows
+    (DEC-097 point 6), whether or not a piece draws it."""
+    folder = held.where(library.name, library.version)
+    reader = pictures.Folder(
+        library.folder,
+        f"{folder}/",
+        f"the version {held.said(library.name, library.version)}",
+        library.label,
+    )
+    found: list[Finding] = []
+    for path in held.files(library.name, library.version):
+        if path.parent != library.folder / pl.COMPONENTS or path.suffix != ".yaml":
+            continue
+        use = f"{library.name}/{path.stem}"
+        try:
+            data = env.component(use)
+        except KeyError:
+            continue  # the engine reports a component that cannot be read
+        for shown in component_drawings.shown_by(data):
+            judged = drawing_files.judge(
+                reader,
+                shown.file,
+                named=f"{use}: the image `{shown.part}`",
+                file=f"{folder}/{pl.COMPONENTS}/{path.name}",
+                where=shown.where,
+            )
+            found.extend(each for each in judged.findings if each not in found)
+    return found
 
 
 def unread_tokens(
@@ -2945,9 +2993,19 @@ def _resolved(schema: Any, root: Mapping[str, Any]) -> Any:
 # --- the findings record ------------------------------------------------------------------------
 
 
-def read_findings_record(root: Path, held: Held, piece: pl.Piece) -> list[Finding] | None:
-    """The findings a piece's `findings.yaml` keeps, while its key verifies against the
-    current files; None when it is missing, cannot be read, or does not verify."""
+@dataclasses.dataclass(frozen=True)
+class Kept:
+    """What a piece's findings record keeps of its scenes: their findings, and each drawing they
+    show, with the size its picture needs, by the output the picture is kept as (DEC-097 point
+    6)."""
+
+    findings: list[Finding]
+    drawings: dict[str, shown_drawings.Needed]
+
+
+def read_findings_record(root: Path, held: Held, piece: pl.Piece) -> Kept | None:
+    """What a piece's `findings.yaml` keeps, while its key verifies against the current files;
+    None when it is missing, cannot be read, or does not verify."""
     path = piece.folder / pl.FINDINGS_FILE
     if not path.is_file():
         return None
@@ -2959,9 +3017,17 @@ def read_findings_record(root: Path, held: Held, piece: pl.Piece) -> list[Findin
         )
         if fingerprint.verify(key, "findings-key", **sources):
             return None
-        return [_stored(entry) for entry in data["findings"]]
+        return Kept(
+            [_stored(entry) for entry in data["findings"]],
+            shown_drawings.stored(data.get(DRAWINGS) or {}),
+        )
     except (ReadError, FileError, KeyError, TypeError, ValueError, AttributeError):
         return None
+
+
+#: The field of a findings record that keeps each drawing the piece shows, left out where it
+#: shows none.
+DRAWINGS = "drawings"
 
 
 def _stored(entry: Mapping[str, Any]) -> Finding:
@@ -3018,22 +3084,29 @@ def rooted(finding: Finding, piece: pl.Piece, held: Held) -> Finding:
 
 
 def computed(project: pl.Project) -> list[Finding]:
-    """The scene findings of a piece, its scenes computed now with the stand-ins, so every
-    machine finds the same (DEC-016 point 5); a font that refuses the render is one."""
+    """The scene findings of a piece, its scenes computed now (`computed_record`)."""
+    return computed_record(project).findings
+
+
+def computed_record(project: pl.Project) -> Kept:
+    """What a piece's findings record would keep, its scenes computed now with the stand-ins, so
+    every machine finds the same (DEC-016 point 5); a font that refuses the render is a finding,
+    and shows no drawing."""
     try:
         results = project.scenes(facts=project.piece.stand_ins)
     except MissingFont as exc:
-        return [
-            Finding(
-                "font-missing",
-                FAILS,
-                f"the render is refused before anything is laid out: {exc}",
-                file=pl.PIECE_FILE,
-                where="brand",
-                fix="commit the font's file and name it in the brand, or name another family",
-            )
-        ]
-    return scene_findings(project, results)
+        refused = Finding(
+            "font-missing",
+            FAILS,
+            f"the render is refused before anything is laid out: {exc}",
+            file=pl.PIECE_FILE,
+            where="brand",
+            fix="commit the font's file and name it in the brand, or name another family",
+        )
+        return Kept([refused], {})
+    return Kept(
+        scene_findings(project, results), shown_drawings.needed(results, project.piece.exports)
+    )
 
 
 #: The checks the engine makes as it computes a scene, each finding the engine's own, such as

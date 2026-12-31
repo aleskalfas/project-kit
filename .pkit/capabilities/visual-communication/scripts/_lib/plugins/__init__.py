@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from _lib.plugins import (
     css_declaration,
+    drawing_declaration,
     dtcg_declaration,
     html_declaration,
     json_declaration,
@@ -22,6 +23,9 @@ from _lib.plugins import (
 seam.ship(svg_declaration.DECLARATION)
 seam.ship(pdf_declaration.DECLARATION)
 seam.ship(html_declaration.DECLARATION)
+
+# The producers.
+seam.ship(drawing_declaration.DECLARATION)
 
 # The code writers.
 seam.ship(css_declaration.DECLARATION)

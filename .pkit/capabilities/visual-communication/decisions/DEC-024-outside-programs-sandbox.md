@@ -217,7 +217,7 @@ Step 1 waits on the harness's makers, so no date is promised. Outside the box, i
   - **The capability's record it makes** decides where DEC-020's reads lie for the tool (point 7). It makes the edits that follow to DEC-002 point 8, DEC-015 point 2 and DEC-020 points 7 and 9.
   - **A browser the tool carries** would overturn in part DEC-020 point 7's "installs and pins none", which that record would say.
 - **Findings for the permission model,** none this record's to decide, go with the Tasks of steps 1 and 3. They are what an exclusion lets out from where the box writes, the model's own exclusion of `uv` among them, and `uv` 0.13.0 in the stand-in. They are also the model's read of a capability's toolkit, and that no privilege covers the command that applies an exclusion.
-- **The first real producer** ([project-kit#2575](https://github.com/aleskalfas/project-kit/issues/2575)) takes point 8 as decided. Three things follow for it:
+- **The first real producer,** which draws drawings (refinement per [visual-communication:DEC-097-svg-drawings] point 4), takes point 8 as decided, as does the one for 3D scenes ([project-kit#2575](https://github.com/aleskalfas/project-kit/issues/2575)). Three things follow for each:
   - A driver that starts Chromium with its sandbox off by default, as Playwright does, must turn it on. One that speaks over a port by default, as Puppeteer does, must take its pipe.
   - Its tests that start a real browser stop inside a builder's run and its checks (ADR-073 points 3 and 5). They skip there with a stated reason, or need no browser.
   - Its program leaves a session's box only through a tool of its own, after step 1's test, once a run of it shows the box stops it (point 8).

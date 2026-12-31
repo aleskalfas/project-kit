@@ -1,0 +1,9 @@
+component: project-management
+kind: patch
+custom:
+  category: Fixed
+body: >
+  A worker no longer picks up again a Task whose claim it lost. The pm skill's work loop
+  has it park the work by renaming the Task's branch to `parked-<N>-<slug>`, a name that
+  neither the loop nor a command reads as a Task's. The next round leaves the Task out
+  until `next-task` gives it again, so the worker goes on with its other work.

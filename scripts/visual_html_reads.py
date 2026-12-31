@@ -483,7 +483,7 @@ def captured(browser: ModuleType, every: bool) -> Iterator[Capture]:
     Where `every`, the pre-filter passes over no span of the probe's pages, so each is tallied.
     The read of whether a span left ink takes each of the probe's spans as inked, since the
     probe reads none of it."""
-    started = browser._Started
+    started = browser.Started
     names = vars(browser)
     ask, emulate = started.ask, started.emulate
     passed_over, left_ink = names["_passed_over"], names["_left_ink"]

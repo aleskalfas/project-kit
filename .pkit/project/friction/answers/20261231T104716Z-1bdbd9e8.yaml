@@ -1,0 +1,697 @@
+answers:
+  - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/010-make/UC-094-put-figure-in-page.md
+    read:
+      - 20261103T053645Z-9b958b41.yaml
+      - 20261103T073153Z-01c32629.yaml
+      - 20261103T140411Z-459661c4.yaml
+      - 20261103T165045Z-20cf3897.yaml
+      - 20261103T170439Z-32fb6096.yaml
+      - 20261105T210032Z-f3d993fd.yaml
+      - 20261105T214836Z-09cec591.yaml
+      - 20261106T002156Z-812bc5cd.yaml
+      - 20261106T022655Z-7d3a5027.yaml
+      - 20261106T024351Z-5424a227.yaml
+      - 20261106T024508Z-5f0b1c44.yaml
+      - 20261106T025530Z-6edd3f17.yaml
+      - 20261106T030639Z-cb240e44.yaml
+      - 20261107T124642Z-7a8e773a.yaml
+      - 20261107T131232Z-a68f64d0.yaml
+      - 20261107T134944Z-8d8d3cca.yaml
+      - 20261107T150704Z-dc1b19d8.yaml
+      - 20261107T154525Z-f94f36f9.yaml
+      - 20261107T160436Z-9362ab4c.yaml
+      - 20261108T215357Z-e935f32b.yaml
+      - 20261109T092838Z-6e1df2bb.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261109T201506Z-00d0d16c.yaml
+      - 20261109T222216Z-7e079af4.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261110T222245Z-de38af02.yaml
+      - 20261110T222753Z-50414ce4.yaml
+      - 20261111T090717Z-79117d13.yaml
+      - 20261111T115332Z-fe0ee923.yaml
+      - 20261111T205847Z-d7581484.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261111T221925Z-a0e54751.yaml
+      - 20261117T233319Z-3a9371f2.yaml
+      - 20261124T120638Z-4e69866a.yaml
+      - 20261124T125208Z-68b87b7a.yaml
+      - 20261124T132834Z-e9468d7f.yaml
+      - 20261127T201100Z-27954a45.yaml
+      - 20261128T132319Z-37ac5a2e.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261203T232441Z-19f7b087.yaml
+      - 20261204T154804Z-540b92b2.yaml
+      - 20261205T191458Z-b5fff767.yaml
+      - 20261206T033907Z-6fa5e591.yaml
+      - 20261206T111901Z-d219fb03.yaml
+      - 20261210T000130Z-3357e560.yaml
+      - 20261210T092952Z-9b36cce3.yaml
+      - 20261212T230120Z-d3bf4602.yaml
+      - 20261215T002151Z-af6a8773.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+      - 20261229T120257Z-672ca234.yaml
+      - 20261230T190929Z-e1523b32.yaml
+    revalidated:
+      at: 2026-12-31T10:47:16Z
+      outcome: unchanged
+      unchanged-because: "DEC-005 point 5 gained that a drawing is shown by the picture made of it while preparing. DEC-006 points 7 and 8 read as they did: only the Decision's text they stand on changed, which lets a drawing keep its own colours. A figure is still a page alone, its copy is still an export, and a stale copy still fails the check, so every step stands."
+  - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/010-make/UC-095-draw-views-of-system.md
+    read:
+      - 20261103T053645Z-9b958b41.yaml
+      - 20261103T073153Z-01c32629.yaml
+      - 20261103T165045Z-20cf3897.yaml
+      - 20261103T170439Z-32fb6096.yaml
+      - 20261105T210032Z-f3d993fd.yaml
+      - 20261105T214836Z-09cec591.yaml
+      - 20261106T002156Z-812bc5cd.yaml
+      - 20261106T022655Z-7d3a5027.yaml
+      - 20261107T124642Z-7a8e773a.yaml
+      - 20261107T134944Z-8d8d3cca.yaml
+      - 20261107T150704Z-dc1b19d8.yaml
+      - 20261107T165308Z-ced38a91.yaml
+      - 20261108T215357Z-e935f32b.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261109T201506Z-00d0d16c.yaml
+      - 20261109T222216Z-7e079af4.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261110T222245Z-de38af02.yaml
+      - 20261110T222753Z-50414ce4.yaml
+      - 20261110T224818Z-1aa347b2.yaml
+      - 20261111T022826Z-52fe4b1c.yaml
+      - 20261111T115332Z-fe0ee923.yaml
+      - 20261111T205847Z-d7581484.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261111T221925Z-a0e54751.yaml
+      - 20261124T120638Z-4e69866a.yaml
+      - 20261124T125208Z-68b87b7a.yaml
+      - 20261124T132834Z-e9468d7f.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261203T232441Z-19f7b087.yaml
+      - 20261204T154804Z-540b92b2.yaml
+      - 20261205T191458Z-b5fff767.yaml
+      - 20261206T033907Z-6fa5e591.yaml
+      - 20261206T111901Z-d219fb03.yaml
+      - 20261210T000130Z-3357e560.yaml
+      - 20261212T230120Z-d3bf4602.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+      - 20261229T120257Z-672ca234.yaml
+    revalidated:
+      at: 2026-12-31T10:47:19Z
+      outcome: unchanged
+      unchanged-because: "DEC-006 point 1 gained that the component that shows a drawing declares it, and that a script that wrote a drawing is no helper. The helper of step 3 lays out a graph and writes positions, never a drawing, so it is one still. Points 5, 7 and 8 read as they did: only the Decision's text they stand on changed, on a drawing's own colours."
+  - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/010-make/UC-096-add-visual-as-data.md
+    read:
+      - 20261103T053645Z-9b958b41.yaml
+      - 20261103T073153Z-01c32629.yaml
+      - 20261103T165045Z-20cf3897.yaml
+      - 20261103T170439Z-32fb6096.yaml
+      - 20261105T210032Z-f3d993fd.yaml
+      - 20261105T214836Z-09cec591.yaml
+      - 20261106T002156Z-812bc5cd.yaml
+      - 20261106T022655Z-7d3a5027.yaml
+      - 20261107T124642Z-7a8e773a.yaml
+      - 20261107T165308Z-ced38a91.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261109T201506Z-00d0d16c.yaml
+      - 20261109T222216Z-7e079af4.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261110T222245Z-de38af02.yaml
+      - 20261110T222753Z-50414ce4.yaml
+      - 20261110T224818Z-1aa347b2.yaml
+      - 20261111T022826Z-52fe4b1c.yaml
+      - 20261111T090717Z-79117d13.yaml
+      - 20261111T115332Z-fe0ee923.yaml
+      - 20261111T205847Z-d7581484.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261111T221925Z-a0e54751.yaml
+      - 20261113T120422Z-73b0591b.yaml
+      - 20261124T120638Z-4e69866a.yaml
+      - 20261124T125736Z-3877a8a7.yaml
+      - 20261124T125835Z-90b30daa.yaml
+      - 20261127T165408Z-04179fad.yaml
+      - 20261127T194537Z-58b48ec5.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261203T232441Z-19f7b087.yaml
+      - 20261210T092952Z-9b36cce3.yaml
+      - 20261212T230120Z-d3bf4602.yaml
+      - 20261215T002151Z-af6a8773.yaml
+      - 20261218T213211Z-28609e00.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+      - 20261221T094820Z-e7b8d44f.yaml
+      - 20261230T190929Z-e1523b32.yaml
+      - 20261230T222430Z-699addd9.yaml
+    revalidated:
+      at: 2026-12-31T10:47:22Z
+      outcome: unchanged
+      unchanged-because: DEC-001 points 5 and 8 gained that a colour a drawing's file names is no raw value, and that a drawing's picture keeps such colours. The local component still takes each part's colour, font and text size from a name the brand gives a value to, and a fixed colour in it is still refused. A part that shows a picture file takes no such value, as before. The script of variant 1a writes a local component, never a drawing, so DEC-006 point 1 still makes it a helper. Points 5 and 8 of DEC-006 read as they did.
+  - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/010-make/UC-111-have-piece-designed-and-judged.md
+    read:
+      - 20261108T215357Z-e935f32b.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261109T201011Z-bd16eac8.yaml
+      - 20261109T224304Z-2474df1d.yaml
+      - 20261110T081413Z-78f2c9ae.yaml
+      - 20261110T083005Z-903ccdf6.yaml
+      - 20261110T083630Z-0f4529cb.yaml
+      - 20261110T085212Z-6049ed09.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261110T222245Z-de38af02.yaml
+      - 20261110T222753Z-50414ce4.yaml
+      - 20261111T115332Z-fe0ee923.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261112T114539Z-71c4820a.yaml
+      - 20261112T123303Z-7c4eb2ad.yaml
+      - 20261112T134250Z-edf13200.yaml
+      - 20261112T142928Z-8490055d.yaml
+      - 20261112T151136Z-ae8a8f97.yaml
+      - 20261112T162755Z-424e83da.yaml
+      - 20261112T171951Z-999d724e.yaml
+      - 20261113T002311Z-54dd7085.yaml
+      - 20261113T010204Z-6fb0c5ac.yaml
+      - 20261113T102848Z-cc763c19.yaml
+      - 20261113T153853Z-24a570f8.yaml
+      - 20261114T172525Z-31dbc2d4.yaml
+      - 20261114T173956Z-1b593228.yaml
+      - 20261114T175542Z-73a265fa.yaml
+      - 20261115T004431Z-d8eec318.yaml
+      - 20261115T005333Z-e3922acb.yaml
+      - 20261115T092325Z-cc926eb5.yaml
+      - 20261115T163329Z-1e236137.yaml
+      - 20261115T180046Z-8ce0e64f.yaml
+      - 20261115T220904Z-de06f2c8.yaml
+      - 20261116T070049Z-7ae3a863.yaml
+      - 20261116T074044Z-8e03e0ad.yaml
+      - 20261116T220618Z-c3087ba2.yaml
+      - 20261117T021721Z-fbab4499.yaml
+      - 20261117T140215Z-7620bbb2.yaml
+      - 20261117T151447Z-4fdb6bb7.yaml
+      - 20261117T214937Z-a2976475.yaml
+      - 20261117T220612Z-0fadabcc.yaml
+      - 20261117T230233Z-11a7d1aa.yaml
+      - 20261117T233319Z-3a9371f2.yaml
+      - 20261117T234437Z-30f3f1b2.yaml
+      - 20261118T000833Z-07083705.yaml
+      - 20261118T064455Z-5d9d17c9.yaml
+      - 20261118T064951Z-406480e4.yaml
+      - 20261118T081311Z-aa82c06c.yaml
+      - 20261118T090008Z-8e0399b0.yaml
+      - 20261118T095535Z-f3213536.yaml
+      - 20261118T151418Z-1c7ba67d.yaml
+      - 20261118T164540Z-a063d59c.yaml
+      - 20261118T184954Z-a9538cac.yaml
+      - 20261118T193001Z-9c96276d.yaml
+      - 20261118T204040Z-7a3b6843.yaml
+      - 20261123T093416Z-086eb48e.yaml
+      - 20261123T101701Z-550f0005.yaml
+      - 20261123T155831Z-a4fdf906.yaml
+      - 20261123T222023Z-4b28d24e.yaml
+      - 20261123T234832Z-ec460fc6.yaml
+      - 20261124T014137Z-22f507d2.yaml
+      - 20261124T125208Z-68b87b7a.yaml
+      - 20261124T125736Z-3877a8a7.yaml
+      - 20261126T184026Z-8d5427e0.yaml
+      - 20261126T210747Z-98915e0b.yaml
+      - 20261126T210916Z-aec8e0ee.yaml
+      - 20261127T165408Z-04179fad.yaml
+      - 20261127T194150Z-93f08188.yaml
+      - 20261128T024031Z-92505d85.yaml
+      - 20261128T024206Z-ce2e6b96.yaml
+      - 20261128T025140Z-1beb0153.yaml
+      - 20261128T025311Z-39b7261c.yaml
+      - 20261128T101235Z-ec87f316.yaml
+      - 20261128T144220Z-7a409ad6.yaml
+      - 20261128T214952Z-119aa641.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261129T185618Z-4f0b0636.yaml
+      - 20261204T171127Z-1438cf85.yaml
+      - 20261204T212154Z-029b85af.yaml
+      - 20261205T214333Z-2234a530.yaml
+      - 20261207T015157Z-e7a463cf.yaml
+      - 20261207T134655Z-5f009cf3.yaml
+      - 20261207T142223Z-656526c5.yaml
+      - 20261210T000130Z-3357e560.yaml
+      - 20261210T002138Z-2ad3b2e6.yaml
+      - 20261210T092952Z-9b36cce3.yaml
+      - 20261212T002503Z-27e26d92.yaml
+      - 20261215T005217Z-b472af4e.yaml
+      - 20261218T212105Z-1b8422fc.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+      - 20261225T231630Z-b9d0efb9.yaml
+      - 20261226T184933Z-3228876f.yaml
+      - 20261226T185434Z-e7a1001d.yaml
+      - 20261230T175445Z-e831d289.yaml
+      - 20261230T190929Z-e1523b32.yaml
+      - 20261230T193604Z-313d4f46.yaml
+      - 20261230T195720Z-29af20c2.yaml
+      - 20261230T220821Z-49c53ecb.yaml
+    revalidated:
+      at: 2026-12-31T10:47:25Z
+      outcome: unchanged
+      unchanged-because: DEC-030 point 2 gained that the designer also draws the drawings a component shows, and has their pictures made. Step 2 has the AI agent design what each page says and how it looks, and names no way in which a part is made, so it covers a drawing. The sketches, the variants, the rounds and the guarantees rest on points this change leaves as they were.
+  - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/020-build-libraries/UC-104-add-kind-of-piece.md
+    read:
+      - 20261103T140411Z-459661c4.yaml
+      - 20261105T140327Z-3a08d07c.yaml
+      - 20261107T124642Z-7a8e773a.yaml
+      - 20261107T150704Z-dc1b19d8.yaml
+      - 20261108T214150Z-676eef59.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261110T222753Z-50414ce4.yaml
+      - 20261110T224818Z-1aa347b2.yaml
+      - 20261111T115332Z-fe0ee923.yaml
+      - 20261111T205847Z-d7581484.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261111T221925Z-a0e54751.yaml
+      - 20261124T120638Z-4e69866a.yaml
+      - 20261124T125736Z-3877a8a7.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261203T232441Z-19f7b087.yaml
+      - 20261204T154804Z-540b92b2.yaml
+      - 20261205T214333Z-2234a530.yaml
+      - 20261212T230120Z-d3bf4602.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+      - 20261229T120257Z-672ca234.yaml
+      - 20261230T190929Z-e1523b32.yaml
+      - 20261230T193604Z-313d4f46.yaml
+      - 20261230T220821Z-49c53ecb.yaml
+    revalidated:
+      at: 2026-12-31T10:47:28Z
+      outcome: unchanged
+      unchanged-because: DEC-001 point 5 gained only that a colour a drawing's file names is no raw value. This use case rests on the point for a top component that declares its layouts and a brand that draws them, with what it lacks reported, and none of that changed.
+  - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/020-build-libraries/UC-105-make-brand.md
+    read:
+      - 20261107T124642Z-7a8e773a.yaml
+      - 20261107T134514Z-b7b499b1.yaml
+      - 20261107T150704Z-dc1b19d8.yaml
+      - 20261108T025310Z-7acd7024.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T155342Z-400eda56.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261110T222753Z-50414ce4.yaml
+      - 20261111T205847Z-d7581484.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261111T221925Z-a0e54751.yaml
+      - 20261124T120638Z-4e69866a.yaml
+      - 20261124T125736Z-3877a8a7.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261203T232441Z-19f7b087.yaml
+      - 20261205T214333Z-2234a530.yaml
+      - 20261207T134655Z-5f009cf3.yaml
+      - 20261210T002138Z-2ad3b2e6.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+      - 20261229T120257Z-672ca234.yaml
+      - 20261230T190929Z-e1523b32.yaml
+      - 20261230T193604Z-313d4f46.yaml
+      - 20261230T220821Z-49c53ecb.yaml
+    revalidated:
+      at: 2026-12-31T10:47:31Z
+      outcome: unchanged
+      unchanged-because: DEC-001 point 5 gained only that a colour a drawing's file names is no raw value. Step 2 has the developer give the brand its values, colours among them, and step 4 those that differ in a mode, which covers the colours a brand gives a drawing. How a brand draws its layouts, and that what it lacks is reported, did not change.
+  - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/020-build-libraries/UC-106-build-brand-on-brand.md
+    read:
+      - 20261103T053645Z-9b958b41.yaml
+      - 20261103T140411Z-459661c4.yaml
+      - 20261103T165045Z-20cf3897.yaml
+      - 20261103T170439Z-32fb6096.yaml
+      - 20261106T002156Z-812bc5cd.yaml
+      - 20261106T022655Z-7d3a5027.yaml
+      - 20261107T124642Z-7a8e773a.yaml
+      - 20261107T150704Z-dc1b19d8.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261110T222753Z-50414ce4.yaml
+      - 20261111T205847Z-d7581484.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261111T221925Z-a0e54751.yaml
+      - 20261124T120638Z-4e69866a.yaml
+      - 20261124T125736Z-3877a8a7.yaml
+      - 20261127T184231Z-12fd2aaa.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261203T232441Z-19f7b087.yaml
+      - 20261205T191458Z-b5fff767.yaml
+      - 20261205T214333Z-2234a530.yaml
+      - 20261207T134655Z-5f009cf3.yaml
+      - 20261210T002138Z-2ad3b2e6.yaml
+      - 20261212T230120Z-d3bf4602.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+      - 20261229T120257Z-672ca234.yaml
+      - 20261230T190929Z-e1523b32.yaml
+      - 20261230T193604Z-313d4f46.yaml
+      - 20261230T220821Z-49c53ecb.yaml
+    revalidated:
+      at: 2026-12-31T10:47:34Z
+      outcome: unchanged
+      unchanged-because: DEC-001 point 5 gained only that a colour a drawing's file names is no raw value. A brand gives such a colour a value as a component's token, so what a base opens to the new brand, and what step 3 refuses, reach it as any other token. The new brand still keeps its base's layouts and parts.
+  - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/020-build-libraries/UC-107-use-brand-in-code.md
+    read:
+      - 20261105T140327Z-3a08d07c.yaml
+      - 20261105T210032Z-f3d993fd.yaml
+      - 20261106T002156Z-812bc5cd.yaml
+      - 20261107T124642Z-7a8e773a.yaml
+      - 20261107T134944Z-8d8d3cca.yaml
+      - 20261107T150704Z-dc1b19d8.yaml
+      - 20261108T214150Z-676eef59.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261109T201506Z-00d0d16c.yaml
+      - 20261109T222216Z-7e079af4.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261110T222245Z-de38af02.yaml
+      - 20261110T222753Z-50414ce4.yaml
+      - 20261111T090717Z-79117d13.yaml
+      - 20261111T115332Z-fe0ee923.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261124T120638Z-4e69866a.yaml
+      - 20261128T132319Z-37ac5a2e.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261203T232441Z-19f7b087.yaml
+      - 20261204T154804Z-540b92b2.yaml
+      - 20261210T092952Z-9b36cce3.yaml
+      - 20261211T160739Z-a72e54a3.yaml
+      - 20261212T230120Z-d3bf4602.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+      - 20261229T120257Z-672ca234.yaml
+      - 20261230T190929Z-e1523b32.yaml
+    revalidated:
+      at: 2026-12-31T10:47:38Z
+      outcome: unchanged
+      unchanged-because: DEC-001 point 9 gained that the designer may draw an emblem or a scene, and DEC-005 point 9 that a loss of an output a component declares is accepted in the piece that shows it. Neither speaks of written code. DEC-006 point 4 reads as it did. A drawing's colour is one more value among those step 2 writes, under the same naming rule, and step 3 still names each value the form cannot hold.
+  - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/020-build-libraries/UC-110-add-library-component.md
+    read:
+      - 20261103T053645Z-9b958b41.yaml
+      - 20261103T073153Z-01c32629.yaml
+      - 20261103T140411Z-459661c4.yaml
+      - 20261103T165045Z-20cf3897.yaml
+      - 20261103T170439Z-32fb6096.yaml
+      - 20261106T002156Z-812bc5cd.yaml
+      - 20261106T022655Z-7d3a5027.yaml
+      - 20261107T124642Z-7a8e773a.yaml
+      - 20261107T134514Z-b7b499b1.yaml
+      - 20261107T165308Z-ced38a91.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261110T222245Z-de38af02.yaml
+      - 20261110T222753Z-50414ce4.yaml
+      - 20261110T224818Z-1aa347b2.yaml
+      - 20261111T022826Z-52fe4b1c.yaml
+      - 20261111T090717Z-79117d13.yaml
+      - 20261111T115332Z-fe0ee923.yaml
+      - 20261111T205847Z-d7581484.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261111T221925Z-a0e54751.yaml
+      - 20261116T220618Z-c3087ba2.yaml
+      - 20261117T233319Z-3a9371f2.yaml
+      - 20261124T120638Z-4e69866a.yaml
+      - 20261124T125736Z-3877a8a7.yaml
+      - 20261128T144220Z-7a409ad6.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261203T232441Z-19f7b087.yaml
+      - 20261205T191458Z-b5fff767.yaml
+      - 20261205T214333Z-2234a530.yaml
+      - 20261209T140008Z-ba34e54c.yaml
+      - 20261210T002138Z-2ad3b2e6.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+      - 20261230T193604Z-313d4f46.yaml
+    revalidated:
+      at: 2026-12-31T10:47:41Z
+      outcome: unchanged
+      unchanged-because: DEC-001 point 5 gained that a colour a drawing's file names is no raw value. In variant 1a each colour of the component still becomes a name a brand gives a value to, as a drawing's named colours are, and a fixed colour in the component still fails variant 2a. DEC-006 point 1 gained that a script that wrote a drawing is no helper, and variant 1b speaks only of a script that wrote the local component.
+  - artefact: tech-docs/analysis/visual-communication/use-case-model/journeys/JRN-011-move-component-into-library.md
+    read:
+      - 20261103T053645Z-9b958b41.yaml
+      - 20261103T165045Z-20cf3897.yaml
+      - 20261103T170439Z-32fb6096.yaml
+      - 20261106T002156Z-812bc5cd.yaml
+      - 20261106T022655Z-7d3a5027.yaml
+      - 20261107T124642Z-7a8e773a.yaml
+      - 20261107T165308Z-ced38a91.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261110T224818Z-1aa347b2.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261113T120422Z-73b0591b.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261203T232441Z-19f7b087.yaml
+      - 20261205T214333Z-2234a530.yaml
+      - 20261210T092952Z-9b36cce3.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+    revalidated:
+      at: 2026-12-31T10:47:44Z
+      outcome: unchanged
+      unchanged-because: DEC-006 point 1 gained that the component that shows a drawing declares it, and that a script that wrote a drawing is no helper. The hand-over of step 2 speaks of a local component a helper script wrote, which still stays in its piece.
+  - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/030-draw-and-hand-out/UC-098-switch-brand-or-mode.md
+    read:
+      - 20261103T073153Z-01c32629.yaml
+      - 20261107T124642Z-7a8e773a.yaml
+      - 20261107T150704Z-dc1b19d8.yaml
+      - 20261108T042239Z-7c260a12.yaml
+      - 20261108T215357Z-e935f32b.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T155342Z-400eda56.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261110T222245Z-de38af02.yaml
+      - 20261110T222753Z-50414ce4.yaml
+      - 20261111T115332Z-fe0ee923.yaml
+      - 20261111T205847Z-d7581484.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261111T221925Z-a0e54751.yaml
+      - 20261124T120638Z-4e69866a.yaml
+      - 20261124T125208Z-68b87b7a.yaml
+      - 20261124T125736Z-3877a8a7.yaml
+      - 20261124T132834Z-e9468d7f.yaml
+      - 20261126T210916Z-aec8e0ee.yaml
+      - 20261128T024232Z-d57f8925.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261203T232441Z-19f7b087.yaml
+      - 20261210T092952Z-9b36cce3.yaml
+      - 20261212T230120Z-d3bf4602.yaml
+      - 20261215T002151Z-af6a8773.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+      - 20261229T120257Z-672ca234.yaml
+      - 20261230T190929Z-e1523b32.yaml
+    revalidated:
+      at: 2026-12-31T10:47:48Z
+      outcome: unchanged
+      unchanged-because: DEC-001 point 5 gained only that a colour a drawing's file names is no raw value. Switching the brand still changes how a piece looks and leaves its content and its components as they are, and what the new brand lacks is still reported. A drawing takes the colours the new brand gives it, which step 2 covers, and otherwise keeps its file's.
+  - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/030-draw-and-hand-out/UC-099-draw-through-renderer.md
+    read:
+      - 20261103T073153Z-01c32629.yaml
+      - 20261107T134944Z-8d8d3cca.yaml
+      - 20261107T165308Z-ced38a91.yaml
+      - 20261109T092838Z-6e1df2bb.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261109T201506Z-00d0d16c.yaml
+      - 20261109T222216Z-7e079af4.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261110T222245Z-de38af02.yaml
+      - 20261110T222753Z-50414ce4.yaml
+      - 20261111T090717Z-79117d13.yaml
+      - 20261111T115332Z-fe0ee923.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261114T175542Z-73a265fa.yaml
+      - 20261123T093416Z-086eb48e.yaml
+      - 20261124T120638Z-4e69866a.yaml
+      - 20261124T125736Z-3877a8a7.yaml
+      - 20261128T024232Z-d57f8925.yaml
+      - 20261128T132319Z-37ac5a2e.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261210T002138Z-2ad3b2e6.yaml
+      - 20261210T092952Z-9b36cce3.yaml
+      - 20261212T230120Z-d3bf4602.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+      - 20261229T120257Z-672ca234.yaml
+      - 20261230T190929Z-e1523b32.yaml
+    revalidated:
+      at: 2026-12-31T10:47:51Z
+      outcome: unchanged
+      unchanged-because: DEC-005 point 9 gained that a loss of an output a component declares is accepted in the piece that shows it. Step 3 has the system say what a renderer could not draw as the piece asks, and says nothing of where a loss is accepted. The one form of report it rests on did not change.
+  - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/030-draw-and-hand-out/UC-102-hand-out-pdf.md
+    read:
+      - 20261103T053645Z-9b958b41.yaml
+      - 20261103T073153Z-01c32629.yaml
+      - 20261103T165045Z-20cf3897.yaml
+      - 20261103T170439Z-32fb6096.yaml
+      - 20261105T210032Z-f3d993fd.yaml
+      - 20261105T214836Z-09cec591.yaml
+      - 20261106T002156Z-812bc5cd.yaml
+      - 20261106T022655Z-7d3a5027.yaml
+      - 20261107T124642Z-7a8e773a.yaml
+      - 20261107T134944Z-8d8d3cca.yaml
+      - 20261107T150704Z-dc1b19d8.yaml
+      - 20261107T165308Z-ced38a91.yaml
+      - 20261108T215357Z-e935f32b.yaml
+      - 20261109T092838Z-6e1df2bb.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261109T201506Z-00d0d16c.yaml
+      - 20261109T222216Z-7e079af4.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261110T222245Z-de38af02.yaml
+      - 20261110T222753Z-50414ce4.yaml
+      - 20261111T090717Z-79117d13.yaml
+      - 20261111T115332Z-fe0ee923.yaml
+      - 20261111T205847Z-d7581484.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261111T221925Z-a0e54751.yaml
+      - 20261117T233319Z-3a9371f2.yaml
+      - 20261124T125208Z-68b87b7a.yaml
+      - 20261128T132319Z-37ac5a2e.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261203T232441Z-19f7b087.yaml
+      - 20261204T154804Z-540b92b2.yaml
+      - 20261205T191458Z-b5fff767.yaml
+      - 20261206T033907Z-6fa5e591.yaml
+      - 20261206T111901Z-d219fb03.yaml
+      - 20261210T000130Z-3357e560.yaml
+      - 20261210T092952Z-9b36cce3.yaml
+      - 20261212T230120Z-d3bf4602.yaml
+      - 20261215T002151Z-af6a8773.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+      - 20261230T190929Z-e1523b32.yaml
+    revalidated:
+      at: 2026-12-31T10:47:54Z
+      outcome: unchanged
+      unchanged-because: "DEC-005 point 5 gained that a drawing is shown by the picture made of it while preparing, so the PDF shows it as any picture of the piece. DEC-006 point 7 reads as it did: only the Decision's text it stands on changed, on a drawing's own colours. Each PDF still holds the piece's pages in order, under one number, and overwrites none."
+  - artefact: tech-docs/analysis/visual-communication/use-case-model/journeys/JRN-010-give-talk.md
+    read:
+      - 20261103T073153Z-01c32629.yaml
+      - 20261105T210032Z-f3d993fd.yaml
+      - 20261106T002156Z-812bc5cd.yaml
+      - 20261107T134944Z-8d8d3cca.yaml
+      - 20261107T150704Z-dc1b19d8.yaml
+      - 20261108T215357Z-e935f32b.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261109T201506Z-00d0d16c.yaml
+      - 20261109T222216Z-7e079af4.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261110T222245Z-de38af02.yaml
+      - 20261110T222753Z-50414ce4.yaml
+      - 20261111T115332Z-fe0ee923.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261124T125208Z-68b87b7a.yaml
+      - 20261128T024232Z-d57f8925.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261204T154804Z-540b92b2.yaml
+      - 20261205T191458Z-b5fff767.yaml
+      - 20261206T033907Z-6fa5e591.yaml
+      - 20261206T111901Z-d219fb03.yaml
+      - 20261210T000130Z-3357e560.yaml
+      - 20261210T092952Z-9b36cce3.yaml
+      - 20261212T230120Z-d3bf4602.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+      - 20261230T190929Z-e1523b32.yaml
+    revalidated:
+      at: 2026-12-31T10:47:57Z
+      outcome: unchanged
+      unchanged-because: "DEC-006 point 7 reads as it did: only the Decision's text it stands on changed, which lets a drawing keep its own colours. An export is still drawn from the piece, never fetched from a board, so the hand-over to step 5 stands."
+  - artefact: tech-docs/analysis/visual-communication/glossary.md#TERM-library-owner
+    read:
+      - 20261103T165045Z-20cf3897.yaml
+      - 20261103T170439Z-32fb6096.yaml
+      - 20261104T111046Z-f7ad840c.yaml
+      - 20261104T164143Z-37e80644.yaml
+      - 20261110T222753Z-50414ce4.yaml
+      - 20261111T090717Z-79117d13.yaml
+      - 20261111T115332Z-fe0ee923.yaml
+      - 20261111T205847Z-d7581484.yaml
+      - 20261124T120638Z-4e69866a.yaml
+      - 20261124T125736Z-3877a8a7.yaml
+      - 20261203T232441Z-19f7b087.yaml
+      - 20261205T191458Z-b5fff767.yaml
+      - 20261205T214333Z-2234a530.yaml
+      - 20261230T193604Z-313d4f46.yaml
+    revalidated:
+      at: 2026-12-31T10:48:00Z
+      outcome: unchanged
+      unchanged-because: DEC-001 point 5 gained only that a colour a drawing's file names is no raw value. Who releases a library, numbers its versions and marks its parts ready did not change.
+  - artefact: tech-docs/analysis/visual-communication/glossary.md#TERM-model
+    read:
+      - 20261103T073153Z-01c32629.yaml
+      - 20261103T170439Z-32fb6096.yaml
+      - 20261104T111046Z-f7ad840c.yaml
+      - 20261104T164143Z-37e80644.yaml
+      - 20261106T002156Z-812bc5cd.yaml
+      - 20261107T150704Z-dc1b19d8.yaml
+      - 20261107T165308Z-ced38a91.yaml
+      - 20261108T215357Z-e935f32b.yaml
+      - 20261110T222753Z-50414ce4.yaml
+      - 20261124T125208Z-68b87b7a.yaml
+    revalidated:
+      at: 2026-12-31T10:48:03Z
+      outcome: unchanged
+      unchanged-because: "DEC-006 point 1 gained two sentences on drawings: which component declares one, and that a script that wrote one is no helper. A model is still a file of a subject's elements and relations that several pieces draw from, and the point still leaves its form to the change that builds it."
+  - artefact: tech-docs/analysis/visual-communication/glossary.md#TERM-notation
+    read:
+      - 20261103T170439Z-32fb6096.yaml
+      - 20261104T111046Z-f7ad840c.yaml
+      - 20261104T164143Z-37e80644.yaml
+      - 20261110T222245Z-de38af02.yaml
+      - 20261110T222753Z-50414ce4.yaml
+      - 20261111T115332Z-fe0ee923.yaml
+      - 20261111T205847Z-d7581484.yaml
+      - 20261112T091107Z-f688e930.yaml
+      - 20261112T133209Z-3c2ab69c.yaml
+      - 20261124T120638Z-4e69866a.yaml
+      - 20261124T125736Z-3877a8a7.yaml
+      - 20261203T232441Z-19f7b087.yaml
+      - 20261204T171127Z-1438cf85.yaml
+      - 20261204T212154Z-029b85af.yaml
+      - 20261210T110601Z-50e829b9.yaml
+      - 20261229T120257Z-672ca234.yaml
+    revalidated:
+      at: 2026-12-31T10:48:07Z
+      outcome: unchanged
+      unchanged-because: DEC-001 point 5 gained only that a colour a drawing's file names is no raw value. A notation still names the colour family that marks each thing, never a value, and a drawing is no part of it.
+  - artefact: .pkit/capabilities/visual-communication/rule-sets/graphic.md#RS-GRAPHIC-009
+    read:
+      - 20261123T093416Z-086eb48e.yaml
+      - 20261123T222023Z-4b28d24e.yaml
+      - 20261124T120638Z-4e69866a.yaml
+      - 20261128T024031Z-92505d85.yaml
+      - 20261128T144220Z-7a409ad6.yaml
+      - 20261129T185618Z-4f0b0636.yaml
+      - 20261229T120257Z-672ca234.yaml
+      - 20261230T193604Z-313d4f46.yaml
+    revalidated:
+      at: 2026-12-31T10:48:10Z
+      outcome: unchanged
+      unchanged-because: DEC-030 point 4 now has only a finish that neither the engine nor a drawing can draw drawn plain. The rule judges where a leader ends and how its course runs, not a part's finish, and the ways the point gives a form the libraries cannot draw did not change.

@@ -139,10 +139,10 @@ A changed gradient is a changed value, which breaks no released brand (DEC-004 p
   - **DEC-089 point 2, "In the DTCG format",** adds: "A colour's gradient is approximated by its plain colour, and reported" (point 7).
   - **DEC-091 point 5** gains a bullet: "**A colour's gradient** is left out, reported as approximated by its plain colour" (point 7).
 - **Left as they stand:**
-  - [visual-communication:DEC-008-library-role-defaults] point 3 and [visual-communication:DEC-035-component-tokens] point 4: a default holds no value, so only a brand writes a gradient.
+  - [visual-communication:DEC-008-library-role-defaults] point 3 and [visual-communication:DEC-035-component-tokens] point 4: a default holds no value, or a drawing's plain colour (refinement per [visual-communication:DEC-097-svg-drawings] point 2), so only a brand writes a gradient.
   - DEC-005 point 7, "No plugin reads another plugin's output", and DEC-091 point 3: code still reads the values a picture was made from, the plain colours.
   - [visual-communication:DEC-012-text-runs] point 3, "Guarded as drawn", and DEC-036 point 8, which measure as DEC-004 point 8 does.
   - DEC-027's Implications: a translucent fill, lost there, is still worth a forced look.
 - **#4340 builds this record,** with a `minor` changeset, the capability's pages, the check's reach, and the reviewer's body (`agents/graphic-design-reviewer.md`, step 6), which names a fade over a translucent fill. Before it closes, a person looks at a bent connector with a gradient, and at a PDF with see-through stops in Chrome's reader and macOS's, where the trial's first form lost them.
-- **Left to later records:** free shapes, repetition, shadow, blur, grain and ornament.
+- **Left to later records:** free shapes, repetition, and a box's shadow with its blur. Any other blur, grain and ornament lie in a drawing (refinement per [visual-communication:DEC-097-svg-drawings] point 1).
 - **Revisit this record** if a component must turn the light on a part, a design with gradients is handed to code, or thin fills side by side lie under a text.

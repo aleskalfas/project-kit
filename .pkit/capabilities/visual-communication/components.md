@@ -46,6 +46,7 @@ pkit:
         - tests/test_visual_communication_scene.py
         - tests/test_visual_communication_components_index.py
         - .pkit/capabilities/visual-communication/scripts/_lib/catalogue.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/component_drawings.py
         - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue.yaml
         - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue-entry.yaml
         - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue-case.yaml
@@ -193,6 +194,9 @@ pkit:
         - visual-communication:DEC-095#2
         - visual-communication:DEC-095#3
         - visual-communication:DEC-095#4
+        - visual-communication:DEC-097#1
+        - visual-communication:DEC-097#2
+        - visual-communication:DEC-097#4
       artefact:
         - .pkit/capabilities/visual-communication/files.md#what-the-location-holds
         - .pkit/capabilities/visual-communication/files.md#the-library-folder
@@ -211,6 +215,7 @@ pkit:
         - .pkit/capabilities/visual-communication/files.md#fonts
         - .pkit/capabilities/visual-communication/files.md#keys-of-combinations
         - .pkit/capabilities/visual-communication/files.md#signs
+        - .pkit/capabilities/visual-communication/files.md#drawings
 ---
 
 # Components
@@ -411,11 +416,12 @@ parts:
 ```
 
 - **`tokens`** maps each token's name to `{type, default}`. The name is one segment of the name shape ([Shapes](files.md#shapes)), and the component's file gives the rest of its path, `component.<library>.<component>.<name>`, a brand's own component's under the brand's own name. The card's tokens above are `component.ui.card.fill` and `component.ui.card.gap`.
-- **Its type** is any type a role takes but `picture`. **Its default** is always given, and aliases a role of that type: an own role of the component's library, or a role of a library it builds on, the shared roles included. In a brand's own component, it aliases a role of a library whose roles the brand reaches, the shared roles included, and never one of the brand's private tokens, which is no role (DEC-044 point 1). It never aliases a component token, the component's own included, nor a role of an order, which a brand tunes for an order's steps alone (DEC-032 point 6; [The foundations](files.md#the-foundations)).
+- **Its type** is any type a role takes but `picture`. **Its default** is always given, and, save a drawing's colour, aliases a role of that type: an own role of the component's library, or a role of a library it builds on, the shared roles included. In a brand's own component, it aliases a role of a library whose roles the brand reaches, the shared roles included, and never one of the brand's private tokens, which is no role (DEC-044 point 1). It never aliases a component token, the component's own included, nor a role of an order, which a brand tunes for an order's steps alone (DEC-032 point 6; [The foundations](files.md#the-foundations)).
 - **A token names what it styles, not a part.** Several of the component's parts may read one token, such as a box's edge and a divider line that a brand restyles as one.
 - **Its own parts read it by its full path,** wherever they read a role. A paint names it, as in `fill: component.ui.card.fill`. So does a text's style, and a formula reads it as `@component.ui.card.gap` ([References](#references)). No other component reads it, and nothing a piece writes names one. A part that reads a token its own component does not declare, in a paint, a text's style or a formula, is reported as `component-token-undeclared`, and the engine keeps what the part reads, the formula included (*checks*).
 - **Its value** is a brand's, where the brand, or a base below it, reaches the library's roles and gives it one, and else its default's, as for a library's own role ([`roles.yaml`](files.md#rolesyaml)). A brand reaches a component library's roles by naming it, and a brand's as the next bullet has it ([A library's roles](files.md#a-librarys-roles)).
 - **A brand's own component's token** takes the brand's value, whether or not the brand has a base, since no base holds it. A brand built on that brand, directly or along its chain, gives it a value only where its own base opens it, and names no brand for it but its base. Under any other brand it draws at its default, in that brand's values where its default leads to one; a formula or a text's style that reads it where its default leads to none fails at the lock ([Errors](#errors), *checks*; DEC-044 points 1 to 3; [A library's roles](files.md#a-librarys-roles), [Open roles](files.md#open-roles)).
+- **A drawing's colours are tokens too.** Each colour named in a drawing that a library's component shows is a token of that component, of the type `color`. The drawing's file declares it and reads it: its default is the colour there, and the component neither declares it nor reads it ([The colours a brand gives](files.md#the-colours-a-brand-gives), DEC-097 point 2).
 - **A local component declares no token.** Where it would want one, let its parts read the role the token's default would alias.
 
 ### Parts
@@ -842,7 +848,7 @@ A primitive's properties lie in its own mapping, under SVG's names.
 | `ellipse` | `fill`, `stroke`, `stroke-width` | an ellipse in its frame |
 | `text` | `content` or `fact` (one of the two required), `style` (required), `fill`, `sign`, `ground`, `text-anchor` | the text of a field or of a fact of its export, in lines, each run in its own role and paint, with its sign and its ground |
 | `line` | `stroke` (required), `stroke-width`, `rx`, `marker-start`, `marker-end` | a straight line from `x1 y1` to `x2 y2`, or a connector between its component's ends, its turns round at `rx` |
-| `image` | `produced`, `content`, `file` or `role` (exactly one required) | the picture of a produced output of the piece, a picture file, or the file the brand gives a picture role |
+| `image` | `produced`, `content`, `file` or `role` (exactly one required) | the picture of a produced output of the piece, a picture file, a drawing, or the file the brand gives a picture role |
 | `sign` | `fill`, `stroke`, `stroke-width` | the sign of the concept whose colour family its instance takes |
 
 - **A paint,** `fill` or `stroke`, is a colour role's token path, `:colour.<member>`, or a switch. `stroke-width` and `rx` are formulas that give a length.
@@ -858,9 +864,10 @@ A primitive's properties lie in its own mapping, under SVG's names.
 - **An image** names exactly one of four properties, each a source of its picture (DEC-025 point 1):
   - **`produced`** names a field whose value is a produced output of the piece (*outputs*).
   - **`content`** names a field whose value is the bare name of a picture file of the piece ([Content files](files.md#content-files)). A field the content leaves empty draws nothing, and the part has zero size at its place.
-  - **`file`** gives the bare name of a picture file of the component's own library ([Picture files](files.md#picture-files)).
+  - **`file`** gives the bare name of a picture file of the component's own library ([Picture files](files.md#picture-files)), or of a drawing there, an SVG file such as `cover.svg` ([Drawings](files.md#drawings)). A local component's name finds a file of the piece.
   - **`role`** names a picture role, such as `picture.logo`. The image shows the file the brand gives that role, in each mode and at each size ([Picture roles](files.md#picture-roles)).
 - **An image's frame.** It needs a `width`. Where it gives no `height`, its height keeps the picture's proportions. A picture role's files share one proportion at each size, so its height is the same in every value mode. The picture is drawn whole, centred, as large as its frame allows, at every size (DEC-025 point 6). A produced output's points are mapped into the frame the same way. The variants of one picture share one pixel size and the same points, and the engine reads the first variant key in order.
+- **A drawing** is shown by the picture `pkit visual produce` makes of it, in the colours the brand gives. The component writes no more than the file's name, and a piece that shows it writes nothing. Its height keeps the drawing's proportions. It keeps its place before its picture is made, so a render measures the frame the picture is made for (*A drawing's output* in *What is made from a piece*). It exposes no points.
 - **An image not drawn.** An output the piece lacks is not drawn, and is reported. So is a picture file that is missing or cannot be read ([Picture files](files.md#picture-files)).
 - **A picture role the brand gives no file** is not drawn, and the part has zero size at its place. No piece takes a finding for it, since no brand owes one.
 - **A `role` that names no picture role** is refused in the component, whether it names no role or a role of another type.
@@ -1131,6 +1138,7 @@ A `text` adds the rest of what [Text](#text) describes:
 An `image` adds `preserveAspectRatio` (`xMidYMid meet`), and what it shows (DEC-025 point 7):
 
 - **A produced output:** `output`, `variants` by key with each file and pixel size, and `points` mapped into its frame.
+- **A drawing:** as a produced output, under the name of the output its picture is kept as, with no `variants` until the picture is made, and no `points`.
 - **A picture file:** `file`, its bare name, and `library`, where it lies: `piece`, or the library's version as `<library>@<version>`. It holds no variants and no points.
 - **A picture role:** `role`, its token path. It holds no file, no variants and no points, so one scene serves every value mode.
 

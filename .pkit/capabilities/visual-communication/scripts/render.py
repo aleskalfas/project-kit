@@ -95,12 +95,15 @@ sys.path.insert(0, str(_HERE))
 from _lib import (
     checks,
     copies,
+    drawing_outputs,
     exports,
     files,
+    framing,
     libraries,
     location,
     rebranding,
     rendering,
+    shown_drawings,
     tokens,
 )
 from _lib import pipeline as pl
@@ -182,7 +185,8 @@ def _render(root: Path, name: str, given: str | None, *, pdf: bool = False) -> i
     said = location.record(change, where)
     locked = pl.locked(piece, lock)
     # No check reads a final piece's record, so its render keeps none, and one left stays.
-    record = None if piece.final else rendering.record(project, found, locked)
+    drawings = shown_drawings.needed(results, piece.exports)
+    record = None if piece.final else rendering.record(project, found, drawings, locked)
     folder = root / PREVIEWS / name
     for path in (
         *(() if record is None else (piece.folder / pl.FINDINGS_FILE,)),
@@ -227,6 +231,14 @@ def _render(root: Path, name: str, given: str | None, *, pdf: bool = False) -> i
         print(line)
     _print(project.brand.findings)
     _print(checks.rooted(finding, piece, held) for finding in found if finding.code != "loss")
+    if not piece.final:
+        wanting = drawing_outputs.to_make(drawing_outputs.findings(project, drawings))
+        if wanting:
+            said = ", ".join(f"`{output}`" for output in wanting)
+            print(
+                f"pictures to make: {said}: run `{framing.PRODUCE} {name}`, then render again to "
+                f"see them"
+            )
     if record is None:
         print(f"findings: {len(found)} kept in no record: `{name}` is final ({piece.why_final})")
     else:

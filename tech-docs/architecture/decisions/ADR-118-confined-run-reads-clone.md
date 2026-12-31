@@ -80,17 +80,17 @@ A release on which the harness ignores either list, or on which any of these fai
 ### 5. Writes, working runs and mismatched releases
 
 - **Writes stay as they are.** A listed path does not become a working directory, the run's write rules name only the workspace (ADR-066 point 5), the run's mode refuses a file-tool write no rule allows, and the sandbox's write set is the workspace and the temp folder (ADR-066 point 6). So neither list opens a write.
-- **A working run takes none of this.** It replaces ADR-066 point 6, and does not turn the block on (ADR-073 points 3 and 4). A working run that turned the block on would need a record of its own, since the shell's list would override that run's denies within it.
+- **A working run takes none of this.** It replaces ADR-066 point 6, and does not turn the block on (ADR-073 points 3 and 4). A working run that turned the block on would need a record of its own, since the shell's list would override that run's denies within it. The harness's setting that blocks only the file tools' reads is not that block, and a working run takes it (ADR-120 point 2) (refinement per [ADR-120](ADR-120-sign-in-kept-from-commands.md)).
 - **A backbone and a runner of different releases refuse the run.** The Claude Code runner refuses a request that lacks the new key, and its earlier releases refuse one that holds it (Context). So a confined run whose backbone and runner disagree on the request fails closed. Each side declares its change, and the adapter the backbone it needs (Implications).
 
 ### 6. The shell is denied the folders the block leaves open
 
 - **What is denied.** The runner denies the shell its reads, on Claude Code by `sandbox.filesystem.denyRead`, in:
   - the person's checkout, which may lie outside the home folder and holds the unmerged changes point 2's bounds keep from a run;
-  - each folder the adapter lists for the platform as one where other programs or people leave files: the system's shared temp folders and the folders other disks appear in, on macOS also the person's own temp folder and the folder all users share, and on Linux also the person's own runtime folder, where programs keep files and sign-ins while the person is logged in. The adapter's README names them.
+  - each folder the adapter lists for the platform as one where other programs or people leave files: the system's shared temp folders and the folders other disks appear in, on macOS also the person's own temp folder and the folder all users share, and on Linux also the person's own runtime folder, where programs keep files and sign-ins while the person is logged in, and the folder where programs share memory as files, which the harness's sandbox does not always hide. The adapter's README names them.
 - **By the real path alone.** Each deny names the folder's real path, not each spelling as point 1 has it for the lists. On macOS a deny that names `/tmp`, itself a link, keeps the run's own short link from resolving, and one that names `/private/tmp` does not.
 - **The shell's list comes first.** It takes precedence over these denies, as over every other (point 3).
-- **What stays open.** A folder outside the home folder that the adapter does not list stays readable to the shell where the block leaves it open. The probe tests the listed folders and finds no others.
+- **What stays open.** A folder outside the home folder that the adapter does not list stays readable to the shell where the block leaves it open. The probe tests the listed folders and finds no others. On Linux, a memory segment or a message queue that programs share through the kernel by a name, not as a file, stays readable to the shell too, where its permissions allow it and the harness's sandbox gives a command no space of its own for these, since no folder's deny reaches it.
 
 ## Rationale
 

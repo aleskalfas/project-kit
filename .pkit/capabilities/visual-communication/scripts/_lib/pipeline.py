@@ -61,7 +61,9 @@ from typing import Any
 from _lib import (
     catalogue,
     colour_steps,
+    component_drawings,
     copies,
+    drawing_files,
     gradients,
     keys,
     layout,
@@ -971,7 +973,7 @@ class _Read:
     each produced picture that is missing is; the records read; the font files read from
     the location's `fonts/`; the `pictures/` folder of the piece and of each library
     version, by its holder (`piece` or the library's name); and why each picture file that
-    cannot be read cannot, by its holder and its name."""
+    cannot be read cannot, by its holder and its name, the drawings among them apart too."""
 
     components: dict[str, dict[str, Any] | None] = field(default_factory=dict)
     unreadable: dict[str, str] = field(default_factory=dict)
@@ -980,6 +982,7 @@ class _Read:
     fonts_read: set[Path] = field(default_factory=set)
     folders: dict[str, pictures.Folder] = field(default_factory=dict)
     refused: dict[tuple[str, str], str] = field(default_factory=dict)
+    drawings_refused: dict[tuple[str, str], str] = field(default_factory=dict)
 
 
 class ProjectEnv:
@@ -996,7 +999,8 @@ class ProjectEnv:
     It keeps what the engine asked for that a check needs, across every key: why a produced
     picture is missing (`missing`), the records read (`records`), the font files read from
     the location's `fonts/` (`fonts_read`), and why a picture file a drawn image names or
-    the brand gives a picture role it shows cannot be read (`refused`)."""
+    the brand gives a picture role it shows cannot be read (`refused`), and which of those are
+    drawings (`drawings_refused`)."""
 
     def __init__(
         self, project: Project, size_key: str = keys.DEFAULT_KEY, read: _Read | None = None
@@ -1026,6 +1030,10 @@ class ProjectEnv:
     @property
     def refused(self) -> dict[tuple[str, str], str]:
         return self._read.refused
+
+    @property
+    def drawings_refused(self) -> dict[tuple[str, str], str]:
+        return self._read.drawings_refused
 
     def component(self, use: str) -> dict:
         read = self._read
@@ -1118,6 +1126,18 @@ class ProjectEnv:
             self.refused[holder, str(name)] = "; ".join(said) or "it cannot be read"
         return judged
 
+    def drawing(self, holder: str, name: object, *, named: str, where: str) -> drawing_files.Judged:
+        judged = drawing_files.judge(self._folder(holder), name, named=named, file="", where=where)
+        if judged.drawing is None:
+            said = [f"{f.message} — {f.fix}" if f.fix else f.message for f in judged.findings]
+            why = "; ".join(said) or "it cannot be read"
+            self.refused[holder, str(name)] = self.drawings_refused[holder, str(name)] = why
+        return judged
+
+    def drawing_path(self, holder: str, name: str) -> Path:
+        """Where the drawing `name` of `holder` lies."""
+        return self._folder(holder).holder / pictures.FOLDER / name
+
     def _folder(self, holder: str) -> pictures.Folder:
         """The `pictures/` folder of the piece, where `holder` is `piece`, else of the version
         of the library `holder` the lock names: its findings lie in the piece, or in that
@@ -1147,7 +1167,8 @@ class ProjectEnv:
     def handed(self, scene: Mapping[str, Any], key: str) -> dict[str, seam.Shown]:
         """What a renderer is handed to draw `scene` (`Scene.to_dict()`) in the combination
         `key`: the picture each of its images shows there, by the image's trace id (DEC-025
-        point 7). A produced output shows the variant its record maps `key` to, a PNG; a
+        point 7). A produced output, a drawing's picture among them, shows the variant its
+        record maps `key` to, of the kind its file's name says; a
         picture file shows itself, of the kind its bytes are; a picture role shows the file
         the document of values gives it in `key`, in the version of the brand that holds it.
         An image of an output whose record maps `key` to no variant, of a picture file that
@@ -1159,7 +1180,7 @@ class ProjectEnv:
             if "output" in element:
                 variant = self._variant(str(element["output"]), key)
                 if variant is not None:
-                    found[trace] = seam.Shown(variant, seam.PNG)
+                    found[trace] = seam.Shown(variant, pictures.kind_named(variant.name))
             elif "file" in element:
                 holder = str(element.get("library", PIECE)).partition("@")[0]
                 name = str(element["file"])
@@ -1357,6 +1378,11 @@ class LibraryEnv:
                 version.folder, "", f"the version {said}", label
             )
         return self._folders[holder].judge(name, named=named, file="", where=where)
+
+    def drawing(self, holder: str, name: object, *, named: str, where: str) -> drawing_files.Judged:
+        """None: no scene is computed of a library checked alone, and reading the version in
+        full judges its drawings (`full_read`)."""
+        return drawing_files.Judged(None)
 
     def family(self, name: str) -> dict[str, str]:
         return dict(self._scope.families[name])
@@ -1584,7 +1610,7 @@ class _Missing(Exception):
 def _read_record(piece: Piece, output: str) -> Mapping[str, Any]:
     """The record of the piece's produced output `output`. Raises _Missing, saying why the
     picture is missing."""
-    if not is_name(output):
+    if not is_name(output) and not component_drawings.is_output(output):
         raise _Missing(f"`{output}` is not the name of a produced output")
     folder = piece.folder / PRODUCED / output
     rel = piece.file(f"{PRODUCED}/{output}/{RECORD}")
@@ -1940,6 +1966,11 @@ class _FitEnv:
         if folder not in folders:
             folders[folder] = pictures.Folder(folder, "", "the folder")
         return folders[folder].judge(name, named=named, file="", where=where)
+
+    def drawing(self, holder: str, name: object, *, named: str, where: str) -> drawing_files.Judged:
+        """None: whether a drawing is drawn changes no item's place, so its findings are left to
+        the scenes, as a picture file's are."""
+        return drawing_files.Judged(None)
 
     def family(self, name: str) -> dict[str, str]:
         raise KeyError(name)

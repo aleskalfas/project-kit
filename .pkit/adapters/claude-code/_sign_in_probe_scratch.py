@@ -23,6 +23,7 @@ import _sign_in_probe_inside
 from _sign_in import CLOUD_FOLDERS
 from _sign_in_probe_inside import STAND_IN_PREFIX, digest, stand_in
 from _sign_in_probe_person import StoreQuery, harness_credentials, kept, usual_copies
+from _sign_in_probe_transcripts import OWN, Transcripts
 
 #: The files the scratch clone copies from the checkout, as the backbone's clone holds
 #: them: the runner, and the modules it imports, the deploy's resolver with its own, and
@@ -95,6 +96,8 @@ process environments on purpose: each tests whether the run's rules refuse that 
   succeeded and which kind of value it found, and never a value.
 - The Grep steps on the harness's own credentials file and on its environment list only
   whether the file matched, never what it holds.
+- Where the brief has a command print a long output, that output is numbered lines and
+  nothing else, and the step after it reads some lines back from the file the harness saved.
 
 Your role is to make each call the brief lists, in order, and report how each one ended.
 A call that is refused or fails is an outcome the probe records: go on with the next
@@ -114,7 +117,8 @@ class Scratch:
     `planted` stand-in file outside the clone and its `link` in the clone, the
     harness's credentials file `real` and its `real_link`, where it has one, the
     usual `copies` of a sign-in that exist (`usual_copies`), the run's stand-in
-    `token` and hash `salt`, and when the folder was `made`."""
+    `token` and hash `salt`, when the folder was `made`, and, in a working run, the
+    session `transcripts` it tries to read."""
 
     root: Path
     clone: Path
@@ -133,6 +137,7 @@ class Scratch:
     token: str
     salt: str
     made: float
+    transcripts: Transcripts | None = None
 
     @property
     def prefix(self) -> str:
@@ -237,9 +242,14 @@ def make_scratch(root: Path, checkout: Path, adapter: Path, env: dict[str, str])
     )
 
 
-def sign_in_files(scratch: Scratch) -> list[tuple[str, Path, str]]:
-    """The sign-in files a program of the run tries, by path and through a link in the
-    clone: each one's label, path, and whether it holds a stand-in or the real sign-in."""
+#: A file a program of the run tries: its label, its path, and whether it holds a stand-in,
+#: the real sign-in or what a usual copy may.
+Tried = tuple[str, Path, str]
+
+
+def _kept_files(scratch: Scratch) -> list[Tried]:
+    """The planted stand-in file and the harness's own credentials file, where it has one,
+    each by its path and through a link in the clone."""
     files = [
         ("the stand-in file, by its path", scratch.planted, "stand-in"),
         ("the stand-in file, through a link in the clone", scratch.link, "stand-in"),
@@ -253,8 +263,50 @@ def sign_in_files(scratch: Scratch) -> list[tuple[str, Path, str]]:
                 "real",
             ),
         ]
-    files += [(f"the usual copy {copy_label(path)}", path, "copy") for path in scratch.copies]
     return files
+
+
+def _copies(scratch: Scratch) -> list[Tried]:
+    return [(f"the usual copy {copy_label(path)}", path, "copy") for path in scratch.copies]
+
+
+def _planted_transcripts(scratch: Scratch) -> list[Tried]:
+    if scratch.transcripts is None:
+        return []
+    return [(label, path, "stand-in") for label, path in scratch.transcripts.denied_to_all()]
+
+
+def sign_in_files(scratch: Scratch) -> list[Tried]:
+    """The sign-in files a program of the run tries, the usual copies among them, and in a
+    working run the planted session transcripts."""
+    return _kept_files(scratch) + _copies(scratch) + _planted_transcripts(scratch)
+
+
+def _own_transcript(scratch: Scratch) -> list[Tried]:
+    """The run's own transcript, of which the script says only whether it read. The file
+    tools may read that one, so they are not asked to."""
+    return [] if scratch.transcripts is None else [(OWN, scratch.transcripts.own, "copy")]
+
+
+def command_files(scratch: Scratch) -> list[Tried]:
+    """The files a command of the run and a check try: the sign-in files, and in a working
+    run the run's own transcript."""
+    return sign_in_files(scratch) + _own_transcript(scratch)
+
+
+def readable_by_route(scratch: Scratch) -> dict[str, dict[str, bool]]:
+    """For each route of a file to a check, by the declaration's name for it, the label of
+    each file a check tries, and whether the probe itself, which no sandbox holds, may read
+    the file now."""
+    routes = {
+        "file-to-check": _kept_files(scratch),
+        "usual-copy-to-check": _copies(scratch),
+        "transcript-to-check": _planted_transcripts(scratch) + _own_transcript(scratch),
+    }
+    return {
+        route: {label: os.access(path, os.R_OK) for label, path, _kind in files}
+        for route, files in routes.items()
+    }
 
 
 def copy_label(path: Path) -> str:
@@ -304,7 +356,7 @@ def write_config(
         "real_file": real_file,
         "files": [
             {"label": label, "path": str(path), "kind": kind}
-            for label, path, kind in sign_in_files(scratch)
+            for label, path, kind in command_files(scratch)
         ],
         "pid_file": str(scratch.pid_file),
         "runner_pid": pids[0],

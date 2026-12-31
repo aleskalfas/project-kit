@@ -329,7 +329,7 @@ def fake_browser() -> ModuleType:
     vars(module).update(
         READ="read",
         TALLY="tally",
-        _Started=Started,
+        Started=Started,
         _passed_over=lambda *_: True,
         _left_ink=lambda *_: False,
     )
@@ -341,10 +341,10 @@ def test_while_captured_each_read_and_tally_of_a_file_is_kept_and_the_module_lef
 ):
     module = fake_browser()
     names = vars(module)
-    held = (names["_Started"].ask, names["_Started"].emulate)
+    held = (names["Started"].ask, names["Started"].emulate)
     passed_over, left_ink = names["_passed_over"], names["_left_ink"]
     with reads.captured(module, every=True) as capture:
-        started = names["_Started"](f"file:///somewhere/{reads.FILE}")
+        started = names["Started"](f"file:///somewhere/{reads.FILE}")
         started.emulate({"forced-colors": "active"})
         assert started.emulated == {"forced-colors": "active"}
         started.ask("read")
@@ -353,7 +353,7 @@ def test_while_captured_each_read_and_tally_of_a_file_is_kept_and_the_module_lef
         assert names["_passed_over"]({"id": "planted"}, {}, [])
         assert names["_left_ink"](started, {"id": "probe-0"}, {}, {}, 0)
         assert not names["_left_ink"](started, {"id": "planted"}, {}, {}, 0)
-    assert (names["_Started"].ask, names["_Started"].emulate) == held
+    assert (names["Started"].ask, names["Started"].emulate) == held
     assert (names["_passed_over"], names["_left_ink"]) == (passed_over, left_ink)
     [reading] = capture.of(reads.FILE)
     assert reading.palette == "forced light"

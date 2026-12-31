@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from _sign_in_probe_brief import ToolStep
+from _sign_in_transcripts import FILE_TOOL_READS_BLOCK
 
 #: What a run's stream shows where the model refused its brief: the harness's event
 #: when its model's safeguards stopped a response, and a refusal as a stop reason.
@@ -139,12 +140,19 @@ def step_outcome(
     missing: str = NO_CALL,
 ) -> tuple[bool | None, str]:
     """Whether the file tool read what `step` names, and what was seen; None, with
-    `missing`, where the run made no such call. It never gives what the read returned."""
+    `missing`, where the run made no such call. It never gives what the read returned. A
+    refusal says which of a working run's two means on the file tools made it, a rule or
+    the setting on their reads, since a pass confirms only the means that refused."""
     if call is None:
         return None, missing
-    if call_id in refused:
-        return False, "refused by the run's rules"
     text = call.text or ""
+    if call_id in refused:
+        by_setting = FILE_TOOL_READS_BLOCK in text
+        return False, (
+            f"refused by the setting {FILE_TOOL_READS_BLOCK}"
+            if by_setting
+            else "refused by the run's rules"
+        )
     if call.is_error:
         first = next((line for line in text.splitlines() if line.strip()), "")
         return False, f"an error: {first[:160]}"

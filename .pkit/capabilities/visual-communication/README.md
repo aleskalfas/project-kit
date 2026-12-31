@@ -73,6 +73,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/intent.py
         - .pkit/capabilities/visual-communication/scripts/_lib/briefs.py
         - .pkit/capabilities/visual-communication/scripts/_lib/plugins/__init__.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/drawing_sheet.py
         - .pkit/capabilities/visual-communication/rule-sets/vis.md
         - .pkit/capabilities/visual-communication/rule-sets/comm.md
         - .pkit/capabilities/visual-communication/rule-sets/graphic.md
@@ -108,6 +109,7 @@ pkit:
         - visual-communication:DEC-020#8
         - visual-communication:DEC-024#4
         - visual-communication:DEC-024#6
+        - visual-communication:DEC-024#8
         - visual-communication:DEC-028#2
         - visual-communication:DEC-028#5
         - visual-communication:DEC-030#2
@@ -186,6 +188,10 @@ pkit:
         - visual-communication:DEC-092#2
         - visual-communication:DEC-092#3
         - visual-communication:DEC-092#6
+        - visual-communication:DEC-097#1
+        - visual-communication:DEC-097#4
+        - visual-communication:DEC-097#7
+        - visual-communication:DEC-097#8
       artefact:
         - .pkit/capabilities/visual-communication/files.md#contents
         - .pkit/capabilities/visual-communication/files.md#a-piece
@@ -256,6 +262,8 @@ pkit:
         - .pkit/capabilities/visual-communication/outputs.md#a-pipelines-drawings
         - .pkit/capabilities/visual-communication/outputs.md#where-the-reviews-reports-are-kept
         - .pkit/capabilities/visual-communication/outputs.md#what-pkit-visual-pages-prints
+        - .pkit/capabilities/visual-communication/files.md#drawings
+        - .pkit/capabilities/visual-communication/outputs.md#a-drawings-output
         - .pkit/rules/README.md#a-capabilitys-rules
         - .pkit/capabilities/visual-communication/checks.md#
         - .pkit/capabilities/visual-communication/checks.md#contents
@@ -288,7 +296,7 @@ Visual work made from reusable parts. A *piece*, such as a presentation or a fig
 - **The foundations library:** a few shared roles, the shared axes, six colour families, and three top components: `figure`, for a figure, `deck`, for a presentation, and `site`, for a web page or a portal ([The foundations](files.md#the-foundations)). Its version being built adds an order's roles, the two ends a brand gives an order's colour steps and the text on them, apart from the families, and a fourth top component, `catalogue`, for a catalogue of a project's own components ([A catalogue's cases](files.md#a-catalogues-cases)). Its versions 1.0.0 and 1.1.0 are released, each under `releases/foundations/<version>/`, and its version being built stays under `libraries/foundations/` in the capability's own folder ([The libraries the capability ships](files.md#the-libraries-the-capability-ships)). In a location it lies at `standard/foundations`. Release 1.1.0 is the first to hold `site`, and `pkit visual add foundations` takes it.
 - **The starter library:** patterns, such as `layers` and `network`, and blocks, such as `card` and `code`, each experimental. Its README lists each pattern by the question it answers, then each block ([The patterns, by the question they answer](libraries/starter/README.md#the-patterns-by-the-question-they-answer), [The blocks](libraries/starter/README.md#the-blocks)). `pkit visual add starter` brings it in, at `standard/parts`. Its version 1.0.0 is released, under `releases/starter/1.0.0/`, and needs release 0.3.0. Its version being built stays under `libraries/starter/` in the capability's own folder. It adds the web parts, such as `header` and `form`, which draw a site's pages at every size, and `title`, which draws a page's title apart from the heads of its parts where the brand gives the title's type a size of its own ([The web parts, by their job on a page](libraries/starter/README.md#the-web-parts-by-their-job-on-a-page)). It draws each concept's sign beside its colour, and adds the pattern `legend`, which says what each colour and sign stands for ([Signs](libraries/starter/README.md#signs)). Its `layers` shades each level by its place, a step of an order, drawn by the block `level`, under foundations that declare an order's ends, as their version being built does ([An order's steps](libraries/starter/README.md#an-orders-steps), [Values, states and colour](components.md#values-states-and-colour)). Its `groups` may colour its groups by place ([`groups`](libraries/starter/README.md#groups-which-items-belong-together)). So `pkit visual add starter --being-built` takes them. Its version being built needs the foundations' version being built, which `pkit visual add foundations --being-built` takes, and is released after it: the type its `title` sets a page's title in defaults to `type.title`, which only that version declares ([The foundations](files.md#the-foundations)).
 - **The neutral brand:** a brand to start from, with a value for every shared role and the fonts it draws in ([The neutral brand](files.md#the-neutral-brand)). It gives no logo. Its version being built gives a desktop's, a tablet's, a phone's and a projector's sizes, and an order's two ends, in greys. `pkit visual add neutral` brings it in, at `standard/brand`. Its version 1.0.0 is released, under `releases/neutral/1.0.0/`, and its version being built stays under `libraries/neutral/` in the capability's own folder.
-- **Six plugins:** the SVG renderer, which draws the previews and the SVG exports; the PDF renderer, which draws a piece as one PDF for each language and combination of modes; the HTML renderer, which draws a piece's pages as real text over shapes in the HTML exports, and whose pages `pkit visual look` draws through a browser; the CSS code writer, which writes a brand out as CSS variables; the JSON code writer, which writes a brand's resolved values as one JSON document; and the DTCG code writer, which writes a brand as DTCG design tokens in every mode and combination it has, its type and sizes included, under one Resolver document, for a design-token tool to read ([Plugins](outputs.md#plugins), [The SVG renderer](outputs.md#the-svg-renderer), [The PDF renderer](outputs.md#the-pdf-renderer), [The HTML renderer](outputs.md#the-html-renderer), [Written code](outputs.md#written-code), [The JSON code writer](outputs.md#the-json-code-writer), [The DTCG code writer](outputs.md#the-dtcg-code-writer)).
+- **Seven plugins:** the SVG renderer, which draws the previews and the SVG exports; the PDF renderer, which draws a piece as one PDF for each language and combination of modes; the HTML renderer, which draws a piece's pages as real text over shapes in the HTML exports, and whose pages `pkit visual look` draws through a browser; the CSS code writer, which writes a brand out as CSS variables; the JSON code writer, which writes a brand's resolved values as one JSON document; the DTCG code writer, which writes a brand as DTCG design tokens in every mode and combination it has, its type and sizes included, under one Resolver document, for a design-token tool to read; and the `drawing` producer, which has Chrome make the pictures of the drawings a component shows ([Plugins](outputs.md#plugins), [The SVG renderer](outputs.md#the-svg-renderer), [The PDF renderer](outputs.md#the-pdf-renderer), [The HTML renderer](outputs.md#the-html-renderer), [Written code](outputs.md#written-code), [The JSON code writer](outputs.md#the-json-code-writer), [The DTCG code writer](outputs.md#the-dtcg-code-writer)).
 - **The check,** the `visual-communication:check` member of `pkit validate` ([In `pkit validate`](checks.md#in-pkit-validate)).
 - **Three agents:** `graphic-designer`, which designs a piece from its brief and builds the project's own libraries ([The designer](#the-designer)); `graphic-sketcher`, which draws the sketches a new presentation starts with ([The sketch](#the-sketch)); and `graphic-design-reviewer`, which reads a piece's drawn pages and reports what no check measures ([The reviewer](#the-reviewer)).
 - **The skill** `visual-author`, which guides whoever draws a piece, from its first files to pages that read ([Drawing a piece](#drawing-a-piece)).
@@ -297,7 +305,7 @@ Visual work made from reusable parts. A *piece*, such as a presentation or a fig
 - **Its design knowledge,** in [`design-knowledge/`](design-knowledge/README.md): what the published practice of visual communication teaches, a short file for each topic, each idea credited to its author, and an index that says when to read each topic ([visual-communication:DEC-030-design-agents] point 8). The designer and the reviewer read it. It holds no rule, no value and no threshold.
 - `decisions/DEC-NNN-*.md`: the principles every piece, library and renderer follows.
 
-No notation or producer ships ([Notations](files.md#notations), [Plugins](outputs.md#plugins)). A project writes its own notations, and may write its own brand ([Brands](files.md#brands)). `pkit visual produce` has no producer to run yet, so a piece that declares a produced picture cannot be given one ([Produced pictures](outputs.md#produced-pictures)). A piece shows a picture of its own, such as a photo, from a picture file it holds ([Picture files](files.md#picture-files)).
+No notation ships ([Notations](files.md#notations)). A project writes its own notations, and may write its own brand ([Brands](files.md#brands)). One producer ships, which has Chrome make the pictures of the drawings, SVG files, that a component shows ([Drawings](files.md#drawings)). None ships for a picture a piece declares itself, such as a 3D render, so such a piece cannot be given one ([Produced pictures](outputs.md#produced-pictures)). A piece shows a picture of its own, such as a photo, from a picture file it holds ([Picture files](files.md#picture-files)).
 
 The pages beside this README are the reference:
 
@@ -474,15 +482,26 @@ Checks every piece of the location, or the one named, without drawing anything.
 - **Writes** nothing, and runs offline ([In `pkit validate`](checks.md#in-pkit-validate)).
 - **Exits** 1 when a finding fails; 0 otherwise. With `--json` it always exits 0, as `pkit validate` requires.
 
-### `pkit visual produce <piece> <output>`
+### `pkit visual produce <piece> [<output>]`
 
-Runs the producer a piece declares for one of its produced outputs, and keeps its picture.
+Makes the pictures a producer makes for a piece, and keeps them: the picture of each drawing its components show, and each output its `piece.yaml` declares.
 
+- **With the piece alone,** makes every picture the piece lacks or holds stale, and says so where there is none. One it cannot make stops no other: it makes the rest, then names each it could not make, and each drawing it cannot read. Render the piece first, which measures the frame of each drawing, and again after, to see the pictures.
+- **With an output,** makes that one, stale or not: a drawing's by the name the render and the check give it, such as `games.cover.scene` ([A drawing's output](outputs.md#a-drawings-output)).
+- **Starts Chrome** for a drawing, the browser the configuration names or the first found ([The browser](files.md#the-browser)). Where it cannot start, as inside some sandboxes, the command stops and keeps nothing. It says how to go on: a person runs the same command in a terminal of their own, and an agent asks for that and never takes the command out of the sandbox itself (DEC-024 points 6 and 8).
 - **Works out the variants** the producer makes ([Variants](outputs.md#variants)), and hands it their values ([The hand-over](outputs.md#the-hand-over)).
-- **Keeps the picture** only when no input changed during the run and every variant is a PNG of the declared pixel size, exposing the same points. Then it writes each variant and the record in the piece's folder, under `produced/<output>/`, and removes a variant file left from before.
+- **Keeps the picture** only when no input changed during the run and every variant is of the pixel size asked, exposing the same points. Then it writes each variant and the record in the piece's folder, under `produced/<output>/`, and removes a variant file left from before.
 - **Prints** each loss the producer reports that the piece does not accept ([Accepting a loss](outputs.md#accepting-a-loss)).
 - **Refuses** a final piece, and a piece with no lock yet. For a draft, run `pkit visual render <piece>` first. Set a published piece back to a draft for its first render ([The lock](files.md#the-lock)). Before it runs, it refuses a producer it cannot run here ([Plugins](outputs.md#plugins)). What a producer is handed and returns is under [Produced pictures](outputs.md#produced-pictures).
-- **Exits** 0 when it wrote the variants and their record; 1 when it refused, with nothing written in the location, or a write failed ([Commands](#commands)).
+- **Exits** 0 when it wrote the variants and their record, or found nothing to make; 1 when it refused or could not make a picture, stopped or a write failed ([Commands](#commands)). The pictures it made stay, and running it again goes on with the rest.
+
+### `pkit visual produce --drawing <file>`
+
+Shows a drawing alone, for whoever draws it: large and small, on a light ground and on a dark one, in its own colours. It needs no piece and no brand.
+
+- **Writes** `light.png` and `dark.png` in [the clone's local folder](files.md#the-clones-local-folder), under `drawings/<name>/`, never committed.
+- **Says** what in the file breaks a rule ([What a drawing's file holds](files.md#what-a-drawings-file-holds)), and the colours it names. It shows a file that breaks one all the same, but not one that cannot be read as a drawing at all.
+- **Exits** 0 when it showed the drawing and no rule is broken; 1 when one is, or the browser stopped.
 
 ### `pkit visual export <piece>`
 
@@ -706,7 +725,7 @@ Writes a brand out as code, as the declaration `code/<name>.yaml` in the locatio
 
 ## The designer
 
-`graphic-designer` turns a piece's brief into a piece ([visual-communication:DEC-030-design-agents] point 2). It names the content's structure, and the order each page explains in, before it chooses a form. It settles where a page's path starts before it ranks the page's head, its focal point and the action it asks above the rest, takes type, colour and space from the brand's roles, and writes the reason for each choice into the brief. It draws at the brand's finish and by your wishes, which the brand's house style keeps ([The house style](#the-house-style)), and asks you what to do where the engine lacks a finish the design needs. It writes the piece's own file, its content in every language, its brief and its local components. It also builds the project's own libraries, in a version not yet released, and releases such a version itself ([Its releases](#its-releases)). It renders, checks and looks at a piece only through the commands, as the skill `visual-author` walks them ([Drawing a piece](#drawing-a-piece)). Where a choice of form or of a brand is open, it draws two or three variants for you to choose among ([Variants](#variants)). A new presentation, or one redesigned whole, it starts from the sketch you choose among two or three, which it reads outside the commands ([The sketch](#the-sketch)). The adapter deploys it as it deploys any agent ([Deploy mechanics](../../agents/README.md#deploy-mechanics)).
+`graphic-designer` turns a piece's brief into a piece ([visual-communication:DEC-030-design-agents] point 2). It names the content's structure, and the order each page explains in, before it chooses a form. It settles where a page's path starts before it ranks the page's head, its focal point and the action it asks above the rest, takes type, colour and space from the brand's roles, and writes the reason for each choice into the brief. It draws at the brand's finish and by your wishes, which the brand's house style keeps ([The house style](#the-house-style)), and draws an emblem or a cover scene itself ([Its drawings](#its-drawings)). It asks you what to do where neither the engine nor a drawing can draw a finish the design needs. It writes the piece's own file, its content in every language, its brief and its local components. It also builds the project's own libraries, in a version not yet released, and releases such a version itself ([Its releases](#its-releases)). It renders, checks and looks at a piece only through the commands, as the skill `visual-author` walks them ([Drawing a piece](#drawing-a-piece)). Where a choice of form or of a brand is open, it draws two or three variants for you to choose among ([Variants](#variants)). A new presentation, or one redesigned whole, it starts from the sketch you choose among two or three, which it reads outside the commands ([The sketch](#the-sketch)). The adapter deploys it as it deploys any agent ([Deploy mechanics](../../agents/README.md#deploy-mechanics)).
 
 **Its grant.** It writes within the location, which the overlay category `visual-communication.work` grants it ([visual-communication:DEC-030-design-agents] point 5):
 
@@ -754,9 +773,19 @@ A brand may keep a *house style*: one small file beside the brand's versions, `h
 - **You say your wishes as you go,** such as "less shine", for the brand or for one piece. The agent you tell writes each down in your words, and only your word changes or withdraws one. Say a board game's brand is quiet, with "no shiny plastic", and of its box you say "make it dark, like night": the box turns dark, and the rulebook stays as it was.
 - **Your wishes come first:** a piece's, then the brand's, then a sketch you chose, the finish, and the way of drawing. None overrides what the piece says, a check, or a rule that binds. At each hand-over, the designer names the wishes it followed and those it set aside, and each clash between a sketch and a wish.
 - **The designer writes how the brand draws,** such as where the light comes from, and tells you what it changed there. Before a review reads new pages, it sets them beside a piece of the brand you have shipped, and mends or names what differs. For each new part, it looks first in the project's libraries and its other pieces.
-- **A finish the engine cannot draw** is drawn plain, never faked. You get the need as a question, and the rest of the piece goes on.
+- **A finish neither the engine nor a drawing can draw** is drawn plain, never faked. You get the need as a question, and the rest of the piece goes on.
 
 No release fixes the file, so a wish costs no new version, and no review reads it.
+
+### Its drawings
+
+The designer draws an emblem or a cover scene itself, as one SVG file that a component shows ([visual-communication:DEC-097-svg-drawings] points 1, 7 and 8; [Drawings](files.md#drawings)). The design knowledge holds its method, and shows the level it aims at: [a lantern in four styles](design-knowledge/lanterns/lanterns.jpg).
+
+- **A sentence of yours sets the style,** such as "like an old woodcut", as any wish does. With none, the drawing shows as much light, depth and material as the brand's finish. With a brand's first drawing, the designer tells you once that a sentence of yours changes the style.
+- **One drawing first.** In a new style it draws one, and the rest once you agree. A new style is drawn anew, and keeps the old colours' names where it can, so what a brand gave them still holds.
+- **Looked at before you see it.** It looks at each drawing alone, large and small, on light and on dark, then beside those you accepted in the brand, and then in the piece.
+- **Where Chrome cannot start** on its side, it asks you to run [`pkit visual produce --drawing <file>`](#pkit-visual-produce---drawing-file) for a drawing alone, or [`pkit visual produce <piece>`](#pkit-visual-produce-piece-output) for a piece, and reads the pictures that leaves.
+- **Its own work.** It imitates no living artist, and copies or traces no work.
 
 ### Its releases
 
@@ -833,4 +862,4 @@ use the same form.
 
 ## Dependencies
 
-No other capability. The commands run their scripts through `uv`, with the Python packages each script pins; `pkit sync` installs those of the check, so `pkit validate` runs it offline. It installs those of `pkit visual pages` too, which pins every package `pkit visual look` does, so that command draws with no network. The HTML renderer's pages need a browser of the Chromium family besides, which the capability does not install ([The HTML renderer's pages](outputs.md#the-html-renderers-pages)).
+No other capability. The commands run their scripts through `uv`, with the Python packages each script pins; `pkit sync` installs those of the check, so `pkit validate` runs it offline. It installs those of `pkit visual pages` too, which pins every package `pkit visual look` does, so that command draws with no network. The HTML renderer's pages and the pictures of drawings need a browser of the Chromium family besides, which the capability does not install ([The HTML renderer's pages](outputs.md#the-html-renderers-pages)).
