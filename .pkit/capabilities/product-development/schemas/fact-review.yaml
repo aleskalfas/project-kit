@@ -29,7 +29,7 @@ schema_version: 1
 
 # --- reference instance -------------------------------------------------
 
-request: "[sketch-request:bike-repair--rq-001-truing-a-wheel]"
+request: "[sketch-request:bike-repair--rq-001-waiting-rider]"
 reviews:
   - at: "2026-12-30T10:00:00+01:00"
     judged:

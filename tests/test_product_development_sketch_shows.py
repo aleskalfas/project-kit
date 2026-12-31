@@ -368,6 +368,10 @@ def test_a_redraw_is_judged_with_all_it_brings_along(here: World) -> None:
     drawn(here, *(NOTE.format(number, *each) for number, each in enumerate(NOTED, start=1)))
     more = redrawing("--annotation", "An arrow to the left")
     assert "`--judge`" in refused(here, "sketch_request_redraw", *more, DECIDED)
+    # What the written request would be refused for is refused before a run is paid for.
+    paid = len(here.pkit.handed)
+    new_style = refused(here, "sketch_request_redraw", *more, "--new-style", "--judge", DECIDED)
+    assert "leave `--new-style` out" in new_style and len(here.pkit.handed) == paid
 
     judge(here, "sketch_request_redraw", *more)
 

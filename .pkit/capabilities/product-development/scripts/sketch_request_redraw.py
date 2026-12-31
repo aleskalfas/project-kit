@@ -150,6 +150,7 @@ def run(args: argparse.Namespace, ctx: Context) -> int | None:
             version = sketch_redraw_writes.version_to_redraw(
                 acted.id, acted.record.data, args.version
             )
+            _is_restyled(ctx, args, acted, version)
             content = _content(ctx, args, acted, version)
         return sketch_review_writes.judge(
             ctx,
@@ -161,12 +162,7 @@ def run(args: argparse.Namespace, ctx: Context) -> int | None:
         )
     with recording.acting_on(ctx.root, args.id, ids.SKETCH_NAMESPACE) as acted:
         version = sketch_redraw_writes.version_to_redraw(acted.id, acted.record.data, args.version)
-        style = sketch_style.ensured(ctx, acted.files, acted.product).fingerprint()
-        restyled = style != version.get(requests.STYLE)
-        if args.new_style and not restyled:
-            raise Refused(
-                "the product's style is the one the sketch was drawn in: leave `--new-style` out"
-            )
+        restyled = _is_restyled(ctx, args, acted, version)
         content = _content(ctx, args, acted, version)
         waits_as = sketch_review_writes.waits_as(slug, acted.id)
         review = sketch_review_writes.taken(
@@ -196,6 +192,20 @@ def run(args: argparse.Namespace, ctx: Context) -> int | None:
             decided=args.person_decided,
         )
     return None
+
+
+def _is_restyled(
+    ctx: Context, args: argparse.Namespace, acted: Acted, version: Mapping[str, Any]
+) -> bool:
+    """Whether the product's style changed since the `version` was drawn, the product given one
+    where it has none. Raises Refused where `args` asks for the new style and it did not."""
+    style = sketch_style.ensured(ctx, acted.files, acted.product).fingerprint()
+    restyled = style != version.get(requests.STYLE)
+    if args.new_style and not restyled:
+        raise Refused(
+            "the product's style is the one the sketch was drawn in: leave `--new-style` out"
+        )
+    return restyled
 
 
 def _content(

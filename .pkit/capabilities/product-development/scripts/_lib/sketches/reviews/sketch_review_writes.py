@@ -104,9 +104,14 @@ def judge(
         return acting.REFUSED
     sketch_review_files.keep_waiting(ctx.root, product, name, review)
     say(ctx, review)
+    or_else = (
+        "with this review, or mend the words and have them judged again"
+        if review.not_reviewed is None
+        else "all the same, which then says so, or try again once that is mended"
+    )
     ctx.say(
         f"Nothing of the project changed. Give the same command without `{JUDGE}` to write the "
-        f"request with this review, or mend the words and have them judged again."
+        f"request {or_else}."
     )
     return code_of(review)
 
