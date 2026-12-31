@@ -89,9 +89,9 @@ A helper's entry names its session's process (ADR-100 point 6). No command of th
 ### 4. A build's processes are told by reading them, never by a lock in the runtime folder
 
 - **Its writers** are told by the build's lock, as ADR-100 point 2 has it.
-- **Its harness, its checks and its run's caller,** which the refusal of a build over an earlier state and the run command's call ask of (ADR-100 points 1 and 2), are told by reading the process. The call may end what is left of a run, and that must not rest on a file a sandboxed command can replace.
+- **Its harness, its checks and its run's caller,** which the refusal of a build over an earlier state and the run command's call ask of (ADR-100 points 1 and 2), are told by reading the process, or by an end that is kept: the caller's last word, or a person's word (refinement per [ADR-133](ADR-133-held-builds-freed.md) points 2 and 3). The call may end what is left of a run, and that must not rest on a file a sandboxed command can replace.
 - **Where they can be read.** While ADR-107's refusal stands, a build on the agent's call is refused, so a build is one a person starts at their own terminal. A command run at such a terminal reads its processes, where the backbone can write names on that machine.
-- **Where they cannot,** as inside the sandbox, or where the backbone writes no name, they are not learned to have ended, and each part reads them as processes that live. The refinement [project-kit#4068](https://github.com/aleskalfas/project-kit/issues/4068) asks for decides the way out.
+- **Where they cannot,** as inside the sandbox, or where the backbone writes no name, they are not learned to have ended, and each part reads them as processes that live. [ADR-133](ADR-133-held-builds-freed.md) decides the way out.
 - **Before an agent may start a build,** the record that lets it (project-kit#3550) decides how a later command learns that each process such a build names has ended. Either it starts builds where later commands can read their processes, or it has a lock tell of them in a folder no sandboxed command writes, which on Linux rests on where a run's folders lie ([project-kit#3427](https://github.com/aleskalfas/project-kit/issues/3427)).
 
 ### 5. What stays open
