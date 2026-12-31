@@ -247,6 +247,9 @@ pkit:
         - visual-communication:DEC-097#2
         - visual-communication:DEC-097#4
         - visual-communication:DEC-097#5
+        - visual-communication:DEC-098#2
+        - visual-communication:DEC-098#4
+        - visual-communication:DEC-098#5
       artefact:
         - .pkit/capabilities/visual-communication/components.md#exposes
         - .pkit/capabilities/visual-communication/components.md#options
@@ -415,7 +418,7 @@ A *switching file* is one SVG file that holds several combinations of modes, and
 - **What a rule changes.** A colour, and which picture shows. Layout, text and fonts are drawn once.
 - **Arrowheads.** The page's `<defs>` holds an arrowhead for each end and each role a line's stroke takes. Its triangle carries the role as a fill mark, so the rule that repaints the role repaints it.
 - **A step of an order** is marked by its name, as a role is, and each rule repaints it in the value that comes with the scene in its key. A step's name holds what no id takes, so its arrowhead's id names it `--_step-<n>`, numbered in the order the page first draws one.
-- **A paint with a gradient in some key** carries a mark of its own, `--_paint-<n>`, since its gradient lies in its part's own coordinates. The page holds each key's gradient, and each rule points the paint at its key's, or gives it that key's plain colour (DEC-095 point 7). The arrowhead of a line drawn so takes such a mark too, and so does each piece of a box's shadow, whose lengths no mode changes.
+- **A paint with a gradient in some key** carries a mark of its own, `--_paint-<n>`, since its gradient lies in its part's own coordinates. The page holds each key's gradient, and each rule points the paint at its key's, or gives it that key's plain colour (DEC-095 point 7). The arrowhead of a line drawn so takes such a mark too, and so does each piece of a box's shadow, whose lengths no value mode changes.
 - **Pictures.** A picture every key shows alike is drawn once. One that another key shows otherwise, such as a produced picture's dark variant, is drawn once for each picture the keys show. Each is marked `data-shown-in` with the keys it shows in, and a rule shows those of its key alone.
 - **One mode alone.** A piece of one mode gives a file of one key, under no rule.
 - **What stays one-key.** The format `svg` keeps a file for each combination. The previews and the viewing step go on drawing one key at a time. So a person looks at each mode through the one-key file, and each export holds the switching file to it ([What refuses an export](#what-refuses-an-export)).

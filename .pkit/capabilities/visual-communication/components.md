@@ -198,6 +198,10 @@ pkit:
         - visual-communication:DEC-097#1
         - visual-communication:DEC-097#2
         - visual-communication:DEC-097#4
+        - visual-communication:DEC-098#2
+        - visual-communication:DEC-098#3
+        - visual-communication:DEC-098#4
+        - visual-communication:DEC-098#5
       artefact:
         - .pkit/capabilities/visual-communication/files.md#what-the-location-holds
         - .pkit/capabilities/visual-communication/files.md#the-library-folder

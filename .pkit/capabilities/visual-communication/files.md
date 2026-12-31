@@ -57,6 +57,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/tokens.py
         - .pkit/capabilities/visual-communication/scripts/_lib/gradients.py
         - .pkit/capabilities/visual-communication/scripts/_lib/shadows.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/shadow_laying.py
         - .pkit/capabilities/visual-communication/scripts/_lib/pictures.py
         - .pkit/capabilities/visual-communication/scripts/_lib/paths.py
         - .pkit/capabilities/visual-communication/scripts/_lib/notations.py
@@ -301,6 +302,10 @@ pkit:
         - visual-communication:DEC-097#4
         - visual-communication:DEC-097#6
         - visual-communication:DEC-097#8
+        - visual-communication:DEC-098#1
+        - visual-communication:DEC-098#2
+        - visual-communication:DEC-098#3
+        - visual-communication:DEC-098#4
       artefact:
         - .pkit/cli/README.md#validate
         - .pkit/permissions/README.md#the-agent-workspace
@@ -1484,7 +1489,7 @@ A brand may give the shared role `stroke.shadow` a shadow, which each box casts 
 - **A colour or a length may alias another token.** A colour with a gradient gives its plain colour.
 - **A value mode, such as dark, changes its colours alone.** One that changes a length, or the number of layers, is `value-axis-changes-size`. One that wants no shadow gives see-through colours. A size may change all of it.
 - **Give it in every value mode, or in none.** Within one key over the size axes, a shadow in some modes alone is `shadow-role-modes`.
-- **Alias a private colour in each layer,** as above, and let dark and high contrast redefine only those colours. A shadow given once in the base's file stands in every mode, and dark usually wants a stronger one. A black page can show none.
+- **Alias a private colour in each layer,** as above, and let dark and high contrast redefine only those colours. A shadow given once in the base's file stands in every mode, and dark usually wants a stronger one.
 - **Restating it whole costs a mode.** Where dark's file and a projector's each give the whole shadow, a dark slide on a projector takes the file that comes last, with its light colours, and no check fails.
 - **How far it reaches** past the box's edge, on each side: its offset that way, plus 1.25 times its blur, plus its spread. The second layer above reaches 14.5 px below its box and 10.5 px beside it. It takes no room, so keep that within the brand's gaps, and within what a group leaves round its items.
 - **A brand built on this one** may give its own only where this one opens the role ([Open roles](#open-roles)). A base that opens the whole group `stroke` opens the shadow too.

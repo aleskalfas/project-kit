@@ -64,6 +64,8 @@ pkit:
         - visual-communication:DEC-084#1
         - visual-communication:DEC-084#2
         - visual-communication:DEC-084#4
+        - visual-communication:DEC-098#2
+        - visual-communication:DEC-098#3
       artefact:
         - .pkit/capabilities/visual-communication/files.md#the-foundations
         - .pkit/capabilities/visual-communication/files.md#content-files
