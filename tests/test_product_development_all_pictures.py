@@ -203,13 +203,17 @@ def test_a_picture_says_whether_it_is_in_the_project_on_this_computer_or_not_her
     assert picture(here, f"{PUMP}--pic-001").lies == "not-here"
 
 
-def test_a_picture_goes_by_its_title_and_one_without_has_no_short_name(here: World) -> None:
+def test_a_picture_goes_by_the_short_name_of_its_look_and_one_without_by_its_title(
+    here: World,
+) -> None:
     record = here.read(record_of(PUMP))
-    record["pictures"][0]["description"]["title"] = "Pump below the bar"
-    del record["pictures"][1]["description"]["title"]
+    named, older = (each["description"] for each in record["pictures"][:2])
+    named |= {"title": "Pump below the bar, seen from the left", "short-name": "Pump"}
+    older["title"] = "Lever machine, seen from the left"
+    del older["short-name"]
     write(here.root, record_of(PUMP), record)
-    assert picture(here, f"{PUMP}--pic-001").short_name == "Pump below the bar"
-    assert picture(here, f"{PUMP}--pic-002").short_name is None
+    assert picture(here, f"{PUMP}--pic-001").short_name == "Pump"
+    assert picture(here, f"{PUMP}--pic-002").short_name == "Lever machine"
 
 
 # --- in groups --------------------------------------------------------------------------------

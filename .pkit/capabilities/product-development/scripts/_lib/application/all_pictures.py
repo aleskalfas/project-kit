@@ -33,20 +33,23 @@ NOT_HERE = "not-here"
 
 @dataclass(frozen=True)
 class Picture:
-    """A picture a report keeps: its `label`, such as `pic-1-2-14`, its id, its short name, None
-    where no agent gave it one, and what the page of its report is given of it: all that is `kept`,
-    the sentences of the report that cite its page, the used things of field places it shows, and
-    why it has no numbers, empty where nothing is to be said. `in_project` is whether its record
-    places it in the project."""
+    """A picture a report keeps: its `label`, such as `pic-1-2-14`, its id, and what the page of its
+    report is given of it: all that is `kept`, the sentences of the report that cite its page, the
+    used things of field places it shows, and why it has no numbers, empty where nothing is to be
+    said. `in_project` is whether its record places it in the project."""
 
     label: str
     id: str
-    short_name: str | None
     kept: Kept
     cited: tuple[str, ...]
     at_places: tuple[AtPlace, ...]
     unnumbered: str
     in_project: bool
+
+    @property
+    def short_name(self) -> str:
+        """What it goes by where many stand together, which every picture has."""
+        return self.kept.short_name
 
     @property
     def lies(self) -> str:
@@ -207,7 +210,6 @@ def _pictures(
         Picture(
             label=str(ids.label_of(picture_id)),
             id=picture_id,
-            short_name=_short_name(each),
             kept=each,
             cited=tuple(kept_pictures.cited_for(each, note.data, addresses)),
             at_places=at_places.get(picture_id, ()),
@@ -216,12 +218,6 @@ def _pictures(
         )
         for picture_id, each in standing.items()
     )
-
-
-def _short_name(picture: Kept) -> str | None:
-    """The one place that says what a picture goes by where many stand together: the title the agent
-    that looked gave it, until a look gives a short name beside it (DEC-013 point 1; #4354)."""
-    return picture.title
 
 
 def _number(record_id: str) -> int:
