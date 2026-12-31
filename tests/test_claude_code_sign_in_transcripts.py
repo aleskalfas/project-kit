@@ -1,6 +1,6 @@
 """The means that keep the harness's session transcripts from a working run's programs
 (ADR-120 point 2, project-kit#4032): the folders denied and made, the settings and the
-checks' denies, and the refusal while no probe confirmed them.
+checks' denies, and the refusal where no probe confirmed them.
 
 Every home and every transcript here is made up.
 """
@@ -104,24 +104,43 @@ def test_the_means_name_no_missing_folder(home: Path) -> None:
         TRANSCRIPTS.transcript_means({"HOME": str(home)})
 
 
-@pytest.mark.parametrize("platform", ["linux", "darwin"])
-@pytest.mark.parametrize("release", ["2.1.345", "2.1.346", "2.1.347", "2.1.358"])
-def test_the_shipped_declaration_refuses_a_working_run_for_the_transcripts(
-    home: Path, platform: str, release: str
+@pytest.mark.parametrize(
+    ("release", "runtime", "platform", "root", "open_to"),
+    [
+        ("2.1.358", "0.0.84", "linux", False, []),
+        ("2.1.358", "0.0.83", "linux", False, ["a check"]),
+        ("2.1.347", "0.0.84", "linux", False, ["a command of the shell", "a file tool"]),
+        (
+            "2.1.358",
+            "0.0.84",
+            "darwin",
+            False,
+            ["a command of the shell", "a file tool", "a check"],
+        ),
+        ("2.1.358", "0.0.84", "linux", True, ["a command of the shell", "a file tool", "a check"]),
+    ],
+)
+def test_the_shipped_declaration_closes_the_transcripts_only_where_the_probe_confirmed_it(
+    home: Path, release: str, runtime: str, platform: str, root: bool, open_to: list[str]
 ) -> None:
-    """The routes are open in every working run, and no person's run of the probe confirmed
-    their means yet (ADR-120 point 3, "So, as it ships")."""
+    """The routes are open in every working run (ADR-120 point 3)."""
     routes, problems = TRANSCRIPTS.transcript_routes({"HOME": str(home)})
     assert problems == []
-    to_checks = [route for route in routes if route.route in SIGN_IN.CHECK_ROUTES]
-    to_run = [route for route in routes if route not in to_checks]
-    reason = SIGN_IN.refusal(to_run, [], release, platform, SIGN_IN.WORKING, False)
-    assert reason is not None
-    assert "the harness's session transcripts, to a command of the shell" in reason
-    assert "the harness's session transcripts, to a file tool" in reason
-    reason = SIGN_IN.refusal(to_checks, [], "0.0.83", platform, SIGN_IN.WORKING, False)
-    assert reason is not None
-    assert "the harness's session transcripts, to a check" in reason
+    assert [route.route.removeprefix("transcript-to-") for route in routes] == [
+        "shell",
+        "file-tools",
+        "check",
+    ]
+    reasons = ""
+    for route in routes:
+        on = runtime if route.route in SIGN_IN.CHECK_ROUTES else release
+        reasons += SIGN_IN.refusal([route], [], on, platform, SIGN_IN.WORKING, root) or ""
+    named = [
+        program
+        for program in ("a command of the shell", "a file tool", "a check")
+        if f"the harness's session transcripts, to {program}" in reasons
+    ]
+    assert named == open_to
 
 
 def test_a_confirmation_of_each_means_lets_a_working_run_start_there(

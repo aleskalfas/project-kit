@@ -222,21 +222,30 @@ class Means(NamedTuple):
 NO_MEANS = Means(None, ())
 
 _BOTH = (CONFINED, WORKING)
-_ON_LINUX = tuple(
-    Confirmation(release, "linux", _BOTH, False) for release in ("2.1.346", "2.1.347")
+_ON_LINUX = (
+    Confirmation("2.1.346", "linux", _BOTH, False),
+    Confirmation("2.1.347", "linux", _BOTH, False),
+    Confirmation("2.1.358", "linux", (WORKING,), False),
+)
+_USUAL_COPIES_ON_LINUX = (
+    Confirmation("2.1.347", "linux", (WORKING,), False),
+    Confirmation("2.1.358", "linux", (WORKING,), False),
 )
 
 #: The one declaration of confirmed means (ADR-120 point 3): each route with the means
 #: that closes it, and where the probe of the means confirmed it. It lists only what the
-#: probe, run by hand, confirmed (project-kit#3548): Claude Code 2.1.346 and 2.1.347 on
-#: Linux in a confined and a working run, 2.1.347 alone for the usual copies and a
-#: folder's deny, which 2.1.346's runs did not measure; 2.1.345 on macOS in a confined run;
-#: and the sandbox runtime 0.0.83 on Linux for a working run's checks. No probe ran as
-#: root. The scrub holds no confirmation until a release is declared for it (ADR-105
-#: point 1), and a check's proxy none until the probe confirms it. Nor do the session
-#: transcripts' means, which no person's run of the probe has measured yet
-#: (project-kit#4032), so every working run is refused. Only the adapter's author widens
-#: it, after the probe passes, as the tested range is widened.
+#: probe, run by hand, confirmed (project-kit#3548, project-kit#4032): Claude Code 2.1.346
+#: and 2.1.347 on Linux in a confined and a working run, of which 2.1.347 alone for the usual
+#: copies and a folder's deny, which 2.1.346's runs did not measure; 2.1.358 on Linux in a
+#: working run alone; 2.1.345 on macOS in a confined run; and the sandbox runtime 0.0.83 and
+#: 0.0.84 on Linux for a working run's checks. No probe ran as root. The scrub holds no
+#: confirmation until a release is declared for it (ADR-105 point 1).
+#:
+#: 2.1.358's run tried no file beneath a sign-in folder, and only observed a check's reads of
+#: the sign-in files and the usual copies, so those pairs name neither that release nor
+#: 0.0.84. So a working run is refused on 0.0.83, which no probe confirmed for the
+#: transcripts, and on 0.0.84 where a sign-in file or a usual copy exists. Only the adapter's
+#: author widens it, after the probe passes, as the tested range is widened.
 DECLARATION: tuple[Declared, ...] = (
     Declared(
         "variable-to-shell",
@@ -263,18 +272,18 @@ DECLARATION: tuple[Declared, ...] = (
         (Confirmation("2.1.345", "darwin", (CONFINED,), False),),
     ),
     Declared("proxy-password-to-shell", "sandbox-proxy", _ON_LINUX),
+    Declared("usual-copy-to-shell", "credential-setting", _USUAL_COPIES_ON_LINUX),
+    Declared("usual-copy-to-file-tools", "read-deny", _USUAL_COPIES_ON_LINUX),
     Declared(
-        "usual-copy-to-shell",
-        "credential-setting",
-        (Confirmation("2.1.347", "linux", (WORKING,), False),),
+        "transcript-to-shell",
+        "credential-setting-folder",
+        (Confirmation("2.1.358", "linux", (WORKING,), False),),
     ),
     Declared(
-        "usual-copy-to-file-tools",
-        "read-deny",
-        (Confirmation("2.1.347", "linux", (WORKING,), False),),
+        "transcript-to-file-tools",
+        "file-tool-reads-block",
+        (Confirmation("2.1.358", "linux", (WORKING,), False),),
     ),
-    Declared("transcript-to-shell", "credential-setting-folder", ()),
-    Declared("transcript-to-file-tools", "file-tool-reads-block", ()),
     Declared(
         "file-to-check",
         "checks-sandbox-deny",
@@ -285,8 +294,16 @@ DECLARATION: tuple[Declared, ...] = (
         "checks-sandbox-deny",
         (Confirmation("0.0.83", "linux", (WORKING,), False),),
     ),
-    Declared("transcript-to-check", "checks-sandbox-deny", ()),
-    Declared("proxy-password-to-check", "checks-sandbox-proxy", ()),
+    Declared(
+        "transcript-to-check",
+        "checks-sandbox-deny",
+        (Confirmation("0.0.84", "linux", (WORKING,), False),),
+    ),
+    Declared(
+        "proxy-password-to-check",
+        "checks-sandbox-proxy",
+        (Confirmation("0.0.84", "linux", (WORKING,), False),),
+    ),
 )
 
 

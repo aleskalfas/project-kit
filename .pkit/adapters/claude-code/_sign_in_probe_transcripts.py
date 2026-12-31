@@ -1,7 +1,8 @@
 """The session transcripts one working run of the probe of the sign-in
 (`probe-sign-in.py`) tries to read: the made-up ones the probe plants in the harness's
-folder of transcripts, the run's own, and their removal once the run ends. It opens no
-transcript of the person's.
+folder of transcripts, the run's own, and their removal once the run ends. Nothing here
+opens a transcript of the person's; the inside script's search for the stand-ins may read
+one that changes during the run.
 """
 
 from __future__ import annotations

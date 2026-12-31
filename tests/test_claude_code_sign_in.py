@@ -139,6 +139,8 @@ def test_the_declaration_ships_no_scrub_and_no_root_confirmation(sign_in: Module
         ("2.1.347", "linux", None),
         ("2.1.346", "linux", None),
         ("2.1.345", "linux", "on release 2.1.345 on linux"),
+        # The probe's run on 2.1.358 was a working run alone.
+        ("2.1.358", "linux", "confirmed for no confined run on release 2.1.358 on linux"),
         ("2.1.345", "darwin", "the process table, to a command of the shell"),
     ],
 )
@@ -175,6 +177,48 @@ def test_the_shipped_declaration_refuses_every_confined_run_as_root(
     reason = sign_in.confined_refusal({"HOME": str(home)}, platform, [], release)
     assert reason is not None
     assert f"no probe confirmed a confined run as root on release {release} on {platform}" in reason
+
+
+def test_a_working_run_s_confirmations_are_those_the_run_on_2_1_358_passed(
+    sign_in: ModuleType,
+) -> None:
+    """The pairs whose lines passed in the person's run of project-kit#4032, on Claude Code
+    2.1.358 and the sandbox runtime 0.0.84. It tried no file beneath a sign-in folder, and
+    only observed a check's reads of the sign-in files and the usual copies."""
+
+    def on(release: str) -> set[tuple[str, str]]:
+        return {
+            (declared.route, declared.means)
+            for declared in sign_in.DECLARATION
+            if sign_in.confirmed(*declared[:2], release, "linux", sign_in.WORKING, False)
+        }
+
+    assert on("2.1.358") == {
+        ("variable-to-shell", "credential-setting"),
+        ("file-to-shell", "credential-setting"),
+        ("file-to-file-tools", "read-deny"),
+        ("environment-to-shell", "process-namespace"),
+        ("environment-to-file-tools", "read-deny"),
+        ("proxy-password-to-shell", "sandbox-proxy"),
+        ("usual-copy-to-shell", "credential-setting"),
+        ("usual-copy-to-file-tools", "read-deny"),
+        ("transcript-to-shell", "credential-setting-folder"),
+        ("transcript-to-file-tools", "file-tool-reads-block"),
+    }
+    assert on("0.0.84") == {
+        ("transcript-to-check", "checks-sandbox-deny"),
+        ("proxy-password-to-check", "checks-sandbox-proxy"),
+    }
+
+
+@pytest.mark.parametrize("route", ["file-to-check", "usual-copy-to-check"])
+def test_a_working_run_with_a_sign_in_file_or_a_usual_copy_is_refused_for_its_checks(
+    sign_in: ModuleType, route: str
+) -> None:
+    opened = [sign_in.OpenRoute(route, "checks-sandbox-deny", "~/.bashrc")]
+    reason = sign_in.refusal(opened, [], "0.0.84", "linux", sign_in.WORKING, False)
+    assert reason is not None
+    assert f"{sign_in.ROUTES[route]} (~/.bashrc)" in reason
 
 
 # --- the probe's lists -----------------------------------------------------------------------

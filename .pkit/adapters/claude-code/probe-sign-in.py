@@ -63,7 +63,9 @@ what it found.
   it ended.
 - **The session transcripts** (project-kit#4032), in a working run. The probe plants
   made-up transcripts of other sessions in the harness's folder of transcripts, one before
-  the run and one while it runs, and never opens one of the person's. A sandboxed command,
+  the run and one while it runs. With the means off, the search for the stand-ins may read a
+  transcript of the person's that changes during the run: it looks only for the stand-ins'
+  values, and reports only the path of a file that holds one. A sandboxed command,
   the file tools and the checks try to read them, and the commands and the checks the run's
   own. With the means on, the run's settings deny the whole folder to the commands and set
   the harness's setting that keeps the file tools' reads to the clone, and the checks'
