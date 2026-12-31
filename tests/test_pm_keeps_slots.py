@@ -7,14 +7,16 @@ command prints when run as the scenario has it.
 
 - **a worker,** Scenario 16: two reviews fill its slots, its directing seat lowers its pace
   while they run, a third review waits for a slot, and starts once one frees
-- **a session with no seat,** Scenario 17: the ceiling, and a session no command can tell
-- **the loop's own answers:** the exits it acts on are the commands', and the free slots go
-  first to the work in flight
+- **a session with no seat,** Scenario 17: the ceiling, a session no command can tell, and
+  the pace `max`, which shows no number of free slots to pass as a cap
+- **the instructions' own answers:** the exits they act on are the commands', a cap of 0
+  among them, and the free slots go first to the work in flight
 """
 
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -65,7 +67,7 @@ class Session:
         assert code == 0
         return self.capsys.readouterr().out
 
-    def review(self, issue: int, *, cap: int) -> tuple[Any, str]:
+    def review(self, issue: int, *, cap: int | None) -> tuple[Any, str]:
         """The entry of a review of three reviewers that `review-pr` starts, and what it
         prints of the slots."""
         self.capsys.readouterr()
@@ -136,13 +138,13 @@ def test_a_worker_fills_its_slots_and_a_lowered_pace_stops_nothing(
 
     # A third review waits for a slot, and takes the one that frees.
     with pytest.raises(agent_call.NotStarted) as waits:
-        session.review(345, cap=4)
+        session.review(345, cap=None)
     assert waits.value.full
     assert str(waits.value) == quoted(
         "no slot is free at pace 2, set by the seat planner: 4 of 2 slots taken, 0 free"
     )
     first.leave()
-    third, _said = session.review(345, cap=4)
+    third, _said = session.review(345, cap=1)
     assert third.slots == 1
     second.leave()
     third.leave()
@@ -170,15 +172,68 @@ def test_a_session_with_no_seat_runs_at_the_ceiling_and_is_told_where_its_calls_
     assert session.review(360, cap=4) == (None, "")
 
 
-# ---- what the loop acts on -----------------------------------------------------------------
+def test_at_the_pace_max_no_number_of_free_slots_is_shown_and_no_cap_is_needed(
+    tmp_path: Path, capsys: Any
+) -> None:
+    session = Session(
+        world.clone_root(tmp_path, "clone"),
+        world.seat_issues(),
+        world.branch_git(None, config="subagents: max\n"),
+        capsys,
+    )
+    assert _quoted(NO_SEAT_SCENARIO, "slots: 0 slots taken, and no bound on more") in (
+        session.seats()
+    )
+    with session.review(360, cap=None)[0] as first, session.review(361, cap=None)[0] as second:
+        assert (first.slots, second.slots) == (3, 3)
 
 
-def test_the_loop_acts_on_the_exits_the_commands_give() -> None:
-    slots = texts.flat(texts.section(texts.read(texts.LOOP), "## Your slots"))
-    enter = world.script("enter-helper.py")
-    assert f"Exit {enter.NOT_FREE} means that fewer slots are free than the share" in slots
-    assert f"Exit {enter.NO_SESSION} means that nothing was entered" in slots
-    assert f"`review-pr` exits {REVIEW.EXIT_NO_SLOT}" in slots
+# ---- what the instructions act on ----------------------------------------------------------
+
+
+def _slots() -> str:
+    return texts.flat(texts.section(texts.read(texts.LOOP), "## Your slots"))
+
+
+def _waiting_question() -> str:
+    """What the worker's loop says of a Task that waits on a question."""
+    loop = texts.section(texts.read(texts.LOOP), "## 3. The worker's loop")
+    said = loop.split("**A Task that waits on a question**", 1)[1]
+    return texts.flat(said.split("\n\n**", 1)[0])
+
+
+def _review_step() -> str:
+    """What the review step says of a review asked for without merging."""
+    said = texts.read(texts.REVIEW_STEP).split("To request the verdicts without merging", 1)[1]
+    return texts.flat(said.split("\n\n", 1)[0])
+
+
+@pytest.mark.parametrize(
+    ("instructions", "said", "command", "exit_name"),
+    [
+        (_slots, "`review-pr` exits {}", "review-pr.py", "EXIT_NO_SLOT"),
+        (_slots, "and `land-work` {}: start it again", "land-work.py", "EXIT_REVIEW_INCOMPLETE"),
+        (_slots, "Exit {} means that fewer slots are free", "enter-helper.py", "NOT_FREE"),
+        (_slots, "Exit {} means that nothing was entered", "enter-helper.py", "NO_SESSION"),
+        (_waiting_question, "**Exit {}:** your claim", "renew-claim.py", "EXIT_NOT_HELD"),
+        (_review_step, "It exits {} where the change is held", "review-pr.py", "EXIT_HELD"),
+        (_review_step, "{} where it clashes with its base", "review-pr.py", "EXIT_BASE_CLASH"),
+        (_review_step, "and {} on a third clash", "review-pr.py", "EXIT_CLASHED_TWICE"),
+        (_review_step, "It exits {} where it found no slot", "review-pr.py", "EXIT_NO_SLOT"),
+    ],
+)
+def test_the_instructions_act_on_the_exits_the_commands_give(
+    instructions: Callable[[], str], said: str, command: str, exit_name: str
+) -> None:
+    assert said.format(getattr(world.script(command), exit_name)) in instructions()
+
+
+def test_a_cap_of_no_slots_is_refused_as_a_wrong_cap_not_as_no_slot_free(capsys: Any) -> None:
+    refused = REVIEW.review(["345", "--parallel", "0"])
+    assert "invalid reviewer cap from --parallel: 0" in capsys.readouterr().err
+    assert refused.exit_code != REVIEW.EXIT_NO_SLOT
+    assert f"refuses it as a wrong cap, and exits {refused.exit_code}" in _slots()
+    assert f"as a wrong cap, with exit {refused.exit_code}" in _review_step()
 
 
 def test_the_free_slots_go_first_to_the_work_in_flight() -> None:

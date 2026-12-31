@@ -609,6 +609,12 @@ A new session starts in the clone that holds the seat `worker-a`, with two pull 
 > **project-manager:** My pace is now 2, set by the seat `planner`, under a ceiling of 4. Both reviews that run go on to their end. The review of #345 waits until a slot frees.
 >
 > **project-manager:** The review of #341 has ended, and all three approve. *Starting the review of #345 in the slot that freed…*
+>
+> **project-manager:** *Taking the next ready Task…* Started #347. *Building…*
+>
+> **Operator:** On #344: yes, keep the old column names.
+>
+> **project-manager:** I finish #347 first, since I build one Task at a time. *Building #347…* Its pull request is ready for review. *Going on with #344, before any new Task…*
 
 ### Behind the scenes
 
@@ -618,8 +624,10 @@ A new session starts in the clone that holds the seat `worker-a`, with two pull 
 - `pkit pm next-task --yes` takes #344 by priority, since no Task's work freed the worker yet. The question goes on #344 with `pkit pm comment-issue`, what is built is pushed, and `pkit pm renew-claim 344` at each round keeps the claim.
 - `pkit pm next-task --yes --after 344` then takes #345, of #344's Feature, before #347, whose priority is higher.
 - Meanwhile the planner's clone ran `pkit pm set-pace worker-a 2`. The worker reads it at its next round, where `seats` shows `pace 2, set by the seat planner` and `slots: 4 of 2 slots taken, 0 free`. It stops neither review, and says its new pace once.
-- A review started now would exit 7: `no slot is free at pace 2, set by the seat planner: 4 of 2 slots taken, 0 free`.
+- With no slot free, the worker starts no review, and waits for one to free. `review-pr` would refuse `--parallel 0` as a wrong cap, with exit 2. Run with no cap, it would exit 7: `no slot is free at pace 2, set by the seat planner: 4 of 2 slots taken, 0 free`.
 - Once the review of #341 has ended, one slot of two is held. The review of #345 takes the other, before any new Task.
+- The answer on #344 comes while the worker builds #347. It finishes #347, up to its pull request, and then goes on with #344 before it takes a new Task.
+- Had `pkit pm renew-claim 344` exited 4 in some round, the claim on #344 would have lapsed or been lost. The worker would push nothing to #344's branch, park its work on a branch of its own, tell the operator, and go on with its other work.
 
 ## Scenario 17: A session with no seat, and the person's word on its pace
 
@@ -654,6 +662,9 @@ A session whose commands cannot tell its calls says so in its first line:
 
 - `pkit pm seats` says that the default branch declares no topology, and prints `ceiling: 4`. The agent reads it once, before its first builder.
 - The four builders are dispatched through the harness's own tools, so no command counts them, and `seats` still shows `slots: 0 of 4 slots taken, 4 free`. The agent takes them off itself, and so passes no command a cap past what is left.
+- A second session in the clone would read the same 4 free, since `seats` shows no builder this session dispatched itself. It takes them off only where it knows of them.
+- `land-work` counts none of the four builders either, and takes no cap. So while one runs, the agent starts a pull request's review with `review-pr` and its cap, and `land-work` then finds the verdicts fresh.
+- Had the configuration set `subagents: max`, `seats` would print `slots: 0 slots taken, and no bound on more`, and the agent would leave the cap out.
 - The person's word lowers the pace for this session alone, and stops no builder. Their word raises it no further than the ceiling.
 - The session takes the Tasks the person gave it, and no other. A pull request's review goes ahead of #364's builder.
 - In the last turn, `seats` printed `session: none found`. The agent counts each of its runs for the rest of the session, reviews among them.
