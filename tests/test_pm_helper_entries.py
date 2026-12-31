@@ -10,20 +10,18 @@ from typing import Any
 
 import pytest
 
-from tests import test_pm_pace as paces
+from tests import pm_seats_world as world
 from tests.fake_register import Backbone, files
+from tests.pm_state_issue_fakes import FakeRepo
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = REPO_ROOT / ".pkit" / "capabilities" / "project-management" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+if str(world.SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(world.SCRIPTS))
 
 from _lib import default_branch, instance_identity, register, register_entries  # noqa: E402
 
-from pm_state_issue_fakes import FakeRepo  # noqa: E402
-
-ENTER = paces.seats._script("enter-helper.py")
-END = paces.seats._script("end-helper.py")
+ENTER = world.script("enter-helper.py")
+END = world.script("end-helper.py")
 
 
 @pytest.fixture(autouse=True)
@@ -34,7 +32,7 @@ def fresh_branch(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def desk(tmp_path: Path) -> Path:
     """A clone that holds no seat, in a project whose ceiling is 3."""
-    return paces._root(tmp_path, "desk")
+    return world.clone_root(tmp_path, "desk")
 
 
 @pytest.fixture
@@ -57,8 +55,8 @@ def _enter(
         login="me",
         gh=FakeRepo(),
         run=backbone,
-        git=paces._git(f"subagents: {ceiling}\n", seats),
-        versions=paces.VERSIONS,
+        git=world.branch_git(seats, config=f"subagents: {ceiling}\n"),
+        versions=world.VERSIONS,
     )
 
 
@@ -118,7 +116,7 @@ def test_a_seat_that_cannot_be_confirmed_enters_nothing(
     desk: Path, backbone: Backbone, capsys: Any
 ) -> None:
     instance_identity.write_seat_hint(desk, "worker-1")
-    assert _enter(desk, backbone, seats=paces.DIRECTED) == 1
+    assert _enter(desk, backbone, seats=world.DIRECTED) == 1
     assert "[refused] enter-helper" in capsys.readouterr().err
     assert files(register.folder_of(desk)) == ["clone.json"]
 

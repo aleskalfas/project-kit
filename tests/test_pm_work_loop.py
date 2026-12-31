@@ -54,18 +54,16 @@ import pytest
 from ruamel.yaml import YAML
 
 from project_kit import refs
+from tests.pm_agent_texts import AGENT_FOLDER, CAPABILITY, LOOP, REPO, SKILL, STORYBOARD
+from tests.pm_agent_texts import flat as _flat
+from tests.pm_agent_texts import read as _text
+from tests.pm_agent_texts import section as _section
 
-REPO = Path(__file__).resolve().parents[1]
-CAPABILITY = REPO / ".pkit" / "capabilities" / "project-management"
 SCRIPTS = CAPABILITY / "scripts"
-SKILL = CAPABILITY / "skills" / "pm"
 DISPATCHER = SKILL / "pm.md"
-LOOP = SKILL / "work-loop.md"
 BATCH_PLAN = SKILL / "batch-plan.md"
 CREATE_ISSUE = SKILL / "create-issue.md"
-AGENT_FOLDER = CAPABILITY / "agents" / "project-manager"
 AGENT = AGENT_FOLDER / "project-manager.md"
-STORYBOARD = AGENT_FOLDER / "storyboard.md"
 README = CAPABILITY / "README.md"
 DEPLOYED = REPO / ".claude" / "skills" / "pm"
 
@@ -82,10 +80,6 @@ _COMMAND = re.compile(r"pkit pm ([a-z][a-z-]*)([^`\n]*)")
 _FLAG = re.compile(r"(?<![\w-])(--[a-z][a-z-]*)")
 
 
-def _text(path: Path) -> str:
-    return path.read_text(encoding="utf-8")
-
-
 def _load(text: str) -> Any:
     return YAML(typ="safe").load(text)
 
@@ -93,18 +87,6 @@ def _load(text: str) -> Any:
 def _front(path: Path) -> dict[str, Any]:
     _, front, _body = _text(path).split("---\n", 2)
     return _load(front) or {}
-
-
-def _section(text: str, heading: str) -> str:
-    """The section under *heading*, up to the next heading of its level or higher."""
-    level = len(heading) - len(heading.lstrip("#"))
-    after = text.split(f"{heading}\n", 1)[1]
-    ends = re.search(rf"(?m)^#{{1,{level}}} ", after)
-    return after[: ends.start()] if ends else after
-
-
-def _flat(text: str) -> str:
-    return " ".join(text.split())
 
 
 @cache
