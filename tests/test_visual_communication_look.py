@@ -79,6 +79,7 @@ from tests.visual_communication_project import (
     viewing,
     viewing_tool,
     viewing_browser,
+    chromium,
     islands,
     names,
     pl,
@@ -95,6 +96,7 @@ from tests.visual_communication_project import (
     "viewing",
     "viewing_tool",
     "viewing_browser",
+    "chromium",
     "islands",
     "names",
     "pipeline",
@@ -2241,7 +2243,7 @@ def write_program(path: Path) -> Path:
 
 def no_browser_here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """No browser where the step looks."""
-    monkeypatch.setattr(viewing_browser, "PLACES", {sys.platform: (str(tmp_path / "no-browser"),)})
+    monkeypatch.setattr(chromium, "PLACES", {sys.platform: (str(tmp_path / "no-browser"),)})
     monkeypatch.setenv("PATH", str(tmp_path / "no-path"))
 
 
@@ -2715,8 +2717,8 @@ def test_the_browsers_profile_lies_in_the_local_folder_and_a_run_removes_it(
 def test_a_browser_that_stops_part_way_leaves_the_page_file_a_report_and_no_image(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: dict[str, Any]
 ) -> None:
-    monkeypatch.setattr(viewing_browser, "CALL_SECONDS", 1.0)
-    monkeypatch.setattr(viewing_browser, "CLOSE_SECONDS", 0.5)
+    monkeypatch.setattr(chromium, "CALL_SECONDS", 1.0)
+    monkeypatch.setattr(chromium, "CLOSE_SECONDS", 0.5)
     root = drawing_project(tmp_path, picture=False)
     plan = {"fault": {**fault, "document": "flow.en.default.html"}}
     browser_for(root, tmp_path, PIECE, {"flow.en.default.html": "en"}, **plan)
