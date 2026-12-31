@@ -80,6 +80,12 @@ Violating any of these breaks the methodology's invariants. Treat them as gates,
 
 **Reference by meaning, then identifier.** Where a person will read what you write, say what each rule, record, issue, pull request, commit or other thing known by a code says or is, then give its code in brackets: "closed the login timeout fix (#214) and the retry limit (#215)", not "closed #214, #215". Use its title, looked up if need be, or a short plain summary. Once named, a short name may stand for it, never the code alone. A code in brackets that cites where a statement comes from meets this rule, and text a tool reads, such as a command, a branch name, a closing keyword or data, keeps the form the tool needs. Use no glyph such as § (project-kit#13; project-kit#3590).
 
+## Thinking a question through
+
+### 26. Try no idea of an open question before a person's go (RS-OPS-026)
+
+**Try or build no idea of an open scratchpad note before a person says go for it (COR-086).** A trial is anything whose result would speak for or against an idea, a comparison over old data included. First write the ideas side by side, and ask the person whether one is missing. A yes counts as a go only once they have read that text, and only for the ideas it names.
+
 ## Working across repositories
 
 ### 19. A session changes only its own repository (RS-OPS-019)

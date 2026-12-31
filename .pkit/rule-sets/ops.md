@@ -1,8 +1,8 @@
 ---
 rule-set: OPS
 loaded: true
-budget: 2733
-version: 9.3.0
+budget: 2824
+version: 10.0.0
 rules:
   RS-OPS-001:
     status: accepted
@@ -155,7 +155,7 @@ rules:
       friction:
         unanchored-because: "A rule about how an agent talks with the person; no record or file carries it out."
   RS-OPS-026:
-    status: proposed
+    status: accepted
     origin: {decision: COR-086}
     pkit:
       friction:

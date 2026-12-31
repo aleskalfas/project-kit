@@ -1,7 +1,7 @@
 ---
 id: COR-086
 title: Nothing of an open scratchpad note is tried or built before a person says go
-status: proposed
+status: accepted
 date: 2026-12-31
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
