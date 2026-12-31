@@ -7,18 +7,19 @@ on top, that nobody checked the passages. It stands on the base as a page that o
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from pathlib import Path
 
 from _lib.common.phrasing import count
 from _lib.pages.base import page_base
 from _lib.pages.base.page_text import line, text
-from _lib.pages.places import comparison_views, place_pictures, place_section
+from _lib.pages.places import comparison_views, place_pictures, place_section, taken_after
 from _lib.real_use.kept_pictures import Kept
 from _lib.real_use.models.field_comparison import Comparison
 from _lib.real_use.places import field_places
 from _lib.real_use.places.field_places import FieldPlace
+from _lib.real_use.takes_after.takes_after import Link
 
 _STYLE = Path(__file__).with_name("places.css")
 
@@ -49,11 +50,13 @@ def of(
     comparison: Comparison,
     kept: Mapping[str, Kept],
     unnumbered: Mapping[str, str],
+    links: Iterable[Link],
     on: date,
 ) -> str:
     """The page of the field `places` of `product`, as they stand on the day `on`, with the
-    `comparison` of what they hold across its models, what is `kept` of the pictures they show, and
-    why one is `unnumbered`, where that is to be said, both by their ids."""
+    `comparison` of what they hold across its models, what is `kept` of the pictures they show, why
+    one is `unnumbered`, where that is to be said, both by their ids, and the `links` that say which
+    element takes after which of their things."""
     in_use = _in_use(places)
     names = {place.id: place.name for place in in_use} | {
         thing.id: thing.name for place in in_use for thing in place.in_use
@@ -61,6 +64,7 @@ def of(
     pictures = place_pictures.of(in_use, kept)
     views = comparison_views.of(comparison, pictures)
     at_cards = comparison_views.at_cards(comparison, in_use)
+    after = taken_after.at_cards(links)
     about = (*comparison_views.ABOUT, *_ABOUT) if views else _ABOUT
     title = f"{_TITLE}: {text(product)}"
     header = [
@@ -74,7 +78,7 @@ def of(
         *views,
         _listed(in_use, len(pictures)),
         *(
-            f"{place_section.section(place, names, pictures, at_cards)}\n{_BACK}"
+            f"{place_section.section(place, names, pictures, at_cards, after)}\n{_BACK}"
             for place in in_use
         ),
         *_pictures(list(pictures.values()), unnumbered),

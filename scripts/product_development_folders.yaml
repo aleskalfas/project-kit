@@ -356,6 +356,7 @@ folders:
       - explorer_history
       - explorer_names
       - explorer_sketches
+      - explorer_taken_after
       - explorer_views
     files:
       - explorer/relay.js
@@ -409,6 +410,7 @@ folders:
       - place_pictures
       - place_section
       - places_page
+      - taken_after
       - thing_markup
     files:
       - pages/places.css
@@ -425,6 +427,7 @@ folders:
       - explorer/3-picked.js
       - explorer/3-sketches.js
       - explorer/4-history.js
+      - explorer/5-takes-after.js
       - explorer/5-things.js
       - explorer/6-list-place.js
       - explorer/6-overviews.js

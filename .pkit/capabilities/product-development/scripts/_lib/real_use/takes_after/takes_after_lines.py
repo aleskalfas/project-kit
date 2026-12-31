@@ -64,7 +64,7 @@ def of_used_thing(links: Iterable[Link], thing_id: str, indent: str) -> list[str
     return [
         f"{indent}what takes after it:",
         *(
-            f"{indent}  {element_said(each)}, {_meant(each.models)}: {one_line(each.take)}"
+            f"{indent}  {element_said(each)}, {meant(each.models)}: {one_line(each.take)}"
             for each in stands
         ),
     ]
@@ -119,7 +119,7 @@ def _asks(link: Link, looks: Looks, indent: str) -> list[str]:
 
 
 def _was(key: str, change: Change) -> str:
-    return _meant(change.models) if key == takes_after.MODELS else one_line(change.take)
+    return meant(change.models) if key == takes_after.MODELS else one_line(change.take)
 
 
 def _dropped(link: Link) -> str:
@@ -133,7 +133,7 @@ def thing_said(link: Link) -> str:
     """The used thing a link names, with its id, whether it is set aside, and the models meant."""
     aside = field_place_lines.aside(link.set_aside)
     named = f"{field_place_lines.called(link.thing)} ({link.thing.id})"
-    return f"{named}, {_meant(link.models)}{aside}"
+    return f"{named}, {meant(link.models)}{aside}"
 
 
 def element_said(link: Link) -> str:
@@ -141,7 +141,8 @@ def element_said(link: Link) -> str:
     return link.element_id or f"the element {link.element}, not held"
 
 
-def _meant(models: Collection[Mention]) -> str:
+def meant(models: Collection[Mention]) -> str:
+    """Which `models` of a thing a link means, or that it means the thing in general."""
     if not models:
         return _IN_GENERAL
     return f"of {'; '.join(field_place_lines.called(each) for each in models)}"
@@ -200,7 +201,7 @@ def asks_change(before: Link, after: Link) -> str:
     change = after.changes[-1]
     lines = [f"{element_said(after)} takes after {thing_said(after)}"]
     if takes_after.MODELS in change.changed:
-        lines.append(f"  meant: {_meant(after.models)}, where it was {_meant(before.models)}")
+        lines.append(f"  meant: {meant(after.models)}, where it was {meant(before.models)}")
     if takes_after.TAKE in change.changed:
         lines += [f"  what to take: {one_line(after.take)}", f"    before: {one_line(before.take)}"]
     return "\n".join(
