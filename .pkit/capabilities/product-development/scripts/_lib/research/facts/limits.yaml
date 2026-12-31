@@ -19,9 +19,9 @@ run:
   late-seconds: 10
   at-once: 4
   # What one costs at most, in US cents, from which the highest cost is worked out that the person is
-  # told before their yes. Worked out from what a look at a picture cost at most, 11 cents, for a
-  # file of this size and a full answer. No run was measured yet.
-  cents: 60
+  # told before their yes. By what the judging's runs cost, below: 5 before it opens its file, 17 for
+  # one of `file-bytes`, 25,000 tokens, and 20 for an answer that takes all its time.
+  cents: 45
 
 # How large a file of passages is, in bytes. The tool that opens it gives about 25,000 tokens at a
 # time, and a token of plain English is about four bytes, of other languages three. So a file of this
@@ -56,9 +56,11 @@ judging:
   least-seconds: 90
   ending-seconds: 5
   late-seconds: 10
-  # What it costs at most, in US cents, worked out from a reading's most, for a file twice as large.
-  # No run was measured yet.
-  cents: 100
+  # What it costs at most, in US cents. Ten runs on files of 9,000 bytes cost 7 to 13 and took up to
+  # 34 seconds, and a look at a small picture costs 5. So 5 before it opens its file; 35 for one with
+  # all of `answers-bytes`, 50,000 tokens at 0.6 a thousand and a little for each later step; and 25
+  # for an answer that takes all its time, three times what the longest measured took.
+  cents: 65
   # How many bytes of answers it is given: about two openings of the tool. Past them, those that
   # answer a question go first, and the command says how many were not given.
   answers-bytes: 150000
