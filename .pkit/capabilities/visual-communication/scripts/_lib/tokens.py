@@ -37,7 +37,9 @@ component (`layout`). The foundations ship components too, so theirs declare tok
 `component.foundations`, as any library's do, though the foundations have no own roles. So
 does each brand's own component, a drawing among them, at `component.<brand>`, the brand
 standing as the component's library: format 1 reads no brand's own roles, so its
-components' tokens are all the scope holds of a brand (DEC-035 point 1, DEC-044 point 1).
+components' tokens are all the scope holds of a brand (DEC-035 point 1, DEC-044 point 1). A colour a
+drawing of the component names is a token too, of the type `color`, whose default is the value
+the drawing's file gives (`component_drawings.colours`, DEC-097 point 2).
 
 **A scope** (`Scope`) is the roles one resolution reads: the foundations' and the own roles
 of each component library resolved with them, and the component tokens of each such
@@ -225,7 +227,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from _lib import gradient_contrast, gradients, keys, pictures, places
+from _lib import component_drawings, gradient_contrast, gradients, keys, pictures, places
 from _lib.env import MissingFont, UnvaluedRole
 from _lib.files import FileError, read_bound
 from _lib.findings import ATTENTION, FACT, FAILS, Finding
@@ -371,11 +373,13 @@ class Axis:
 @dataclass(frozen=True)
 class Role:
     """A role, shared or a library's own: its token path, its type, and the role its default
-    aliases, if any."""
+    aliases, if any. A drawing's colour has in its place the value its file gives, `value`
+    (DEC-097 point 2)."""
 
     path: str
     type: str
     default: str | None = None
+    value: Mapping[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -383,13 +387,17 @@ class ComponentToken:
     """A component token as its component declares it in its own file (DEC-004 point 7,
     DEC-035 points 1, 2 and 4): its token path, `component.<library>.<component>.<name>`,
     its type, the role its default aliases, the name of the component that declares it,
-    and its file as findings name it."""
+    and its file as findings name it. A colour a drawing of the component names aliases none:
+    `value` is the one in the drawing's file, and `shown` the key path of the image that shows
+    the drawing (DEC-097 point 2)."""
 
     path: str
     type: str
-    default: str
+    default: str | None
     component: str
     file: str
+    value: Mapping[str, Any] | None = None
+    shown: str = ""
 
     @property
     def name(self) -> str:
@@ -399,7 +407,7 @@ class ComponentToken:
     @property
     def where(self) -> str:
         """Its declaration's key path in its component's file."""
-        return f"{TOKENS}.{self.name}"
+        return self.shown or f"{TOKENS}.{self.name}"
 
 
 @dataclass(frozen=True)
@@ -1031,7 +1039,7 @@ class Scope:
                     self.owner[path] = name
             for path, token in declared.tokens.items():
                 if path not in self.roles:
-                    self.roles[path] = Role(path=path, type=token.type, default=token.default)
+                    self.roles[path] = Role(path, token.type, token.default, token.value)
                     self.owner[path] = name
                     self.tokens[path] = token
         self.defaults: dict[str, str] = {}
@@ -1081,6 +1089,15 @@ class Scope:
             return self.defaults.get(token_path)
         role = self.roles.get(token_path)
         return role.default if role is not None else None
+
+    def written_default(self, token_path: str) -> Any:
+        """The default of the role at `token_path` as a token's file writes one: the alias of
+        `default_of`, or a drawing's colour as its value (DEC-097 point 2); None for none."""
+        default = self.default_of(token_path)
+        if default is not None:
+            return f"{{{default}}}"
+        role = self.roles.get(token_path)
+        return role.value if role is not None else None
 
     def said(self, name: str, version: object = None) -> str:
         """The library `name`, or its version `version`, as a message names it: by its name
@@ -1288,9 +1305,9 @@ class Scope:
         """A fact for each own role, and each component token, whose chain of defaults ends
         at no shared role, so only a brand that gives a value along it draws it (DEC-008
         point 9, DEC-035 point 9). One whose own default does not hold has its failing
-        finding instead."""
+        finding instead, and a drawing's colour draws under every brand at its file's value."""
         for path, role, file, where in self._declared(name):
-            if role.default is not None and path not in self.defaults:
+            if role.value is not None or (role.default is not None and path not in self.defaults):
                 continue
             end, seen = path, {path}
             while end in self.defaults and self.defaults[end] not in seen:
@@ -1341,7 +1358,7 @@ def read_scope(
         roles = folders[FOUNDATIONS] / "roles.yaml"
         label = f"{FOUNDATIONS}@{roles.parent.name}"
         foundations = read_declarations(roles, library=label, shown=shown(roles))
-        tokens, problems = read_component_tokens(
+        tokens, problems = _tokens_and_colours(
             folders[FOUNDATIONS], name=FOUNDATIONS, library=label, root=root
         )
         foundations = replace(
@@ -1358,7 +1375,7 @@ def read_scope(
         if library.kind not in ("components", "brand"):
             continue
         builds_on = [need.name for need in library.builds_on]
-        tokens, problems = read_component_tokens(
+        tokens, problems = _tokens_and_colours(
             folder, name=library.name, library=library.label, root=root
         )
         path = folder / "roles.yaml"
@@ -1384,6 +1401,21 @@ def read_scope(
             )
         own.append(replace(declared, tokens=tokens, findings=(*declared.findings, *problems)))
     return Scope(foundations, own, placed=placed)
+
+
+def _tokens_and_colours(
+    folder: Path, *, name: str, library: str, root: Path | None
+) -> tuple[dict[str, ComponentToken], tuple[Finding, ...]]:
+    """The component tokens of a library's version: those its components declare, and each
+    colour their drawings name (DEC-035 point 1, DEC-097 point 2)."""
+    tokens, problems = read_component_tokens(folder, name=name, library=library, root=root)
+    colours, faults = component_drawings.colours(folder, name=name, library=library, root=root)
+    for each in colours:
+        path = component_drawings.token_path(name, each.component, each.name)
+        tokens[path] = ComponentToken(
+            path, "color", None, each.component, each.file, each.value, each.where
+        )
+    return tokens, (*problems, *faults)
 
 
 # --- a brand ------------------------------------------------------------------------------------
@@ -2949,9 +2981,9 @@ class _BrandReader:
         4)."""
         if base is None:
             merged = {
-                path: _Token(path, role.type, f"{{{default}}}", {}, "", prefix=self.shown)
+                path: _Token(path, role.type, default, {}, "", prefix=self.shown)
                 for path, role in self.scope.roles.items()
-                if (default := self.scope.default_of(path)) is not None
+                if (default := self.scope.written_default(path)) is not None
             }
             below: dict[str, dict[str, _Token]] = {}
             reaches: dict[str, frozenset[str]] = {}
@@ -3005,7 +3037,9 @@ class _BrandReader:
             gone = [
                 path
                 for path, token in roles.items()
-                if self._is_default(path, token) and self._alias(token.value) not in roles
+                if self._is_default(path, token)
+                and (target := self._alias(token.value)) is not None
+                and target not in roles
             ]
             if not gone:
                 return roles

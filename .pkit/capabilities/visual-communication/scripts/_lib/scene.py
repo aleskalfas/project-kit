@@ -102,7 +102,7 @@ from typing import Any
 
 from _lib import catalogue, gradient_laying, names, signs
 from _lib import formula as fm
-from _lib.env import Env
+from _lib.env import Env, PictureInfo
 from _lib.findings import ATTENTION, FACT, Finding
 from _lib.layout import (
     CROSS_SIZE,
@@ -129,6 +129,7 @@ from _lib.layout import (
     source_of_choice,
 )
 from _lib.scene_walk import route
+from _lib.svg_drawings import Drawing
 from _lib.text import MEASURED, Broken, Span, paragraphs
 
 #: Lengths are rounded to this many decimal places of a px.
@@ -273,6 +274,18 @@ class Scene:
         return None
 
 
+@dataclass(frozen=True)
+class DrawingShown:
+    """A drawing an image of the scene shows: the output its picture is kept as, its file's bare
+    name, its proportions, as its width and its height, and the width of the image's frame, in
+    px (DEC-097 point 4)."""
+
+    output: str
+    file: str
+    proportions: tuple[float, float]
+    frame: float
+
+
 @dataclass
 class SceneResult:
     """A scene, what computing it found, and which facts of its export it shows: each fact's
@@ -290,8 +303,9 @@ class SceneResult:
     that holds a line feed the engine added, by its trace, the place among its paragraphs,
     from 0, of each paragraph such a line feed ends, one after each path of a list of paths
     but the last, which the check of a paragraph that ends on a kept word does not read
-    (`paragraph_ends`, DEC-056 point 1, DEC-075 point 1). None of the three is in the
-    scene, so no renderer reads any."""
+    (`paragraph_ends`, DEC-056 point 1, DEC-075 point 1). `drawings` holds each drawing an
+    image shows, from which the size of its picture follows (`shown_drawings`, DEC-097 point
+    4). None of the four is in the scene, so no renderer reads any."""
 
     scene: Scene
     findings: list[Finding]
@@ -302,6 +316,7 @@ class SceneResult:
     smallest: SmallestText | None = None
     heights: dict[str, PageHeight] = field(default_factory=dict)
     added: dict[str, frozenset[int]] = field(default_factory=dict)
+    drawings: list[DrawingShown] = field(default_factory=list)
 
 
 def compute_scene(
@@ -360,6 +375,7 @@ def compute_scene(
         smallest=smallest_text(ctx, top) if root is not None else None,
         heights=page_heights(root) if root is not None else {},
         added=emitter.added,
+        drawings=emitter.drawings,
     )
 
 
@@ -407,6 +423,7 @@ class _Emitter:
         self.facts: dict[str, list[str]] = {}
         self.unvalued: dict[str, str] = {}
         self.added: dict[str, frozenset[int]] = {}
+        self.drawings: list[DrawingShown] = []
 
     def root(self, top: Instance) -> Element:
         """The top's group. A top whose layouts are its pages' forms and asks for no height
@@ -798,9 +815,15 @@ class _Emitter:
             self._picture_file(element, instance, node)
             return
         picture = node.picture
-        assert picture is not None
-        element.set("output", node.output, instance.source_of_field(node.part.props["produced"]))
+        source = f"default:{instance.component.use}"
+        if node.drawing is None:
+            source = instance.source_of_field(node.part.props["produced"])
+        else:
+            self._drawing_shown(element, node.drawing, node)
+        element.set("output", node.output, source)
         element.set("preserveAspectRatio", FIT, ENGINE)
+        if picture is None:  # a drawing whose picture is not made yet
+            picture = PictureInfo({}, {})
         variants = {
             key: {
                 "file": picture.variants[key]["file"],
@@ -818,6 +841,13 @@ class _Emitter:
             {p: {"x": length(x), "y": length(y)} for p, (x, y) in sorted(points.items())},
             ENGINE,
         )
+
+    def _drawing_shown(self, element: Element, drawing: Drawing, node: Node) -> None:
+        """Keeps the drawing the image `element` shows, with its frame's width (DEC-097 point
+        4). The scene holds it as any produced output's image, so a renderer draws it alike."""
+        proportions = (drawing.width, drawing.height)
+        frame = float(element.properties["width"])
+        self.drawings.append(DrawingShown(node.output, node.file, proportions, frame))
 
     def _picture_file(self, element: Element, instance: Instance, node: Node) -> None:
         """An image of a picture file (DEC-025 point 7): its bare name, from the content's

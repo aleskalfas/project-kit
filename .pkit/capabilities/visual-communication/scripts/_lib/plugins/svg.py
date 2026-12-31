@@ -67,8 +67,8 @@ from _lib.canvas import (
     css_string,
     find,
     number,
-    unshown,
 )
+from _lib.mode_canvas import ModeCanvas
 from _lib.plugins import seam
 from _lib.plugins.css import name_of
 from _lib.plugins.svg_declaration import DECLARATION
@@ -89,9 +89,6 @@ OWN_PAINT = "--_paint-"
 #: A paint as one key writes it: its value, and the opacity of a colour, None for a paint of
 #: none.
 KeyPaint = tuple[str, str] | None
-
-#: The mark of a picture a switching file shows in some keys alone: those keys, a space apart.
-SHOWN_IN = "data-shown-in"
 
 
 @dataclass(frozen=True)
@@ -144,33 +141,13 @@ def render(
     return Drawn(pages, canvas.losses)
 
 
-class Switching(Canvas):
+class Switching(ModeCanvas):
     """The pages of one scene as switching files, each holding the combinations `keys` holds.
     The canvas draws the first key, which the plain drawing shows; what a rule reaches is
     gathered over each page, since each page is a file of its own."""
 
-    def __init__(
-        self,
-        declaration: Mapping[str, Any],
-        scene: Mapping[str, Any],
-        form: str,
-        keys: Mapping[str, Mapping[str, str]],
-        colours: Mapping[str, Mapping[str, Mapping[str, Any]]],
-        font_file: Callable[[str], Path],
-        pictures: Mapping[str, Mapping[str, seam.Shown]],
-    ) -> None:
-        if form not in declaration.get("holds-modes", {}):
-            raise ValueError(f"the {declaration['name']} renderer writes no format `{form}`")
-        if not keys:
-            raise ValueError("a switching file holds at least one key")
-        first = next(iter(keys))
-        super().__init__(declaration, scene, first, colours[first], font_file, pictures[first])
-        self.pairs: Mapping[str, Mapping[str, Any]] = declaration["holds-modes"][form]
-        self.keys = dict(keys)
-        self.colours_of = colours
-        self.every_colours = [colours[key] for key in self.keys]
-        self.pictures_of = pictures
-        self._parted = {key: self._parting(key) for key in self.keys if key != first}
+    def __init__(self, *held: Any) -> None:
+        super().__init__(*held)
         # What the page being drawn paints by a role, as (paint, role), and each arrowhead it
         # defines, by its id, with its end and its role.
         self._painted: set[tuple[str, str]] = set()
@@ -180,33 +157,6 @@ class Switching(Canvas):
         self._steps: dict[str, str] = {}
         # Each paint with a gradient in some key, as every key writes it, in key order: its mark.
         self._own: dict[tuple[KeyPaint, ...], str] = {}
-        # Whether the page draws a picture that some key shows otherwise.
-        self._apart = False
-
-    def _parting(self, key: str) -> dict[str, str]:
-        """The signals that part `key` from the first key, each with its value: one for each
-        axis whose mode differs. Raises ValueError where that mode pairs with no signal."""
-        first = self.keys[self.key]
-        found = {}
-        for axis, mode in self.keys[key].items():
-            if mode == first.get(axis):
-                continue
-            pair = self.pairs.get(axis, {})
-            if mode not in pair.get("pairs", {}):
-                raise ValueError(
-                    f"`{key}` and `{self.key}` differ in `{axis}`, whose mode `{mode}` pairs "
-                    f"with no signal, so no file holds both"
-                )
-            found[pair["signal"]] = pair["pairs"][mode]
-        return found
-
-    def _lose_in(self, key: str, what: str, did: str, why: str) -> None:
-        """A loss in the one combination `key`, which names it where the file holds several."""
-        loss = seam.Loss(
-            self.declaration["name"], what, did, why, key if len(self.keys) > 1 else None
-        )
-        if loss not in self.losses:
-            self.losses.append(loss)
 
     # -- a page
 
@@ -342,39 +292,6 @@ class Switching(Canvas):
             markers.append(self._marker(marker, which, [*plain, (MARKS["fill"], role)]))
         return "".join(markers)
 
-    # -- a picture
-
-    def _image(self, element: Mapping[str, Any]) -> str:
-        """An image as each key shows it. A picture every key shows alike is drawn once. Any
-        other is drawn once for each picture the keys show, marked with the keys it shows in,
-        and hidden where the first key does not show it. Each key that shows none reports the
-        loss."""
-        trace = str(element["id"])
-        shown: dict[str, seam.Shown] = {}
-        for key in self.keys:
-            each = self.pictures_of[key].get(trace)
-            if each is None or not each.file.is_file():
-                self._lose_in(
-                    key, trace, seam.LEFT_OUT, unshown(element, key, self.scene.get("piece"))
-                )
-            else:
-                shown[key] = each
-        held: dict[bytes, tuple[seam.Shown, list[str]]] = {}
-        for key, each in shown.items():
-            held.setdefault(each.file.read_bytes(), (each, []))[1].append(key)
-        if len(held) == 1 and len(shown) == len(self.keys):
-            return self._picture(element, shown[self.key])
-        self._apart = self._apart or bool(held)
-        return "".join(
-            self._picture(
-                element,
-                each,
-                (SHOWN_IN, " ".join(served)),
-                ("display", None if self.key in served else "none"),
-            )
-            for each, served in held.values()
-        )
-
     # -- the rules
 
     def _rules(self) -> str:
@@ -409,7 +326,4 @@ class Switching(Canvas):
             else:
                 paint = f"{prop}:{written[0]};{PAINTS[prop]}:{written[1]}"
             held.append(f"[{MARKS[prop]}={css_string(role)}]{{{paint}}}")
-        if self._apart:
-            held.append(f"[{SHOWN_IN}]{{display:none}}")
-            held.append(f"[{SHOWN_IN}~={css_string(key)}]{{display:inline}}")
-        return "".join(held)
+        return "".join(held) + self._picture_rules(key)

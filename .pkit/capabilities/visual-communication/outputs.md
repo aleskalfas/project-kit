@@ -77,6 +77,13 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/reading.py
         - tests/fixtures/visual-communication/libraries/tests/1.0.0/components/stamp.yaml
         - .pkit/capabilities/visual-communication/scripts/_lib/scene_checks.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/shown_drawings.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/drawing_outputs.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/held_pictures.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/mode_canvas.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/chromium.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/plugins/drawing.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/plugins/drawing_declaration.py
         - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue.yaml
       record:
         - visual-communication:DEC-001#2
@@ -119,6 +126,7 @@ pkit:
         - visual-communication:DEC-017#8
         - visual-communication:DEC-018
         - visual-communication:DEC-019#2
+        - visual-communication:DEC-019#4
         - visual-communication:DEC-020#1
         - visual-communication:DEC-020#2
         - visual-communication:DEC-020#3
@@ -233,6 +241,9 @@ pkit:
         - visual-communication:DEC-095#3
         - visual-communication:DEC-095#5
         - visual-communication:DEC-095#7
+        - visual-communication:DEC-097#2
+        - visual-communication:DEC-097#4
+        - visual-communication:DEC-097#5
       artefact:
         - .pkit/capabilities/visual-communication/components.md#exposes
         - .pkit/capabilities/visual-communication/components.md#options
@@ -257,6 +268,7 @@ pkit:
         - .pkit/capabilities/visual-communication/files.md#the-clones-local-folder
         - .pkit/capabilities/visual-communication/files.md#the-lock
         - .pkit/capabilities/visual-communication/files.md#the-browser
+        - .pkit/capabilities/visual-communication/files.md#drawings
         - .pkit/cli/README.md#validate
         - .pkit/cli/README.md#machine-readable-output
       source:
@@ -291,18 +303,17 @@ A *plugin* is code that meets the engine at one *seam*: what the engine hands it
 
 Every plugin is the capability's, and a project adds none (DEC-005 point 12): no file, setting or environment variable adds one. The capability ships:
 
-- the `svg` renderer, at version 1.5.0, which draws the formats `svg` and `svg-modes`
-- the `pdf` renderer, at version 1.6.0
-- the `html` renderer, at version 1.10.0
+- the `svg` renderer, at version 1.7.0, which draws the formats `svg` and `svg-modes`
+- the `pdf` renderer, at version 1.8.0
+- the `html` renderer, at version 1.12.0
+- the `drawing` producer, at version 1.0.0, which has Chrome make the pictures of the drawings a component shows ([A drawing's output](#a-drawings-output))
 - the `css` code writer, at version 1.0.0
 - the `json` code writer, at version 1.0.0
 - the `dtcg` code writer, at version 1.0.0
 
-No producer ships yet.
-
 Each plugin declares what it can take, so the capability knows it without running the plugin. A renderer declares each primitive it draws, and each drawn property of it. No renderer declares that it draws a property no element draws, such as which component drew a group, and none reports a loss of one ([What a scene holds](components.md#what-a-scene-holds), DEC-078 point 2). A renderer may still write such a property into its file as a *handle*, for a tool to read: writing it draws nothing. Under `physical-size` it also declares whether its format has a physical page, `page`, and whether it maps a top's physical size onto it, `maps` (DEC-034 point 3). Under `gradients` it declares whether its medium draws a colour's gradients (DEC-095 point 7). A producer declares its inputs, each a role of one *value type* (a token's DTCG type, such as `color`), and the value types it uses. A code writer declares the value types its language has a form for, the forms of its spelling, the kinds of axis it spells, and whether it takes a `prefix`. One that writes a brand's layers says so, `layers`, and names the ending of its file's name, `folder`, where it writes a folder beside its file; it names too each value type whose files it leaves out while it writes its value, `files-left-out`.
 
-Each plugin also declares what it needs beyond the project's files: the outside programs it calls (`programs`) and the services it reaches (`services`), each a list of names (DEC-005 point 9). The SVG, PDF and HTML renderers and the CSS, JSON and DTCG code writers call no outside program and reach no service. A producer that names a service is refused before it runs, since a plugin that reaches a service runs only where the project's configuration turns it on, and format 1's configuration turns none on (DEC-002 point 8). So is a producer that names a program the machine lacks.
+Each plugin also declares what it needs beyond the project's files: the outside programs it calls (`programs`) and the services it reaches (`services`), each a list of names (DEC-005 point 9). The SVG, PDF and HTML renderers and the CSS, JSON and DTCG code writers call no outside program and reach no service. The `drawing` producer calls Chrome, and reaches no service. A producer that names a service is refused before it runs, since a plugin that reaches a service runs only where the project's configuration turns it on, and format 1's configuration turns none on (DEC-002 point 8). So is a producer that names a program the machine lacks.
 
 ### Versions
 
@@ -325,6 +336,7 @@ Each plugin also declares what it needs beyond the project's files: the outside 
 - **What came with Firefox's print.** The HTML renderer's version 1.10.0, the one a run's ground beneath its lines raised it to, also came with the change for Firefox's print (*Firefox and a page at another width* in [Printing](#printing)). Each length comes to the same on the page as before. It reads nothing new from the scene, so the seam stayed at 9, and no other plugin's version rose.
 - **What rose with gradients.** A brand came to give a colour a gradient ([Gradients](files.md#gradients)). A renderer that did not read it would draw the part flat with no error, so the seam rose to 10, and every plugin's declaration names it (DEC-095 point 7). The SVG renderer rose to 1.6.0, the PDF renderer to 1.7.0 and the HTML renderer to 1.11.0, since each draws gradients. The HTML renderer's version also came with what a see-through box and a see-through sign take under forced colours ([Modes](#modes)). A scene with no gradient draws as before, but for those two there. The code writers read no scene, and the document of values holds the plain colour alone, so their versions and the document's stay.
 - **The document of values** that producers and code writers read has its own version, 2 ([The hand-over](#the-hand-over)). Version 2 holds the file a brand gives each picture role, and version 1 held none.
+- **What rose with drawings.** The SVG renderer rose to 1.7.0 and the HTML renderer to 1.12.0, since each holds a picture several places show once, and the HTML renderer switches pictures with the reader's mode. The PDF renderer rose to 1.8.0, since it compresses the pixels it decodes of a picture. A file that shows each picture once, alike in every mode, and a PDF of no see-through picture, are as before but for the version they name. The seam stays at 10, since no plugin that existed reads anything differently (DEC-097).
 - **What rose with picture roles.** The document rose to 2, and the seam stayed at 5. A brand with no picture role gets the same code, so the code writers' versions stay. Each renderer draws a picture role's file as it draws any picture it is handed, so the renderers' versions stay too.
 - **A code writer's spelling** has versions of its own, called *forms*. A declaration of written code names its form, and a writer keeps writing every form it shipped (DEC-005 point 8). The CSS writer writes form 1. The JSON writer writes forms 1 and 2, each that version of the document of values ([The JSON code writer](#the-json-code-writer)). The DTCG writer writes form 1 ([The DTCG code writer](#the-dtcg-code-writer)).
 - **A brand's layers,** which the engine hands a code writer that writes them, have their own version, 1. Its schema is `.pkit/capabilities/visual-communication/schemas/layers.schema.json`.
@@ -346,7 +358,7 @@ Before a plugin runs, the capability compares what the plugin is handed with its
 
 ### Accepting a loss
 
-A person accepts a known loss where the output is declared: a renderer's or a producer's under `accept-losses` in the piece's `piece.yaml`, a code writer's under `accept-losses` in the declaration of written code ([The declaration](#the-declaration)). Each entry names the plugin, what it loses, and a reason that is not blank:
+A person accepts a known loss where the output is declared: a renderer's or a producer's under `accept-losses` in the piece's `piece.yaml`, a drawing's among them, which a component declares and the piece shows, a code writer's under `accept-losses` in the declaration of written code ([The declaration](#the-declaration)). Each entry names the plugin, what it loses, and a reason that is not blank:
 
 ```yaml
 accept-losses:
@@ -366,7 +378,7 @@ The `svg` renderer draws a scene as SVG files: one for each page, each language 
 - **Colours.** A colour stays a role in the scene. The renderer takes its value from the brand's resolved values in the combination it draws, as `#rrggbb`, with a `fill-opacity` or `stroke-opacity` where the colour is translucent. A step of an order takes the value that comes with the scene in that combination, as a role's, and the renderer spreads nothing ([What a scene holds](components.md#what-a-scene-holds)).
 - **Gradients.** A part that takes a gradient ([Primitives](components.md#primitives)) is painted by a `<linearGradient>` or a `<radialGradient>` that the page's `<defs>` holds, in the part's own coordinates. Its stops are the plain sRGB ones the engine hands every renderer, cut so near each other that all draw one gradient, each with a `stop-opacity` where it is see-through (DEC-095 point 7).
 - **Shapes and text.** A box's stroke lies inside its frame, and a path's on its outline. An arrowhead is a `<marker>` that the page's `<defs>` holds once for each colour it is drawn in. It is a triangle five strokes long, in the line's stroke, placed by its base where the line stops ([Primitives](components.md#primitives)). Each line of a text is drawn as the engine broke it, at its own baseline, anchored at the start, the middle or the end of the text's width. The `<text>` takes the font and the paint of the text's first run. Each run that looks otherwise, in its family, size, weight or paint, is drawn in a `<tspan>` of its own that names all four. So a text of one run is drawn as it was before runs. A run's ground and sign are each a `<path>` before the `<text>`, marked `data-ground` and `data-sign` with the text's trace id. The ground is a box behind its span, its corners rounded where it starts and ends, in its role. The sign is its outline, moved into place, in the run's paint. On a line that holds either, each `<tspan>` stands at the place the engine gave it, and the line at its start, so the room lies where the engine left it.
-- **Pictures.** Each picture is embedded whole, as the data of its kind: a PNG as PNG data, a JPEG as JPEG data. A colour profile it carries stays with it (DEC-025 point 5). A produced picture draws the variant that serves the combination drawn ([Variants](#variants)), and a picture role the file the brand gives it there ([Primitives](components.md#primitives)). A picture file draws itself.
+- **Pictures.** Each picture is embedded whole, as the data of its kind: a PNG as PNG data, a JPEG as JPEG data. One the page shows in several places lies in the file once, in a `<symbol>` named by a hash of its bytes, and each place is a `<use>` of it with the place's frame. One shown once is an `<image>` in its place (DEC-097 point 5). A colour profile it carries stays with it (DEC-025 point 5). A produced picture draws the variant that serves the combination drawn ([Variants](#variants)), and a picture role the file the brand gives it there ([Primitives](components.md#primitives)). A picture file draws itself.
 - **Fonts.** Each font the page draws in, for each family and weight a run is drawn in, is embedded as an `@font-face` rule, from the brand's font file in the checkout, never from the machine's fonts, cut down to the characters drawn in it. The renderer draws in the brand's default font profile. A family's name is written as a CSS string in double quotes, in its `@font-face` rule and in each text's `font-family`. A `"` or a `\` takes a `\` before it. Each `<`, `>` and `&`, each control character and each character XML 1.0 does not allow is written as the escape of its code point: a `\`, the code point in hexadecimal, and a space. So no name a brand gives can end the drawing's `<style>` element, or leave the file malformed XML.
 - **A physical size.** An SVG file is a picture, drawn at the size whatever shows it gives, so its format has no physical page. Its declaration says so under `physical-size`, and it draws a top with a physical size as any other, losing nothing (DEC-034 point 3).
 - **The same bytes.** Lengths are written to 1/100 px, and attributes in one order, so the same scene and values give the same file.
@@ -435,7 +447,7 @@ The `pdf` renderer draws a scene as one PDF file for each language and each comb
 - **Fonts.** Each family a run draws in is embedded once in the file, from the brand's font file in the checkout, never from the machine's fonts. It is cut down to the glyphs the file draws in it. Each keeps a map from each glyph back to its characters, so the text can be searched and copied. A CFF font is embedded as CFF, and a TrueType font as TrueType. A font of other outlines is not embedded ([What the PDF renderer loses](#what-the-pdf-renderer-loses)).
 - **Pictures.** Each picture lies in its frame as the SVG renderer draws it ([Primitives](components.md#primitives)). A produced picture draws the variant that serves the combination drawn ([Variants](#variants)), and a picture role the file the brand gives it there. A picture file draws itself. A JPEG is embedded as its own data. A PNG keeps its transparency: an alpha channel's or a palette's as a soft mask, and one transparent colour as a colour key. A colour profile a picture carries goes into the file with it, so a PDF viewer draws its colours as a browser does (DEC-025 point 5). Each picture lies once in the file, however often it is drawn.
 - **The file** names its language, `/Lang`, and the renderer with its version, `/Producer`. A preview's file also names the piece it previews, `/Preview`, so a tool tells it from an export's. That changes nothing drawn, and an export's file holds no such entry (DEC-087 point 2).
-- **The same bytes.** The file holds no date. A picture keeps its file's own data, and what the renderer decodes, such as a soft mask, it writes uncompressed, as it writes its other streams. So the same scene and values give the same file on every machine.
+- **The same bytes.** The file holds no date, and its streams are written uncompressed. A picture keeps its file's own data. What the renderer decodes, the colours of a PNG with alpha and a soft mask, it compresses, since a see-through picture's pixels take tens of MB as they are. So the same scene and values give the same file on every machine, save the compressed form of those pixels, which rests on the machine's build of zlib. What they draw is the same.
 
 ### What the PDF renderer does not carry yet
 
@@ -498,7 +510,7 @@ A page file holds each mode a reader's signal names, such as `prefers-color-sche
 - **Forced colours.** Under a reader's forced colours, lines, strokes and arrowheads take the reader's text colour, `CanvasText`. A fill opaque in every key takes the reader's background colour, `Canvas`, with a 1 px edge in `CanvasText` inside it. A fill with a gradient is opaque where all its stops are. The fill of a box or an ellipse see-through in some key of the file draws nothing, flat or gradient, so none of the reader's colours hides what lies under it, and a stroke of its own still takes the text colour (DEC-095 point 5). So a box that carries meaning by its tint alone is lost there: give it a stroke. A sign's path takes what an opaque fill takes, whatever its alpha, so its outline stays where colours no longer part concepts (DEC-036 point 4). So does a run's sign. Around fixed pages, the backdrop and each page take `Canvas`, and the keyline `CanvasText` ([Fixed pages](#fixed-pages)).
 - **A line's ground under forced colours.** Each line of a text lies on a ground the file draws in `Canvas`, and the lines take no backplate of the browser's: the browser colours their letters from the reader's palette. The grounds of a run of texts, the texts with no shape between them, lie before the run's first text, so beneath all of its lines and over each part before it. A ground spans its line from start to end, at the width the engine measured and the text's anchor, and from the highest ascent to the lowest descent of its runs' faces, as the faces the file embeds give them, with the square of each sign on the line. It is widened by a margin of 1 px at each end, for the browser's own widths. It takes no pointer, so a text under it can still be selected, and outside forced colours it draws nothing. A run's ground lies in its line's, and its span draws none of its own (DEC-039 points 1 to 3).
 - **A fill's edge under forced colours.** A fill opaque in every key, with no stroke of its own, takes its edge inside it, so it covers what it covers in its own colours. A box, a rounded box or an ellipse takes its fill in `CanvasText`, under the same shape inset by the edge's width in `Canvas`, which one rule hides outside forced colours. One no thicker than twice the edge, such as a hairline, takes no inset shape, and is drawn solid in `CanvasText`. A path, or a sign, is clipped to its own shape by its fill rule, its geometry defined once in the file, and its edge is drawn twice as wide, so only its inner half shows. Outside forced colours no clip applies. The pixel of a clipped shape's outline may hide a device row of a text that rests on it: the look's report names that text as covered, and the piece mends it in its draw order (DEC-039 point 4).
-- **Pictures.** A produced picture draws the first key's variant, and a picture role the first key's file ([What the HTML renderer loses](#what-the-html-renderer-loses)). A picture file is the same in every key, so it draws as it is.
+- **Pictures.** The page switches its pictures as it switches its colours, a brand's logo among them. A picture every key shows alike is drawn once. Any other is drawn once for each picture the keys show there, each marked `data-shown-in` with its keys, and a rule shows the reader's. The file holds each picture once, however many places and keys show it (DEC-097 point 5).
 
 ### Fixed pages
 
@@ -551,7 +563,6 @@ Before it draws, the capability compares each scene with the renderer's declarat
 In a file of several keys, these losses lie in one key alone (`key` in [The loss report](#the-loss-report)):
 
 - **A role with no colour in one key** draws nothing in that key, and reports the loss there.
-- **A picture** that another key shows in another file is `approximated` in that key, such as a dark logo (*Pictures* in [Modes](#modes)).
 - **A picture with no file for a key,** such as a produced picture with no variant for it, is left out in that key.
 
 ## Exports
@@ -668,10 +679,10 @@ An export run is refused, and writes nothing, when:
 - the piece is published, and its lock names a version not yet released (DEC-003 point 9);
 - the brand cannot be read, or the piece names a mode its brand lacks;
 - a font has no file, or a character has no font family that can measure it;
-- a produced picture the piece shows is missing: it has no record, or its record names a variant file that is missing;
+- a produced picture the piece shows is missing, a drawing's among them: it has no record, or its record names a variant file that is missing. The refusal names the command that makes it, and `--use-stale` passes none. A published piece that takes a new lock while a picture is missing under it goes by hand: the lock, then the picture, then the run ([The lock](files.md#the-lock), DEC-019 point 4);
 - a picture file an image shows is missing or cannot be read, the piece's, a library's or a brand's (DEC-025 point 9). The refusal names it, and why;
 - a produced picture is stale (*What makes an output stale* in *What the check reports*), unless `--use-stale <output>` names it;
-- `--use-stale` names an output the piece does not declare under `produced`: the refusal names those it declares;
+- `--use-stale` names an output that neither the piece declares under `produced` nor a component it shows does, for a drawing: the refusal names those there are;
 - the piece has no page in one of its languages, so the version would hold no file in it;
 - a version's number or its date does not fit where the run fills it, unless `--use-overflowing <fact>` names the fact (below);
 - `--use-overflowing` names the language or the state, which the check measures as they stand;
@@ -713,9 +724,9 @@ Each of these is found before the first write, so a refused run records no locat
 
 ## Produced pictures
 
-A *produced picture* is a picture a producer makes for one piece while it is prepared, such as a 3D render (DEC-006 point 1). It takes every value from the brand, and holds none of the piece's words: the piece places each label as its own text (DEC-006 point 2).
+A *produced picture* is a picture a producer makes for one piece while it is prepared, such as a drawing in the brand's colours, or a 3D render (DEC-006 point 1). It takes every value from the brand, save a drawing's own colours (DEC-097 point 2), and holds none of the piece's words: the piece places each label as its own text (DEC-006 point 2).
 
-No producer ships yet ([Plugins](#plugins)), so `pkit visual produce` refuses every producer a piece names, and no piece has a produced picture. What follows is the contract every producer meets. The capability's tests run a producer kept for them alone.
+One producer ships, `drawing`, whose outputs a component declares ([A drawing's output](#a-drawings-output)). None ships for an output a piece declares ([Plugins](#plugins)), so `pkit visual produce` refuses every producer a piece names. What follows is the contract every producer meets. The capability's tests run a producer kept for them alone.
 
 `pkit visual produce` refuses a final piece before it reads anything else of it, and writes nothing. Making a final piece's pictures again would change it (DEC-017 point 3).
 
@@ -735,6 +746,16 @@ produced:
 - **`inputs`:** each input names a role of the brand by its token path, never a raw value or a component token, which only its component reads ([Tokens](components.md#tokens)). The producer must take the input, the brand must have the role, and the role must be of the value type the input takes. Every input the producer requires is given. The values come from the brand version the piece's lock names.
 - **`pixels`:** the width and the height of every variant, in whole pixels from 1, fixed before the producer runs (DEC-006 point 3).
 
+### A drawing's output
+
+A component that shows a [drawing](files.md#drawings) declares its picture as an output, so a piece writes nothing for it (DEC-097 point 4). The output counts wherever one the piece declares does: the check, the export's stop on a stale or missing picture, `--use-stale` and `accept-losses`.
+
+- **Its name** is the library, the component and the part that shows the drawing, as `games.cover.scene`. It opens with `piece` for a piece's own component. Where the component has several layouts, the layout comes before the part, as `games.cover.wide.scene`.
+- **Its values** are the drawing's colours, each the component's token of that name ([The colours a brand gives](files.md#the-colours-a-brand-gives)). A colour no paint uses gives no variant of its own.
+- **Its width** is twice the widest frame the piece shows the drawing in, over every size, language and component that shows it, rounded up to a multiple of 256 pixels, so a small move of the layout leaves it fresh. Where the piece exports a PDF and its top has a physical size, it is 300 pixels for each inch it prints at, if that is more. No side passes 5632 pixels. The height follows from the drawing's proportions.
+- **Its file** is a JPEG where the whole picture is solid, and otherwise a PNG on a clear ground.
+- **How it is made.** `pkit visual render <piece>` measures the frames and names each picture to make. `pkit visual produce <piece>` makes them, and a second render shows them. Commit them as any produced output. Chrome draws each without the graphics card. Another machine's Chrome may draw other bytes, which nothing compares.
+
 ### Variants
 
 A producer makes one picture for each distinct set of the values its inputs read, never one for each combination of modes. Each such picture is a *variant*. The command resolves each role in every combination the piece names, and the combinations that give the same values share one variant (DEC-006 point 3).
@@ -745,7 +766,7 @@ A variant is named by the first key it serves, in key order ([Keys of combinatio
 
 The *hand-over* is what a producer receives. The command writes it as JSON before the producer runs, at `.pkit/capabilities/visual-communication/project/local/handover/<piece>/<output>.json`, local to the clone.
 
-It opens with the *document of values* of the roles the inputs name alone (DEC-005 point 7), which `document` and `version` name: `visual-communication/values`, 2. `lock` holds the versions of the brand and of the foundations library it builds on, and `keys` each combination the piece names, in key order. `tokens` holds each role by its token path, with its value type and its value in each combination. A value is in its DTCG form, made canonical: a colour with `alpha` and without `hex`, a font family a list of names. A [picture role](files.md#picture-roles)'s value is its file's bare name and the brand whose version holds it, such as `{"file": "logo.png", "library": "test-logo"}`. In a combination where the brand gives it none, it is `null`. Three keys follow. `inputs` gives the token path each input reads. `variants` gives each variant's key, the combinations it serves, and its pixels. `frames` holds the measured frames of the scene a producer reads; format 1 hands over none. A variant's values are those of its own key:
+It opens with the *document of values* of the roles the inputs name alone (DEC-005 point 7), which `document` and `version` name: `visual-communication/values`, 2. `lock` holds the versions of the brand and of the foundations library it builds on, and `keys` each combination the piece names, in key order. `tokens` holds each role by its token path, with its value type and its value in each combination. A value is in its DTCG form, made canonical: a colour with `alpha` and without `hex`, a font family a list of names. A [picture role](files.md#picture-roles)'s value is its file's bare name and the brand whose version holds it, such as `{"file": "logo.png", "library": "test-logo"}`. In a combination where the brand gives it none, it is `null`. Three keys follow. `inputs` gives the token path each input reads. `variants` gives each variant's key, the combinations it serves, and its pixels. `frames` holds the measured frames of the scene a producer reads; format 1 hands over none, and a drawing's frame reaches its producer as its pixels. Where a producer reads a file, `files` says where it lies, and `programs` where each outside program the command found does. A variant's values are those of its own key:
 
 ```json
 {
@@ -777,7 +798,7 @@ It opens with the *document of values* of the roles the inputs name alone (DEC-0
 
 The command runs the producer with the hand-over and an empty folder, `.pkit/capabilities/visual-communication/project/local/handover/<piece>/<output>/`.
 
-- **It writes** one PNG for each variant, `<variant key>.png`, at the variant's pixels. Nothing else it writes is kept.
+- **It writes** one PNG for each variant, `<variant key>.png`, at the variant's pixels. One whose declaration says so under `gives` may write a JPEG in its place, `<variant key>.jpg`. Nothing else it writes is kept.
 - **It returns** a mapping with `points`, each exposed point with its place in each variant; `programs`, each outside program it called with its version, which its declaration names; and `losses`, what it could not make as it was handed, each loss in the one form ([The loss report](#the-loss-report)) and naming the producer as its `plugin`. `programs` and `losses` may be left out. `programs` is only recorded. Any other key refuses the run.
 - **Its losses** are kept in the record, each once. The command prints each one the piece does not accept, as `loss: the <producer> producer <did> `<what>`: <why>`, and the check reports it until the piece accepts it ([Accepting a loss](#accepting-a-loss)).
 
@@ -951,7 +972,7 @@ The DTCG writer writes a brand's values as design tokens in the DTCG format, ver
   - `<axis>.<mode>.tokens.json`, for each mode that changes a value.
 - **Its Resolver document** holds a set for each of those files: `defaults`, and `<brand>.<set>` for each brand's set. It holds a modifier for each axis the brand has, value and size axes alike, with the axis's default and a context for each mode. A mode that changes nothing has an empty context. Its resolution order is `defaults`, then the brand's own order of its sets and modifiers. Each `$ref` names a token file from the Resolver document's own folder, such as `brand/defaults.tokens.json`.
 - **A tool picks a combination** by picking a context of each modifier, such as `dark` of `colour-scheme` and `phone` of `device`. It merges the sources in the resolution order, a later token replacing an earlier one at its path, and resolves the aliases.
-- **What the files hold:** every token the code holds ([The declaration](#the-declaration)), at the brand's value or at its default, a default kept as its alias. Each token keeps its `$type`, its `$value`, an alias kept as one, its `$description` and its `$deprecated`. A value is in its canonical DTCG form, such as a colour with `alpha` and no `hex`.
+- **What the files hold:** every token the code holds ([The declaration](#the-declaration)), at the brand's value or at its default, a default kept as its alias or, for a drawing's colour, as its value. Each token keeps its `$type`, its `$value`, an alias kept as one, its `$description` and its `$deprecated`. A value is in its canonical DTCG form, such as a colour with `alpha` and no `hex`.
 - **Private tokens.** A brand's other tokens, such as the palette its roles alias, go out only where a token written aliases them, directly or through each other. Each lies under the group `private`, then its brand's name and its path in that brand's files, such as `private.test-brand.palette.blue.600`, and every alias to it is rewritten so. Each carries the *private mark*, `"$extensions": {"pkit.visual-communication": {"private": true}}`. No library, and no top group of the shared roles, takes the name `private`. The brand promises only what it exports (DEC-004 point 5), so code that reads a private token risks its rename when a person moves the lock. No other extension goes out.
 - **Names.** A token keeps the path the brand exports, such as `space.1`. So the writer takes no `prefix`, and refuses a declaration that names one, saying why.
 - **A brand built on another** is written whole, as one brand, so code reads one brand's files and never its bases' (DEC-004 point 6). Its sets come after its root's, the brand built on no other, in the order of the chain, after the root's last set. A modifier for an axis only a later brand varies comes after the modifiers before it. Each mode's file holds what every brand of the chain gives in that mode, a later brand's value winning.

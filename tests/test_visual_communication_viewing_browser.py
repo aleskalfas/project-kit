@@ -45,7 +45,7 @@ from tests.visual_communication_browser import (
     stand_in,
 )
 
-(viewing_browser,) = load("visual-communication", "viewing_browser")
+viewing_browser, chromium = load("visual-communication", "viewing_browser", "chromium")
 
 #: The measure of islands the module takes (DEC-054 point 2).
 islands = viewing_browser.islands
@@ -65,7 +65,7 @@ FUNCTIONS = {
     "ground": viewing_browser.GROUND,
     "alone": viewing_browser.ALONE,
     "unground": viewing_browser.UNGROUND,
-    "settle": viewing_browser.SETTLE,
+    "settle": chromium.SETTLE,
     "colours": viewing_browser.COLOURS,
     "style": viewing_browser.STYLE,
     "marked": viewing_browser.MARKED,
@@ -333,7 +333,12 @@ def test_the_module_imports_the_standard_library_and_the_renderers_declaration_a
             else:
                 names.add(node.module or "")
     outside = {name for name in names if name.split(".")[0] not in sys.stdlib_module_names}
-    assert outside == {"_lib.islands", "_lib.meets", "_lib.plugins.html_declaration"}
+    assert outside == {
+        "_lib.chromium",
+        "_lib.islands",
+        "_lib.meets",
+        "_lib.plugins.html_declaration",
+    }
 
 
 # `find`
@@ -368,15 +373,15 @@ def test_find_takes_the_first_place_that_holds_a_browser(
     second = write_program(tmp_path / "second")
     third = write_program(tmp_path / "third")
     places = (str(tmp_path / "first"), str(second), str(third))
-    monkeypatch.setattr(viewing_browser, "PLACES", {sys.platform: places})
+    monkeypatch.setattr(chromium, "PLACES", {sys.platform: places})
     assert viewing_browser.find() == second
 
 
 def test_find_looks_on_the_path_after_the_places(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    program = write_program(tmp_path / viewing_browser.NAMES[-1])
-    monkeypatch.setattr(viewing_browser, "PLACES", {sys.platform: (str(tmp_path / "none"),)})
+    program = write_program(tmp_path / chromium.NAMES[-1])
+    monkeypatch.setattr(chromium, "PLACES", {sys.platform: (str(tmp_path / "none"),)})
     monkeypatch.setenv("PATH", str(tmp_path))
     assert viewing_browser.find() == program
 
@@ -384,12 +389,12 @@ def test_find_looks_on_the_path_after_the_places(
 def test_find_says_where_it_looked_when_it_finds_none(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(viewing_browser, "PLACES", {sys.platform: (str(tmp_path / "none"),)})
+    monkeypatch.setattr(chromium, "PLACES", {sys.platform: (str(tmp_path / "none"),)})
     monkeypatch.setenv("PATH", str(tmp_path))
     with pytest.raises(viewing_browser.Stopped) as stop:
         viewing_browser.find()
     assert str(tmp_path / "none") in stop.value.looked
-    assert all(any(name in each for each in stop.value.looked) for name in viewing_browser.NAMES)
+    assert all(any(name in each for each in stop.value.looked) for name in chromium.NAMES)
     assert str(tmp_path / "none") in str(stop.value)
 
 
@@ -400,7 +405,7 @@ def test_find_starts_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_the_places_are_where_chrome_and_chromium_install_themselves() -> None:
-    for places in viewing_browser.PLACES.values():
+    for places in chromium.PLACES.values():
         assert any("chrome" in place.lower() for place in places)
         assert any("chromium" in place.lower() for place in places)
 
@@ -1420,8 +1425,8 @@ def test_a_first_read_with_no_face_to_embed_stops_the_start(
 def tight(monkeypatch: pytest.MonkeyPatch) -> None:
     """Bounds a test can wait out, past what a stand-in that runs takes to answer. Its start
     keeps its own, so a slow machine reaches the call a test strikes."""
-    monkeypatch.setattr(viewing_browser, "CALL_SECONDS", 1.0)
-    monkeypatch.setattr(viewing_browser, "CLOSE_SECONDS", 0.5)
+    monkeypatch.setattr(chromium, "CALL_SECONDS", 1.0)
+    monkeypatch.setattr(chromium, "CLOSE_SECONDS", 0.5)
 
 
 @pytest.mark.usefixtures("tight")
@@ -1450,8 +1455,8 @@ def test_a_browser_that_hangs_on_a_call_counts_as_stopped_and_is_ended(
 def test_a_browser_that_never_answers_is_bounded_by_its_start(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(viewing_browser, "START_SECONDS", 3.0)
-    monkeypatch.setattr(viewing_browser, "CLOSE_SECONDS", 0.5)
+    monkeypatch.setattr(chromium, "START_SECONDS", 3.0)
+    monkeypatch.setattr(chromium, "CLOSE_SECONDS", 0.5)
     stop, program = stopped(tmp_path, fault={"kind": "hang", "method": "Browser.getVersion"})
     assert "Browser.getVersion" in stop.what and "was ended" in stop.what
     assert ended(logged(program)[0]["process"])
@@ -1569,10 +1574,10 @@ def test_a_browser_run_as_root_is_told_apart_from_a_sandbox_that_stopped_it(
 
 
 def test_only_the_end_of_what_a_browser_said_is_kept(tmp_path: Path) -> None:
-    words = "x" * (viewing_browser.SAID_LENGTH + 100) + "the end"
+    words = "x" * (chromium.SAID_LENGTH + 100) + "the end"
     stop, _ = stopped(tmp_path, says=words, exit=1)
     assert stop.said.endswith("the end")
-    assert len(stop.said) == viewing_browser.SAID_LENGTH
+    assert len(stop.said) == chromium.SAID_LENGTH
 
 
 # Its own sandbox.
@@ -1583,7 +1588,7 @@ def test_no_flag_touches_the_browsers_own_sandbox(tmp_path: Path) -> None:
     flags = logged(program)[0]["flags"]
     named = {flag.split("=")[0] for flag in flags}
     assert named == {
-        *viewing_browser.FLAGS,
+        *chromium.FLAGS,
         "--user-data-dir",
         "--force-device-scale-factor",
         "--window-size",
@@ -1625,7 +1630,7 @@ def test_no_flag_the_module_passes_weakens_the_browser_or_lets_a_page_read_past_
     names = {flag.split("=")[0] for flag in logged(program)[0]["flags"]}
     assert not names & set(UNSAFE_FLAGS)
     assert not [name for name in names for word in UNSAFE_WORDS if word in name]
-    assert not set(viewing_browser.FLAGS) & set(UNSAFE_FLAGS)
+    assert not set(chromium.FLAGS) & set(UNSAFE_FLAGS)
 
 
 # Its profile.
@@ -1942,7 +1947,7 @@ def test_no_flag_of_a_forced_start_touches_or_weakens_the_browsers_sandbox(
     _, program = forced_drawn(tmp_path)
     names = {flag.split("=")[0] for flag in logged(program)[0]["flags"]}
     assert names == {
-        *viewing_browser.FLAGS,
+        *chromium.FLAGS,
         viewing_browser.FORCING,
         "--user-data-dir",
         "--force-device-scale-factor",
@@ -2569,7 +2574,7 @@ def forced_without_the_flag(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     the browser's colours swapped for one that changes nothing, so the emulation alone forces
     them: the drawing, or the stop its first read raised. The test skips where a sandbox stopped
     the browser."""
-    monkeypatch.setattr(viewing_browser, "FORCING", "--no-first-run")
+    monkeypatch.setattr(chromium, "FORCING", "--no-first-run")
     file = tmp_path / "planted.html"
     face = viewing_browser.PLANTED_FACE.read_bytes()
     file.write_text(viewing_browser._planted_html(face, device=2.0), encoding="utf-8")
@@ -2719,9 +2724,9 @@ def opened_by_a_real_browser(file: Path, tmp_path: Path, window: float) -> Itera
     assert browser is not None
     place = tmp_path / "browser"
     place.mkdir()
-    started = viewing_browser._Started(browser, place, window, 1.0)
+    started = chromium.Started(browser, place, window, 1.0)
     try:
-        started.call("Browser.getVersion", within=viewing_browser.START_SECONDS)
+        started.call("Browser.getVersion", within=chromium.START_SECONDS)
         started.open_tab()
         started.open(file.resolve().as_uri())
         yield started

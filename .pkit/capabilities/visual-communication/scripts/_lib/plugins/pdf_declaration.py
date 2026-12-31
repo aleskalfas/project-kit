@@ -39,7 +39,7 @@ IMAGE = ("preserveAspectRatio", "output", "variants", "points", "file", "library
 DECLARATION = {
     "name": "pdf",
     "kind": "renderer",
-    "version": "1.7.0",
+    "version": "1.8.0",
     "seam": 10,
     "module": "pdf",
     "about": "A PDF file for each language and combination of modes, its pages in order.",

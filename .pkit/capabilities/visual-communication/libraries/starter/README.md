@@ -443,7 +443,7 @@ At the defaults a connector's line is as wide as a line drawn on its own, not as
 
 ## What the starter leaves out, for now
 
-- **A picture's points.** No component of the starter draws a picture with points, so a tie ends at a picture's box, never at a point in it. A picture file has no points (visual-communication DEC-025 point 7), and no producer ships yet, so no piece holds a produced picture whose points a block could expose (the capability's `outputs.md`, under *Produced pictures*).
+- **A picture's points.** No component of the starter draws a picture with points, so a tie ends at a picture's box, never at a point in it. A picture file has no points (visual-communication DEC-025 point 7), and neither has the picture of a drawing (the capability's `components.md`, under *Primitives*), the one kind a producer that ships makes, so no piece holds a produced picture whose points a block could expose (the capability's `outputs.md`, under *Produced pictures*).
 - **A legend in a column,** or one the engine fills from the concepts a page names. A legend's entries stand in one row, and content lists each (visual-communication DEC-036 point 6).
 - **The other patterns and blocks** of the starter's second wave (project-kit#3129).
 - **Other arrangement fields.** A panel's `span` and a cell's are the only ones, so no other item chooses its own size or place in its list.

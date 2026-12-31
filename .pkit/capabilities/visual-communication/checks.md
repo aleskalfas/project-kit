@@ -69,6 +69,10 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/catalogue_checks.py
         - .pkit/capabilities/visual-communication/scripts/_lib/wrapping_checks.py
         - .pkit/capabilities/visual-communication/scripts/_lib/slot_width.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/svg_drawings.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/drawing_files.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/drawing_outputs.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/shown_drawings.py
       record:
         - visual-communication:DEC-002#4
         - visual-communication:DEC-002#6
@@ -245,6 +249,9 @@ pkit:
         - visual-communication:DEC-095#3
         - visual-communication:DEC-095#6
         - visual-communication:DEC-095#7
+        - visual-communication:DEC-097#2
+        - visual-communication:DEC-097#3
+        - visual-communication:DEC-097#6
       artefact:
         - .pkit/capabilities/visual-communication/components.md#a-brands-drawing
         - .pkit/capabilities/visual-communication/components.md#a-components-file
@@ -306,6 +313,8 @@ pkit:
         - .pkit/lifecycle/manifest.md#how-a-registered-command-is-run
         - .pkit/lifecycle/README.md#how-a-registered-command-is-run
         - .pkit/capabilities/visual-communication/outputs.md#what-the-report-says
+        - .pkit/capabilities/visual-communication/files.md#drawings
+        - .pkit/capabilities/visual-communication/outputs.md#a-drawings-output
 ---
 
 # What the check reports
@@ -553,9 +562,9 @@ A finding marked *stops the brand* leaves the brand unread: no piece that locks 
 | `sign-outline` | A shape of the foundations is no closed outline within its square: a part of its path that draws a line or a curve ends with no `Z`, or a point it draws, a curve's whole sweep included, lies outside its square ([Signs](files.md#signs), DEC-036 point 8). It stops nothing, since the shape still draws. | fails |
 | `roles-declaration` | A library other than the foundations declares `axes`, `families`, `shapes` or `order`, which are the foundations' alone (DEC-032 point 7 for an order's ends). It is not read. | fails |
 | `role-picture` | A library other than the foundations declares a role of the type `picture`. Only the foundations declare a picture role (DEC-025 point 4). The role is not read. | fails |
-| `role-default`, `default-dangling`, `default-loop` | A library's own role, or a component token, has a default that is no alias, or that aliases a component token, a role of an order (DEC-032 point 6), a role of another type, or a role of a library its library does not build on; or one that leads to no role; or defaults that make a loop, found at each role in it (DEC-008 point 3). The role takes no default. A component token is `role-default` too where it carries no default. Where it carries none, or one that is no alias, the token is left out instead, found in its component's file at `#tokens.<name>`. A brand's own component's token is judged so too, in its file in the brand's version, a library whose roles the brand does not reach standing for one its library does not build on, and a default that names a token the brand keeps private leading to no role (DEC-044 point 4). | fails |
+| `role-default`, `default-dangling`, `default-loop` | A library's own role, or a component token, save a drawing's colour, has a default that is no alias, or that aliases a component token, a role of an order (DEC-032 point 6), a role of another type, or a role of a library its library does not build on; or one that leads to no role; or defaults that make a loop, found at each role in it (DEC-008 point 3). The role takes no default. A component token is `role-default` too where it carries no default. Where it carries none, or one that is no alias, the token is left out instead, found in its component's file at `#tokens.<name>`. A brand's own component's token is judged so too, in its file in the brand's version, a library whose roles the brand does not reach standing for one its library does not build on, and a default that names a token the brand keeps private leading to no role (DEC-044 point 4). | fails |
 | `component-token-shape` | A component's `tokens` is not a mapping, or a token's name is not of the name shape, its declaration is not a mapping or holds a key other than `type` and `default`, or its type is no role's type, or `picture` ([tokens](components.md#tokens)). A declaration with no default, or with a default that is no alias, is `role-default` instead. The token is left out. | fails |
-| `component-token-unread` | A component declares a token its file reads nowhere, so a brand's value for it changes nothing. Found where a version is checked alone. In an experimental component, which may drop it at once, it asks the component's releaser for attention; in a stable or deprecated one, which keeps it until the library's next major, it states a fact. A brand's drawing carries no status, so its token asks the brand's releaser for attention, but where the brand gives it a value or opens it, which keeps it until the brand's next major: then it states a fact (DEC-044 point 4). | asks the component's releaser for attention, or states a fact |
+| `component-token-unread` | A component declares a token, save a drawing's colour, that its file reads nowhere, so a brand's value for it changes nothing. Found where a version is checked alone. In an experimental component, which may drop it at once, it asks the component's releaser for attention; in a stable or deprecated one, which keeps it until the library's next major, it states a fact. A brand's drawing carries no status, so its token asks the brand's releaser for attention, but where the brand gives it a value or opens it, which keeps it until the brand's next major: then it states a fact (DEC-044 point 4). | asks the component's releaser for attention, or states a fact |
 | `pair-defaults` | A library's pair, at its defaults, falls on no pair the foundations, the library or a library it builds on declares at a level as strict (DEC-008 point 6). | fails |
 | `role-brand-only` | A library's own role, or a component token, whose chain of defaults does not end at a shared role, so only a brand that gives it a value draws it. States a fact. | states a fact |
 | `base-loop`, `base-kind` | The brands build on each other in a loop, or the base a brand marks is no brand. Stops the brand. | fails |
@@ -612,6 +621,16 @@ Each finding lies in the piece or the version that holds the picture. One in a v
 | `picture-unreadable` | The file cannot be read: it is cut short, damaged, or out of its format's shape. The message says where. | fails, or asks for attention as above | the file | Save it again as a PNG or a JPEG of 8 bits. |
 | `picture-encoding` | The file is of an encoding the capability refuses. The message names each such encoding the file is of. | fails, or asks for attention as above | the file | The fix of each encoding refused ([picture files](files.md#picture-files)). |
 | `picture-extension` | The file's first bytes say it is a PNG and its extension a JPEG, or the other way, or they say neither. | fails, or asks for attention as above | the file | Rename it by what it is, and name it so. Or save it as its extension says. |
+
+### Drawings
+
+The check judges the file of each [drawing](files.md#drawings) a component shows, in a library's version checked alone and in a piece's scenes. A release checks each drawing a version holds (DEC-014 point 1). A name that finds no file, a link and a stored file take the findings of a [picture file](#picture-files). The rules are in [What a drawing's file holds](files.md#what-a-drawings-file-holds).
+
+| Label | What it means | Level | Where it points | What to do |
+|---|---|---|---|---|
+| `svg-drawing-unreadable` | The file cannot be read as a drawing: it is no XML or no SVG, holds a document type, gives no `viewBox`, or weighs over 1 MB. | fails, or asks for attention where the project does not correct the version ([why](#severities)) | the file | What the message says. |
+| `svg-drawing-holds` | The file holds what no drawing may, such as a script, a text or a media query. The message names each. No picture is made of it. | fails, or asks for attention as above | the file | Take it out. |
+| `svg-drawing-colour` | A colour has no name, a name has no plain colour or no token's shape, or a paint uses a name the file does not give. Or two drawings of one component give one name two values, or the component declares it under `tokens` too. | fails, or asks for attention as above | the file, or the component's part that shows the drawing | Name the colour, or correct it. |
 
 ### Notations
 
@@ -743,12 +762,12 @@ A loss of written code is `code-loss`, below. What a renderer finds only while i
 
 ### Produced pictures
 
-A produced picture and its record are described in [What is made from a piece](outputs.md#produced-pictures). These follow DEC-006 point 8. The fix is `pkit visual produce <piece> <output>`, unless a row says otherwise. The check reports none of these on a final piece ([What each run judges](#what-each-run-judges)).
+A produced picture and its record are described in [What is made from a piece](outputs.md#produced-pictures). These follow DEC-006 point 8. The fix is `pkit visual produce <piece> <output>`, unless a row says otherwise. The picture of each drawing the piece shows is judged as any other: the check reads which those are, and the size each needs, from the piece's [findings record](#the-findings-record), or computes them with its scenes. A drawing whose file breaks a rule takes its own finding ([Drawings](#drawings)), and its picture none for it. Where the fault lets no picture be made, its picture takes none of these until the file is mended. The check reports none of these on a final piece ([What each run judges](#what-each-run-judges)).
 
 | Label | What it means | Level | Where it points |
 |---|---|---|---|
-| `produced-undeclared` | `produced/<output>/` holds files, and the piece declares no such output. Declare it under `produced:` in `piece.yaml`, or remove the folder. | asks the piece's authors for attention | `<piece>/produced/<output>` |
-| `produced-record-missing` | A declared output has no record, so its picture can be neither drawn nor checked. | fails | `<piece>/produced/<output>/record.yaml#produced.<output>` |
+| `produced-undeclared` | `produced/<output>/` holds files, and the piece declares no such output, or, for a drawing's, shows no such drawing. Declare it under `produced:` in `piece.yaml`, or remove the folder. | asks the piece's authors for attention | `<piece>/produced/<output>` |
+| `produced-record-missing` | A declared output, or that of a drawing the piece shows, has no record, so its picture can be neither drawn nor checked. | fails | `<piece>/produced/<output>/record.yaml#produced.<output>` |
 | `produced-record-unreadable` | The record cannot be read, or is not bound. | fails | the record |
 | `produced-variant-missing` | The record names a variant whose file is missing. | fails | the record, `#variants.<key>` |
 | `produced-variant-changed` | A variant's file is not the one the producer wrote: its hash differs from the record's. | fails | the variant's file, `#variants.<key>` |
@@ -850,11 +869,12 @@ The check reads no other file of an export. It checks the binding of a piece's `
 
 `findings.yaml` in the piece's folder keeps what computing the piece's scenes found (DEC-005 point 13). `pkit visual render` writes it at each render of a piece that is not final, replacing the one before. Of a final piece it writes none, and one left from before stays. A refused render writes none. `pkit visual upgrade` writes it too, under the lock it moves ([the lock](files.md#the-lock)). Commit it, so the check reads it on a fresh clone.
 
-It holds the scene findings, the losses among them. The findings on files, libraries, locks, brands, notations, content, produced pictures and written code are not in it: the check works them out at every run. Its fields:
+It holds the scene findings, the losses among them, and each drawing the scenes show. The findings on files, libraries, locks, brands, notations, content, produced pictures and written code are not in it: the check works them out at every run. Its fields:
 
 - `pkit_schema: visual-communication:findings` and `schema_version: 1`.
 - `key`: a fingerprint of every file the scenes were computed from ([input sets](#the-input-set-of-each-kind)).
 - `findings`: each finding, with its `code` (its label, save on an overlap that holds `lies-over-in`), its `level` (`fails`, `attention` or `fact`, the level where the project can correct the file), its `message` and its `where`. It may hold `file`, `fix`, `library` (`<library>@<version>`, where it lies in a library version), `who` and `lies-over-in`.
+- `drawings`: each drawing the piece shows, by the output its picture is kept as, with its `file` and the `pixels` its picture needs ([A drawing's output](outputs.md#a-drawings-output)). A record of a piece that shows none leaves the field out.
 - `lies-over-in` stands on an overlap whose part on top names the part beneath under `lies-over`: the version that holds that part, as `<library>@<version>`. The overlap's `code`, `level` and `message` are those of a pair no one named. What its label and message become in validation, [Severities](#severities) says.
 - A finding's `file` is relative to the piece's folder, or, where it lies in a library version, to that version's folder. So the record holds when the location moves or the piece is copied. The check gives each file relative to the project root.
 - A failure a scene shows inside a released version of the project's own library stays in the version in the record. The check reads it at the piece's lock ([Severities](#severities)).
@@ -929,6 +949,7 @@ An identity says what was read, apart from where the work lies. So moving the lo
 | `{value, key}` | A brand's value at a token path, in the combination a key names. | the value's canonical text |
 | `{pixels, width, height}` | A variant's pixel size. | the identity's canonical text |
 | `{code}` | A declaration of written code, by its name. | the file's reading |
+| `{drawing}` | The file of a drawing, by the output its picture is kept as, so its library's version does not count. | the file's bytes |
 | `{layers}` | The layers of a brand a code writer read, by the brand's name ([The DTCG code writer](outputs.md#the-dtcg-code-writer)). | the layers' canonical text, aliases included |
 | `{frame}` | An element's measured frame, by its trace id. No input set of form 1 holds one. | the frame's canonical text |
 
@@ -949,6 +970,7 @@ A file is read once, one way, so the same file gives the same hash on every mach
 |---|---|---|
 | A piece's findings | `findings.yaml`, as `key` | The piece's own files. Every file of each version the lock names. Each font of the location's `fonts/` that its scenes read. |
 | A produced picture | the output's `record.yaml` ([its record](outputs.md#the-record-of-a-produced-output)) | The part of `piece.yaml` at `produced.<output>`. Each value its inputs name, in each combination the piece names. Each variant's pixel size. The producer's version. |
+| A drawing's picture | the output's `record.yaml`, as above | The drawing's file. Each colour its paints use that the brand reaches, in each combination the piece names. Each variant's pixel size. The producer's version. |
 | Written code | `<out>.record.yaml` ([its record](outputs.md#the-record-beside-the-code)) | The declaration's file. Each value written, in each combination of the brand's axes. The brand's layers, where the writer reads them, so layers that change while their values hold make the code stale (DEC-091 point 4). The code writer's version. |
 | An export | each version of `exports.yaml` ([the record of exports](outputs.md#the-record-of-exports)) | As a piece's findings, and the part of `piece.yaml` at `exports`. Two files are read as [What an export leaves out](#what-an-export-leaves-out) says. |
 | A released library version | its entry in the list, as `hash` ([files](files.md#the-library-folder)); for a version the capability ships, its entry in the library's record too ([files](files.md#the-libraries-the-capability-ships)) | Every file of the version's folder, its `library.yaml` with the release it needs included. |

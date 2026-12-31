@@ -504,6 +504,23 @@
               "$ref": "#/$defs/sha256"
             }
           }
+        },
+        {
+          "description": "The file of a drawing, by the output its picture is kept as (DEC-097 point 4).",
+          "type": "object",
+          "required": [
+            "drawing",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "drawing": {
+              "$ref": "#/$defs/drawing-output"
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
         }
       ]
     },
@@ -535,6 +552,11 @@
           "exclusiveMinimum": 0
         }
       }
+    },
+    "drawing-output": {
+      "description": "The output a drawing's picture is kept as (DEC-097 point 4): library, component and part, as `games.cover.scene`, `piece` for a piece's own component, and the layout before the part where the component has several.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*(\\.[a-z][a-z0-9]*(-[a-z0-9]+)*){2,3}$"
     }
   }
 }

@@ -855,7 +855,10 @@ def _promised(read: FullRead) -> set[str]:
 
 
 def _ends_shared(scope: tokens.Scope, path: str) -> bool:
-    """Whether the role's chain of defaults ends at a shared role."""
+    """Whether the role's chain of defaults ends at a shared role, or the role is a drawing's
+    colour, which draws under every brand as one that ends there does (DEC-097 point 2)."""
+    if path in scope.roles and scope.roles[path].value is not None:
+        return True
     seen: set[str] = set()
     step: str | None = path
     while step is not None and step not in seen and step in scope.roles:
