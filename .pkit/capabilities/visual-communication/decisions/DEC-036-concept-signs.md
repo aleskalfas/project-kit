@@ -51,9 +51,9 @@ Terms:
 - **One span for runs that run on.** Runs next to each other in one paragraph that name one concept and draw its sign draw one sign, before the first. Those that take one ground take it once, with room at the span's two ends alone.
 - **Held with the run.** The scene's line holds each run's sign and ground with the run's piece, and the room the engine gave them, and each renderer draws them with the run. Under forced colours the HTML renderer draws a run's ground in its line's ground, and its span draws none of its own (refinement per [visual-communication:DEC-039-forced-colours-grounds-and-edges] point 3).
 
-### 4. Under forced colours, a sign takes what any drawn mark takes
+### 4. Under forced colours, a sign takes what an opaque mark takes
 
-- **No rule of its own.** Under forced colours a sign's fill and stroke take what the renderer gives any drawn line and fill there, as in the HTML page ([visual-communication:DEC-023-html-page-modes] point 7).
+- **As an opaque mark.** Under forced colours a sign's fill and stroke take what the renderer gives any drawn line and opaque fill, whatever the sign's alpha there, as in the HTML page ([visual-communication:DEC-023-html-page-modes] point 7) (refinement per [visual-communication:DEC-095-brand-gradients] point 5).
 
 ### 5. A reader who does not see the page gets a concept from words alone
 

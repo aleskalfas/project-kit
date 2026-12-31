@@ -173,7 +173,7 @@ def _render(root: Path, name: str, given: str | None, *, pdf: bool = False) -> i
         ) from exc
     found = checks.scene_findings(project, results)
     real = [] if previewed is results else _real(project, previewed, found)
-    lost = _known(previewed, SVG)
+    lost = _known(project, previewed, SVG)
     pdfs = _pdf_previews(project, previewed, asked=pdf)
     previews = {**_draw(project, previewed, lost), **pdfs.files}
     # What can refuse is checked before the first write, so a refusal writes nothing: the
@@ -359,7 +359,7 @@ def _pdf_previews(project: pl.Project, results: Results, *, asked: bool) -> _Pdf
     Refused where the renderer fails (DEC-087 point 6)."""
     if not asked:
         return _PdfPreviews(asked=False, files={}, lost=[])
-    lost = _known(results, PDF)
+    lost = _known(project, results, PDF)
     return _PdfPreviews(asked=True, files=_draw_pdf(project, results, lost), lost=lost)
 
 
@@ -389,13 +389,14 @@ def _held(folder: Path) -> list[Path]:
     return sorted(path for path in folder.iterdir() if not path.is_dir())
 
 
-def _known(results: Results, renderer: str) -> list[seam.Loss]:
+def _known(project: pl.Project, results: Results, renderer: str) -> list[seam.Loss]:
     """What `renderer` will lose of the scenes, known from its declaration before it runs
     (DEC-005 point 9)."""
     declared = seam.declaration(renderer, seam.RENDERER)
     found: list[seam.Loss] = []
     for _, result in results:
-        for loss in checks.losses(result.scene.to_dict(), declared):
+        scene = result.scene.to_dict()
+        for loss in checks.losses(scene, declared, checks.colours_of(project, scene)):
             if loss not in found:
                 found.append(loss)
     return found

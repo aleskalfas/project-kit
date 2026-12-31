@@ -44,7 +44,8 @@ reads through an `Env` (`env.py`). This module builds the real one from a projec
   (`seam.Shown`, DEC-025 point 7). A content's picture differs by language, so what a
   renderer is handed is worked out from each language's scene. Its colours hold each colour
   role's value, and each step of an order the scene paints, spread from the combination's
-  own ends (`colours_at`, DEC-032 point 5).
+  own ends (`colours_at`, DEC-032 point 5), with each colour's gradients beside its plain
+  colour, which the document of values leaves out (DEC-095 point 7).
 - **The findings record's key** (`findings_key_sources`) is worked out here from the
   current files, under form 1.
 """
@@ -61,6 +62,7 @@ from _lib import (
     catalogue,
     colour_steps,
     copies,
+    gradients,
     keys,
     layout,
     notations,
@@ -641,6 +643,7 @@ class Project:
         self.size_keys = sorted(set(self._size_keys.values()), key=keys.key_order)
         self._drawn_at(piece)
         self._values: dict[str, Any] | None = None
+        self._gradients: dict[str, dict[str, Mapping[str, gradients.Gradient]]] | None = None
         self.env = ProjectEnv(self)
         drawn = brand_drawings(self.brand)
         self.drawings = drawn.drawings
@@ -726,6 +729,38 @@ class Project:
         if self._values is None:
             self._values = values.document(self.brand, self.combinations, self.lock)
         return self._values
+
+    def colour_gradients(self) -> dict[str, dict[str, Mapping[str, gradients.Gradient]]]:
+        """The gradients of each colour role that holds one in some combination the piece names,
+        by the role, then by the key, as the brand gives them, computed once. They come with
+        each scene, never from the document of values, which holds the plain colour alone
+        (DEC-095 point 7)."""
+        if self._gradients is None:
+            found = {
+                path: {
+                    key: self.brand.gradients_of(path, combination)
+                    for key, combination in zip(self.keys, self.combinations, strict=True)
+                }
+                for path, token in self.values()["tokens"].items()
+                if token["type"] == "color"
+            }
+            self._gradients = {path: held for path, held in found.items() if any(held.values())}
+        return self._gradients
+
+    def colours(self) -> dict[str, dict[str, Any]]:
+        """The value of each colour role of the brand in each combination the piece names, by the
+        role, then by the key, with its gradients beside its plain colour."""
+        lit = self.colour_gradients()
+        return {
+            path: token["values"]
+            if path not in lit
+            else {
+                key: gradients.beside(value, lit[path][key])
+                for key, value in token["values"].items()
+            }
+            for path, token in self.values()["tokens"].items()
+            if token["type"] == "color"
+        }
 
     def size_key(self, key: str) -> str:
         """The key over the size axes of the combination `key` the piece names: the key of
@@ -1932,14 +1967,19 @@ class _FitEnv:
 
 
 def colours_at(
-    document: Mapping[str, Any], key: str, scene: Mapping[str, Any] | None = None
+    document: Mapping[str, Any],
+    key: str,
+    scene: Mapping[str, Any] | None = None,
+    lit: Mapping[str, Mapping[str, Mapping[str, gradients.Gradient]]] | None = None,
 ) -> dict[str, Any]:
     """The value of each colour role of a values document in the combination `key`; and,
     given a `scene` (`Scene.to_dict()`), of each step of an order it paints, by the step's
     name, spread from that combination's own ends. A step's value comes with the scene,
-    never from the document (DEC-032 point 5)."""
+    never from the document (DEC-032 point 5), and so do the gradients `lit` gives beside the
+    plain colours, by the role and the key (`Project.colour_gradients`,
+    DEC-095 point 7)."""
     colours = {
-        path: token["values"][key]
+        path: gradients.beside(token["values"][key], (lit or {}).get(path, {}).get(key, {}))
         for path, token in document["tokens"].items()
         if token["type"] == "color"
     }
@@ -1965,7 +2005,8 @@ def drawn(
     A combination whose scene `results` does not hold is not drawn. A renderer is handed, for
     each combination, the picture each image of that language's scene shows there
     (`ProjectEnv.handed`), and among its colours the value of each step of an order the
-    scene paints, spread from that combination's ends (`colours_at`, DEC-032 point 5).
+    scene paints, spread from that combination's ends (`colours_at`, DEC-032 point 5), and each
+    colour's gradients, cut into plain sRGB stops (`gradients.handed`, DEC-095 point 7).
 
     A format the renderer's declaration names under `holds-modes` takes its keys in one call
     for each file, grouped by the signal pairs it names there (`files_of`, DEC-023 points 1
@@ -1987,6 +2028,7 @@ def drawn(
         held = files_of(project.combinations, project.brand.axes, pairs)
         groups = [group for group in held if any(key in asked for key in group)]
     document = project.values()
+    lit = project.colour_gradients()
     scenes = {
         (language, result.scene.size_key): result.scene.to_dict() for language, result in results
     }
@@ -2000,7 +2042,7 @@ def drawn(
                 made = implementation.render(
                     scene,
                     key=group[0],
-                    colours=colours_at(document, group[0], scene),
+                    colours=gradients.handed(colours_at(document, group[0], scene, lit)),
                     font_file=project.brand.font_file,
                     pictures=project.env.handed(scene, group[0]),
                     **marked,
@@ -2010,7 +2052,10 @@ def drawn(
                     scene,
                     form=renderer if form is None else form,
                     keys={key: combinations[key] for key in group},
-                    colours={key: colours_at(document, key, scene) for key in group},
+                    colours={
+                        key: gradients.handed(colours_at(document, key, scene, lit))
+                        for key in group
+                    },
                     font_file=project.brand.font_file,
                     pictures={key: project.env.handed(scene, key) for key in group},
                 )

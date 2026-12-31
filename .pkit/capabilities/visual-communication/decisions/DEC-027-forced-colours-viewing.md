@@ -90,7 +90,7 @@ The test ran in Chrome 157, on one Mac set to dark. It read the showcase deck's 
 - **It shows the browser's forced palette,** not a reader's own, which may hold other colours, such as a link's. It stands for that browser alone, as any image of the step does (DEC-015 point 6).
 - **It shows no other pairing of forced palette and signals.** A reader whose browser reports its scheme apart from its forced palette, or another contrast, meets one the step does not draw.
 - **That is a choice.** The flag alone gave one forced palette whichever scheme was set, so an image of such a pairing would hang on the machine (Context).
-- **What it is evidence of.** A forced image shows what that palette's reader loses: a part missing or blank, or a text or a line that fades over a translucent fill or a picture. Its colours are the browser's, so no finding on it rests on a brand's colour, or sets it against the check.
+- **What it is evidence of.** A forced image shows what that palette's reader loses: a part missing or blank, or a text or a line that fades over a picture. Its colours are the browser's, so no finding on it rests on a brand's colour, or sets it against the check (refinement per [visual-communication:DEC-095-brand-gradients] point 5).
 - **The reviewer** names the forced palette in each finding on such an image, and the forced palettes it looked at in its report. Where a run through the HTML renderer drew none, it lists forced colours under what it did not see (DEC-015 point 7).
 
 ## Rationale
@@ -101,7 +101,7 @@ The test ran in Chrome 157, on one Mac set to dark. It read the showcase deck's 
 
 **Why the forced palette picks the key.** A browser sets a scheme and a contrast with its forced palette, as this one did. A key drawn in a forced palette that never shows it would show another key under its name.
 
-**Why both forced palettes for every file.** A file's modes do not decide which forced palette its reader holds. A dark arrow on a page with no ground stayed faint under a dark one (DEC-020, its Context). DEC-023 point 7 mends the shapes, but a translucent fill or a picture may still fade, and only an image shows it.
+**Why both forced palettes for every file.** A file's modes do not decide which forced palette its reader holds. A dark arrow on a page with no ground stayed faint under a dark one (DEC-020, its Context). DEC-023 point 7 mends the shapes, but a picture may still fade, and only an image shows it (refinement per [visual-communication:DEC-095-brand-gradients] point 5).
 
 **Why the reads run again.** Every image the step draws has its reads (DEC-015 point 3), and the flag puts the browser in a state no other start meets. Kept out of forcing, the planted page shows that every read holds there.
 

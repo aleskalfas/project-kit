@@ -90,6 +90,13 @@ format may add:
   group's `$extensions` it says nothing, and asks the brand's releaser for attention,
   `tight-lines-refused`. `Brand.step_of` reads where a role's line height comes from, and
   whether its token carries the word, for the check of letters across lines.
+- *A colour's gradients* (DEC-095 point 1): a `color` token holds its plain colour as its
+  value, and may hold `gradient`, which a fill takes, and `line-gradient`, which a line
+  takes, alone in the capability's extension key (`gradients.read`). A token that aliases a
+  colour takes each of the two keys it does not hold itself, so every role, family and
+  order's end takes a gradient with no library edited, and a mode that gives the token a
+  value replaces it whole. `Brand.resolve` gives the plain colour, and
+  `Brand.gradients_of` the gradients.
 - *A picture role's value* is an empty group at the role's path, with no `$type`, since
   DTCG has no type for a file (DEC-025 point 4). Its `$extensions` name the file in the
   capability's extension key, `{"file": "<name>"}`, by its bare name in the version's
@@ -216,7 +223,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from _lib import keys, pictures, places
+from _lib import gradient_contrast, gradients, keys, pictures, places
 from _lib.env import MissingFont, UnvaluedRole
 from _lib.files import FileError, read_bound
 from _lib.findings import ATTENTION, FACT, FAILS, Finding
@@ -235,6 +242,7 @@ from _lib.names import (
 )
 from _lib.outlines import CLOSE_IT, SIGN_OUTLINE, Outline, read_outline
 from _lib.reading import ReadError, read_json, read_yaml
+from _lib.wcag import contrast_ratio
 
 #: The capability's extension key in DTCG files (DEC-004 point 1).
 EXTENSION = "pkit.visual-communication"
@@ -1391,6 +1399,8 @@ class _Token:
     prefix: str = ""
     description: Any = None
     deprecated: Any = None
+    #: The gradients it holds beside its plain colour, by their key (DEC-095 point 1).
+    gradients: Mapping[str, gradients.Written] = field(default_factory=dict)
 
     @property
     def shown(self) -> str:
@@ -1443,8 +1453,17 @@ class _View:
 
 @dataclass(frozen=True)
 class _Resolved:
+    """A token resolved: its type, its value and, of a colour, the gradients beside its plain
+    colour, by their key, its own and those its aliases lead to (DEC-095 point 1)."""
+
     type: str
     value: Any
+    gradients: Mapping[str, gradients.Gradient] = field(default_factory=dict)
+
+    @property
+    def colour(self) -> gradients.Colour:
+        """A colour's value with its gradients beside it (`gradients`)."""
+        return gradients.beside(self.value, self.gradients)
 
 
 @dataclass(frozen=True)
@@ -1513,8 +1532,9 @@ class Brand:
     - `base`: the brand it builds on as its base, read, or None.
     - `findings`: what is wrong, leaving it usable: its own, then its base's.
     - `facts`: what its version states, and no piece: each shared picture role it gives no
-      value, once (DEC-025 point 9). The check of the version alone reports them, apart
-      from `findings`, which a piece's lock reads too.
+      value, once (DEC-025 point 9), and each declared pair only some colours of a gradient
+      fail, with the weakest ratio (DEC-095 point 6). The check of the version alone reports
+      them, apart from `findings`, which a piece's lock reads too.
     - `sources`: its own layers as its Resolver document gives them, its base's apart
       (`Sources`), which the engine flattens along its chain for a code writer that writes a
       brand's layers (`layers`, DEC-091 point 4).
@@ -1622,6 +1642,17 @@ class Brand:
             raise UnknownRole(token_path)
         key = keys.key_of(combination, self.axes)
         return self._resolved[key][token_path].value
+
+    def gradients_of(
+        self, token_path: str, combination: Mapping[str, str]
+    ) -> Mapping[str, gradients.Gradient]:
+        """The gradients beside the plain colour of the role at `token_path` in `combination` (an
+        axis left out takes its default), by their key, each stop's colour resolved; none
+        where it holds none, or is no colour (DEC-095 point 1). `resolve` gives the plain
+        colour alone, as the document of values holds it. Raises keys.BadKey for a combination
+        the axes do not hold."""
+        found = self._resolved[keys.key_of(combination, self.axes)].get(token_path)
+        return {} if found is None else found.gradients
 
     def given(self, token_path: str, combination: Mapping[str, str]) -> GivenPicture | None:
         """The file the brand, or a base below it, gives the picture role at `token_path` in
@@ -1911,6 +1942,7 @@ class _BrandReader:
         )
         self.fatal: list[Finding] = []
         self.kept: list[Finding] = []
+        self.stated: list[Finding] = []  # what the version states, wrong or not (`Brand.facts`)
         self.flat: dict[str, dict[str, _Token]] = {}
         self.own: dict[str, Axis] = {}
 
@@ -2054,15 +2086,18 @@ class _BrandReader:
             pictures_folder=self.picture_folder,
             fonts=fonts,
             findings=(*self._unique(self.kept), *(base.findings if base is not None else ())),
-            facts=tuple(
-                self._finding(
-                    "picture-role-unvalued",
-                    f"the brand gives the shared picture role `{path}` no value, which no "
-                    f"brand owes it",
-                    where=path,
-                    level=FACT,
-                )
-                for path in sorted(self.pictures - pictures)
+            facts=(
+                *(
+                    self._finding(
+                        "picture-role-unvalued",
+                        f"the brand gives the shared picture role `{path}` no value, which no "
+                        f"brand owes it",
+                        where=path,
+                        level=FACT,
+                    )
+                    for path in sorted(self.pictures - pictures)
+                ),
+                *self._unique(self.stated),
             ),
             sources=self._own_sources(order, sets, modifiers),
         )
@@ -2725,14 +2760,21 @@ class _BrandReader:
                 path,
             )
             return
-        if EXTENSION in extensions and type_ not in ("fontFamily", "typography"):
+        lit = type_ == "color" or (type_ is None and _holds_gradients(given))
+        if EXTENSION in extensions and not lit and type_ not in ("fontFamily", "typography"):
             self._fail(
                 "tokens-shape",
                 f"`{path}` carries `{EXTENSION}`, which only a `fontFamily` token takes in "
-                f"format 1, and a `typography` token as `{TIGHT_LINES}: true` alone",
+                f"format 1, a `color` token for its gradients, and a `typography` token as "
+                f"`{TIGHT_LINES}: true` alone",
                 file,
                 path,
             )
+            return
+        written = (
+            self._written_gradients(given, path, file) if lit and EXTENSION in extensions else {}
+        )
+        if written is None:
             return
         if type_ == "fontFamily" and isinstance(given, Mapping) and TIGHT_LINES in given:
             self._fail(
@@ -2753,7 +2795,45 @@ class _BrandReader:
             prefix=self.shown,
             description=node.get("$description"),
             deprecated=node.get("$deprecated"),
+            gradients=written,
         )
+
+    def _written_gradients(
+        self, given: Any, path: str, file: str
+    ) -> dict[str, gradients.Written] | None:
+        """The gradients the `color` token at `path` holds in the capability's extension key,
+        `given` (DEC-095 point 1), each stop's colour a colour or an alias. None where what it
+        holds is no such thing, which fails."""
+        if not isinstance(given, Mapping) or not given or not set(given) <= set(gradients.KEYS):
+            stray = sorted(set(given) - set(gradients.KEYS)) if isinstance(given, Mapping) else []
+            held = f"holding `{stray[0]}`" if stray else "holding no gradient"
+            self._fail(
+                "tokens-shape",
+                f"`{path}` carries `{EXTENSION}` {held}, where a `color` token holds "
+                f"{' and '.join(f'`{key}`' for key in gradients.KEYS)} alone, beside its plain "
+                f"colour",
+                file,
+                path,
+            )
+            return None
+        found = {}
+        for key in gradients.KEYS:
+            if key not in given:
+                continue
+            try:
+                found[key] = gradients.read(key, given[key])
+                for place, (_, colour) in enumerate(found[key].stops, start=1):
+                    if self._alias(colour) is None and _canonical_or_none("color", colour) is (
+                        _INVALID
+                    ):
+                        raise ValueError(
+                            f"has a stop {place} whose `color` is no {_SHAPES['color']}, and no "
+                            f"alias of one"
+                        )
+            except ValueError as exc:
+                self._fail("token-value", f"the `{key}` of `{path}` {exc}", file, path)
+                return None
+        return found
 
     def _picture(self, node: Mapping[str, Any], path: str, file: str) -> None:
         """The value of the picture role at `path` (DEC-025 point 4): an empty group, since
@@ -2908,17 +2988,18 @@ class _BrandReader:
         none; a brand's value for it of another type is a finding, and gives it none."""
         self._check_paths(view)
         done: dict[tuple[str, str], _Resolved] = {}
+        lit: dict[tuple[str, str], dict[str, gradients.Gradient]] = {}
         resolved: dict[str, _Resolved] = {}
         hidden: dict[str, _Resolved] = {}
         for path, token in view.roles.items():
             try:
-                resolved[path] = self._resolve(("", path), view, done, ())
+                resolved[path] = self._lit(("", path), view, done, lit)
             except _Problem as problem:
                 if not self._is_default(path, token):
                     self._fail_problem(problem)
         for path in view.private[self.label]:
             try:
-                hidden[path] = self._resolve((self.label, path), view, done, ())
+                hidden[path] = self._lit((self.label, path), view, done, lit)
             except _Problem as problem:
                 self._fail_problem(problem)
         for role in self.scope.foundations.roles.values():
@@ -3043,6 +3124,64 @@ class _BrandReader:
             value = _canonical(token.type, token.value, token.shown, path)
         found = _Resolved(token.type, value)
         done[ref] = found
+        return found
+
+    def _lit(
+        self,
+        ref: tuple[str, str],
+        view: _View,
+        done: dict[tuple[str, str], _Resolved],
+        lit: dict[tuple[str, str], dict[str, gradients.Gradient]],
+    ) -> _Resolved:
+        """The value of the token `ref` names (`_resolve`), with the gradients beside it."""
+        found = self._resolve(ref, view, done, ())
+        held = self._gradients(ref, view, done, lit)
+        return replace(found, gradients=held) if held else found
+
+    def _gradients(
+        self,
+        ref: tuple[str, str],
+        view: _View,
+        done: dict[tuple[str, str], _Resolved],
+        lit: dict[tuple[str, str], dict[str, gradients.Gradient]],
+    ) -> dict[str, gradients.Gradient]:
+        """The gradients of the token `ref` names, which resolves: its own, and of each key it
+        does not hold, that of the token it aliases (DEC-095 point 1). A stop that aliases a
+        colour takes its plain colour, so a stop may name its own token's."""
+        if ref in lit:
+            return lit[ref]
+        scope, path = ref
+        token = view.private[scope][path] if scope else view.roles[path]
+        target = self._alias(token.value)
+        found: dict[str, gradients.Gradient] = {}
+        if target is not None:
+            found.update(self._gradients(self._target(token, target, path, view), view, done, lit))
+        if token.gradients and self._resolve(ref, view, done, ()).type != "color":
+            raise _Problem(
+                "tokens-shape",
+                f"`{path}` carries a gradient, which only a colour takes",
+                token.shown,
+                path,
+            )
+        for key, written in token.gradients.items():
+            where = f"{path}.{key}"
+
+            def colour_of(value: Any, where: str = where) -> gradients.Colour:
+                led = self._alias(value)
+                if led is None:
+                    return _canonical("color", value, token.shown, where)
+                stop = self._resolve(self._target(token, led, where, view), view, done, ())
+                if stop.type != "color":
+                    raise _Problem(
+                        "alias-type",
+                        f"a stop of `{where}` must be a `color`, but aliases a `{stop.type}`",
+                        token.shown,
+                        path,
+                    )
+                return stop.value
+
+            found[key] = written.resolved(colour_of)
+        lit[ref] = found
         return found
 
     def _target(self, token: _Token, target: str, where: str, view: _View) -> tuple[str, str]:
@@ -3484,8 +3623,8 @@ class _BrandReader:
         for file, tokens in self.flat.items():
             for path, token in tokens.items():
                 extension = token.extensions.get(EXTENSION)
-                if extension is None or token.type == "typography":
-                    continue  # a typography token's extension is its word (DEC-053 point 4)
+                if extension is None or token.type != "fontFamily":
+                    continue  # a typography token's is its word, a colour's its gradients
                 if (
                     not isinstance(extension, Mapping)
                     or set(extension) != {"files", "measure"}
@@ -3578,7 +3717,13 @@ class _BrandReader:
         """Each pair of the scope in every combination; a combination where the pair is as
         its base gives it is the base's to report. A library's pair is judged only where
         the brand's values reach it, and then in every combination where both its roles
-        have a value; at its defaults it is its library's (DEC-008 point 6)."""
+        have a value; at its defaults it is its library's (DEC-008 point 6).
+
+        The upper colour is read plain. Over a gradient, the pair fails where the plain
+        colour fails, or where no colour the gradient runs through passes, and where only
+        some fall short the version states the weakest ratio as a fact. One with a
+        translucent colour is left to the check as drawn, as a translucent plain colour is
+        (DEC-095 point 6)."""
         for pair in self.scope.pairs:
             roles = (pair.text, pair.under)
             if any(self.scope.owner.get(r) for r in roles) and not any(
@@ -3589,14 +3734,17 @@ class _BrandReader:
                 if pair.text not in values or pair.under not in values:
                     continue
                 text, under = values[pair.text].value, values[pair.under].value
+                held = gradients.of(values[pair.under].gradients)
                 below = base._resolved[key] if base is not None else {}
                 if (
                     pair.text in below
                     and pair.under in below
                     and (text, under) == (below[pair.text].value, below[pair.under].value)
+                    and held == gradients.of(below[pair.under].gradients)
                 ):
                     continue
-                if under["alpha"] < 1:
+                translucent = under["alpha"] < 1
+                if translucent or not gradients.opaque(values[pair.under].colour):
                     self._keep(
                         "pair-translucent",
                         f"`{pair.under}` is translucent in the combination `{key}`, so the "
@@ -3608,6 +3756,8 @@ class _BrandReader:
                         f"contrast where it is drawn",
                         who=f"the releaser of the brand {self.scope.said(self.name)}",
                     )
+                    held = None
+                if translucent:
                     continue
                 ratio = contrast_ratio(text, under)
                 if ratio < pair.minimum:
@@ -3619,6 +3769,11 @@ class _BrandReader:
                         "",
                         pair.text,
                     )
+                elif held is not None:
+                    short = gradient_contrast.pair_shortfall(pair, key, text, held)
+                    if short is not None:
+                        found = self.stated if short.level == FACT else self.kept
+                        found.append(replace(short, file=self.shown, library=self.label))
 
     def _check_order(
         self,
@@ -3628,10 +3783,10 @@ class _BrandReader:
         """An order's ends in every combination, where the foundations declare them (DEC-004
         point 8, DEC-032 point 2), at their defaults as at a brand's values: the order's
         text lies on one side of both ends, and the first end contrasts with the page's
-        ground at least as much as the last. A combination where the four colours are as
-        the base gives them is the base's to report, and one whose ground is translucent is
-        not measured. The order's text on each end is a declared pair, which `_check_pairs`
-        measures."""
+        ground at least as much as the last. A combination where the four colours, their
+        gradients among them, are as the base gives them is the base's to report, and one
+        whose ground is translucent is not measured. The order's text on each end is a
+        declared pair, which `_check_pairs` measures."""
         order = self.scope.foundations.order
         if order is None:
             return
@@ -3639,14 +3794,14 @@ class _BrandReader:
         for key, values in resolved.items():
             if any(path not in values for path in named):
                 continue
-            colours = [values[path].value for path in named]
+            colours = [values[path].colour for path in named]
             below = base._resolved[key] if base is not None else {}
             if all(path in below for path in named) and colours == [
-                below[path].value for path in named
+                below[path].colour for path in named
             ]:
                 continue
             first, last, text, ground = colours
-            if ground["alpha"] < 1:
+            if ground["alpha"] < 1 or not gradients.opaque(ground):
                 continue
             self._check_text_side(order, key, (first, last), text, ground)
             self._check_first_end(order, key, first, last, ground)
@@ -3660,18 +3815,16 @@ class _BrandReader:
         ground: Mapping[str, Any],
     ) -> None:
         """The order's text lighter than both ends, or darker than both, by WCAG's relative
-        luminance, each end laid over the ground and the text over each end, as drawn. Else
-        a step between the ends may come as light as the text."""
-        sides: list[float] = []
-        for end in ends:
-            under = _laid_over(end, ground)
-            drawn = _laid_over(text, under)
-            sides.append(_luminance(drawn["components"]) - _luminance(under["components"]))
-        if all(side > 0 for side in sides) or all(side < 0 for side in sides):
+        luminance, each end laid over the ground and the text over each end, as drawn: an
+        end's plain colour, and every colour its gradient runs through (DEC-095 point 6).
+        Else a step between the ends may come as light as the text."""
+        sides = [gradient_contrast.sides(text, end, ground) for end in ends]
+        every = [side for found in sides for side in found]
+        if all(side > 0 for side in every) or all(side < 0 for side in every):
             return
         said = " and ".join(
-            f"{_compared(side)} `{role}`"
-            for side, role in zip(sides, (order.first, order.last), strict=True)
+            f"{gradient_contrast.compared(found)} `{role}`"
+            for found, role in zip(sides, (order.first, order.last), strict=True)
         )
         self._keep(
             "order-text-between",
@@ -3693,7 +3846,9 @@ class _BrandReader:
         ground: Mapping[str, Any],
     ) -> None:
         """The first end's contrast with the page's ground at least the last's, by WCAG's
-        ratio, each end laid over the ground. Equal ends pass."""
+        ratio, each end laid over the ground, and each of the three read from its average
+        colour where it has a gradient (DEC-095 point 6). Equal ends pass."""
+        first, last, ground = (gradients.average_of(each) for each in (first, last, ground))
         stands_first, stands_last = contrast_ratio(first, ground), contrast_ratio(last, ground)
         if stands_first >= stands_last or math.isclose(stands_first, stands_last):
             return
@@ -3794,6 +3949,12 @@ def _followed(
     seen.add(ref)
     library, path = ref
     return view.private[library][path] if library else view.roles[path]
+
+
+def _holds_gradients(given: Any) -> bool:
+    """Whether the capability's extension on a token of no type of its own, `given`, holds a
+    gradient, which only a colour takes: resolution finds the type it aliases."""
+    return isinstance(given, Mapping) and bool(set(given) & set(gradients.KEYS))
 
 
 def _tight(given: Any) -> bool:
@@ -3900,40 +4061,6 @@ def _number(value: Any) -> bool:
 
 def _unit(value: Any) -> bool:
     return _number(value) and 0 <= value <= 1
-
-
-def contrast_ratio(text: Mapping[str, Any], under: Mapping[str, Any]) -> float:
-    """The WCAG contrast of the colour `text` drawn on the opaque colour `under`, both in
-    canonical form: a translucent text is laid over `under` first."""
-    drawn = _laid_over(text, under)["components"]
-    lighter, darker = sorted((_luminance(drawn), _luminance(under["components"])), reverse=True)
-    return (lighter + 0.05) / (darker + 0.05)
-
-
-def _laid_over(top: Mapping[str, Any], under: Mapping[str, Any]) -> dict[str, Any]:
-    """The colour `top` laid over the opaque colour `under`, both in canonical form, as the
-    opaque colour drawn, in canonical form."""
-    alpha = top["alpha"]
-    components = [
-        t * alpha + u * (1 - alpha)
-        for t, u in zip(top["components"], under["components"], strict=True)
-    ]
-    return {"colorSpace": "srgb", "components": components, "alpha": 1}
-
-
-def _compared(side: float) -> str:
-    """How a colour's relative luminance stands to another's, `side` their difference."""
-    if side > 0:
-        return "lighter than"
-    return "darker than" if side < 0 else "as light as"
-
-
-def _luminance(components: Iterable[float]) -> float:
-    def linear(c: float) -> float:
-        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-
-    r, g, b = (linear(c) for c in components)
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
 class _Problems:

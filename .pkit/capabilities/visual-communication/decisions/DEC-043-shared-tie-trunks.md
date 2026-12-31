@@ -59,8 +59,8 @@ Terms, beside those of the record of tie ends (DEC-011 point 1):
 ### 4. Each tie stays a line of its own, whole from end to end
 
 - **Its own connector.** A branch's connector runs from its start to its end, along the trunk's first leg between the group's point and its junction. It keeps its own trace, paints, arrowheads, state and concept, as every tie does (DEC-011 points 1 and 3).
-- **Drawn once for each tie.** The trunk's first leg up to a junction is drawn by each tie that runs along it, in the scene's order. Since they draw alike, an opaque paint shows there as one line, and their arrowheads at the group's point as one head. A translucent paint shows darker, laid once for each tie.
-- **Nothing new in the scene.** A branch's connector holds its route's points, and each end names the element it meets and the side, as before (DEC-005 point 5), so the seam keeps its version (DEC-005 point 8).
+- **Drawn once for each tie.** The trunk's first leg up to a junction is drawn by each tie that runs along it, in the scene's order. Since they draw alike, an opaque paint shows there as one line, and their arrowheads at the group's point as one head. A translucent paint shows darker, laid once for each tie. The scene marks each as carrying no gradient, so it draws plain (refinement per [visual-communication:DEC-095-brand-gradients] point 3).
+- **Nothing else new in the scene.** A branch's connector holds its route's points, and each end names the element it meets and the side, as before (DEC-005 point 5), so the seam keeps its version (DEC-005 point 8) (refinement per [visual-communication:DEC-095-brand-gradients] point 3).
 
 ### 5. A group that cannot be drawn clear is drawn spread
 

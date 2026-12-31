@@ -57,7 +57,10 @@ point 5), and `compute_scene`, which computes it from a piece's content and libr
   end, the trace id of the element it meets with the side it meets, or the image part
   and the point it ends at (DEC-011 point 1). Its ends' sources are the end fields that
   name them. Where its part gives one, it holds the radius its turns are drawn round at,
-  `rx`, as the part gives it: a renderer fits each turn to its legs. A connector whose
+  `rx`, as the part gives it: a renderer fits each turn to its legs. A line that can carry
+  no gradient holds why, `no-gradient`, by its geometry alone, so one mark serves every mode
+  (`gradient_laying.plain_word`, DEC-095 point 3): it shares a trunk, a stretch of it runs
+  back against a gradient from its start to its end, or its two ends meet. A connector whose
   route cannot be computed, such as one through a loop, is left out, its finding recorded.
 - **Traces.** Each element's id is its trace: the path of instances, parts and items
   from the top, joined by `/`; an item is `<list>[<id>]`, or `<list>#<place>` (from 1)
@@ -97,7 +100,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from _lib import catalogue, names, signs
+from _lib import catalogue, gradient_laying, names, signs
 from _lib import formula as fm
 from _lib.env import Env
 from _lib.findings import ATTENTION, FACT, Finding
@@ -125,6 +128,7 @@ from _lib.layout import (
     smallest_text,
     source_of_choice,
 )
+from _lib.scene_walk import route
 from _lib.text import MEASURED, Broken, Span, paragraphs
 
 #: Lengths are rounded to this many decimal places of a px.
@@ -593,6 +597,11 @@ class _Emitter:
                 word = instance.word(where, raw, "none")
                 if word != "none":
                     element.set(prop, word, instance.source(where, raw))
+        plain = gradient_laying.plain_word(
+            route(element.properties), shares_trunk=connects and instance.shares_trunk()
+        )
+        if plain is not None:
+            element.set(gradient_laying.PLAIN, plain, ENGINE)
 
     def _connector(self, element: Element, instance: Instance, node: Node) -> None:
         """A tie's connector (DEC-011 point 1): its ends, each from the end field that names
@@ -600,14 +609,14 @@ class _Emitter:
         and where (DEC-005 points 2 and 5). Its route is computed: `part` leaves out a
         connector whose route is not."""
         name = node.part.name
-        route = instance.get("route", name)
+        through = instance.get("route", name)
         sources = {which: instance.ends[which].source for which in ENDS}
-        for end, (x, y) in (("1", route[0]), ("2", route[-1])):
+        for end, (x, y) in (("1", through[0]), ("2", through[-1])):
             which = "start" if end == "1" else "end"
             element.set(f"x{end}", length(x), sources[which])
             element.set(f"y{end}", length(y), sources[which])
-        if len(route) > 2:
-            element.set("points", [{"x": length(x), "y": length(y)} for x, y in route], ENGINE)
+        if len(through) > 2:
+            element.set("points", [{"x": length(x), "y": length(y)} for x, y in through], ENGINE)
         attached = self.ctx.attempt(lambda: instance.attached(name), {})
         if attached:
             element.set("attached", attached)

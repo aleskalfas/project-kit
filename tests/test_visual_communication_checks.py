@@ -60,6 +60,7 @@ from tests.test_visual_communication_pipeline import (
 )
 from tests.visual_communication_project import (
     RELEASED_FOUNDATIONS,
+    TEST_BRAND,
     TEST_PARTS,
     TEST_PICTURES,
     add_library,
@@ -85,6 +86,7 @@ from tests.visual_communication_project import (
     fingerprint,
     copies,
     reading,
+    text_module,
 ) = load(
     "visual-communication",
     "checks",
@@ -98,6 +100,7 @@ from tests.visual_communication_project import (
     "fingerprint",
     "copies",
     "reading",
+    "text",
 )
 
 PIECE_FILE = f"{PIECE_FOLDER}/piece.yaml"
@@ -1190,12 +1193,13 @@ def test_large_text_needs_less_and_a_translucent_fill_is_laid_over_the_one_under
         text("figure/bold", "dim", x=210, size=19, weight=700),
         text("figure/regular", "dim", x=210, size=19),
     )
-    found = checks.drawn_contrast(scene, COLOURS, ["default"])
+    faces = text_module.Faces(lambda _: TEST_BRAND / "fonts" / "SourceSansPro-Regular.otf")
+    found = checks.drawn_contrast(scene, COLOURS, ["default"], faces)
     # Mist on half-black over white, a mid grey, falls below large text's 3. Dim on white
     # passes the 3 bold text of 18.66 px needs, and fails the 4.5 the same text needs
     # unbolded.
     assert [(f.where, f.message.split(" in ")[0]) for f in found] == [
-        ("figure/large", "`mist` on `veil` has the contrast 1.89"),
+        ("figure/large", "`mist` on `veil` has the contrast 1.89 at its weakest point, under `W`,"),
         ("figure/regular", "`dim` on `paper` has the contrast 3.35"),
     ]
 

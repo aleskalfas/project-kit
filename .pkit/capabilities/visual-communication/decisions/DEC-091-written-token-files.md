@@ -49,6 +49,7 @@ A brand keeps its tokens as DTCG token files and its modes as one Resolver docum
 
 - **A picture role,** such as the logo, is left out, reported as a loss known before the writer runs.
 - **A font family** gives its names. Leaving its files out is reported the same way.
+- **A colour's gradient** is left out, reported as approximated by its plain colour (refinement per [visual-communication:DEC-095-brand-gradients] point 7).
 
 ### 6. The files the writer owns
 

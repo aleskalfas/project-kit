@@ -24,6 +24,11 @@ a rule, and a rule for each other key (DEC-018 point 1):
   every element of that mark: its colour and its opacity, `none` where the role has no colour
   in that key. A paint the first key leaves out is marked all the same, `fill="none"` or no
   stroke, and a stroke keeps its width, which paints nothing with no stroke.
+- **A paint with a gradient in some key** (DEC-095 points 3 and 7) carries a mark of its own,
+  `--_paint-<n>`, numbered in the order the page first paints it, since its gradient lies in
+  its part's own coordinates. The page defines each key's gradient, and a rule points the
+  paint at its key's, or gives it that key's plain colour. The arrowhead of a line drawn so
+  takes such a mark too, for the colour at its end in each key.
 - **An arrowhead for each paint a rule can change**: one for each end and each role a line's
   stroke takes, its triangle marked with that role as a fill, so the rule that repaints the
   role repaints it. A line whose role has no colour in the first key keeps its markers,
@@ -53,8 +58,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from _lib import colour_steps
-from _lib.canvas import ENDS, Canvas, colour_text, css_string, find, number, unshown
+from _lib import colour_steps, gradient_laying
+from _lib.canvas import (
+    ENDS,
+    Canvas,
+    Lay,
+    colour_text,
+    css_string,
+    find,
+    number,
+    unshown,
+)
 from _lib.plugins import seam
 from _lib.plugins.css import name_of
 from _lib.plugins.svg_declaration import DECLARATION
@@ -67,6 +81,14 @@ PAINTS = {"fill": "fill-opacity", "stroke": "stroke-opacity"}
 
 #: The mark of the paint `prop` an element takes from a role: the role's name.
 MARKS = {prop: f"data-{prop}" for prop in PAINTS}
+
+#: The start of the mark of a paint with a gradient in some key, which its number ends: a name
+#: no role's or step's takes.
+OWN_PAINT = "--_paint-"
+
+#: A paint as one key writes it: its value, and the opacity of a colour, None for a paint of
+#: none.
+KeyPaint = tuple[str, str] | None
 
 #: The mark of a picture a switching file shows in some keys alone: those keys, a space apart.
 SHOWN_IN = "data-shown-in"
@@ -146,6 +168,7 @@ class Switching(Canvas):
         self.pairs: Mapping[str, Mapping[str, Any]] = declaration["holds-modes"][form]
         self.keys = dict(keys)
         self.colours_of = colours
+        self.every_colours = [colours[key] for key in self.keys]
         self.pictures_of = pictures
         self._parted = {key: self._parting(key) for key in self.keys if key != first}
         # What the page being drawn paints by a role, as (paint, role), and each arrowhead it
@@ -155,6 +178,8 @@ class Switching(Canvas):
         # The name each step of an order a line's stroke takes is known by in the ids of its
         # arrowheads, numbered in the order the page first draws one (`_named`).
         self._steps: dict[str, str] = {}
+        # Each paint with a gradient in some key, as every key writes it, in key order: its mark.
+        self._own: dict[tuple[KeyPaint, ...], str] = {}
         # Whether the page draws a picture that some key shows otherwise.
         self._apart = False
 
@@ -189,6 +214,7 @@ class Switching(Canvas):
         self._painted = set()
         self._heads = {}
         self._steps = {}
+        self._own = {}
         self._apart = False
         return super().page(element)
 
@@ -200,6 +226,15 @@ class Switching(Canvas):
         role = element.get(prop)
         if role is None:
             return self._paint_attributes(prop, None)
+        missing = self._missing(element, prop, role)
+        if len(missing) == len(self.keys):
+            return self._paint_attributes(prop, None)
+        self._painted.add((prop, role))
+        plain = self._paint_attributes(prop, None if self.key in missing else role)
+        return [*plain, (MARKS[prop], role)]
+
+    def _missing(self, element: Mapping[str, Any], prop: str, role: str) -> list[str]:
+        """The keys that give the role of the paint `prop` no colour, each reported."""
         missing = [key for key in self.keys if self.colours_of[key].get(role) is None]
         for key in missing:
             self._lose_in(
@@ -208,11 +243,44 @@ class Switching(Canvas):
                 seam.LEFT_OUT,
                 f"the brand gives the role `{role}` of its {prop} no colour in `{key}`",
             )
-        if len(missing) == len(self.keys):
-            return self._paint_attributes(prop, None)
-        self._painted.add((prop, role))
-        plain = self._paint_attributes(prop, None if self.key in missing else role)
-        return [*plain, (MARKS[prop], role)]
+        return missing
+
+    def _lit(
+        self, element: Mapping[str, Any], prop: str, laid_of: Lay
+    ) -> list[tuple[str, Any]] | None:
+        """The paint `prop` of `element` where some key gives its colour a gradient: as the first
+        key paints it, with a mark of its own, by which a rule gives it each other key's
+        gradient, or that key's plain colour."""
+        laid = {key: laid_of(element, self.colours_of[key]) for key in self.keys}
+        if not any(laid.values()):
+            return None
+        role = element[prop]
+        self._missing(element, prop, role)
+        paints: list[KeyPaint] = []
+        for key, each in laid.items():
+            plain = self._plain(self.colours_of[key].get(role))
+            paints.append(plain if each is None else (f"url(#{self._defined(each)})", "1"))
+        return self._marked(prop, tuple(paints))
+
+    def _marked(self, prop: str, paints: tuple[KeyPaint, ...]) -> list[tuple[str, Any]]:
+        """The paint `prop` that every key writes as `paints` gives, in key order: the first
+        key's, and the mark a rule reaches it by."""
+        mark = self._own.setdefault(paints, f"{OWN_PAINT}{len(self._own) + 1}")
+        self._painted.add((prop, mark))
+        first = paints[0]
+        if first is None:
+            plain = self._paint_attributes(prop, None)
+        else:
+            plain = [(prop, first[0]), (PAINTS[prop], first[1] if first[1] != "1" else None)]
+        return [*plain, (MARKS[prop], mark)]
+
+    @staticmethod
+    def _plain(colour: Mapping[str, Any] | None) -> KeyPaint:
+        """A colour as a rule writes it: `#rrggbb` and its opacity, or None for no colour."""
+        if colour is None:
+            return None
+        text, alpha = colour_text(colour)
+        return text, number(alpha)
 
     def _markers(
         self, element: Mapping[str, Any], stroke: list[tuple[str, Any]]
@@ -220,23 +288,40 @@ class Switching(Canvas):
         """The arrowheads a line draws, each a marker the page defines once for its end and its
         stroke's role, which a rule repaints with the role. A line whose stroke no key paints
         draws none."""
-        role = dict(stroke).get(MARKS["stroke"])
-        if role is None:
+        mark = dict(stroke).get(MARKS["stroke"])
+        if mark is None:
             return []
         found = []
         for which in ENDS:
             if element.get(f"marker-{which}") == "arrow":
+                role = self._head_mark(element, which) or mark
                 marker = f"pkit-arrow-{which}{self._named(role)}"
                 self._heads[marker] = (which, role)
                 self._painted.add(("fill", role))
                 found.append((f"marker-{which}", f"url(#{marker})"))
         return found
 
+    def _head_mark(self, line: Mapping[str, Any], end: str) -> str | None:
+        """The mark of the arrowhead at `end` of a line drawn in a gradient in some key: its
+        colour there in each such key, and the line's plain colour in every other. None where
+        no key draws the line in one."""
+        heads = [gradient_laying.head_colour(line, self.colours_of[key], end) for key in self.keys]
+        if not any(heads):
+            return None
+        paints = tuple(
+            self._plain(head or self.colours_of[key].get(line["stroke"]))
+            for key, head in zip(self.keys, heads, strict=True)
+        )
+        return dict(self._marked("fill", paints))[MARKS["fill"]]
+
     def _named(self, paint: str) -> str:
         """A paint's name in the id of an arrowhead: a colour role's in the CSS writer's
         spelling (`css.name_of`), and a step's of an order `--_step-<n>`, numbered in the
         order the page first draws one, since a step's own name holds what no id takes. A
-        role's spelling never holds `_`, so no role's name takes a step's."""
+        role's spelling never holds `_`, so no role's name takes a step's. A head on a
+        gradient is named by its mark (`_head_mark`)."""
+        if paint.startswith(OWN_PAINT):
+            return paint
         if not colour_steps.is_step(paint):
             return name_of(paint)
         if paint not in self._steps:
@@ -247,7 +332,11 @@ class Switching(Canvas):
         """The arrowheads the page draws, in the order of their ids, each painted as the first
         key paints its role, and marked with the role as a fill."""
         markers = []
+        own = {mark: paints for paints, mark in self._own.items()}
         for marker, (which, role) in sorted(self._heads.items()):
+            if role in own:
+                markers.append(self._marker(marker, which, self._marked("fill", own[role])))
+                continue
             shown = role if self.colours.get(role) is not None else None
             plain = self._paint_attributes("fill", shown)
             markers.append(self._marker(marker, which, [*plain, (MARKS["fill"], role)]))
@@ -306,18 +395,19 @@ class Switching(Canvas):
 
     def _key_rules(self, key: str) -> str:
         """What the rule of `key` holds: each marked paint at its value there, its colour as
-        `#rrggbb` and its opacity, 1 where it is opaque, as the canvas rounds one, or `none`
-        where the role has no colour there; then, where the page shows a picture apart, every
-        such picture hidden and those of `key` shown."""
+        `#rrggbb` and its opacity, 1 where it is opaque, as the canvas rounds one, its gradient
+        there, or `none` where the role has no colour there; then, where the page shows a
+        picture apart, every such picture hidden and those of `key` shown."""
         colours = self.colours_of[key]
+        place = list(self.keys).index(key)
+        own = {mark: paints[place] for paints, mark in self._own.items()}
         held = []
         for prop, role in sorted(self._painted):
-            colour = colours.get(role)
-            if colour is None:
+            written = own[role] if role in own else self._plain(colours.get(role))
+            if written is None:
                 paint = f"{prop}:none"
             else:
-                text, alpha = colour_text(colour)
-                paint = f"{prop}:{text};{PAINTS[prop]}:{number(alpha)}"
+                paint = f"{prop}:{written[0]};{PAINTS[prop]}:{written[1]}"
             held.append(f"[{MARKS[prop]}={css_string(role)}]{{{paint}}}")
         if self._apart:
             held.append(f"[{SHOWN_IN}]{{display:none}}")
