@@ -20,6 +20,7 @@ from _lib.real_use.models.field_model_document import Document, EndedTie, NewTie
 from _lib.real_use.models.field_model_names import NamedBy
 from _lib.real_use.models.field_models import FieldModels, Model
 from _lib.real_use.places import field_places
+from _lib.real_use.takes_after import takes_after
 from _lib.records import recording
 from _lib.records.acting import Context
 from _lib.records.shaping import shaping, shaping_writes
@@ -72,8 +73,9 @@ def planned(
     else:
         files.put(rel, after_data)
     places = field_places.of_product(files.root, held, product)
+    links = takes_after.of_product(files.root, held, product)
     named_by = {
-        each.id: field_model_names.of(held, places, after, each.id)
+        each.id: field_model_names.of(held, places, links, after, each.id)
         for each in document.changed
         if each.aside is not None
     }

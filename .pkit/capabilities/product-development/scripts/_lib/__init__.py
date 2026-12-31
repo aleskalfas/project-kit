@@ -7,8 +7,8 @@ is for (ADR-129). They stand in one order, and each uses only itself and those b
   confirmed.
 - `research/`: Research notes and reports.
 - `pictures/`: Finding a picture, looking at it, and its rights.
-- `real_use/`: Places where things are used, the models found there, and what joins them to the
-  pictures of a report.
+- `real_use/`: Places where things are used, the models found there, what joins them to the
+  pictures of a report, and what a product's elements take after there.
 - `sketches/`: Asking for a sketch, checking and saving it, and the drawings kept from it.
 - `application/`: What combines several parts, sketches among them, to do one job, such as the full
   check, and builds no page a person opens.

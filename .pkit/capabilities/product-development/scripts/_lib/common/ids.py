@@ -28,9 +28,10 @@ its label the three numbers alone, `pic-<exploration>-<report>-<number>` (DEC-01
 place is numbered and named as a shaping point is, `<product>--fp-<number>-<slug>`, and a used
 thing of it by the place's id and its number there, `<place>--ut-<number>` (DEC-012 point 1). A
 product's list of its field's models is `<product>--field-models`, and each model in it is numbered
-and named as a field place is, `<product>--mo-<number>-<slug>` (DEC-014 point 1). Each number of a
-record has three digits or more, a part's two or more, and the part of an id before its number names
-its numbering. The kinds' names are also the namespaces a reference names. The schemas'
+and named as a field place is, `<product>--mo-<number>-<slug>` (DEC-014 point 1). What a product's
+elements take after stands in one file of links, `<product>--takes-after` (DEC-016 point 1). Each
+number of a record has three digits or more, a part's two or more, and the part of an id before its
+number names its numbering. The kinds' names are also the namespaces a reference names. The schemas'
 shared shapes hold the same patterns, and a test holds the two equal."""
 
 from __future__ import annotations
@@ -62,6 +63,7 @@ SKETCH_NAMESPACE = "sketch"
 VIEW_NAMESPACE = "view"
 FIELD_PLACE_NAMESPACE = "field-place"
 FIELD_MODELS_NAMESPACE = "field-models"
+TAKES_AFTER_NAMESPACE = "takes-after"
 
 #: How prose names a kind whose namespace is not its name in the capability's words.
 _SPOKEN = {
@@ -69,6 +71,7 @@ _SPOKEN = {
     EXPERIENCE_NAMESPACE: "intended experience",
     FIELD_MODELS_NAMESPACE: "list of field models",
     SPLIT_FROM_NAMESPACE: "record of where a product was split from",
+    TAKES_AFTER_NAMESPACE: "file of links",
     VIEW_NAMESPACE: "kept view",
 }
 
@@ -177,6 +180,7 @@ _MODEL = re.compile(
     rf"(?P<product>{SEGMENT})--{MODEL_KIND}-(?P<number>[0-9]{{{DIGITS},}})-{SEGMENT}\Z"
 )
 _FIELD_MODELS = re.compile(rf"(?P<product>{SEGMENT})--{FIELD_MODELS_NAMESPACE}\Z")
+_TAKES_AFTER = re.compile(rf"(?P<product>{SEGMENT})--{TAKES_AFTER_NAMESPACE}\Z")
 _EXPERIENCE = re.compile(rf"(?P<product>{SEGMENT})--{EXPERIENCE_NAMESPACE}\Z")
 _SPLIT_FROM = re.compile(rf"(?P<product>{SEGMENT})--{SPLIT_FROM_NAMESPACE}\Z")
 _REFERENCE = re.compile(rf"\[(?P<namespace>{SEGMENT}):(?P<id>[a-z0-9-]+)\]\Z")
@@ -506,6 +510,11 @@ def field_models_id(product: str) -> str:
     return f"{product}--{FIELD_MODELS_NAMESPACE}"
 
 
+def takes_after_id(product: str) -> str:
+    """The id of `product`'s file of links, which says what its elements take after."""
+    return f"{product}--{TAKES_AFTER_NAMESPACE}"
+
+
 def read_model(text: object) -> Model | None:
     """`text` read as a model's id, or None where it is none."""
     found = _MODEL.match(text) if isinstance(text, str) else None
@@ -576,6 +585,9 @@ def named(text: object) -> Named | None:
     found = _FIELD_MODELS.match(text)
     if found is not None:
         return Named(FIELD_MODELS_NAMESPACE, found["product"])
+    found = _TAKES_AFTER.match(text)
+    if found is not None:
+        return Named(TAKES_AFTER_NAMESPACE, found["product"])
     found = _SPLIT_FROM.match(text)
     if found is not None:
         return Named(SPLIT_FROM_NAMESPACE, found["product"])

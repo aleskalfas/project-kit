@@ -20,6 +20,10 @@ It says so where the place names a picture or a source of a report whose picture
 person's second yes, or a model, or a used thing at another place, not committed yet, since the
 place is then committed no earlier than they are.
 
+Where an element takes after a used thing, and the place now says something in a part of which
+that link kept nothing, of the thing or of a piece of it, the link takes the statement in, in the
+same write (DEC-016 point 1), and the command names it.
+
 Refused, writing nothing: a place no draft waits for in this checkout, a draft that no longer reads
 as it was shown, and whatever would leave the check with an error.
 
@@ -50,6 +54,7 @@ from _lib.real_use.places import (
     field_place_writes,
 )
 from _lib.real_use.places.field_place_writes import Planned
+from _lib.real_use.takes_after import takes_after_lines, takes_after_writes
 from _lib.records import acting, recording
 from _lib.records.acting import Context
 
@@ -79,6 +84,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         shown = field_place_draft_lines.lines(planned)
         if drafts.digest(shown) != kept.shown:
             raise drafts.shown_otherwise(place_id, field_place_drafts.COMMAND)
+        after = held.with_record(ids.FIELD_PLACE_NAMESPACE, planned.record)
+        filled = takes_after_writes.fill(files, after, planned.product)
         whole = "\n".join(shown)
         waits = [
             *field_place_waiting.lines(held, planned.product, planned.after),
@@ -92,6 +99,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             decided=args.person_decided,
         )
         field_place_drafts.remove(ctx.root, place_id)
+        if filled is not None:
+            ctx.say(takes_after_lines.took_in(*filled, planned.record))
         for line in waits:
             ctx.say(line)
 

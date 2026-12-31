@@ -16,6 +16,7 @@ from _lib.real_use.models.field_model_names import AtPlace, NamedBy
 from _lib.real_use.models.field_model_writes import Planned
 from _lib.real_use.models.field_models import FieldModels, Model, Tie
 from _lib.real_use.places.field_place_lines import DATA, cited_line
+from _lib.real_use.takes_after import takes_after_lines
 
 #: What the person's yes says, and what it does not (DEC-012 point 3).
 YES_SAYS = (
@@ -145,6 +146,11 @@ def _still_named(models: FieldModels, named_by: NamedBy) -> list[str]:
             for holder, tie in named_by.ties
         ),
         *(f"{each.id}  {one_line(each.name)}, set aside for it" for each in named_by.took_place_of),
+        *(
+            f"{takes_after_lines.element_said(each)}, which takes after "
+            f"{takes_after_lines.thing_said(each)}"
+            for each in named_by.links
+        ),
     ]
     if not told:
         return ["    nothing else names it"]

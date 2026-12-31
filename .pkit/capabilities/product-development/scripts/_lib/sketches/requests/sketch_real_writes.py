@@ -22,7 +22,7 @@ from _lib.common.reading import as_list, as_text
 from _lib.common.writes import Refused
 from _lib.real_use.models import field_model_writes, field_models
 from _lib.real_use.models.field_models import FieldModels
-from _lib.real_use.places import field_places
+from _lib.real_use.places import field_places, used_thing_named
 from _lib.real_use.places.field_places import FieldPlace
 from _lib.sketches.requests import sketch_drawable, sketch_real_things, sketch_request_writes
 from _lib.sketches.requests import sketch_requests as requests
@@ -191,36 +191,14 @@ class _Field:
 
     def settled(self, element_id: str, entry: Entry) -> Entry:
         """The real thing `entry` that the element `element_id` shows, as the request keeps it, each
-        model by its id. Raises Refused as `_used_thing`, `_name` and `_meant` do."""
+        model by its id. Raises Refused as `used_thing_named.in_use`, `_name` and `_meant` do."""
         used_thing = as_text(entry.get(requests.USED_THING))
         if used_thing is not None:
-            self._used_thing(used_thing)
+            used_thing_named.in_use(self.places, self.product, used_thing, f"`{FLAG}`")
         else:
             self._name(element_id, str(entry[requests.THING]))
         thing = {key: value for key, value in entry.items() if key != field_models.MODELS}
         return {**thing, **self._meant(element_id, entry.get(field_models.MODELS))}
-
-    def _used_thing(self, used_id: str) -> None:
-        """Refuse a used thing of another product, one no field place holds, and one set aside, or
-        whose place is."""
-        named = f"`{FLAG}` names the used thing `{used_id}`"
-        read = ids.read_used_thing(used_id)
-        if read is not None and read.product != self.product:
-            raise Refused(f"{named}, of the product `{read.product}`: name one of its own")
-        there = [
-            (place, thing)
-            for place in self.places
-            for thing in place.used_things
-            if thing.id == used_id
-        ]
-        if not there:
-            raise Refused(f"{named}, which no field place of `{self.product}` holds")
-        place, thing = there[0]
-        its_place = f"whose place `{place.id}`"
-        for what, aside in (("which", thing.set_aside), (its_place, place.set_aside)):
-            if aside is not None:
-                instead = f": `{aside.replaced_by}` takes its place" if aside.replaced_by else ""
-                raise Refused(f"{named}, {what} is set aside{instead}")
 
     def _name(self, element_id: str, name: str) -> None:
         """Refuse a plain name that is an id gone wrong, and one a field place knows a used thing

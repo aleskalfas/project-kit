@@ -12,13 +12,13 @@ number two explorations, or two reports of one, share (`research_numbers`); what
 holds broken (`shaping_checks`), what its element tree does (`element_checks`), what its sketch
 requests do (`sketch_request_checks`), what its saved sketches and kept views do, whose pages it
 reads (`sketch_saved_checks`, `kept_view_checks`), what its field pictures do (`picture_checks`),
-what its field places do (`field_place_checks`), and what the lists of its field's models do
-(`field_model_checks`); and, as a warning, each
-judgement that needs a look (`looks`), and each Markdown copy of a report, an exploration or a
-product's shaping that differs from what it is generated from, or is missing (`copies`,
-`shaping_copy`). What is at risk, a factor's support and the findings taken against an earlier
-version are the status's, never the check's. Each finding's label is listed in the README's "The
-check"."""
+what its field places do (`field_place_checks`), what the lists of its field's models do
+(`field_model_checks`), and what its elements take after does (`takes_after_checks`); and, as a
+warning, each judgement that needs a look (`looks`), and each Markdown copy of a report, an
+exploration or a product's shaping that differs from what it is generated from, or is missing
+(`copies`, `shaping_copy`). What is at risk, a factor's support and the findings taken against an
+earlier version are the status's, never the check's. Each finding's label is listed in the README's
+"The check"."""
 
 from __future__ import annotations
 
@@ -36,6 +36,7 @@ from _lib.common.root import CONFIG
 from _lib.pictures import picture_checks
 from _lib.real_use.models import field_model_checks
 from _lib.real_use.places import field_place_checks, field_places
+from _lib.real_use.takes_after import takes_after_checks
 from _lib.records import kinds
 from _lib.records.elements import element_checks, elements
 from _lib.records.references import Reference
@@ -61,6 +62,7 @@ _OF_PRODUCT = (
     ids.ELEMENT_NAMESPACE,
     ids.VIEW_NAMESPACE,
     ids.FIELD_MODELS_NAMESPACE,
+    ids.TAKES_AFTER_NAMESPACE,
 )
 
 #: The kinds that keep some references below their top, each with how all it keeps are read.
@@ -132,6 +134,7 @@ def check(root: Path) -> Report:
     found.extend(kept_view_checks.findings(root, held))
     found.extend(field_place_checks.findings(root, held))
     found.extend(field_model_checks.findings(root, held))
+    found.extend(takes_after_checks.findings(root, held))
     found.extend(_copies(root, held))
     origin = "recorded" if where.recorded else "the default, not recorded yet"
     count = len(held.principles)
