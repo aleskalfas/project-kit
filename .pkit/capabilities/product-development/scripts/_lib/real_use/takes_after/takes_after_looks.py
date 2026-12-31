@@ -91,9 +91,9 @@ def _models_set_aside(link: Link, field: Field) -> Iterator[Reason]:
 
 def _says_otherwise(link: Link, field: Field, now: tuple[OfAThing, ...]) -> Iterator[Reason]:
     found = link.differing(now)
-    stands = {each.thing.id: link.compared(each) for each in now}
+    stands = {each.thing.id for each in now}
     for each in found:
-        if field.set_aside(each.thing.id) is None and _asks(link, each, found, stands):
+        if field.set_aside(each.thing.id) is None and _asks(link, each, found):
             yield Reason(
                 look.SAYS_OTHERWISE,
                 each.thing,
@@ -105,35 +105,27 @@ def _says_otherwise(link: Link, field: Field, now: tuple[OfAThing, ...]) -> Iter
             )
 
 
-def _asks(
-    link: Link,
-    one: Differs,
-    found: Iterable[Differs],
-    stands: dict[str, dict[str, tuple[Said, ...]]],
-) -> bool:
+def _asks(link: Link, one: Differs, found: Iterable[Differs]) -> bool:
     """Whether the part `one`, one of those `found` to read otherwise, asks for a look: where it
-    held a statement, and one of those is gone, or another joined them. One that a piece now says in
-    the same part, by what `stands`, was moved there, and is neither gone nor one that joined."""
+    held a statement, and one of those is gone, or another joined them. One that a piece newly says
+    in the same part was moved there, and is neither gone nor one that joined. One the piece said
+    all along was not."""
     if not one.before:
         return False
     if one.part == field_said.WORKED_TOGETHER:
         return True
-    of_pieces = {
+    others = [each for each in found if each.part == one.part and each.thing.id != one.thing.id]
+    moved_to_a_piece = {
         said
-        for thing_id, parts in stands.items()
-        if thing_id not in (link.thing.id, one.thing.id)
-        for said in parts.get(one.part, ())
+        for each in others
+        if each.thing.id != link.thing.id
+        for said in set(each.now) - set(each.before)
     }
-    if set(one.before) - set(one.now) - of_pieces:
+    if set(one.before) - set(one.now) - moved_to_a_piece:
         return True
     joined = set(one.now) - set(one.before)
     if one.thing.id != link.thing.id:
-        joined -= {
-            said
-            for each in found
-            if each.part == one.part and each.thing.id != one.thing.id
-            for said in set(each.before) - set(each.now)
-        }
+        joined -= {said for each in others for said in set(each.before) - set(each.now)}
     return bool(joined)
 
 

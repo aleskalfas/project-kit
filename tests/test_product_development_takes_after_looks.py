@@ -345,6 +345,34 @@ def test_a_statement_moved_and_then_changed_asks(here: World) -> None:
     assert '"Its seal dried out."' in why_listed(here, WHEEL_PRESSING)
 
 
+def test_a_statement_gone_asks_though_a_piece_said_the_same_all_along(here: World) -> None:
+    words = said_of("It pressed the water through the coffee.", "lever-manual")
+    in_part(here, "purpose", words, number=6)
+    links(here, WHEEL, PRESSING)
+    assert listed(here) == {}
+    written(here, PLACE, {"used-things": [{"number": 5, "purpose": "not-found"}]})
+    why = why_listed(here, WHEEL_PRESSING)
+    assert '"It pressed the water through the coffee."' in why
+    assert why.endswith("and now says nothing")
+
+
+def test_a_statement_moved_to_a_gap_asks_once_another_stands_in_its_stead(here: World) -> None:
+    links(here, WHEEL, PRESSING)
+    moved = said_of("It pressed the water through the coffee.", "lever-manual")
+    warmed = said_of("It warmed the water.", "lever-manual")
+    things = [{"number": 5, "purpose": [warmed]}, {"number": 6, "purpose": [moved]}]
+    written(here, PLACE, {"used-things": things})
+    assert '"It warmed the water."' in why_listed(here, WHEEL_PRESSING)
+
+
+def test_a_statement_moved_to_a_gap_and_then_changed_asks(here: World) -> None:
+    links(here, WHEEL, PRESSING)
+    _moved_to_a_gap(here)
+    in_part(here, "purpose", said_of("It held the lever.", "lever-manual"), number=6)
+    why = why_listed(here, WHEEL_PRESSING)
+    assert f"otherwise of `{MOVED}` than" in why and '"It held the lever."' in why
+
+
 def test_a_statement_of_a_model_not_meant_asks_only_a_link_in_general(here: World) -> None:
     links(here, WHEEL, MOVED, "--models", GAGGIA)
     links(here, NOTE, MOVED)
