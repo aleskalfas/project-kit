@@ -229,13 +229,13 @@
 <path d="M168 384L212 397L202 417.9L148 402Z" fill="url(#ramp-13)"/>
 <path d="M212 397L300 397L310 417.9L202 417.9Z" fill="url(#ramp-14)"/>
 <path d="M300 397L344 384L364 402L310 417.9Z" fill="url(#ramp-15)"/>
-<!-- The base's edges, light on the lit side and dark on the shaded one. -->
-<path d="M148 402.8L202 418.7" fill="none" stroke="color-mix(in oklab, var(--cream) 85%, var(--glow))" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M136 431L196 448.7" fill="none" stroke="color-mix(in oklab, var(--cream) 85%, var(--glow))" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M202 418.7L310 418.7" fill="none" stroke="color-mix(in oklab, var(--cream) 50%, var(--straw))" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M196 448.7L316 448.7" fill="none" stroke="color-mix(in oklab, var(--cream) 50%, var(--straw))" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M310 418.7L364 402.8" fill="none" stroke="color-mix(in oklab, var(--amber) 70%, var(--gold))" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M316 448.7L376 431" fill="none" stroke="color-mix(in oklab, var(--amber) 70%, var(--gold))" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<!-- The base's edges, light on the lit side and dark on the shaded one. Each dies away at the silhouette's corner. -->
+<path d="M148 402L202 417.8H203V419.6H202Q166.9 409.3 148 402Z" fill="color-mix(in oklab, var(--cream) 85%, var(--glow))"/>
+<path d="M136 430L196 447.4H197V449.3H196Q157 438 136 430Z" fill="color-mix(in oklab, var(--cream) 85%, var(--glow))"/>
+<path d="M202 417.8H311L310 419.6H202Z" fill="color-mix(in oklab, var(--cream) 50%, var(--straw))"/>
+<path d="M196 447.4H317L316 449.3H196Z" fill="color-mix(in oklab, var(--cream) 50%, var(--straw))"/>
+<path d="M364 402L310 417.8V419.6Q345.1 409.3 364 402Z" fill="color-mix(in oklab, var(--amber) 70%, var(--gold))"/>
+<path d="M376 430L316 447.4V449.3Q355 438 376 430Z" fill="color-mix(in oklab, var(--amber) 70%, var(--gold))"/>
 <!-- The left panel, its window, and the shadow the roof casts on it. -->
 <path d="M150 206L203 221.6L212 399L168 386Z" fill="url(#ramp-16)"/>
 <path d="M174.4 376.5L165.6 280.5C163.5 257.1 168.5 241.1 177.8 231.7C189.1 247.2 196.8 267 198.2 290.1L203.8 385.2Z" fill="var(--umber)"/>
@@ -278,11 +278,11 @@
 <path d="M188 216C199 207.8 210 196.5 219.3 180.6C228.6 164.6 236.2 143.8 240.5 116.6L271.5 116.6C275.8 143.8 283.4 164.6 292.7 180.6C302 196.5 313 207.8 324 216Z" fill="url(#ramp-28)"/>
 <path d="M324 216C313 207.8 302 196.5 292.7 180.6C283.4 164.6 275.8 143.8 271.5 116.6L287 112C295.5 138 310.8 156.5 329.4 169.8C348 183 370 191 392 196Z" fill="url(#ramp-29)"/>
 <path d="M120 196L188 216L189.5 226.6L123 207Z" fill="url(#ramp-30)"/>
-<path d="M120 196.6L188 216.6" fill="none" stroke="var(--cream)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M120 196L188 215.5H189V217.7H188Q143.8 205 120 196Z" fill="var(--cream)"/>
 <path d="M188 216L324 216L322.5 226.6L189.5 226.6Z" fill="url(#ramp-31)"/>
-<path d="M188 216.6L324 216.6" fill="none" stroke="color-mix(in oklab, var(--cream) 70%, var(--straw))" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M188 215.5H325L324 217.7H188Z" fill="color-mix(in oklab, var(--cream) 70%, var(--straw))"/>
 <path d="M324 216L392 196L389 207L322.5 226.6Z" fill="url(#ramp-32)"/>
-<path d="M324 216.6L392 196.6" fill="none" stroke="color-mix(in oklab, var(--gold) 65%, var(--amber))" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M392 196L324 215.5V217.7Q368.2 205 392 196Z" fill="color-mix(in oklab, var(--gold) 65%, var(--amber))"/>
 <path d="M188 216C195.9 211.3 203.7 204.7 210.8 196C217.8 187.3 224.3 176.6 229.5 163.5C234.7 150.4 238.6 134.9 240.5 116.6C236.7 134.6 232 149.6 226.5 162.3C221.1 175 214.8 185.4 208.2 194C201.6 202.7 194.7 209.7 188 216Z" fill="var(--cream)"/>
 <path d="M324 216C317.3 209.7 310.4 202.7 303.8 194C297.2 185.4 290.9 175 285.5 162.3C280 149.6 275.3 134.6 271.5 116.6C273.4 134.9 277.3 150.4 282.5 163.5C287.7 176.6 294.2 187.3 301.2 196C308.3 204.7 316.1 211.3 324 216Z" fill="var(--straw)"/>
 <!-- The neck and its vents. -->
@@ -295,13 +295,13 @@
 <!-- The cap. -->
 <path d="M214 96C218 84 234 80 247 78L251.5 79.3C245 83.2 237 89.6 235 102.2Z" fill="url(#ramp-36)"/>
 <path d="M214 96L235 102.2L235.5 107L215 101Z" fill="color-mix(in oklab, var(--gold) 75%, var(--amber))"/>
-<path d="M214 96.4L235 102.6" fill="none" stroke="var(--cream)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M214 96L235 101.8H236V103.5H235Q221.3 99.7 214 96Z" fill="var(--cream)"/>
 <path d="M235 102.2C237 89.6 245 83.2 251.5 79.3L260.5 79.3C267 83.2 275 89.6 277 102.2Z" fill="url(#ramp-37)"/>
 <path d="M235 102.2L277 102.2L276.5 107L235.5 107Z" fill="color-mix(in oklab, var(--amber) 85%, var(--gold))"/>
-<path d="M235 102.6L277 102.6" fill="none" stroke="color-mix(in oklab, var(--cream) 65%, var(--straw))" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M235 101.8H278L277 103.5H235Z" fill="color-mix(in oklab, var(--cream) 65%, var(--straw))"/>
 <path d="M277 102.2C275 89.6 267 83.2 260.5 79.3L265 78C278 80 294 84 298 96Z" fill="url(#ramp-38)"/>
 <path d="M277 102.2L298 96L297 101L276.5 107Z" fill="color-mix(in oklab, var(--umber) 70%, var(--plum))"/>
-<path d="M277 102.6L298 96.4" fill="none" stroke="color-mix(in oklab, var(--gold) 55%, var(--amber))" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M298 96L277 101.8V103.5Q290.6 99.7 298 96Z" fill="color-mix(in oklab, var(--gold) 55%, var(--amber))"/>
 <!-- The glow, last: it spills over the edges of the window. -->
 <g style="mix-blend-mode:screen">
 <path d="M256 232C300 262 306 300 300 372L212 372C206 300 212 262 256 232Z" fill="color-mix(in oklab, var(--flame) 60%, var(--ember))" opacity="0.62" filter="url(#soft-15)"/>

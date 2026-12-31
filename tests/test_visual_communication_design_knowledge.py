@@ -28,7 +28,7 @@ def test_the_index_names_every_topic() -> None:
 
 def test_the_topic_names_every_drawing_of_the_level() -> None:
     topic = (KNOWLEDGE / "emblems-and-scenes.md").read_text(encoding="utf-8")
-    shipped = {file.name for file in LEVEL.iterdir()}
+    shipped = {file.name for kind in ("*.svg", "*.jpg") for file in LEVEL.glob(kind)}
     assert shipped
     assert {name for name in shipped if f"](lanterns/{name})" not in topic} == set()
 

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 12 512 512">
 <title>Lantern, cut paper</title>
 <desc>Asked for as "simple and playful, like shapes cut from coloured paper, no outlines and nothing shiny". One flat colour a sheet. The light makes only the shadow a sheet drops on the sheet below, by how far it stands off: three filters, lift1 to lift3.</desc>
 <style>:root{--night:#1c2150;--sea:#14788a;--foam:#a5d8cb;--plum:#6d2a5f;--coral:#e8553f;--tangerine:#f58f3b;--sun:#ffcb4f;--cream:#fff2d9;}.shade{flood-color:var(--night)}</style>
@@ -48,7 +48,7 @@
 <feMergeNode in="SourceGraphic"/>
 </feMerge>
 </filter>
-<filter id="tooth" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512" color-interpolation-filters="sRGB">
+<filter id="tooth" filterUnits="userSpaceOnUse" x="0" y="12" width="512" height="512" color-interpolation-filters="sRGB">
 <feTurbulence type="fractalNoise" baseFrequency=".62 .5" numOctaves="3" seed="4" result="t"/>
 <feDiffuseLighting in="t" surfaceScale=".16" diffuseConstant="1.385" lighting-color="#fff" result="l">
 <feDistantLight azimuth="235" elevation="46"/>
