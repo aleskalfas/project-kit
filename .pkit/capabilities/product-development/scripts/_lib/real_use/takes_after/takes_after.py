@@ -104,7 +104,8 @@ class Link:
 
     def differing(self, now: Iterable[OfAThing]) -> tuple[Differs, ...]:
         """Each part whose statements the link is compared by read otherwise in `now`, what the
-        field says of the same thing and its pieces, than in what the link keeps."""
+        field says of the same thing and its pieces, than in what the link keeps. A statement moved
+        to a piece differs at both, and another order of the same statements is no difference."""
         kept, stands = by_thing(self.said), by_thing(now)
         found: list[Differs] = []
         for thing_id, one in {**kept, **stands}.items():
@@ -113,7 +114,7 @@ class Link:
             found += [
                 Differs(one.thing, part, was.get(part, ()), reads.get(part, ()))
                 for part in field_said.PARTS
-                if was.get(part, ()) != reads.get(part, ())
+                if not _alike(part, was.get(part, ()), reads.get(part, ()))
             ]
         return tuple(found)
 
@@ -175,6 +176,11 @@ def _link(entry: Mapping[str, Any], at: str, present: Mapping[int, str], field: 
         dropped=_dropped(entry),
         set_aside=field.set_aside(thing_id),
     )
+
+
+def _alike(part: str, one: tuple[Said, ...], other: tuple[Said, ...]) -> bool:
+    """Whether a part says the same twice. Only how the pieces worked together has an order."""
+    return one == other if part == field_said.WORKED_TOGETHER else set(one) == set(other)
 
 
 def _mentions(value: object, field: Field) -> tuple[Mention, ...]:

@@ -389,7 +389,16 @@ def _of_another_model(here: World) -> None:
     in_part(here, "went-wrong", said_of("Let go, it flew up.", "repair-notes", LEVERS), number=6)
 
 
-@pytest.mark.parametrize("case", [_another_source, _read_as_another, _of_another_model])
+def _another_order(here: World) -> None:
+    place = side()
+    del place["used-things"][5]["how-worked"][2]
+    place["used-things"][5]["how-worked"].reverse()
+    lay(here, place)
+
+
+@pytest.mark.parametrize(
+    "case", [_another_source, _read_as_another, _of_another_model, _another_order]
+)
 def test_what_no_link_is_compared_by_is_told_as_no_change(
     here: World, case: Callable[[World], None]
 ) -> None:
