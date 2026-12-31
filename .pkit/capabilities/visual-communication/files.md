@@ -297,6 +297,9 @@ pkit:
         - visual-communication:DEC-097#1
         - visual-communication:DEC-097#2
         - visual-communication:DEC-097#3
+        - visual-communication:DEC-097#4
+        - visual-communication:DEC-097#6
+        - visual-communication:DEC-097#8
       artefact:
         - .pkit/cli/README.md#validate
         - .pkit/permissions/README.md#the-agent-workspace
@@ -356,7 +359,7 @@ The commands list the location's files as git sees them: tracked files, and untr
 
 ### The browser
 
-The configuration may name the browser of the viewing step, under the key `browser`, in place of the first browser it finds (DEC-020 point 7). Name a pinned build this way, for one:
+The configuration may name the browser of the viewing step and of a drawing's picture, under the key `browser`, in place of the first browser it finds (DEC-020 point 7). Name a pinned build this way, for one:
 
 ```yaml
 browser: ~/browsers/chromium/chrome
@@ -562,7 +565,7 @@ lock:
 | `modes` | no | For each axis, the modes the piece is drawn in: a list, or `all`, every mode its brand, or a brand it builds on, gives there, its default among them, read under the piece's lock. `all` on a size axis the brand gives none of draws the axis's default. An axis it leaves out is drawn in its default (DEC-005 point 6). |
 | `cases` | no | The cases a catalogue draws of each component its content lists, where its top marks a list as its catalogue's: `full`, or a mapping of `states`, `options` and `cross` ([A catalogue's cases](#a-catalogues-cases)). Another top refuses it. |
 | `pinned` | no | `true` pins a draft's lock. No other state reads it. |
-| `produced` | no | Each picture a producer makes for the piece (*Declaring a produced output* in *What is made from a piece*). |
+| `produced` | no | Each picture a producer makes for the piece that the piece declares itself, so not a drawing's (*Declaring a produced output* in *What is made from a piece*). |
 | `accept-losses` | no | The losses of a plugin a person accepted (*Accepting a loss* in *What is made from a piece*). |
 | `copy-place` | no | The folder a published piece's current copy lies in, in place of the piece's folder. It is a path from the repository's root (*The current copy* in *What is made from a piece*). |
 | `lock` | no | The version of each library the piece uses. A draft's render writes it. |
