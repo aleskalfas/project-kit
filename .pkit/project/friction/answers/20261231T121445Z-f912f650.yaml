@@ -118,9 +118,8 @@ answers:
       - 20261231T010947Z-598aa0dd.yaml
       - 20261231T101611Z-c0be092c.yaml
     revalidated:
-      at: 2026-12-31T11:08:44Z
-      outcome: unchanged
-      unchanged-because: "Read as it stands once the page of all of a product's pictures and the explorer's word on it are described, against DEC-016 and its edits to DEC-001, DEC-002, DEC-004, DEC-006, DEC-007, DEC-012 and DEC-014. They decide what an element takes after, and no command, schema, page or agent does any of it yet. The page of all pictures leads from a used thing to its pictures and names no element, so DEC-016 changes nothing said of it. What else the README says describes what is built, and still holds of it: a request brings the elements, the notes and the field pictures you name, the sketcher reads no research, nothing rests on a field place, and a split leaves the field places and the models with the original. The deferrals name each passage the records now go beyond, with the Task that builds and describes it: #4375 the links and their commands, #4376 when a link needs a look, #4377 what a sketch request brings and the sketcher reads. The earlier deferrals stand, but for the two that waited for the page of all pictures, which is built and described."
+      at: 2026-12-31T12:14:45Z
+      outcome: updated
       deferred:
         - anchor:
             kind: record
@@ -137,7 +136,7 @@ answers:
         - anchor:
             kind: record
             value: product-development:DEC-002
-          reason: "The README's account of the files, the references, the errors and the status lacks fact reviews and readings, as DEC-015 has DEC-002 say. #4362 builds the readings and #4363 the reviews, and each describes its own. The error for a number given twice is built and described. — also: The README's account of the files, the references, the errors and the warnings lacks what an element takes after. #4375 builds the file of links with its references and errors, #4376 when a link needs a look, and #4377 the file of what a sketch request brings. Each describes its own."
+          reason: "The README's account of the files, the references, the errors and the status lacks fact reviews, as DEC-015 has DEC-002 say. #4363 builds the reviews and describes them. A reading is built, and described among the files. — also: The README's account of the files, the references, the errors and the warnings lacks what an element takes after. #4375 builds the file of links with its references and errors, #4376 when a link needs a look, and #4377 the file of what a sketch request brings. Each describes its own."
         - anchor:
             kind: record
             value: product-development:DEC-002#11
@@ -145,11 +144,11 @@ answers:
         - anchor:
             kind: record
             value: product-development:DEC-002#2
-          reason: "The README does not name a fact review and a reading among what an agent writes through a command. #4362 builds the reading and #4363 the review, and each describes its own."
+          reason: "The README does not name a fact review among what an agent writes through a command. #4363 builds the review and describes it. It says of a reading that a command writes it from what an agent answered."
         - anchor:
             kind: record
             value: product-development:DEC-002#3
-          reason: "The README's layout of a product's folder shows no fact review and no reading. #4362 builds the reading's file and #4363 the review's, and each describes its own. — also: The README's layout of a product's folder shows no file of links. #4375 builds the file and describes it."
+          reason: "The README's layout of a product's folder shows no fact review. #4363 builds the review's file and describes it. The folder of readings is shown. — also: The README's layout of a product's folder shows no file of links. #4375 builds the file and describes it."
         - anchor:
             kind: record
             value: product-development:DEC-002#4
@@ -181,11 +180,11 @@ answers:
         - anchor:
             kind: record
             value: product-development:DEC-006
-          reason: "The README does not say that a split leaves the fact reviews and the readings with the original. #4362 builds the readings and #4363 the reviews, and each describes its own. — also: The README does not say that a split leaves what the elements take after with the original. #4375 builds the links, has a split copy none, and describes it."
+          reason: "The README does not say that a split leaves the fact reviews with the original. #4363 builds the reviews and describes them. It says so of the readings. — also: The README does not say that a split leaves what the elements take after with the original. #4375 builds the links, has a split copy none, and describes it."
         - anchor:
             kind: record
             value: product-development:DEC-006#6
-          reason: "The README's account of a split does not say that the fact reviews and the readings stay with the original. #4362 builds the readings and #4363 the reviews, and each describes its own. — also: The README's list of what a split leaves with the original lacks what its elements take after. #4375 builds the links, has a split copy none, and describes it."
+          reason: "The README's account of a split does not say that the fact reviews stay with the original. #4363 builds the reviews and describes them. It says so of the readings. — also: The README's list of what a split leaves with the original lacks what its elements take after. #4375 builds the links, has a split copy none, and describes it."
         - anchor:
             kind: record
             value: product-development:DEC-007
@@ -193,7 +192,7 @@ answers:
         - anchor:
             kind: record
             value: product-development:DEC-007#10
-          reason: "The README's account of what the sketcher never reads lacks a fact review and a reading. #4362 builds the readings and #4363 the reviews, and each describes its own. — also: The README's account of what the sketcher reads lacks its request's file of what its elements take after, and that it opens no field place and not the product's file of links. #4377 builds it and describes it."
+          reason: "The README's account of what the sketcher never reads lacks a fact review. #4363 builds the reviews and describes them. A reading is named there. — also: The README's account of what the sketcher reads lacks its request's file of what its elements take after, and that it opens no field place and not the product's file of links. #4377 builds it and describes it."
         - anchor:
             kind: record
             value: product-development:DEC-007#5
@@ -210,14 +209,6 @@ answers:
             kind: record
             value: product-development:DEC-007#9
           reason: "The README does not say that the guide shows what the fact review found before it asks for your yes. #4365 builds it and describes what you see."
-        - anchor:
-            kind: record
-            value: product-development:DEC-011
-          reason: "Deferred until #4357 describes the guide sending the page of all of a product's pictures, which runs one script. What the README says of the pages sent today stands."
-        - anchor:
-            kind: record
-            value: product-development:DEC-011#5
-          reason: "Deferred until #4357 describes how the guide sends the page of all of a product's pictures, which opens without a script and says that search then does not work. What the README says of the page itself, and of the pages sent today, stands."
         - anchor:
             kind: record
             value: product-development:DEC-012
