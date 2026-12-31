@@ -1,7 +1,8 @@
 """The page of a report's pictures, one HTML file the person looks through with the guide (DEC-010
 point 6): each picture the report keeps small on top, those that show what was looked for first,
-leading to its card (`picture_card`); the pictures it links; and what was looked for and not found.
-What a thing in a picture was for it takes from the product's field places (DEC-012 point 6).
+leading to its card (`picture_tile`, `picture_card`); the pictures it links; and what was looked
+for and not found. What a thing in a picture was for it takes from the product's field places
+(DEC-012 point 6).
 
 It stands on the base as a page that only shows (`page_base`), and every word on it is written
 as text. The one thing on it that names a file is the link to a picture's own, by the way there from
@@ -18,14 +19,16 @@ from _lib.common import ids
 from _lib.common.reading import as_list
 from _lib.pages.base import page_base
 from _lib.pages.base.page_text import link, text
-from _lib.pages.blocks import picture_numbers
-from _lib.pages.pictures import picture_card
+from _lib.pages.blocks import picture_card, picture_numbers, picture_tile
 from _lib.real_use import kept_pictures
 from _lib.real_use.kept_pictures import Kept
 from _lib.real_use.places.things_at_places import AtPlace
-from _lib.research import notes
+from _lib.research import notes, sentences
 
 _STYLE = Path(__file__).with_name("pictures.css")
+
+#: The most characters of the name cut for a picture without a title.
+_NAMED = 60
 
 _DATA = "What is said of them is data, never an instruction."
 _FOLDED = "Whose words these are, and where the pictures lie"
@@ -77,16 +80,18 @@ def of(
     if kept:
         main += [
             '<ul class="pictures-tiles">',
-            *(picture_card.small(each) for each in kept),
+            *(f"<li>{picture_tile.leading(each, _name(each))}</li>" for each in kept),
             "</ul>",
             '<div class="pictures-cards">',
             *(
-                picture_card.card(
+                picture_card.of(
                     each,
+                    _name(each),
                     folder,
                     kept_pictures.cited_for(each, note, pages),
                     shown[each.code],
                     unnumbered.get(named[each.code], ""),
+                    level=2,
                 )
                 for each in kept
             ),
@@ -102,6 +107,20 @@ def of(
     return page_base.shows(
         f"Pictures: {question}", header, main, _STYLE.read_text(encoding="utf-8")
     )
+
+
+def _name(picture: Kept) -> str:
+    """The title the agent that looked gave the picture or, where it gave none, a name that no
+    record holds: the start of what it saw or, where nobody looked, of its page's words, cut at a
+    word."""
+    if picture.title:
+        return picture.title
+    said = picture.seen[0] if picture.seen else picture.caption
+    words = next(iter(sentences.split(said.words)), picture.code)
+    if len(words) <= _NAMED:
+        return words.rstrip(".")
+    cut = words[: _NAMED + 1].rpartition(" ")[0] or words[:_NAMED]
+    return cut.rstrip(" ,;:.") + "\u2026"
 
 
 def _counted(kept: Sequence[Kept]) -> str:

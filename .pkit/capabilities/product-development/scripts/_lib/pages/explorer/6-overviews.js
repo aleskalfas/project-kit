@@ -13,11 +13,24 @@ function elementItem(id) {
   return thing(id, {}, about(id), note(`${capital(count(it.views.length, 'view', 'views'))} · ${count(it.shown_in.filter(each => each.latest).length, 'sketch', 'sketches')}`));
 }
 const sketchCard = id => h('article', { class: 'explorer-card' }, thing(id, {}, about(id)), sketches[id].versions.length ? sketchFrame(sketches[id].versions.at(-1).id) : lacking('It holds no version.'));
+/* the pictures the research kept, none of which is here: how many, and how to see them on the computer and away from it */
+function picturesKept({ many, page }) {
+  const command = h('code', {}, 'pkit product research show-pictures ', h('span', { class: 'explorer-option' }, `--product ${product}`));
+  return boxed('Pictures from research', h('div', { class: 'explorer-pictures' },
+    whole(`The research reports of this product keep ${count(many, 'picture', 'pictures')}.`),
+    page ? block('way', { address: page, words: many === 1 ? 'See the picture' : 'See all the pictures' })
+      : [whole(`To see ${many === 1 ? 'it' : 'them all on one page'}, run this on the computer:`), whole(command)],
+    note(page && 'This link works on the computer. ', 'On a phone, ask the guide for the page of all pictures, and it sends it to you.')));
+}
 function startPage() {
+  const drawn = Object.keys(sketches);
   return [
-    title(capital(plain(product)), 'Everything this product’s sketches are made of: its elements, the sketches that show them, and the requests they were drawn for. Every name leads to a page of its own.'),
+    title(capital(plain(product)), drawn.length
+      ? 'Everything this product’s sketches are made of: its elements, the sketches that show them, and the requests they were drawn for. Every name leads to a page of its own.'
+      : 'This product has no sketch yet. Once one is drawn, it shows here, with the elements in it and the request it was drawn for.'),
+    data.pictures.many > 0 && read(picturesKept(data.pictures)),
     data.looks.length > 0 && read(marked(block('way-as-held', { address: '#looks', words: 'Needs a look' }), items(data.looks.map(needing)))),
-    wide('Sketches', Object.keys(sketches).length ? h('div', { class: 'explorer-cards' }, Object.keys(sketches).map(sketchCard)) : note('Nothing has been sketched yet.')),
+    drawn.length > 0 && wide('Sketches', h('div', { class: 'explorer-cards' }, drawn.map(sketchCard))),
     section('Elements', data.tree.length ? nested(data.tree, elementItem) : note('No element is written yet.')),
     section('Requests', Object.keys(requests).length ? items(Object.keys(requests).map(id => thing(id, {}, about(id)))) : note('No sketch has been asked for yet.')),
   ];

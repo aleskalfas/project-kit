@@ -645,7 +645,7 @@ DRAWN = """(figure) => {
         const svg = part.querySelector('svg'), to = svg.getScreenCTM();
         const at = (x, y) => [
             x.baseVal.value * to.a + to.e - img.x, y.baseVal.value * to.d + to.f - img.y];
-        const plain = svg.querySelector('.picture-numbers-inner');
+        const plain = svg.querySelector('g');
         const number = part.querySelector('.picture-numbers-number');
         const box = number.getBoundingClientRect();
         numbers[number.textContent] = {
@@ -750,7 +750,7 @@ def test_the_way_to_a_guess_is_a_broken_line(placed: World, shared: Any) -> None
     page = shared.open(page_of(placed), (360, 740))
     broken = page.ask(
         "() => [...document.querySelectorAll('#pic-002 .picture-numbers-place')].filter(each =>"
-        " getComputedStyle(each.querySelector('.picture-numbers-inner line'))"
+        " getComputedStyle(each.querySelector('g > line'))"
         ".strokeDasharray !== 'none')"
         ".map(each => each.querySelector('.picture-numbers-number').textContent)"
     )

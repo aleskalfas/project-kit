@@ -1,0 +1,5 @@
+/* How a picture shows what was looked for, and that it is told anew. */
+.picture-state{font-size:14px}
+.picture-state-full{color:#17693a}
+.picture-state-part{color:var(--base-doubt)}
+.picture-state-new{color:var(--base-accent);font-weight:600}

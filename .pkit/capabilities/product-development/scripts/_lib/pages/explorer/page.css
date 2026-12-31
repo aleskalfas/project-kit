@@ -35,6 +35,9 @@
 .explorer-lead{max-width:76ch}
 .explorer-chain{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;color:var(--base-soft)}
 .explorer-box-head{margin-bottom:6px}
+.explorer-pictures{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+/* A command's option, whole on one line where it fits, so that its two dashes keep their word. */
+.explorer-option{display:inline-block;max-width:100%}
 .explorer-two,.explorer-side{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:18px 44px}
 
 /* A thing in a list, which leads to its page from anywhere on it. */
