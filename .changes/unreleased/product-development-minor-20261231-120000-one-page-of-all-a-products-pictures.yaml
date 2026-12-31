@@ -1,0 +1,23 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  One command builds one page of every picture a product's reports keep
+  (#4355, DEC-010 point 10): `pkit product research show-pictures --product
+  <product>`. Say ten reports on a café's old espresso machines keep 150
+  pictures, and you recall a hand wheel. You search for it, tap the picture, and
+  have its label to name it by. The page opens with the explorations, one at a
+  time, their reports in groups by the model they asked about. A picture stands
+  small until you tap it, and then shows all that its report's page says of it.
+  Where a field place names a picture, each used thing leads to its pictures
+  from every report. The search takes a word in its plural, joined or apart, and
+  the other names field places give a thing. Everything but the search and the
+  filters works in a viewer that runs no script. The page holds smaller copies,
+  made with the imaging library that your yes to pictures installs, so that it
+  can be sent. The command says how large it is and, above 15 MB, names a page
+  for each exploration, `--exploration <id>`. `remove-pictures` takes these
+  pages away too. The page of one report stays as it is. The modules that write
+  a picture's card moved from `scripts/_lib/pages/pictures/` to
+  `scripts/_lib/pages/blocks/`, and an upgrade removes the old ones an earlier
+  candidate may have left.

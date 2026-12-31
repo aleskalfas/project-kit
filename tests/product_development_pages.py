@@ -1,20 +1,23 @@
 """The pages product-development builds for a person, as the tests of their shared base find them
-(ADR-128): both pages that only show, built from the café, and the sketch explorer, built from the
-coffee cart, each with all that stands on it at once; the windows each page is held to; and what of
-a page falls short of a small screen there; and how to draw a page once more, from what its command
-gave it alone."""
+(ADR-128): both pages that only show and the page that finds, built from the café, and the sketch
+explorer, built from the coffee cart, each with all that stands on it at once; the windows each page
+is held to; and what of a page falls short of a small screen there; and how to draw a page once
+more, from what its command gave it alone."""
 
 from __future__ import annotations
 
 import contextlib
+import io
 import webbrowser
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
+from PIL import Image
 
 from tests import product_development_world as pd
+from tests import test_product_development_all_pictures as every
 from tests import test_product_development_explore as cart
 from tests import test_product_development_picture_purposes as purposes
 from tests import test_product_development_pictures_page as pictures
@@ -53,6 +56,7 @@ SAID = {"by": pd.PERSON, "on": "2026-12-12"}
 #: The module that draws each page, as the page's command holds it.
 DRAWS = {
     "pictures": pd.SCRIPT["research_show_pictures"].pictures_page,
+    "all-pictures": pd.SCRIPT["research_show_pictures"].all_pictures_page,
     "places": pd.SCRIPT["place_show"].places_page,
     "explorer": pd.SCRIPT["explore"].explorer_page,
 }
@@ -78,12 +82,15 @@ def drawn() -> Iterator[dict[str, Callable[[], str]]]:
 
 
 def pages(root: Path) -> dict[str, str]:
-    """Each page that only shows, by the name its own style has, built in projects under `root`."""
+    """Each page laid out in advance, by the name its own style has, built in projects under
+    `root`: both that only show, and the one that finds."""
     with pytest.MonkeyPatch.context() as patch:
         of_a_report = _page_of_pictures(_world(root / "pictures", patch))
     with pytest.MonkeyPatch.context() as patch:
         of_places = _page_of_places(_world(root / "places", patch))
-    return {"pictures": of_a_report, "places": of_places}
+    with pytest.MonkeyPatch.context() as patch:
+        of_all = _page_of_all_pictures(_world(root / "all-pictures", patch), patch)
+    return {"pictures": of_a_report, "places": of_places, "all-pictures": of_all}
 
 
 def _world(root: Path, patch: pytest.MonkeyPatch) -> World:
@@ -122,6 +129,53 @@ def _page_of_pictures(here: World) -> str:
     ok(here, "research_look_again", f"{REPORT}--pic-005", DECIDED)
     (here.root / pictures.PICTURES / "pic-005.png").unlink()
     return pictures.page_of(here)
+
+
+class Copying:
+    """The imaging library as a page of samples needs it: in this process, with none started."""
+
+    def __init__(self, _limits: Any) -> None:
+        pass
+
+    def __enter__(self) -> Copying:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        pass
+
+    def copy(self, file: bytes, size: Any) -> Any:
+        copied, out = Image.open(io.BytesIO(file)), io.BytesIO()
+        copied.thumbnail((size.longer_side, size.longer_side))
+        copied.save(out, "WEBP", quality=size.quality)
+        made = pd.LIB["page_copies"].picture_copies.Copy
+        return made(out.getvalue(), *copied.size)
+
+
+def _page_of_all_pictures(here: World, patch: pytest.MonkeyPatch) -> str:
+    """Two explorations, one with its reports in groups; used things, one with another name; a
+    picture of each way to show what was looked for, one nobody looked at, one whose words address
+    whoever looks, and one with no file here; and words no line holds wherever one stands."""
+    patch.setattr(pd.LIB["page_copies"], "PictureCopies", Copying)
+    every.with_many_reports(here)
+    file = every.record_of(every.PUMP)
+    record = here.read(file)
+    shown, warned, unseen = record["pictures"]
+    shown["caption"] = shown["description"]["title"] = LONG
+    shown["description"]["things"] = purposes.IN_THE_BAR
+    shown["description"]["against-looked-for"]["shown"] = "in-part"
+    shown["models"] = {"shows": [{"model": GAGGIA, "from": "page"}]} | SAID
+    warned["description"]["to-the-viewer"] = {"any": True, "asks": LONG}
+    del unseen["description"]
+    unseen["not-looked-at"] = {"why": "no-run", "words": LONG, "told": LONG}
+    write(here.root, file, record)
+    note = here.read(f"{every.FOLDER}/notes/{every.SHARED}.yaml")
+    write(here.root, f"{every.FOLDER}/notes/{every.SHARED}.yaml", note | {"question": LONG})
+    (here.root / every.folder_of(every.LIGHTS) / "pic-002.png").unlink()
+    place = side()
+    place["used-things"][0]["other-names"] = [{"name": LONG, "sources": ["lever-manual"]}]
+    lay(here, place)
+    ok(here, "research_show_pictures", "--product", every.PRODUCT, "--no-open")
+    return (here.root / every.PAGE).read_text(encoding="utf-8")
 
 
 def _page_of_places(here: World) -> str:

@@ -1,9 +1,9 @@
 """The base product-development's pages for a person stand on (`page_base.py`, ADR-128): its
-outer page in two kinds, each under its own policy and with every shared look; that each look
+outer page in three kinds, each under its own policy and with every shared look; that each look
 stays in its block or its page (point 5), and each block is written only where it is made (point 4);
 that the sketch explorer stands on it as the page that works, its scripts filling the templates the
 base puts there (point 3); that a page only draws, from what its command gave it (ADR-129 point 3);
-and that all three pages work on a phone (point 6).
+and that every page works on a phone (point 6).
 
 Each style in `pages/` of the shared code is held to point 5, and so is each style a command makes.
 The last tests need a browser."""
@@ -46,12 +46,12 @@ SHARED = {"base": FOLDER / "base/base.css"} | {
 }
 #: Each page's own style, by what its names begin with, which is the name of the page's folder.
 OWN = {
-    file.parent.name: file
+    file.parent.name.replace("_", "-"): file
     for file in sorted(FOLDER.glob("*/*.css"))
     if file.parent.name not in ("base", "blocks")
 }
 CODES = {**SHARED, **OWN}
-PAGES = ("pictures", "places")
+PAGES = ("pictures", "places", "all-pictures")
 
 _NAME = re.compile(r"[.#](-?[A-Za-z_][\w-]*)")
 _BRACKETS = re.compile(r"\[[^\]]*\]")
@@ -83,7 +83,7 @@ def working(tmp_path_factory: pytest.TempPathFactory) -> Built:
 
 @pytest.fixture(scope="module")
 def pages(showing: Built) -> dict[str, str]:
-    """Both pages that only show, by the name each one's own style has."""
+    """The pages laid out in advance, by the name each one's own style has."""
     return showing.pages
 
 
@@ -116,7 +116,7 @@ def made_by_the_command(page: str) -> str:
 
 
 @pytest.mark.parametrize(
-    ("name", "built"), [("pictures", "showing"), ("places", "showing"), ("explorer", "working")]
+    ("name", "built"), [*((name, "showing") for name in PAGES), ("explorer", "working")]
 )
 def test_a_page_is_drawn_the_same_once_the_files_it_came_from_are_gone(
     name: str, built: str, request: pytest.FixtureRequest
@@ -167,6 +167,22 @@ def test_a_page_that_only_shows_runs_no_script_and_one_that_works_only_what_it_h
     assert "document.title = 'Bells';" in script.code
 
 
+def test_a_page_that_finds_runs_the_one_script_its_policy_names_and_loads_nothing(
+    shared: Any,
+) -> None:
+    script = "document.title = 'Café\u2026';\n"
+    finds = page_base.finds("Bicycles", ["<h1>Bicycles</h1>"], ["<p>A bell.</p>"], script, "")
+    shows = page_base.shows("Bicycles", ["<h1>Bicycles</h1>"], ["<p>A bell.</p>"], "")
+    admitted = policy(finds).pop("script-src", "")
+    assert re.fullmatch(r"'sha256-[\w+/]+=*'", admitted)
+    assert policy(finds) == {**policy(shows), "script-src": admitted}
+    planted = finds.replace("</main>", "<script>document.title = 'Other';</script></main>")
+    for page in (finds, planted):
+        assert shared.open(page).ask("() => document.title") == "Café\u2026"
+    changed = finds.replace("Café", "Cafe")
+    assert shared.open(changed).ask("() => document.title") == "Bicycles"
+
+
 def test_a_page_that_works_is_held_as_the_saved_sketches_that_play_in_it_are() -> None:
     assert sketch_page.POLICY == page_base.WORKS
 
@@ -197,7 +213,11 @@ def test_the_explorers_scripts_ask_for_each_block_the_base_holds_empty_and_for_n
 
 def test_every_page_holds_every_shared_look_the_bases_first_and_its_own_last() -> None:
     own = ".bicycles-bell{color:#000}\n"
-    for page in (page_base.shows("B", [], [], own), page_base.works("B", "", "", own)):
+    for page in (
+        page_base.shows("B", [], [], own),
+        page_base.finds("B", [], [], "", own),
+        page_base.works("B", "", "", own),
+    ):
         style, shared = looks(page), [_read(file) for file in SHARED.values()]
         assert len(shared) > 3 and all(shared)
         places = [style.find(each) for each in shared]
@@ -206,10 +226,13 @@ def test_every_page_holds_every_shared_look_the_bases_first_and_its_own_last() -
 
 
 @pytest.mark.parametrize("name", PAGES)
-def test_both_pages_that_only_show_stand_on_the_base(pages: dict[str, str], name: str) -> None:
+def test_the_pages_laid_out_in_advance_stand_on_the_base(pages: dict[str, str], name: str) -> None:
     held = looks(pages[name])
     assert all(_read(file) in held for file in SHARED.values())
-    assert policy(pages[name]) == policy(page_base.shows("", [], [], ""))
+    held_to = policy(pages[name])
+    assert ("script-src" in held_to) == (name == "all-pictures")
+    held_to.pop("script-src", None)
+    assert held_to == policy(page_base.shows("", [], [], ""))
     assert {"base", name} <= shown_on(pages[name], name) <= {*SHARED, name}
 
 
@@ -231,10 +254,11 @@ def test_a_page_that_has_moved_holds_no_look_but_the_shared_ones_and_its_own(
     assert looks(pages[name]).lstrip("\n") == held
 
 
-@pytest.mark.parametrize("name", PAGES)
+@pytest.mark.parametrize("name", ["pictures", "places"])
 def test_each_photos_data_stands_in_a_page_twice_at_the_most(
     pages: dict[str, str], name: str
 ) -> None:
+    """The page of all pictures holds two copies of each instead, which its own tests count."""
     photos = re.findall(r"data:image/\w+;base64,([\w+/=]+)", pages[name])
     assert len(set(photos)) > 1
     assert all(photos.count(each) <= 2 for each in set(photos))
@@ -276,7 +300,7 @@ def test_a_style_names_and_styles_only_what_is_its_own(code: str) -> None:
 @pytest.mark.parametrize("name", PAGES)
 def test_so_does_a_style_a_command_makes(pages: dict[str, str], name: str) -> None:
     made = made_by_the_command(pages[name])
-    assert bool(named(stylesheet.read(made))) == (name == "places")
+    assert bool(named(stylesheet.read(made))) == (name != "pictures")
     assert list(faults(made, name)) == []
 
 

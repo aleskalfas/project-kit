@@ -95,7 +95,7 @@ def _line(anchor: str, thing: Thing, beside: str, *, numbered: bool, leads: bool
         said = f'<span class="{_number_look(thing)}">{thing.number}</span> {said}'
     elif numbered:
         said = f'<span class="picture-numbers-blank"></span>{said}'
-    if numbered:
+    if numbered and beside:
         look += " picture-numbers-row-numbered"
     under = f'<div class="picture-numbers-beside">{beside}</div>' if beside else ""
     if thing.number is None or not leads:
@@ -130,8 +130,8 @@ def _beside(anchor: str, thing: Thing, stand: Stand) -> str:
     return (
         f'<span class="{look}" id="{_place_id(anchor, thing)}">'
         '<svg class="picture-numbers-lines" aria-hidden="true">'
-        f'<use class="picture-numbers-edge" href="#{way}"/><g class="picture-numbers-inner">'
-        f'<g id="{way}">{_lines(thing, stand)}</g></g></svg>'
+        f'<use class="picture-numbers-edge" href="#{way}"/>'
+        f'<g id="{way}">{_lines(thing, stand)}</g></svg>'
         f'<a class="{_number_look(thing)}" href="#{_line_id(anchor, thing)}" '
         f'aria-label="{escape(name)}" style="left:{stand.across:.2f}%">{thing.number}</a></span>'
     )

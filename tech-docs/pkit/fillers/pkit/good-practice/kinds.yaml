@@ -59,6 +59,11 @@ value:
       - .pkit/capabilities/product-development/scripts/_lib/pages/blocks/picture_state.py
       - .pkit/capabilities/product-development/scripts/_lib/pages/blocks/picture_tile.py
       - .pkit/capabilities/product-development/scripts/_lib/pages/pictures/pictures_page.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/all_pictures/all_pictures_page.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/all_pictures/page_choices.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/all_pictures/picture_finder.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/all_pictures/picture_topics.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/all_pictures/pictures_by_thing.py
       - .pkit/capabilities/product-development/scripts/_lib/pages/places/place_pictures.py
       - .pkit/capabilities/product-development/scripts/_lib/pages/places/place_section.py
       - .pkit/capabilities/product-development/scripts/_lib/pages/places/places_page.py

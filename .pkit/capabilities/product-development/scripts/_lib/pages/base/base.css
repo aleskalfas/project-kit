@@ -34,6 +34,10 @@ summary{cursor:pointer}
 .base-page-head{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding-top:20px}
 .base-page-main{padding-bottom:60px}
 
+/* The page that finds: a bar of its own may stay on top, so what a link or its script brings into
+   view stands clear of one. */
+.base-finds{scroll-padding-top:52px}
+
 /* Quiet words, words that warn, and words that stand apart: `note`, `warning` and `notice`.
    <p class="base-note">, <p class="base-warning">, <p class="base-notice base-notice-doubt"> */
 .base-note{color:var(--base-soft);font-size:14px}
@@ -76,18 +80,17 @@ summary{cursor:pointer}
 
 /* Facts, each under its name, or beside it where it is short, or beside it in a wide window by
    `base-facts-beside`: `facts` and `fact`.
-   <dl class="base-facts"><div class="base-fact"><dt class="base-fact-name"></dt>
-   <dd class="base-fact-held"></dd></div></dl> */
+   <dl class="base-facts"><div><dt></dt><dd></dd></div></dl>, a short one in
+   <div class="base-fact-short"> */
 .base-facts{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
-.base-fact{min-width:0}
-.base-fact-name{margin-bottom:3px;color:var(--base-soft);font-size:14px}
-.base-fact-held{min-width:0}
-.base-fact-short{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}
-.base-fact-short>.base-fact-name{margin-bottom:0}
+.base-facts>div,.base-facts>div>dd{min-width:0}
+.base-facts>div>dt{margin-bottom:3px;color:var(--base-soft);font-size:14px}
+.base-facts>.base-fact-short{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}
+.base-facts>.base-fact-short>dt{margin-bottom:0}
 .base-facts-beside{gap:0}
-.base-facts-beside>.base-fact{padding:8px 0}
-.base-facts-beside>.base-fact+.base-fact{border-top:1px solid var(--base-line)}
+.base-facts-beside>div{padding:8px 0}
+.base-facts-beside>div+div{border-top:1px solid var(--base-line)}
 @media (min-width:900px){
-.base-facts-beside>.base-fact{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:16px;align-items:baseline}
-.base-facts-beside>.base-fact>.base-fact-name{margin-bottom:0}
+.base-facts-beside>div{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:16px;align-items:baseline}
+.base-facts-beside>div>dt{margin-bottom:0}
 }

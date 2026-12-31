@@ -1,0 +1,66 @@
+/* What the page of all pictures has of its own, over the base and the blocks. */
+
+/* What is chosen: a field, unseen, beside the label that ticks it (`page_choices.py`). */
+.all-pictures-choice{position:absolute;top:0;left:0;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.all-pictures-press{color:var(--base-accent);cursor:pointer;text-decoration:underline}
+.all-pictures-back,.all-pictures-bar>.all-pictures-press{display:flex;align-items:center;width:fit-content;min-height:44px}
+
+/* The search and the filters, there once the script runs. */
+.all-pictures-finder:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:8px 0;padding:12px;background:var(--base-paper);border:1px solid var(--base-line);border-radius:10px}
+.all-pictures-field{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;color:var(--base-soft);font-size:14px}
+.all-pictures-input{min-width:0;min-height:44px;padding:8px 10px;border:1px solid #8a93a1;border-radius:8px;background:var(--base-paper);color:var(--base-ink);font:inherit;font-size:16px}
+.all-pictures-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
+.all-pictures-answer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;min-height:44px}
+.all-pictures-found{flex:1 1 200px}
+.all-pictures-clear{color:var(--base-accent);cursor:pointer}
+
+/* The menu. Each entry holds what it opens, and all entries go once one is chosen. */
+.all-pictures-views{position:relative;margin-top:14px}
+.all-pictures-topics,.all-pictures-things{display:flex;flex-direction:column;list-style:none}
+.all-pictures-topic,.all-pictures-by-thing,.all-pictures-thing{position:relative;min-width:0}
+.all-pictures-entry{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin-bottom:10px;padding:16px;background:var(--base-paper);border:1px solid var(--base-line);border-inline-start:4px solid var(--base-accent);border-radius:10px;cursor:pointer}
+.all-pictures-entry-title{color:var(--base-accent);font-size:19px;line-height:1.3}
+.all-pictures-choice:focus-visible+.all-pictures-entry,.all-pictures-views:has(>.all-pictures-choice:focus-visible){outline:2px solid var(--base-accent);outline-offset:2px}
+.all-pictures-held,.all-pictures-finding .all-pictures-by-thing{display:none}
+.all-pictures-views:is(.all-pictures-finding,:has(.all-pictures-topics .all-pictures-choice[name=all-pictures-view]:checked)) .all-pictures-entry{display:none}
+:is(.all-pictures-topic,.all-pictures-by-thing,.all-pictures-thing):has(>.all-pictures-choice:checked)>.all-pictures-held{display:block}
+
+/* The list of things, and one thing with its pictures under it. */
+.all-pictures-views .all-pictures-by-thing:has(>.all-pictures-choice:checked) .all-pictures-thing>.all-pictures-entry{display:grid}
+.all-pictures-by-thing:has(.all-pictures-thing>.all-pictures-choice:checked){order:-1}
+.all-pictures-by-thing:has(.all-pictures-thing>.all-pictures-choice:checked)>.all-pictures-held{display:block}
+.all-pictures-by-thing:has(.all-pictures-thing>.all-pictures-choice:checked) .all-pictures-list-head{display:none}
+.all-pictures-things{margin-top:12px}
+
+/* A topic: its groups, and its reports folded. */
+.all-pictures-topic-many{margin-top:4px}
+.all-pictures-group{margin:26px 0 0}
+.all-pictures-group-name{font-size:20px;line-height:1.3}
+.all-pictures-report{margin-top:10px;padding:0 12px;background:var(--base-paper);border:1px solid var(--base-line);border-radius:10px}
+.all-pictures-fold-says{padding:12px 0;line-height:1.35}
+.all-pictures-report-name{color:var(--base-ink)}
+.all-pictures-asks{display:block;padding-top:3px;color:var(--base-ink);font-size:15px}
+.all-pictures-shown,.all-pictures-of-report{display:none}
+.all-pictures-fold[open]+.all-pictures-shown{display:block}
+.all-pictures-of-report{padding:12px 0 8px}
+.all-pictures-of-many{color:var(--base-soft);font-size:14px}
+
+/* While something is searched for, or a thing is chosen, every report that holds a picture of it
+   stands open under its topic's name, and what leads elsewhere goes. */
+.all-pictures-views:is(.all-pictures-finding,:has(.all-pictures-thing>.all-pictures-choice:checked)) :is(.all-pictures-topic>.all-pictures-held,.all-pictures-shown,.all-pictures-of-report){display:block}
+.all-pictures-views:is(.all-pictures-finding,:has(.all-pictures-thing>.all-pictures-choice:checked)) :is(.all-pictures-topic>.all-pictures-held>.all-pictures-back,.all-pictures-topic-many,.all-pictures-group,.all-pictures-fold){display:none}
+.all-pictures-views:is(.all-pictures-finding,:has(.all-pictures-thing>.all-pictures-choice:checked)) .all-pictures-topic{margin-top:18px}
+
+/* A report's pictures small, and the opened one large right under its row. */
+.all-pictures-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));grid-auto-flow:row dense;gap:12px;padding:4px 0 14px;list-style:none}
+.all-pictures-tile{position:relative;min-width:0;border-radius:8px}
+.all-pictures-tile:has(>.all-pictures-choice:focus-visible){outline:2px solid var(--base-accent);outline-offset:3px}
+.all-pictures-tile:has(>.all-pictures-choice:checked){box-shadow:0 0 0 3px var(--base-accent)}
+.all-pictures-large{display:none;grid-column:1/-1;min-width:0}
+.all-pictures-tile:not([hidden]):has(>.all-pictures-choice:checked)+.all-pictures-large{display:block}
+.all-pictures-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 4px;background:var(--base-paper)}
+
+@media (min-width:900px){
+.all-pictures-filters{grid-template-columns:repeat(4,minmax(0,1fr))}
+.all-pictures-bar{position:static}
+}

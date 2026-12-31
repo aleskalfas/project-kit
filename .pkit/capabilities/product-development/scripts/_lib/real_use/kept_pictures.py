@@ -53,11 +53,13 @@ _FROM = {
 @dataclass(frozen=True)
 class Said:
     """One thing said of a picture: what it is, naming whose word it is, the words, and the web
-    address they stand for, where they do."""
+    address they stand for, where they do; and, where the words hold several things, each of these
+    `apart`."""
 
     what: str
     words: str
     address: str | None = None
+    apart: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -121,8 +123,10 @@ class Kept:
     def said(self) -> tuple[Said, ...]:
         """All that is said of it, each thing an agent named after its number, where it has one."""
         numbered = picture_things.told(self.things, numbered=True)
+        apart = picture_things.each_told(self.things, numbered=True)
         seen = (
-            replace(each, words=numbered) if each.what == _NAMES else each for each in self.seen
+            replace(each, words=numbered, apart=apart) if each.what == _NAMES else each
+            for each in self.seen
         )
         return (*seen, *self.found)
 

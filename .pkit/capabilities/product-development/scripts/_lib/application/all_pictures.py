@@ -25,6 +25,10 @@ from _lib.real_use.places import field_places, things_at_places
 from _lib.real_use.places.things_at_places import AtPlace
 from _lib.research import notes, research_names
 
+#: The folder of the pages that show a product's pictures together, `<product>.html` for all
+#: of them, relative to the project root.
+WORKSPACE = ".agent-workspace/product-development/all-pictures"
+
 #: Where a picture lies, as `Picture.lies` says it.
 IN_PROJECT = "in-project"
 ON_COMPUTER = "on-this-computer"
@@ -116,6 +120,11 @@ class AllPictures:
     @property
     def pictures(self) -> Iterator[Picture]:
         return (picture for each in self.explorations for picture in each.pictures)
+
+    def of_exploration(self, exploration_id: str) -> AllPictures:
+        """Those of the exploration `exploration_id` alone."""
+        alone = tuple(each for each in self.explorations if each.id == exploration_id)
+        return AllPictures(self.product, alone)
 
 
 def how_many(held: Holdings, product: str) -> int:

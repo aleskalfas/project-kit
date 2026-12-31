@@ -50,6 +50,11 @@ copies:
   photograph: {longer-side: 800, quality: 50}
   drawing: {longer-side: 1200, quality: 50}
 
+# How heavy the page of all of a product's pictures may be before the command that built it names a
+# page for each exploration (point 10). A chat or a phone takes a file of this size without fuss.
+page:
+  megabytes: 15
+
 # How much one part of an exploration may look at, for each picture the person lets it keep, and how
 # much one call may ask for. A look that ended by time, or whose run could not start, gives its count
 # back, once for each picture, and for no more pictures of a part than it may look at.

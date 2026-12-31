@@ -39,13 +39,15 @@ def of(
     level: int,
     under: str = "",
     smaller: bool = False,
+    listed: bool = False,
 ) -> str:
     """The card of `picture`, headed by its `name` as a heading of the `level`, on a page that
     lies in `folder`; the report's sentences that cite its page are `told`, the used things of field
     places it shows are `shown`, and what is `unnumbered` says why it has no numbers, empty where
     nothing is to be said. The markup `under` its name is the page's own. Where the page holds a
     `smaller` copy, the card says so where it leads to the file, and the picture itself leads
-    nowhere, since a page that is sent is opened where no file of the computer's is."""
+    nowhere, since a page that is sent is opened where no file of the computer's is. Where asked,
+    what the details say of several things is `listed`, one to a line."""
     by = "named from what an agent saw" if picture.seen else "named from its page's words"
     named = "named by the agent that looked" if picture.title else by
     states = (
@@ -58,7 +60,7 @@ def of(
     )
     said = (
         f"{_told(told)}{_things(picture, shown)}{_against(picture)}{source}"
-        f'<div class="picture-card-details">{_all(picture.said)}</div>'
+        f'<div class="picture-card-details">{_all(picture.said, listed)}</div>'
     )
     way = quote(posixpath.relpath(picture.file.rel, folder)) if picture.file else ""
     alone = page_base.way(way, f"Open {picture.code} alone, in its full size")
@@ -129,11 +131,19 @@ def _section(head: str, whose: str, body: str) -> str:
     )
 
 
-def _all(said: Iterable[Said]) -> str:
+def _all(said: Iterable[Said], listed: bool) -> str:
     """All that is said of the picture, each after whose word it is, folded away."""
     return page_base.fold(
         "All details",
-        page_base.facts(page_base.fact(escape(each.what), _words(each)) for each in said),
+        page_base.facts(
+            page_base.fact(
+                escape(each.what),
+                page_base.listed(map(escape, each.apart), page_base.DOTS)
+                if listed and each.apart
+                else _words(each),
+            )
+            for each in said
+        ),
     )
 
 

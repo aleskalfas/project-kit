@@ -1,4 +1,4 @@
-"""The base each page a command builds for a person stands on (ADR-128): the outer page, in two
+"""The base each page a command builds for a person stands on (ADR-128): the outer page, in three
 kinds, and the plain blocks, such as a list or a fold, whose look is `base.css`. It knows no
 product.
 
@@ -23,6 +23,8 @@ capability's README."""
 
 from __future__ import annotations
 
+import base64
+import hashlib
 from collections.abc import Iterable, Sequence
 from html import escape
 from pathlib import Path
@@ -39,6 +41,10 @@ SHOWS = (
     "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; "
     "base-uri 'none'"
 )
+
+#: What a page that finds is held to beside that: it runs the one script the base put there, whose
+#: digest this names, and no other (DEC-010 point 10).
+_FINDS = "{shows}; script-src 'sha256-{digest}'"
 
 #: What it holds a page that works to, by the capability's own scripts. A sketch plays inside such a
 #: page, so this is the policy of a saved sketch's page (`sketch_page`).
@@ -61,6 +67,33 @@ KNOW, DOUBT, WARN = "base-notice-know", "base-notice-doubt", "base-notice-warn"
 def shows(title: str, header: Sequence[str], main: Sequence[str], style: str) -> str:
     """The page named `title` that only shows, with the markup of its `header` and of its `main`
     part, and the `style` that is its own."""
+    return _page(title, SHOWS, _laid_out(header, main), style, ' class="base-shows"')
+
+
+def finds(title: str, header: Sequence[str], main: Sequence[str], script: str, style: str) -> str:
+    """The page named `title` that finds: laid out as one that only shows, and whole without its
+    `script`, the capability's own, which its policy admits by its digest and no other."""
+    ran = _alone(script)
+    digest = base64.b64encode(hashlib.sha256(ran.encode("utf-8")).digest()).decode("ascii")
+    policy = _FINDS.format(shows=SHOWS, digest=digest)
+    body = f"{_laid_out(header, main)}\n<script>{ran}</script>"
+    return _page(title, policy, body, style, ' class="base-shows base-finds"')
+
+
+def works(title: str, body: str, script: str, style: str) -> str:
+    """The page named `title` that works: the markup of its `body`, the `script` of the capability's
+    own that runs over it and finds the templates there, and the `style` that is its own."""
+    ran = f"<script>{_alone(script)}</script>"
+    return _page(title, WORKS, f"{body}\n{_templates()}\n{ran}", style)
+
+
+def _alone(script: str) -> str:
+    """The `script`, strict, with every name it gives its own."""
+    return f"\n(() => {{\n'use strict';\n{script}}})();\n"
+
+
+def _laid_out(header: Sequence[str], main: Sequence[str]) -> str:
+    """The body of a page a person reads from its top: its `header`, then its `main` part."""
     body = [
         '<header class="base-page base-page-head">',
         *header,
@@ -69,14 +102,7 @@ def shows(title: str, header: Sequence[str], main: Sequence[str], style: str) ->
         *main,
         "</main>",
     ]
-    return _page(title, SHOWS, "\n".join(body), style, ' class="base-shows"')
-
-
-def works(title: str, body: str, script: str, style: str) -> str:
-    """The page named `title` that works: the markup of its `body`, the `script` of the capability's
-    own that runs over it and finds the templates there, and the `style` that is its own."""
-    ran = f"<script>\n(() => {{\n'use strict';\n{script}}})();\n</script>"
-    return _page(title, WORKS, f"{body}\n{_templates()}\n{ran}", style)
+    return "\n".join(body)
 
 
 def _page(title: str, policy: str, body: str, style: str, kind: str = "") -> str:
@@ -155,18 +181,16 @@ def box(held: str, tag: str = "div", anchor: str = "", *, marked: bool = False) 
 
 def facts(rows: Iterable[str], *, beside: bool = False) -> str:
     """The `rows` that `fact` gives, one under another with, in a wide window, each name `beside`
-    what it names, where that is asked."""
+    what it names, where that is asked. Many stand on a page, so only the list is named for the
+    style."""
     look = "base-facts base-facts-beside" if beside else "base-facts"
     return f'<dl class="{look}">{"".join(rows)}</dl>'
 
 
 def fact(name: str, held: str, *, short: bool = False) -> str:
     """One fact, what is `held` under its name or, where that is `short`, beside it."""
-    look = "base-fact base-fact-short" if short else "base-fact"
-    return (
-        f'<div class="{look}"><dt class="base-fact-name">{name}</dt>'
-        f'<dd class="base-fact-held" dir="auto">{held}</dd></div>'
-    )
+    look = ' class="base-fact-short"' if short else ""
+    return f'<div{look}><dt>{name}</dt><dd dir="auto">{held}</dd></div>'
 
 
 # --- the blocks a script fills ----------------------------------------------------------------
