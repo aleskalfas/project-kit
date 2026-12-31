@@ -21,12 +21,13 @@ sketch in a folder of its own there, `<id>/`, with its data file, `<id>.yaml`, i
 point 6); each kept view as `<id>.yaml` with its page beside it, `<id>.html`, both renamed with it,
 the page no record (DEC-008 point 3); each field place in its product's folder as `<id>.yaml`
 (DEC-012 point 1), and the list of its field's models beside them, `<product>--field-models.yaml`
-(DEC-014 point 1); what the fact reviewer read of each real thing, a working copy, in the product's
-folder `readings/`, each file named after its thing (DEC-015 point 3); how the product's sketches
-look, in words, `<product>--sketch-style.md`, with a reference drawing beside it,
-`<product>--sketch-style.html`, neither of them a record (DEC-007 point 6); and the ids given,
-`numbering.yaml`, at the location's top. A file is known by the schema it names, and a record by the
-id written in it, never by its path."""
+(DEC-014 point 1); its file of links, which says what its elements take after, apart from them,
+`<product>--takes-after.yaml` (DEC-016 point 1); what the fact reviewer read of each real thing, a
+working copy, in the product's folder `readings/`, each file named after its thing (DEC-015 point
+3); how the product's sketches look, in words, `<product>--sketch-style.md`, with a reference
+drawing beside it, `<product>--sketch-style.html`, neither of them a record (DEC-007 point 6); and
+the ids given, `numbering.yaml`, at the location's top. A file is known by the schema it names, and
+a record by the id written in it, never by its path."""
 
 from __future__ import annotations
 
@@ -111,6 +112,7 @@ SKETCH = f"{CAPABILITY}:sketch"
 VIEW = f"{CAPABILITY}:view"
 FIELD_PLACE = f"{CAPABILITY}:field-place"
 FIELD_MODELS = f"{CAPABILITY}:field-models"
+TAKES_AFTER = f"{CAPABILITY}:takes-after"
 FACT_READING = f"{CAPABILITY}:fact-reading"
 FACT_REVIEW = f"{CAPABILITY}:fact-review"
 
@@ -131,6 +133,7 @@ PRODUCT_SCHEMAS = (
     VIEW,
     FIELD_PLACE,
     FIELD_MODELS,
+    TAKES_AFTER,
     FACT_READING,
 )
 

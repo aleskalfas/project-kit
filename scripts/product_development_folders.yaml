@@ -137,8 +137,8 @@ folders:
       - picture_viewer
   real_use:
     holds: >-
-      Places where things are used, the models found there, and what joins them to the pictures of
-      a report.
+      Places where things are used, the models found there, what joins them to the pictures of a
+      report, and what a product's elements take after there.
     modules:
       - cited
       - draft_values
@@ -163,6 +163,7 @@ folders:
       - field_places
       - things_at_places
       - uncommitted
+      - used_thing_named
   real_use/models:
     holds: >-
       The models of a field, and what is known of each.
@@ -178,6 +179,16 @@ folders:
       - field_model_writes
       - field_models
       - picture_models
+  real_use/takes_after:
+    holds: >-
+      What a product's elements take after: links from an element to a used thing of a field place.
+    modules:
+      - field_said
+      - takes_after
+      - takes_after_checks
+      - takes_after_commits
+      - takes_after_lines
+      - takes_after_writes
   sketches:
     holds: >-
       Asking for a sketch, checking and saving it, and the drawings kept from it.

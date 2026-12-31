@@ -119,45 +119,45 @@ answers:
       - 20261231T101611Z-c0be092c.yaml
       - 20261231T121445Z-f912f650.yaml
     revalidated:
-      at: 2026-12-31T14:33:55Z
+      at: 2026-12-31T13:31:19Z
       outcome: updated
       deferred:
         - anchor:
             kind: record
             value: product-development:DEC-001
-          reason: "The README does not say that an element may take after a used thing of the field, or that this is yours to decide. #4375 builds the links and describes them."
+          reason: "The README does not say that a sketch of how a real thing worked is reviewed, or what of it is yours to decide, as DEC-015 has DEC-001 say. #4363 builds the review and describes it. What an element takes after is described."
         - anchor:
             kind: record
             value: product-development:DEC-001#3
-          reason: "The README does not say that you decide what an element takes after. #4375 builds the commands that write, change and drop a link on your yes, and describes them."
+          reason: "The README says that you decide whether a sketch shows how a real thing was, which elements are real and what an element takes after, but not yet why to go on against a fact review. #4363 builds the review and describes it."
         - anchor:
             kind: record
             value: product-development:DEC-001#4
-          reason: "The README's words on an element do not say that it may take after used things of the field. #4375 builds the links and describes the word."
+          reason: "The README has no word for a fact review, which DEC-001 point 4 now defines. #4363 builds the review and describes what it says. The words on an element say that it may take after used things."
         - anchor:
             kind: record
             value: product-development:DEC-002
-          reason: "The README's account of the files, the references, the errors and the warnings lacks what an element takes after. #4375 builds the file of links with its references and errors, #4376 when a link needs a look, and #4377 the file of what a sketch request brings. Each describes its own."
+          reason: "The README's account of the files, the references, the errors and the status lacks fact reviews, as DEC-015 has DEC-002 say. #4363 builds the reviews and describes them. The file of links is described, with its references and errors, but not when a link needs a look, which #4376 builds, nor the file of what a sketch request brings, which #4377 builds. Each describes its own."
         - anchor:
             kind: record
             value: product-development:DEC-002#11
-          reason: "The README's table of findings lacks the errors for a link that names what the product does not hold, which #4375 builds, and for a sketch request whose file of what it brings is missing, which #4377 builds, and the warning for a link that needs a look, which #4376 builds. Each describes its own."
+          reason: "The README's tables lack the error for a request of how a real thing worked with neither a review nor why there is none, and the status's sketches of a real thing not reviewed. #4363 builds the review they read, and describes what is refused without one. The table of findings holds the errors for a link, and lacks the error for a sketch request whose file of what it brings is missing, which #4377 builds, and the warning for a link that needs a look, which #4376 builds. Each describes its own."
+        - anchor:
+            kind: record
+            value: product-development:DEC-002#2
+          reason: "The README does not name a fact review among what an agent writes through a command. #4363 builds the review and describes it. It says of a reading that a command writes it from what an agent answered."
         - anchor:
             kind: record
             value: product-development:DEC-002#3
-          reason: "The README's layout of a product's folder shows no file of links. #4375 builds the file and describes it."
+          reason: "The README's layout of a product's folder shows no fact review. #4363 builds the review's file and describes it. The folder of readings and the file of links are shown."
         - anchor:
             kind: record
             value: product-development:DEC-002#4
           reason: "The README says that a change flags only what rests on the changed file, and not that what an element takes after rests on parts of files it shares. #4376 builds when a link needs a look and describes it."
         - anchor:
             kind: record
-            value: product-development:DEC-002#6
-          reason: "The README does not name the element, the used thing and the models of a link among the references that must resolve. #4375 builds the links and describes what is refused."
-        - anchor:
-            kind: record
             value: product-development:DEC-002#7
-          reason: "The README does not say that what an element takes after rests on the field's statements it keeps, compared by a rule of its own and not by a fingerprint. #4376 builds that comparison and describes it."
+          reason: "The README's account of what a judgement keeps a fingerprint of lacks a fact review's, over the words its request gives of the real elements. #4363 builds it and describes it. — also: The README does not say that what an element takes after rests on the field's statements it keeps, compared by a rule of its own and not by a fingerprint. #4376 builds that comparison and describes it."
         - anchor:
             kind: record
             value: product-development:DEC-004
@@ -177,23 +177,23 @@ answers:
         - anchor:
             kind: record
             value: product-development:DEC-006
-          reason: "The README does not say that a split leaves what the elements take after with the original. #4375 builds the links, has a split copy none, and describes it."
+          reason: "The README does not say that a split leaves the fact reviews with the original. #4363 builds the reviews and describes them. It says so of the readings and of what the elements take after."
         - anchor:
             kind: record
             value: product-development:DEC-006#6
-          reason: "The README's list of what a split leaves with the original lacks what its elements take after. #4375 builds the links, has a split copy none, and describes it."
+          reason: "The README's account of a split does not say that the fact reviews stay with the original. #4363 builds the reviews and describes them. It says so of the readings and of what the elements take after."
         - anchor:
             kind: record
             value: product-development:DEC-007
-          reason: "The README does not say that a sketch request brings a few lines on what its elements take after, or that the sketcher reads them. #4377 builds both and describes them."
+          reason: "The README says that a request tells whether its sketch shows how a real thing was, but not yet that such a sketch is reviewed before your yes. #4363 builds the review and describes it. — also: The README does not say that a sketch request brings a few lines on what its elements take after, or that the sketcher reads them. #4377 builds both and describes them."
         - anchor:
             kind: record
             value: product-development:DEC-007#10
-          reason: "The README's account of what the sketcher reads lacks its request's file of what its elements take after, and that it opens no field place and not the product's file of links. #4377 builds it and describes it."
+          reason: "The README's account of what the sketcher never reads lacks a fact review. #4363 builds the reviews and describes them. A reading is named there. — also: The README's account of what the sketcher reads lacks its request's file of what its elements take after, and that it opens no field place and not the product's file of links. #4377 builds it and describes it."
         - anchor:
             kind: record
             value: product-development:DEC-007#5
-          reason: "The README's account of a request lacks the file beside it of what its elements take after, and that a start is refused where a link changed or came to need a look since. #4377 builds both and describes them."
+          reason: "The README's account of a request says whether the sketch shows how a real thing was, but not yet that such a request is written with its fact review and not started once its words changed. #4363 builds both and describes them. — also: The README's account of a request lacks the file beside it of what its elements take after, and that a start is refused where a link changed or came to need a look since. #4377 builds both and describes them."
         - anchor:
             kind: record
             value: product-development:DEC-007#6
@@ -208,17 +208,13 @@ answers:
           reason: "The README does not say that the guide shows what the fact review found before it asks for your yes. #4365 builds it and describes what you see."
         - anchor:
             kind: record
-            value: product-development:DEC-012
-          reason: "The README says that nothing rests on a field place, which holds until an element can take after a used thing. #4375 builds the links and describes them."
-        - anchor:
-            kind: record
-            value: product-development:DEC-012#4
-          reason: "The README says that nothing rests on a field place, which holds until an element can take after a used thing. #4375 builds the links and says what then rests on one."
-        - anchor:
-            kind: record
             value: product-development:DEC-014
-          reason: "The README does not say that an element's link may name models of the field, which #4375 builds, or that it needs a look once one of them is set aside, which #4376 builds. Each describes its own."
+          reason: "The README says that an element's link may name models of the field, but not that it needs a look once one of them is set aside. #4376 builds that and describes it."
         - anchor:
             kind: record
             value: product-development:DEC-014#1
           reason: "The README's account of a model set aside does not say that an element's link that names it may then need a look. #4376 builds that and describes it."
+        - anchor:
+            kind: record
+            value: product-development:DEC-016#2
+          reason: "The README says only that no sketch request brings what an element takes after yet, and not what a request will bring of it or never bring. #4377 builds that and describes it."
