@@ -158,12 +158,13 @@ class _Run:
         project = self._project()
         shown = self._shown(project)
         if output is None:
-            wanting = drawing_outputs.to_make(
-                [
-                    *framing.findings(self.root, self.where.path, self.piece),
-                    *drawing_outputs.findings(project, shown),
-                ]
-            )
+            found = [
+                *framing.findings(self.root, self.where.path, self.piece),
+                *drawing_outputs.findings(project, shown),
+            ]
+            # One that cannot be made is asked for too, so the run refuses it and says why.
+            unmakeable = drawing_outputs.unmakeable(project, shown)
+            wanting = sorted({*drawing_outputs.to_make(found), *unmakeable})
         elif output in shown:
             wanting = [output]
         else:

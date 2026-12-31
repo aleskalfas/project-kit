@@ -12,8 +12,8 @@ keeps and judges it.
   a mode gets a picture of its own only where a colour the drawing uses changes. A piece's own
   takes its file's colours, since no brand reaches it.
 - **What the check says** (`findings`): what it says of any produced output, for each drawing
-  shown; and a folder left from a drawing no longer shown. A drawing that breaks a rule on its
-  file has its finding there, so its picture takes none for it.
+  shown; and a folder left from a drawing no longer shown. A drawing no picture can be made of
+  (`unmakeable`) has its finding on its file, so its picture takes none.
 """
 
 from __future__ import annotations
@@ -49,13 +49,9 @@ def plan(project: pl.Project, needed: Needed) -> framing.Plan:
     what no drawing's file may, which no program is handed. One whose colours break their rule is
     drawn as it stands, so a released version's still shows."""
     piece, env = project.piece, project.env
-    judged = env.drawing(needed.holder, needed.file, named=f"`{needed.output}`", where="")
-    held = [finding for finding in judged.findings if finding.code != svg_drawings.COLOUR]
-    if judged.drawing is None or held:
-        why = "; ".join(finding.message for finding in held) or "it cannot be read"
-        raise framing.Refused(f"the picture `{needed.output}` cannot be made: {why}", told=True)
+    drawing = _drawable(project, needed)
     path = env.drawing_path(needed.holder, needed.file)
-    inputs = _colours(project, needed, judged.drawing)
+    inputs = _colours(project, needed, drawing)
     document = values.document(
         project.brand, project.combinations, project.lock, tokens=inputs.values()
     )
@@ -94,6 +90,28 @@ def plan(project: pl.Project, needed: Needed) -> framing.Plan:
     )
 
 
+def _drawable(project: pl.Project, needed: Needed) -> svg_drawings.Drawing:
+    """The drawing `needed`, read. Raises framing.Refused for one no program is handed (`plan`)."""
+    judged = project.env.drawing(needed.holder, needed.file, named=f"`{needed.output}`", where="")
+    held = [finding for finding in judged.findings if finding.code != svg_drawings.COLOUR]
+    if judged.drawing is None or held:
+        why = "; ".join(finding.message for finding in held) or "it cannot be read"
+        raise framing.Refused(f"the picture `{needed.output}` cannot be made: {why}")
+    return judged.drawing
+
+
+def unmakeable(project: pl.Project, shown: Mapping[str, Needed]) -> set[str]:
+    """The outputs of the drawings `shown` that no run can make until the drawing's file is
+    mended."""
+    found: set[str] = set()
+    for output, needed in shown.items():
+        try:
+            _drawable(project, needed)
+        except framing.Refused:
+            found.add(output)
+    return found
+
+
 def _colours(project: pl.Project, needed: Needed, drawing: svg_drawings.Drawing) -> dict[str, str]:
     """The token of each colour the drawing's paints use, by its name: none for a piece's own,
     nor for one the brand gives a value of another type, which its own finding says, so that
@@ -108,12 +126,18 @@ def _colours(project: pl.Project, needed: Needed, drawing: svg_drawings.Drawing)
 
 def findings(project: pl.Project, shown: Mapping[str, Needed]) -> list[Finding]:
     """What the check reports of the picture of each drawing `shown` in the project's piece,
-    whose file lies in it or in a version its lock names."""
+    whose file lies in it or in a version its lock names. A picture no run can make takes none:
+    each finding's fix is that run, and the drawing's file has a finding of its own."""
     piece = project.piece
     prefix = f"{piece.rel}/{framing.PRODUCED}/"
     listed = set(loc.files(piece.root, prefix.rstrip("/")))
-    found = _unshown(piece, shown, {path[len(prefix) :].split("/")[0] for path in listed})
+    held = {path[len(prefix) :].split("/")[0] for path in listed}
+    unread = {output for output in held - set(shown) if _unread(project, output)}
+    found = _unshown(piece, shown, held - unread)
+    refused = unmakeable(project, shown)
     for output, needed in sorted(shown.items()):
+        if output in refused:
+            continue
 
         def planned(needed: Needed = needed) -> framing.Plan:
             return plan(project, needed)
@@ -130,6 +154,24 @@ def findings(project: pl.Project, shown: Mapping[str, Needed]) -> list[Finding]:
             )
         )
     return found
+
+
+def _unread(project: pl.Project, output: str) -> bool:
+    """Whether `output` is the picture of a drawing its component still names, whose file cannot
+    be read. No scene shows such a drawing, yet the piece is not done with its picture."""
+    if not component_drawings.is_output(output):
+        return False
+    use = "/".join(output.split(".")[:2])
+    try:
+        data = project.env.component(use)
+    except KeyError:
+        return False
+    holder = component_drawings.holder_of(output)
+    return any(
+        output in (component_drawings.output_of(use, each.part, at) for at in (None, each.layout))
+        and project.env.drawing(holder, each.file, named=f"`{output}`", where="").drawing is None
+        for each in component_drawings.shown_by(data)
+    )
 
 
 def _unshown(piece: pl.Piece, shown: Mapping[str, Needed], held: Collection[str]) -> list[Finding]:

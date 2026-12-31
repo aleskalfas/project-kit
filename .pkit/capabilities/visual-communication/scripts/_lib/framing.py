@@ -173,13 +173,11 @@ class Refused(Exception):
     """A producer's run refused, nothing written in the location; the message says why and
     what to do. `declared` marks a fault in the piece's declaration of its output, which
     the check fails; any other lies in what the declaration is read against, such as the
-    lock or the brand. `told` marks a fault another finding of the check says already, such as
-    a drawing that breaks a rule on its file."""
+    lock or the brand."""
 
-    def __init__(self, message: str, *, declared: bool = False, told: bool = False) -> None:
+    def __init__(self, message: str, *, declared: bool = False) -> None:
         super().__init__(message)
         self.declared = declared
-        self.told = told
 
 
 @dataclass(frozen=True)
@@ -1156,8 +1154,6 @@ def output_findings(
     try:
         current = planned()
     except Refused as exc:
-        if exc.told:
-            return found
         found.append(
             Finding(
                 "produced-unverified",

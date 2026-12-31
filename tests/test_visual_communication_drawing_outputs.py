@@ -105,6 +105,9 @@ EXPORTS = f"{LOCAL}/exports/{PIECE}"
 ACCENT = "#0969da"
 ACCENT_DARK = "#4493f8"
 
+#: A drawing no program is handed, since it holds a script.
+SCRIPTED = LANTERN.replace("</svg>", "<script>1</script></svg>")
+
 
 @pytest.fixture(autouse=True)
 def plugins(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -150,13 +153,14 @@ def rgb(text: str) -> tuple[int, int, int]:
     return red, green, blue
 
 
-def labels(root: Path) -> list[tuple[str, str]]:
-    """Each finding on a produced picture the check prints: its label and its severity."""
+def labels(root: Path, *kinds: str) -> list[tuple[str, str]]:
+    """Each finding the check prints whose label opens with one of `kinds`, those on a produced
+    picture where none is given: its label and its severity."""
     findings = json.loads(done(check, root, "--json"))["findings"]
     return [
         (each["label"], each["severity"])
         for each in findings
-        if each["label"].startswith("produced-")
+        if each["label"].startswith(kinds or ("produced-",))
     ]
 
 
@@ -322,7 +326,7 @@ def test_a_drawing_that_holds_a_script_is_handed_to_no_browser(
 ) -> None:
     root = games_project(tmp_path)
     done(render, root, PIECE)
-    write(drawing_file(root), LANTERN.replace("</svg>", "<script>1</script></svg>"))
+    write(drawing_file(root), SCRIPTED)
 
     refused = run(produce, root, PIECE)
 
@@ -330,6 +334,18 @@ def test_a_drawing_that_holds_a_script_is_handed_to_no_browser(
     assert "holds a script" in refused.stderr
     assert stand_in == []
     assert not (root / FOLDER / "produced").exists()
+
+
+def test_a_drawing_that_comes_to_hold_a_script_is_never_said_to_need_no_picture(
+    tmp_path: Path, stand_in: list[tuple[int, int]]
+) -> None:
+    root = ready(games_project(tmp_path))
+    write(drawing_file(root), SCRIPTED)
+
+    refused = run(produce, root, PIECE)
+
+    assert refused.returncode == 1
+    assert "holds a script" in refused.stderr
 
 
 def test_where_no_browser_starts_the_command_stops_and_says_how_to_go_on(
@@ -417,6 +433,62 @@ def test_a_missing_picture_fails_and_a_stale_one_asks_for_attention(
     write(drawing_file(root), LANTERN.replace(SEA, "#335577").replace('r="15"', 'r="12"'))
     done(render, root, PIECE)
     assert judged() == [("produced-stale", "warning")]
+
+
+@pytest.mark.parametrize("recorded", [True, False], ids=["from-the-record", "computed"])
+@pytest.mark.parametrize("made", [False, True], ids=["no-picture-yet", "a-variant-missing"])
+@pytest.mark.parametrize(
+    ("broken", "label"),
+    [
+        (SCRIPTED, "svg-drawing-holds"),
+        (LANTERN.replace(' viewBox="0 0 120 60"', ""), "svg-drawing-unreadable"),
+    ],
+    ids=["a-script", "no-viewbox"],
+)
+def test_a_drawing_no_picture_can_be_made_of_takes_its_own_finding_alone(
+    tmp_path: Path,
+    stand_in: list[tuple[int, int]],
+    recorded: bool,
+    made: bool,
+    broken: str,
+    label: str,
+) -> None:
+    """The fix of a missing picture is a command that refuses such a drawing, so neither the check
+    nor a render names it until the file is mended."""
+    root = games_project(tmp_path)
+    done(render, root, PIECE)
+    if made:
+        ready(root)
+        for variant in record_of(root)["variants"].values():
+            (root / FOLDER / "produced" / COVER / variant["file"]).unlink()
+    write(drawing_file(root), broken)
+    assert "pictures to make" not in done(render, root, PIECE)
+    if not recorded:
+        (root / FOLDER / "findings.yaml").unlink()
+
+    assert labels(root, "svg-drawing-", "produced-") == [(label, "error")]
+
+    write(drawing_file(root), LANTERN)
+    done(render, root, PIECE)
+    missing = "produced-variant-missing" if made else "produced-record-missing"
+    assert set(labels(root, "svg-drawing-", "produced-")) == {(missing, "error")}
+
+
+def test_a_drawing_whose_colours_alone_break_their_rule_still_lacks_its_picture(
+    tmp_path: Path, stand_in: list[tuple[int, int]]
+) -> None:
+    """Such a drawing is made as it stands, so the command the missing picture names works."""
+    root = games_project(tmp_path)
+    write(drawing_file(root), LANTERN.replace('"var(--sea)"', '"#14788b"', 1))
+    done(render, root, PIECE)
+    colour_alone = ("svg-drawing-colour", "error")
+    assert sorted(labels(root, "svg-drawing-", "produced-")) == [
+        ("produced-record-missing", "error"),
+        colour_alone,
+    ]
+
+    done(produce, root, PIECE)
+    assert labels(root, "svg-drawing-", "produced-") == [colour_alone]
 
 
 def test_a_wider_frame_makes_the_picture_stale_and_a_small_move_leaves_it_fresh(
