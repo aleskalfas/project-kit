@@ -99,12 +99,14 @@ from typing import Any
 
 from _lib import (
     current_copy,
+    drawing_outputs,
     fingerprint,
     framing,
     layout,
     records,
     series,
     series_standing,
+    shown_drawings,
     switching,
 )
 from _lib import pipeline as pl
@@ -333,27 +335,35 @@ def recorded_versions(piece: pl.Piece, record: Mapping[str, Any]) -> list[dict[s
     return [dict(entry) for entry in versions]
 
 
-def stale_outputs(project: pl.Project, held: Held | None = None) -> dict[str, list[str]]:
+def stale_outputs(
+    project: pl.Project,
+    drawings: Mapping[str, shown_drawings.Needed],
+    held: Held | None = None,
+) -> dict[str, list[str]]:
     """Each produced picture the piece's scenes read whose record no longer verifies, with
     what changed (DEC-006 point 5): its fingerprint, worked out again from the current
     files under its form by the producer's framing, and every combination the piece names
     that the record maps to no variant. The framing reads under the project's lock, whatever
-    the piece's file holds. `held`, where it is given, is what it reads the library versions
-    from (`framing.plan`)."""
+    the piece's file holds. `drawings` holds each drawing the scenes show, whose picture's
+    inputs the component that shows it declares. `held`, where it is given, is what it reads the
+    library versions from (`framing.plan`)."""
     piece = project.piece
     stale: dict[str, list[str]] = {}
     for output in sorted(project.env.records):
         record = project.env.records[output]
         try:
-            sources = framing.plan(
-                piece.root, piece.location, piece.name, output, held, project.lock
-            ).sources
+            if output in drawings:
+                current = drawing_outputs.plan(project, drawings[output])
+            else:
+                current = framing.plan(
+                    piece.root, piece.location, piece.name, output, held, project.lock
+                )
         except framing.Refused as exc:
             stale[output] = [str(exc)]
             continue
         kept = record.get("fingerprint")
         changes = (
-            fingerprint.verify(kept, "produced-record", **sources)
+            fingerprint.verify(kept, current.kind, **current.sources)
             if isinstance(kept, Mapping)
             else ["the record keeps no fingerprint"]
         )
@@ -374,6 +384,7 @@ def plan(
     use_differing: Sequence[str] = (),
     now: datetime | None = None,
     written: Mapping[Path, bytes] | None = None,
+    way_past_missing: Callable[[Mapping[str, str], Collection[str]], str] | None = None,
     way_past_stale: Callable[[Collection[str]], str] | None = None,
     way_past_overflow: Callable[[Collection[str]], str] | None = None,
     way_past_differing: Callable[[Collection[str]], str] | None = None,
@@ -385,9 +396,10 @@ def plan(
     `now` is the time the record keeps, whose date the files show, by default this run's.
     `written` gives the bytes of each file the same change writes before it, such as
     `piece.yaml` with its lock moved, which the fingerprint reads in place of the file.
-    `way_past_stale`, `way_past_overflow` and `way_past_differing` say, from every output
-    stale, every fact that overflows or every element that differs, the way past it, where a
-    run takes another than an export's. Raises Refused, naming what stops it, so `write`
+    `way_past_missing` says, from the lock the run takes and every picture missing, the way
+    past them, and `way_past_stale`, `way_past_overflow` and `way_past_differing` say, from
+    every output stale, every fact that overflows or every element that differs, the way past
+    it, where a run takes another than an export's. Raises Refused, naming what stops it, so `write`
     refuses nothing."""
     piece = project.piece
     if not piece.exports:
@@ -406,14 +418,6 @@ def plan(
     if parting:
         raise pl.Refused(f"{piece.file(pl.PIECE_FILE)}: {unpaired_said(parting)}")
     position = series_standing.position(piece)
-    undeclared = sorted(set(use_stale) - set(piece.produced))
-    if undeclared:
-        named = ", ".join(f"`--use-stale {output}`" for output in undeclared)
-        declared = ", ".join(f"`{output}`" for output in sorted(piece.produced)) or "none"
-        raise pl.Refused(
-            f"{named} {'names' if len(undeclared) == 1 else 'name'} no produced output of "
-            f"`{piece.name}`, which declares {declared}"
-        )
     unfilled = sorted(set(use_overflowing) - set(FILLED))
     if unfilled:
         named = ", ".join(f"`--use-overflowing {word}`" for word in unfilled)
@@ -426,16 +430,28 @@ def plan(
         results = project.scenes(facts=piece.stand_ins)
     except MissingFont as exc:
         raise pl.Refused(f"the scenes of `{piece.name}` cannot be drawn: {exc}") from exc
+    drawings = shown_drawings.needed(results, piece.exports)
+    declares = {*piece.produced, *drawings}
+    undeclared = sorted(set(use_stale) - declares)
+    if undeclared:
+        named = ", ".join(f"`--use-stale {output}`" for output in undeclared)
+        declared = ", ".join(f"`{output}`" for output in sorted(declares)) or "none"
+        raise pl.Refused(
+            f"{named} {'names' if len(undeclared) == 1 else 'name'} no produced output of "
+            f"`{piece.name}`, which declares {declared}"
+        )
     if project.env.missing:
         why = "; ".join(
             f"`{output}`: {reason} — run {pl.produce_command(piece.name, output)}"
             for output, reason in sorted(project.env.missing.items())
         )
+        if way_past_missing is not None:
+            why += f". {way_past_missing(project.lock, project.env.missing)}"
         raise pl.Refused(f"a produced picture the piece shows is missing: {why}")
     if project.env.refused:
         why = "; ".join(reason for _, reason in sorted(project.env.refused.items()))
         raise pl.Refused(f"a picture file the piece shows is missing or cannot be read: {why}")
-    stale = stale_outputs(project)
+    stale = stale_outputs(project, drawings)
     stopping = {output: why for output, why in stale.items() if output not in use_stale}
     if stopping:
         why = "; ".join(

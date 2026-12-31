@@ -72,6 +72,48 @@
           }
         }
       }
+    },
+    "drawings": {
+      "description": "Each drawing the piece shows, by the output its picture is kept as, with the bare name of its file and the pixels its picture needs (DEC-097 point 6), so the check judges those pictures without computing a scene. Left out where the piece shows none.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "defs.schema.json#/$defs/drawing-output"
+      },
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "file",
+          "pixels"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*\\.svg$"
+          },
+          "pixels": {
+            "type": "object",
+            "required": [
+              "width",
+              "height"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "width": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5632
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5632
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

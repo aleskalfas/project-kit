@@ -213,7 +213,7 @@ def test_a_release_moves_a_recorded_failure_to_the_lock_at_once(tmp_path: Path) 
     fault = FAULTS["division-by-zero"]
     root = two_drafts(tmp_path, fault)
     drawn = drawn_of(root)
-    record = rendering.record(drawn, checks.computed(drawn), None)
+    record = rendering.record(drawn, checks.computed(drawn), {}, None)
     (root / PIECE_FOLDER / "findings.yaml").write_bytes(rendering.record_text(record))
     [(place, _, before, _, _)] = found(root, fault.label)
     assert place == f"{fault.file}#{fault.where}"

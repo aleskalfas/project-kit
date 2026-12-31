@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from _lib import drawing_files
 from _lib.outlines import Outline
 from _lib.pictures import Judged, Picture
 from _lib.places import Place
@@ -141,6 +142,11 @@ class Env(Protocol):
         findings, each lying where `pictures.Folder` places it: one on the file itself at the
         file, and one on the name, which `named` gives in words, at `where`, in no file, so
         the engine places it in what named it, the content or a component."""
+        ...
+
+    def drawing(self, holder: str, name: object, *, named: str, where: str) -> drawing_files.Judged:
+        """The drawing `name` names, found and read where `picture_file` finds a picture file,
+        with its findings, each lying as one on a picture file does (DEC-097 points 1 and 6)."""
         ...
 
     def picture_role(self, token_path: str) -> Picture | None:

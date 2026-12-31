@@ -293,14 +293,16 @@ import contextlib
 import itertools
 import math
 import re
-from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, TypeVar
 
 from _lib import (
     catalogue,
     colour_steps,
+    component_drawings,
     component_names,
+    drawing_files,
     names,
     places,
     slot_width,
@@ -323,6 +325,7 @@ from _lib.findings import FACT as STATED
 from _lib.keys import AxisLike, key_order
 from _lib.outlines import Outline
 from _lib.pictures import Judged, Picture
+from _lib.svg_drawings import Drawing
 from _lib.text import Broken, Faces, Marks, Run, Style, break_runs
 from _lib.wrapping import FLEX_WRAP, WRAP
 
@@ -3626,11 +3629,25 @@ class Context:
         the name lies at `where` in the component `use`, which names the file, or, with no
         `use`, in the content, as every finding on what the content gave."""
         judged = self.env.picture_file(holder, name, named=named, where=where)
-        for finding in judged.findings:
+        self._lay(judged.findings, use)
+        return judged
+
+    def drawing_file(
+        self, holder: str, name: object, *, named: str, where: str, use: str
+    ) -> drawing_files.Judged:
+        """The drawing `name` names, judged through the environment (`Env.drawing`), its
+        findings recorded as `picture_file` records those on a picture file."""
+        judged = self.env.drawing(holder, name, named=named, where=where)
+        self._lay(judged.findings, use)
+        return judged
+
+    def _lay(self, found: Iterable[Finding], use: str) -> None:
+        """Records what judging a file found: one that names no file of its own lies in the
+        component `use`, where one names the file."""
+        for finding in found:
             if not finding.file and use:
                 finding = replace(finding, extra={**finding.extra, "component": use})
             self.add(finding)
-        return judged
 
     def library(self, use: str) -> str:
         """`<library>@<version>` of the library a component lies in; empty for the piece's
@@ -4007,6 +4024,10 @@ class Node:
     holder: str = ""
     role: str = ""
     read: Picture | None = None
+    # An image of a drawing: the drawing, beside its file and its holder. `output` names the
+    # output its picture is kept as, and `picture` holds that picture where the piece has it
+    # (DEC-097 points 1 and 4).
+    drawing: Drawing | None = None
     # An image of a picture role the brand gives no file at the scene's key, which is not
     # drawn: the role, so a move onto that brand can name it (DEC-025 point 8).
     unvalued: str = ""
@@ -4677,7 +4698,10 @@ class Instance:
             where = f"parts.{node.part.name}.image.file"
             named = f"{use}: the image `{node.part.name}`"
             library = use.partition("/")[0]
-            self._show_file(node, library, props["file"], named=named, where=where, use=use)
+            shown = self._show_file
+            if component_drawings.names_drawing(props["file"]):
+                shown = self._show_drawing
+            shown(node, library, props["file"], named=named, where=where, use=use)
         elif "role" in props:
             self._show_role(node, trace)
         else:
@@ -4727,6 +4751,28 @@ class Instance:
             node.present = False
             return
         node.file, node.holder, node.read = name, holder, judged.picture
+
+    def _show_drawing(
+        self, node: Node, holder: str, name: object, *, named: str, where: str, use: str
+    ) -> None:
+        """The drawing `name` of `holder` an image shows, by the picture the piece holds of it
+        (DEC-097 points 1 and 4). A picture not yet made leaves the image its place, whose size
+        follows from the drawing's proportions, so a render measures the frame the picture is
+        made for. The image is not drawn where the drawing cannot be read."""
+        judged = self.ctx.drawing_file(holder, name, named=named, where=where, use=use)
+        if judged.drawing is None or not isinstance(name, str):
+            node.present = False
+            return
+        node.file, node.holder, node.drawing = name, holder, judged.drawing
+        node.output = component_drawings.output_of(use, node.part.name, self._one_of_layouts())
+        with contextlib.suppress(KeyError):
+            node.picture = self.ctx.env.picture(node.output)
+
+    def _one_of_layouts(self) -> str | None:
+        """The layout this instance draws, where its component draws several."""
+        top = self.ctx.component(self.component.use)
+        several = top is not None and len(top.drawings) > 1
+        return self.component.layout if several else None
 
     def _build_produced(self, node: Node, trace: str) -> None:
         """A produced output's picture, from its record: missing where the piece has no such
@@ -5534,6 +5580,8 @@ class Instance:
         given = node.gives(key)
         if given is not None:
             return self.number(*given)
+        if part.kind == "image" and key == "height" and node.drawing is not None:
+            return self.get("part", name, "width") * node.drawing.height / node.drawing.width
         if part.kind == "image" and key == "height" and node.picture is not None:
             pixels = node.picture.variants[first_variant(node.picture)]["pixels"]
             return self.get("part", name, "width") * pixels["height"] / pixels["width"]

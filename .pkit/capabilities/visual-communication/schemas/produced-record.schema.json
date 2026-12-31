@@ -44,7 +44,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "pattern": "^[^/\\\\]+\\.png$"
+            "pattern": "^[^/\\\\]+\\.(png|jpg)$"
           },
           "pixels": {
             "type": "object",

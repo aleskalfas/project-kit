@@ -567,38 +567,39 @@ class Folder:
                     library=self.library,
                 ),
             )
+        unheld = self.unheld(name, named=named, file=file, where=where)
+        return self.read(name) if unheld is None else self._judged(None, unheld)
+
+    def unheld(self, name: str, *, named: str, file: str, where: str) -> Finding | None:
+        """Why the folder does not hold the file of the bare name `name`, which `named` gives in
+        words, at `where` in `file`: git lists none of its exact name, or a link; None where it
+        holds it."""
         try:
             listing = self.listing
         except location.GitFailed as exc:
-            return self._judged(None, self._unlisted(exc))
+            return self._unlisted(exc)
         if name in listing.links:
-            return self._judged(
-                None,
-                Finding(
-                    LINK,
-                    FAILS,
-                    f"{named} names `{name}`, which is a symbolic link: one may lead out of "
-                    f"the folder, or to a file another clone lacks",
-                    file=self._path(name),
-                    fix=f"put the picture file itself at `{FOLDER}/{name}`, in the link's place",
-                    library=self.library,
-                ),
+            return Finding(
+                LINK,
+                FAILS,
+                f"{named} names `{name}`, which is a symbolic link: one may lead out of "
+                f"the folder, or to a file another clone lacks",
+                file=self.path(name),
+                fix=f"put the picture file itself at `{FOLDER}/{name}`, in the link's place",
+                library=self.library,
             )
         if name not in listing.files:
-            return self._judged(
-                None,
-                Finding(
-                    MISSING,
-                    FAILS,
-                    f"{named} names `{name}`, which {self.said} does not hold in "
-                    f"`{FOLDER}/`{self._why_missing(name, listing)}",
-                    file=file,
-                    where=where,
-                    fix=f"add `{FOLDER}/{name}` to {self.said}, or name a file it holds there",
-                    library=self.library,
-                ),
+            return Finding(
+                MISSING,
+                FAILS,
+                f"{named} names `{name}`, which {self.said} does not hold in "
+                f"`{FOLDER}/`{self._why_missing(name, listing)}",
+                file=file,
+                where=where,
+                fix=f"add `{FOLDER}/{name}` to {self.said}, or name a file it holds there",
+                library=self.library,
             )
-        return self.read(name)
+        return None
 
     def read(self, name: str) -> Judged:
         """The file `name` the folder lists, read by its bytes: no file a large-file store
@@ -609,10 +610,21 @@ class Folder:
         return Judged(found.picture) if self.final else found
 
     def _read_file(self, name: str) -> Judged:
+        data = self.bytes_of(name)
+        if isinstance(data, Finding):
+            return Judged(None, (data,))
+        try:
+            return Judged(read(data, name))
+        except Refused as refused:
+            return Judged(None, (self._on_file(name, refused.code, refused.message, refused.fix),))
+
+    def bytes_of(self, name: str) -> bytes | Finding:
+        """The bytes of the file `name` the folder lists, or the finding on why there are none to
+        read: no file a large-file store keeps, nor its pointer."""
         try:
             stored = name in self.listing.stored
         except location.GitFailed as exc:
-            return Judged(None, (self._unlisted(exc),))
+            return self._unlisted(exc)
         out_of_store = f"commit the picture's own bytes: take `{FOLDER}/{name}` out of the store"
         if stored:
             return self._on_file(
@@ -639,30 +651,25 @@ class Folder:
                 f"bytes are not committed, and the engine reads no store",
                 fix=out_of_store,
             )
-        try:
-            return Judged(read(data, name))
-        except Refused as refused:
-            return self._on_file(name, refused.code, refused.message, fix=refused.fix)
+        return data
 
-    def _on_file(self, name: str, code: str, message: str, *, fix: str = _SAVE_AGAIN) -> Judged:
-        return Judged(
-            None,
-            (Finding(code, FAILS, message, file=self._path(name), fix=fix, library=self.library),),
-        )
+    def _on_file(self, name: str, code: str, message: str, fix: str = _SAVE_AGAIN) -> Finding:
+        return Finding(code, FAILS, message, file=self.path(name), fix=fix, library=self.library)
 
     def _unlisted(self, exc: location.GitFailed) -> Finding:
         return Finding(
             UNLISTED,
             FAILS,
             f"git cannot list the files of `{FOLDER}/`: {exc}",
-            file=self._path(""),
+            file=self.path(""),
             library=self.library,
         )
 
     def _judged(self, picture: Picture | None, finding: Finding) -> Judged:
         return Judged(picture) if self.final else Judged(picture, (finding,))
 
-    def _path(self, name: str) -> str:
+    def path(self, name: str) -> str:
+        """Where the file `name` lies, as a finding names it."""
         return f"{self.shown}{FOLDER}/{name}"
 
     def _why_missing(self, name: str, listing: Listing) -> str:

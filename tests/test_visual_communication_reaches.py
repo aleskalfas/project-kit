@@ -933,5 +933,5 @@ def test_a_key_with_no_step_of_space_is_stated_and_the_findings_record_keeps_it(
     stated = [f for f in found if f.code == boxes.NEAR_ALIGNMENT_UNMEASURED]
     assert [(f.level, f.file, f.where) for f in stated] == [(findings.FACT, "piece.yaml", "brand")]
     assert stated[0].message.startswith("`device.phone`: the brand's smallest step of space")
-    record = rendering.record_text(rendering.record(drawn, found, None)).decode("utf-8")
+    record = rendering.record_text(rendering.record(drawn, found, {}, None)).decode("utf-8")
     assert boxes.NEAR_ALIGNMENT_UNMEASURED in record

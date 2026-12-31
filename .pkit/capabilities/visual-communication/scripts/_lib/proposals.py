@@ -53,6 +53,7 @@ from _lib import (
     fingerprint,
     looks,
     rendering,
+    shown_drawings,
 )
 from _lib import pipeline as pl
 from _lib.before_after import Side
@@ -231,13 +232,15 @@ def plan(move: Move, named: Named) -> Planned:
         use_overflowing=named.use_overflowing,
         use_differing=named.use_differing,
         written=written,
+        way_past_missing=_way_past_missing(piece, named),
         way_past_stale=_way_past_stale(piece.name, edited, named),
         way_past_overflow=_way_past_overflow(piece.name, edited, named),
         way_past_differing=_way_past_differing(piece.name, edited, named),
     )
     pl.writable(piece.root, piece.folder / pl.FINDINGS_FILE)
     found = checks.scene_findings(project, export.results)
-    record = rendering.record_text(rendering.record(project, found, locked))
+    drawings = shown_drawings.needed(export.results, piece.exports)
+    record = rendering.record_text(rendering.record(project, found, drawings, locked))
     alone = _after_alone(export)
     return Planned(
         move,
@@ -294,6 +297,31 @@ def _edits(piece: pl.Piece, held: Held, writer: Writer) -> list[fingerprint.Edit
             f"the piece `{piece.name}` cannot be compared with version {writer.number}, which "
             f"wrote its current copy: {exc}"
         ) from exc
+
+
+def _way_past_missing(
+    piece: pl.Piece, named: Named
+) -> Callable[[Mapping[str, str], Collection[str]], str]:
+    """What says the way past a picture that is missing under the moved lock, such as of a
+    drawing the new version is the first to show: the lock by hand, then the picture (DEC-019
+    point 4)."""
+
+    def way(lock: Mapping[str, str], missing: Collection[str]) -> str:
+        moved = ", ".join(
+            f"`{name}: {version}`"
+            for name, version in sorted(lock.items())
+            if piece.lock.get(name) != version
+        )
+        records = [f"{pl.PRODUCED}/{output}/{pl.RECORD}" for output in sorted(missing)]
+        line = named.line(piece.name, sorted({*named.edited, *records}), named.use_stale)
+        return (
+            f"This run runs no program, and a program reads under the lock the piece holds. So "
+            f"write the move in the `lock` of {piece.file(pl.PIECE_FILE)} by hand"
+            f"{f', {moved}' if moved else ''}; run `pkit visual produce {piece.name}`; then "
+            f"run this again, naming each picture's record as an edit: `{line}`"
+        )
+
+    return way
 
 
 def _way_past_stale(

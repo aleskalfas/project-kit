@@ -21,6 +21,7 @@ its *inputs*, and its value is the hash of them all:
   - a measured frame: `{frame: <trace id>}`;
   - a variant's pixel size: `{pixels: <variant key>, width, height}`;
   - a declaration of written code, by its name: `{code}`;
+  - a drawing's file, by the output its picture is kept as: `{drawing}`;
   - a brand's layers a code writer read, by the brand's name: `{layers}`, its `sha256`
     that of the document of layers' canonical text, aliases included (DEC-091 point 4).
 - **An input's `sha256`** is the hash of what was read: the file's reading, the part's or
@@ -41,6 +42,9 @@ from the fields an input names:
 - `produced-record`, a produced output's record: its declaration, the part of `piece.yaml`
   at `[produced, <output>]`; each value it read, in each combination it serves; each
   variant's pixel size; and the producer's version.
+- `drawing-record`, the record of a drawing's picture: the drawing's file; each colour its
+  paints use, as the brand gives it, in each combination it serves; each variant's pixel size;
+  and the producer's version. No record before it reads otherwise, so it takes no new form.
 - `code-record`, written code's record: its declaration file, each value it wrote in each
   combination, the brand's layers where its writer reads them, and the code writer's
   version. A writer that reads no layers reads no such input, so a record it wrote verifies
@@ -290,6 +294,15 @@ def code_input(name: str, path: Path, format: int = FORMAT) -> Input:
     return Input({"code": name}, sha256(reading(path, format)))
 
 
+def drawing_input(output: str, path: Path) -> Input:
+    """The file of a drawing, by the output its picture is kept as, so neither its library's
+    version nor its name counts, only what it holds (DEC-006 point 5, "Values, not versions")."""
+    try:
+        return Input({"drawing": output}, sha256(path.read_bytes()))
+    except OSError as exc:
+        raise FingerprintError(f"{path} cannot be read: {exc.strerror or exc}") from exc
+
+
 def layers_input(brand: str, layers: Any) -> Input:
     """The layers of the brand `brand` a code writer read, as the engine handed them."""
     return Input({"layers": brand}, sha256(canonical_bytes(layers)))
@@ -392,6 +405,8 @@ def describe(text: str, said: Naming = _by_label) -> str:
         return f"the pixel size of the variant `{identity['pixels']}`"
     if "code" in identity:
         return f"the declaration `{identity['code']}`"
+    if "drawing" in identity:
+        return f"the drawing's file, of `{identity['drawing']}`,"
     if "layers" in identity:
         return f"the layers of the brand `{identity['layers']}`"
     return text
@@ -530,6 +545,25 @@ def produced_record_inputs(
     return inputs
 
 
+def drawing_record_inputs(
+    *,
+    output: str,
+    drawing: Path,
+    values: Mapping[tuple[str, str], Any],
+    pixels: Mapping[str, tuple[int, int]],
+    producer: tuple[str, str],
+    format: int = FORMAT,
+) -> list[Input]:
+    """The record of a drawing's picture (DEC-097 point 4): the drawing's file, each colour a
+    paint of it uses, as the brand gives it (`values`), each variant's pixel size, and the
+    producer's version. The component declares the output, so no part of `piece.yaml` is one."""
+    inputs = [drawing_input(output, drawing)]
+    inputs.extend(value_input(path, key, value) for (path, key), value in values.items())
+    inputs.extend(pixels_input(key, width, height) for key, (width, height) in pixels.items())
+    inputs.append(plugin_input(*producer))
+    return inputs
+
+
 def code_record_inputs(
     *,
     name: str,
@@ -583,6 +617,7 @@ INPUT_SETS: Mapping[int, Mapping[str, Callable[..., list[Input]]]] = {
     1: {
         "findings-key": findings_key_inputs,
         "produced-record": produced_record_inputs,
+        "drawing-record": drawing_record_inputs,
         "code-record": code_record_inputs,
         "export": export_inputs,
         "library-version": library_version_inputs,

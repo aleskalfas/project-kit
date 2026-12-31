@@ -266,7 +266,7 @@ def test_a_release_turns_the_recorded_overlap_into_the_fact_and_the_record_still
     once (DEC-066 point 2)."""
     root = card(tmp_path, released=False)
     drawn = drawn_of(root)
-    record = rendering.record_text(rendering.record(drawn, checks.computed(drawn), None))
+    record = rendering.record_text(rendering.record(drawn, checks.computed(drawn), {}, None))
     (root / PIECE_FOLDER / "findings.yaml").write_bytes(record)
     assert "lies-over-in: tests@1.0.0" in record.decode("utf-8")
     [(label, _, _, _)] = overlaps(root)

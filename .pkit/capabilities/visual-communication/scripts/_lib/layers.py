@@ -16,8 +16,8 @@ where the brand's file gives them, and `private: true` on a private token it car
 A value is an alias, `{<path>}`, or the value in its canonical DTCG form; a typography's
 members are each either.
 
-- **`defaults`** holds the default of each token written that has one, as its alias
-  (DEC-091 point 1).
+- **`defaults`** holds the default of each token written that has one, as its alias, or, for
+  a colour a drawing names, as its value (DEC-091 points 1 and 2).
 - **A set** of each brand along the chain, the root's first: the tokens of its token files,
   later winning, named `<brand>.<set>`.
 - **A modifier for each axis** the brand has, value and size axes alike, in the order's
@@ -127,11 +127,12 @@ def _chain(brand: tokens.Brand) -> list[tokens.Brand]:
 
 
 def _defaults(scope: tokens.Scope, written: Iterable[str]) -> dict[str, dict[str, Any]]:
-    """The default of each token of `written` that has one, as its alias."""
+    """The default of each token of `written` that has one, as its alias, or, for a drawing's
+    colour, as its value (DEC-097 point 2)."""
     return {
-        path: {"type": scope.type_of(path), "value": f"{{{default}}}"}
+        path: {"type": scope.type_of(path), "value": default}
         for path in sorted(written)
-        if (default := scope.default_of(path)) is not None
+        if (default := scope.written_default(path)) is not None
     }
 
 

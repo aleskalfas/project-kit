@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from _lib import checks, fingerprint, records, tokens
+from _lib import checks, fingerprint, records, shown_drawings, tokens
 from _lib import pipeline as pl
 from _lib.findings import Finding
 from _lib.libraries import Held
@@ -42,10 +42,16 @@ def exportable(piece: pl.Piece, held: Held) -> pl.Project:
         raise pl.Refused(f"the brand of `{piece.name}` cannot be read: {said}") from exc
 
 
-def record(project: pl.Project, found: Sequence[Finding], locked: bytes | None) -> dict[str, Any]:
-    """The piece's findings record: what its scenes `found`, keyed over the files as the run
-    leaves them, `locked` the bytes of `piece.yaml` where it writes them. Raises Refused where
-    one of them cannot be read under form 1."""
+def record(
+    project: pl.Project,
+    found: Sequence[Finding],
+    drawings: Mapping[str, shown_drawings.Needed],
+    locked: bytes | None,
+) -> dict[str, Any]:
+    """The piece's findings record: what its scenes `found`, and the `drawings` they show, where
+    they show any, keyed over the files as the run leaves them, `locked` the bytes of
+    `piece.yaml` where it writes them. Raises Refused where one of them cannot be read under form
+    1."""
     piece = project.piece
     written = {piece.folder / pl.PIECE_FILE: locked} if locked is not None else {}
     sources = pl.findings_key_sources(
@@ -56,6 +62,7 @@ def record(project: pl.Project, found: Sequence[Finding], locked: bytes | None) 
         "schema_version": 1,
         "key": _key({**sources, "written": written}),
         "findings": [checks.record_entry(finding) for finding in found],
+        **({checks.DRAWINGS: shown_drawings.entries(drawings)} if drawings else {}),
     }
 
 

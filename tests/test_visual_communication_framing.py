@@ -513,7 +513,7 @@ def marker(**changed: Any) -> dict[str, Any]:
     ("produced", "why"),
     [
         ({"markers": marker()[OUTPUT]}, "declares no produced output `marker`"),
-        (marker(producer="cube"), "there is no producer `cube` (the producers: square)"),
+        (marker(producer="cube"), "there is no producer `cube` (the producers: drawing, square)"),
         (
             marker(inputs={"fil": "accent"}),
             "the producer `square` takes no input `fil` (did you mean `fill`?)",

@@ -24,7 +24,7 @@ from ruamel.yaml import YAML
 
 from tests.in_process import REPO, load
 
-env, formula, layout, text, scene, pictures, findings, seam = load(
+env, formula, layout, text, scene, pictures, drawing_files, svg_drawings, findings, seam = load(
     "visual-communication",
     "env",
     "formula",
@@ -32,6 +32,8 @@ env, formula, layout, text, scene, pictures, findings, seam = load(
     "text",
     "scene",
     "pictures",
+    "drawing_files",
+    "svg_drawings",
     "findings",
     "plugins.seam",
 )
@@ -215,6 +217,11 @@ class FakeEnv:
                 fix=refused.fix,
             )
             return pictures.Judged(None, (fault,))
+
+    def drawing(self, holder: str, name: object, *, named: str, where: str) -> Any:
+        """A drawing of `files`, read by the capability's reader."""
+        self.asked.append(f"drawing {holder}/{name}")
+        return drawing_files.Judged(svg_drawings.read(self.files[f"{holder}/{name}"].read_bytes()))
 
     def picture_role(self, token_path: str) -> Any:
         """The picture of the file `logos` gives the picture role, read by the capability's

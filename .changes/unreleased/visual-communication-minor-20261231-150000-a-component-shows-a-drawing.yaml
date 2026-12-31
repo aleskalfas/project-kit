@@ -1,0 +1,19 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  A component shows a drawing, an emblem or a cover scene kept as one SVG file,
+  in any brand's colours (#4386). An image part names the file, as
+  `image: {file: cover.svg}`, from its library's or its piece's `pictures/`.
+  The file names its own colours, and a brand may give any of them another
+  value, by mode too, as a token of the component that shows it. `pkit visual
+  produce <piece>` has Chrome make every picture the piece lacks or holds
+  stale, and every output shows it. `pkit visual produce --drawing <file>`
+  shows a drawing alone, large and small, on light and on dark. The check fails
+  on a file that holds a script, a text or anything else no drawing may, and on
+  a missing picture. Each SVG and HTML file now holds a picture once, however
+  many places show it. An HTML page switches its pictures with the reader's
+  mode, a brand's logo among them, and a PDF holds a see-through picture's
+  pixels compressed. So the SVG, HTML and PDF renderers' versions rose, and
+  such a file differs from one drawn before.
