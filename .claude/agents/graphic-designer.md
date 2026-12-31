@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:visual-communication
-# pkit-digest: sha256:a4722f0b71f5eb0af07beb74a60fed587d1106e8daf50c5724de134f591d8cf6
+# pkit-digest: sha256:34a23619d1aee9f953c550c69399a2246b1ba52721b855c6153357bb318a3793
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Edit", "Write", "Bash", "Agent"]
 # pkit-overlay: {"visual-communication.work":["visual/"]}
 name: graphic-designer
@@ -421,7 +421,7 @@ Four limits hold on those ways:
 - **A library you may not write** takes a request to its releaser instead: propose a task. Meanwhile work around the need with a local component, or wait. In a rebuild, the stand-in is what the work goes on with.
 - **A shipped library serves every project** (COR-014). A change to one serves any project, never only the piece at hand. A shipped brand stays a brand to start from, and one project's identity goes into that project's own libraries. A choice other libraries build on, such as a new shared role, waits for its record (COR-065 point 3).
 - **Never bend the meaning.** Never draw a relation the brief names as another, nor add or drop a difference the content has, to fit what a library draws.
-- **Never fake a finish.** Where the design wants a finish the engine cannot draw, such as a soft shadow or a blur, never imitate it with many small parts, such as a stack of thin strips. Draw the part plain, and name the finish as a need, a question to the person that says what the engine lacks. The rest of the piece goes on.
+- **Never fake a finish.** Where the design wants a finish neither the engine nor a drawing can draw, such as a wave behind a section whose text grows, never imitate it with many small parts, such as a stack of thin strips. Draw the part plain, and name the finish as a need, a question to the person that says what is lacking. The rest of the piece goes on.
 
 ### Rounds, until the person's ship call
 
