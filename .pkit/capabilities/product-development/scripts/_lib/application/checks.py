@@ -7,12 +7,13 @@ product's record or findings file outside its product's folder, a record naming 
 product, a study a research file or a research note names that the evidence file of the folder
 holding what it serves does not hold, and a research file, a findings file or a research note
 serving, or a record or a note set aside naming, a kind of record the location holds none of, which
-the core only warns of, and an exploration following a report or a lead that does not resolve; what
-a product's shaping holds broken (`shaping_checks`), what its element tree does (`element_checks`),
-what its sketch requests do (`sketch_request_checks`), what its saved sketches and kept views do,
-whose pages it reads (`sketch_saved_checks`, `kept_view_checks`), what its field pictures do
-(`picture_checks`), what its field places do (`field_place_checks`), and what the lists of its
-field's models do (`field_model_checks`); and, as a warning, each
+the core only warns of, and an exploration following a report or a lead that does not resolve; a
+number two explorations, or two reports of one, share (`research_numbers`); what a product's shaping
+holds broken (`shaping_checks`), what its element tree does (`element_checks`), what its sketch
+requests do (`sketch_request_checks`), what its saved sketches and kept views do, whose pages it
+reads (`sketch_saved_checks`, `kept_view_checks`), what its field pictures do (`picture_checks`),
+what its field places do (`field_place_checks`), and what the lists of its field's models do
+(`field_model_checks`); and, as a warning, each
 judgement that needs a look (`looks`), and each Markdown copy of a report, an exploration or a
 product's shaping that differs from what it is generated from, or is missing (`copies`,
 `shaping_copy`). What is at risk, a factor's support and the findings taken against an earlier
@@ -39,7 +40,7 @@ from _lib.records import kinds
 from _lib.records.elements import element_checks, elements
 from _lib.records.references import Reference
 from _lib.records.shaping import shaping_checks, shaping_copy
-from _lib.research import copies, notes
+from _lib.research import copies, notes, research_numbers
 from _lib.sketches import sketches
 from _lib.sketches.kept_views import kept_view_checks, kept_views
 from _lib.sketches.requests import sketch_request_checks, sketch_requests
@@ -122,6 +123,7 @@ def check(root: Path) -> Report:
             found.append(_serves_nothing(findings, model.FINDINGS_SERVE, served_id))
     found.extend(_notes(root, held))
     found.extend(_follows(held))
+    found.extend(research_numbers.findings(held))
     found.extend(shaping_checks.findings(held))
     found.extend(element_checks.findings(held))
     found.extend(sketch_request_checks.findings(held))

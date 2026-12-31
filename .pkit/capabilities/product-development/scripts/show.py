@@ -34,9 +34,10 @@ notes, those set aside among them, its parts, what its views show and its versio
 needs a look by the name a request that redraws it answers it by (DEC-007 point 6), a product
 listing its own; or a kept view, with its words, what it was drawn from, what shows it, whether a
 new sketch may place it and what the person decided of it, an element listing its own, kept and
-retired (DEC-008 point 7); with who judged a record and when, where it is a judgement, whether it
-needs a look, and the person's confirmation that it still holds, or that a verdict does, where they
-gave one; read-only."""
+retired (DEC-008 point 7); or, for a field picture's label, such as `pic-1-2-14`, which picture that
+is, by its id, and its report (DEC-010 point 10); with who judged a record and when, where it is a
+judgement, whether it needs a look, and the person's confirmation that it still holds, or that a
+verdict does, where they gave one; read-only."""
 
 from __future__ import annotations
 
@@ -52,7 +53,7 @@ from _lib.common import ids, layout, model
 from _lib.common.model import Holdings, Record
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.common.writes import Refused
-from _lib.pictures import project_picture_lines
+from _lib.pictures import labelled_picture, project_picture_lines
 from _lib.real_use import field_picture_lines, kept_pictures
 from _lib.real_use.models import field_comparison, field_model_lines, field_models
 from _lib.real_use.places import field_place_lines, field_places
@@ -120,7 +121,8 @@ def parser() -> argparse.ArgumentParser:
         "factor, a principle use, a product choice, an exploration, a field place or a used thing "
         "of it, the models of a field or one of them, a research note, a report, a shaping point, "
         "a variation, where a product was split from, an element, a sketch request, a sketch or a "
-        "kept view, with its support where it has one. Read-only.",
+        "kept view, with its support where it has one, or which field picture a label names. "
+        "Read-only.",
     )
     made.add_argument(
         "id",
@@ -133,7 +135,8 @@ def parser() -> argparse.ArgumentParser:
         "`bike-repair--sp-004-how-fast-we-arrive`, `bike-repair--va-002-cargo-bike-mechanic`, "
         "`bike-repair--el-004-spares-drawer`, an element's id read by its number, "
         "`bike-repair--rq-001-booking-screen`, `bike-repair--sk-001-booking-screen`, or "
-        "`bike-repair--el-004-repair-van--vw-001-a-by-day`.",
+        "`bike-repair--el-004-repair-van--vw-001-a-by-day`; or a field picture's label, such as "
+        "`pic-1-2-14`.",
     )
     made.add_argument(
         "--task",
@@ -163,6 +166,11 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     field_model = ids.read_model(record_id)
     if found is not None and field_model is not None:
         _model(ctx, found, field_model.product, record_id)
+        return
+    label = ids.read_label(record_id)
+    if found is not None and label is not None:
+        for line in labelled_picture.lines(found.held, label):
+            ctx.say(line)
         return
     hit = found.held.find(record_id) if found is not None else None
     if found is None or hit is None:
