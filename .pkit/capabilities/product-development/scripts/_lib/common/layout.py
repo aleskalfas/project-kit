@@ -20,11 +20,12 @@ sketch in a folder of its own there, `<id>/`, with its data file, `<id>.yaml`, i
 point 6); each kept view as `<id>.yaml` with its page beside it, `<id>.html`, both renamed with it,
 the page no record (DEC-008 point 3); each field place in its product's folder as `<id>.yaml`
 (DEC-012 point 1), and the list of its field's models beside them, `<product>--field-models.yaml`
-(DEC-014 point 1); how the product's sketches look, in words,
-`<product>--sketch-style.md`, with a reference drawing beside it, `<product>--sketch-style.html`,
-neither of them a record (DEC-007 point 6); and the ids given, `numbering.yaml`, at the location's
-top. A file is known by the schema it names, and a record by the id written in it, never by its
-path."""
+(DEC-014 point 1); what the fact reviewer read of each real thing, a working copy, in the product's
+folder `readings/`, each file named after its thing (DEC-015 point 3); how the product's sketches
+look, in words, `<product>--sketch-style.md`, with a reference drawing beside it,
+`<product>--sketch-style.html`, neither of them a record (DEC-007 point 6); and the ids given,
+`numbering.yaml`, at the location's top. A file is known by the schema it names, and a record by the
+id written in it, never by its path."""
 
 from __future__ import annotations
 
@@ -47,6 +48,10 @@ EVIDENCE = "evidence.yaml"
 
 #: The folder of research notes within the folder that holds what they serve (DEC-003 point 1).
 NOTES = "notes"
+
+#: The folder of what the fact reviewer read of each real thing, within a product's (DEC-015 point
+#: 3).
+READINGS = "readings"
 
 #: The file of the ids given, at the location's top (DEC-002 point 6).
 NUMBERING = "numbering.yaml"
@@ -96,6 +101,7 @@ SKETCH = f"{CAPABILITY}:sketch"
 VIEW = f"{CAPABILITY}:view"
 FIELD_PLACE = f"{CAPABILITY}:field-place"
 FIELD_MODELS = f"{CAPABILITY}:field-models"
+FACT_READING = f"{CAPABILITY}:fact-reading"
 
 #: The schemas of a product's own records, each in the product's folder.
 PRODUCT_SCHEMAS = (
@@ -114,6 +120,7 @@ PRODUCT_SCHEMAS = (
     VIEW,
     FIELD_PLACE,
     FIELD_MODELS,
+    FACT_READING,
 )
 
 #: The name of a product's shaping copy, after the product's id (DEC-006 point 8).
@@ -227,6 +234,11 @@ def copy_path(record_rel: str) -> str:
 def shaping_copy_path(location: str, product: str) -> str:
     """Where the Markdown copy of the shaping of `product` lies: in its folder, named by its id."""
     return f"{product_folder(location, product)}/{product}{SHAPING_COPY}"
+
+
+def readings_folder(location: str, product: str) -> str:
+    """The folder of what the fact reviewer read for `product`."""
+    return f"{product_folder(location, product)}/{READINGS}"
 
 
 def style_path(location: str, product: str) -> str:

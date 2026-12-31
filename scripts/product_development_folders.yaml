@@ -79,6 +79,16 @@ folders:
       - note_document
       - notes
       - sentences
+  research/facts:
+    holds: >-
+      Having an agent read what research quoted, for how the real things a sketch shows worked.
+    modules:
+      - fact_answers
+      - fact_limits
+      - fact_passages
+      - fact_questions
+      - fact_readings
+      - fact_reviewer
   pictures:
     holds: >-
       Finding a picture, looking at it, and its rights.

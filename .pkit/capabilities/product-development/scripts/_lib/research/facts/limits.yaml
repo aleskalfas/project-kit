@@ -1,0 +1,46 @@
+# The limits the reading of a product's passages is held to (product-development DEC-015 points 3 and
+# 8), in the one place that states them: the command, the agent's brief and the README read them
+# here. They change here alone.
+
+# How long one call has for its runs. A harness gives a command nobody watches two minutes, and what
+# the runs came to is written after them. What is not read by then is named.
+call-seconds: 90
+
+# One run of the capability's fact reviewer, which reads one file of passages. The runs of one call go
+# at once, as many as `at-once`, and the next as one ends, while the time of a whole run is left.
+run:
+  # How long one has, and the least one is started with.
+  seconds: 75
+  least-seconds: 30
+  # How much of the call's time is kept back, past that of a run, for it to end and answer.
+  ending-seconds: 5
+  # How long past the call's time a run that is slow to end is still waited for, before it is asked
+  # to stop.
+  late-seconds: 10
+  at-once: 4
+  # What one costs at most, in US cents, from which the highest cost is worked out that the person is
+  # told before their yes. Worked out from what a look at a picture cost at most, 11 cents, for a
+  # file of this size and a full answer. No run was measured yet.
+  cents: 60
+
+# How large a file of passages is, in bytes. The tool that opens it gives about 25,000 tokens at a
+# time, and a token of plain English is about four bytes, of other languages three. So a file of this
+# size is given whole. A single longer passage gets a file of its own, which the agent opens in parts.
+file-bytes: 75000
+
+# How many files one yes covers. Past them, the passages that hold the name of a real thing go
+# first, and the rest are named as not read.
+files: 20
+
+# How many real things one call takes, and the most characters of the name of one and of what it is
+# for. The words are short, so that no proposal and none of its claims reach the agent in them.
+things: 6
+name: 80
+purpose: 160
+
+# What an answer is held to: the most characters of what it says, the fewest words of a quote, since
+# a word or two stand in any passage, and the most answers one run gives.
+answer:
+  says: 300
+  quote-words: 3
+  answers: 80

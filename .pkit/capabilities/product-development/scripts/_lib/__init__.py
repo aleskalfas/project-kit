@@ -22,6 +22,12 @@ from pathlib import Path
 #: 4), so it is found from here, whatever folder the module that starts it lies in.
 REDRAW = Path(__file__).resolve().parents[2] / "pictures" / "redraw.py"
 
+#: The questions to ask of a thing, which the skill holds, and which the capability's fact reviewer
+#: is asked too, so that they stand in one place.
+QUESTIONS = (
+    Path(__file__).resolve().parents[2] / "skills/product-development/questions-of-a-thing.md"
+)
+
 #: The folders, in their order. The test of the order reads it.
 FOLDERS = (
     "common",
