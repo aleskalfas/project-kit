@@ -98,7 +98,7 @@ def judging(
     return answer
 
 
-def _reads(handed: Handed) -> dict[str, Any]:
+def reads(handed: Handed) -> dict[str, Any]:
     """A reading run that answers each thing it is asked of from the first passage of its file."""
     text = handed.files[PASSAGES_FILE].decode("utf-8")
     slug, words = re.findall(r"^passage (\S+)\n    (.*)$", text, re.MULTILINE)[0]
@@ -116,7 +116,7 @@ def read_for(here: World, product: str, *names: str) -> None:
     """Have what research quoted read for the things `names`."""
     for at in range(0, len(names), 6):
         things = [w for each in names[at : at + 6] for w in ("--thing", each, "is real", "worked")]
-        _answered(here, _reads, "research_read_passages", product, *things)
+        _answered(here, reads, "research_read_passages", product, *things)
 
 
 def _answered(here: World, answer: Answer, command: str, *argv: str) -> None:
