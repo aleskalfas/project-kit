@@ -116,10 +116,11 @@ answers:
       - 20261231T001027Z-8d19a4f0.yaml
       - 20261231T005807Z-d163b406.yaml
       - 20261231T010947Z-598aa0dd.yaml
+      - 20261231T101611Z-c0be092c.yaml
     revalidated:
-      at: 2026-12-31T10:16:53Z
+      at: 2026-12-31T11:08:44Z
       outcome: unchanged
-      unchanged-because: "Read against DEC-016 and its edits to DEC-001, DEC-002, DEC-004, DEC-006, DEC-007, DEC-012 and DEC-014. They decide what an element takes after, and no command, schema, page or agent does any of it yet. What the README says describes what is built, and still holds of it: a request brings the elements, the notes and the field pictures you name, the sketcher reads no research, nothing rests on a field place, and a split leaves the field places and the models with the original. The deferrals name each passage the records now go beyond, with the Task that builds and describes it: #4375 the links and their commands, #4376 when a link needs a look, #4377 what a sketch request brings and the sketcher reads. The earlier deferrals stand, since nothing they wait for is built."
+      unchanged-because: "Read as it stands once the page of all of a product's pictures and the explorer's word on it are described, against DEC-016 and its edits to DEC-001, DEC-002, DEC-004, DEC-006, DEC-007, DEC-012 and DEC-014. They decide what an element takes after, and no command, schema, page or agent does any of it yet. The page of all pictures leads from a used thing to its pictures and names no element, so DEC-016 changes nothing said of it. What else the README says describes what is built, and still holds of it: a request brings the elements, the notes and the field pictures you name, the sketcher reads no research, nothing rests on a field place, and a split leaves the field places and the models with the original. The deferrals name each passage the records now go beyond, with the Task that builds and describes it: #4375 the links and their commands, #4376 when a link needs a look, #4377 what a sketch request brings and the sketcher reads. The earlier deferrals stand, but for the two that waited for the page of all pictures, which is built and described."
       deferred:
         - anchor:
             kind: record
@@ -211,20 +212,12 @@ answers:
           reason: "The README does not say that the guide shows what the fact review found before it asks for your yes. #4365 builds it and describes what you see."
         - anchor:
             kind: record
-            value: product-development:DEC-010
-          reason: "Deferred until #4355 describes the page of all of a product's pictures as built, which the record decides. No command builds it yet. A picture's label and its short name are built and described, and what else the README says of field pictures stands."
-        - anchor:
-            kind: record
-            value: product-development:DEC-010#6
-          reason: "Deferred until #4355 describes the page of all of a product's pictures as built, which the point now leads to. What the README says of the page of one report stands."
-        - anchor:
-            kind: record
             value: product-development:DEC-011
           reason: "Deferred until #4357 describes the guide sending the page of all of a product's pictures, which runs one script. What the README says of the pages sent today stands."
         - anchor:
             kind: record
             value: product-development:DEC-011#5
-          reason: "Deferred until #4357 describes the page of all of a product's pictures as one that opens without a script and says that search then does not work. No command builds that page yet, and what the README says of the pages there are stands."
+          reason: "Deferred until #4357 describes how the guide sends the page of all of a product's pictures, which opens without a script and says that search then does not work. What the README says of the page itself, and of the pages sent today, stands."
         - anchor:
             kind: record
             value: product-development:DEC-012
