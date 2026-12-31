@@ -62,7 +62,6 @@ LIB_NAMES = (
     *("sketch_alone", "sketch_faults", "sketch_limits", "sketch_marks", "sketch_opening"),
     *("sketch_page", "sketch_planted"),
     *("sketch_reading", "sketch_start_pictures", "sketch_states", "sketch_whole_check"),
-    *("takes_after", "field_said", "takes_after_writes"),
     *("waiting_descriptions", "writes"),
 )
 
