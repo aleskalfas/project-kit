@@ -7,13 +7,21 @@
 # ///
 """product-development capability — element change, `pkit product element change <id> [--purpose]
 [--how-it-works] [--clear how-it-works] [--stands-for <id> | --stands-for-people <words> |
---stands-for-nothing] --why [--person-decided]`: change what an element is for, how it works, or
-what a scene element stands for, on the person's yes to its words (DEC-007 point 3), each field
-given replacing its words whole. The element's history keeps what each said before, why, who and the
-moment. Its name, its container and its mark are changed by `rename`, `move` and `mark`. The id is
-read by its number. Refused for an element the location does not hold, a product element given what
-it stands for, and a factor of another product or none the location holds. The person's word: asked
-at a terminal, needed off one."""
+--stands-for-nothing] [--answers <link>...] --why [--person-decided]`: change what an element is
+for, how it works, or what a scene element stands for, on the person's yes to its words (DEC-007
+point 3), each field given replacing its words whole. The element's history keeps what each said
+before, why, who and the moment. Its name, its container and its mark are changed by `rename`,
+`move` and `mark`. The id is read by its number.
+
+A link that says what the element takes after, and that needs a look, is answered by a change of the
+element's purpose or of how it works where `--answers` names it, `<element>:<used-thing>`, one or
+several (DEC-016 point 4). It then keeps what the field now says, and its history that this answered
+it, with the same why. One that needs a look and is not named stays listed, and the command says so.
+
+Refused, writing nothing: an element the location does not hold, a product element given what it
+stands for, a factor of another product or none the location holds, and, with `--answers`, a link of
+another element, one that needs no look, and a change of neither the purpose nor how it works. The
+person's word: asked at a terminal, needed off one."""
 
 from __future__ import annotations
 
@@ -24,6 +32,8 @@ from datetime import date, datetime
 from typing import Any
 
 from _lib.application import running
+from _lib.common.writes import Refused
+from _lib.real_use.takes_after import takes_after_reworded
 from _lib.records import acting, kinds
 from _lib.records.acting import Context
 from _lib.records.elements import element_writes, elements
@@ -39,6 +49,15 @@ def parser() -> argparse.ArgumentParser:
     made.add_argument("id", help="The element's id, such as `bike-repair--el-004-spares-drawer`.")
     kinds.ELEMENT.add_flags(made, required=False)
     element_writes.stands_for_flags(made, clearing=True)
+    made.add_argument(
+        "--answers",
+        nargs="+",
+        default=[],
+        metavar="LINK",
+        help="Each link that says what the element takes after, and that needs a look, which this "
+        "change of its purpose or of how it works answers, as `<element>:<used-thing>`, the way "
+        "`status` names it. One left out stays listed.",
+    )
     kinds.WHY.add_flags(made, required=True)
     acting.person_decided(made)
     return made
@@ -56,15 +75,31 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         if restood:
             fields[elements.STANDS_FOR] = stood
         changed = element_writes.changed(ctx, before, fields, why)
+        reworded = elements.covered_words(before) != elements.covered_words(changed)
+        if args.answers and not reworded:
+            raise Refused(
+                "`--answers` is for a change of the element's purpose or of how it works, and this "
+                "changes neither: say that a link still holds with `pkit product confirm`"
+            )
+        links = (
+            takes_after_reworded.of(ctx, acted, args.answers, why)
+            if reworded
+            else takes_after_reworded.NOTHING
+        )
+        question = (
+            f"Change the element `{acted.id}` to read {_reads(before, changed)}, because "
+            f"{quoted(why)}?"
+        )
         element_writes.write(
             ctx,
             acted,
             changed,
             f"Changed the element `{acted.id}`",
-            question=f"Change the element `{acted.id}` to read {_reads(before, changed)}, because "
-            f"{quoted(why)}?",
+            question="\n".join([question, *links.asked()]),
             decided=args.person_decided,
         )
+        for line in links.told():
+            ctx.say(line)
 
 
 def _reads(before: Mapping[str, Any], after: Mapping[str, Any]) -> str:

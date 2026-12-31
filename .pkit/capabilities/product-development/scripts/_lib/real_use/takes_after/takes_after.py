@@ -41,6 +41,9 @@ PART = "part"
 CONFIRMATIONS = "confirmations"
 BECAUSE = "because"
 
+#: What a link's history says changed where a change of its element's words answered it.
+ELEMENT_WORDS = "element-words"
+
 #: A link's states.
 ACTIVE = "active"
 DROPPED = "dropped"
@@ -67,7 +70,8 @@ class Differs:
 @dataclass(frozen=True)
 class Change:
     """A change of a link: what changed, by its keys, with the words and the models that stood
-    before where they did, why, who made it and the moment."""
+    before where they did, why, who made it and the moment. Where the words of its element changed
+    instead, and that answered it, `changed` says `ELEMENT_WORDS`, and nothing stood before."""
 
     changed: tuple[str, ...]
     take: str

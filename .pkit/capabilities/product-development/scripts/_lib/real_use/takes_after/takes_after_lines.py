@@ -91,16 +91,25 @@ def _told(link: Link, indent: str) -> list[str]:
     if link.given is not None:
         lines.append(f"{indent}written on the word of: {link.given.by}, {link.given.moment}")
     for each in link.changes:
-        what = " and ".join(_CHANGED.get(key, key) for key in each.changed)
-        lines.append(
-            f"{indent}changed: {what}, because {one_line(each.why)} ({each.by}, {each.moment})"
-        )
-        lines += [f"{indent}  before: {_was(key, each)}" for key in each.changed]
+        lines += _change_told(each, indent)
     for each in link.confirmations:
         lines.append(
             f"{indent}still holds, confirmed by {each.by}, {each.moment}: {one_line(each.why)}"
         )
     return lines
+
+
+def _change_told(change: Change, indent: str) -> list[str]:
+    """A change of a link with what stood before, or that one of its element's words answered it,
+    whose own history says what they were."""
+    because = f"because {one_line(change.why)} ({change.by}, {change.moment})"
+    if takes_after.ELEMENT_WORDS in change.changed:
+        return [f"{indent}answered by a change of the element's words, {because}"]
+    what = " and ".join(_CHANGED.get(key, key) for key in change.changed)
+    return [
+        f"{indent}changed: {what}, {because}",
+        *(f"{indent}  before: {_was(key, change)}" for key in change.changed),
+    ]
 
 
 def _asks(link: Link, looks: Looks, indent: str) -> list[str]:

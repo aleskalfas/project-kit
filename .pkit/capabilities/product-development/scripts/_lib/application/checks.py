@@ -82,7 +82,8 @@ _LOOKED = {
     ),
     ids.VIEW_NAMESPACE: "retire it, `pkit product view retire`",
     ids.TAKES_AFTER_NAMESPACE: (
-        "change it, `pkit product element takes-after change`, or drop it, `drop`"
+        "change it, `pkit product element takes-after change`, or its element's words, `pkit "
+        "product element change` with `--answers`, or drop it, `drop`"
     ),
 }
 

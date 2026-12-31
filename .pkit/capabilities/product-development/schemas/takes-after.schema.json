@@ -212,7 +212,7 @@
           }
         },
         "history": {
-          "description": "Each change of its words or its models, in order.",
+          "description": "Each change of its words or its models, and each change of its element's words that answered it, in order.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -226,14 +226,15 @@
             "additionalProperties": false,
             "properties": {
               "changed": {
-                "description": "What changed, by its key.",
+                "description": "What changed, by its key, or `element-words` where the words of its element did and that answered the link, whose own history says what they were.",
                 "type": "array",
                 "minItems": 1,
                 "uniqueItems": true,
                 "items": {
                   "enum": [
                     "take",
-                    "models"
+                    "models",
+                    "element-words"
                   ]
                 }
               },
