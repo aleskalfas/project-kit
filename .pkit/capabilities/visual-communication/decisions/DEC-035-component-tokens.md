@@ -43,7 +43,7 @@ The Task that builds component tokens ([project-kit#2966](https://github.com/ale
 
 ### 4. A token has a declared type and a default
 
-- **A declared type:** any type a role takes but `picture` ([visual-communication:DEC-025-picture-files] point 4).
+- **A declared type:** any type a role takes but `picture` ([visual-communication:DEC-025-picture-files] point 4) and `shadow` (refinement per [visual-communication:DEC-098-box-shadow] point 1).
 - **A default, always** (DEC-004 point 7), aliasing a role of the token's type that a library's own role's default may alias (DEC-008 point 3): an own role of the component's library, or a role of a library that library builds on, the shared roles included.
 - **Never a value, and never a component token,** the component's own included.
 - **Resolved as a library's own role is** (DEC-008 point 1). A brand's value wins where its sources cover the token. Elsewhere the default holds, and takes the brand's value for the role it aliases.
@@ -79,7 +79,7 @@ Each finding below fails validation where it lies in a file the project can corr
 - **Where each lies.** A finding on a component's tokens lies in the component's version, or in the piece that holds a local component. A finding on an override, or on what a piece writes for a program run while preparing, lies in that piece. A brand's tokens under `component.<library>` take the findings DEC-008 point 9 gives a brand's tokens under a library's name, at the places it gives them (point 7).
 - **Fails validation:**
   - a token in a piece's own component
-  - a token of the type `picture`, one with no default, or one whose name is not of the shape point 2 gives
+  - a token of the type `picture` or `shadow` (refinement per [visual-communication:DEC-098-box-shadow] point 1), one with no default, or one whose name is not of the shape point 2 gives
   - a default that is no alias, or that aliases a component token, a role of another type, or a role of a library the component's library does not build on; or a default that leads nowhere
   - a library named `component`
   - a component that reads a component token it does not declare
