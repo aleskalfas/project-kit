@@ -405,7 +405,7 @@ def test_a_missing_picture_fails_and_a_stale_one_asks_for_attention(
             (root / FOLDER / "findings.yaml").unlink()
             return labels(root)
         with monkeypatch.context() as patch:
-            patch.setattr(checks, "computed_record", None)
+            patch.setattr(checks, "computed_record", None, raising=False)
             return labels(root)
 
     done(render, root, PIECE)
@@ -698,6 +698,7 @@ def test_the_largest_see_through_picture_goes_into_a_pdf_with_its_pixels_compres
     assert drawn.losses == []
     file, page = page_of(drawn)
     [found] = file.images(page).values()
+    assert "/FlateDecode" in file.value(found)
     assert len(zlib.decompress(file.stream(found))) == side * side * 3
     assert len(drawn.document) < side * side // 10
 

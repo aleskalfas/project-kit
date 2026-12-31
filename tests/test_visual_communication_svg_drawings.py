@@ -52,6 +52,13 @@ def found(root: Path, code: str) -> list[dict[str, str]]:
     return [each for each in json.loads(shown.stdout)["findings"] if each["label"] == code]
 
 
+def the_one(root: Path, code: str) -> dict[str, str]:
+    """The one finding of the label `code` the check prints of the location."""
+    every = found(root, code)
+    assert len(every) == 1, every
+    return every[0]
+
+
 def drawn_with(part: str) -> str:
     """The lantern's file with `part` before its end."""
     return LANTERN.replace("</svg>", f"{part}</svg>")
@@ -131,7 +138,7 @@ def test_a_file_that_cannot_be_read_as_a_drawing_fails_saying_why(
     root = games_project(tmp_path)
     write(drawing_file(root), change(LANTERN))
 
-    [fails] = found(root, svg_drawings.UNREADABLE)
+    fails = the_one(root, svg_drawings.UNREADABLE)
 
     assert (fails["location"], fails["severity"]) == (DRAWING, "error")
     assert said in fails["message"]
@@ -200,7 +207,7 @@ def test_two_drawings_of_one_component_share_a_name_at_one_value_and_fail_at_two
 
     two_drawings(root, LANTERN.replace(SEA, "#1a5fb4"))
 
-    [fails] = found(root, svg_drawings.COLOUR)
+    fails = the_one(root, svg_drawings.COLOUR)
     assert fails["severity"] == "error"
     assert fails["location"].endswith("components/cover.yaml#parts.badge.image.file")
     assert "`sea` as `#1a5fb4`" in fails["message"] and SEA in fails["message"]
@@ -215,7 +222,7 @@ def test_a_name_the_component_declares_as_its_own_token_too_fails(tmp_path: Path
     path = version_folder(root, "games", "1.0.0") / "components" / "cover.yaml"
     write(path, yaml_text(cover))
 
-    [fails] = found(root, svg_drawings.COLOUR)
+    fails = the_one(root, svg_drawings.COLOUR)
 
     assert "declares under `tokens` too" in fails["message"]
 
@@ -240,7 +247,7 @@ def test_a_released_versions_drawing_asks_its_releaser_for_attention(tmp_path: P
     write(drawing_file(root), drawn_with('<g fill="#14788b"/>'))
     list_games(root, released=True)
 
-    [asks] = found(root, svg_drawings.COLOUR)
+    asks = the_one(root, svg_drawings.COLOUR)
 
     assert (asks["location"], asks["severity"]) == (DRAWING, "warning")
 
@@ -293,6 +300,8 @@ def test_written_code_holds_each_colour_at_the_brands_value_or_the_files(
         assert f"--component--games--card--sea: {SEA}" in text  # the file's
         return
     [defaults] = (root / "brand").glob("**/defaults*.json")
-    tokens = json.loads(defaults.read_text(encoding="utf-8"))["component"]["games"]
+    held = json.loads(defaults.read_text(encoding="utf-8"))
+    assert "games" in held.get("component", {})
+    tokens = held["component"]["games"]
     held = tokens["card"]["sea"]["$value"]
     assert [round(each * 255) for each in held["components"]] == [0x14, 0x78, 0x8A]
