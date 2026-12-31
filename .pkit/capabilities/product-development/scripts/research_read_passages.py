@@ -17,10 +17,11 @@ the passages go to the model's provider again. The capability's fact reviewer th
 product's passages, shared over as many runs as they need, one file each (`fact_reviewer`). A run
 gets the things' names, what each is for and the questions, and nothing of any proposal.
 
-An answer is kept only where its quote stands in the passage it names, and the rest are counted
-aloud. What each run came to is kept as soon as it ended, and joined to the things' readings
-(`fact_readings`) once the call's runs have ended. A later call reads only passages added or changed
-since, those a cut or a failed run left, and those of a thing or a question not read for yet.
+An answer is kept only where its quote stands in the passage it names and is not too short to show
+anything, and the rest are counted aloud. What each run came to is kept as soon as it ended, and
+joined to the things' readings (`fact_readings`) once the call's runs have ended. A later call reads
+only passages added or changed since, those a cut or a failed run left, those an answer was dropped
+from for its quote, and those of a thing or a question not read for yet.
 
 Exit codes:
   0  answered: what was read, or that nothing was left to read
@@ -117,6 +118,10 @@ class Came:
         for at, why in self.missing.items():
             found[str(why)] += len(self.plan.runs[at].passages)
         return found
+
+    def to_read_again(self) -> int:
+        """From how many passages an answer was dropped for its quote."""
+        return len({slug for each in self.said for slugs in each.again.values() for slug in slugs})
 
 
 def run(args: argparse.Namespace, ctx: Context) -> int | None:
@@ -296,10 +301,16 @@ def _say(
         print(told, file=ctx.err)
     if came.plan.past:
         ctx.say(_past(came.plan))
-    if came.missing or came.interrupted or came.plan.past:
+    again = came.to_read_again()
+    if again:
+        ctx.say(
+            f"Left to read again, {_many(again)}: an answer from each was dropped for its quote, "
+            f"and another reading may quote it right."
+        )
+    if came.missing or came.interrupted or came.plan.past or again:
         # The yes covered each run once, so it covers still only those that never started.
         never_started = all(each.why == NO_TIME for each in came.missing.values())
-        covered = never_started and not (came.interrupted or came.plan.past)
+        covered = never_started and not (came.interrupted or came.plan.past or again)
         yes = "The yes covers them, so run" if covered else "With a new yes, run"
         ctx.say(f"{yes} again: `{_again(args, covered)}`")
 
@@ -356,7 +367,7 @@ def _list(
     if not readings:
         ctx.say(f"No real thing of `{product}` was read for yet: name one with `--thing`.")
     for reading in readings.values():
-        newer = {
+        left = {
             each.slug
             for kind, questions in reading.asked.items()
             for each in reading.unread(kind, questions, passages)
@@ -364,7 +375,7 @@ def _list(
         ctx.say(
             f"`{reading.name}`, {reading.purpose}: {', '.join(reading.asked)}; "
             f"{count(len(reading.standing(passages)), 'answer', 'answers')}; "
-            f"{len(newer)} of {_many(len(passages))} not read for it."
+            f"{len(left)} of {_many(len(passages))} left to read for it."
         )
 
 

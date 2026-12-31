@@ -8,9 +8,11 @@ shows that the file was opened to its end:
                   "model": null}],
      "addressing": ["odd-page"]}
 
-An answer is kept only where its quote stands in the passage it names. Each that is not is counted
-under why, so that none goes in silence. The words are an agent's, on a stranger's text, so why an
-answer was dropped is said here in words of the command's own."""
+An answer is kept only where its quote stands in the passage it names, and is long enough to show
+something. Each that is not is counted under why, so that none goes in silence. Where the quote
+alone was at fault, the passage may still answer, so it is named too, to be read again. The words
+are an agent's, on a stranger's text, so why an answer was dropped is said here in words of the
+command's own."""
 
 from __future__ import annotations
 
@@ -22,6 +24,7 @@ from typing import Any
 
 from _lib.common.plain_text import one_line
 from _lib.common.reading import as_list, as_mapping, as_text
+from _lib.research.facts import fact_passages
 from _lib.research.facts.fact_limits import FactLimits
 from _lib.research.facts.fact_passages import Passage
 from _lib.research.facts.fact_questions import Thing
@@ -31,6 +34,7 @@ _CUT = "…"
 # --- why an answer, or a part of one, was dropped -------------------------------------------------
 
 NO_QUOTE = "whose quote does not stand in its passage"
+TOO_SHORT = "whose quote stands in its passage, but is too short to show anything"
 NO_PASSAGE = "that name no passage of their file"
 NOT_ASKED = "of a thing or a question that was not asked about"
 NO_FORM = "that lack a part of their form"
@@ -52,12 +56,14 @@ class Answer:
 
 @dataclass
 class Said:
-    """What one run said that holds: the answers to each thing, by its key; the passages that
-    address an AI, by their slugs; how many answers were dropped, by why; how many named a model
-    their passage does not, and are kept without it; and how many of its warnings of words to an AI
-    named no passage of its file."""
+    """What one run said that holds: the answers to each thing, by its key; the passages to read
+    again for each, by their slugs, since the quote of an answer from them was at fault; the
+    passages that address an AI, by their slugs; how many answers were dropped, by why; how many
+    named a model their passage does not, and are kept without it; and how many of its warnings of
+    words to an AI named no passage of its file."""
 
     answers: dict[str, list[Answer]] = field(default_factory=dict)
+    again: dict[str, set[str]] = field(default_factory=dict)
     addressing: list[str] = field(default_factory=list)
     dropped: Counter[str] = field(default_factory=Counter)
     models_dropped: int = 0
@@ -124,15 +130,17 @@ def _take(
     if passage is None:
         said.dropped[NO_PASSAGE] += 1
         return
-    words = passage.quoted(quote, limits.quote_words)
-    if words is None:
-        said.dropped[NO_QUOTE] += 1
+    key = things[number - 1].key
+    words = passage.quoted(quote)
+    if words is None or fact_passages.words_in(words) < limits.quote_words:
+        said.dropped[NO_QUOTE if words is None else TOO_SHORT] += 1
+        said.again.setdefault(key, set()).add(passage.slug)
         return
     named = one_line(as_text(entry.get("model")) or "")
-    model = passage.quoted(named, 1) if named else None
+    model = passage.quoted(named) if named else None
     said.models_dropped += bool(named) and model is None
     kept = Answer(question, _cut(says, limits.says), passage.slug, words, model)
-    answers = said.answers.setdefault(things[number - 1].key, [])
+    answers = said.answers.setdefault(key, [])
     if kept not in answers:
         answers.append(kept)
 

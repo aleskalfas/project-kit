@@ -33,12 +33,30 @@ _MARKS = {
     **dict.fromkeys(range(0x201C, 0x2020), '"'),
 }
 
-#: A letter or a digit of a script that puts spaces between its words. Thai, Lao, Chinese and
-#: Japanese put none, so there no edge of a word shows, and no count of words.
-_SPACED = r"[^\W\u0e00-\u0eff\u3040-\u9fff]"
+# Scripts that put no space between words, so that there no edge of a word shows, and its characters
+# tell how long a text is. Unicode's line breaking knows the same ones: a line may end inside them
+# where no space stands. Their punctuation is left out.
 
-#: How many characters stand for a word where a quote shows too few spaces to count them.
-_LONG = 4
+#: Characters that each carry a meaning or a syllable, mostly two to a word: Chinese ones, wherever
+#: they are used, and hiragana.
+_DENSE = "\u3005-\u3007\u3041-\u309f\u3400-\u9fff\uf900-\ufaff\U00020000-\U0003ffff"
+_IN_DENSE = 2
+
+#: Characters that spell a word out by its sounds: katakana, Thai, Lao, Burmese and Khmer. The marks
+#: over and under a letter count too.
+_SPELT = (
+    "\u30a1-\u30fa\u30fc-\u30ff\uff66-\uff9f"
+    "\u0e01-\u0e3a\u0e40-\u0e4e\u0e50-\u0e59\u0e81-\u0edf"
+    "\u1000-\u1049\u1050-\u109f\u1780-\u17d3\u17dc-\u17e9"
+)
+#: How many of those stand for a word: with as many, a text of any script is long enough.
+UNSPACED_WORD = 3
+
+#: A letter or a digit of a script that puts spaces between its words.
+_SPACED = rf"[^\W{_DENSE}{_SPELT}]"
+
+#: What parts the words of such a script: a space, a hyphen or a dash.
+_PARTS = r"[\s\u2010-\u2015-]+"
 
 
 @dataclass(frozen=True)
@@ -54,12 +72,10 @@ class Passage:
         """Whether its words hold `name`, however it is written in capitals."""
         return name.casefold() in self.words.casefold()
 
-    def quoted(self, quote: str, fewest: int) -> str | None:
+    def quoted(self, quote: str) -> str | None:
         """The words of the passage that `quote` gives, as the passage writes them. None where they
-        do not stand in it from one whole word to another, or are fewer than `fewest`."""
+        do not stand in it from one whole word to another."""
         asked = one_line(quote).translate(_MARKS)
-        if len(asked.split()) < fewest and len(asked) < _LONG * fewest:
-            return None
         whole = rf"(?<!{_SPACED}){re.escape(asked)}(?!{_SPACED})"
         found = re.search(whole, self.words.translate(_MARKS))
         return self.words[found.start() : found.end()] if found else None
@@ -69,6 +85,16 @@ class Passage:
         """How a file gives it."""
         lines = textwrap.wrap(self.words, _WIDTH, break_on_hyphens=False)
         return "\n".join([f"passage {self.slug}", *(f"{_INDENT}{each}" for each in lines)])
+
+
+def words_in(text: str) -> float:
+    """How many words `text` holds: counted where spaces part them, and told from its characters
+    where its script puts none."""
+    dense = len(re.findall(f"[{_DENSE}]", text))
+    spelt = len(re.findall(f"[{_SPELT}]", text))
+    rest = re.split(_PARTS, re.sub(f"[{_DENSE}{_SPELT}]", " ", text))
+    parted = sum(1 for each in rest if re.search(r"\w", each))
+    return parted + dense / _IN_DENSE + spelt / UNSPACED_WORD
 
 
 def of_product(root: Path, location: str, product: str) -> dict[str, Passage]:

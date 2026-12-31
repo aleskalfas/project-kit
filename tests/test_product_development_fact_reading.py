@@ -338,6 +338,7 @@ def test_an_answer_that_does_not_hold_is_dropped_and_counted_aloud(
         an_answer("manual", "It clicks shut at once"),
         an_answer("menu", "It stays at any opening you give it"),
         an_answer("manual", "the to"),
+        an_answer("manual", "It stays"),
         an_answer("nowhere", "It stays at any opening"),
         an_answer("manual", "It stays at any opening", thing=2),
         an_answer("manual", "It stays at any opening", question="runs-1"),
@@ -348,9 +349,10 @@ def test_an_answer_that_does_not_hold_is_dropped_and_counted_aloud(
     told = read(here, *KNOB)
     assert len(kept(here)["steam knob"]["answers"]) == 1
     [line] = [each for each in told.splitlines() if each.startswith("Dropped")]
-    assert line.startswith("Dropped 8 answers: ")
+    assert line.startswith("Dropped 9 answers: ")
     for why in (
         f"3 {answering.NO_QUOTE}",
+        f"1 {answering.TOO_SHORT}",
         f"1 {answering.NO_PASSAGE}",
         f"2 {answering.NOT_ASKED}",
         f"2 {answering.NO_FORM}",
@@ -391,7 +393,86 @@ def test_a_quote_stands_only_as_the_passage_writes_it(
     words: str, quote: str, found: str | None
 ) -> None:
     [passage] = [passing.Passage("page", " ".join(words.split()), "")]
-    assert passage.quoted(quote, LIMITS.quote_words) == found
+    assert passage.quoted(quote) == found
+
+
+#: That the steam knob stops at any position, and does not spring back.
+CHINESE = "蒸汽旋钮可停在任意位置。不会弹回。"
+
+#: Passages of scripts that part no words by spaces, and of one that does; of each a short quote
+#: that says something, and one common word.
+SHORT_QUOTES = {
+    "chinese": (CHINESE, "旋钮可停在任意位置", "位置"),
+    "chinese-shorter": (CHINESE, "停在任意位置", "旋钮"),
+    "japanese": ("古い蒸気の栓は手を離しても半開きで止まる。", "半開きで止まる", "蒸気"),
+    "japanese-loanword": ("エスプレッソの栓は半開きで止まる。", "半開きで止まる", "エスプレッソ"),
+    "thai": ("ปุ่มไอน้ำค้างอยู่ทุกตำแหน่ง ไม่ดีดกลับ", "ไม่ดีดกลับ", "ตำแหน่ง"),
+    "lao": ("ປຸ່ມຄ້າງຢູ່ທຸກຕຳແໜ່ງ ບໍ່ດີດກັບ", "ບໍ່ດີດກັບ", "ຕຳແໜ່ງ"),
+    "english": ("Let go, it stays put. It never turns back automatically.", "it stays put", "back"),
+    "english-long-word": (
+        *("Let go, it stays half-open. It never turns back automatically.", "stays half-open"),
+        "automatically",
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    ("words", "short", "word"), list(SHORT_QUOTES.values()), ids=list(SHORT_QUOTES)
+)
+def test_a_short_quote_is_kept_and_one_common_word_is_dropped_as_too_short_in_any_script(
+    here: World, reviewer: Viewer, words: str, short: str, word: str
+) -> None:
+    keep(here, {"page": words})
+    reviewer.answer = lambda handed: said(
+        handed, an_answer("page", short), an_answer("page", word, question="worked-3")
+    )
+    told = read(here, *KNOB)
+    assert [each["quote"] for each in kept(here)["steam knob"]["answers"]] == [short]
+    assert f"Dropped 1 answer: 1 {answering.TOO_SHORT}." in told
+
+
+def test_a_quote_as_long_as_the_brief_asks_is_long_enough_in_any_script(
+    here: World, reviewer: Viewer
+) -> None:
+    read(here, *KNOB)
+    [least] = re.findall(r"(\d+) characters without the punctuation", reviewer.handed[0].brief)
+    for sign in ("位", "の", "ス", "ต", "ຕ", "တ", "ត"):
+        assert passing.words_in(sign * int(least)) >= LIMITS.quote_words
+
+
+@pytest.mark.parametrize(
+    ("lost", "why"),
+    [("位置", answering.TOO_SHORT), ("旋钮只有两个位置", answering.NO_QUOTE)],
+    ids=["too-short", "not-there"],
+)
+def test_a_passage_an_answer_was_dropped_from_for_its_quote_is_read_again_and_keeps_the_rest(
+    here: World, reviewer: Viewer, lost: str, why: str
+) -> None:
+    keep(here, {**PASSAGES, "page": CHINESE})
+    stays = an_answer("page", "旋钮可停在任意位置")
+    aside = an_answer("page", "蒸汽旋钮可停在任意位置", question=None, says="It lets steam in.")
+    values = an_answer("page", lost, question="worked-3", says="Any position.")
+    reviewer.answer = lambda handed: said(handed, STAYS, stays, aside, values)
+    told = read(here, *KNOB)
+    assert f"Dropped 1 answer: 1 {why}." in told
+    assert "Left to read again, 1 passage: " in told
+    # Reading again starts a run the yes did not cover.
+    assert told.splitlines()[-1].startswith("With a new yes") and DECIDED not in told
+    assert "`steam knob`: 3 answers from 2 passages" in told
+    assert check_findings(here) == []
+    assert "1 of 5 passages left to read" in ok(here, "research_read_passages", PRODUCT)
+
+    whole = {**values, "quote": "可停在任意位置"}
+    reviewer.answer = lambda handed: said(handed, {**stays, "says": "It stays there."}, whole)
+    assert of_the_last_call(here, reviewer, lambda: read(here, *KNOB)) == [{"page"}]
+    held = kept(here)["steam knob"]
+    answers = {(each.get("question"), each["passage"]): each["says"] for each in held["answers"]}
+    assert len(held["answers"]) == len(answers) == 4
+    assert answers[("worked-2", "page")] == "It stays there."
+    assert answers[(None, "page")] == "It lets steam in."
+    assert answers[("worked-3", "page")] == "Any position."
+    assert "read-again" not in held
+    assert "Nothing is left to read" in read(here, *KNOB)
 
 
 def test_a_model_is_kept_only_where_the_passage_names_it(here: World, reviewer: Viewer) -> None:
@@ -459,7 +540,7 @@ def test_a_second_call_reads_only_passages_added_or_changed_since(
     passages = passing.of_product(here.root, pd.LOCATION, PRODUCT)
     knob = reading.of_product(here.root, pd.LOCATION, PRODUCT)["steam knob"]
     assert knob.answers and knob.standing(passages) == ()
-    assert "2 of 5 passages not read" in ok(here, "research_read_passages", PRODUCT)
+    assert "2 of 5 passages left to read" in ok(here, "research_read_passages", PRODUCT)
     assert of_the_last_call(here, reviewer, lambda: read(here, *KNOB)) == [{"manual", "letter"}]
     assert kept(here)["steam knob"]["answers"] == []
 
@@ -626,7 +707,7 @@ def test_a_call_killed_before_its_last_write_has_paid_for_nothing_twice(
         with pytest.raises(Killed):
             here.run("research_read_passages", PRODUCT, *KNOB, DECIDED)
     assert kept(here) == {} and len(list((here.root / WAITING).glob("*.json"))) == 1
-    assert "0 of 4 passages not read" in ok(here, "research_read_passages", PRODUCT)
+    assert "0 of 4 passages left to read" in ok(here, "research_read_passages", PRODUCT)
     assert of_the_last_call(here, reviewer, lambda: read(here, *KNOB)) == []
     assert len(kept(here)["steam knob"]["answers"]) == 1
     assert not list((here.root / WAITING).glob("*.json"))

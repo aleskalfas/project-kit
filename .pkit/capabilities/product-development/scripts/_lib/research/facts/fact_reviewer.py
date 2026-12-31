@@ -178,6 +178,7 @@ def parts(product: str, asked: Asked, said: Said) -> list[Reading]:
             purpose=thing.purpose,
             asked=thing.asked,
             read=dict.fromkeys(thing.asked, read),
+            again=dict.fromkeys(thing.asked, frozenset(said.again.get(thing.key, ()))),
             addressing={slug: read[slug] for slug in said.addressing},
             answers=tuple(said.answers.get(thing.key, ())),
         )
@@ -195,6 +196,7 @@ def _brief(asked: Asked, limits: FactLimits) -> str:
         )
         for number, thing in enumerate(asked.things, start=1)
     )
+    unspaced = limits.quote_words * fact_passages.UNSPACED_WORD
     return (
         f"Read `{FILE}`, which holds {len(asked.passages)} passages a search of the web kept. Open "
         f"it to its last line, which gives its code: where one opening gives only a part, open the "
@@ -206,6 +208,7 @@ def _brief(asked: Asked, limits: FactLimits) -> str:
         f"say of these things. Use nothing you know yourself, and leave a question no passage "
         f"answers without an answer.\n\n"
         f"Answer with the one JSON object your definition gives. The most characters of `says`: "
-        f"{limits.says}. The fewest words of `quote`: {limits.quote_words}. The most answers: "
-        f"{limits.answers}, the most telling first."
+        f"{limits.says}. The fewest words of `quote`: {limits.quote_words}, or, where its script "
+        f"puts no spaces between words, {unspaced} characters without the punctuation. The most "
+        f"answers: {limits.answers}, the most telling first."
     )

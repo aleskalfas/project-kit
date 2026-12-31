@@ -13,8 +13,9 @@ body: >
   what the sketch is to say. It answers the questions that fit the thing, for
   one that is worked, one that runs step by step, or neither, and lists whatever
   else the passages say of it. The command keeps an answer only where its quote
-  stands in its passage, and says how many it dropped, how many passages were
-  not read and why, and which passages address an AI. What came of it is kept in
-  the product's folder `readings/`, a file for each thing, and a later call reads
-  only passages added or changed since. Nothing judges a sketch by it yet. The
+  stands in its passage and is not too short to show anything, and says how many
+  it dropped, how many passages were not read and why, and which passages address
+  an AI. What came of it is kept in the product's folder `readings/`, a file for
+  each thing, and a later call reads only passages added or changed since, and
+  those an answer was dropped from for its quote. Nothing judges a sketch by it yet. The
   next `pkit sync` deploys the agent, and the sketcher, which reads no reading.

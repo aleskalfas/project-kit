@@ -39,7 +39,8 @@ name: 80
 purpose: 160
 
 # What an answer is held to: the most characters of what it says, the fewest words of a quote, since
-# a word or two stand in any passage, and the most answers one run gives.
+# a word or two stand in any passage, and the most answers one run gives. Where a script puts no
+# spaces between words, `fact_passages.py` tells from the characters how many words they come to.
 answer:
   says: 300
   quote-words: 3

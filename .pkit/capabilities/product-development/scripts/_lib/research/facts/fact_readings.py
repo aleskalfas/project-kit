@@ -2,7 +2,8 @@
 file for each thing in the product's folder of readings, which holds the questions asked of it, the
 passages read for each kind of them, and the answers that held. It is a working copy: nothing cites
 it, and it can be made again. A passage whose words changed since counts as not read, and what was
-answered from it no longer stands.
+answered from it no longer stands. One that an answer was dropped from for its quote is left to read
+again too, so that the answer is not lost, and what else was answered from it stands.
 
 What a run came to waits in the agent workspace as soon as the run ended (`keep_waiting`), so that a
 call cut short loses nothing that was paid for. Each call takes what waits into the readings with
@@ -35,19 +36,23 @@ WORKSPACE = ".agent-workspace/product-development/readings"
 #: The most characters of a thing's name in its file's.
 _NAMED = 40
 
+#: Under what a reading's file holds the passages to read again, where there are any.
+_AGAIN = "read-again"
+
 
 @dataclass(frozen=True)
 class Reading:
     """A reading: its product, the thing by its `name`, what it is for, and the questions `asked` of
     it, by their kind; for each kind the passages `read` for its questions, each slug with what
-    tells whether its words changed since; those of them that address an AI, alike; and the
-    answers."""
+    tells whether its words changed since; the slugs of those to read `again` for it; those of them
+    that address an AI, as they were read; and the answers."""
 
     product: str
     name: str
     purpose: str
     asked: Mapping[str, tuple[str, ...]]
     read: Mapping[str, Mapping[str, str]]
+    again: Mapping[str, frozenset[str]] = field(default_factory=dict)
     addressing: Mapping[str, str] = field(default_factory=dict)
     answers: tuple[Answer, ...] = ()
 
@@ -58,11 +63,16 @@ class Reading:
     def unread(
         self, kind: str, questions: tuple[str, ...], passages: Mapping[str, Passage]
     ) -> list[Passage]:
-        """Those of `passages` not read, as they stand, for the `questions` of `kind`."""
+        """Those of `passages` not read, as they stand, for the `questions` of `kind`, or to read
+        again."""
         if self.asked.get(kind) != questions:
             return list(passages.values())
-        read = self.read.get(kind, {})
-        return [each for each in passages.values() if read.get(each.slug) != each.fingerprint]
+        read, again = self.read.get(kind, {}), self.again.get(kind, frozenset())
+        return [
+            each
+            for each in passages.values()
+            if read.get(each.slug) != each.fingerprint or each.slug in again
+        ]
 
     def standing(self, passages: Mapping[str, Passage]) -> tuple[Answer, ...]:
         """The answers whose passage still stands among `passages` as it was read."""
@@ -77,29 +87,43 @@ class Reading:
 
     def joined(self, later: Reading) -> Reading:
         """This reading with what `later`, of the same thing, read. For a passage and a kind both
-        read, the later one holds, and so does it for whatever else that passage says. Where a
-        kind's questions changed, what was answered to the earlier ones goes."""
+        read, the later one holds, and so does it for whatever else that passage says. One read
+        again for an answer it lost adds to what was answered from it. Where a kind's questions
+        changed, what was answered to the earlier ones goes."""
         afresh = {
             kind for kind, questions in later.asked.items() if self.asked.get(kind) != questions
         }
-        again = {(kind, slug) for kind, read in later.read.items() for slug in read}
-        again_at_all = {slug for _, slug in again}
+        read = {kind: held for kind, held in self.read.items() if kind not in afresh}
+        again = {kind: held for kind, held in self.again.items() if kind not in afresh}
+        taken_over = {
+            (kind, slug)
+            for kind, held in later.read.items()
+            for slug, words in held.items()
+            if slug not in again.get(kind, ()) or read.get(kind, {}).get(slug) != words
+        }
+        taken_over_at_all = {slug for _, slug in taken_over}
+        repeated = {(each.question, each.passage, each.quote) for each in later.answers}
 
         def stays(answer: Answer) -> bool:
+            if (answer.question, answer.passage, answer.quote) in repeated:
+                return False
             if answer.question is None:
-                return answer.passage not in again_at_all
+                return answer.passage not in taken_over_at_all
             kind = fact_questions.kind_of(answer.question)
-            return kind not in afresh and (kind, answer.passage) not in again
+            return kind not in afresh and (kind, answer.passage) not in taken_over
 
-        read = {kind: held for kind, held in self.read.items() if kind not in afresh}
         for kind, held in later.read.items():
             read[kind] = {**read.get(kind, {}), **held}
+            again[kind] = again.get(kind, frozenset()).difference(held)
+        for kind, slugs in later.again.items():
+            again[kind] = again.get(kind, frozenset()) | slugs
         return Reading(
             product=self.product,
             name=self.name,
             purpose=self.purpose,
             asked={**self.asked, **later.asked},
             read=read,
+            again=again,
             addressing={**self.addressing, **later.addressing},
             answers=(*filter(stays, self.answers), *later.answers),
         )
@@ -206,6 +230,7 @@ def _kept(root: Path, location: str, product: str) -> dict[str, Reading]:
 
 
 def _record(reading: Reading) -> dict[str, Any]:
+    again = {kind: sorted(slugs) for kind, slugs in reading.again.items() if slugs}
     return {
         "pkit_schema": layout.FACT_READING,
         "schema_version": _VERSION,
@@ -214,6 +239,7 @@ def _record(reading: Reading) -> dict[str, Any]:
         "purpose": reading.purpose,
         "questions": {kind: list(asked) for kind, asked in reading.asked.items()},
         "read": {kind: dict(read) for kind, read in reading.read.items()},
+        **({_AGAIN: again} if again else {}),
         "addressing": dict(reading.addressing),
         "answers": [fact_answers.as_entry(each) for each in reading.answers],
     }
@@ -226,6 +252,7 @@ def _of_record(data: Mapping[str, Any]) -> Reading:
         purpose=str(data["purpose"]),
         asked={kind: tuple(asked) for kind, asked in data["questions"].items()},
         read={kind: dict(read) for kind, read in data["read"].items()},
+        again={kind: frozenset(slugs) for kind, slugs in data.get(_AGAIN, {}).items()},
         addressing=dict(data["addressing"]),
         answers=fact_answers.of_entries(data["answers"]),
     )

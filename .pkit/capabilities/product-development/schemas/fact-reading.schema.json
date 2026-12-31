@@ -62,6 +62,22 @@
         "$ref": "#/$defs/passages"
       }
     },
+    "read-again": {
+      "description": "Those of them that the next call reads again for the questions of each kind, by their slugs, since an answer from them was dropped for its quote. What else was answered from them stands. Left out where there are none.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/kind"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "$ref": "#/$defs/slug"
+        }
+      }
+    },
     "addressing": {
       "description": "Those passages that address an AI, each with the same fingerprint. What rests on such a passage alone is never said to hold.",
       "$ref": "#/$defs/passages"

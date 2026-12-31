@@ -10,6 +10,8 @@
 #   step, or `neither`.
 # - `read`: the passages read for each kind's questions, by their slugs, each with a fingerprint of
 #   its words. One whose words changed since is read again.
+# - `read-again`: those of them the next call reads again, since an answer from them was dropped for
+#   its quote. What else was answered from them stands. Left out where there are none.
 # - `addressing`: those that address an AI. Nothing is said to hold on one of them alone.
 # - `answers`: each with the `question` it answers, or none for whatever else is said of the thing;
 #   what it `says`, in the reviewer's words; its `passage`; the exact `quote`, which the command
@@ -34,6 +36,9 @@ read:
   runs:
     workshop-notes-spokes: 9f86d081884c7d65
     forum-spoke-key: 60303ae22b998861
+read-again:
+  runs:
+    - workshop-notes-spokes
 addressing:
   forum-spoke-key: 60303ae22b998861
 answers:
