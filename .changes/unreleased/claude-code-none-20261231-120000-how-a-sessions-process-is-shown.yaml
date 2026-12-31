@@ -1,0 +1,7 @@
+component: claude-code
+kind: none
+body: >
+  Internal. The adapter's reference cites ADR-103 point 5 for how a command
+  shows that a process is its session's, and says that an update that replaces
+  the program's file while a session runs may leave that session's process
+  unnamed (#4097).
