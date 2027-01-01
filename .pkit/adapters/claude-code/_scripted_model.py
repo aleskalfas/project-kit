@@ -25,10 +25,12 @@ class Step(NamedTuple):
 
 
 class ScriptedModel:
-    """The stand-in, which plays `steps` to one session. Use it in a `with`."""
+    """The stand-in, which plays `steps` to one session. Use it in a `with`. A resumed
+    session sends its earlier calls again, so each of its runs names its own by `call`."""
 
-    def __init__(self, steps: list[Step]) -> None:
+    def __init__(self, steps: list[Step], call: str = CALL) -> None:
         self.steps = steps
+        self.call = call
         self.requests: list[dict[str, Any]] = []
         self._server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _handler(self))
         self._server.daemon_threads = True
@@ -52,7 +54,7 @@ class ScriptedModel:
         """The text the harness gave back for each step it answered, by the step's place."""
         found: dict[int, str] = {}
         for request in list(self.requests):
-            found.update(_results(request, len(self.steps)))
+            found.update(_results(request, self.call, len(self.steps)))
         return found
 
     def sent(self) -> str:
@@ -64,14 +66,14 @@ class ScriptedModel:
         harness repeats gets the same answer. One with no tools is none of the session's
         turns, such as a title's, and gets words alone."""
         self.requests.append(request)
-        done = len(_results(request, len(self.steps)))
+        done = len(_results(request, self.call, len(self.steps)))
         if request.get("tools") and done < len(self.steps):
-            return _calls(done, self.steps[done])
+            return _calls(self.call.format(done), self.steps[done])
         return _says("done")
 
 
-def _results(request: dict[str, Any], count: int) -> dict[int, str]:
-    places = {CALL.format(place): place for place in range(count)}
+def _results(request: dict[str, Any], call: str, count: int) -> dict[int, str]:
+    places = {call.format(place): place for place in range(count)}
     found: dict[int, str] = {}
     for message in request.get("messages") or []:
         content = message.get("content") if isinstance(message, dict) else None
@@ -89,8 +91,8 @@ def _text(content: Any) -> str:
     return str(content or "")
 
 
-def _calls(place: int, step: Step) -> list[dict[str, Any]]:
-    block = {"type": "tool_use", "id": CALL.format(place), "name": step.tool, "input": {}}
+def _calls(name: str, step: Step) -> list[dict[str, Any]]:
+    block = {"type": "tool_use", "id": name, "name": step.tool, "input": {}}
     delta = {"type": "input_json_delta", "partial_json": json.dumps(step.input)}
     return _message(block, delta, "tool_use")
 
