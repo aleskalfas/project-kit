@@ -56,7 +56,8 @@ def _reviews(held: Holdings) -> Iterator[Finding]:
         if place_id not in records:
             continue
         things = as_list(records[place_id].data.get(field_places.USED_THINGS))
-        numbers = {as_mapping(each).get(field_places.NUMBER) for each in things}
+        # A list, since a hand edit may have put anything where a number belongs.
+        numbers = [as_mapping(each).get(field_places.NUMBER) for each in things]
         for index, entry in enumerate(as_list(record.data.get(reviews.OF))):
             number = as_mapping(entry).get(reviews.USED_THING)
             if number is not None and number not in numbers:

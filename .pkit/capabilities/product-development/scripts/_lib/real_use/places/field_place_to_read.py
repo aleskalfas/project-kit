@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from pathlib import Path
 
 from _lib.common import ids, numbering, writes
 from _lib.common.model import Holdings
@@ -32,10 +33,17 @@ class ToRead:
     account: bool
 
 
-def of(ctx: Context, held: Holdings, product: str, place_id: str) -> ToRead:
+def of(ctx: Context, held: Holdings, product: str, place_id: str, account: bool) -> ToRead:
     """What to read for of the place `place_id` of `product`, by its draft where one waits. Raises
-    Refused for a place of another product, one that is neither kept nor drafted, and one set
-    aside."""
+    Refused for a place of another product, one that is neither kept nor drafted, one set aside,
+    and, where its `account` is asked about, one whose name another place bears."""
+    to_read = _of(ctx, held, product, place_id)
+    if account:
+        _refuse_namesake(ctx.root, held, product, to_read)
+    return to_read
+
+
+def _of(ctx: Context, held: Holdings, product: str, place_id: str) -> ToRead:
     rel = field_place_drafts.lies_at(place_id)
     named = ids.named(place_id)
     if named is None or named.product != product:
@@ -80,6 +88,20 @@ def was_read(reading: Reading | None, own: str) -> bool:
     the set of questions a place adds, as that set now stands."""
     questions = tuple(fact_questions.OF_PLACE[own].values())
     return reading is not None and reading.asked.get(own) == questions
+
+
+def _refuse_namesake(root: Path, held: Holdings, product: str, to_read: ToRead) -> None:
+    """Raise Refused where another place of `product` bears the same name, since an account is read
+    under its place's name alone, and the two would share one reading."""
+    name = fact_questions.key_of(to_read.name)
+    for other in field_places.of_product(root, held, product):
+        if other.id == to_read.place or other.set_aside is not None:
+            continue
+        if fact_questions.key_of(other.name) == name:
+            raise Refused(
+                f"`{other.id}` is called `{other.name}` too, and the accounts of two places cannot "
+                f"share one reading: give one of the two a name of its own"
+            )
 
 
 def _drafted(ctx: Context, place_id: str) -> ToRead:
