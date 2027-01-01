@@ -57,19 +57,19 @@ TOO_MANY = "past the most one run may give"
 
 #: The verdicts there are on a statement, and on a mark. Of a mark that nothing was asked of, and of
 #: anything that says nothing of a real thing, a place has none.
-_ON_A_STATEMENT = (CONTRADICTED, SAYS_MORE, ANOTHER_MODEL, NO_SOURCE, HOLDS)
-_ON_A_MARK = (CONTRADICTED, HOLDS)
+ON_A_STATEMENT = (CONTRADICTED, SAYS_MORE, ANOTHER_MODEL, NO_SOURCE, HOLDS)
+ON_A_MARK = (CONTRADICTED, HOLDS)
 
 #: The part something is left out of where the run names none there is.
 _PART_OF_THE_ACCOUNT = field_places.STEPS
 _PART_OF_A_THING = field_places.HOW_WORKED
-_ACCOUNT_PARTS = (
+ACCOUNT_PARTS = (
     field_places.PURPOSE,
     field_places.STEPS,
     field_places.RECEIVED,
     field_places.PASSED_ON,
 )
-_THING_PARTS = (*field_places.THING_PARTS, field_places.OTHER_NAMES, field_places.WORKED_TOGETHER)
+THING_PARTS = (*field_places.THING_PARTS, field_places.OTHER_NAMES, field_places.WORKED_TOGETHER)
 
 
 @dataclass(frozen=True)
@@ -155,7 +155,7 @@ class _Reading:
     def _judged(self, line: Line, entry: Mapping[str, Any]) -> tuple[Judged | None, str]:
         """What stands of the verdict `entry` gives on `line`, or None with why it is dropped."""
         verdict = as_text(entry.get("verdict")) or ""
-        if verdict not in (_ON_A_MARK if line.is_mark else _ON_A_STATEMENT):
+        if verdict not in (ON_A_MARK if line.is_mark else ON_A_STATEMENT):
             return None, NO_VERDICT
         answers = fact_verdicts.named(entry.get("answers"), self._suspect)
         why = fact_verdicts.words(entry, "why", self._limits)
@@ -317,7 +317,7 @@ def _part(of: Of, named: str | None, question: str | None) -> str:
     """The part something is left out of: the one the run `named`, or that the answer of `question`
     goes into, or the one that says how the thing worked."""
     is_account = of.ready.subject.thing is None
-    if named is not None and named in (_ACCOUNT_PARTS if is_account else _THING_PARTS):
+    if named is not None and named in (ACCOUNT_PARTS if is_account else THING_PARTS):
         return named
     own = fact_questions.ACCOUNT if is_account else fact_questions.PART
     kind, _, number = (question or "").rpartition("-")

@@ -6,12 +6,14 @@ then waits."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from tests import product_development_agents as agents
 from tests import product_development_place_judging as feast
 from tests import product_development_world as pd
 from tests.product_development_place_judging import (
@@ -264,3 +266,25 @@ def test_an_answer_without_its_form_judges_nothing(here: World, reviewer: Review
         reviewer.judging = broken
         done = judged(here)
         assert done.code == 1 and why in done.out
+
+
+def test_the_answer_its_definition_shows_for_a_place_is_in_the_form() -> None:
+    shown = json.loads(
+        agents.definition("product-fact-reviewer").split("```json")[3].split("```")[0]
+    )
+    assert set(shown) == {"code", "verdicts", "left-out"}
+    form = pd.LIB["place_verdicts"]
+    for each in shown["verdicts"]:
+        is_mark = "said-by" not in each
+        assert each["verdict"] in (form.ON_A_MARK if is_mark else form.ON_A_STATEMENT)
+        assert each["verdict"] == "holds" or each["why"]
+    for each in shown["left-out"]:
+        assert each["part"] in form.THING_PARTS and each["answers"] and each["misleads"] is True
+
+
+def test_the_definition_names_each_verdict_and_each_part_there_is() -> None:
+    form = pd.LIB["place_verdicts"]
+    definition = agents.definition("product-fact-reviewer")
+    section = definition.split("## Judging a field place")[1].split("## Judging finished")[0]
+    named = (*form.ON_A_STATEMENT, *form.ACCOUNT_PARTS, *pd.LIB["field_places"].THING_PARTS)
+    assert [each for each in named if f"`{each}`" not in section] == []
