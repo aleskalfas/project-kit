@@ -246,22 +246,21 @@ def test_two_things_of_one_name_at_two_places_share_no_reading(
     assert "Nothing is left to read" in read(here, *gate, *same)
 
 
-def test_two_places_of_one_name_share_no_reading_of_their_accounts(
-    here: World, reviewer: Viewer
+@pytest.mark.parametrize("kept", [True, False], ids=["kept", "drafted"])
+def test_that_two_places_of_one_name_share_the_reading_of_their_accounts_is_said(
+    here: World, kept: bool
 ) -> None:
-    written(here)
-    drafted(
-        here, {"name": NAME, "used-things": [{"name": "Oil can"}]}, PRODUCT, "--slug", "the-gate"
-    )
-    gate = ("--place", OTHER)
-    done = decided(here, *gate, "--account")
-    assert done.code == 1
-    assert f"`{PLACE}` is called `{NAME}` too" in done.err and "a name of its own" in done.err
-    assert reviewer.handed == []
-    # A used thing of it is read for as before.
-    assert "Read 3 of the 3 passages." in read(
-        here, *gate, "--thing", "Oil can", "a can with a spout", "worked"
-    )
+    if kept:
+        written(here)
+    gate = {"name": NAME.upper(), "used-things": [{"name": "Oil can"}]}
+    drafted(here, gate, PRODUCT, "--slug", "the-gate")
+    second = OTHER if kept else OTHER.replace("fp-002", "fp-001")
+    shared = "their accounts share one reading"
+    first = read(here, *AT, "--account")
+    assert f"too: `{second}`." in first and shared in first
+    # Whoever asks for the other's alone hears it as well, and pays for no second reading.
+    told = read(here, "--place", second, "--account")
+    assert "Nothing is left to read" in told and f"too: `{PLACE}`." in told and shared in told
 
 
 # --- what is left ---------------------------------------------------------------------------------
