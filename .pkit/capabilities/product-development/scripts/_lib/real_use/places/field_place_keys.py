@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from _lib.real_use.cited import Cited
-from _lib.real_use.models.field_models import NOT_SAID, Of
+from _lib.real_use.models.field_models import NOT_SAID, Mention, Of
 from _lib.real_use.places import field_place_pieces, field_places
 from _lib.real_use.places.field_places import FieldPlace, Part, UsedThing
 from _lib.records import fingerprint
@@ -40,8 +40,8 @@ class Judgeable:
     thing, None in the account; the name of that thing, or of the place; its part; its `kind`, one
     of the four above; its words, the other name, or the mark as a file writes it; its limit; its
     models, by their ids as the file gives them, none where it names none; the passages it cites;
-    the used things it names, by their ids; its key; the statements it rests on, for how pieces
-    worked together; and whether it is `in_use`, which nothing of a used thing set aside is."""
+    the used things it `named`; its key; the statements it rests on, for how pieces worked together;
+    and whether it is `in_use`, which nothing of a used thing set aside is."""
 
     place: str
     at: str
@@ -54,9 +54,20 @@ class Judgeable:
     models: tuple[str, ...]
     sources: tuple[Cited, ...]
     key: Fingerprint
-    used_things: tuple[str, ...] = ()
+    named: tuple[Mention, ...] = ()
     rests_on: tuple[Judgeable, ...] = ()
     in_use: bool = True
+
+    @property
+    def used_things(self) -> tuple[str, ...]:
+        """The used things it names, by their ids."""
+        return tuple(each.id for each in self.named)
+
+    @property
+    def has_level(self) -> bool:
+        """Whether it is said of a level, which its source may speak of or not: a statement that
+        names its models is (DEC-021 point 2)."""
+        return self.kind == STATEMENT and bool(self.models)
 
 
 def judgeable(
@@ -114,7 +125,7 @@ class _Told:
                 holds_for=each.holds_for,
                 of=each.of,
                 sources=each.sources,
-                used_things=tuple(one.id for one in each.used_things),
+                named=each.used_things,
             )
 
     def other_names(self, thing: UsedThing) -> Iterator[Judgeable]:
@@ -160,7 +171,7 @@ class _Told:
         holds_for: str | None = None,
         of: Of | None = None,
         sources: tuple[Cited, ...] = (),
-        used_things: tuple[str, ...] = (),
+        named: tuple[Mention, ...] = (),
         covers: Mapping[str, Any] | None = None,
         rests_on: tuple[Judgeable, ...] = (),
     ) -> Judgeable:
@@ -177,7 +188,7 @@ class _Told:
             "models": NOT_SAID if none_named else sorted(models),
             "passages": [self._cited(each.slug) for each in sorted(sources, key=_by_slug)],
             # Left out where none is named, so that a verdict from before there were any counts on.
-            **({"used-things": sorted(used_things)} if used_things else {}),
+            **({"used-things": sorted(each.id for each in named)} if named else {}),
             **(covers or {}),
         }
         return Judgeable(
@@ -192,7 +203,7 @@ class _Told:
             models=models,
             sources=sources,
             key=fingerprint.take({"of": f"field-place:{kind}", "content": content}),
-            used_things=used_things,
+            named=named,
             rests_on=rests_on,
             in_use=self._in_use,
         )

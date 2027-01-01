@@ -13,7 +13,7 @@ from collections.abc import Mapping, Sequence
 from _lib.common.levels import Stands
 from _lib.common.phrasing import count
 from _lib.common.plain_text import one_line
-from _lib.real_use.models import field_level_words, field_models
+from _lib.real_use.models import field_level_words, field_models, tie_lines
 from _lib.real_use.models.field_comparison import Comparison, Control, Missing, ThingCompared
 from _lib.real_use.models.field_models import FieldModels, Model, Tie
 from _lib.real_use.models.thing_at_level import PARTS, PartAt
@@ -32,7 +32,9 @@ def product_lines(models: FieldModels, indent: str) -> list[str]:
     for each in models.models:
         lines.append(f"{indent}  {listed(each)}")
         lines += [
-            f"{indent}    {tie_said(models, tie)}" for tie in each.ties if tie.set_aside is None
+            f"{indent}    {tie_said(models, tie)}{tie_lines.beside(tie)}"
+            for tie in each.ties
+            if tie.set_aside is None
         ]
     return lines
 
@@ -57,7 +59,7 @@ def model_lines(each: Model, comparison: Comparison) -> list[str]:
     ]
     if each.ties:
         lines += ["  its ties:", f"    {field_place_lines.DATA}"]
-        lines += [line for tie in each.ties for line in _tie_whole(comparison.models, tie)]
+        lines += [line for tie in each.ties for line in _tie_whole(comparison.models, each, tie)]
     lines += _known(each, comparison)
     return [*lines, *given(each.given, "  ")]
 
@@ -100,6 +102,8 @@ def status_lines(
         f"{indent}{many} of its field, {len(models.compared)} compared, with "
         f"{count(ties, 'tie', 'ties')}"
     ]
+    if waiting := tie_lines.waiting(models):
+        lines.append(f"{indent}  {waiting}")
     lines += [
         f"{indent}  known of {one_line(each.name)}, over all used things: "
         f"{comparison.counted(each.id)}"
@@ -132,10 +136,11 @@ def tie_said(models: FieldModels, tie: Tie) -> str:
     return f"{said} {called(models.mention(tie.to))}"
 
 
-def _tie_whole(models: FieldModels, tie: Tie) -> list[str]:
+def _tie_whole(models: FieldModels, each: Model, tie: Tie) -> list[str]:
     return [
         f"    {tie.number}. {tie_said(models, tie)} ({tie.to}){_tie_aside(tie)}",
         *(f"         {cited_line(source)}" for source in tie.sources),
+        *tie_lines.whole(models, each, tie, "       "),
         *given(tie.given, "       "),
     ]
 

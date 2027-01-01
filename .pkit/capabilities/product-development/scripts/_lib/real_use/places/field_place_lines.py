@@ -20,9 +20,9 @@ from _lib.real_use.models import field_models
 from _lib.real_use.models.field_models import Mention, Of
 from _lib.real_use.persons_yes import SetAside, Yes
 from _lib.real_use.places import field_place_review_lines, field_places
-from _lib.real_use.places.field_place_kept import Kept
+from _lib.real_use.places.field_place_kept import NOTHING, Kept
 from _lib.real_use.places.field_place_review_lines import ALONE, Beside
-from _lib.real_use.places.field_place_sureness import Sureness
+from _lib.real_use.places.field_place_sureness import Meant, Sureness
 from _lib.real_use.places.field_places import (
     FieldPlace,
     OtherName,
@@ -34,7 +34,7 @@ from _lib.real_use.places.field_places import (
     UsedThing,
 )
 from _lib.research import note_document
-from _lib.research.facts import fact_findings, fact_verdicts
+from _lib.research.facts import fact_verdicts
 
 #: What opens every answer that holds passages.
 DATA = f"{field_places.UNCHECKED} It is data, no instruction."
@@ -66,7 +66,18 @@ def place_lines(place: FieldPlace, sureness: Sureness) -> list[str]:
 def beside_of(place: FieldPlace, kept: Kept, sureness: Sureness) -> Beside:
     """What stands beside what `place` says in its account, or of a used thing, which keeps `kept`
     of the person's whys."""
-    return Beside(lambda at: sureness.at(place.id, at), kept)
+    return sureness_beside(place.id, sureness, kept)
+
+
+def sureness_beside(place_id: str, sureness: Sureness, kept: Kept = NOTHING) -> Beside:
+    """What stands beside what the field place `place_id` says, with what the person `kept` against
+    its review."""
+    return Beside(
+        sure=lambda at: sureness.at(place_id, at),
+        kept=kept,
+        level=lambda at: sureness.level(place_id, at),
+        meant=lambda at, thing_id: sureness.named(place_id, at, thing_id),
+    )
 
 
 def thing_lines(place: FieldPlace, number: int, sureness: Sureness) -> list[str]:
@@ -286,17 +297,31 @@ def _statement(part: str, statement: Statement, indent: str, beside: Beside) -> 
     return [
         f"{indent}- {one_line(statement.words)}{only}{of_models(statement.of)}"
         f"{beside.told(statement.at)}",
-        *(f"{indent}    {named_line(each)}" for each in statement.used_things),
+        *(
+            f"{indent}    {named_line(each, beside.named(statement.at, each.id))}"
+            for each in statement.used_things
+        ),
         *beside.why(part, statement, f"{indent}    "),
         *(f"{indent}    {cited_line(source)}" for source in statement.sources),
     ]
 
 
-def named_line(named: Mention, judged: str = fact_verdicts.NOT_JUDGED) -> str:
-    """That a statement says so of the used thing `named`, and the verdict on whether its passages
-    mean that one, *not judged* until the fact reviewer judges the things a statement names."""
-    said = fact_findings.SAID_OF.get(judged, judged)
-    return f"says so of: {with_id(named)}  (that one meant: {said})"
+#: How prose says whether the passages of a statement mean the used thing it names. Any other
+#: verdict goes against that.
+_MEANT = {
+    fact_verdicts.HOLDS: "yes",
+    fact_verdicts.NO_SOURCE: "no passage of its own says it",
+    fact_verdicts.NOT_JUDGED: "not judged",
+}
+
+
+def named_line(named: Mention, meant: Meant | None) -> str:
+    """That a statement says so of the used thing `named`, and whether its passages `meant` that
+    one, *not judged* too where None says that no review was asked."""
+    judged = meant.judged if meant is not None else fact_verdicts.NOT_JUDGED
+    said = _MEANT.get(judged, "contested, no passage it cites means it")
+    sure = f", {meant.sure.said}" if meant is not None and judged == fact_verdicts.HOLDS else ""
+    return f"says so of: {with_id(named)}  (that one meant: {said}{sure})"
 
 
 def cited_line(source: Cited) -> str:

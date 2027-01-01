@@ -14,16 +14,10 @@ from _lib.real_use.places.review.place_read_for import ReadFor
 from _lib.real_use.places.review.place_ready import Ready
 from _lib.real_use.places.review.place_subjects import Scope
 from _lib.real_use.places.review.place_waiting import Which
-from _lib.records import acting
 from _lib.records.acting import Context
-from _lib.research.facts import fact_limits, fact_yes
+from _lib.research.facts import fact_limits, fact_sum
 from _lib.research.facts.fact_limits import PlaceJudgingLimits
 from _lib.research.facts.fact_yes import For, Yes
-
-_NO_QUESTION = (
-    "Nothing was judged. A yes answers the question before it, once, and no question that waits "
-    "for one names as much as this. "
-)
 
 
 def given(
@@ -40,27 +34,23 @@ def given(
     """The yes to judge `shares`, each in a run: the one that stands, where what is left of its sum
     covers them, or a new one, always where `anew`. Raises acting.Asked where nobody can be asked,
     or `decided` answers no question that named the sum, and Refused where the person says no."""
-    what, cents = _what(which), len(shares) * limits.cents
-    stands = None if anew else fact_yes.standing(ctx.root, scope.product, what)
-    if stands is not None and stands.covers(cents):
-        return stands
+    cents = len(shares) * limits.cents
     most = cents * (1 + limits.share_again)
-    question = _question(scope, read, shares, most, limits)
-    if not decided:
-        # Kept first, so that the yes of somebody asked elsewhere answers this very question.
-        fact_yes.asked(ctx.root, scope.product, what, most)
-        acting.consent(ctx, question, decided)
-    yes = fact_yes.given(ctx.root, scope.product, what, most)
-    if yes is None:
-        fact_yes.asked(ctx.root, scope.product, what, most)
-        raise acting.Asked(f"{_NO_QUESTION}{question}")
-    return yes
+    return fact_sum.given(
+        ctx,
+        scope.product,
+        _what(which),
+        _question(scope, read, shares, most, limits),
+        cents=cents,
+        most=most,
+        decided=decided,
+        anew=anew,
+    )
 
 
 def end(ctx: Context, product: str, which: Which) -> None:
     """Have no later call go on under the yes that stands for `which`, once it is written."""
-    if (yes := fact_yes.standing(ctx.root, product, _what(which))) is not None:
-        yes.end()
+    fact_sum.end(ctx, product, _what(which))
 
 
 def _what(which: Which) -> For:

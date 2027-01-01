@@ -24,8 +24,9 @@ from typing import Any, TypeGuard
 
 from _lib.common.plain_text import cut, one_line
 from _lib.common.reading import as_list, as_mapping, as_text
-from _lib.research.facts import fact_answers
+from _lib.research.facts import fact_answers, fact_passages
 from _lib.research.facts.fact_limits import FactLimits
+from _lib.research.facts.fact_passages import Passage
 
 # --- the verdicts ---------------------------------------------------------------------------------
 
@@ -232,6 +233,15 @@ def named(given: object, known: Container[int]) -> tuple[int, ...]:
 
 def is_number(value: object) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool)
+
+
+def quoted(passage: Passage | None, entry: Mapping[str, Any], limits: FactLimits) -> str | None:
+    """The words of `passage` that `entry` quotes, None where they do not stand in it, or are too
+    few to show anything."""
+    found = passage.quoted(as_text(entry.get("quote")) or "") if passage is not None else None
+    if found is None or fact_passages.words_in(found) < limits.quote_words:
+        return None
+    return found
 
 
 def words(entry: Mapping[str, Any], key: str, limits: FactLimits) -> str:

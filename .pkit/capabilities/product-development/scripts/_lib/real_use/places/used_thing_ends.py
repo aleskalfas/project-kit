@@ -31,16 +31,21 @@ def lines(
     ]
     return [
         *(f"{indent}a piece of: {each.id} {one_line(each.name)}" for each in wholes),
-        *(line for each in acts.of(places, sureness).on(thing_id) for line in _act(each, indent)),
+        *(
+            line
+            for each in acts.of(places, sureness).on(thing_id)
+            for line in _act(each, sureness, indent)
+        ),
     ]
 
 
-def _act(act: Act, indent: str) -> list[str]:
+def _act(act: Act, sureness: Sureness, indent: str) -> list[str]:
     said = act.statement
+    beside = field_place_lines.sureness_beside(act.place, sureness)
     only = f"  (holds for: {one_line(said.holds_for)})" if said.holds_for else ""
     return [
         f"{indent}{_DID[act.part]}: {field_place_lines.with_id(act.by)}",
         f"{indent}  - {one_line(said.words)}{only}{field_place_lines.of_models(said.of)}"
-        f"  ({act.sure.told})",
-        f"{indent}    {field_place_lines.named_line(act.on, act.judged)}",
+        f"{beside.told(said.at)}",
+        f"{indent}    {field_place_lines.named_line(act.on, act.meant)}",
     ]
