@@ -15,10 +15,8 @@ standard output.
   (`_lib.checker`).
 - **`ask: "formatted"`:** the files asked, as Biome's formatter writes them.
 
-It installs nothing, reaches no network and writes no file in the project; a configuration
-it checks a program through goes in a temporary folder it removes (`_lib.referencing`).
-Standard library only, on Python 3.9; it reaches `_lib` from its own folder, which Python
-puts first on the import path.
+It installs nothing, reaches no network and writes no file. Standard library only, on Python
+3.9; it reaches `_lib` from its own folder, which Python puts first on the import path.
 
 Exit codes:
   0  answered

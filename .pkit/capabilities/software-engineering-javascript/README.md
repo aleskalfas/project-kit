@@ -60,12 +60,14 @@ A function goes by a name that holds the names around it, as `Board.draw`. One w
 The checker runs over every program the project holds, at the head and at the base, and reports what it finds in any file. So a change answers for a caller it broke in a file it left alone, and a type error the base already had fails nothing.
 
 - **A program** is each `tsconfig.json`, and each configuration one of them names among its `references`. A browser frontend and Node scripts each keep a program of their own, such as `frontend/tsconfig.json` with `"lib": ["ES2024", "DOM"]` and a `tsconfig.json` at the root with `"types": ["node"]`.
-- **A program that references others** reads their sources, as an editor does, not the declarations they build, which the check never builds. So the chart's program that references the data's answers for the renamed `score`. A file it reads through a reference is the referenced program's, checked under that program's settings alone. A program that reads no file of its own, as one that only gathers others, is read as it is.
+- **A program that references others fails the check,** with a message that its types across references are not checked yet. Checking them needs the declarations the referenced programs build, which the check never builds. A program that reads no file of its own, as one that only gathers others, is checked as it is, and so is each program it gathers.
+- **An error outside a program's scripts fails the check,** such as an option of its configuration that TypeScript refuses. One that stops TypeScript's type check hides every type error, so the check cannot tell which types it checked, and never holds such an error as one the base already had. A program that reads no file hides nothing, so that error is a finding on its `tsconfig.json`.
+- **Either fails as a check that could not run,** at the head or at the base: the bundle gives no answer there, so Biome's findings on that side wait too until it is mended.
 - **Strict mode,** with JavaScript's types checked too, from the comments that hold them. A parameter JavaScript leaves untyped is no finding.
 - **A script in no program** fails as `no-program`, since nothing checks its types.
 - **Each finding** takes TypeScript's code as its rule, as `TS2322`. One in an installed package is not the project's.
 - **The base reads its own code.** The bundle names `node_modules` as its folder of installed packages, so the floor's check links them into its copy of the base, and a package of the project's own, as in npm workspaces, leads there to the base's own code ([The installed packages in a copy](../software-engineering/README.md#the-installed-packages-in-a-copy), [software-engineering:DEC-023-bundles-languages-and-links]).
-- **It writes nothing:** no output, and no record of a run, even where a program builds incrementally.
+- **It writes nothing:** no output, and no record of a run, even where a program builds incrementally or is composite.
 - **Not tried:** a package of the project's own whose types are built rather than written, which the base's copy does not hold.
 
 ## Add it to a project
@@ -151,7 +153,7 @@ Each is reported with its reason on every run, and one without a reason fails:
 
 ## How it is built
 
-- **The command,** `scripts/check.py`, runs on the bare `python3`, from 3.9 on, standard library only. It installs nothing, reaches no network and writes no file in the project. A program that references others is checked through a configuration of the command's own, in a temporary folder it removes: the configuration extends the program's, names no references, and takes the file system's root as its root folder. The checker runs with `--noEmit`, and with `--incremental` and `--composite` off.
+- **The command,** `scripts/check.py`, runs on the bare `python3`, from 3.9 on, standard library only. It installs nothing, reaches no network and writes no file. The checker runs with `--noEmit`, and with `--incremental` and `--composite` off. Where a program is composite, `--declaration` stays on, as `composite` keeps it, so an option that needs it, such as `declarationMap`, stays valid.
 - **The settings a project extends,** `settings/biome-floor.json` and `settings/tsconfig-floor.json`, keep their paths for good. `settings/biome-patterns.json` and `settings/patterns/` hold the bundle's own patterns, and `settings/limits.json` the limit on a file's lines.
 - **The checker's settings in force** are read from each program's `tsconfig.json` and those it extends, as TypeScript 7 reads them: a check of strict mode is on unless one turns it or `strict` off.
 - **No parser of its own.** A function's name and its lines, and every comment, come from the syntax tree `biome inspect file` prints. The settings in force come from `biome inspect config` and `biome rage --linter`. Each is Biome's to change with its version, so output the command cannot read is no answer, which fails the check.

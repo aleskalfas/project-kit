@@ -20,6 +20,5 @@ for Python 3.9 on: the command's interpreter is the bare `python3`, not one `uv`
 - `sizes`: the measures, less the items an exception excepts.
 - `programs`: the programs TypeScript's checker reads, and the configurations each extends.
 - `checker`: TypeScript's checker over each program, and the scripts no program reads.
-- `referencing`: a program that references others, read through their sources.
 - `checker_settings`: the checker's settings in force for each program, beside the bundle's.
 """

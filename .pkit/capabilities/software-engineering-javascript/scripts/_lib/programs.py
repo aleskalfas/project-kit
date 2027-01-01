@@ -98,6 +98,11 @@ def _with_suffix(path: Path) -> Path | None:
     return with_json if path.suffix != ".json" and with_json.is_file() else None
 
 
+def names_references(configuration: Path) -> bool:
+    """Whether the program at `configuration` names any reference, wherever it leads."""
+    return bool(_listed(read(configuration).get("references")))
+
+
 def references(tree: Path, configuration: str) -> Iterator[str]:
     """The configurations the program at `configuration` references, that lie in `tree`."""
     folder = (tree / configuration).parent

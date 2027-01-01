@@ -6,8 +6,8 @@ The bundle's command is run in this process on a folder of the test's own, and t
 check as a process over an adopter, with the TypeScript and the Biome the lock in
 `tests/javascript_tools` pins: strict types in TypeScript and in JavaScript, what fails
 beside them, a script in no program, a run that writes nothing, browser and Node programs
-with settings of their own, the settings in force, programs that reference others, a type a
-change breaks in a file it left alone, npm workspaces, a frontend in a subfolder, and a
+with settings of their own, the settings in force, programs the check cannot answer for, a
+type a change breaks in a file it left alone, npm workspaces, a frontend in a subfolder, and a
 package of the project's own that a change moves, staged or not.
 """
 
@@ -181,37 +181,65 @@ def test_browser_and_node_programs_keep_their_own_settings(tree: Tree) -> None:
     }
 
 
-def test_a_file_read_through_a_reference_is_its_own_programs(tree: Tree) -> None:
-    """The chart reads the data through its reference: the data's error is the data's
-    program's alone, under its settings, and the chart's own file still answers for the
-    data's type, as nothing is built. A reference that leads nowhere stays a finding."""
+def test_a_program_that_references_others_gives_no_answer(tree: Tree) -> None:
+    """The check does not check types across references yet, so it says so, whatever the
+    program holds, and never answers as if its types were checked."""
     composite = {"composite": True, "allowImportingTsExtensions": True}
     tree.write(
         {
             "data/tsconfig.json": _program(compilerOptions=composite),
+            "data/index.ts": DATA,
             "chart/tsconfig.json": _program(
-                compilerOptions=composite,
-                references=[{"path": "../data"}, {"path": "../gone"}],
+                compilerOptions=composite, references=[{"path": "../data"}]
             ),
+            "chart/chart.ts": CHART.replace("./data.ts", "../data/index.ts"),
         }
     )
-    files = {
-        "data/index.ts": DATA.replace("score", "result") + 'export const n: number = "1";\n',
-        "chart/chart.ts": CHART.replace("./data.ts", "../data/index.ts"),
-    }
-    found = _checked(tree, files)
-    assert found == [
-        ("TS2322", "data/index.ts", 5),
-        ("TS2339", "chart/chart.ts", 3),
-        ("TS6053", "chart/tsconfig.json", 11),
-    ]
-    settings = {
-        s["configuration"]: s["files"] for s in tree.answer(*files)["settings"] if s["tool"] == TSC
-    }
-    assert settings == {
-        "chart/tsconfig.json": ["chart/chart.ts"],
-        "data/tsconfig.json": ["data/index.ts"],
-    }
+    code, document, stderr = tree.ask("chart/chart.ts")
+    assert (code, document) == (1, {})
+    assert "chart/tsconfig.json" in stderr
+    assert "types across references" in stderr
+
+
+def test_a_program_that_only_gathers_others_is_checked_as_it_is(tree: Tree) -> None:
+    """A program that reads no file of its own checks nothing across its references; the
+    programs it gathers are each checked alone."""
+    tree.write(
+        {
+            "tsconfig.json": json.dumps({"files": [], "references": [{"path": "./data"}]}),
+            "data/tsconfig.json": _program(compilerOptions={"composite": True}),
+        }
+    )
+    found = _checked(tree, {"data/index.ts": 'export const n: number = "1";\n'})
+    assert found == [("TS2322", "data/index.ts", 1)]
+
+
+@pytest.mark.parametrize(
+    "options",
+    [{"declarationMap": True}, {"emitDeclarationOnly": True, "declarationDir": "types"}],
+    ids=["declarationMap", "emitDeclarationOnly"],
+)
+def test_a_composite_program_keeps_the_options_its_declarations_allow(
+    tree: Tree, options: dict[str, Any]
+) -> None:
+    """With `--composite` off, declarations stay on, so what needs them stays valid and the
+    types are checked."""
+    tree.write({"tsconfig.json": _program(compilerOptions={"composite": True, **options})})
+    found = _checked(tree, {"src/a.ts": 'export const n: number = "1";\n'})
+    assert found == [("TS2322", "src/a.ts", 1)]
+
+
+def test_an_error_in_a_programs_configuration_gives_no_answer(tree: Tree) -> None:
+    """An option error stops TypeScript's type check, and would hide every type error."""
+    tree.write(
+        {
+            "tsconfig.json": _program(compilerOptions={"declarationMap": True}),
+            "src/a.ts": 'export const n: number = "1";\n',
+        }
+    )
+    code, document, stderr = tree.ask("src/a.ts")
+    assert (code, document) == (1, {})
+    assert "TS5069" in stderr
 
 
 def test_the_settings_in_force_are_read_beside_the_bundles(tree: Tree) -> None:
@@ -325,31 +353,54 @@ def test_a_type_broken_in_an_untouched_file_fails_and_one_the_base_has_fails_not
     assert (code, _judged(document, "new")) == (1, [("TS2339", f"{at}chart.ts", 3)])
 
 
+#: Programs the check cannot answer for, at the base and at the head alike: one that
+#: references another, and one whose configuration holds an option error.
+UNANSWERED = {
+    "a reference": (
+        {
+            "data/tsconfig.json": checker_configuration(
+                "../", compilerOptions={"composite": True, "allowImportingTsExtensions": True}
+            ),
+            "chart/tsconfig.json": checker_configuration(
+                "../",
+                compilerOptions={"composite": True, "allowImportingTsExtensions": True},
+                references=[{"path": "../data"}],
+            ),
+        },
+        "types across references",
+    ),
+    "an option error": (
+        {
+            "data/tsconfig.json": checker_configuration(
+                "../", compilerOptions={"allowImportingTsExtensions": True}
+            ),
+            "chart/tsconfig.json": checker_configuration(
+                "../",
+                include=[".", "../data"],
+                compilerOptions={"allowImportingTsExtensions": True, "declarationMap": True},
+            ),
+        },
+        "TS5069",
+    ),
+}
+
+
 @pytest.mark.process(PROCESS)
 @pytest.mark.usefixtures("pkit_on_path")
-def test_a_program_reads_the_programs_it_references_through_their_sources(
-    adopter: AdopterRepo,
+@pytest.mark.parametrize("case", sorted(UNANSWERED))
+def test_a_program_the_check_cannot_answer_for_fails_and_holds_nothing(
+    adopter: AdopterRepo, case: str
 ) -> None:
-    """TypeScript's project references: the chart's program references the data's, and
-    nothing is built, so the checker would read the data's declarations, which do not exist.
-    The chart's program also knows Node's types, found from its own folder."""
-    composite = {"composite": True, "allowImportingTsExtensions": True}
+    """The base has the same program, so a finding on it would be held; the check fails
+    instead, and the caller the rename broke is not passed in silence."""
+    programs, said = UNANSWERED[case]
     adopter.write(
         {
             ".gitignore": "node_modules\n",
             "biome.json": configuration(FLOOR),
-            "tsconfig.json": json.dumps(
-                {"files": [], "references": [{"path": "./data"}, {"path": "./chart"}]}
-            ),
-            "data/tsconfig.json": checker_configuration("../", compilerOptions=composite),
+            **programs,
             "data/index.ts": DATA,
-            "chart/tsconfig.json": checker_configuration(
-                "../",
-                compilerOptions={**composite, "types": ["node"]},
-                references=[{"path": "../data"}],
-            ),
-            "chart/chart.ts": CHART.replace("./data.ts", "../data/index.ts")
-            + "export const home = process.env.HOME;\n",
+            "chart/chart.ts": CHART.replace("./data.ts", "../data/index.ts"),
         }
     )
     adopter.commit("base", files=None)
@@ -357,7 +408,9 @@ def test_a_program_reads_the_programs_it_references_through_their_sources(
     adopter.write({"data/index.ts": DATA.replace("score", "result")})
     code, document, _ = run_check(adopter)
     assert code == 1, document
-    assert _judged(document, "new") == [("TS2339", "chart/chart.ts", 3)]
+    unanswered = [f for f in document["findings"] if f["rule"] == "no-answer"]
+    assert unanswered, document
+    assert all(said in f["message"] for f in unanswered)
     assert _judged(document, "held") == []
 
 
