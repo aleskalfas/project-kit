@@ -3,8 +3,9 @@ DEC-016 point 2): the lines of the request before it, as the field then stands. 
 field still says comes again. In place of one it says no longer comes what it now says there, of the
 same models. A question comes again with what stands of it now, and where the thing's part it asked
 of holds something by now, that comes in its place. A statement that comes again as it was still
-goes against what to take, where they were told so. The person sees them all, and what was brought
-before and is said no longer."""
+goes against what to take, where they were told so. What was left out beside a line comes as it
+stands now, whatever came before (`sketch_brings_left_out`). The person sees them all, and what was
+brought before and is said no longer."""
 
 from __future__ import annotations
 
@@ -34,6 +35,8 @@ def proposed(brought: Brought, offers: Offers, searched: Searched, field: Field)
 
 def _again(before: Before, offers: Offers, searched: Searched, field: Field) -> Iterator[Line]:
     """What comes in the stead of the line `before`."""
+    if before.left_out is not None:
+        return
     if before.said is None or before.part is None:
         yield from _still_open(before.asked or "", offers, searched, field)
         return

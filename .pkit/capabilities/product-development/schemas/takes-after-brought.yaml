@@ -13,10 +13,12 @@
 #     `how-worked`, and its `words`; the piece it is said of, `used-thing` and `name`, where it is not
 #     the thing itself; what it `holds-for`, where only for some; its `models`, or `not-said`; and `of`,
 #     its models in words, where the link does not name them. `goes-against` is `true` where the
-#     person was told that it goes against what they said to take, or the element's words. `asked`
-#     and `question` name the question it answers, where one was named. A question nothing answers
-#     has `nothing` in place of words: `not-found`, where the product's passages were searched for
-#     it, or `not-written-yet`.
+#     person was told that it goes against what they said to take, or the element's words. `sure` says
+#     how sure it was: its `state`, on how many `sites`, and how many passages were `unread` for it.
+#     `asked` and `question` name the question it answers, where one was named. What the person left
+#     out of a part, though that would mislead, follows the lines of that `part`, in the guide's
+#     words, under `left-out`. A question nothing answers has `nothing` in place of words:
+#     `not-found`, where the product's passages were searched for it, or `not-written-yet`.
 #   - `link` — the fingerprint of the link as it stood. No sketcher is started once it changed.
 #
 # `pkit product sketch request new` and `redraw` write it with the request. No command changes it
@@ -39,6 +41,12 @@ takes-after:
         words: The eldest pair stepped off, and the ring went after them.
         models: not-said
         of: model not said
+        sure:
+          state: sites
+          sites: 2
+          unread: 14
+      - part: how-worked
+        left-out: The fiddler gave them the sign.
       - asked: runs-6
         question: How long does it take?
         nothing: not-written-yet
@@ -67,12 +75,16 @@ takes-after:
         models:
           - bike-repair--mo-003-faema-e61
         of: Faema E61, another model
+        sure:
+          state: contested
       - part: went-wrong
         words: Let go too early, it flew up at once.
         goes-against: true
       - asked: showed-effect
         question: what showed the effect
         nothing: not-found
+        sure:
+          state: held
     link:
       form: 1
       sha256: 60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752

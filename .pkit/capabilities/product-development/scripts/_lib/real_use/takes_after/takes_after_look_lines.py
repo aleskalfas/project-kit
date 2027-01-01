@@ -1,6 +1,7 @@
 """The words in which every command says why a link that says what an element takes after needs a
 look (product-development DEC-016 point 4), as it says it of any record (`look`): what the field
-said of a thing before and what it says now, or what was set aside and what takes its place. What
+said of a thing before and what it says now, with how sure that is, which of it is contested since,
+or what was set aside and what takes its place. What
 the field says comes from what others wrote, so each stands on one line, with no sign a terminal
 acts on."""
 
@@ -16,6 +17,7 @@ from _lib.real_use.takes_after import field_said, takes_after, takes_after_looks
 from _lib.real_use.takes_after.field_said import Field, Said
 from _lib.real_use.takes_after.takes_after import Link
 from _lib.real_use.takes_after.takes_after_looks import Reason
+from _lib.records import look
 from _lib.records.look import Look
 
 
@@ -54,12 +56,15 @@ def _nothing_more(reason: Reason) -> str:
 
 
 def _otherwise(reason: Reason) -> str:
-    """What the field said and says in one part of a thing."""
+    """What the field said and says in one part of a thing, or says there that is contested
+    since."""
     now = _all(reason.now)
     if reason.no_longer:
         now = "nothing, since it is a piece of the thing no longer"
     part = field_places.SAID.get(reason.part or "", reason.part or "")
     of = field_place_lines.called(reason.about)
+    if reason.why == look.CONTESTED:
+        return f"on {part}, of {of}: it says {now}"
     return f"on {part}, of {of}: it said {_all(reason.before)}, and now says {now}"
 
 
@@ -70,4 +75,5 @@ def _all(said: tuple[Said, ...]) -> str:
 def _quoted(said: Said) -> str:
     only = f" (holds for: {one_line(said.holds_for)})" if said.holds_for else ""
     models = field_place_lines.of_models(said.of).replace("  (", " (", 1)
-    return f'"{one_line(said.words)}"{only}{models}'
+    sure = f" ({said.sure.told})" if said.sure is not None else ""
+    return f'"{one_line(said.words)}"{only}{models}{sure}'

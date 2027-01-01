@@ -1,8 +1,8 @@
 """Why what an element takes after needs a look, as the sketch explorer shows it, as plain values
 (product-development DEC-016 point 4): for each link an entry a reason, either a part of a thing,
-with each statement the field made of it and makes now, or what was set aside and what takes its
-place. Which reasons there are is `takes_after_looks`' to work out, and how a terminal words them
-`takes_after_look_lines`'."""
+with each statement the field made of it and makes now, or what of it is contested since, or what
+was set aside and what takes its place. Which reasons there are is `takes_after_looks`' to work out,
+and how a terminal words them `takes_after_look_lines`'."""
 
 from __future__ import annotations
 
@@ -29,7 +29,8 @@ def by_link(links: Iterable[Link], field: Field) -> dict[str, list[dict[str, Any
 def _shown(reason: Reason, field: Field) -> dict[str, Any]:
     """What the reason is about, by its name and its id, and why, as `look` names it; then what of
     it was set `aside`, None where nothing was, and else its `part`, what the field said of that
-    `before` and says `now`, and whether it is a piece of the thing `no_longer`."""
+    `before` and says `now`, what is contested since being all it then says, and whether it is a
+    piece of the thing `no_longer`."""
     return {
         "name": field_place_lines.called(reason.about),
         "id": reason.about.id,
@@ -65,9 +66,11 @@ def _name(thing_or_place: str, field: Field) -> str:
 
 
 def _statement(said: Said) -> dict[str, Any]:
-    """A statement's words, and what stands `beside` them: what it holds for, and whose it is."""
+    """A statement's words, and what stands `beside` them: what it holds for, whose it is and, of
+    what the field says now, how sure it is."""
     holds_for = f"holds for: {one_line(said.holds_for)}" if said.holds_for else None
-    beside = [each for each in (holds_for, _whose(said.of)) if each]
+    sure = said.sure.told if said.sure is not None else None
+    beside = [each for each in (holds_for, _whose(said.of), sure) if each]
     return {"words": one_line(said.words), "beside": beside}
 
 

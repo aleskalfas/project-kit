@@ -205,6 +205,7 @@ folders:
       - takes_after_brought
       - takes_after_checks
       - takes_after_commits
+      - takes_after_contested
       - takes_after_gaps
       - takes_after_lines
       - takes_after_look_lines
@@ -252,6 +253,7 @@ folders:
       - sketch_brings_again
       - sketch_brings_checks
       - sketch_brings_flags
+      - sketch_brings_left_out
       - sketch_brings_lines
       - sketch_brings_picking
       - sketch_brings_settling
