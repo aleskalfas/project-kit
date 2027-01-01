@@ -14,6 +14,5 @@ body: >
   it reads "not reviewed" until it is judged again. `pkit product status` has
   one line under each place for what in it is contested, left out or not
   reviewed. The review lies in a file of its own beside the place, and your
-  whys, for what you keep against it or leave out, in the place. Nothing writes
-  a review yet, so every line reads "not reviewed" for now, and your places stay
-  as they are.
+  whys, for what you keep against it or leave out, in the place. Your places
+  stay as they are.

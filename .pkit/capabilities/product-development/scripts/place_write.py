@@ -66,6 +66,7 @@ from _lib.real_use.places import (
     field_place_draft_lines,
     field_place_drafted,
     field_place_drafts,
+    field_place_reviews,
     field_place_waiting,
 )
 from _lib.real_use.places.field_place_writes import Planned
@@ -136,7 +137,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         place_taken.put(files, planned.record.rel, taken.review, Which(place_id))
         if taken.is_reviewed:
             shown = field_place_draft_lines.outline(planned)
-        after = held.with_record(ids.FIELD_PLACE_NAMESPACE, planned.record)
+        after = _as_written(held, planned, taken)
         filled = takes_after_writes.fill(files, after, planned.product)
         given = {look.GOES_AGAINST: args.goes_against, look.ANSWERS_REQUEST: args.answers_request}
         takes_after_gaps.ask(ctx, files, filled, given)
@@ -183,6 +184,16 @@ def _reviewed(ctx: Context, held: Holdings, planned: Planned, draft: str, given:
         draft=draft,
         commands=place_commands.of_draft(place_id),
     )
+
+
+def _as_written(held: Holdings, planned: Planned, taken: Taken) -> Holdings:
+    """`held` as the write leaves it: with the place as `planned` has it and the review `taken`, so
+    that a link that takes a statement in records how sure it is as the person just let it stand."""
+    after = held.with_record(ids.FIELD_PLACE_NAMESPACE, planned.record)
+    if taken.review is None:
+        return after
+    review = field_place_reviews.record(planned.record.rel, taken.review)
+    return after.with_place_review(taken.review.place, review)
 
 
 def main() -> int:

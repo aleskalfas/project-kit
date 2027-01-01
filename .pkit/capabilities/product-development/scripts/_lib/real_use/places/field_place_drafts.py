@@ -12,7 +12,7 @@ from _lib.common import ids
 from _lib.common.writes import Refused
 from _lib.real_use import drafts
 from _lib.real_use.drafts import Kept
-from _lib.real_use.places import field_places
+from _lib.real_use.places import field_place_document, field_places
 
 #: The command that shows a draft of a place.
 COMMAND = "pkit product place draft"
@@ -50,3 +50,20 @@ def read(root: Path, place_id: str) -> Kept:
 def remove(root: Path, place_id: str) -> None:
     """Remove the draft of the place `place_id`, where one waits."""
     drafts.remove(root, lies_at(place_id))
+
+
+def named(root: Path, product: str) -> list[tuple[str, str]]:
+    """The id of each place of `product` a draft of which waits, with the name the draft gives it.
+    One that cannot be read, or gives none, is left out: whoever asks for it is told why."""
+    found = []
+    for path in sorted((root / field_places.WORKSPACE).glob("*.json")):
+        its = ids.named(path.stem)
+        if its is None or its.kind != ids.FIELD_PLACE_NAMESPACE or its.product != product:
+            continue
+        try:
+            name = field_place_document.read(read(root, path.stem).document).name
+        except Refused:
+            continue
+        if name is not None:
+            found.append((path.stem, name))
+    return found

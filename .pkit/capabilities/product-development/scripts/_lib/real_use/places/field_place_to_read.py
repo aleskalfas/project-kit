@@ -6,7 +6,8 @@ draft says reaches whoever reads."""
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from pathlib import Path
 
 from _lib.common import ids, numbering, writes
 from _lib.common.model import Holdings
@@ -23,19 +24,26 @@ from _lib.research.facts.fact_readings import Reading
 class ToRead:
     """A field place, kept or as its waiting draft would leave it: its id; its name, under which its
     account is read for; the names of the used things it holds; and, of these, `things`, those to
-    read for, and whether its `account` is."""
+    read for, and whether its `account` is. And its `namesakes`, the other places of its name."""
 
     place: str
     name: str
     holds: tuple[str, ...]
     things: tuple[str, ...]
     account: bool
+    namesakes: tuple[str, ...] = ()
 
 
 def of(ctx: Context, held: Holdings, product: str, place_id: str) -> ToRead:
     """What to read for of the place `place_id` of `product`, by its draft where one waits. Raises
     Refused for a place of another product, one that is neither kept nor drafted, and one set
     aside."""
+    to_read = _of(ctx, held, product, place_id)
+    others = _namesakes(ctx.root, held, product, place_id, to_read.name)
+    return replace(to_read, namesakes=others)
+
+
+def _of(ctx: Context, held: Holdings, product: str, place_id: str) -> ToRead:
     rel = field_place_drafts.lies_at(place_id)
     named = ids.named(place_id)
     if named is None or named.product != product:
@@ -62,8 +70,8 @@ def refuse_others(to_read: ToRead, names: Iterable[str]) -> None:
 
 
 def left(to_read: ToRead, readings: Mapping[str, Reading]) -> list[str]:
-    """Which of what is to be read for no reading was made for yet, in a line, none where each
-    was."""
+    """Which of what is to be read for no reading was made for yet, in a line, none where each was;
+    and, where another place bears the same name, that their accounts share one reading."""
     names = [
         f"`{each}`"
         for each in to_read.things
@@ -72,7 +80,14 @@ def left(to_read: ToRead, readings: Mapping[str, Reading]) -> list[str]:
     account = readings.get(fact_questions.key_of(to_read.name))
     if to_read.account and not was_read(account, fact_questions.ACCOUNT):
         names.append("its account, `--account`")
-    return [f"Of `{to_read.place}`, not read for yet: {', '.join(names)}."] if names else []
+    lines = [f"Of `{to_read.place}`, not read for yet: {', '.join(names)}."] if names else []
+    if to_read.namesakes:
+        others = ", ".join(f"`{each}`" for each in to_read.namesakes)
+        lines.append(
+            f"Called `{to_read.name}` too: {others}. Whoever reads is told a place's name alone, "
+            f"so their accounts share one reading, which may hold what was said of either."
+        )
+    return lines
 
 
 def was_read(reading: Reading | None, own: str) -> bool:
@@ -80,6 +95,22 @@ def was_read(reading: Reading | None, own: str) -> bool:
     the set of questions a place adds, as that set now stands."""
     questions = tuple(fact_questions.OF_PLACE[own].values())
     return reading is not None and reading.asked.get(own) == questions
+
+
+def _namesakes(
+    root: Path, held: Holdings, product: str, place_id: str, name: str
+) -> tuple[str, ...]:
+    """The other places of `product` called `name`, kept, set aside or only drafted."""
+    called = [(each.id, each.name) for each in field_places.of_product(root, held, product)]
+    called += field_place_drafts.named(root, product)
+    key = fact_questions.key_of(name)
+    return tuple(
+        dict.fromkeys(
+            other
+            for other, its in called
+            if other != place_id and fact_questions.key_of(its) == key
+        )
+    )
 
 
 def _drafted(ctx: Context, place_id: str) -> ToRead:

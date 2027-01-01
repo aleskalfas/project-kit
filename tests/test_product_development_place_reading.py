@@ -246,6 +246,23 @@ def test_two_things_of_one_name_at_two_places_share_no_reading(
     assert "Nothing is left to read" in read(here, *gate, *same)
 
 
+@pytest.mark.parametrize("kept", [True, False], ids=["kept", "drafted"])
+def test_that_two_places_of_one_name_share_the_reading_of_their_accounts_is_said(
+    here: World, kept: bool
+) -> None:
+    if kept:
+        written(here)
+    gate = {"name": NAME.upper(), "used-things": [{"name": "Oil can"}]}
+    drafted(here, gate, PRODUCT, "--slug", "the-gate")
+    second = OTHER if kept else OTHER.replace("fp-002", "fp-001")
+    shared = "their accounts share one reading"
+    first = read(here, *AT, "--account")
+    assert f"too: `{second}`." in first and shared in first
+    # Whoever asks for the other's alone hears it as well, and pays for no second reading.
+    told = read(here, "--place", second, "--account")
+    assert "Nothing is left to read" in told and f"too: `{PLACE}`." in told and shared in told
+
+
 # --- what is left ---------------------------------------------------------------------------------
 
 

@@ -125,36 +125,39 @@ answers:
       - 20261231T194404Z-2dcaed39.yaml
       - 20270101T001629Z-80a05bfa.yaml
       - 20270101T010408Z-b5b0cc23.yaml
-      - 20270101T014743Z-ba36e068.yaml
     revalidated:
-      at: 2027-01-01T01:54:51Z
+      at: 2027-01-01T02:15:45Z
       outcome: unchanged
-      unchanged-because: "What the README says of sketches, their reviews and the readings for them still holds: the parts a field place's review now shares with them moved and do the same. Only what it says of field places and of what the fact reviewer does is out of date: place judge, and that place write and place set-aside ask for a review. Those anchors stay deferred to #4421, which writes the README anew (DEC-017 points 1 to 4)."
+      unchanged-because: "What this change makes the README tell too little of stands in its deferrals, each until #4421: that a field place's draft is judged before it is written and place write and place set-aside ask for that review, that the page of field places says how sure each line is and what was left out, and that links and sketch requests carry the same. The rest still holds: how a place is drafted and a link written, changed, dropped and answered, what a request brings and when a start is refused for another reason, the review of a sketch, whose parts shared with a field place's moved and do the same, and where each file it names lies. No key of a file changed or went; a link and a brought line only gain some."
       deferred:
         - anchor:
             kind: path
             value: .pkit/capabilities/product-development/agents/product-fact-reviewer.md
-          reason: "The fact reviewer reads for a field place, told each thing's kind and never what the draft says, and now judges one too, each statement against its own passages first (DEC-017 points 1 and 2). The README tells of its work on sketches alone. #4421 writes it anew."
+          reason: "The fact reviewer reads for a field place too, told each thing's kind and never what the draft says, and now judges one, each statement against its own passages first, then what is left out (DEC-017 points 1 and 2). The README tells of its work on sketches alone. #4421 writes the README anew."
+        - anchor:
+            kind: path
+            value: .pkit/capabilities/product-development/agents/product-sketcher.md
+          reason: "The sketcher now reads how sure each line of a real thing is, and what was left out of a part, in its request's file (DEC-017 points 3 and 5). The README tells of those lines without either. #4421 writes the README anew."
         - anchor:
             kind: path
             value: .pkit/capabilities/product-development/package.yaml
-          reason: "place judge is a new command, and place write and place set-aside take a review, the person's whys and --unreviewed (DEC-017 points 1 to 4); read-passages names a place and its account, and show, status and check say how sure each statement is (points 1, 5 and 7). The README tells what the commands did before. #4421 writes it anew."
+          reason: "place judge is a new command; place write and place set-aside take a review, the person's whys and --unreviewed (DEC-017 points 1 to 4); place show says how sure each statement is, what was left out of a part, and that a contested line counts for nothing in the table (points 3 and 5); read-passages names a place and its account, and show, status and check say how sure each statement is (points 1, 5 and 7). The README tells what these commands did before. #4421 writes the README anew."
         - anchor:
             kind: path
             value: .pkit/capabilities/product-development/schemas/*.schema.json
-          reason: "A field place's review has a schema of its own, a place keeps the person's whys and what was left out, and a reading keeps a thing's kind (DEC-017 points 1 and 7). \"Your files\" names none of it yet; #4421 writes the README anew once drafts are judged too."
+          reason: "A link records which of its statements were contested, and a line a request brings says how sure it is, or what was left out (DEC-016 points 2 and 4, DEC-017 points 3 and 5), beside the schema of a field place's review, the person's whys and what was left out in a place, and a thing's kind in a reading (points 1 and 7). \"Your files\" names none of it yet. #4421 writes the README anew."
         - anchor:
             kind: path
             value: .pkit/capabilities/product-development/schemas/*.yaml
-          reason: "The reference instances gain a field place's review, the whys and what was left out beside the parts of a place, and a thing's kind in a reading (DEC-017 points 1 and 7). \"Your files\" names none of it yet; #4421 writes the README anew once drafts are judged too."
+          reason: "The reference instances show a link's contested statements, and how sure a brought line is or what was left out (DEC-016 points 2 and 4, DEC-017 points 3 and 5), beside a field place's review, the whys and what was left out in a place, and a thing's kind in a reading (points 1 and 7). \"Your files\" names none of it yet. #4421 writes the README anew."
         - anchor:
             kind: path
             value: .pkit/capabilities/product-development/scripts/*.py
-          reason: "place judge holds a field place's draft, a kept place or the setting aside of a thing against what research quoted, and place write and place set-aside write only on that (DEC-017 points 1 to 4); read-passages reads for a place, and show and status say how sure each statement is (points 1, 5 and 7). The README tells what they did before. #4421 writes it anew."
+          reason: "place judge holds a draft, a kept place or the setting aside of a thing against what research quoted, and place write and place set-aside write only on that, or on the person's word that they want no review (DEC-017 points 1 to 4); place show and research show-pictures build pages that say how sure each statement is; the questions of a new and a changed link say so too; and read-passages reads for a place, and show and status say how sure it is (points 1, 5 and 7). The README tells what they did before. #4421 writes the README anew."
         - anchor:
             kind: path
             value: .pkit/capabilities/product-development/scripts/_lib/**
-          reason: "What a field place says is judged, its things shared over runs, and what stays open takes the person's why (DEC-017 points 1 to 4); a reading is made for a place too, and each statement says how sure it is (points 1, 5 and 7). The README tells of field places as the commands wrote and showed them before. #4421 writes it anew."
+          reason: "What a field place says is judged, its things shared over runs, and what stays open takes the person's why (DEC-017 points 1 to 4); the pages and the comparison of models say how sure each line is and what was left out, and a contested line makes no row known (points 3 and 5, DEC-014 point 4); a link needs a look once a statement it keeps became contested, and a sketch request's lines say how sure they are (DEC-016 points 2 and 4); a reading is made for a place too, and a review kept beside it (DEC-017 points 1 and 7). The README tells of all this as it was before, such as that no reviewer judged the lines. #4421 writes the README anew."
         - anchor:
             kind: record
             value: product-development:DEC-001

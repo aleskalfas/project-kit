@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from _lib.common import ids, layout
-from _lib.common.model import Holdings
+from _lib.common.model import Holdings, Record
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.common.writes import Files
 from _lib.real_use.places import field_place_kept
@@ -168,17 +168,20 @@ def of(held: Holdings, place_id: str) -> PlaceReview | None:
 def put(files: Files, place_rel: str, review: PlaceReview) -> str:
     """Put `review` into `files`, in the file beside that of its place, `place_rel`, in the place of
     an earlier one, and return where it lies."""
-    rel = layout.fact_review_path(place_rel)
-    files.put(
-        rel,
-        {
-            "pkit_schema": layout.FIELD_PLACE_REVIEW,
-            "schema_version": _VERSION,
-            PLACE: ids.reference(ids.FIELD_PLACE_NAMESPACE, review.place),
-            OF: [entry_of(each) for each in review.of],
-        },
-    )
-    return rel
+    written = record(place_rel, review)
+    files.put(written.rel, written.data)
+    return written.rel
+
+
+def record(place_rel: str, review: PlaceReview) -> Record:
+    """The file `review` is written as, beside that of its place, `place_rel`."""
+    data = {
+        "pkit_schema": layout.FIELD_PLACE_REVIEW,
+        "schema_version": _VERSION,
+        PLACE: ids.reference(ids.FIELD_PLACE_NAMESPACE, review.place),
+        OF: [entry_of(each) for each in review.of],
+    }
+    return Record(layout.fact_review_path(place_rel), data)
 
 
 # --- read ----------------------------------------------------------------------------------------

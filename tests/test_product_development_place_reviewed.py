@@ -8,6 +8,7 @@ as the person's word. No agent judges here: a stand-in answers each run
 from __future__ import annotations
 
 import dataclasses
+import re
 from pathlib import Path
 from typing import Any
 
@@ -38,12 +39,16 @@ from tests.product_development_place_judging import (
     under,
     written,
 )
-from tests.product_development_reading import CUT, keep, quoted_for
+from tests.product_development_reading import CUT, FOLDER, PRODUCT, keep, quoted_for
 from tests.product_development_viewer import Viewer
 from tests.product_development_world import DECIDED, World, ok
 
 MORE = {"verdict": "says-more", "said-by": [], "why": "The letter says most."}
 HOME = "Some couples went home before the last dance."
+
+#: An element that takes after a thing of the floor, and the product's links.
+DRUM = f"{PRODUCT}--el-001-drum"
+LINKS_FILE = f"{FOLDER}/{PRODUCT}--takes-after.yaml"
 
 #: The person's whys for both, as `place write` takes them.
 KEPT = ("--despite", "statement-4", "The priest told us so.")
@@ -287,6 +292,31 @@ def test_a_why_goes_once_it_is_of_nothing(here: World, reviewer: Reviewer) -> No
     dance = place(here)["used-things"][0]
     assert "kept-against" not in dance and "left-out" not in dance
     assert review(here)["Last dance"]["left-out"] == []
+
+
+# --- a link that takes in what is written ---------------------------------------------------------
+
+BROKE = "A string broke at every feast."
+
+
+def test_a_gap_a_link_fills_with_what_is_contested_asks_for_no_look(
+    kept: World, reviewer: Reviewer
+) -> None:
+    """The person just let it stand, so the link records that they knew."""
+    drum = ("--element", "drum", "product", "Keeps the time")
+    ok(kept, "element_new_together", PRODUCT, DECIDED, *drum)
+    ok(kept, "element_takes_after_new", DRUM, FIDDLE, "--take", "It leads them all", DECIDED)
+    fiddle = {"number": 2, "went-wrong": [statement(BROKE, "newspaper")]}
+    drafted(kept, {"used-things": [fiddle]}, PLACE)
+    reviewer.judging = Judge({BROKE: MORE})
+    [finding] = set(re.findall(r"--despite (statement-\d+)", judged(kept).out))
+    done = written(kept, "--despite", finding, "The innkeeper told us so.")
+    assert done.code == 0, done.err
+    [link] = pd.kept(kept, LINKS_FILE)["links"]
+    assert [each["words"] for each in link["contested"]] == [BROKE]
+    assert f"{BROKE}  (contested)" in ok(kept, "show", PLACE)
+    assert "needs a look" not in ok(kept, "status")
+    assert sound(kept)
 
 
 # --- why there is no review -----------------------------------------------------------------------
