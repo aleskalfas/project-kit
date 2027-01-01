@@ -4,7 +4,9 @@
 # capability posts carries a hidden, versioned machine stamp that tooling reads,
 # beside a line a person reads. This schema declares the stamp's form and the
 # event types, each with its family (the seam that posts it) and its payload.
-# `scripts/_lib/audit_log.py` is the one builder and parser, and a test holds it
+# `scripts/_lib/audit_log.py` is the one builder and parser of events, through the
+# library of machine-read notes, `scripts/_lib/machine_notes/`, whose registry
+# holds the stamp among every other kind (`machine-notes.yaml`). Tests hold both
 # to this file. Two families post events today: the ownership seam
 # ([pkit:ADR-041] point 3) and the state-issue seam ([pkit:ADR-071] point 5).
 #

@@ -112,7 +112,7 @@ DEC-012).
 
 - a primitive, `box`, `ellipse`, `text`, `line`, `image` or `sign`, whose own mapping
   holds its properties under SVG's names: `fill`, `stroke`, `stroke-width`, `rx`,
-  `text-anchor`;
+  `text-anchor`; a box's `shadow`, the role of the shadow it casts (DEC-098 point 3);
   a text's `content` (a field), or `fact` (one of `FACT_WORDS`: a fact of its export, one
   of `FACTS`, or `page`, the number of the page it lies on; it takes no switch), and
   `style` (a typography role); an image's source, exactly one of
@@ -371,7 +371,7 @@ ENDS_OF_LINE = ("x1", "y1", "x2", "y2")
 
 #: Each primitive's properties, in its own mapping, under SVG's names.
 PROPERTIES: Mapping[str, tuple[str, ...]] = {
-    "box": ("fill", "stroke", "stroke-width", "rx"),
+    "box": ("fill", "stroke", "stroke-width", "rx", "shadow"),
     "ellipse": ("fill", "stroke", "stroke-width"),
     "text": ("content", "fact", "style", "fill", "text-anchor", "sign", "ground"),
     "line": ("stroke", "stroke-width", "rx", "marker-start", "marker-end"),
@@ -2086,8 +2086,8 @@ class Component:
                     self._shape(at, f"`fact` takes {', '.join(FACT_WORDS)}, and no `{value}`")
             elif key == "file":
                 continue  # a picture file's bare name, judged where it is drawn
-            elif key == "role":
-                self._role(at, value)  # a picture role, judged where it is drawn
+            elif key in ("role", "shadow"):
+                self._role(at, value)  # a picture role or a shadow role, judged where it is drawn
             elif not _is_field(value, self.fields):  # content, produced
                 self._shape(at, f"`{key}` names no field `{value}`")
             elif part.kind == "image" and value in self.runs:

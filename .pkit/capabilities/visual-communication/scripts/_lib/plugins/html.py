@@ -34,6 +34,9 @@ points 1 to 6, DEC-039 points 1 to 4, DEC-005 points 4, 5, 9 and 10).
   control and no script, and no rule on a window's width. CSS's `color-scheme` names the
   scheme of each mode the file holds that pairs with `prefers-color-scheme`, so a page with
   no ground lies on the browser's ground for that mode (DEC-023 point 7).
+- **A box's shadow** (DEC-098 point 5) is drawn once, before its box. The stops of its gradients
+  read the colour of their layer from a custom property of its own, so a mode swaps that alone.
+  Under forced colours it is not drawn.
 - **Under forced colours** one rule gives each line, stroke and arrowhead the reader's text
   colour, and each fill opaque in every key the reader's background colour, with an edge
   where it has no stroke of its own, as the declaration names (DEC-023 point 7). A fill with a
@@ -167,6 +170,8 @@ from _lib.mode_canvas import ModeCanvas
 from _lib.plugins import seam
 from _lib.plugins.css import name_of
 from _lib.plugins.html_declaration import DECLARATION, MARKS
+from _lib.shadows import Layers
+from _lib.svg_shadows import HIDDEN, Shade
 
 NAME: str = DECLARATION["name"]
 VERSION: str = DECLARATION["version"]
@@ -351,15 +356,17 @@ def render(
     colours: Mapping[str, Mapping[str, Mapping[str, Any]]],
     font_file: Callable[[str], Path],
     pictures: Mapping[str, Mapping[str, seam.Shown]],
+    shadows: Mapping[str, Mapping[str, Layers]] | None = None,
 ) -> Drawn:
     """`scene` (`Scene.to_dict()`) drawn as one page file of the format `form`, holding each of
     `keys`: each key with its combination, every axis's mode, in key order, the first naming
     the file. By key, `colours` gives each colour role's value, in canonical form, and
     `pictures` the picture each image shows there, by the image's trace id (`seam.Shown`),
-    whatever its source; `font_file` gives
+    whatever its source, and `shadows` the layers of each shadow role the brand gives there, none
+    by default; `font_file` gives
     the committed file of a font family. Raises ValueError for a format the declaration does
     not name, or keys that differ in a mode it pairs with no signal."""
-    file = PageFile(DECLARATION, scene, form, keys, colours, font_file, pictures)
+    file = PageFile(DECLARATION, scene, form, keys, colours, font_file, pictures, shadows)
     traces, pages = [], []
     for trace in scene.get("pages", []):
         element = find(scene.get("children", []), trace)
@@ -537,6 +544,13 @@ class PageFile(ModeCanvas):
     def _held(self, values: Iterable[str]) -> str:
         """The custom property of a paint every key writes as `values` gives, in key order."""
         return self._own.setdefault(tuple(values), f"{OWN_PAINT}{len(self._own) + 1}")
+
+    def _shaded(self, role: str, place: int, shade: Shade) -> list[tuple[str, Any]]:
+        """The paint of a piece of a shadow, its layer's colour in the custom property that holds
+        it in each key."""
+        colour = self._held(_value(self.shadows_of[key][role][place]["color"]) for key in self.keys)
+        fill, opacity = shade(f"var({colour})", 1.0)
+        return [("fill", fill), ("fill-opacity", opacity if opacity != "1" else None)]
 
     def _fill(self, element: Mapping[str, Any]) -> list[tuple[str, Any]]:
         """The fill of a box or an ellipse, and what it draws under forced colours."""
@@ -737,6 +751,8 @@ class PageFile(ModeCanvas):
             if inset:
                 rules.append(f"{','.join(inset)}{{fill:{edge['colour']}}}")
         rules.append(FORCED_SHEET)
+        if self._cast.drawn:
+            rules.append(HIDDEN)
         if self._clips:
             twice = number(2 * float(edge["width"]))
             rules.append(f"[{CLIP}]{{stroke:{edge['colour']};stroke-width:{twice}px}}")
@@ -773,10 +789,12 @@ class PageFile(ModeCanvas):
         )
 
     def _arrowheads(self, pictures: str) -> str:
-        """The arrowheads and the gradients every layer of the file draws, and `pictures`, the
+        """The arrowheads, the gradients and what the shadows every layer of the file draws point
+        at, and `pictures`, the
         definitions of those it shows more than once, in an `svg` of no size. A layer reaches
         them by their ids, so each is defined once. Nothing where none is drawn."""
-        held = f"{self._arrow_markers()}{self._gradient_definitions()}{pictures}"
+        defined = f"{self._gradient_definitions()}{self._cast.definitions()}"
+        held = f"{self._arrow_markers()}{defined}{pictures}"
         if not held:
             return ""
         return f'<svg width="0" height="0" style="position:absolute"><defs>{held}</defs></svg>'

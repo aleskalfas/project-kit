@@ -19,6 +19,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 from _lib import audit_log  # noqa: E402
+from _lib.machine_notes import spellings  # noqa: E402
 from _lib.provenance import Versions  # noqa: E402
 
 VERSIONS = Versions(tree="1.2.3", capability="0.9.0", cli="1.2.3")
@@ -167,10 +168,10 @@ def test_the_facility_agrees_with_its_schema() -> None:
     schema = YAML(typ="safe").load(
         (SCRIPTS.parent / "schemas" / "audit-log.yaml").read_text(encoding="utf-8")
     )
-    assert schema["stamp"]["prefix"] == audit_log.STAMP_PREFIX
-    assert schema["stamp"]["version"] == audit_log.STAMP_VERSION
+    assert schema["stamp"]["prefix"] == spellings.AUDIT
+    assert schema["stamp"]["version"] == spellings.AUDIT_VERSION
     assert schema["stamp"]["act_field"] == "id"
-    assert [x["prefix"] for x in schema["stamp"]["legacy"]] == [audit_log.LEGACY_OWNERSHIP_PREFIX]
+    assert [x["prefix"] for x in schema["stamp"]["legacy"]] == [spellings.INSTANCE_OWNER]
     declared = {
         name: (entry["family"], tuple(entry["fields"]), tuple(entry["required"]))
         for name, entry in schema["events"].items()

@@ -9,7 +9,7 @@ well-formed XML, so `ElementTree` reads it; an HTML parser reads the same elemen
 reader's signals meet is read from the file's rules (`met`), as CSS's cascade orders them, and
 so is what a reader gets around a fixed page (`around`), on screen and in print.
 
-The reference output below is pinned to the renderer's version, 1.12.0. A change that gives
+The reference output below is pinned to the renderer's version, 1.13.0. A change that gives
 another output for the same scene and values raises the version, and changes it with it
 (DEC-005 point 9). A font and a picture are pinned by what they hold, not by their bytes.
 Version 1.2.0 came with seam 5, which hands the renderer the picture each image shows, a PNG
@@ -36,7 +36,9 @@ or ellipse under forced colours, where a sign takes an opaque fill's rules whate
 (DEC-095 points 5 and 7): a scene of neither draws as 1.10.0 drew it, but for the renderer's
 version it names. Version 1.12.0 came to hold each picture once however many places show it,
 and to switch pictures with the reader's mode (DEC-097 point 5): a file that shows each picture
-once, alike in every key, draws as 1.11.0 drew it, but for the version it names.
+once, alike in every key, draws as 1.11.0 drew it, but for the version it names. Version 1.13.0
+came to draw a box's shadow, at seam 11 (DEC-098 point 5): a scene of none draws as 1.12.0 drew
+it, but for the version it names.
 """
 
 from __future__ import annotations
@@ -301,7 +303,7 @@ def said(
 def test_it_is_shipped_through_the_seam_as_plain_data() -> None:
     assert seam.declaration("html", seam.RENDERER) == html_declaration.DECLARATION
     assert html.NAME == "html"
-    assert html.VERSION == "1.12.0"
+    assert html.VERSION == "1.13.0"
 
 
 def test_it_declares_what_it_draws_and_needs() -> None:
@@ -801,7 +803,7 @@ def test_the_file_names_its_piece_key_and_renderer() -> None:
     root = read(scene(TITLE))
     assert root.get("data-piece") == "flow"
     assert root.get("data-key") == "default"
-    assert root.get("data-renderer") == "html 1.12.0"
+    assert root.get("data-renderer") == "html 1.13.0"
 
 
 def test_pages_follow_each_other_in_the_middle_of_the_window_with_the_declared_gap() -> None:
@@ -1281,7 +1283,7 @@ REFERENCE_KEYS = {"default": LIGHT, "colour-scheme.dark": DARK}
 PINNED = (
     "<!DOCTYPE html>\n"
     '<html lang="en" data-piece="flow" data-key="default" data-renderer="html '
-    '1.12.0">\n'
+    '1.13.0">\n'
     "<head>\n"
     '<meta charset="utf-8"/>\n'
     '<meta name="viewport" content="width=device-width,initial-scale=1"/>\n'
@@ -1420,7 +1422,7 @@ def test_the_same_scene_and_values_give_the_same_bytes(tmp_path: Path) -> None:
 
 
 def test_the_svg_renderers_version_is_its_own() -> None:
-    assert svg.VERSION == "1.7.0"
+    assert svg.VERSION == "1.8.0"
 
 
 # --- a piece through the engine -----------------------------------------------------------------

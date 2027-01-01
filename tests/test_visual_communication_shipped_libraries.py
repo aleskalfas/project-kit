@@ -123,6 +123,7 @@ FAILS_AT_ANY_LEVEL = frozenset(
         "roles-shape",
         "roles-declaration",
         "role-picture",
+        "role-shadow",
         "role-name",
         "role-type",
         "axes-shape",
@@ -158,6 +159,7 @@ FAILS_AT_ANY_LEVEL = frozenset(
         "alias-type",
         "alias-private",
         "value-axis-changes-size",
+        "shadow-role-modes",
         # A notation the engine cannot read.
         "notation-kind",
         "notation-unreadable",

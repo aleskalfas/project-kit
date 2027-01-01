@@ -11,8 +11,8 @@ losses a declaration of written code meets, without importing the writer.
   DEC-091 point 1. A declaration of written code names one; the writer keeps writing every
   form it shipped.
 - `kinds`: the types DTCG has: every type the brand's files take but a picture role's,
-  which DTCG has no type for, so the command reports each as a loss known before the
-  writer runs (DEC-091 point 5).
+  which DTCG has no type for, and a shadow's, left out for now (DEC-098 point 5), so the
+  command reports each as a loss known before the writer runs (DEC-091 point 5).
 - `axis-kinds`: every kind of axis, since the Resolver document gives each axis a modifier
   of its own, value and size axes alike.
 - `prefix`: False, since a token keeps the path the brand exports. The command refuses a
@@ -30,7 +30,7 @@ DECLARATION = {
     "name": "dtcg",
     "kind": "code-writer",
     "version": "1.0.0",
-    "seam": 10,
+    "seam": 11,
     "module": "dtcg",
     "forms": [1],
     "kinds": ["color", "dimension", "fontFamily", "fontWeight", "number", "typography"],

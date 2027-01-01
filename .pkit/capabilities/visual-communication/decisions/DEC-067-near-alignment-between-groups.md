@@ -112,7 +112,7 @@ The check names a near miss between groups by the tests DEC-046 point 3 makes of
 - **A text's room,** among siblings and between groups: the centre and the far edge across of a text that does not fill its width, a text given a width and a text of more lines than one among them, its insets across and those of a part inside its box unless it stands its lines in the middle, and a gap across that starts or ends at its room (point 3).
 - **The spacings of other groups:** a group that is no list, two lists whose items different components draw, and two lists whose items one component draws at different levels, a list and one nested in it among them (point 5).
 - **The gap between two parts of different groups,** and a list's spacing near another's where one of the two lists has both (point 5).
-- **What DEC-046 point 3 leaves out among siblings,** for the same reasons: a line, a group that draws nothing but lines, an element of no area, a page, and the lines and insets the line chosen passes over (point 2).
+- **What DEC-046 point 3 leaves out among siblings,** for the same reasons: a line, a group that draws nothing but lines, an element of no area, a page, a box that holds only a shadow (refinement per [visual-communication:DEC-098-box-shadow] point 6), and the lines and insets the line chosen passes over (point 2).
 
 ### 7. Where a check of boxes did not measure, the reviewer judges leaves of different groups and two lists on the image first
 

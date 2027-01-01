@@ -155,11 +155,12 @@ def test_it_gives_every_shared_role_but_its_logo_a_value_in_every_combination(
     brand: Any,
 ) -> None:
     """It gives `picture.logo` no value, which no brand owes, so it does not export it, and
-    its version states so (DEC-025 points 4 and 9)."""
+    its version states so (DEC-025 points 4 and 9). No brand owes `stroke.shadow` one either, and
+    it states nothing of it (DEC-098 point 2)."""
     shared = {
         role: declared
         for role, declared in read(FOUNDATIONS / "roles.yaml")["roles"].items()
-        if declared["type"] != tokens.PICTURE
+        if declared["type"] not in tokens.UNOWED
     }
     assert brand.findings == ()
     assert len(brand.combinations()) == math.prod(len(a.modes) for a in brand.axes.values())

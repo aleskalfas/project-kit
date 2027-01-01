@@ -101,6 +101,9 @@ format may add:
   `Brand.gradients_of` the gradients. Either key with no `$value` beside it, as where a
   mode's file gives a token its gradient alone, lies in a group's `$extensions`, where it
   says nothing: it asks the brand's releaser for attention, `gradient-alone`.
+- *A shadow* (DEC-098 points 1 and 2) is a token of the type `shadow`, one layer or a list
+  (`shadows.resolved`). Only the foundations declare a role of it, which no brand owes a
+  value, and `Brand.shadows_at` gives. A value axis changes its colours alone.
 - *A picture role's value* is an empty group at the role's path, with no `$type`, since
   DTCG has no type for a file (DEC-025 point 4). Its `$extensions` name the file in the
   capability's extension key, `{"file": "<name>"}`, by its bare name in the version's
@@ -121,11 +124,12 @@ format may add:
   as they read a shared one (DEC-004 point 3).
 
 **Resolution** merges the brand's sources in resolution order for a combination, over the
-roles' defaults, then resolves aliases. Every shared role but a picture role must resolve
-in every combination, to its declared type; a loop or a dangling alias fails; a value axis
-that changes anything but a colour or a picture fails. A picture role's value names a file
-of the version's `pictures/`, found by its exact name as version control lists the folder,
-and read as any picture file is (`pictures.Folder`), or that is a finding in the version.
+roles' defaults, then resolves aliases. Every shared role but a picture role and a shadow role
+must resolve in every combination, to its declared type; a loop or a dangling alias fails; a
+value axis that changes anything but a colour, a shadow's colours or a picture fails. A
+picture role's value names a file of the version's `pictures/`, found by its exact name as
+version control lists the folder, and read as any picture file is (`pictures.Folder`), or that
+is a finding in the version.
 Open roles name roles the brand may give values, or groups of them by whole segments.
 
 **A picture role's file in each combination** (`Brand.given`, DEC-025 point 4) is the file
@@ -160,9 +164,10 @@ own finding says so.
   in every combination, or that is a finding;
 - *exports:* a brand exports, beside the shared roles, each role of a library it reaches
   that it or its base gives a value (`roles`). It exports a shared picture role only
-  where it or its base gives it a value (DEC-025 point 4), and such a role is `pictured`.
-  Every role with a value under it but a picture role, a role left at its default
-  included, is `valued`. The document of values holds both;
+  where it or its base gives it a value (DEC-025 point 4), and such a role is `pictured`. It
+  exports a shadow role on the same terms (DEC-098 point 2).
+  Every role with a value under it but a picture role or a shadow role, a role left at its
+  default included, is `valued`. The document of values holds the valued and the pictured;
 - *pairs:* a library's pair is judged at a brand only where the brand's values reach it,
   through a value the brand or its base gives a library's role along either role's chain
   of defaults, and then in every combination; at its defaults it is its library's to
@@ -227,7 +232,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from _lib import component_drawings, gradient_contrast, gradients, keys, pictures, places
+from _lib import component_drawings, gradient_contrast, gradients, keys, pictures, places, shadows
 from _lib.env import MissingFont, UnvaluedRole
 from _lib.files import FileError, read_bound
 from _lib.findings import ATTENTION, FACT, FAILS, Finding
@@ -261,8 +266,19 @@ TYPES = ("color", "dimension", "fontFamily", "fontWeight", "number", "typography
 #: (DEC-025 point 4). DTCG has no type for a file, so no token takes it.
 PICTURE = "picture"
 
+#: The types only the foundations' roles have, which no brand owes a value and no component
+#: token takes (DEC-025 point 4, DEC-098 points 1 and 2).
+UNOWED = (PICTURE, shadows.SHADOW)
+
+#: The finding on such a role another library declares, by its type.
+_ROLE_ELSEWHERE = {PICTURE: "role-picture", shadows.SHADOW: "role-shadow"}
+
+#: The types a token of a brand's files may have: those a role of any library takes, and a
+#: shadow, which only a box casts.
+TOKEN_TYPES = (*TYPES, shadows.SHADOW)
+
 #: The types a role may have: the DTCG types format 1 reads, and a picture.
-ROLE_TYPES = (*TYPES, PICTURE)
+ROLE_TYPES = (*TOKEN_TYPES, PICTURE)
 
 #: The folder of a brand's version that holds the files its picture roles name.
 PICTURES = pictures.FOLDER
@@ -664,11 +680,11 @@ def read_component_tokens(
                 )
             elif not isinstance(decl, Mapping) or not set(decl) <= set(_DECLARATION_KEYS):
                 said.add(TOKEN_SHAPE, f"{what} is not declared as `{{type, default}}`", where)
-            elif decl.get("type") == PICTURE:
+            elif decl.get("type") in UNOWED:
                 said.add(
                     TOKEN_SHAPE,
-                    f"{what} is of the type `{PICTURE}`, which no component token takes: only "
-                    f"the foundations declare a picture role",
+                    f"{what} is of the type `{decl['type']}`, which no component token takes: only "
+                    f"the foundations declare a {decl['type']} role",
                     where,
                 )
             elif decl.get("type") not in TYPES:
@@ -739,20 +755,20 @@ def _read_roles(raw: Any, problems: _Problems, own: str = "") -> dict[str, Role]
                 "role-type", f"the role `{path}` names no type of {', '.join(ROLE_TYPES)}", where
             )
             continue
-        if own and spec["type"] == PICTURE:
+        if own and spec["type"] in UNOWED:
             problems.add(
-                "role-picture",
-                f"the role `{path}` is of the type `{PICTURE}`, and only the foundations "
-                f"declare a picture role, so the capability does not read it",
+                _ROLE_ELSEWHERE[spec["type"]],
+                f"the role `{path}` is of the type `{spec['type']}`, and only the foundations "
+                f"declare a {spec['type']} role, so the capability does not read it",
                 where,
             )
             continue
         default = spec.get("default")
-        if default is not None and spec["type"] == PICTURE:
+        if default is not None and spec["type"] in UNOWED:
             problems.add(
                 "role-default",
-                f"the picture role `{path}` carries a default, and a picture role carries "
-                f"none, since no brand owes it a value",
+                f"the {spec['type']} role `{path}` carries a default, and a {spec['type']} role "
+                f"carries none, since no brand owes it a value",
                 where,
             )
             continue
@@ -1554,12 +1570,13 @@ class Brand:
       brand along its chain (`along`), its base first (DEC-008 point 4, DEC-044 points 1
       and 2).
     - `roles`: the token paths it exports, in path order: the shared roles, each shared
-      picture role only where it or its base gives it a value (DEC-025 point 4), and each
+      picture role and shadow role only where it or its base gives it a value (DEC-025 point
+      4, DEC-098 point 2), and each
       role of a library it reaches that it or its base gives a value, its own components'
       tokens among them (DEC-008 point 5, DEC-044 point 1).
     - `valued`: every role with a value in every combination, in path order: its exports,
       and each other role of the scope's libraries, at its default. A picture role is none
-      of them, since no brand owes one (DEC-025 point 4).
+      of them, since no brand owes one (DEC-025 point 4), nor is a shadow role (DEC-098 point 2).
     - `pictured`: each picture role it or its base gives a file in some combination, in
       path order (`given`). The document of values holds these beside `valued` (DEC-005
       point 7, DEC-025 point 4).
@@ -1666,7 +1683,8 @@ class Brand:
         typography its five members so, a number. Raises RoleWithoutValue for a library's
         role that has no value under the brand, UnknownRole for a path it holds no role at
         or a picture role, whose file only an image shows (`given`), so no formula or paint
-        reads it, and keys.BadKey for a combination the axes do not hold."""
+        reads it, or a shadow role, which only a box casts (`shadows_at`), and keys.BadKey for a
+        combination the axes do not hold."""
         if token_path not in self.valued:
             if token_path in self.scope.roles and self.scope.owner[token_path]:
                 library = self.scope.owner[token_path]
@@ -1691,6 +1709,13 @@ class Brand:
         the axes do not hold."""
         found = self._resolved[keys.key_of(combination, self.axes)].get(token_path)
         return {} if found is None else found.gradients
+
+    def shadows_at(self, combination: Mapping[str, str]) -> dict[str, shadows.Layers]:
+        """The layers of each shadow role the brand, or a base below it, gives in `combination` (an
+        axis left out takes its default), by the role's path (DEC-098 points 1 and 5). Raises
+        keys.BadKey for a combination the axes do not hold."""
+        values = self._resolved[keys.key_of(combination, self.axes)]
+        return {path: held.value for path, held in values.items() if held.type == shadows.SHADOW}
 
     def given(self, token_path: str, combination: Mapping[str, str]) -> GivenPicture | None:
         """The file the brand, or a base below it, gives the picture role at `token_path` in
@@ -2090,8 +2115,15 @@ class _BrandReader:
         valued = tuple(
             path
             for path in sorted(self.scope.roles)
-            if path not in self.pictures and all(path in r for r in resolved.values())
+            if self.scope.roles[path].type not in UNOWED
+            and all(path in r for r in resolved.values())
         )
+        cast = {
+            path
+            for values in resolved.values()
+            for path, held in values.items()
+            if held.type == shadows.SHADOW
+        }
         pictures = {path for path in self.pictures if any(path in g for g in given.values())}
         exported = tuple(
             sorted(
@@ -2102,6 +2134,7 @@ class _BrandReader:
                     or any(path in view.roles and view.roles[path].owner for view in views.values())
                 }
                 | pictures
+                | cast
             )
         )
         return Brand(
@@ -2701,10 +2734,10 @@ class _BrandReader:
         top: bool = False,
     ) -> None:
         group_type = node.get("$type", inherited)
-        if "$type" in node and node["$type"] not in TYPES:
+        if "$type" in node and node["$type"] not in TOKEN_TYPES:
             self._fail(
                 "token-type",
-                f"`$type: {node['$type']}` is not a type format 1 reads ({', '.join(TYPES)})",
+                f"`$type: {node['$type']}` is not a type format 1 reads ({', '.join(TOKEN_TYPES)})",
                 file,
                 prefix,
             )
@@ -2804,10 +2837,10 @@ class _BrandReader:
                 )
                 return
         type_ = node.get("$type", inherited)
-        if type_ is not None and type_ not in TYPES:
+        if type_ is not None and type_ not in TOKEN_TYPES:
             self._fail(
                 "token-type",
-                f"`$type: {type_}` is not a type format 1 reads ({', '.join(TYPES)})",
+                f"`$type: {type_}` is not a type format 1 reads ({', '.join(TOKEN_TYPES)})",
                 file,
                 path,
             )
@@ -3075,8 +3108,8 @@ class _BrandReader:
                 self._fail_problem(problem)
         for role in self.scope.foundations.roles.values():
             found = resolved.get(role.path)
-            if role.path not in view.roles and role.type == PICTURE:
-                continue  # no brand owes a picture role a value (DEC-025 point 4)
+            if role.path not in view.roles and role.type in UNOWED:
+                continue
             if role.path not in view.roles:
                 self._fail(
                     "role-missing",
@@ -3191,6 +3224,8 @@ class _BrandReader:
             value = token.value  # the file's bare name, read with its group (`_picture`)
         elif token.type == "typography":
             value = self._typography(token, view, done, chain)
+        elif token.type == shadows.SHADOW:
+            value = self._shadow(token, view, done, chain)
         else:
             value = _canonical(token.type, token.value, token.shown, path)
         found = _Resolved(token.type, value)
@@ -3274,23 +3309,53 @@ class _BrandReader:
                 token.shown,
                 token.path,
             )
-        value = {}
-        for member, type_ in TYPOGRAPHY.items():
-            target = self._alias(raw[member])
-            where = f"{token.path}.{member}"
-            if target is None:
-                value[member] = _canonical(type_, raw[member], token.shown, where)
-                continue
-            found = self._resolve(self._target(token, target, where, view), view, done, chain)
-            if found.type != type_:
-                raise _Problem(
-                    "alias-type",
-                    f"`{where}` must be a `{type_}`, but aliases a `{found.type}`",
-                    token.shown,
-                    token.path,
-                )
-            value[member] = found.value
-        return value
+        return {
+            member: self._member(token, type_, raw[member], member, view, done, chain)
+            for member, type_ in TYPOGRAPHY.items()
+        }
+
+    def _shadow(
+        self,
+        token: _Token,
+        view: _View,
+        done: dict[tuple[str, str], _Resolved],
+        chain: tuple[tuple[str, str], ...],
+    ) -> shadows.Layers:
+        """The layers of a shadow, each member's alias followed (DEC-098 point 1)."""
+
+        def value_of(type_: str, raw: Any, member: str) -> Any:
+            return self._member(token, type_, raw, member, view, done, chain)
+
+        try:
+            return shadows.resolved(token.value, value_of)
+        except ValueError as exc:
+            message = f"the shadow `{token.path}` {exc}"
+            raise _Problem("token-value", message, token.shown, token.path) from exc
+
+    def _member(
+        self,
+        token: _Token,
+        type_: str,
+        raw: Any,
+        member: str,
+        view: _View,
+        done: dict[tuple[str, str], _Resolved],
+        chain: tuple[tuple[str, str], ...],
+    ) -> Any:
+        """The value of `type_` that `raw`, one `member` of a token's value, gives or aliases."""
+        target = self._alias(raw)
+        where = f"{token.path}.{member}"
+        if target is None:
+            return _canonical(type_, raw, token.shown, where)
+        found = self._resolve(self._target(token, target, where, view), view, done, chain)
+        if found.type != type_:
+            raise _Problem(
+                "alias-type",
+                f"`{where}` must be a `{type_}`, but aliases a `{found.type}`",
+                token.shown,
+                token.path,
+            )
+        return found.value
 
     @staticmethod
     def _alias(value: Any) -> str | None:
@@ -3306,7 +3371,8 @@ class _BrandReader:
         resolved: Mapping[str, Mapping[str, _Resolved]],
         hidden: Mapping[str, Mapping[str, _Resolved]],
     ) -> None:
-        """A value axis of the brand's `axes` changes only colours. A library's role its
+        """A value axis of the brand's `axes` changes only colours, a shadow's among them, and
+        gives a shadow in each of its modes or in none (DEC-098 point 2). A library's role its
         library leaves at its defaults changes only as the roles they alias do, which are
         judged themselves."""
         for key in resolved:
@@ -3335,11 +3401,19 @@ class _BrandReader:
                         )
                         if type_ in VALUE_AXIS_TYPES:
                             continue
+                        code, changed = "value-axis-changes-size", f"`{path}`, a `{type_}`"
+                        if type_ == shadows.SHADOW:
+                            given = [None if e is None else e.value for e in (other, one)]
+                            moved = shadows.moved(*given)
+                            if moved is None:
+                                continue
+                            code = "shadow-role-modes" if None in given else code
+                            changed = f"{changed}: {moved}"
                         self._fail(
-                            "value-axis-changes-size",
+                            code,
                             f"the value axis `{axis.name}` may change only colours and "
                             f"pictures, but its mode "
-                            f"`{combination[axis.name]}` changes `{path}`, a `{type_}`, in the "
+                            f"`{combination[axis.name]}` changes {changed}, in the "
                             f"combination `{key}`",
                             "",
                             path,

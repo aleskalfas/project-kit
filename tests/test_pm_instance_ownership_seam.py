@@ -30,7 +30,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = REPO_ROOT / ".pkit" / "capabilities" / "project-management" / "scripts"
 LIB = SCRIPTS / "_lib"
 SEAM_MODULE = LIB / "instance_ownership.py"
-BUILDER_MODULE = LIB / "audit_log.py"
+SPELLINGS_MODULE = LIB / "machine_notes" / "spellings.py"
 
 # The distinctive stamp signature — the guard's key (half b).
 STAMP_SIGNATURE = "pkit:instance-owner"
@@ -739,16 +739,17 @@ def _scanned_scripts() -> list[Path]:
     return [
         p
         for p in sorted(SCRIPTS.rglob("*.py"))
-        if p not in (SEAM_MODULE, BUILDER_MODULE) and "__pycache__" not in p.parts
+        if p not in (SEAM_MODULE, SPELLINGS_MODULE) and "__pycache__" not in p.parts
     ]
 
 
 @pytest.mark.parametrize("path", _scanned_scripts(), ids=lambda p: str(p.relative_to(SCRIPTS)))
 def test_no_script_embeds_the_ownership_stamp_inline(path: Path) -> None:
     """No pm script embeds the `pkit:instance-owner` literal except the seam,
-    whose mirror region carries it, and the audit-log facility, which reads the
-    old stamps (ADR-041 §3 part b). Every ownership-event / mirror write is
-    constructed there; a script that hard-codes the stamp bypasses them."""
+    whose mirror region carries it, and the library of machine-read notes, which
+    reads the old stamps (ADR-041 §3 part b, ADR-119 point 2). The seam constructs
+    every ownership-event / mirror write; a script that hard-codes the stamp
+    bypasses it."""
     src = path.read_text(encoding="utf-8")
     assert STAMP_SIGNATURE not in src, (
         f"{path.name} embeds the ownership stamp `{STAMP_SIGNATURE}` inline — "
@@ -757,8 +758,8 @@ def test_no_script_embeds_the_ownership_stamp_inline(path: Path) -> None:
     )
 
 
-def test_seam_and_builder_are_where_the_signature_lives() -> None:
-    """The seam's mirror and the facility's reader of the old stamp hold the
+def test_seam_and_library_are_where_the_signature_lives() -> None:
+    """The seam's mirror and the library's reader of the old stamp hold the
     signature — pins that they live there (the guard above excludes them by name)."""
     assert STAMP_SIGNATURE in SEAM_MODULE.read_text(encoding="utf-8")
-    assert STAMP_SIGNATURE in BUILDER_MODULE.read_text(encoding="utf-8")
+    assert STAMP_SIGNATURE in SPELLINGS_MODULE.read_text(encoding="utf-8")
