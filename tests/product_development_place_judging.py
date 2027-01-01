@@ -10,7 +10,7 @@ import json
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, cast
 
 from tests import product_development_world as pd
 from tests.product_development_reading import (
@@ -49,10 +49,6 @@ READ_FOR = (
     *("--thing", "Last dance", "a dance", "runs"),
     *("--thing", "Fiddle", "an instrument", "worked"),
 )
-
-#: What a judging stand-in says of some words: a verdict's keys, which change those of one that
-#: holds.
-Said = Mapping[str, Any]
 
 
 def statement(words: str, *sources: str, **more: Any) -> dict[str, Any]:
@@ -191,10 +187,13 @@ class Judge:
                 continue
             given = self.verdicts.get(line.words, {})
             for each in given if isinstance(given, list) else [given]:
-                changed = each(handed) if callable(each) else each
-                found.append({**_holds(handed, line), **changed})
-        left = [each(handed) if callable(each) else each for each in self.left_out]
-        return answered(handed, found, left)
+                found.append({**_holds(handed, line), **_made(each, handed)})
+        return answered(handed, found, [_made(each, handed) for each in self.left_out])
+
+
+def _made(given: Any, handed: Handed) -> dict[str, Any]:
+    """What a test `given` says, or what it makes of what the run was `handed`."""
+    return cast(dict[str, Any], given(handed) if callable(given) else given)
 
 
 def answered(
