@@ -1,0 +1,17 @@
+component: product-development
+kind: minor
+body: >
+  The page of field places, `pkit product place show`, now shows parts within
+  parts, levels, and what acted on what. On the card of each thing, its pieces
+  open one into another, and it says what it was a piece of, what acted on it
+  and what it showed the effect of, each a tap away. A statement leads to the
+  things it names. Where your product keeps models, the card offers each of
+  them, compared or not, by a tap: what is known of that one comes first, and
+  under it what each more general one says, under its name, with what nobody
+  knows of it. The table sets a thing that is a piece of another in under it.
+  Say you open an oil lamp on your phone. A tap opens setting the light, which
+  holds the knob. The knob's card leads to the wick it raised, and another tap
+  shows one maker's lamp alone. It needs no script, and a product without
+  models or pieces reads as before.
+custom:
+  category: Added

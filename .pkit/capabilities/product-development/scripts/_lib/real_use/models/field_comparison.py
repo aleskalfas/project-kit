@@ -155,11 +155,14 @@ class Missing:
 class Control:
     """A used thing that has pieces, or is no piece of another, with its pieces, in the order they
     worked, and what its explanation of how they worked together draws on that was written anew
-    since."""
+    since; what it is a piece of itself; and how many controls it stands beneath, where it follows
+    the one it was first reached from."""
 
     whole: ThingCompared
     pieces: tuple[Piece, ...]
     written_since: tuple[WrittenSince, ...]
+    piece_of: tuple[Mention, ...]
+    deep: int
 
     def counted(self, model_id: str) -> Counted:
         """How much is known of the compared model `model_id`. A row that does not apply to it is
@@ -214,8 +217,8 @@ class Control:
 
 @dataclass(frozen=True)
 class Comparison:
-    """What is known of each control of a product, in the order of its places, in each model its
-    person chose to compare."""
+    """What is known of each control of a product, in the order of its places, each followed by its
+    pieces that are controls themselves, in each model its person chose to compare."""
 
     models: FieldModels
     controls: tuple[Control, ...]
@@ -248,7 +251,7 @@ def of(
         return Comparison(models, ())
     every = {thing.id: (place, thing) for place in places for thing in place.used_things}
     standing = field_place_pieces.standing(places)
-    pieces = {piece.id for thing in standing.values() for piece in thing.pieces}
+    wholes = field_place_pieces.wholes(standing)
     compared = {
         thing_id: _thing(held, models, place, thing, sureness)
         for thing_id, (place, thing) in every.items()
@@ -264,9 +267,10 @@ def of(
             whole=compared[thing.id],
             pieces=tuple(piece(each) for each in thing.pieces),
             written_since=written_since.of(thing, field_place_pieces.beneath(thing, standing)),
+            piece_of=tuple(Mention(each.id, each.name) for each in wholes.get(thing.id, ())),
+            deep=deep,
         )
-        for thing in standing.values()
-        if thing.pieces or thing.id not in pieces
+        for thing, deep in field_place_pieces.from_the_top(standing)
     ]
     return Comparison(models, tuple(controls))
 

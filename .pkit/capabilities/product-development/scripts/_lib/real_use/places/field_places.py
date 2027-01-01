@@ -145,12 +145,13 @@ T = TypeVar("T")
 @dataclass(frozen=True)
 class Around:
     """What a field place is read by, beside its own file: the records of its product's evidence
-    file, by their slugs, the models of the product's field, and the name of each used thing the
-    product's places hold, by its id."""
+    file, by their slugs, the models of the product's field, the name of each used thing the
+    product's places hold, by its id, and the ids of those set aside, or at a place set aside."""
 
     evidence: Evidence
     models: FieldModels
     things: Mapping[str, str]
+    aside: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -415,6 +416,7 @@ def around(root: Path, held: Holdings, product: str) -> Around:
         evidence=evidence or {},
         models=field_models.of_product(root, held, product),
         things={each: as_text(entry.get(NAME)) or "" for each, entry in things.items()},
+        aside=frozenset(each for place in places for each in _aside(place.data)),
     )
 
 
@@ -430,10 +432,12 @@ def of_data(rel: str, data: Mapping[str, Any], read_by: Around) -> FieldPlace:
     account, at = as_mapping(data.get(ACCOUNT)), f"/{ACCOUNT}"
     own = {each: as_text(entry.get(NAME)) or "" for each, entry in _entries(data).items()}
     names = {**read_by.things, **own}
+    aside = (read_by.aside - own.keys()) | _aside(data)
     models = read_by.models
 
     def mentions(value: object) -> tuple[Mention, ...]:
-        return tuple(Mention(str(each), names.get(str(each))) for each in as_list(value))
+        named = map(str, as_list(value))
+        return tuple(Mention(each, names.get(each), each in aside) for each in named)
 
     def statement(entry: Mapping[str, Any], at: str) -> Statement:
         words, holds_for = as_text(entry.get(WORDS)) or "", as_text(entry.get(HOLDS_FOR))
@@ -553,6 +557,17 @@ def _entries(data: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
     place_id = as_text(data.get("id")) or ""
     things = [as_mapping(each) for each in as_list(data.get(USED_THINGS))]
     return {ids.used_thing_id(place_id, _number(each.get(NUMBER))): each for each in things}
+
+
+def _aside(data: Mapping[str, Any]) -> frozenset[str]:
+    """The ids of the used things of the field place `data` that are set aside, all of them where
+    the place is."""
+    every = persons_yes.set_aside(data, "") is not None
+    return frozenset(
+        each
+        for each, entry in _entries(data).items()
+        if every or persons_yes.set_aside(entry, "") is not None
+    )
 
 
 def _shown(entry: Mapping[str, Any], at: str) -> Shown:

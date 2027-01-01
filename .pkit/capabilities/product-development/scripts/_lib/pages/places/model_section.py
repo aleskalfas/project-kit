@@ -88,7 +88,9 @@ def _control(control: Control, each: Compared, pictures: Mapping[str, Placed]) -
 
 def _by_itself(piece: ThingCompared) -> str:
     """The way to where a piece that has pieces of its own is told."""
-    return page_base.way(f"#{comparison_table.anchor_of(piece)}", "It has pieces of its own")
+    return page_base.way(
+        f"#{comparison_table.anchor_of(piece.thing.id)}", "It has pieces of its own"
+    )
 
 
 def _known(thing: ThingCompared, each: Compared, pictures: Mapping[str, Placed]) -> str:

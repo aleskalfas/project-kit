@@ -56,6 +56,7 @@ LIB_NAMES = (
     *("fact_judging", "fact_no_review", "fact_run", "fact_sites", "fact_things"),
     *("field_place_keys", "field_place_reviews", "field_place_sureness"),
     *("acts", "field_level_words", "field_said", "levels", "thing_at_level", "walks"),
+    *("field_place_pieces", "thing_levels", "thing_relations"),
     *("fact_verdicts", "sketch_judging", "sketch_names"),
     *("sketch_reviews", "sketch_review_files"),
     *("fact_picture_faults", "fact_picture_judging", "sketch_finished_pictures"),

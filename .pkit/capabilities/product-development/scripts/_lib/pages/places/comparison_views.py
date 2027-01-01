@@ -39,15 +39,20 @@ ABOUT = (
         "3 of 5",
         "It counts what is known of a control in one model: one for each of its pieces, and one "
         "for what went wrong with the whole. A piece that has pieces of its own has a line of its "
-        "own too. For a control of no pieces, it counts one for each of its parts but what it was "
-        "for. One that does not apply to the model is left out, and pictures and contested lines "
-        "do not count.",
+        "own too, set in under what it is a piece of. For a control of no pieces, it counts one "
+        "for each of its parts but what it was for. One that does not apply to the model is left "
+        "out, and pictures and contested lines do not count.",
     ),
     (
         "1 in general",
         "Of one more, something is known only of a more general model, such as the group this one "
         "belongs to. What a thing was for holds here too. Of anything else, nobody knows whether "
         "this one had it. It is never counted as the model's own.",
+    ),
+    (
+        "The tie between them is not judged",
+        "No agent compared with its source that the one model belongs to the other. Where it does "
+        "not, the line under it says nothing of this one.",
     ),
     (
         "1 from a device built in",

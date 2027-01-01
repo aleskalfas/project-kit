@@ -242,13 +242,16 @@ def test_what_is_known_of_a_related_model_says_of_which_and_what_it_is_to_this_o
 ) -> None:
     root = markup_of(here)
     moved = cells(piece(root, "1. What the barista moved"))
-    assert "A switch was turned. Known of Faema E61 in general" in in_the_open(moved[MUSEUM])
-    assert "The switch clicked. Known of Pump switch , which was built in" in in_the_open(
+    assert (
+        "Known of Faema E61 in general Not known whether this one had it "
+        "The tie between them is not judged A switch was turned." in in_the_open(moved[MUSEUM])
+    )
+    assert "Known of Pump switch , which was built in The switch clicked." in in_the_open(
         moved[FAEMA]
     )
     assert "Known of" not in in_the_open(moved[FAEMA]).partition("What it acted on")[0]
     whole = cells(piece(root, "The whole of it"))
-    seen = "Its seal leaked. Seen in one of them, The E61 in the museum"
+    seen = "Seen in one of them, The E61 in the museum Its seal leaked."
     assert seen in in_the_open(whole[FAEMA])
 
 
@@ -420,7 +423,7 @@ def test_a_model_holds_all_its_controls_with_what_is_said_and_what_is_still_miss
     ]
     pressing = by_control["Pressing the water"]
     assert "2 of 4." not in pressing and "2 of 4" in pressing
-    assert "Its seal leaked. Seen in one of them, The E61 in the museum" in pressing
+    assert "Seen in one of them, The E61 in the museum Its seal leaked." in pressing
     assert "1. What the barista moved How it was worked or ran A switch was turned." in pressing
     assert "2. The pump What it was for It pushed the water." in pressing
     assert by_control["The called order"].endswith("Nothing is said of it here.")

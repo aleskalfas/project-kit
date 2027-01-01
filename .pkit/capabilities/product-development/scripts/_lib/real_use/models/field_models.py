@@ -61,10 +61,12 @@ NOT_ASKED = "not asked yet"
 @dataclass(frozen=True)
 class Mention:
     """An id a file names, with the name of what it is read as now, None where the product holds
-    nothing by that id. Two that name one id are the same, whatever that is called by now."""
+    nothing by that id; and whether that is a used thing set aside, or at a place set aside. Two
+    that name one id are the same, whatever that is called by now."""
 
     id: str
     name: str | None = field(compare=False)
+    set_aside: bool = field(default=False, compare=False)
 
 
 @dataclass(frozen=True)

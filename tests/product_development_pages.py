@@ -74,9 +74,9 @@ def drawn() -> Iterator[dict[str, Callable[[], str]]]:
     again: dict[str, Callable[[], str]] = {}
 
     def kept(name: str, draw: Callable[..., str]) -> Callable[..., str]:
-        def of(*given: Any) -> str:
-            again[name] = lambda: draw(*given)
-            return draw(*given)
+        def of(*given: Any, **named: Any) -> str:
+            again[name] = lambda: draw(*given, **named)
+            return draw(*given, **named)
 
         return of
 

@@ -48,6 +48,7 @@ value:
       - .pkit/capabilities/product-development/scripts/_lib/sketches/kept_views/kept_view_page.py
       - .pkit/capabilities/product-development/scripts/_lib/sketches/saving/page_encoding.py
       - .pkit/capabilities/product-development/scripts/_lib/pages/places/known_at_model.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/places/level_choice.py
       - .pkit/capabilities/product-development/scripts/_lib/pages/places/model_section.py
       - .pkit/capabilities/product-development/scripts/_lib/pages/places/models_beside.py
       - .pkit/capabilities/product-development/scripts/_lib/pages/places/of_no_compared_model.py
@@ -68,6 +69,7 @@ value:
       - .pkit/capabilities/product-development/scripts/_lib/pages/places/place_pictures.py
       - .pkit/capabilities/product-development/scripts/_lib/pages/places/place_section.py
       - .pkit/capabilities/product-development/scripts/_lib/pages/places/places_page.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/places/related_things.py
       - .pkit/capabilities/product-development/scripts/_lib/pages/places/taken_after.py
       - .pkit/capabilities/product-development/scripts/_lib/sketches/opening/sketch_alone.py
       - .pkit/capabilities/product-development/scripts/_lib/sketches/opening/sketch_beside.py

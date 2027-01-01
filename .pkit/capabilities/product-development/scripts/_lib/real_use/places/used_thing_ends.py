@@ -24,11 +24,7 @@ def lines(
 ) -> list[str]:
     """The lines on what the used thing `thing_id` is a piece of and on what acted on it, among
     `places`, its product's."""
-    wholes = [
-        each
-        for each in field_place_pieces.standing(places).values()
-        if thing_id in {piece.id for piece in each.pieces}
-    ]
+    wholes = field_place_pieces.wholes(field_place_pieces.standing(places)).get(thing_id, ())
     return [
         *(f"{indent}a piece of: {each.id} {one_line(each.name)}" for each in wholes),
         *(line for each in acts.of(places, sureness).on(thing_id) for line in _act(each, indent)),

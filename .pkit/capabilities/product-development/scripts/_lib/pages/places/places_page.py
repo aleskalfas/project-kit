@@ -14,12 +14,21 @@ from pathlib import Path
 from _lib.common.phrasing import count
 from _lib.pages.base import page_base
 from _lib.pages.base.page_text import line, text
-from _lib.pages.places import comparison_views, place_pictures, place_section, taken_after
+from _lib.pages.places import (
+    comparison_views,
+    level_choice,
+    place_pictures,
+    place_section,
+    related_things,
+    taken_after,
+)
 from _lib.real_use.kept_pictures import Kept
 from _lib.real_use.models.field_comparison import Comparison
+from _lib.real_use.models.thing_levels import AtLevel
 from _lib.real_use.places import field_places
 from _lib.real_use.places.field_place_sureness import Sureness
 from _lib.real_use.places.field_places import FieldPlace
+from _lib.real_use.places.thing_relations import Relations
 from _lib.real_use.takes_after.takes_after import Link
 
 _STYLE = Path(__file__).with_name("places.css")
@@ -83,6 +92,14 @@ _ABOUT = (
         "shows the files as they stood when it was built.",
     ),
 )
+#: What the page says of things a statement names, only where one names any.
+_ABOUT_NAMED = (
+    (
+        "Whether this very thing is meant",
+        "A line may name the things it says so of. Not judged: no agent compared with the passages "
+        "that it is this one.",
+    ),
+)
 
 
 def of(
@@ -90,24 +107,36 @@ def of(
     places: Sequence[FieldPlace],
     sureness: Sureness,
     comparison: Comparison,
+    relations: Mapping[str, Relations],
+    levels: Mapping[str, Sequence[AtLevel]],
     kept: Mapping[str, Kept],
     unnumbered: Mapping[str, str],
     links: Iterable[Link],
     on: date,
 ) -> str:
     """The page of the field `places` of `product`, as they stand on the day `on`, all they say as
-    sure as `sureness` tells, with the `comparison` of what they hold across its models, what is
-    `kept` of the pictures they show, why one is `unnumbered`, where that is to be said, both by
-    their ids, and the `links` that say which element takes after which of their things."""
+    sure as `sureness` tells, with the `comparison` of what they hold across its models; by the
+    id of each used thing, its `relations` to the others, and what stands of it at each of the
+    `levels` of the field; what is `kept` of the pictures they show, and why one is `unnumbered`,
+    where that is to be said, both by their ids; and the `links` that say which element takes after
+    which of their things."""
     in_use = _in_use(places)
     names = {place.id: place.name for place in in_use} | {
         thing.id: thing.name for place in in_use for thing in place.in_use
     }
     pictures = place_pictures.of(in_use, sureness, kept)
     views = comparison_views.of(comparison, pictures)
-    at_cards = comparison_views.at_cards(comparison, in_use, sureness)
-    after = taken_after.at_cards(links)
-    about = (*comparison_views.ABOUT, *_ABOUT) if views else _ABOUT
+    on_cards = place_section.OnCards(
+        related=related_things.at_cards(relations),
+        after=taken_after.at_cards(links),
+        levels=level_choice.at_cards(levels, sureness, pictures),
+        ways=comparison_views.at_cards(comparison, in_use, sureness),
+    )
+    about = (
+        *(comparison_views.ABOUT if views or any(levels.values()) else ()),
+        *(_ABOUT_NAMED if any(each.acts for each in relations.values()) else ()),
+        *_ABOUT,
+    )
     title = f"{_TITLE}: {text(product)}"
     header = [
         page_base.note(f"For {text(product)}, as of {on.isoformat()}"),
@@ -125,7 +154,7 @@ def of(
         *views,
         _listed(in_use, len(pictures)),
         *(
-            f"{place_section.section(place, sureness, names, pictures, at_cards, after)}\n{_BACK}"
+            f"{place_section.section(place, sureness, names, pictures, on_cards)}\n{_BACK}"
             for place in in_use
         ),
         *_pictures(list(pictures.values()), unnumbered),
