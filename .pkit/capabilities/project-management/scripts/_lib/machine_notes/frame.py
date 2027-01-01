@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from dataclasses import replace
 from enum import Enum
 
 from .lines import Line, read_lines
@@ -19,9 +20,11 @@ from .notes import Note, Stamp
 from .parser import parse
 from .regions import footer_line
 from .registry import Tail, counted_kinds, released_tails
+from .spellings import FREEFORM
 
 _AUDIT = "audit"
 _FREEFORM = "freeform"
+_POSTED_BY = "posted-by"
 _PROVENANCE = "provenance"
 _HIDDEN = re.compile(r"<!--\s*/?pkit")
 
@@ -31,7 +34,7 @@ class Fault(Enum):
 
     #: The comment holds the marker that closes a free-form comment.
     FREEFORM = "freeform"
-    #: The record lies in fenced code.
+    #: The record lies in fenced code, in a list item too.
     FENCED = "fenced"
     #: The record shares its line, as a quoted one does.
     NOT_ALONE = "not-alone"
@@ -64,7 +67,7 @@ def frame_faults(text: str, record: Stamp) -> frozenset[Fault]:
         raise ValueError(f"no reader grants by a note of the kind {record.kind!r}")
     others = list(parse(text))
     others.remove(record)
-    lines = read_lines(text)
+    lines = _lines_by_either_reading(text)
     footer = footer_line(text)
     end = len(lines) if footer is None else footer
     hidden = [line for line in lines[:end] if _HIDDEN.search(line.text)]
@@ -82,20 +85,31 @@ def frame_faults(text: str, record: Stamp) -> frozenset[Fault]:
             at < end
             and isinstance(note, Stamp)
             and _alone(note, lines)
-            and not note.place.fenced
+            and not lines[line].fenced
             and any(_begins(tail, to_record) for tail in released_tails(note.kind) or ())
         )
 
     counted = counted_kinds() - {_FREEFORM, _PROVENANCE}
     found = {
         Fault.FREEFORM: any(note.kind == _FREEFORM for note in others),
-        Fault.FENCED: record.place.fenced,
+        Fault.FENCED: lines[at].fenced,
         Fault.NOT_ALONE: not _alone(record, lines),
         Fault.IN_FOOTER: at >= end,
         Fault.TAIL: not whole_tail,
         Fault.BESIDE: any(note.kind in counted and not of_its_comment(note) for note in others),
     }
     return frozenset(fault for fault, stands in found.items() if stands)
+
+
+def _lines_by_either_reading(text: str) -> tuple[Line, ...]:
+    """The lines of ``text``, each fenced where a fence holds it by either reading, the
+    one that knows list items or the one that does not. Each misses a fence the other
+    knows, and a check that grants refuses on either."""
+    nested = read_lines(text, in_list_items=True)
+    return tuple(
+        replace(line, fenced=line.fenced or in_item.fenced)
+        for line, in_item in zip(read_lines(text), nested, strict=True)
+    )
 
 
 def _alone(note: Note, lines: Sequence[Line]) -> bool:
@@ -114,9 +128,18 @@ def _begins(tail: Tail, lines: Sequence[Line]) -> bool:
 
 def is_freeform(text: str) -> bool:
     """Whether the free-form comment command closed the comment ``text``: its marker
-    stands alone on a line. A comment a command composes may quote the marker inside a
-    line, in a person's reason, and is no free-form comment for it."""
-    return any(note.kind == _FREEFORM and note.place.alone for note in parse(text))
+    stands alone on a line, or the words hold the marker and the stamp of who posted them
+    ends the comment, since the command adds no marker to words that hold one. A comment
+    another command composes may quote the marker inside a line, in a person's reason, and
+    is no free-form comment for it. Nor can one be told that quotes the marker so and was
+    posted before the command wrote that stamp."""
+    notes = parse(text)
+    if any(note.kind == _FREEFORM and note.place.alone for note in notes):
+        return True
+    last = len(text.rstrip().splitlines()) - 1
+    return FREEFORM in text and any(
+        note.kind == _POSTED_BY and note.place.alone and note.place.line == last for note in notes
+    )
 
 
 def unquarantined(text: str) -> tuple[Note, ...]:

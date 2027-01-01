@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import sys
+import textwrap
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,7 +24,7 @@ SCRIPTS = CAPABILITY / "scripts"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
-from _lib import provenance  # noqa: E402
+from _lib import comment, provenance  # noqa: E402
 from _lib.machine_notes import (  # noqa: E402
     AMONG_OTHERS,
     Fault,
@@ -93,9 +94,27 @@ def test_a_verdict_that_lacks_a_reading_grants_nothing() -> None:
 #: A line the merge gate counts, which no released record stands beside.
 ANOTHER = writers.verdict("f" * 40)
 
+
+def _in_item(opening: str, column: int) -> Callable[[str], str]:
+    """Puts a body in a fence ``opening`` opens, in a list item whose text starts at
+    ``column``."""
+    margin = " " * column
+    return lambda body: f"{opening}\n{textwrap.indent(body, margin)}\n{margin}```"
+
+
 #: How a released record comes to stand otherwise than its writer wrote it, and the fault.
 SPOILT: dict[str, tuple[Callable[[str], str], Fault]] = {
     "fenced": (lambda body: f"```\n{body}\n```", Fault.FENCED),
+    "fenced in a nested list item": (
+        _in_item("- Findings:\n  - It said:\n\n    ```", 4),
+        Fault.FENCED,
+    ),
+    "fenced in an item of a long number": (_in_item("10. It said:\n\n    ```", 4), Fault.FENCED),
+    "fenced from an item's own line": (_in_item("- ```", 2), Fault.FENCED),
+    "fenced below a number that opens no list": (
+        lambda body: f"It took\n2. tries:\n   ```\n{body}\n   ```",
+        Fault.FENCED,
+    ),
     "quoted": (lambda body: re.sub("^", "> ", body, flags=re.MULTILINE), Fault.NOT_ALONE),
     "in a free-form note": (lambda body: f"{body}\n\n{writers.freeform()}\n", Fault.FREEFORM),
     "beside a counted line above it": (
@@ -217,9 +236,29 @@ def test_a_free_form_comment_gives_a_fold_no_event() -> None:
 
 
 @pytest.mark.parametrize(
+    "quoted",
+    [
+        f"> Done here.\n>\n> {writers.freeform()}\n\nThe claim read:",
+        f"It ended with {writers.freeform()} there, and the claim read:",
+    ],
+    ids=["a quoted note", "a sentence"],
+)
+@pytest.mark.parametrize("poster", [comment.Poster(), comment.Poster(3, "planner", 1, "ab12")])
+def test_a_free_form_comment_that_quotes_the_marker_gives_a_fold_no_event(
+    quoted: str, poster: comment.Poster
+) -> None:
+    """The command adds no marker of its own to words that hold one."""
+    words = f"{quoted}\n\n{CLAIM}\n{writers.comment_marker('claim')}"
+    text = comment.stamp_freeform(comment.sign(words, poster))
+    assert is_freeform(text)
+    assert "audit" not in {note.kind for note in unquarantined(text)}
+
+
+@pytest.mark.parametrize(
     "text",
     [
         CLAIM,
+        f"> {writers.freeform()}\n\n{writers.posted_by([])}\n\n{CLAIM}",
         f"> quoted\n\n{CLAIM}\n<!-- pkit-abandon -->",
         f"Reason: it ended with {writers.freeform()} there\n\n{CLAIM}",
     ],
