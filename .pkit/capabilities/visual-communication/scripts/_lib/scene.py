@@ -57,7 +57,10 @@ point 5), and `compute_scene`, which computes it from a piece's content and libr
   end, the trace id of the element it meets with the side it meets, or the image part
   and the point it ends at (DEC-011 point 1). Its ends' sources are the end fields that
   name them. Where its part gives one, it holds the radius its turns are drawn round at,
-  `rx`, as the part gives it: a renderer fits each turn to its legs. A connector whose
+  `rx`, as the part gives it: a renderer fits each turn to its legs. A line that can carry
+  no gradient holds why, `no-gradient`, by its geometry alone, so one mark serves every mode
+  (`gradient_laying.plain_word`, DEC-095 point 3): it shares a trunk, a stretch of it runs
+  back against a gradient from its start to its end, or its two ends meet. A connector whose
   route cannot be computed, such as one through a loop, is left out, its finding recorded.
 - **Traces.** Each element's id is its trace: the path of instances, parts and items
   from the top, joined by `/`; an item is `<list>[<id>]`, or `<list>#<place>` (from 1)
@@ -97,9 +100,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from _lib import catalogue, names, signs
+from _lib import catalogue, gradient_laying, names, signs
 from _lib import formula as fm
-from _lib.env import Env
+from _lib.env import Env, PictureInfo
 from _lib.findings import ATTENTION, FACT, Finding
 from _lib.layout import (
     CROSS_SIZE,
@@ -125,6 +128,8 @@ from _lib.layout import (
     smallest_text,
     source_of_choice,
 )
+from _lib.scene_walk import route
+from _lib.svg_drawings import Drawing
 from _lib.text import MEASURED, Broken, Span, paragraphs
 
 #: Lengths are rounded to this many decimal places of a px.
@@ -269,6 +274,18 @@ class Scene:
         return None
 
 
+@dataclass(frozen=True)
+class DrawingShown:
+    """A drawing an image of the scene shows: the output its picture is kept as, its file's bare
+    name, its proportions, as its width and its height, and the width of the image's frame, in
+    px (DEC-097 point 4)."""
+
+    output: str
+    file: str
+    proportions: tuple[float, float]
+    frame: float
+
+
 @dataclass
 class SceneResult:
     """A scene, what computing it found, and which facts of its export it shows: each fact's
@@ -286,8 +303,9 @@ class SceneResult:
     that holds a line feed the engine added, by its trace, the place among its paragraphs,
     from 0, of each paragraph such a line feed ends, one after each path of a list of paths
     but the last, which the check of a paragraph that ends on a kept word does not read
-    (`paragraph_ends`, DEC-056 point 1, DEC-075 point 1). None of the three is in the
-    scene, so no renderer reads any."""
+    (`paragraph_ends`, DEC-056 point 1, DEC-075 point 1). `drawings` holds each drawing an
+    image shows, from which the size of its picture follows (`shown_drawings`, DEC-097 point
+    4). None of the four is in the scene, so no renderer reads any."""
 
     scene: Scene
     findings: list[Finding]
@@ -298,6 +316,7 @@ class SceneResult:
     smallest: SmallestText | None = None
     heights: dict[str, PageHeight] = field(default_factory=dict)
     added: dict[str, frozenset[int]] = field(default_factory=dict)
+    drawings: list[DrawingShown] = field(default_factory=list)
 
 
 def compute_scene(
@@ -356,6 +375,7 @@ def compute_scene(
         smallest=smallest_text(ctx, top) if root is not None else None,
         heights=page_heights(root) if root is not None else {},
         added=emitter.added,
+        drawings=emitter.drawings,
     )
 
 
@@ -403,6 +423,7 @@ class _Emitter:
         self.facts: dict[str, list[str]] = {}
         self.unvalued: dict[str, str] = {}
         self.added: dict[str, frozenset[int]] = {}
+        self.drawings: list[DrawingShown] = []
 
     def root(self, top: Instance) -> Element:
         """The top's group. A top whose layouts are its pages' forms and asks for no height
@@ -593,6 +614,11 @@ class _Emitter:
                 word = instance.word(where, raw, "none")
                 if word != "none":
                     element.set(prop, word, instance.source(where, raw))
+        plain = gradient_laying.plain_word(
+            route(element.properties), shares_trunk=connects and instance.shares_trunk()
+        )
+        if plain is not None:
+            element.set(gradient_laying.PLAIN, plain, ENGINE)
 
     def _connector(self, element: Element, instance: Instance, node: Node) -> None:
         """A tie's connector (DEC-011 point 1): its ends, each from the end field that names
@@ -600,14 +626,14 @@ class _Emitter:
         and where (DEC-005 points 2 and 5). Its route is computed: `part` leaves out a
         connector whose route is not."""
         name = node.part.name
-        route = instance.get("route", name)
+        through = instance.get("route", name)
         sources = {which: instance.ends[which].source for which in ENDS}
-        for end, (x, y) in (("1", route[0]), ("2", route[-1])):
+        for end, (x, y) in (("1", through[0]), ("2", through[-1])):
             which = "start" if end == "1" else "end"
             element.set(f"x{end}", length(x), sources[which])
             element.set(f"y{end}", length(y), sources[which])
-        if len(route) > 2:
-            element.set("points", [{"x": length(x), "y": length(y)} for x, y in route], ENGINE)
+        if len(through) > 2:
+            element.set("points", [{"x": length(x), "y": length(y)} for x, y in through], ENGINE)
         attached = self.ctx.attempt(lambda: instance.attached(name), {})
         if attached:
             element.set("attached", attached)
@@ -789,9 +815,15 @@ class _Emitter:
             self._picture_file(element, instance, node)
             return
         picture = node.picture
-        assert picture is not None
-        element.set("output", node.output, instance.source_of_field(node.part.props["produced"]))
+        source = f"default:{instance.component.use}"
+        if node.drawing is None:
+            source = instance.source_of_field(node.part.props["produced"])
+        else:
+            self._drawing_shown(element, node.drawing, node)
+        element.set("output", node.output, source)
         element.set("preserveAspectRatio", FIT, ENGINE)
+        if picture is None:  # a drawing whose picture is not made yet
+            picture = PictureInfo({}, {})
         variants = {
             key: {
                 "file": picture.variants[key]["file"],
@@ -809,6 +841,13 @@ class _Emitter:
             {p: {"x": length(x), "y": length(y)} for p, (x, y) in sorted(points.items())},
             ENGINE,
         )
+
+    def _drawing_shown(self, element: Element, drawing: Drawing, node: Node) -> None:
+        """Keeps the drawing the image `element` shows, with its frame's width (DEC-097 point
+        4). The scene holds it as any produced output's image, so a renderer draws it alike."""
+        proportions = (drawing.width, drawing.height)
+        frame = float(element.properties["width"])
+        self.drawings.append(DrawingShown(node.output, node.file, proportions, frame))
 
     def _picture_file(self, element: Element, instance: Instance, node: Node) -> None:
         """An image of a picture file (DEC-025 point 7): its bare name, from the content's

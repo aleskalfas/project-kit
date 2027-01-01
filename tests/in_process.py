@@ -53,6 +53,7 @@ from project_kit import (
     cli,
     command_runner,
     data_points,
+    harness_session,
     process,
     report_context,
     validators,
@@ -217,7 +218,8 @@ _DECODED = (("utf-8", "replace"), (None, None))
 def _project_management(original: Callable[..., Any], pkit: Runner) -> Callable[..., Any]:
     """project-management's `_run(argv, **options)`, `subprocess.run`'s signature: the
     in-process `pkit` in its place, with three keywords its calls give besides the ones it
-    models. Their bound, `timeout`, is not used, as nothing bounds a call in this process.
+    models. It finds no session (`answer_no_session`), so a test's run is a person's. Their
+    bound, `timeout`, is not used, as nothing bounds a call in this process.
     An `env` that is the caller's environment with routing off is the one the in-process
     `pkit` runs in, and UTF-8 with `replace` is the decoding it gives. Any other `env` or
     decoding is refused, as a keyword it does not model is."""
@@ -233,6 +235,8 @@ def _project_management(original: Callable[..., Any], pkit: Runner) -> Callable[
     ) -> subprocess.CompletedProcess[Any]:
         if is_account_call(argv):
             return answer_account(argv, env=env, **options)
+        if is_session_call(argv):
+            return answer_no_session(argv)
         if env is not None and dict(env) != {**os.environ, **_UNROUTED}:
             raise TypeError(
                 "the in-process `pkit` runs in the caller's environment with routing off, "
@@ -294,6 +298,20 @@ def answer_account(
     return subprocess.CompletedProcess(list(argv), 0, json.dumps(document), "")
 
 
+def is_session_call(argv: Sequence[Any]) -> bool:
+    """Whether `argv` runs `pkit harness session`."""
+    words = [os.fspath(word) for word in argv]
+    return Path(words[0]).name == "pkit" and words[1:3] == ["harness", "session"]
+
+
+def answer_no_session(argv: Sequence[Any]) -> subprocess.CompletedProcess[str]:
+    """`pkit harness session` where no session runs the command, whatever started the
+    suite: a command that holds the agent's calls to the clone's slots takes a test's run
+    for a person's, and reaches no register of the developer's clone."""
+    document = harness_session.Session(None, False, "no session runs a test").document()
+    return subprocess.CompletedProcess(list(argv), 0, json.dumps(document), "")
+
+
 #: The lines a fake `pkit` script a test writes starts with, so that it answers the
 #: backbone's account commands with the backbone's own code, as the real `pkit` does
 #: (ADR-094 point 1): `pkit account read` asks the `gh` first on PATH, and `spell` and
@@ -325,7 +343,8 @@ _ANSWERS_ACCOUNTS = "_answers_accounts_in_process"
 
 def answer_accounts_of(backbone: ModuleType) -> None:
     """Answer the account commands a capability's `_lib.backbone` starts in this process
-    (`answer_account`), every other call going on as before. Its `_run` is looked up when
+    (`answer_account`), and find it no session (`answer_no_session`), every other call
+    going on as before. Its `_run` is looked up when
     called, so a route set later still takes every call but these. Idempotent. A
     `_run` whose first parameter is not the call's `argv`, as software-analysis's
     `_run(root, argv, run)`, is left as it is: no such capability reads an account."""
@@ -342,6 +361,8 @@ def answer_accounts_of(backbone: ModuleType) -> None:
     def run(argv: Sequence[str], **options: Any) -> subprocess.CompletedProcess[Any]:
         if is_account_call(argv):
             return answer_account(argv, **options)
+        if is_session_call(argv):
+            return answer_no_session(argv)
         return original(argv, **options)
 
     setattr(run, _ANSWERS_ACCOUNTS, True)

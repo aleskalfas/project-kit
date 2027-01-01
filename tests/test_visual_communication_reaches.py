@@ -51,19 +51,22 @@ from tests.test_visual_communication_letters import (
     touching,
 )
 from tests.test_visual_communication_pipeline import NARROW, add_device, drawing_project, flipping
-from tests.visual_communication_project import project, write, yaml_text
+from tests.visual_communication_project import TEST_BRAND, project, write, yaml_text
 
-checks, boxes, scene_checks, findings, rendering, pl, text_size, layout, formula = load(
-    "visual-communication",
-    "checks",
-    "boxes",
-    "scene_checks",
-    "findings",
-    "rendering",
-    "pipeline",
-    "text_size",
-    "layout",
-    "formula",
+checks, boxes, scene_checks, findings, rendering, pl, text_size, layout, formula, text_module = (
+    load(
+        "visual-communication",
+        "checks",
+        "boxes",
+        "scene_checks",
+        "findings",
+        "rendering",
+        "pipeline",
+        "text_size",
+        "layout",
+        "formula",
+        "text",
+    )
 )
 
 CAPABILITY = Path(__file__).parents[1] / ".pkit" / "capabilities" / "visual-communication"
@@ -530,10 +533,13 @@ COLOURED = {
 }
 BOTH = ["default", "colour-scheme.dark"]
 
+#: The face each run of the contrast cases is drawn in, by which its letters are read.
+FACES = text_module.Faces(lambda _: TEST_BRAND / "fonts" / "SourceSansPro-Regular.otf")
+
 
 def contrast(*children: dict[str, Any], keys: list[str] = BOTH) -> list[tuple[str, ...]]:
     """Each finding of contrast on a page of `children`, as the combinations it names."""
-    found = checks.drawn_contrast(page(*children), COLOURED, keys)
+    found = checks.drawn_contrast(page(*children), COLOURED, keys, FACES)
     return [tuple(f.extra.get("combinations", ())) for f in found]
 
 
@@ -648,13 +654,48 @@ def _contrast_no_ink() -> None:
     assert contrast(PAPER, path("figure/sign", fill="faded", stroke="faded")) == [("default",)]
 
 
-def _contrast_no_opaque_fill() -> None:
-    assert contrast(filled("figure/veil", "veil"), painted("figure/t", "pale")) == []
-    hazes = [filled(f"figure/haze-{n}", "haze") for n in range(9)]
-    assert contrast(PAPER, *hazes, painted("figure/t", "pale"), keys=["default"]) == []
-    assert contrast(PAPER, *hazes[1:], painted("figure/t", "pale"), keys=["default"]) == [
+def _contrast_where_it_measures() -> None:
+    """A dark strip under the end of a word: over flat fills the word is measured at its middle,
+    where it passes, and with a see-through fill over all of it, on its letters."""
+    strip = filled("figure/strip", "ink", x=25, width=15)
+    word = painted("figure/t", "ink")
+    haze = filled("figure/haze", "haze")
+    assert contrast(PAPER, strip, word, keys=["default"]) == []
+    assert contrast(PAPER, haze, word, keys=["default"]) == []
+    assert contrast(PAPER, haze, strip, word, keys=["default"]) == [("default",)]
+
+
+def _contrast_thin_fills() -> None:
+    """Under a word of 16 px, an eighth of which is 2, a rule in its own ink, 1 px and 3 px
+    thick, over a see-through fill."""
+    under = (PAPER, filled("figure/haze", "haze"))
+    word = painted("figure/t", "ink")
+    rule = filled("figure/rule", "ink")
+    assert contrast(*under, {**rule, "y": 10, "height": 1}, word, keys=["default"]) == []
+    assert contrast(*under, {**rule, "y": 10, "height": 3}, word, keys=["default"]) == [
         ("default",)
     ]
+
+
+def _contrast_partly_over_a_picture_or_nothing() -> None:
+    """A haze over all of a pale word, and a picture, or nothing, under all of it but its end,
+    which lies on ink and passes."""
+    end = filled("figure/end", "ink", x=24, width=100)
+    word = painted("figure/t", "pale")
+    lit = filled("figure/veil", "veil", x=24, width=100)
+    assert contrast(PICTURE, end, lit, word, keys=["default"]) == []
+    assert contrast(end, lit, word, keys=["default"]) == []
+
+
+def _contrast_unmeasured() -> None:
+    veil = filled("figure/veil", "veil")
+    word = painted("figure/t", "pale")
+    found = checks.drawn_contrast(page(veil, word), COLOURED, ["default"], FACES)
+    assert [(each.code, each.level) for each in found] == [("contrast-unmeasured", findings.FACT)]
+    estimated = {**word, "paragraphs": [[{**run("pale"), "measured": "estimate"}]]}
+    found = checks.drawn_contrast(page(PAPER, veil, estimated), COLOURED, ["default"], FACES)
+    assert [each.code for each in found] == ["contrast-unmeasured"]
+    assert "measured from no font file" in found[0].message
 
 
 def _contrast_off_the_middle() -> None:
@@ -750,14 +791,17 @@ PLANTED: dict[tuple[str, str, int], Callable[[], None]] = {
     ("content-a-size-hides", "leaves-out", 1): _hidden_not_content,
     ("contrast-as-drawn", "measures", 0): _contrast_runs,
     ("contrast-as-drawn", "measures", 1): _contrast_signs,
-    ("contrast-as-drawn", "measures", 2): _contrast_fills,
+    ("contrast-as-drawn", "measures", 2): _contrast_where_it_measures,
+    ("contrast-as-drawn", "measures", 3): _contrast_fills,
     ("contrast-as-drawn", "leaves-out", 0): _contrast_over_a_picture,
     ("contrast-as-drawn", "leaves-out", 1): _contrast_over_nothing,
     ("contrast-as-drawn", "leaves-out", 2): _contrast_unknown_role,
     ("contrast-as-drawn", "leaves-out", 3): _contrast_no_ink,
-    ("contrast-as-drawn", "leaves-out", 4): _contrast_no_opaque_fill,
-    ("contrast-as-drawn", "leaves-out", 5): _contrast_off_the_middle,
-    ("contrast-as-drawn", "leaves-out", 6): _contrast_draws_nothing,
+    ("contrast-as-drawn", "leaves-out", 4): _contrast_off_the_middle,
+    ("contrast-as-drawn", "leaves-out", 5): _contrast_thin_fills,
+    ("contrast-as-drawn", "leaves-out", 6): _contrast_partly_over_a_picture_or_nothing,
+    ("contrast-as-drawn", "leaves-out", 7): _contrast_draws_nothing,
+    ("contrast-as-drawn", "states", 0): _contrast_unmeasured,
     ("letters-across-lines", "measures", 0): _letters_across_lines,
     ("letters-across-lines", "leaves-out", 0): _letters_of_two_texts,
     ("letters-across-lines", "leaves-out", 1): _letters_drawn_to_join,
@@ -889,5 +933,5 @@ def test_a_key_with_no_step_of_space_is_stated_and_the_findings_record_keeps_it(
     stated = [f for f in found if f.code == boxes.NEAR_ALIGNMENT_UNMEASURED]
     assert [(f.level, f.file, f.where) for f in stated] == [(findings.FACT, "piece.yaml", "brand")]
     assert stated[0].message.startswith("`device.phone`: the brand's smallest step of space")
-    record = rendering.record_text(rendering.record(drawn, found, None)).decode("utf-8")
+    record = rendering.record_text(rendering.record(drawn, found, {}, None)).decode("utf-8")
     assert boxes.NEAR_ALIGNMENT_UNMEASURED in record

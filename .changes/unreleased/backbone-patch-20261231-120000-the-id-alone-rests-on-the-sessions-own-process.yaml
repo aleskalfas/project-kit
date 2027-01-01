@@ -1,0 +1,17 @@
+component: backbone
+kind: patch
+custom:
+  category: Fixed
+body: >
+  `pkit recorded-process read` reads a process by its id alone only once the
+  command shows that the process it takes for its own session's is that
+  session's (ADR-103 point 4). The check is the one `pkit harness session`
+  makes before it names that process: the command descends from it, it runs the
+  program the harness names, and it is not the first process of the command's
+  process space. Before, any process that held the declared id would do, so in
+  a sandbox with a process space of its own an unrelated process could stand
+  for the session's. Where the check fails, the answer is `cannot-tell`, and
+  `why` says why. This changes answers only on a platform an adapter lists
+  under `id_alone_platforms`. An adapter that lists one and names no
+  `process.program_variable` now gets `cannot-tell` there. The CLI and
+  adapters references say so. No migration.

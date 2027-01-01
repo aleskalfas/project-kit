@@ -9,7 +9,7 @@ well-formed XML, so `ElementTree` reads it; an HTML parser reads the same elemen
 reader's signals meet is read from the file's rules (`met`), as CSS's cascade orders them, and
 so is what a reader gets around a fixed page (`around`), on screen and in print.
 
-The reference output below is pinned to the renderer's version, 1.10.0. A change that gives
+The reference output below is pinned to the renderer's version, 1.12.0. A change that gives
 another output for the same scene and values raises the version, and changes it with it
 (DEC-005 point 9). A font and a picture are pinned by what they hold, not by their bytes.
 Version 1.2.0 came with seam 5, which hands the renderer the picture each image shows, a PNG
@@ -30,7 +30,13 @@ each text its lines' grounds. Version 1.10.0 came to draw, outside forced colour
 ground by its span's `::before`, in a stacking context of each text's own (DEC-039 point 3):
 the same scene draws another file. It also came to write a text's frame, a line's ground and
 a line's strut as percentages of the box each lies in, not in `cqw`, which Firefox's print
-took from the sheet's area (project-kit#3012): every file's lengths are written so.
+took from the sheet's area (project-kit#3012): every file's lengths are written so. Version
+1.11.0 came to draw a colour's gradients, at seam 10, and to draw no fill of a see-through box
+or ellipse under forced colours, where a sign takes an opaque fill's rules whatever its alpha
+(DEC-095 points 5 and 7): a scene of neither draws as 1.10.0 drew it, but for the renderer's
+version it names. Version 1.12.0 came to hold each picture once however many places show it,
+and to switch pictures with the reader's mode (DEC-097 point 5): a file that shows each picture
+once, alike in every key, draws as 1.11.0 drew it, but for the version it names.
 """
 
 from __future__ import annotations
@@ -70,7 +76,19 @@ from tests.test_visual_communication_svg import (
 from tests.visual_communication_producer import png
 from tests.visual_communication_project import TEST_PICTURES, importable
 
-html, html_declaration, svg, svg_declaration, seam, pl, checks, css, shipped, reading = load(
+(
+    html,
+    html_declaration,
+    svg,
+    svg_declaration,
+    seam,
+    pl,
+    checks,
+    css,
+    shipped,
+    reading,
+    scene_walk,
+) = load(
     "visual-communication",
     "plugins.html",
     "plugins.html_declaration",
@@ -82,6 +100,7 @@ html, html_declaration, svg, svg_declaration, seam, pl, checks, css, shipped, re
     "plugins.css",
     "shipped",
     "reading",
+    "scene_walk",
 )
 (tokens,) = load("visual-communication", "tokens")
 
@@ -282,7 +301,7 @@ def said(
 def test_it_is_shipped_through_the_seam_as_plain_data() -> None:
     assert seam.declaration("html", seam.RENDERER) == html_declaration.DECLARATION
     assert html.NAME == "html"
-    assert html.VERSION == "1.10.0"
+    assert html.VERSION == "1.12.0"
 
 
 def test_it_declares_what_it_draws_and_needs() -> None:
@@ -782,7 +801,7 @@ def test_the_file_names_its_piece_key_and_renderer() -> None:
     root = read(scene(TITLE))
     assert root.get("data-piece") == "flow"
     assert root.get("data-key") == "default"
-    assert root.get("data-renderer") == "html 1.10.0"
+    assert root.get("data-renderer") == "html 1.12.0"
 
 
 def test_pages_follow_each_other_in_the_middle_of_the_window_with_the_declared_gap() -> None:
@@ -1262,7 +1281,7 @@ REFERENCE_KEYS = {"default": LIGHT, "colour-scheme.dark": DARK}
 PINNED = (
     "<!DOCTYPE html>\n"
     '<html lang="en" data-piece="flow" data-key="default" data-renderer="html '
-    '1.10.0">\n'
+    '1.12.0">\n'
     "<head>\n"
     '<meta charset="utf-8"/>\n'
     '<meta name="viewport" content="width=device-width,initial-scale=1"/>\n'
@@ -1286,7 +1305,10 @@ PINNED = (
     "[data-inset]{display:none}@media print{[data-page]{break-inside:avoid;background:Canvas;"
     "-webkit-print-color-adjust:exact;print-color-adjust:exact}}"
     "@media (forced-colors:active){[data-layer] [stroke]{stroke:CanvasText}"
-    'marker path{fill:CanvasText}[data-layer] [fill="var(--surface)"]{fill:Canvas}'
+    "marker path{fill:CanvasText}"
+    '[data-layer] rect[fill="var(--accent)"],[data-layer] ellipse[fill="var(--accent)"],'
+    '[data-layer] rect[fill="var(--shade)"],[data-layer] ellipse[fill="var(--shade)"]{fill:none}'
+    '[data-layer] [fill="var(--surface)"]{fill:Canvas}'
     '[data-layer] rect[fill="var(--surface)"]:not([stroke]),'
     '[data-layer] ellipse[fill="var(--surface)"]:not([stroke]){fill:CanvasText}'
     "[data-ground]{display:block;background:Canvas}[data-line]{forced-color-adjust:none}"
@@ -1398,7 +1420,7 @@ def test_the_same_scene_and_values_give_the_same_bytes(tmp_path: Path) -> None:
 
 
 def test_the_svg_renderers_version_is_its_own() -> None:
-    assert svg.VERSION == "1.5.0"
+    assert svg.VERSION == "1.7.0"
 
 
 # --- a piece through the engine -----------------------------------------------------------------
@@ -1426,7 +1448,7 @@ def test_a_piece_the_engine_computes_is_drawn_with_every_text_it_holds(
             words = [span.text for span in marked(root, "span")]
             assert words == [
                 span["text"]
-                for node, _, _ in checks._walk(held["children"])
+                for node, _, _ in scene_walk.walk(held["children"])
                 if node.get("type") == "text"
                 for row in node.get("lines", [])
                 for span in row.get("spans", [])
@@ -1557,7 +1579,7 @@ def test_it_declares_what_its_shapes_take_under_forced_colours() -> None:
         "lines": "CanvasText",
         "opaque-fills": "Canvas",
         "edge": {"colour": "CanvasText", "width": 1},
-        "translucent-fills": "as drawn",
+        "translucent-fills": "none",
         "grounds": {"colour": "Canvas", "margin": 1},
     }
 
@@ -1763,7 +1785,8 @@ def forced(root: ElementTree.Element) -> str:
 
 
 def test_under_forced_colours_one_rule_gives_lines_the_text_colour_and_fills_the_ground() -> None:
-    """`accent` is opaque in light and translucent in dark, so it stays as it is drawn."""
+    """`accent` is opaque in light and translucent in dark, so its box draws no fill, and so
+    does a box of `shade`, translucent in both (DEC-095 point 5)."""
     tile = element("box", "figure/tile", x=0, y=0, width=9, height=9, fill="accent")
     back = element("box", "figure/back", x=0, y=0, width=9, height=9, fill="surface")
     framed = element(
@@ -1788,6 +1811,9 @@ def test_under_forced_colours_one_rule_gives_lines_the_text_colour_and_fills_the
     assert forced(root) == (
         "[data-layer] [stroke]{stroke:CanvasText}"
         "marker path{fill:CanvasText}"
+        '[data-layer] rect[fill="var(--accent)"],[data-layer] ellipse[fill="var(--accent)"],'
+        '[data-layer] rect[fill="var(--shade)"],[data-layer] ellipse[fill="var(--shade)"]'
+        "{fill:none}"
         '[data-layer] [fill="var(--surface)"]{fill:Canvas}'
         '[data-layer] rect[fill="var(--surface)"]:not([stroke]),'
         '[data-layer] ellipse[fill="var(--surface)"]:not([stroke]){fill:CanvasText}'
@@ -1796,14 +1822,17 @@ def test_under_forced_colours_one_rule_gives_lines_the_text_colour_and_fills_the
     assert "#" not in forced(root)
 
 
-def test_a_fill_opaque_in_every_key_takes_the_ground_and_one_translucent_in_none_stays() -> None:
+def test_a_fill_opaque_in_every_key_takes_the_ground_and_one_translucent_in_one_draws_nothing() -> (
+    None
+):
     tile = element("box", "figure/tile", x=0, y=0, width=9, height=9, fill="accent")
     root = ElementTree.fromstring(draw(scene(tile), keys=EVERY, colours=TINTED).document)
     assert '[fill="var(--accent)"]{fill:Canvas}' in forced(root)
     translucent = {key: {**TINTED[key]} for key in EVERY}
     translucent["contrast.high"]["accent"] = {"components": [0, 0, 0], "alpha": 0.5}
     root = ElementTree.fromstring(draw(scene(tile), keys=EVERY, colours=translucent).document)
-    assert "accent" not in forced(root)
+    assert '[fill="var(--accent)"]{fill:Canvas}' not in forced(root)
+    assert 'ellipse[fill="var(--accent)"]{fill:none}' in forced(root)
 
 
 # --- under forced colours: a line's ground, and a fill's edge inside the fill (DEC-039) --------
@@ -2025,7 +2054,17 @@ def test_no_clip_and_no_inset_shape_applies_outside_forced_colours() -> None:
         assert not any("stroke" in node.attrib for node in root.iter() if html.CLIP in node.attrib)
 
 
-def test_a_picture_draws_the_first_keys_variant_and_each_other_that_differs_is_a_loss(
+def shown_in(document: bytes) -> list[tuple[str, bool, bytes]]:
+    """Each picture of a file marked with the keys it shows in: those keys, whether it shows
+    where the reader names no signal, and its bytes."""
+    found = re.findall(
+        r'data-shown-in="([^"]*)"( display="none")?[^>]*href="data:image/png;base64,([^"]+)"',
+        document.decode(),
+    )
+    return [(keys, not hidden, base64.b64decode(data)) for keys, hidden, data in found]
+
+
+def test_a_picture_switches_with_the_readers_mode_and_a_key_with_none_is_a_loss(
     tmp_path: Path,
 ) -> None:
     first, other = tmp_path / "default.png", tmp_path / "contrast.high.png"
@@ -2045,24 +2084,16 @@ def test_a_picture_draws_the_first_keys_variant_and_each_other_that_differs_is_a
         {
             "plugin": "html",
             "what": "figure/picture",
-            "did": "approximated",
-            "why": "the page draws the variant of `default` of the produced output `square`, and "
-            "`contrast.high` takes another",
-            "key": "contrast.high",
-        },
-        {
-            "plugin": "html",
-            "what": "figure/picture",
             "did": "left-out",
             "why": "the produced output `square` has no variant for "
             "`colour-scheme.dark+contrast.high`: run `pkit visual produce flow square`",
             "key": "colour-scheme.dark+contrast.high",
         },
     ]
-    [written] = re.findall(
-        r'href="data:image/png;base64,([A-Za-z0-9+/=]+)"', drawn.document.decode()
-    )
-    assert base64.b64decode(written) == first.read_bytes()
+    assert shown_in(drawn.document) == [
+        ("default colour-scheme.dark", True, first.read_bytes()),
+        ("contrast.high", False, other.read_bytes()),
+    ]
 
 
 def test_a_variant_that_holds_the_first_keys_picture_is_no_loss(tmp_path: Path) -> None:
@@ -2083,7 +2114,7 @@ def test_a_variant_that_holds_the_first_keys_picture_is_no_loss(tmp_path: Path) 
     assert drawn.losses == []
 
 
-def test_a_picture_the_first_key_has_no_variant_for_is_left_out_in_each_key(
+def test_a_picture_the_first_key_has_no_variant_for_shows_in_the_key_that_has_one(
     tmp_path: Path,
 ) -> None:
     other = tmp_path / "colour-scheme.dark.png"
@@ -2099,11 +2130,8 @@ def test_a_picture_the_first_key_has_no_variant_for_is_left_out_in_each_key(
         },
     )
 
-    assert [(loss.did, loss.key) for loss in drawn.losses] == [
-        ("left-out", "default"),
-        ("left-out", "colour-scheme.dark"),
-    ]
-    assert marked(ElementTree.fromstring(drawn.document), "layer") == []
+    assert [(loss.did, loss.key) for loss in drawn.losses] == [("left-out", "default")]
+    assert shown_in(drawn.document) == [("colour-scheme.dark", False, other.read_bytes())]
 
 
 @pytest.mark.parametrize("name", ["colour.jpg", "progressive.jpg", "profile.jpg", "palette.png"])
@@ -2129,13 +2157,11 @@ def test_a_picture_file_is_the_same_in_every_key_embedded_whole_as_its_kind(name
     assert base64.b64decode(written) == path.read_bytes()
 
 
-def test_a_picture_role_draws_the_first_keys_file_and_each_other_key_that_differs_is_a_loss() -> (
-    None
-):
-    """A picture role's file may differ by a value mode (DEC-025 point 4). The page draws the
-    first key's, as it does a produced output's variant, until a page holds each mode's
-    picture (DEC-023 point 8). The scene is built by hand: the renderer draws what it is
-    handed, and reads no document of values for a picture."""
+def test_a_picture_role_draws_each_keys_file_where_the_reader_names_it() -> None:
+    """A picture role's file may differ by a value mode (DEC-025 point 4), and the page holds
+    each mode's, as it does a produced output's variants (DEC-097 point 5). The scene is built
+    by hand: the renderer draws what it is handed, and reads no document of values for a
+    picture."""
     image = element(
         "image", "figure/logo", x=0, y=0, width=50, height=50, role="picture.logo",
         preserveAspectRatio="xMidYMid meet",
@@ -2149,20 +2175,11 @@ def test_a_picture_role_draws_the_first_keys_file_and_each_other_key_that_differ
         variants={"default": {"figure/logo": light}, "colour-scheme.dark": {"figure/logo": dark}},
     )
 
-    assert [loss.as_dict() for loss in drawn.losses] == [
-        {
-            "plugin": "html",
-            "what": "figure/logo",
-            "did": "approximated",
-            "why": "the page draws the picture of `default` of the picture role `picture.logo`, "
-            "and `colour-scheme.dark` takes another",
-            "key": "colour-scheme.dark",
-        }
+    assert drawn.losses == []
+    assert shown_in(drawn.document) == [
+        ("default", True, light.file.read_bytes()),
+        ("colour-scheme.dark", False, dark.file.read_bytes()),
     ]
-    [written] = re.findall(
-        r'href="data:image/png;base64,([A-Za-z0-9+/=]+)"', drawn.document.decode()
-    )
-    assert base64.b64decode(written) == light.file.read_bytes()
 
 
 def test_a_picture_role_the_brand_gives_no_file_in_a_key_is_left_out_there() -> None:

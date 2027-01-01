@@ -92,7 +92,7 @@ def settle(
     }
     return Settled(
         taken={
-            name: _taken(name, project, rules.get(name)) for name in required if not unread[name]
+            name: taken(name, project, rules.get(name)) for name in required if not unread[name]
         },
         unread={name: why for name, why in unread.items() if why},
         warnings=(
@@ -113,7 +113,7 @@ def _why(problems: Collection[project_readings.Problem], reviewer: str) -> str:
     return "; ".join(one.said for one in problems if one.reviewer == reviewer)
 
 
-def _taken(
+def taken(
     reviewer: str, project: project_readings.ProjectReadings, rule: ContributionRule | None
 ) -> tuple[Focus | None, ...]:
     """The focus of each reading `reviewer` takes: the project's list, else its number,

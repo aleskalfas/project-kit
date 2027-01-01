@@ -318,7 +318,8 @@ def _invoke_set(rpr, monkeypatch, tmp_path, *, collection, labels, opt_outs=()):
     held = rpr.settled_readings.waits_key.Held({}, "origin/main at 1234567")
     monkeypatch.setattr(rpr.settled_readings.waits_key, "held_config", lambda root, key: held)
     monkeypatch.setattr(rpr, "_read_members", lambda root, loader: [])
-    monkeypatch.setattr(rpr, "resolve_invoker_identity", lambda config: "dev")
+    dev = SimpleNamespace(github_login="dev", unresolved_cause=None)
+    monkeypatch.setattr(rpr, "resolve_invoker_identity", lambda config: dev)
     monkeypatch.setattr(
         rpr,
         "check_membership",
@@ -347,6 +348,8 @@ def _invoke_set(rpr, monkeypatch, tmp_path, *, collection, labels, opt_outs=()):
         issue=None,
         base_read=None,
         own_brief="",
+        entry=None,
+        asked=False,
     ):
         invoked.append(name)
         return "APPROVED", "body"
@@ -602,7 +605,8 @@ def test_invoke_set_equals_gate_set_on_fail_closed(dw, rpr, rc, monkeypatch, tmp
         lambda root: {"review": {"agents": {"local_registered": [{"name": "reviewer"}]}}},
     )
     monkeypatch.setattr(rpr, "_read_members", lambda root, loader: [])
-    monkeypatch.setattr(rpr, "resolve_invoker_identity", lambda config: "dev")
+    dev = SimpleNamespace(github_login="dev", unresolved_cause=None)
+    monkeypatch.setattr(rpr, "resolve_invoker_identity", lambda config: dev)
     monkeypatch.setattr(
         rpr,
         "check_membership",

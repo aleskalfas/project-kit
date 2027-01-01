@@ -729,6 +729,8 @@ def test_the_rehearsals_dial_is_found_too_small_and_the_mended_one_passes(
         "view-02-vw-001-el-002-a.png",
     ]
     assert all(size_of((pictures / each).read_bytes()) for each in names)
+    told = re.findall(r"^    `(.+?\.png)`: ", mended.out, re.MULTILINE)
+    assert sorted(told) == [f"{FOLDER}/pictures/{each}" for each in names], "where each lies"
 
 
 @pytest.mark.usefixtures("needs_a_browser")

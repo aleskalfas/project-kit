@@ -87,13 +87,24 @@ import math
 import platform
 import shutil
 import struct
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from _lib import copies, fingerprint, keys, libraries, places, records, tokens, values
+from _lib import (
+    component_drawings,
+    copies,
+    fingerprint,
+    keys,
+    libraries,
+    pictures,
+    places,
+    records,
+    tokens,
+    values,
+)
 from _lib import location as loc
 from _lib.files import (
     FORMAT,
@@ -198,6 +209,8 @@ class Plan:
     - `sources`: what form 1's input set of a produced record is worked out from.
     - `inputs`: that input set, read now.
     - `accepting`: the losses the piece accepts, its `accept-losses`.
+    - `kind`: the kind of fingerprint its record keeps.
+    - `files`: each file the producer reads, by the word it knows it by.
     """
 
     piece: str
@@ -210,6 +223,8 @@ class Plan:
     sources: dict[str, Any]
     inputs: list[fingerprint.Input]
     accepting: tuple[Mapping[str, Any], ...] = ()
+    kind: str = "produced-record"
+    files: Mapping[str, Path] = field(default_factory=dict)
 
     @property
     def output(self) -> str:
@@ -231,14 +246,15 @@ class Plan:
 @dataclass(frozen=True)
 class Produced:
     """A run that kept its picture: the plan it ran, the record written, the variant files
-    left from before that it removed, what it said when it recorded the location, and what
-    the producer lost, each recorded."""
+    left from before that it removed, what it said when it recorded the location, what the
+    producer lost, each recorded, and the name of each variant's file."""
 
     plan: Plan
     record: Path
     removed: tuple[str, ...]
     location: str | None
     losses: tuple[seam.Loss, ...] = ()
+    files: Mapping[str, str] = field(default_factory=dict)
 
     @property
     def unaccepted(self) -> tuple[seam.Loss, ...]:
@@ -249,19 +265,34 @@ class Produced:
 # --- the run ------------------------------------------------------------------------------------
 
 
-def produce(root: Path, where: loc.ForWriting, piece: str, output: str) -> Produced:
-    """Run the producer a piece declares for `output`, in the location `where`, and keep
-    its picture. Raises Refused, writing nothing in the location; loc.LocationRefused when
-    the location cannot be recorded; WriteFailed where a write fails, every file in the
+def produce(
+    root: Path,
+    where: loc.ForWriting,
+    piece: str,
+    output: str,
+    planned: Callable[[], Plan] | None = None,
+    programs: Mapping[str, Path] | None = None,
+) -> Produced:
+    """Run the producer declared for `output`, in the location `where`, and keep its picture.
+    `planned` reads the run's plan afresh each time it is called, by default from what the piece
+    declares (`plan`), and `programs` gives where each outside program lies that the caller
+    found, by its name. Raises Refused, writing nothing in the location; loc.LocationRefused
+    when the location cannot be recorded; WriteFailed where a write fails, every file in the
     location then as it was before the run, or named."""
-    _refuse_final(root, where.path, piece)
-    before = plan(root, where.path, piece, output)
-    runnable(before)
-    handed = handover(before)
+    refuse_final(root, where.path, piece)
+    if planned is None:
+
+        def planned() -> Plan:
+            return plan(root, where.path, piece, output)
+
+    found = programs or {}
+    before = planned()
+    runnable(before, found)
+    handed = handover(before, found)
     write_handover(root, before, handed)
     out = run_folder(root, before)
     result = run(before, handed, out)
-    after = plan(root, where.path, piece, output)
+    after = planned()
     changed = fingerprint.changes(before.fingerprint(), after.inputs)
     if changed:
         raise Refused(
@@ -274,10 +305,11 @@ def produce(root: Path, where: loc.ForWriting, piece: str, output: str) -> Produ
     said = loc.record(change, where)
     record, removed = keep(root, before, out, checked, change)
     shutil.rmtree(out, ignore_errors=True)
-    return Produced(before, record, removed, said, checked.losses)
+    files = {key: checked.file(key) for key in before.variants}
+    return Produced(before, record, removed, said, checked.losses, files)
 
 
-def _refuse_final(root: Path, location: str, piece: str) -> None:
+def refuse_final(root: Path, location: str, piece: str) -> None:
     """Refuse a piece that is final, before anything else is read of it. Raises Refused."""
     folder = _piece_folder(root, location, piece)
     why = copies.why_final(_piece(root, folder, piece), folder)
@@ -305,18 +337,14 @@ def plan(
     data = _piece(root, folder, piece)
     declaration = _declaration(data, piece, output)
     plugin = producer(declaration.producer)
-    lock = data.get("lock") if lock is None else lock
-    if not isinstance(lock, Mapping) or not lock:
-        final = copies.final(data, folder)
-        if copies.lock_stays(data, final):
-            raise Refused(
-                f"the piece `{piece}` is {data['state']} and has no lock: "
-                f"{copies.no_lock(final)}, then produce"
-            )
+    if plugin.get("declared-by") == COMPONENT:
         raise Refused(
-            f"the piece `{piece}` has no lock yet: run `{RENDER} {piece}` first, which writes "
-            f"it, then produce"
+            f"`produced.{output}` of `{piece}` names the producer `{plugin['name']}`, which no "
+            f"piece declares: a component's image part names the file, as "
+            f"`image: {{file: cover.svg}}`",
+            declared=True,
         )
+    lock = lock_held(data, folder, piece) if lock is None else lock
     brand, chain = _brand(root, location, piece, data.get("brand"), lock, held)
     _check_inputs(declaration, plugin, brand)
     modes = data.get("modes", {})
@@ -359,11 +387,31 @@ def plan(
     )
 
 
-def runnable(plan: Plan) -> None:
+def lock_held(data: Mapping[str, Any], folder: Path, piece: str) -> Mapping[str, str]:
+    """The lock the piece's file `data` holds. Raises Refused where it holds none, saying what
+    writes one."""
+    lock = data.get("lock")
+    if isinstance(lock, Mapping) and lock:
+        return lock
+    final = copies.final(data, folder)
+    if copies.lock_stays(data, final):
+        raise Refused(
+            f"the piece `{piece}` is {data['state']} and has no lock: "
+            f"{copies.no_lock(final)}, then produce"
+        )
+    raise Refused(
+        f"the piece `{piece}` has no lock yet: run `{RENDER} {piece}` first, which writes "
+        f"it, then produce"
+    )
+
+
+def runnable(plan: Plan, programs: Mapping[str, Path] | None = None) -> None:
     """Refuse, before the producer runs, a run that needs what is not to hand: a service
     it reaches, which format 1's configuration never turns on (DEC-002 point 8), or an
-    outside program it calls that this machine lacks. Raises Refused."""
+    outside program it calls that this machine lacks, `programs` those the caller found.
+    Raises Refused."""
     name, version = plan.plugin["name"], plan.plugin["version"]
+    found = programs or {}
     services = plan.plugin.get("services") or []
     if services:
         raise Refused(
@@ -372,7 +420,9 @@ def runnable(plan: Plan) -> None:
             f"format 1 takes none, so it cannot run"
         )
     lacking = [
-        program for program in plan.plugin.get("programs") or [] if not shutil.which(program)
+        program
+        for program in plan.plugin.get("programs") or []
+        if program not in found and not shutil.which(program)
     ]
     if lacking:
         raise Refused(
@@ -381,10 +431,16 @@ def runnable(plan: Plan) -> None:
         )
 
 
-def handover(plan: Plan) -> dict[str, Any]:
+def handover(plan: Plan, programs: Mapping[str, Path] | None = None) -> dict[str, Any]:
     """What the producer receives: the values document of the roles it reads, with its
-    inputs, its variants and the frames it declared."""
+    inputs, its variants and the frames it declared; and, where it reads a file, or calls a
+    program the caller found, where each lies."""
     declaration = plan.declaration
+    paths = {
+        key: {name: str(path) for name, path in sorted(held.items())}
+        for key, held in (("files", plan.files), ("programs", programs or {}))
+        if held
+    }
     return {
         **plan.document,
         "inputs": dict(sorted(declaration.inputs.items())),
@@ -393,6 +449,7 @@ def handover(plan: Plan) -> dict[str, Any]:
             for key, served in plan.variants.items()
         },
         "frames": {},
+        **paths,
     }
 
 
@@ -448,12 +505,18 @@ def run(plan: Plan, handed: Mapping[str, Any], out: Path) -> Mapping[str, Any]:
 @dataclass(frozen=True)
 class Checked:
     """A producer's result that passed every check: each variant's hash, its points, the
-    outside programs it called, and what it lost, each once."""
+    outside programs it called, what it lost, each once, and each variant's file that is no
+    PNG."""
 
     digests: dict[str, str]
     points: dict[str, dict[str, dict[str, Any]]]
     programs: dict[str, str]
     losses: tuple[seam.Loss, ...] = ()
+    files: dict[str, str] = field(default_factory=dict)
+
+    def file(self, key: str) -> str:
+        """The name of the variant `key`'s file: a PNG's where the check says no other."""
+        return self.files.get(key, f"{key}.png")
 
 
 def check(plan: Plan, out: Path, result: Mapping[str, Any]) -> Checked:
@@ -461,15 +524,22 @@ def check(plan: Plan, out: Path, result: Mapping[str, Any]) -> Checked:
     declaration = plan.declaration
     problems: list[str] = []
     digests: dict[str, str] = {}
+    files: dict[str, str] = {}
     for key in plan.variants:
-        path = out / f"{key}.png"
-        if not path.is_file():
-            problems.append(f"it wrote no file for the variant `{key}`, `{path.name}`")
+        written = [out / name for name in file_names(plan, key) if (out / name).is_file()]
+        if len(written) != 1:
+            names = "` or `".join(file_names(plan, key))
+            why = "both of" if written else "no file for"
+            problems.append(f"it wrote {why} the variant `{key}`, `{names}`")
             continue
+        path = written[0]
         data = path.read_bytes()
-        size = png_size(data)
+        kind = pictures.kind_named(path.name)
+        size = png_size(data) if kind == pictures.PNG else _jpeg_size(data, path.name)
+        if kind != pictures.PNG:
+            files[key] = path.name
         if size is None:
-            problems.append(f"`{path.name}` is not a PNG")
+            problems.append(f"`{path.name}` is not a {kind.upper()}")
         elif size != (declaration.width, declaration.height):
             problems.append(
                 f"`{path.name}` is {size[0]}×{size[1]} pixels, and the piece declares "
@@ -509,7 +579,28 @@ def check(plan: Plan, out: Path, result: Mapping[str, Any]) -> Checked:
         },
         programs={name: programs[name] for name in sorted(programs)},
         losses=losses,
+        files=files,
     )
+
+
+#: The extension a variant's file takes for each kind of picture a producer gives.
+EXTENSIONS = {pictures.PNG: "png", pictures.JPEG: "jpg"}
+
+
+def file_names(plan: Plan, key: str) -> list[str]:
+    """The names the variant `key`'s file may take: one for each kind of picture the producer
+    gives, a PNG alone where its declaration says nothing."""
+    gives = plan.plugin.get("gives") or (pictures.PNG,)
+    return [f"{key}.{EXTENSIONS[kind]}" for kind in gives]
+
+
+def _jpeg_size(data: bytes, name: str) -> tuple[int, int] | None:
+    """The width and the height of a JPEG the picture reader reads, or None."""
+    try:
+        read = pictures.read(data, name)
+    except pictures.Refused:
+        return None
+    return read.width, read.height
 
 
 def recorded_losses(record: Mapping[str, Any]) -> list[seam.Loss]:
@@ -557,11 +648,16 @@ def loss_problems(given: Any, name: str) -> tuple[tuple[seam.Loss, ...], list[st
     return tuple(found), problems
 
 
+#: What a file ends in that a producer wrote for a variant.
+_VARIANT_SUFFIXES = tuple(f".{extension}" for extension in EXTENSIONS.values())
+
+
 def keepable(root: Path, plan: Plan) -> None:
     """Refuse a run whose picture `keep` could not write whole: a variant's file or the
     record, or a folder above them, is a link. Raises Refused, writing nothing."""
     target = plan.folder / PRODUCED / plan.output
-    for name in (*sorted(f"{key}.png" for key in plan.variants), RECORD):
+    names = sorted(name for key in plan.variants for name in file_names(plan, key))
+    for name in (*names, RECORD):
         _refuse_links(root, target / name)
 
 
@@ -574,7 +670,7 @@ def keep(
     `keepable` refuses; WriteFailed where a write fails, the variants and the record then
     as they were before the run, or named."""
     target = plan.folder / PRODUCED / plan.output
-    wanted = {f"{key}.png" for key in plan.variants}
+    wanted = {checked.file(key) for key in plan.variants}
     keepable(root, plan)
     for name in sorted(wanted):
         change.write(target / name, (out / name).read_bytes())
@@ -584,7 +680,7 @@ def keep(
     removed = tuple(
         path.name
         for path in held
-        if path.suffix == ".png" and path.is_file() and path.name not in wanted
+        if path.suffix in _VARIANT_SUFFIXES and path.is_file() and path.name not in wanted
     )
     for name in removed:
         change.remove(target / name)
@@ -603,7 +699,7 @@ def record_of(plan: Plan, checked: Checked) -> dict[str, Any]:
         "fingerprint": plan.fingerprint(),
         "variants": {
             key: {
-                "file": f"{key}.png",
+                "file": checked.file(key),
                 "pixels": declaration.pixels,
                 "sha256": checked.digests[key],
             }
@@ -962,7 +1058,7 @@ def findings(root: Path, location: str, piece: str) -> list[Finding]:
         {path[len(prefix) :].split("/")[0] for path in listed if "/" in path[len(prefix) :]}
     )
     for output in present:
-        if output not in declared:
+        if output not in declared and not component_drawings.is_output(output):
             found.append(
                 Finding(
                     "produced-undeclared",
@@ -976,18 +1072,26 @@ def findings(root: Path, location: str, piece: str) -> list[Finding]:
             )
     accepting = _accepting(data)
     for output in declared:
-        found.extend(_output_findings(root, location, piece, output, listed, accepting))
+
+        def planned(output: str = output) -> Plan:
+            return plan(root, location, piece, output)
+
+        found.extend(output_findings(root, location, piece, output, listed, accepting, planned))
     return found
 
 
-def _output_findings(
+def output_findings(
     root: Path,
     location: str,
     piece: str,
     output: str,
-    listed: set[str],
-    accepting: list[Mapping[str, Any]],
+    listed: Collection[str],
+    accepting: Sequence[Mapping[str, Any]],
+    planned: Callable[[], Plan],
 ) -> list[Finding]:
+    """What the check reports of one output, whichever file declares it: `listed` the files of
+    the piece's `produced/`, `accepting` the losses the piece accepts, and `planned` reads what
+    a run would read now."""
     rel = f"{location}/{PIECES}/{piece}"
     base = f"{rel}/{PRODUCED}/{output}"
     record_rel = f"{base}/{RECORD}"
@@ -1048,7 +1152,7 @@ def _output_findings(
     mapped = record.get("combinations")
     combinations: Mapping[str, Any] = mapped if isinstance(mapped, Mapping) else {}
     try:
-        current = plan(root, location, piece, output)
+        current = planned()
     except Refused as exc:
         found.append(
             Finding(
@@ -1067,7 +1171,7 @@ def _output_findings(
     else:
         recorded = record.get("fingerprint")
         stale = (
-            fingerprint.verify(recorded, "produced-record", **current.sources)
+            fingerprint.verify(recorded, current.kind, **current.sources)
             if isinstance(recorded, Mapping)
             else ["the record keeps no fingerprint"]
         )

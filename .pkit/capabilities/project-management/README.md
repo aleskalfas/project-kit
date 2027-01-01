@@ -47,14 +47,28 @@ pkit:
         - ADR-096
         - ADR-097
         - ADR-098
+        - "ADR-100#5"
+        - "ADR-100#6"
+        - "ADR-100#7"
+        - "ADR-100#8"
         - ADR-102
         - ADR-103
+        - ADR-106
         - ADR-109
+        - "ADR-125#1"
+        - "ADR-125#2"
+        - "ADR-125#3"
         - "ADR-122#1"
         - "ADR-122#5"
         - ADR-121
         - "COR-084#2"
         - "COR-084#3"
+        - "software-engineering:DEC-013#1"
+        - "software-engineering:DEC-013#2"
+        - "software-engineering:DEC-013#3"
+        - "software-engineering:DEC-015#3"
+        - "software-engineering:DEC-015#4"
+        - "software-engineering:DEC-015#5"
         - "software-engineering:DEC-020#1"
         - "software-engineering:DEC-020#2"
         - "software-engineering:DEC-020#5"
@@ -781,7 +795,7 @@ The exit code says what to do next, and the last line says why:
 | 3 | the PR's head is not the one pinned, or not the one `--expect-head` authorised and not a later head that authorisation covers: a head nobody checked or authorised | report it; do not run again on your own |
 | 4 | accepted, not yet seen merged: queued, or the merge is unconfirmed (`done-work`'s 4, or a `done-work` run that failed merging, with the PR unreadable after it) | run the same command again once it merges; when the last line says it reads neither merged nor queued, run it again now — it merges the PR if it has not merged |
 | 5 | the wait for the checks ran out | run again to keep waiting |
-| 6 | a reviewer could not be run, so the review is not complete | run again, without `--yes`, once it can run |
+| 6 | a reviewer could not be run, or on the agent's call no slot was free for one, so the review is not complete | run again, without `--yes`, once it can run or a slot is free |
 | 7 | a step failed that running again completes: a request that failed, a list an earlier run left not removed from the description, a PR that merged meanwhile, a PR `done-work` reported queued that has left the queue unmerged, an open PR `done-work` found where the run found none, a `done-work` run that failed (4 instead where it failed merging and the PR cannot be read after it), or a step after the merge (the move to Done, a close) | run again, without `--yes` |
 | 8 | ready, not merged: everything passed, and no authorisation was given — no `--yes` off a terminal, or the prompt declined — or a verdict carrying a finding to judge came after this run's `--yes`, could not be read at its start, or does not stand for the head (the line names the review it waits for), or a later head the authorisation for an earlier one covers holds a finding to judge, an answer the change check did not ask for, something left out of date that the head authorised did not leave, or a list of the accepted records the change alters, or a change to the fixers' grant list, other than the one at the head authorised, or answers, a list or a change the run cannot read at that head ("It stops at `ready:`" under the `merge` step above), or a `--yes` run met a sentence no reviewer checks or an updated document with no sentence, or a deferred build no artefact marks that `--close-unmarked` does not name, or a warning of the checks at the landing whose digest `--expect-warning` does not name, or a ruling for the builder it did not find when it started, or a later head the authorisation for an earlier one covers would merge past a ruling. With no open PR, 8 also ends a run at a terminal where the person declined to complete a PR that had merged: nothing after that merge ran, no gate ran and no `ready:` line is printed | where the line names a review, have it run first, then run again without `--yes`; where it names a sentence, have the author remove it or write it; show the user the findings to judge above the `ready:` line, whole, and any warning of the checks at the landing, whole, and tell them what the lines just above it say changed and is left out of date, as information; on their authorisation, the `ready:` line's command. Where the line says a merged PR was not completed, run `land-work <N>` again to complete it |
 | 9 | a head from elsewhere needs a person: its change check needs a resolver the head holds, and nobody named the head, so nothing was merged | a person at a terminal runs `land-work <N>` and names the head; a second run off a terminal changes nothing |
@@ -1292,7 +1306,7 @@ The command reads the rest itself, and reads no listing of sessions. It reads th
 
 #### How many runs at once — the ceiling and `set-pace` (per [project-management:DEC-082-pace-of-subagents] and [project-management:DEC-083-person-pace-account])
 
-The **pace** is the most slots the agent's runs may hold at once in one clone, all its sessions together. A **slot** is room for one run the agent starts, such as a builder or a reviewer. A pace is `off`, which holds one slot, a whole number of at least one, or `max`, which sets no bound. Not built yet: no command holds a run to the pace.
+The **pace** is the most slots the agent's runs may hold at once in one clone, all its sessions together. A **slot** is room for one run the agent starts, such as a builder or a reviewer. A pace is `off`, which holds one slot, a whole number of at least one, or `max`, which sets no bound. `review-pr` and `enter-helper` hold the agent's calls to it ("What holds the slots" below).
 
 **The ceiling** is the pace the configuration gives, in the key `subagents` of `project/config.yaml`, and no seat's pace passes it.
 
@@ -1322,6 +1336,44 @@ pkit pm set-pace worker-1 2
 A setting that would change nothing posts nothing, unless `--force` writes it. `--dry-run` prints the plan. Exit 1 is a refusal, exit 2 a usage error or, for a directing seat's setting, code that cannot read the topology in full, and exit 3 a failed call to GitHub.
 
 `scripts/_lib/pace.py` holds the values and the settings that count, and `scripts/_lib/clone_pace.py` reads the ceiling and gives any command the pace that binds in its clone.
+
+#### What holds the slots — the register, `enter-helper` and `end-helper` (per [project-management:DEC-082-pace-of-subagents] points 2 and 7)
+
+A clone keeps a **register** of what holds its slots: one entry for each review and each run of the fixers the agent starts, and one for each helper a lead dispatches ([pkit:ADR-100](../../../tech-docs/architecture/decisions/ADR-100-runs-in-seat-clone.md) points 5 to 8). Its sessions share it, so each counts what another runs beside it. The entries lie in the clone's runtime folder, `project/instance/`, and are never committed.
+
+**What the agent does with them** is in "A seat's agent and its loop" below.
+
+**Only the agent's calls are entered.** A command is the agent's where a session of the project's harness runs it, as the project's adapter says how to find one. Your own run at a terminal is entered nowhere and refused nothing. It keeps each command's own cap and default.
+
+- **`review-pr`,** alone or inside `land-work`, takes the slots free when it starts. It takes no more than its cap and its reviewers, and runs the other reviewers in turn within them. Where no slot is free it starts no reviewer, says so, and exits 7
+- **`fix-drift`** enters its fixers within its cap. It counts no slot, so the cap the agent passes is what holds it
+- **A run ends its own entry.** As its last reviewers or fixers end, it holds fewer slots, and at its end none
+
+**A helper holds a share.** A lead may hand part of its slots to a helper that works beside it. It enters the helper before it dispatches it:
+
+```
+pkit pm enter-helper "the review of #12" --share 2
+```
+
+- **The entry's name,** such as `helper-0123456789ab`, is all the command prints on standard output. The lead puts it in the helper's brief beside the share
+- **The helper passes the name** as `--helper <entry>` to `review-pr`, `land-work` and `fix-drift`. What they start runs within the share and counts nothing more. Passed no entry, or one that no longer stands, they count against the pace and say so
+- **The lead ends the entry** as the helper returns, with `pkit pm end-helper <entry>`. The end of the lead's session ends it too, where the session's process can be read
+- **Exits of `enter-helper`:** 1 is a refusal: no member, a seat it cannot confirm, or a register it cannot read. 3 means that it found no session, so it entered nothing. 4 means that the share does not fit the free slots
+
+**A hold** is an entry no one can tell has ended ([pkit:ADR-106](../../../tech-docs/architecture/decisions/ADR-106-cannot-tell-holds.md)). One example is a review that ran before the machine restarted, on a machine whose processes cannot be told apart across a restart. It keeps its slots. `seats`, `review-pr` and `enter-helper` list each one apart, with its file, its processes, the reason and the way out. A later count frees it where it can tell. Otherwise a person who has confirmed that the run ended removes the file. The agent removes it only on their word.
+
+- **Inside a sandbox** a command may see no process another one started. A run then tells of itself by a lock beside its entry, which the system frees as the run ends ([pkit:ADR-125](../../../tech-docs/architecture/decisions/ADR-125-runs-told-by-lock.md))
+- **A helper there has no lock,** so its entry is a hold until its lead ends it. The listing says when it was entered, what its lead called it, and that it may still be at work
+- **A file that cannot be read as an entry** holds every slot until a person removes it. The refusal names the file and shows nothing of it
+
+**`seats` shows the slots.** Below the ceiling it says how many are taken and how many are free, and what holds them. It says too whether it found the session it runs in:
+
+- **Found:** the commands hold the agent's calls
+- **None found, or no adapter says how to find one:** no command can tell the agent's calls, so none holds or enters them. The agent keeps its own count for the rest of its session
+
+**What `seats` does not show.** A subagent the agent dispatches itself, through the harness's own tools, passes no command, so no entry holds it, save a helper its lead entered. The session that dispatched it counts it. Another session of the clone does not see it, and `review-pr` and `land-work` do not count it.
+
+`scripts/_lib/register.py` counts and enters, `register_entries.py` says what an entry holds, `register_count.py` judges which entries hold slots, and `register_files.py` reads and writes the files.
 
 #### Pools of workers — the `Pool:` line and `set-pool` (per [project-management:DEC-061-pools-of-workers])
 
@@ -1416,13 +1468,24 @@ Within each, the highest in priority comes first, so a Task of higher priority e
 At the start of each session, the project-manager agent lists the seats with `seats`, and takes one with `take-seat` where the session was started for one, or its clone holds one already. The seat's role then sets its direction, and it runs the role's loop from the pm skill's `work-loop` sub-procedure. A session that holds no seat, as in a project with no topology, infers its direction from the request as before.
 
 - **A planner** plans each intent through batch planning, and files the work with no owner. Its Tasks enter the pool once scheduled into Backlog, a move the plan's gate lists and the person's approval authorises. Where the topology declares pools, it files into the milestones the person gives it, and its plan names each Task's milestone and that milestone's pool. It builds nothing, and closes a container only on the person's authorisation
-- **A worker** first goes on with what its clone has in flight: a Task In Progress, a pull request of its own that conflicts with the default branch, or a fix round on one whose verdict asks for changes. It mends a conflict by merging the default branch in, and never rebases or force-pushes. Once it has pushed, it runs again the command it last ran for the pull request, `review-work` or the landing command the person had it run, so the review goes on without the person. Then it takes the next ready Task with `next-task --yes`, builds it in its own clone, and opens its pull request with `open-pr --draft` and `review-work`. Each round starts by reading its pull requests in Review again, with `show-pr <branch>`
+- **A worker** first goes on with what its clone has in flight: a Task In Progress, a pull request of its own that conflicts with the default branch, or a fix round on one whose verdict asks for changes. It mends a conflict by merging the default branch in, and never rebases or force-pushes. Once it has pushed, it runs again the command it last ran for the pull request, `review-work` or the landing command the person had it run, so the review goes on without the person. Where agents review your changes, it asks for each pull request's review with `review-pr`, once its checks let the review start. Then it takes the next ready Task with `next-task --yes`, builds it in its own clone, and opens its pull request with `open-pr --draft` and `review-work`. It builds one Task at a time in its session, until the build command exists ([project-kit#2287](https://github.com/aleskalfas/project-kit/issues/2287)). Each round starts by reading its pull requests in Review again, with `show-pr <branch>`
+- **A worker keeps several Tasks in flight.** While one waits on its checks, its reviews, you or a question, the worker takes a new one, at any pace. A question goes on the Task as a comment, and the worker tells you. Once you answer, it finishes the Task it builds, and then goes on with the answered one before any new Task. Where its claim on the waiting Task lapsed or was lost, it parks the work on a branch of its own
 - **A pull request that a released seat left in Review** is the person's to land, or to hand over to a worker, since its Task waits on its reviewers and a person ([project-management:DEC-059-topology-of-seats] point 9). `next-task` never offers its Task. The worker the person hands it to fetches its branch, and mends it from then on
 - **No role authorises a merge,** or anything else a person authorises. The person lands each pull request through the merge gate
 - **A comment that reports the person's decision** names the seat or the session the person gave it in. The comment verbs name only the seat that posts, and the person may have given the decision in another session ("Freeform comments" below)
-- **A lead's loop,** with helpers of its own, is not in the sub-procedure yet
+- **A lead's loop** is not in the sub-procedure yet, though it says how a lead enters a helper ("What holds the slots" above)
 
-Where the Tasks of new work would share a choice that nothing settles yet, batch planning plans in two stages ([project-management:DEC-060-foundation-before-slices]). The first plan files the EPIC, with the intent and an outline of the slices, and only the Feature of the work's foundation: a Task for the records of the shared choices, then a walking skeleton built on them. The slices are planned in a second plan, once the person closes that Feature. Where software-engineering is installed, and the conventions corpus it reads offers a location the project owns, the skeleton's change also writes the conventions it settles into that corpus. The person accepts the entries with that change, as an act of their own beside authorising its merge, and the change merges only once they have, so its pull request waits in Review until then ([project-management:DEC-060-foundation-before-slices] point 2). A Task in Review waits on its reviewers and a person, not on its owner, so its claim does not lapse while it waits ([project-management:DEC-059-topology-of-seats] point 9). The agent's storyboard walks one round of each role's loop, and a worker's later round that meets each of these situations.
+**The agent keeps its slots full,** with a seat or without one ([project-management:DEC-082-pace-of-subagents]). You need not ask it to work in parallel. "How many runs at once" above says what its pace is and how you set it. "What holds the slots" says what takes a slot and what a hold is.
+
+- **It tells you its pace once in a session,** in one line before its first subagent: the pace, where it comes from and the ceiling. It says so where the commands cannot tell its calls. A later change takes one line more
+- **It fills each free slot** first with what its work in flight waits for, such as a review. Then come a Task its directing seat named, a plan's reviewer, and new Tasks in the order "Nearest the work just done" above gives
+- **It passes `review-pr` and `fix-drift` its free slots** as `--parallel`. At the pace `max` it passes no cap. With no slot free it starts no review, and waits for one to free
+- **While a subagent it dispatched itself runs,** such as a critic, it asks for a review with `review-pr` before `land-work`, since `land-work` has no `--parallel` flag to leave room for it
+- **It stops nothing where its pace is lowered,** and starts nothing more until there is room
+- **In a session with no seat,** it takes only the work you gave it, and lowers its pace for that session where you say so. Asked to go past the ceiling, it names the `subagents` key instead
+- **It brings you each hold once in a session,** save that of a helper it still waits on or saw end. Where holds leave no slot free, it reports them again, to the seat that directs it where a message reaches that seat, and otherwise to you
+
+Where the Tasks of new work would share a choice that nothing settles yet, batch planning plans in two stages ([project-management:DEC-060-foundation-before-slices]). The first plan files the EPIC, with the intent and an outline of the slices, and only the Feature of the work's foundation: a Task for the records of the shared choices, then a walking skeleton built on them, with a Task between them that declares each new kind of software (below). The slices are planned in a second plan, once the person closes that Feature. Where software-engineering is installed, and the conventions corpus it reads offers a location the project owns, the skeleton's change also writes the conventions it settles into that corpus. The person accepts the entries with that change, as an act of their own beside authorising its merge, and the change merges only once they have, so its pull request waits in Review until then ([project-management:DEC-060-foundation-before-slices] point 2). A Task in Review waits on its reviewers and a person, not on its owner, so its claim does not lapse while it waits ([project-management:DEC-059-topology-of-seats] point 9). The agent's storyboard walks one round of each role's loop, a worker's later round that meets each of these situations, and a worker and a session with no seat that keep their slots full.
 
 A choice the work sets out to replace counts as one nothing settles yet, where its Tasks would share the new one. Say a service moves from one database to another: the record of the old database settles nothing about the new one, so the move starts with a foundation.
 
@@ -1433,6 +1496,17 @@ A choice the work sets out to replace counts as one nothing settles yet, where i
 - **"Design brief: no, because …"** in every other plan, with the reason, such as "because it settles no shared choice". Ask for a brief where you think the plan wrongly leaves one out.
 
 In a project without software-engineering, a plan carries no such line, and a foundation's first Task holds a record of each architectural choice.
+
+**A new kind of software is declared before its first files,** where software-engineering is installed ([software-engineering:DEC-015-kinds-declared-by-engineer]). A *kind of software* is what code is to those who use it, such as a web page or a command-line tool. Good practice for a kind reaches the project's agents only once the project's declaration says which files the kind covers ([software-engineering's README, "The kinds a project declares"](../software-engineering/README.md#the-kinds-a-project-declares)). So the agent brings the question to you at these moments:
+
+- **In a foundation,** the first plan names each new kind the work brings. A Task between the records and the walking skeleton declares them. Where the skeleton's code then puts the files elsewhere, a second such Task corrects the declaration before the foundation closes.
+- **Outside a foundation,** you are asked as you schedule a Task that would add the first files of a new kind. Say the Task adds a repair page: "It will be the project's first web page, in `shop/`. Declare that kind first, so that good practice for web pages applies?"
+  - **On a yes,** a Task of its own declares the kind, and the Task that asked waits on it.
+  - **On a no,** the Task is built without the declaration. The agent writes your answer on it as a comment, and does not ask about that kind again.
+- **A Task already scheduled** is not stopped. It is built as the declaration stands, and a follow-up that declares the kind is filed for you to schedule.
+- **At the merge of a declaration,** you are shown its whole text, and told that authorising the merge accepts it. No delegate accepts it for you, and no setting merges it without you. No command holds that merge yet, so the agent that lands the change does.
+
+The question and each step are the pm skill's ([`transition-state.md`](skills/pm/transition-state.md) and [`batch-plan.md`](skills/pm/batch-plan.md)). No command asks it, so a Task you schedule yourself with `promote-issue` is scheduled with no question.
 
 #### Closing, reopening and editing an issue — `close-issue` / `reopen-issue` / `edit-issue`
 
@@ -1963,7 +2037,7 @@ For the local-agent path, run `pkit project-management review-pr <N>` after `rev
 - **The verdicts.** Once the reviews end, it reads the head again. It posts each verdict against the head its reviewer saw, in the order of the required set.
 - **The output.** It prints `reviewing <head>: <names>` as the reviewers start. Each reviewer's lines print together once the reviews end, in the order of the required set.
 - **A failure.** A reviewer that fails or times out does not stop the others. Their verdicts are posted, and the run exits 3, as it does for any failed reviewer.
-- **The cap.** A setting limits how many reviewers run at once: the `--parallel <n>` flag > the `PKIT_REVIEW_PARALLEL` env var > the default, the whole set at once. `1` runs them in turn, in the order of the required set. Each reading of a reviewer that reads a change more than once counts as a reviewer. A non-integer, zero or negative value is a usage error, and an empty variable counts as unset.
+- **The cap.** A setting limits how many reviewers run at once: the `--parallel <n>` flag > the `PKIT_REVIEW_PARALLEL` env var > the default, the whole set at once. `1` runs them in turn, in the order of the required set. Each reading of a reviewer that reads a change more than once counts as a reviewer. On the agent's call the slots free in the clone hold it too, whichever is lower, and a review that finds none free exits 7 with no reviewer run ("What holds the slots" above). A non-integer, zero or negative value is a usage error, and an empty variable counts as unset.
 
 Each reviewer's run is capped by a wall-clock **timeout** (seconds). It is a single uniform knob applied to every reviewer — deliberately not a per-agent map (COR-007). Resolution precedence: the `--timeout <seconds>` flag > the `PKIT_REVIEW_AGENT_TIMEOUT` env var > the default **1200**. The default is a *generous ceiling*, not a typical wait: reviewer agent runs are slow and variable (observed 300s to >600s on the same reviewer), so 1200s is meant to be hit only by a genuinely hung agent. (It was raised twice as the ceiling kept getting hit: 300s originally killed heavier reviewers out of the box — e.g. `code-reviewer` needs ~323s — and 600s still timed `code-reviewer` out on a real panel review.) A non-integer, zero, or negative value, or one above 604800 seconds (a week), is a usage error (fail fast) rather than a silent fall-back (an empty or unset `PKIT_REVIEW_AGENT_TIMEOUT` is treated as absent and falls through to the default). When a timeout fires, the runner ends the reviewer's run (what it ends is in [the adapters README, "The agent runner"](../../adapters/README.md#the-agent-runner)), no verdict is posted, and `review-pr` exits 3 — so the DEC-028 approval gate stays unsatisfied for that reviewer until a re-run. Raise it further for an unusually slow reviewer with `pkit project-management review-pr <N> --timeout 1800`, or set `PKIT_REVIEW_AGENT_TIMEOUT` once in your environment.
 
@@ -2051,6 +2125,26 @@ review:
 - **A misspelt key** beside `focuses:`, in your config or in a capability's rule, does nothing. `review-pr` and `pre-check` warn of it. `pre-check` also warns of a list for a reviewer the local path does not start.
 
 A capability that ships a focus never renames it once released. Where a release drops one, its notes say so. Land a text of your own under that name first.
+
+#### What a reviewer answers where merges are handed on (per [project-management:DEC-109-merges-on-the-setting])
+
+Your project's delegation setting may hand merges on: agents then merge without you ([the CLI reference, "Delegation commands"](../../cli/README.md#delegation-commands)). There, `review-pr` asks each reviewer two questions beside its verdict. Each reading ends with a line for each:
+
+```
+Loosens: yes: deletes the test that a refund is paid once
+Always waits: no
+```
+
+- **`Loosens:`** says whether the change weakens a check, a test, a reviewer or a condition of a merge, or lets agents do or decide more.
+- **`Always waits:`** says whether the change is of a kind that waits for you at every step of the setting, such as a release.
+- **An answer** is `no`, `yes: <what>` or `unsure: <what>`. A "no" with a "but" counts as unsure. A line that is not at the end of the review, or that gives none of the three, is a missing answer, never a no.
+- **Several readings** give one answer: yes beats unsure, and unsure beats no. An answer one of them lacks stays missing.
+- **Neither answer withholds the approval.** The brief says so, and `review-pr` prints the answers with the reviewer's lines: `[code-reviewer] loosens — yes: deletes the test that a refund is paid once; always waits — no`.
+- **A reviewer that cannot review the change** writes `Could not review: <why>` in place of a verdict. It has failed, and refused nothing: no verdict is posted, and the run exits 3 with the reason. One that also raises a `[block]` finding did review it, and its verdict stands.
+
+**Nothing merges by the answers yet.** Every merge still waits for you. The same goes for the signs `scripts/_lib/change_signs.py` reads in a change's files: a test, a reviewer or a check gone, a consent changed, and the declaration of kinds of software changed. The landing command takes up both with [#4216](https://github.com/aleskalfas/project-kit/issues/4216).
+
+**Elsewhere nothing is asked,** and a review runs and reads as it does without the setting. That holds where the setting is at `ask` or `answer`, or lacks what `land` needs, such as a merge reviewer, and where the backbone cannot tell.
 
 #### Opting out of a contributed reviewer (per [project-management:DEC-032-conditional-reviewer-requirements])
 
@@ -2404,7 +2498,7 @@ A tool that writes new files is allowed, for its workspace.
 `pkit pm fix-drift` starts each fixer you granted on what the default branch left out of date, and gathers what it proposes for you ([project-management:DEC-056-drift-fixers] points 3 to 6, [project-management:DEC-069-when-fixers-start]). Nothing it gathers is applied until you accept it. Unlike the five commands above, it passes the bootstrap gate, since it reads the work tracker.
 
 ```
-pkit pm fix-drift [--dry-run] [--force] [--cap N] [--parallel N] [--timeout SECONDS] [--effort LEVEL]
+pkit pm fix-drift [--dry-run] [--force] [--cap N] [--parallel N] [--timeout SECONDS] [--effort LEVEL] [--helper ENTRY]
 ```
 
 **You start the fixers, and watch them.** A fixer starts where you ran the command at a terminal ([project-management:DEC-069-when-fixers-start] point 1): its standard input and standard output are both terminals, the test the fixers question uses. No flag stands in for that, since an agent passes a flag as easily as you do. An agent can fake a terminal too, and only your permission settings can keep an agent from starting the command so: no rule this capability ships names such a call.
@@ -2441,6 +2535,8 @@ pkit pm fix-drift [--dry-run] [--force] [--cap N] [--parallel N] [--timeout SECO
 | fixers at once | `--parallel` | `PKIT_DRIFT_PARALLEL` | all |
 | each fixer's wall-clock limit, in seconds | `--timeout` | `PKIT_DRIFT_AGENT_TIMEOUT` | 1800 |
 | the effort each fixer reasons at | `--effort` | `PKIT_DRIFT_AGENT_EFFORT` | its own |
+
+Where a session of the project's harness runs the command at a terminal, the fixers it starts are entered in the clone's register, as many as run at once within `--parallel` ("What holds the slots" above). With `--helper <entry>`, they are entered within that helper's share. A run you start yourself is entered nowhere.
 
 One run at a time works on the queue, held by a lock, which a run with nobody at a terminal does not take. A fixer that reaches its limit is marked failed, with each of its artefacts. A start that failed for a cause outside the fixer's work, and wrote nothing, is retried once; when it fails again, no further fixer starts.
 

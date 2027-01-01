@@ -21,10 +21,12 @@ browser.
   own colours (DEC-023 point 7, DEC-039). Each line, stroke and arrowhead takes the reader's
   text colour. A fill opaque in every key the file holds takes the reader's background
   colour, with an edge of the width named, in px of the page, and the text colour, where it
-  has no stroke of its own. That edge lies inside the fill (DEC-039 point 4). A translucent
-  fill stays as it is drawn. Under `grounds`, each line of a text lies on a ground of the
-  colour named, beneath all the lines of its run of texts, widened at each end by the
-  `margin` named, in px of the page, for the browser's own widths (DEC-039 points 1 and 2).
+  has no stroke of its own. That edge lies inside the fill (DEC-039 point 4). The fill of a
+  box or an ellipse translucent in some key draws nothing, and a sign takes what an opaque
+  fill does, whatever its alpha (DEC-095 point 5, DEC-036 point 4). Under
+  `grounds`, each line of a text lies on a ground of the colour named, beneath all the lines
+  of its run of texts, widened at each end by the `margin` named, in px of the page, for the
+  browser's own widths (DEC-039 points 1 and 2).
   Each colour is a system colour of CSS, the reader's, so the file adds none of its own.
 - `pages`: each choice a scene leaves open that the medium needs (DEC-001 point 2): how
   pages lie, the gap between two of them, in px of the window, and how a page scales.
@@ -44,6 +46,8 @@ browser.
   the share `fixed` names, as print has no value of its own; each page on the browser's
   ground in its own colours; and the sheet, and where a page breaks, left to the reader and
   the browser.
+- `gradients`: whether its medium draws a colour's gradients (DEC-095 point 7). One that says
+  no draws each in its plain colour, a loss the capability knows before it runs.
 - `physical-size`: its format has no physical page of its own. A page file is read in a
   window, and prints on the sheets its reader picks, since it holds no page rule (DEC-026
   point 4), so it loses nothing of a top's physical size (DEC-034 point 3).
@@ -102,8 +106,8 @@ HOLDS_MODES = {
 DECLARATION = {
     "name": "html",
     "kind": "renderer",
-    "version": "1.10.0",
-    "seam": 9,
+    "version": "1.12.0",
+    "seam": 10,
     "module": "html",
     "about": (
         "A page file for each language and each key over the size axes, holding the modes a "
@@ -117,7 +121,7 @@ DECLARATION = {
         "lines": "CanvasText",
         "opaque-fills": "Canvas",
         "edge": {"colour": "CanvasText", "width": 1},
-        "translucent-fills": "as drawn",
+        "translucent-fills": "none",
         "grounds": {"colour": "Canvas", "margin": 1},
     },
     "pages": {
@@ -139,6 +143,7 @@ DECLARATION = {
         },
     },
     "physical-size": {"page": False, "maps": False},
+    "gradients": True,
     "not-carried": ["alternative text", "reading order", "structure"],
     "marks": MARKS,
     "draws": {
@@ -159,6 +164,7 @@ DECLARATION = {
                 "marker-end",
                 "points",
                 "attached",
+                "no-gradient",
             ),
             DRAWS,
         ),

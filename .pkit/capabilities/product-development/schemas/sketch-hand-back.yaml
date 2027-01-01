@@ -10,6 +10,11 @@
 # - `suggested-annotations` — each annotation the sketcher judges would help, and did not draw.
 # - `differs-from-pictures` — each place where a field picture the request names shows an element
 #   otherwise than its words say. The words were drawn (DEC-010 point 9).
+# - `read-takes-after` — `true`, where the request names a file of what its elements take after and
+#   the sketcher read it (DEC-016 point 3). Without it, the sketch says that this was not said.
+# - `differs-from-takes-after` — each place where a line of that file disagrees with what was asked,
+#   or with another source beside it. What goes first was drawn, and else neither.
+# - `takes-after-suggests` — each thing those lines suggest that nobody asked for, not drawn.
 # - `guessed-names` — each word of the field it guesses would name an `element` better, as `name`.
 #
 # The sketcher writes it, `pkit product sketch check` holds it to this schema and to the page, and
@@ -35,6 +40,11 @@ suggested-annotations:
   - A "tap here" hand on the counter
 differs-from-pictures:
   - "pic-003 shows two doors at the back, and the van's words say one: one is drawn"
+read-takes-after: true
+differs-from-takes-after:
+  - The counter of the old van folded down, and its words here say that it slides out
+takes-after-suggests:
+  - A bell beside the counter, as the old van had
 guessed-names:
   - element: el-004-spares-drawer
     name: parts-drawer

@@ -418,7 +418,7 @@ def test_a_point_outside_the_pixels_is_refused(tmp_path: Path) -> None:
             {"points": {}, "programs": {"blender": "4.2"}},
             "it called `blender`, which its declaration does not name under `programs`",
         ),
-        ({"points": {}, "frames": {}}, "returned `frames`, which seam 9 does not read"),
+        ({"points": {}, "frames": {}}, "returned `frames`, which seam 10 does not read"),
         ({"points": {}, "losses": {}}, "its `losses` is not a list"),
         (
             {"points": {}, "losses": [{"plugin": "square", "what": "line", "did": "lost"}]},
@@ -513,7 +513,7 @@ def marker(**changed: Any) -> dict[str, Any]:
     ("produced", "why"),
     [
         ({"markers": marker()[OUTPUT]}, "declares no produced output `marker`"),
-        (marker(producer="cube"), "there is no producer `cube` (the producers: square)"),
+        (marker(producer="cube"), "there is no producer `cube` (the producers: drawing, square)"),
         (
             marker(inputs={"fil": "accent"}),
             "the producer `square` takes no input `fil` (did you mean `fill`?)",

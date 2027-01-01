@@ -707,10 +707,10 @@ def test_a_piece_on_three_axes_is_checked_in_each_combination_and_nothing_fails(
     measure = checks.drawn_contrast
 
     def measuring(
-        scene: Mapping[str, Any], colours: Mapping[str, Any], served: Sequence[str]
+        scene: Mapping[str, Any], colours: Mapping[str, Any], served: Sequence[str], faces: Any
     ) -> Any:
         measured.extend((scene["language"], key) for key in served)
-        return measure(scene, colours, served)
+        return measure(scene, colours, served, faces)
 
     monkeypatch.setattr(checks, "drawn_contrast", measuring)
     unbounded = {"PKIT_COMMAND_DEADLINE": None}

@@ -12,10 +12,12 @@ A fixer starts where a person runs the drift command at a terminal and watches i
 ## 1. Show what went stale
 
 ```
-pkit project-management fix-drift
+pkit project-management fix-drift --parallel <free slots>
 ```
 
-Run it with no flags. It reads what the default branch left out of date, and starts the fixers the project granted only where a person ran it at a terminal and watches it. Your session has no terminal, so it starts no fixer and writes nothing ([project-management:DEC-069-when-fixers-start] point 1).
+It reads what the default branch left out of date, and starts the fixers the project granted only where a person ran it at a terminal and watches it. Your session has no terminal, so it starts no fixer and writes nothing ([project-management:DEC-069-when-fixers-start] point 1).
+
+Pass no flag but the cap. The cap is the slots you have free, since each fixer takes one while it runs ([work-loop](work-loop.md), "Your slots"). It matters only where a fixer could start, so with no slot free, or at the pace `max`, leave it out and run the command all the same.
 
 - **What went stale.** It prints each stale artefact a granted fixer would take, on a `stale:` line, then `no fixer started: nobody is at a terminal` and the command to run. Show the person those lines whole, and tell them to run `pkit pm fix-drift` at a terminal, where they watch the fixers and can stop them. Never start a fixer through the dispatch tool in its place, and never pass a flag that bypasses the permission rules.
 - **The fixers question.** Where it prints the question with nobody at a terminal, relay each question to the person word for word. Record only the answer they give: a yes by the grant command printed beside it, a no by `revoke-fixer` for the same types. Never answer for them. A grant counts once its change merges.

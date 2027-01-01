@@ -1,0 +1,23 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  You can say that an element takes after a real thing, and what to take from
+  it (#4375, DEC-016 point 1). Say a café's order wheel was thought up from the
+  lever of an old machine: `pkit product element takes-after new <element>
+  <used-thing> --take "One slow pull, then it goes back by itself"`, with
+  `--models` for the models you mean. A mend, a dance or a garment serves as
+  well as a control. The question shows what the field says of the thing and of
+  its pieces, and the link keeps that as it then stands. `element takes-after
+  change` and `drop` take a why, and a changed link's question shows what the
+  field says otherwise since. The links lie in one file of the product,
+  `<product>--takes-after.yaml`, apart from its elements, so no sketch needs a
+  look for one, and a split copies none. `show` tells a link from the element,
+  from the used thing and by the file's id. `place write` adds a statement that
+  fills a gap to what a link keeps, and `place set-aside` and `models draft`
+  name the elements that still take after what is set aside. The check finds a
+  link that names what the product does not hold and, under the new label
+  `takes-after`, a second link of an element to one thing. New schema, format 1:
+  `product-development:takes-after`, owning its namespace. A sketch request
+  that draws such an element brings a few lines on the real thing (#4377).

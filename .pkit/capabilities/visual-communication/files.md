@@ -55,6 +55,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/full_read.py
         - .pkit/capabilities/visual-communication/scripts/_lib/comparison.py
         - .pkit/capabilities/visual-communication/scripts/_lib/tokens.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/gradients.py
         - .pkit/capabilities/visual-communication/scripts/_lib/pictures.py
         - .pkit/capabilities/visual-communication/scripts/_lib/paths.py
         - .pkit/capabilities/visual-communication/scripts/_lib/notations.py
@@ -89,6 +90,8 @@ pkit:
         - .pkit/capabilities/visual-communication/schemas/brief.yaml
         - .pkit/capabilities/visual-communication/schemas/brand-brief.schema.json
         - .pkit/capabilities/visual-communication/schemas/brand-brief.yaml
+        - .pkit/capabilities/visual-communication/schemas/house-style.schema.json
+        - .pkit/capabilities/visual-communication/schemas/house-style.yaml
         - .pkit/capabilities/visual-communication/schemas/libraries.schema.json
         - .pkit/capabilities/visual-communication/schemas/library.schema.json
         - .pkit/capabilities/visual-communication/schemas/roles.schema.json
@@ -122,6 +125,9 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/catalogue.py
         - .pkit/capabilities/visual-communication/scripts/_lib/catalogue_checks.py
         - .pkit/capabilities/visual-communication/scripts/_lib/resolver_modes.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/svg_drawings.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/drawing_styles.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/component_drawings.py
       record:
         - visual-communication:DEC-001#3
         - visual-communication:DEC-001#5
@@ -268,6 +274,11 @@ pkit:
         - visual-communication:DEC-086#3
         - visual-communication:DEC-086#4
         - visual-communication:DEC-086#5
+        - visual-communication:DEC-096#1
+        - visual-communication:DEC-096#2
+        - visual-communication:DEC-096#3
+        - visual-communication:DEC-096#4
+        - visual-communication:DEC-096#5
         - visual-communication:DEC-088
         - ADR-057#2
         - visual-communication:DEC-087#2
@@ -278,6 +289,18 @@ pkit:
         - visual-communication:DEC-092#4
         - visual-communication:DEC-092#5
         - visual-communication:DEC-092#6
+        - visual-communication:DEC-095#1
+        - visual-communication:DEC-095#2
+        - visual-communication:DEC-095#3
+        - visual-communication:DEC-095#5
+        - visual-communication:DEC-095#7
+        - visual-communication:DEC-097#1
+        - visual-communication:DEC-097#2
+        - visual-communication:DEC-097#3
+        - visual-communication:DEC-097#4
+        - visual-communication:DEC-097#6
+        - visual-communication:DEC-097#7
+        - visual-communication:DEC-097#8
       artefact:
         - .pkit/cli/README.md#validate
         - .pkit/permissions/README.md#the-agent-workspace
@@ -285,7 +308,7 @@ pkit:
 
 # The files of the visual work
 
-Where a project's visual work lies, what each of its files holds, and who writes each one. The examples come from the shipped foundations library, from the capability's test files, and from the reference instances of the schemas of the brief and of the brand's brief. The test brand `test-brand`, the test libraries `tests` and `test-parts` and the test notation `test-notation` exist for the tests only.
+Where a project's visual work lies, what each of its files holds, and who writes each one. The examples come from the shipped foundations library, from the capability's test files, and from the reference instances of the schemas of the brief, of the brand's brief and of the house style. The test brand `test-brand`, the test libraries `tests` and `test-parts` and the test notation `test-notation` exist for the tests only.
 
 ## Contents
 
@@ -296,6 +319,7 @@ Where a project's visual work lies, what each of its files holds, and who writes
 - [A piece](#a-piece)
 - [A series](#a-series)
 - [Picture files](#picture-files)
+- [Drawings](#drawings)
 - [The library folder](#the-library-folder)
 - [Brands](#brands)
 - [Notations](#notations)
@@ -336,7 +360,7 @@ The commands list the location's files as git sees them: tracked files, and untr
 
 ### The browser
 
-The configuration may name the browser of the viewing step, under the key `browser`, in place of the first browser it finds (DEC-020 point 7). Name a pinned build this way, for one:
+The configuration may name the browser of the viewing step and of a drawing's picture, under the key `browser`, in place of the first browser it finds (DEC-020 point 7). Name a pinned build this way, for one:
 
 ```yaml
 browser: ~/browsers/chromium/chrome
@@ -348,7 +372,7 @@ browser: ~/browsers/chromium/chrome
 
 ## What the location holds
 
-The location holds five folders: `libraries/`, the library folder; `pieces/`, one folder for each piece; `series/`, one file for each series ([A series](#a-series)); `code/`, one file for each declaration of code; and `fonts/`, the fonts a brand names by their hash. What people write lies apart from what commands rewrite (DEC-002 point 5). No command changes a content file, what a brief or a brand's brief says, or a declaration, save the places a piece writes that `pkit visual move` rewrites, as a diff the person reviews (DEC-084 point 6). Two commands write a new piece's files, each into a folder of its own and never over a file: `pkit visual new` stamps a piece's first files from a person's choices ([A piece](#a-piece)), and `pkit visual take-up` copies a final piece ([The lock](#the-lock)). Seven commands change the library folder, and no other does:
+The location holds five folders: `libraries/`, the library folder; `pieces/`, one folder for each piece; `series/`, one file for each series ([A series](#a-series)); `code/`, one file for each declaration of code; and `fonts/`, the fonts a brand names by their hash. What people write lies apart from what commands rewrite (DEC-002 point 5). No command changes a content file, what a brief, a brand's brief or a house style says, or a declaration, save the places a piece writes that `pkit visual move` rewrites, as a diff the person reviews (DEC-084 point 6). Two commands write a new piece's files, each into a folder of its own and never over a file: `pkit visual new` stamps a piece's first files from a person's choices ([A piece](#a-piece)), and `pkit visual take-up` copies a final piece ([The lock](#the-lock)). Seven commands change the library folder, and no other does:
 
 - **`pkit visual add`** changes the copies of a library the capability ships (DEC-013 point 5). It copies a version the capability ships, whole, into a folder of its own. It writes over a version the library folder holds only to bring a copy not yet released up to what the capability ships under its number, or to restore a released copy to its hash. No install, sync or upgrade of the capability writes in the location, so a shipped library reaches it only through this command (DEC-003 point 5).
 - **`pkit visual start`** starts a library of the project's own at a place: it writes the library's first version, not released, into a folder of its own, making each owner on the way that is new (DEC-084 point 6). Where the brand it starts gives a brand that stays another base by the folders, it rewrites the base each version of that brand not released names, or, for a brand switched on purpose, writes its next major version on the new base ([The library folder](#the-library-folder)).
@@ -369,15 +393,16 @@ The table names the schema each file binds to (see [The binding](#the-binding)),
 | `libraries/<place>/<version>/notation.yaml` | `notation` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` writes an empty one for a notation it starts |
 | `libraries/<place>/<version>/components/<component>.yaml` | `component` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` and `pkit visual move` copy each into a switched brand's next major |
 | `libraries/<place>/<version>/brand-brief.yaml`, in a brand's version alone | `brand-brief` | the designer, in the person's words ([A brand's brief](#a-brands-brief)); `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` and `pkit visual move` copy it into a switched brand's next major |
+| `libraries/<place>/house-style.yaml`, in a brand's folder alone | `house-style` | the designer; any other agent, a wish alone, in the person's words ([A brand's house style](#a-brands-house-style)); `pkit visual move` moves it with its brand |
 | a brand's token files, Resolver document and fonts | none: DTCG, or a font's own format | the brand's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` writes an empty Resolver document for a brand it starts, and, as `pkit visual move` does, copies them into a switched brand's next major |
 | `libraries/<place>/<version>/fonts/<family>/<file>`, a staged font and its licence, in a brand's version not yet released | none: a font's own format, or its licence's text | `pkit visual stage-font`, which writes it uncommitted; the person commits or declines it ([Fonts](#fonts)) |
-| `libraries/<place>/<version>/pictures/<file>`, a picture file | none: a PNG or a JPEG ([Picture files](#picture-files)) | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` and `pkit visual move` copy each into a switched brand's next major |
+| `libraries/<place>/<version>/pictures/<file>`, a picture file or a drawing | none: a PNG or a JPEG ([Picture files](#picture-files)), or a drawing's SVG ([Drawings](#drawings)) | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` and `pkit visual move` copy each into a switched brand's next major |
 | `pieces/<piece>/piece.yaml` | `piece` | a person; `pkit visual new` stamps it; `pkit visual render` and `pkit visual upgrade` rewrite its `lock` alone; `pkit visual mark-final` rewrites its `state` and `lock` alone; `pkit visual move` rewrites the places its `top`, `brand` and `notations` give the libraries it moves |
 | `pieces/<piece>/content.<language>.yaml` | `content` | a person; `pkit visual new` stamps it with each field of the top it can leave empty, empty; `pkit visual move` rewrites the places its `use`s give the libraries it moves |
 | `pieces/<piece>/brief.yaml` | `brief` | a person ([The brief](#the-brief)); `pkit visual new` stamps it holding its binding alone |
 | `pieces/<piece>/components/<component>.yaml` | `component` | a person, or a script of the project's own (DEC-001 point 8) |
-| `pieces/<piece>/pictures/<file>`, a picture file | none: a PNG or a JPEG ([Picture files](#picture-files)) | a person |
-| `pieces/<piece>/produced/<output>/record.yaml`, and a PNG for each variant | `produced-record` | `pkit visual produce` |
+| `pieces/<piece>/pictures/<file>`, a picture file or a drawing | none: a PNG or a JPEG ([Picture files](#picture-files)), or a drawing's SVG ([Drawings](#drawings)) | a person |
+| `pieces/<piece>/produced/<output>/record.yaml`, and a PNG or a JPEG for each variant | `produced-record` | `pkit visual produce` |
 | `pieces/<piece>/findings.yaml` | `findings` | `pkit visual render`, of a piece that is not final; `pkit visual upgrade` |
 | `pieces/<piece>/exports.yaml` | `exports` | `pkit visual export` and `pkit visual upgrade`; `pkit visual mark-final` adds the version handed out |
 | `pieces/<piece>/current-copy/<file>` | none: a copy of a file an export made | `pkit visual export`, of a published piece; `pkit visual upgrade` |
@@ -425,6 +450,7 @@ It removes each folder whole, then takes each entry out of the list as text ([Th
 - `exports/<piece>/`: the files `pkit visual export` and `pkit visual upgrade` make, but for the version `pkit visual mark-final` moved into the piece's folder;
 - `exports/<series>/`: those files of the pieces of a series, which share one folder named by the series ([A series](#a-series));
 - `before-after/<piece>/`: a piece's scenes drawn around a change to its lock's versions, in `before/` without the change and in `after/` with it;
+- `drawings/<name>/`: a drawing shown alone, by `pkit visual produce --drawing`;
 - `handover/<piece>/`: what `pkit visual produce` hands a producer, and what the producer writes, until the command keeps it in the piece's folder;
 - `look/<piece>/`: the images, the frames and the report `pkit visual look` writes;
 - `reviews/<piece>/`: the reviewer's report of each reading, kept whole in `reading-<n>.md` by a person or a session that dispatched the reviewer ([Where the review's reports are kept](outputs.md#where-the-reviews-reports-are-kept) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
@@ -466,7 +492,7 @@ Where a choice of design is open, the designer draws two or three *variants* of 
 | concept | `<notation>/<concept>` | a concept of a notation, read with the notation; never a version |
 | version | `X.Y.Z`, X at least 1 | a library version |
 | release | `X.Y.Z` | a release of the capability |
-| bare name | `^[a-z][a-z0-9-]*`, then `.png`, `.jpg` or `.jpeg` | a picture file, by its file name alone ([Picture files](#picture-files)) |
+| bare name | `^[a-z][a-z0-9-]*`, then `.png`, `.jpg` or `.jpeg` | a picture file, by its file name alone ([Picture files](#picture-files)); with `.svg`, a drawing, which only a component's image part names ([Drawings](#drawings)) |
 
 So a name holds no `.`, `/` or `#`, and starts with a letter, so YAML never reads it as a number. Nor is a name or an id a word that a YAML reader takes for a yes or a no, or for nothing, such as `no`, `on` or `null`, so either keeps its meaning wherever it is written unquoted, as a key or as a value. The schemas and the commands refuse the same words. The names that enter a token path or a key take the name shape, so a code writer can spell them in code (DEC-004 point 4). A state's name, an option's name and its words take it too, so none holds `_`, and a case's id splits one way ([A catalogue's cases](#a-catalogues-cases)).
 
@@ -487,7 +513,7 @@ pkit_schema: visual-communication:piece
 schema_version: 1
 ```
 
-The schema is `visual-communication:<kind>`, one of `config`, `piece`, `content`, `brief`, `library`, `component`, `roles`, `notation`, `libraries`, `produced-record`, `code-record`, `findings`, `exports`, `code`, `review`, `series` and `brand-brief`. The format number is `1`, shared by every schema of the capability (DEC-003 point 1). The command that creates a file writes both fields, and a person who writes a file by hand writes them too (DEC-002 point 3).
+The schema is `visual-communication:<kind>`, one of `config`, `piece`, `content`, `brief`, `library`, `component`, `roles`, `notation`, `libraries`, `produced-record`, `code-record`, `findings`, `exports`, `code`, `review`, `series`, `brand-brief` and `house-style`. The format number is `1`, shared by every schema of the capability (DEC-003 point 1). The command that creates a file writes both fields, and a person who writes a file by hand writes them too (DEC-002 point 3).
 
 No path binds a file, and the capability writes no line that points an editor at a schema (DEC-002 point 3). The core's data validation checks the shape of each bound file it reads against the schema it names. The check finds the configuration, and each file of the location's table that has a schema, by its name and place. It reports one whose binding is missing or names another schema (*What the check reports*). The document a reviewer's report opens with, the fixed form of its report, names `visual-communication:review` ([visual-communication:DEC-070-ship-call-and-one-round] point 5), yet `pkit validate` checks no kept report. A kept report lies in a folder git ignores, such as the clone's local folder ([The clone's local folder](#the-clones-local-folder)), and the core's data validation reads only the files git sees (ADR-057 point 2). Nor does the check read them. Token files, the Resolver document, fonts and pictures carry no binding: each keeps its own format.
 
@@ -540,7 +566,7 @@ lock:
 | `modes` | no | For each axis, the modes the piece is drawn in: a list, or `all`, every mode its brand, or a brand it builds on, gives there, its default among them, read under the piece's lock. `all` on a size axis the brand gives none of draws the axis's default. An axis it leaves out is drawn in its default (DEC-005 point 6). |
 | `cases` | no | The cases a catalogue draws of each component its content lists, where its top marks a list as its catalogue's: `full`, or a mapping of `states`, `options` and `cross` ([A catalogue's cases](#a-catalogues-cases)). Another top refuses it. |
 | `pinned` | no | `true` pins a draft's lock. No other state reads it. |
-| `produced` | no | Each picture a producer makes for the piece (*Declaring a produced output* in *What is made from a piece*). |
+| `produced` | no | Each picture a producer makes for the piece that the piece declares itself, so not a drawing's (*Declaring a produced output* in *What is made from a piece*). |
 | `accept-losses` | no | The losses of a plugin a person accepted (*Accepting a loss* in *What is made from a piece*). |
 | `copy-place` | no | The folder a published piece's current copy lies in, in place of the piece's folder. It is a path from the repository's root (*The current copy* in *What is made from a piece*). |
 | `lock` | no | The version of each library the piece uses. A draft's render writes it. |
@@ -616,6 +642,7 @@ A library moves no lower than the version the lock names while versions at or ab
   - `--use-stale <output>` carries the picture as it is. The picture and the copy made over it ask for attention until they are made again.
   - To make it again, run `pkit visual produce`, then an export, once the run has moved the lock. Land the change after the run or after that export. Between them the copy is stale, which fails.
   - Or write the lock by hand, run the program, then run the command, naming the picture's `record.yaml` with `--edited`. No copy is then made over a stale picture.
+- **A missing picture,** as where the new version is the first to show a drawing. The run stops, and no name carries a picture that does not exist. Write the lock by hand, run `pkit visual produce`, then run the command, naming the picture's `record.yaml` with `--edited`. The refusal gives the lock's lines and that command (DEC-019 point 4).
 - **A fingerprint it cannot read** refuses, and names the record. Restore that record as version control last held it.
 - **No copy standing.** Where no file of the copy stands, or the record holds no copy of the piece's own, the run goes on. It writes the copy whole and says no file stood, so the change shows only an after.
   - Where some files stand, each of those shows its two sides, and each missing one its after alone.
@@ -830,7 +857,7 @@ What the check finds about a series is in *What the check reports*.
 
 ## Picture files
 
-A *picture file* is a PNG or a JPEG file in the `pictures/` folder of a piece, or of a library's version (DEC-025 point 2). An image shows a piece's file by the name a field of the content gives ([Content files](#content-files)). It shows a version's file by the name its component gives, the same in every mode and under every brand (DEC-025 point 3). A local component's name finds a file of the piece. How an image names either is in *Components*. A brand's picture role names one too ([Picture roles](#picture-roles)). What the check and a release report of a picture file is under *Picture files* in *What the check reports*.
+A *picture file* is a PNG or a JPEG file in the `pictures/` folder of a piece, or of a library's version (DEC-025 point 2). An image shows a piece's file by the name a field of the content gives ([Content files](#content-files)). It shows a version's file by the name its component gives, the same in every mode and under every brand (DEC-025 point 3). A local component's name finds a file of the piece. How an image names either is in *Components*. A brand's picture role names one too ([Picture roles](#picture-roles)). An SVG file there is no picture file but a drawing ([Drawings](#drawings)). What the check and a release report of a picture file is under *Picture files* in *What the check reports*.
 
 ### How a name finds its file
 
@@ -862,6 +889,60 @@ Every other encoding is refused, with its fix:
 
 A file cut short or damaged cannot be read, and fails too. Save it again as a PNG or a JPEG of 8 bits.
 
+## Drawings
+
+A *drawing* is one SVG file of an emblem or a scene, in the `pictures/` folder of a library's version or of a piece, that a component shows (DEC-097). It is drawn once, in colours the file names, and any brand may give one of those colours another value. Chrome makes a picture of it for each set of colours, which every output shows (*A drawing's output* in *What is made from a piece*).
+
+- **A component names it** in an image part, `image: {file: cover.svg}` (*Primitives* in *Components*). A field of the content names none yet, and neither does a brand's picture role.
+- **It is found as a picture file is** ([How a name finds its file](#how-a-name-finds-its-file)), by a bare name that ends `.svg`.
+- **It is shown whole.** A picture is never cropped, so draw a cover once for each proportion, such as a slide and a poster.
+
+### What a drawing's file holds
+
+One style rule of the file's root gives each colour a name and a value, as CSS variables, and each paint uses a name, or a mix of two:
+
+```xml
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60">
+  <style>:root{--sea:#14788a;--glow:#ffcb4f}</style>
+  <rect width="120" height="60" fill="var(--sea)"/>
+  <circle cx="60" cy="30" r="15" fill="var(--glow)"/>
+  <path d="M0 50h120v10H0z" fill="color-mix(in oklab, var(--sea) 55%, var(--glow))"/>
+</svg>
+```
+
+- **A name** is lower-case words joined by hyphens, and its value a plain colour, `#rgb`, `#rrggbb` or `#rrggbbaa`. Write a mix in the paint, not in the rule.
+- **Black, white and greys** may stand unnamed, for masks and light, in a mix too. No other colour may.
+- **A `viewBox`** gives the drawing's proportions.
+- **Nothing that runs, moves or reaches out of the file:** no script, no event's attribute, no animation, no link, no outside address, no document type, no foreign content and no embedded picture. Gradients, masks, patterns, clips and filters are fine.
+- **No text and no font.** The piece places its words over the drawing.
+- **No media query.** A size that needs a simpler form takes a drawing of its own.
+- **No more than 1 MB.**
+
+The check names each of these a file breaks, and `pkit visual produce --drawing <file>` names them while you draw (*Drawings* in *What the check reports*). No check sees a colour that a filter or a blend makes, nor judges a text over a drawing.
+
+### The colours a brand gives
+
+Each colour a library's drawing names is a component token of the component that shows it, `component.<library>.<component>.<name>` (*Tokens* in *Components*). So a brand gives it a value as it gives any such token one, and another in dark mode. Here a brand has the sea of the cover in the library `games` follow its accent, and gives the glow a colour of its own:
+
+```json
+{
+  "component": {
+    "games": {
+      "cover": {
+        "sea": {"$type": "color", "$value": "{accent}"},
+        "glow": {"$type": "color", "$value": {"colorSpace": "srgb", "components": [0.75, 0.24, 0.16]}}
+      }
+    }
+  }
+}
+```
+
+- **A name the brand leaves out** keeps the file's colour. No name takes a role of the page by itself: with an alias, the brand says so.
+- **A colour with a gradient** gives the drawing its plain colour.
+- **Drawings of one component** that name one colour share its token, so they give it one value. A name the component declares under `tokens` too is refused.
+- **A piece's own drawing** keeps its file's colours, since no brand reaches a piece's own component. One that needs a palette for a brand or a mode moves into a library.
+- **Each name goes into the code** written from a brand, at the brand's value or the file's. So a stable component keeps its drawings' names through its library's major, as it keeps its own tokens.
+
 ## The library folder
 
 The *library folder* is `libraries/` in the location (DEC-003 point 4). It keeps one list of the project's libraries, and each version a lock may name, whole. A piece reads a library from the library folder alone.
@@ -876,7 +957,7 @@ The library folder keeps its libraries by owner and kind (DEC-084 points 1 and 2
 
 Each version is a folder at its library's place, `libraries/<place>/<version>/`, named after the version its `library.yaml` gives. That file names the library, and the folders give its place. Where the versions at a place name none, as where no file can be read, or more than one, the place's library is its last owner's name, and a version that names another is a fault of its file. So the list names no place, and a command finds a library by the name in each version's `library.yaml` (DEC-084 point 5). The location *holds* a version when git lists that `library.yaml`. A version stays while a lock names it (DEC-003 point 4). A released version never changes: a change is a new version (DEC-003 point 6).
 
-**The base the folders give a brand** (DEC-084 point 3). A nested owner's brand builds on the nearest brand above it: the brand of its parent owner, or, where that owner holds none, of the nearest owner above it that does. The topmost brand of a chain, at any depth, builds on `standard/brand` or on none. A brand's file names its base, and `pkit visual check` holds the brand's versions not yet released to the base the folders give, and its released versions to the base they were released with (DEC-084 point 6). The check refuses the rest of what does not fit the layout too, such as a folder that is neither a kind word's nor an owner, a reserved word as an owner's name, or a file outside a version's folder ([Libraries and locks](checks.md#libraries-and-locks)).
+**The base the folders give a brand** (DEC-084 point 3). A nested owner's brand builds on the nearest brand above it: the brand of its parent owner, or, where that owner holds none, of the nearest owner above it that does. The topmost brand of a chain, at any depth, builds on `standard/brand` or on none. A brand's file names its base, and `pkit visual check` holds the brand's versions not yet released to the base the folders give, and its released versions to the base they were released with (DEC-084 point 6). The check refuses the rest of what does not fit the layout too, such as a folder that is neither a kind word's nor an owner, a reserved word as an owner's name, or a file outside a version's folder, save a brand's house style ([Libraries and locks](checks.md#libraries-and-locks)).
 
 **A version folder at no place** is read by no command. Each command that reads the libraries names it in a finding, `library-unplaced`, or `library-both` where its library's place holds that version too, which asks the project for attention, and draws nothing from it. Such a folder is of the earlier layout, which kept a library's versions under its name at the top of the library folder. The capability's upgrade moves those once, and one may come in later, such as from a branch made before that upgrade. `pkit visual place-libraries` moves it to its place (DEC-084 point 7):
 
@@ -1198,6 +1279,43 @@ choice:
 - **Along a chain of brands,** a brand built on another reads the brand's brief of each base in the versions it builds on, and its own speaks for it (DEC-086 point 3).
 - **Optional.** A brand that has none reads as before, and takes one the next time it is changed as a whole.
 
+### A brand's house style
+
+A brand's *house style* is one file with its finish, the person's wishes about its look and each piece's, and how it draws ([visual-communication:DEC-096-finish-and-wishes]). Whoever draws in the brand reads it first.
+
+**Where it lies.** In the brand's folder, beside its version folders, as `libraries/<place>/house-style.yaml`, bound to `visual-communication:house-style` at format 1 ([The binding](#the-binding)). It is written once the brand holds a version, since `pkit visual start` starts no brand in a folder that holds a file. From the reference instance of its schema:
+
+```yaml
+pkit_schema: visual-communication:house-style
+schema_version: 1
+
+finish: quiet
+wishes:
+  - words: no shiny plastic
+  - words: make it dark, like night
+    said-of: the front of the box
+    piece: game-box
+way-of-drawing: |
+  Light falls from the top left. Corners are round, and lines keep one weight.
+  Nothing tilts, and no part casts a shadow on type.
+```
+
+Each key is optional, and the schema refuses any other:
+
+| Key | What it holds |
+|---|---|
+| `finish` | how much light, depth and material the brand's pieces show: `flat`, even areas of colour, lines and type; `quiet`, gentle light and depth that help a page read; or `full`, imitated materials, or pictures prepared for their look (DEC-096 point 2) |
+| `wishes` | what the person says of the look that the next drawing should keep, a list. Each holds `words`, what they said, word for word; perhaps `said-of`, what they were looking at, in the writer's words; and `piece`, the name of the piece it is of. With no `piece`, it holds for all the brand's pieces (DEC-096 point 3) |
+| `way-of-drawing` | how the brand draws, in the designer's words, half a page at most, such as where the light comes from, and how a style the person asked for is drawn (DEC-096 point 5, DEC-097 point 7) |
+
+- **No value.** Colours, type and space are the brand's tokens' to give. A value the person names stays in their words, such as "this blue".
+- **Which wins.** Where they differ: the piece's wishes, the brands' wishes, a sketch the person chose, the finish, the way of drawing. A nearer brand's come before those of a brand above it (DEC-096 point 4).
+- **A drawing follows it too.** An emblem or a scene shows as much light, depth and material as the finish, unless a wish gives it a style, such as "like an old woodcut" (DEC-096 point 2; [Drawings](#drawings)).
+- **Whose it follows.** A brand also follows the house style of each brand above it in the folders, but not the shipped neutral brand's. The one a project keeps in `standard/brand` is the project's own file, for pieces that draw in that brand (DEC-096 point 1).
+- **In no version.** No release fixes it and no hash covers it, so a wish costs no new version. A piece drawn again follows today's wishes. `pkit visual move` carries it with its brand, and a brand fetched into another project comes without it.
+- **Read by no command that draws, and by no review.** The check holds its binding, and that each wish's piece is there ([A brand's house style](checks.md#a-brands-house-style)).
+- **Optional.** A brand that has none draws as before.
+
 ### Token files
 
 A token file is a JSON file of the brand's version folder. It holds groups and tokens. From the test brand, trimmed:
@@ -1230,9 +1348,9 @@ A token file is a JSON file of the brand's version folder. It holds groups and t
 - **A token** has `$value`, and may have `$type`, `$description`, `$extensions` and `$deprecated`. A group may have the same keys but `$value`. The file's top may also have `$schema`.
 - **A group's `$type`** passes to the tokens below it, in the same file only.
 - **Each key** of a group is a segment of a token path.
-- **The types:** `color` is sRGB, `{colorSpace: srgb, components, alpha, hex}`: three `components` and an `alpha`, each from 0 to 1. `alpha` and `hex` (`#rrggbb`) may be left out. `dimension` is `{value, unit: px}`. `fontFamily` is a name, or a list of names. `fontWeight` is a number from 1 to 1000. `number` is a number. `typography` holds exactly `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing` and `lineHeight`.
+- **The types:** `color` is sRGB, `{colorSpace: srgb, components, alpha, hex}`: three `components` and an `alpha`, each from 0 to 1. `alpha` and `hex` (`#rrggbb`) may be left out. A colour may also hold [gradients](#gradients). `dimension` is `{value, unit: px}`. `fontFamily` is a name, or a list of names. `fontWeight` is a number from 1 to 1000. `number` is a number. `typography` holds exactly `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing` and `lineHeight`.
 - **An alias**, `{a.b}`, takes another token's value, of the same type. A typography's member may alias too. An alias that leads nowhere, or a loop of aliases, fails.
-- **One path,** a token in one file, is never a group in another.
+- **One path,** a token in one file, is never a group that holds tokens in another.
 
 ### The Resolver document
 
@@ -1259,6 +1377,41 @@ The Resolver document holds `version` (`2025.10`), `sets`, `modifiers` and `reso
 - **`resolutionOrder`** names each set and each modifier once, as `{"$ref": "#/sets/<name>"}` or `{"$ref": "#/modifiers/<name>"}`. A later source wins.
 
 For each combination of modes, the capability merges the brand's sources in resolution order, over the roles' defaults, then resolves the aliases. A brand built on another merges its sources over its base's tokens instead ([Open roles](#open-roles)). Every shared role but a picture role must have a value of its declared type in every combination. The brand *exports* the shared roles, and each role of a library whose roles it reaches that it gives a value ([A library's roles](#a-librarys-roles)). It exports a picture role only where it gives it a value ([Picture roles](#picture-roles)). Its other tokens, such as a palette its roles alias, are private. They lie in groups of their own, outside the top groups of the shared roles.
+
+### Gradients
+
+A brand may give any of its colours a *gradient* beside the plain colour, in the capability's extension key on the colour's token ([visual-communication:DEC-095-brand-gradients] point 1). The plain colour stays the token's value:
+
+```json
+{
+  "accent": {
+    "$type": "color",
+    "$value": "{palette.red.600}",
+    "$extensions": {
+      "pkit.visual-communication": {
+        "gradient": {
+          "angle": 80,
+          "stops": [
+            {"color": "{palette.red.800}", "position": 0},
+            {"color": "{palette.orange.500}", "position": 1}
+          ]
+        }
+      }
+    }
+  }
+}
+```
+
+- **Two keys.** `gradient` is what a fill takes, and `line-gradient` what a line takes. A token holds either or both, and nothing else there. Which part of a drawing takes which, and what stays plain, is under [Primitives](components.md#primitives).
+- **`stops`** lists two stops or more, each a `color` at a `position` from 0 to 1, past the one before it. A stop's colour is written as a colour's value is, may be see-through by its `alpha`, and may alias a colour, whose plain colour it takes, its own token's among them. Between two stops the colour runs evenly in Oklab, as an order's steps do. Before the first and after the last it stays theirs.
+- **A `gradient` gives its direction,** one of two (DEC-095 point 2). `angle` makes it straight, in degrees clockwise from straight up, so 90 runs from left to right. Its line runs through the middle of the part, as long as CSS's `linear-gradient` makes it. `center`, `[<across>, <down>]`, makes it round, about a point in shares of the part's width and height, inside the part or outside it. It is a circle, whose position 1 falls on the part's farthest corner.
+- **A `line-gradient` holds `stops` alone,** and runs from the line's start to its end.
+- **An alias carries it.** A token that aliases the colour takes the plain colour, and each of the two keys it does not hold itself. So every role, colour family, component token and order's end that leads to the colour takes the gradient, with no library edited.
+- **A mode that gives the token a value replaces it whole.** So a plain colour there draws flat. Any other mode keeps the gradient, and its stops follow the mode where they alias colours it changes. Write a gradient on the token the mode's file replaces, so each mode gives its own.
+- **A gradient is never written alone.** A mode's file that changes only a colour's gradient still writes the token whole, its plain colour beside the gradient. With no `$value` beside it, the gradient reaches no colour, which the check reports as `gradient-alone` ([Brands, tokens and contrast](checks.md#brands-tokens-and-contrast)).
+- **Nothing compares the plain colour with the gradient.** Every text, code and program that reads the brand reads the plain colour, so choose one that stands for the whole.
+
+A gradient of another shape is `token-value`, and any other key beside the two, or either on a token of another type, is `tokens-shape`, but on a font family's token it is `font-shape`. What the check measures over a gradient is under [Brands, tokens and contrast](checks.md#brands-tokens-and-contrast) and [Scenes](checks.md#scenes).
 
 ### Fonts
 

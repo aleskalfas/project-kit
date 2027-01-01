@@ -1,0 +1,15 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+body: >
+  The floor's check links a project's installed packages into the copies of
+  commits it compares, where a bundle of checks asks for it (DEC-023 point 2,
+  #4315). A bundle's entry in `pkit::code-checks:bundles` may name the folder its
+  language's packages are installed in, such as `node_modules`, in the new
+  optional field `packages-folder`. A type checker then finds the packages'
+  types in the base's copy too, and a package of the project's own leads to the
+  copy's own code, so a change that breaks a caller fails. An installed folder
+  that is itself a link, or a package that leads out of the tree, is not linked,
+  and fails the check with the new rule `unlinked`. A bundle that names no
+  folder works as before, and no bundle names one yet.

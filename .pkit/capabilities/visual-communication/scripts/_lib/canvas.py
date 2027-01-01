@@ -7,6 +7,9 @@ its own:
 
 - **How a paint is written:** `_paint_attributes`. Which colour a role takes, and the loss of
   a role with none, stay here, in `_paint`.
+- **How a gradient is written:** `_lit`, which gives the paint of a part whose colour gives it
+  one, laid by `gradient_laying`, and None where the part takes its plain colour. `_defined`
+  names a gradient the page defines once, and `_gradient_definitions` writes them.
 - **The arrow markers:** `_markers`, which keys them on the colour a stroke is written in, so
   a subclass that writes a paint otherwise replaces it too. `_arrow_markers` defines what it
   recorded, each through `_marker`, which draws the triangle in the paint it is handed.
@@ -25,8 +28,8 @@ its own:
 
 The rest is how a scene is projected, whatever writes it: a stroke's inset, a text's
 anchoring, its baselines and the placing of its lines. What a subclass in another module
-writes with lies here too: `number`, `attribute_text`, `font_families`, `css_string`, and
-`find`, which finds a page in the tree.
+writes with lies here too: `font_families`, `css_string`, and `find`, which finds a page in the
+tree; `number` and `attribute_text` are `svg_text`'s.
 
 The canvas is no plugin. It lies outside `plugins/`, so the seam never reads it as one, and a
 renderer hands it its declaration, which names the renderer in each page and each loss and
@@ -35,6 +38,11 @@ says what it draws.
 - **Colours** stay roles in the scene. The canvas takes each from the brand's resolved values
   in the combination it draws (`colours`), as `#rrggbb` with an opacity where the colour is
   translucent. A role with no colour there is left out, and reported.
+- **A gradient** (DEC-095 points 3 and 7) paints the fill of a box or an ellipse, the edge that
+  shares its colour, and a line, from the plain sRGB stops its colour holds: a
+  `linearGradient` or a `radialGradient` in the part's own coordinates, defined once for each
+  place it lies. An arrowhead takes the gradient's colour at its end. A line the engine marks
+  as one that can carry none draws plain, and is reported.
 - **Fonts** are embedded as `@font-face` from the brand's committed files, never the
   machine's: each family's file subset to the characters the page draws in it. A family's
   name is written as a CSS string (`css_string`), so no name a brand gives can end the
@@ -64,7 +72,8 @@ says what it draws.
   SVG strokes a path. A path that holds no outline is refused, and left out.
 - **A picture** is embedded whole, as the picture its image shows in the combination drawn
   (`seam.Shown`), whatever its source: PNG data for a PNG and JPEG data for a JPEG, its bytes
-  as they are, so a colour profile it carries stays with it (DEC-025 points 5 and 7). An
+  as they are, so a colour profile it carries stays with it (DEC-025 points 5 and 7). One the
+  file shows in several places lies in it once (`held_pictures`, DEC-097 point 5). An
   image handed no picture there is left out, and reported (`unshown`).
 - **Every element carries its trace id** (`data-id`), and a group the component that drew
   it (`data-component`) with its library's version (`data-version`), the page's own group
@@ -91,8 +100,13 @@ from typing import Any
 from fontTools import subset
 from fontTools.ttLib import TTFont
 
+from _lib import gradient_laying
 from _lib.env import UnreadableFont
+from _lib.gradient_laying import Laid
+from _lib.held_pictures import Pictures
 from _lib.plugins import seam
+from _lib.scene_walk import route
+from _lib.svg_text import attribute_text, number
 
 #: A line's two ends, each of which may carry an arrowhead.
 ENDS = ("start", "end")
@@ -126,11 +140,15 @@ STRAIGHT = 1e-9
 #: A point of a line, across and down.
 Point = tuple[float, float]
 
+#: What lays the gradient of an element's paint on it, from the colours of one combination
+#: (`gradient_laying`).
+Lay = Callable[[Mapping[str, Any], Mapping[str, Any]], Laid | None]
+
+#: The start of the id of each gradient a page defines, which its number ends.
+GRADIENT_ID = "pkit-gradient-"
+
 #: The spans of a line, each with the run it is part of.
 Spans = list[tuple[Mapping[str, Any], Mapping[str, Any]]]
-
-#: The media type each kind of picture is embedded as.
-MEDIA = {seam.PNG: "image/png", seam.JPEG: "image/jpeg"}
 
 logging.getLogger("fontTools.subset").setLevel(logging.ERROR)
 
@@ -142,13 +160,28 @@ def colour_text(value: Mapping[str, Any]) -> tuple[str, float]:
     return f"#{channels}", float(value.get("alpha", 1))
 
 
-def number(value: Any, places: int = 2) -> str:
-    """A number as SVG holds it: to `places` decimals, 1/100 where none are given, with no
-    trailing zero and no negative zero."""
-    rounded = round(float(value), places) + 0.0
-    if rounded == int(rounded):
-        return str(int(rounded))
-    return f"{rounded:.{places}f}".rstrip("0")
+def gradient_text(name: str, laid: Laid) -> str:
+    """A gradient laid on a part, as the page defines it under the id `name`: its place in the
+    part's own coordinates, and each of its stops, a plain sRGB colour at its position."""
+    (x1, y1), (x2, y2) = laid.start, laid.end
+    if laid.radius is None:
+        kind, place = "linearGradient", zip(ENDS_OF_LINE, (x1, y1, x2, y2), strict=True)
+    else:
+        kind, place = "radialGradient", zip(("cx", "cy", "r"), (x1, y1, laid.radius), strict=True)
+    stops = []
+    for stop in laid.gradient["stops"]:
+        text, alpha = colour_text(stop)
+        written = attribute_text(
+            [
+                ("offset", number(stop["position"], 5)),
+                ("stop-color", text),
+                ("stop-opacity", number(alpha, 4) if alpha < 1 else None),
+            ]
+        )
+        stops.append(f"<stop {written}/>")
+    held = [(at, number(length)) for at, length in place]
+    head = attribute_text([("id", name), ("gradientUnits", "userSpaceOnUse"), *held])
+    return f"<{kind} {head}>{''.join(stops)}</{kind}>"
 
 
 def css_string(name: str) -> str:
@@ -182,15 +215,6 @@ def _plain(char: str) -> bool:
 def font_families(run: Mapping[str, Any]) -> str:
     """A run's font families, as the value of `font-family`."""
     return ", ".join(css_string(family) for family in run.get("font-family", []))
-
-
-def attribute_text(pairs: list[tuple[str, Any]]) -> str:
-    return " ".join(f'{name}="{_attribute(value)}"' for name, value in pairs if value is not None)
-
-
-def _attribute(value: Any) -> str:
-    """A value as the text of an attribute between double quotes."""
-    return escape(str(value), quote=False).replace('"', "&quot;")
 
 
 def shows(element: Mapping[str, Any]) -> str:
@@ -386,16 +410,6 @@ def heads(element: Mapping[str, Any]) -> dict[str, float]:
     return {which: HEAD * width for which in ENDS if element.get(f"marker-{which}") == "arrow"}
 
 
-def route(element: Mapping[str, Any]) -> list[Point]:
-    """The points a line runs through: a connector's `points` where its route turns, else
-    its two ends."""
-    points = element.get("points")
-    if points:
-        return [(float(p["x"]), float(p["y"])) for p in points]
-    x1, y1, x2, y2 = (float(element[end]) for end in ENDS_OF_LINE)
-    return [(x1, y1), (x2, y2)]
-
-
 def course(through: Sequence[Point], radius: float, heads: Mapping[str, float]) -> Course:
     """How a line through the points `through` is drawn, its turns round at `radius` and an
     arrowhead `heads` gives the length of at each end that carries one.
@@ -537,12 +551,18 @@ class Canvas:
         self.scene = scene
         self.key = key
         self.colours = colours
+        # The colours of each combination the file holds: one here, and each of a subclass's.
+        self.every_colours: Sequence[Mapping[str, Any]] = [colours]
         self.font_file = font_file
         self.pictures = pictures
         self.losses: list[seam.Loss] = []
         self._faces: dict[tuple[str, int], set[str]] = {}
         # Each arrowhead marker the page draws, by its id: which end, its colour, opacity.
         self._arrows: dict[str, tuple[str, str, str | None]] = {}
+        # Each gradient the page draws, as it is defined under no name: its id.
+        self._gradients: dict[str, tuple[str, Laid]] = {}
+        # Each picture the file shows, held once.
+        self._shown = Pictures()
 
     def _lose(self, what: str, did: str, why: str) -> None:
         loss = seam.Loss(self.declaration["name"], what, did, why)
@@ -554,6 +574,8 @@ class Canvas:
     def page(self, element: Mapping[str, Any]) -> str:
         self._faces = {}
         self._arrows = {}
+        self._gradients = {}
+        self._shown = Pictures()
         body = "".join(self._element(child) for child in element.get("children", []))
         width, height = number(element["width"]), number(element["height"])
         renderer = f"{self.declaration['name']} {self.declaration['version']}"
@@ -578,7 +600,9 @@ class Canvas:
             ]
         )
         style = f"<style>{self._font_faces()}text{{white-space:pre}}</style>"
-        defs = f"{style}{self._rules()}{self._arrow_markers()}"
+        defs = f"{style}{self._rules()}{self._arrow_markers()}{self._gradient_definitions()}"
+        often, body = self._shown.written(body)
+        defs += often
         return f"<svg {head}><defs>{defs}</defs><g {group}>{body}</g></svg>\n"
 
     def _rules(self) -> str:
@@ -632,8 +656,38 @@ class Canvas:
         text, alpha = colour_text(self.colours[role])
         return [(prop, text), (f"{prop}-opacity", number(alpha) if alpha < 1 else None)]
 
-    def _stroke(self, element: Mapping[str, Any]) -> list[tuple[str, Any]]:
-        stroke = self._paint(element, "stroke")
+    def _lit(
+        self, element: Mapping[str, Any], prop: str, laid_of: Lay
+    ) -> list[tuple[str, Any]] | None:
+        """The paint `prop` of `element` where its colour gives it a gradient, laid by
+        `laid_of`; None where it takes its plain colour."""
+        laid = laid_of(element, self.colours)
+        return None if laid is None else [(prop, f"url(#{self._defined(laid)})")]
+
+    def _defined(self, laid: Laid) -> str:
+        """The id of a gradient laid on a part, which the page defines once however many parts
+        of one place draw it, numbered in the order the page first draws one."""
+        text = gradient_text("", laid)
+        if text not in self._gradients:
+            self._gradients[text] = (f"{GRADIENT_ID}{len(self._gradients) + 1}", laid)
+        return self._gradients[text][0]
+
+    def _gradient_definitions(self) -> str:
+        """The gradients the page draws, in the order it first draws each."""
+        return "".join(gradient_text(name, laid) for name, laid in self._gradients.values())
+
+    def _fill(self, element: Mapping[str, Any]) -> list[tuple[str, Any]]:
+        """The fill of a box or an ellipse: its colour's gradient, or its plain colour."""
+        lit = self._lit(element, "fill", gradient_laying.fill_of)
+        return self._paint(element, "fill") if lit is None else lit
+
+    def _stroke(
+        self, element: Mapping[str, Any], laid_of: Lay | None = None
+    ) -> list[tuple[str, Any]]:
+        """The stroke of `element`, with its width: the gradient `laid_of` lays on it, where it
+        is given and lays one, else its plain colour."""
+        lit = None if laid_of is None else self._lit(element, "stroke", laid_of)
+        stroke = self._paint(element, "stroke") if lit is None else lit
         if stroke and "stroke-width" in element:
             stroke.append(("stroke-width", number(element["stroke-width"])))
         return stroke
@@ -649,8 +703,8 @@ class Canvas:
                 ("width", number(width)),
                 ("height", number(height)),
                 ("rx", number(rx) if rx else None),
-                *self._paint(element, "fill"),
-                *self._stroke(element),
+                *self._fill(element),
+                *self._stroke(element, gradient_laying.edge_of),
             ]
         )
         return f"<rect {attributes}/>"
@@ -664,8 +718,8 @@ class Canvas:
                 ("cy", number(float(element["y"]) + height / 2)),
                 ("rx", number(width / 2)),
                 ("ry", number(height / 2)),
-                *self._paint(element, "fill"),
-                *self._stroke(element),
+                *self._fill(element),
+                *self._stroke(element, gradient_laying.edge_of),
             ]
         )
         return f"<ellipse {attributes}/>"
@@ -705,7 +759,8 @@ class Canvas:
             )
             return ""
         attached = element.get("attached") or {}
-        stroke = self._stroke(element)
+        self._lose_gradient(element)
+        stroke = self._stroke(element, gradient_laying.stroke_of)
         drawn = course(route(element), float(element.get("rx", 0)), heads(element))
         if drawn.arcs:
             kind, shape = "path", [("d", course_path(drawn))]
@@ -730,11 +785,20 @@ class Canvas:
         )
         return f"<{kind} {attributes}/>"
 
+    def _lose_gradient(self, line: Mapping[str, Any]) -> None:
+        """Reports a line that can carry no gradient, by the engine's mark, and whose colour
+        gives it one in some combination the file holds, once: the mark holds in each."""
+        said = (gradient_laying.loss_of(line, colours) for colours in self.every_colours)
+        why = next((each for each in said if each is not None), None)
+        if why is not None:
+            self._lose(line["id"], seam.APPROXIMATED, why)
+
     def _markers(
         self, element: Mapping[str, Any], stroke: list[tuple[str, Any]]
     ) -> list[tuple[str, Any]]:
-        """The arrowheads a line draws, each a marker the page defines once for its colour.
-        A line with no stroke draws none."""
+        """The arrowheads a line draws, each a marker the page defines once for its colour: the
+        stroke's, or, on a gradient, the gradient's at the head's end. A line with no stroke
+        draws none."""
         paint = dict(stroke)
         if "stroke" not in paint:
             return []
@@ -742,6 +806,10 @@ class Canvas:
         for which in ENDS:
             if element.get(f"marker-{which}") == "arrow":
                 colour, alpha = paint["stroke"], paint.get("stroke-opacity")
+                head = gradient_laying.head_colour(element, self.colours, which)
+                if head is not None:
+                    colour, share = colour_text(head)
+                    alpha = number(share) if share < 1 else None
                 key = f"{which}-{colour.lstrip('#')}" + (f"-{alpha}" if alpha else "")
                 marker = f"pkit-arrow-{key.replace('.', '')}"
                 self._arrows[marker] = (which, colour, alpha)
@@ -888,22 +956,17 @@ class Canvas:
     def _picture(
         self, element: Mapping[str, Any], shown: seam.Shown, *more: tuple[str, Any]
     ) -> str:
-        """An image drawn as the picture `shown`, embedded whole as the data of its kind, with
-        `more` attributes after its trace id."""
-        data = base64.b64encode(shown.file.read_bytes()).decode("ascii")
-        attributes = attribute_text(
-            [
-                ("data-id", element["id"]),
-                *more,
-                ("x", number(element["x"])),
-                ("y", number(element["y"])),
-                ("width", number(element["width"])),
-                ("height", number(element["height"])),
-                ("preserveAspectRatio", element.get("preserveAspectRatio")),
-                ("href", f"data:{MEDIA[shown.kind]};base64,{data}"),
-            ]
-        )
-        return f"<image {attributes}/>"
+        """An image drawn as the picture `shown`, which the file holds whole, once however many
+        places show it (`held_pictures`), with `more` attributes after its trace id."""
+        attributes = [
+            ("data-id", element["id"]),
+            *more,
+            ("x", number(element["x"])),
+            ("y", number(element["y"])),
+            ("width", number(element["width"])),
+            ("height", number(element["height"])),
+        ]
+        return self._shown.placed(shown, attributes, element.get("preserveAspectRatio"))
 
     # -- arrowheads
 

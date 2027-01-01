@@ -31,3 +31,7 @@ build/
 # root. `pkit sync` excludes it per clone through `.git/info/exclude`; this line
 # covers every clone, including one that never ran it.
 /.agent-workspace/
+
+# The Biome the tests of software-engineering-javascript run, installed from the lock
+# beside it (tests/README.md, "The tools of the JavaScript bundle").
+/tests/javascript_tools/node_modules/

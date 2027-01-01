@@ -5,11 +5,11 @@
 #   "ruamel.yaml==0.19.1",
 # ]
 # ///
-"""product-development capability — place write, `pkit product place write <place>
-[--person-decided]`: write the draft of a field place `pkit product place draft` showed, new or
-changed, on the person's yes to all of it (product-development DEC-012 point 3), with who said yes
-and the moment kept with the place, each used thing and each question it writes. Without the
-person's word it shows the draft again and writes nothing.
+"""product-development capability — place write, `pkit product place write <place> [--goes-against
+<link>...] [--answers-request <link>...] [--person-decided]`: write the draft of a field place `pkit
+product place draft` showed, new or changed, on the person's yes to all of it (product-development
+DEC-012 point 3), with who said yes and the moment kept with the place, each used thing and each
+question it writes. Without the person's word it shows the draft again and writes nothing.
 
 What it writes is exactly what was shown. The draft is worked out again over the files as they now
 stand, and where that would show anything else, since the place, a passage, the numbers given or the
@@ -20,8 +20,17 @@ It says so where the place names a picture or a source of a report whose picture
 person's second yes, or a model, or a used thing at another place, not committed yet, since the
 place is then committed no earlier than they are.
 
+Where an element takes after a used thing, and the place now says something in a part of which
+that link kept nothing, of the thing or of a piece of it, the link takes the statement in, in the
+same write (DEC-016 point 1), and the command names it. That asks for nothing more, save where
+`--goes-against` or `--answers-request` names the link, by its element and its used thing,
+`<element>:<used-thing>`: what fills the gap goes against what to take, or answers what a sketch
+request showed as not found. The link then needs a look until the person answers (point 4). One
+whose statement changed, or was joined by another, needs one by itself.
+
 Refused, writing nothing: a place no draft waits for in this checkout, a draft that no longer reads
-as it was shown, and whatever would leave the check with an error.
+as it was shown, a link named in which it fills no gap, and whatever would leave the check with an
+error.
 
 Exit codes:
   0  written
@@ -50,7 +59,8 @@ from _lib.real_use.places import (
     field_place_writes,
 )
 from _lib.real_use.places.field_place_writes import Planned
-from _lib.records import acting, recording
+from _lib.real_use.takes_after import takes_after_gaps, takes_after_lines, takes_after_writes
+from _lib.records import acting, look, recording
 from _lib.records.acting import Context
 
 
@@ -64,6 +74,22 @@ def parser() -> argparse.ArgumentParser:
     made.add_argument(
         "id",
         help="The id of the place, as its draft gives it, such as `cafe--fp-001-baristas-side`.",
+    )
+    made.add_argument(
+        "--goes-against",
+        nargs="+",
+        default=[],
+        metavar="LINK",
+        help="A link in which this fills a gap and goes against what to take, as "
+        "`<element>:<used-thing>`, the way the draft names it. It then needs a look.",
+    )
+    made.add_argument(
+        "--answers-request",
+        nargs="+",
+        default=[],
+        metavar="LINK",
+        help="A link in which this fills a gap and answers what a sketch request showed as not "
+        "found, named the same way. It then needs a look.",
     )
     acting.person_decided(made)
     return made
@@ -79,19 +105,32 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         shown = field_place_draft_lines.lines(planned)
         if drafts.digest(shown) != kept.shown:
             raise drafts.shown_otherwise(place_id, field_place_drafts.COMMAND)
+        after = held.with_record(ids.FIELD_PLACE_NAMESPACE, planned.record)
+        filled = takes_after_writes.fill(files, after, planned.product)
+        given = {look.GOES_AGAINST: args.goes_against, look.ANSWERS_REQUEST: args.answers_request}
+        takes_after_gaps.ask(ctx, files, filled, given)
+        asks = "".join(f"{line}\n" for line in takes_after_lines.gaps_asked(given))
         whole = "\n".join(shown)
         waits = [
             *field_place_waiting.lines(held, planned.product, planned.after),
-            *field_place_commits.lines(ctx.root, held, planned.product, planned.after),
+            *field_place_commits.lines(
+                ctx.root,
+                held,
+                planned.product,
+                planned.after,
+                [filled.record.rel] if filled is not None else [],
+            ),
         ]
         acting.act(
             ctx,
             files,
             f"Wrote the field place `{place_id}`: `{planned.record.rel}`.",
-            question=f"{whole}\n\nWrite this? {field_place_draft_lines.yes_says(planned)}",
+            question=f"{whole}\n\n{asks}Write this? {field_place_draft_lines.yes_says(planned)}",
             decided=args.person_decided,
         )
         field_place_drafts.remove(ctx.root, place_id)
+        if filled is not None:
+            ctx.say(takes_after_lines.took_in(filled, planned.record))
         for line in waits:
             ctx.say(line)
 

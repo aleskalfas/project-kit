@@ -62,14 +62,15 @@ BESIDE = (OTHER_NAMES, PIECES, WORKED_TOGETHER)
 #: The parts still to be written of a used thing made of pieces. The others are said at its pieces.
 WHOLE_PARTS = (PURPOSE, WENT_WRONG)
 
-#: How prose names each part, whether the place's or a used thing's, and its name.
+#: How prose names each part, whether the place's or a used thing's, and its name. No data tells a
+#: thing that ran, such as a dance, from one that was worked, so what is said of both fits both.
 SAID = {
     NAME: "its name",
     PURPOSE: "what it was for",
     STEPS: "how the work ran",
     RECEIVED: "what it received from other places",
     PASSED_ON: "what it passed on to other places",
-    HOW_WORKED: "how it was worked",
+    HOW_WORKED: "how it was worked or ran",
     ACTED_ON: "what it acted on",
     SHOWED_EFFECT: "what showed the effect",
     WENT_WRONG: "what went wrong",

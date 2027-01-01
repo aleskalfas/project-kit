@@ -30,7 +30,7 @@ tell what changed and what is left out of date, as information. It prints each
 them that it found when it started, standing for the head it merges.
 
     land-work <N> [--yes --expect-head SHA [--expect-warning DIGEST]]
-                  [--wait-minutes M | --no-wait] [--dry-run]
+                  [--wait-minutes M | --no-wait] [--helper ENTRY] [--dry-run]
 
 `--yes` is the authorisation to merge, and it is for a named head
 ([project-management:DEC-055-pr-lists-answers] point 3): `--yes` without
@@ -109,7 +109,8 @@ there instead, and changes nothing else.
           verdict judged fresh for that head is kept, a stale or missing one
           re-run. A CHANGES_REQUESTED, kept or new, stops the run before the
           merge with the first line of each `[block]` finding; a reviewer
-          that could not be run stops it too. Where every `[block]` finding
+          that could not be run stops it too, and so does a review on the agent's
+          call that finds no slot free (DEC-082 point 7). Where every `[block]` finding
           of a reviewer's verdict is a judged block a ruling for the builder
           names, kept on the PR, the run goes on, and the merge passes
           `done-work` that command's own `--bypass-reviewer` for that
@@ -333,6 +334,7 @@ _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 from _lib import (
     accepted_records,
+    agent_call,
     answers_told,
     bootstrap_gate,
     claim_closes,
@@ -884,6 +886,7 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help=f"Default: <repo-root>/.pkit/capabilities/{CAPABILITY_NAME}/.",
     )
+    agent_call.add_argument(parser)
     session_guard.add_override_argument(parser)
     return parser
 
@@ -1937,6 +1940,12 @@ def _review(
         agents = replace(agents, approval=judged_block_landing.approval(ruled), ruled=ruled)
     if run.reason:
         raise _Stop(EXIT_UNREADABLE, f"review: stopped — {run.reason}")
+    if run.no_slot:
+        raise _Stop(
+            EXIT_REVIEW_INCOMPLETE,
+            f"review: stopped — {run.no_slot}, so no reviewer ran. Run `land-work {issue}` "
+            "again once a slot is free",
+        )
     if run.failed:
         could_not = "; ".join(f"{name}: {why}" for name, why in run.failed.items())
         raise _Stop(
@@ -3333,8 +3342,8 @@ def _as_commit(pr_number: int, config: dict[str, Any]) -> str:
 def _passed_through(
     args: argparse.Namespace, *, review: bool, ruled: tuple[judged_block_landing.Ruled, ...] = ()
 ) -> list[str]:
-    """The flags a composed verb is handed: review-pr takes the dry run, the root
-    and a person's word on a clash not yet spent; done-work also takes `--yes`,
+    """The flags a composed verb is handed: review-pr takes the dry run, the root,
+    a person's word on a clash not yet spent and a helper's entry; done-work also takes `--yes`,
     the go-ahead on each deferred build, the wait for a queue and, for each reviewer
     `ruled` names, `--bypass-reviewer` with the rulings' reasons (DEC-091 point 5)."""
     argv: list[str] = []
@@ -3348,7 +3357,7 @@ def _passed_through(
     if bypass:
         argv += [clashes.FLAG, bypass]
     if review:
-        return argv
+        return argv if args.helper is None else [*argv, agent_call.FLAG, args.helper]
     if args.yes:
         argv.append("--yes")
     for point in args.close_unmarked:

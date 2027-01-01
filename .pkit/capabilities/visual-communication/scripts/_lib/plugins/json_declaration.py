@@ -1,7 +1,8 @@
 """The JSON code writer's declaration, plain data (visual-communication DEC-005 points 7 to 9).
 
 Read with the standard library alone, so the check knows what the writer takes, and that a
-declaration of written code meets no loss, without importing the writer.
+declaration of written code meets no loss but a gradient's, which every writer leaves out
+(DEC-095 point 7), without importing the writer.
 
 - `version`: the writer's own version. It rises when the same values document could give
   another file; the reference output pinned to it in the capability's tests catches a
@@ -26,7 +27,7 @@ DECLARATION = {
     "name": "json",
     "kind": "code-writer",
     "version": "1.0.0",
-    "seam": 9,
+    "seam": 10,
     "module": "json",
     "forms": [1, 2],
     "kinds": {

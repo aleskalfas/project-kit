@@ -26,7 +26,8 @@
   the writer's declaration has no form for in the declaration's form is left out, such as
   a picture role in CSS or in form 1 of JSON (DEC-025 point 4), and each other token an
   axis of another kind changes, such as a size, is written at that axis's default
-  (DEC-021 point 8). Each is reported unless the
+  (DEC-021 point 8), and so is each colour with a gradient in its plain colour, a loss found
+  in the brand, since the document holds no gradient (DEC-095 point 7). Each is reported unless the
   declaration accepts it. The writer gets the rest. The command writes the code, then its
   record: the fingerprint, form 1, over the declaration file, each value written in each
   combination, and the writer's version (`fingerprint.code_record_inputs`); the hash of
@@ -85,7 +86,7 @@ from _lib.files import (
     schema_of,
     shape_problems,
 )
-from _lib.findings import ATTENTION, FACT, FAILS, Finding
+from _lib.findings import ATTENTION, DID, FACT, FAILS, Finding
 from _lib.libraries import FOUNDATIONS
 from _lib.names import is_name
 from _lib.plugins import seam
@@ -380,6 +381,7 @@ def plan(
             for path, by in _changed_by(brand, written, at_default).items()
         )
         + _files_left_out(writer, form, written)
+        + _gradients_left_out(writer, form, brand, combinations, written)
     )
     handed = {**document, "tokens": written}
     layered = _layers(declaration, brand, handed) if writer.get("layers") else None
@@ -428,6 +430,30 @@ def _files_left_out(
         )
         for path, token in written.items()
         if token["type"] in left_out
+    )
+
+
+def _gradients_left_out(
+    writer: Mapping[str, Any],
+    form: str,
+    brand: tokens.Brand,
+    combinations: Iterable[Mapping[str, str]],
+    written: Mapping[str, Mapping[str, Any]],
+) -> tuple[seam.Loss, ...]:
+    """A loss for each colour written whose role the brand gives a gradient in one of
+    `combinations`: every code writer writes the plain colour, since the document of values it
+    is handed holds no gradient, so the brand says which it loses (DEC-095 point 7)."""
+    every = list(combinations)
+    return tuple(
+        seam.Loss(
+            writer["name"],
+            path,
+            seam.APPROXIMATED,
+            f"{form} writes a colour's plain value, and the brand gives this one a gradient "
+            f"beside it",
+        )
+        for path in written
+        if any(brand.gradients_of(path, combination) for combination in every)
     )
 
 
@@ -782,7 +808,7 @@ def _losses(planned: Plan) -> list[Finding]:
         Finding(
             "code-loss",
             ATTENTION,
-            f"the code `{declaration.name}` leaves out `{loss.what}`: {loss.why}",
+            f"the code `{declaration.name}` {DID[loss.did]} `{loss.what}`: {loss.why}",
             file=declaration.file,
             where=loss.what,
             fix=(

@@ -1,0 +1,13 @@
+component: claude-code
+kind: minor
+custom:
+  category: Added
+requires_backbone: release
+body: >
+  The adapter's declaration of a session names the program the session's
+  process runs, by the variable `CLAUDE_CODE_EXECPATH`, so `pkit harness
+  session` gives that process where a command shows it to be the session's by
+  more than its id (ADR-125 point 3). On macOS, outside the sandbox, it is
+  given as before. In the sandbox on Linux, where each command has a process
+  space of its own, the session is found and no process is given for it. The
+  README's "The declaration of a session" says so.

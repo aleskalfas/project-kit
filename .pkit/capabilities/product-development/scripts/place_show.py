@@ -8,7 +8,8 @@
 """product-development capability — place show, `pkit product place show [<product>]`: the page of
 a product's field places, which a person reads on a phone as on a wide screen (DEC-012 point 6):
 each place with its account, its used things and its questions, each statement with how many sources
-it has and their passages folded away, and the field pictures the things name; and, before them,
+it has and their passages folded away, the field pictures the things name, and the elements of the
+product that take after one, with what the person said to take (DEC-016 point 1); and, before them,
 where the person chose models to compare, each control across those models and each model with all
 its controls and what is still missing of it (DEC-014 point 4). It writes the page
 into the agent workspace and nothing into the product's folder, and opens it in the browser the
@@ -37,6 +38,7 @@ from _lib.pictures import part_pictures
 from _lib.real_use import kept_pictures
 from _lib.real_use.models import field_comparison, field_models
 from _lib.real_use.places import field_places, things_at_places
+from _lib.real_use.takes_after import takes_after
 from _lib.records.acting import Context
 
 
@@ -74,7 +76,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     models = field_models.of_product(ctx.root, found.held, product)
     comparison = field_comparison.of(found.held, models, places)
     unnumbered = picture_unnumbered.why(found.held, kept)
-    page = places_page.of(product, places, comparison, kept, unnumbered, ctx.on)
+    links = takes_after.of_product(ctx.root, found.held, product)
+    page = places_page.of(product, places, comparison, kept, unnumbered, links, ctx.on)
     rel = person_page.write(ctx.root, field_places.WORKSPACE, product, page)
     ctx.say(f"Built the page of the field places of `{product}`, as they now stand: `{rel}`.")
     for each in named:

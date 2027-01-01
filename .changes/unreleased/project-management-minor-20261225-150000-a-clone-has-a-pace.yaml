@@ -16,5 +16,4 @@ body: >
   only where a user's account posted it: under any other credential the verb
   refuses and names the ways that work, and `--force` writes one that counts
   for nothing (DEC-083). `pkit pm seats` shows each seat's pace and where it
-  comes from, and the ceiling, which a clone with no seat runs at. No command
-  holds a run to the pace yet.
+  comes from, and the ceiling, which a clone with no seat runs at.

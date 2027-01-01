@@ -1,0 +1,53 @@
+{
+  "files": {
+    "includes": ["**", "!!**/.agent-workspace", "!!**/.claude/worktrees"],
+    "maxSize": 2000000
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "complexity": {
+        "noExcessiveCognitiveComplexity": {
+          "level": "error",
+          "options": { "maxAllowedComplexity": 15 }
+        },
+        "noImportantStyles": "error",
+        "useMaxParams": { "level": "error", "options": { "max": 5 } }
+      },
+      "correctness": {
+        "noUnknownProperty": "error",
+        "noUnknownTypeSelector": "error"
+      },
+      "nursery": {
+        "noExcessiveStatementsPerFunction": {
+          "level": "error",
+          "options": { "max": 50 }
+        },
+        "noImpliedEval": "error",
+        "noJsRestrictedProperties": {
+          "level": "error",
+          "options": {
+            "entries": [
+              { "property": "insertAdjacentHTML" },
+              { "property": "setHTMLUnsafe" },
+              { "property": "createContextualFragment" },
+              { "object": "document", "property": "write" },
+              { "object": "document", "property": "writeln" }
+            ]
+          }
+        }
+      },
+      "security": {
+        "noDangerouslySetInnerHtml": "error",
+        "noGlobalEval": "error",
+        "noScriptUrl": "error"
+      },
+      "style": {
+        "noDescendingSpecificity": "off",
+        "noHexColors": "error"
+      },
+      "suspicious": { "noTsIgnore": "error" }
+    }
+  }
+}

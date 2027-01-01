@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "house-style.schema.json",
+  "title": "A brand's house style — visual-communication capability",
+  "description": "Formal shape of a brand's house style, `house-style.yaml` in the brand's folder, beside its version folders (DEC-096 point 1): the finish the person chose, their wishes about the look of the brand or of one piece, and how the brand draws. Each of the three is optional. It holds no other key, at its top or within a wish, and no value. It takes any words and judges none. Document-shaped schema. Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023; DEC-002 point 3): `visual-communication:house-style`.",
+      "const": "visual-communication:house-style"
+    },
+    "schema_version": {
+      "description": "The format number, shared by every schema of the capability (DEC-003 point 1).",
+      "type": "integer",
+      "const": 1
+    },
+    "finish": {
+      "description": "How much light, depth and material the brand's pieces show (DEC-096 point 2): `flat`, even areas of colour, lines and type; `quiet`, gentle light and depth that help a page read; or `full`, imitated materials, or pictures prepared for their look.",
+      "enum": [
+        "flat",
+        "quiet",
+        "full"
+      ]
+    },
+    "wishes": {
+      "description": "What the person says of the look that the next drawing should keep, each wish of the brand or of one piece (DEC-096 point 3).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "words"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "words": {
+            "description": "What the person said, word for word. A value they named stays in their words.",
+            "$ref": "defs.schema.json#/$defs/text"
+          },
+          "said-of": {
+            "description": "What the person was looking at, in the writer's words.",
+            "$ref": "defs.schema.json#/$defs/text"
+          },
+          "piece": {
+            "description": "The piece the wish is of, by its name. Absent, the wish holds for all the brand's pieces.",
+            "$ref": "defs.schema.json#/$defs/name"
+          }
+        }
+      }
+    },
+    "way-of-drawing": {
+      "description": "How the brand draws, in the designer's words, half a page at most (DEC-096 point 5): what holds for every piece, such as where the light comes from, how lines run and what the brand never does.",
+      "$ref": "defs.schema.json#/$defs/text"
+    }
+  }
+}

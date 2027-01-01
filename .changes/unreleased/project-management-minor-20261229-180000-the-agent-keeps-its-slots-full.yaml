@@ -1,0 +1,26 @@
+component: project-management
+kind: minor
+custom:
+  category: Changed
+requires_backbone: release
+body: >
+  The project-manager agent keeps as many runs going at once as its pace
+  allows, without being asked (DEC-082). A project that sets nothing sees these
+  changes. A worker keeps several Tasks in flight at any pace, where it took a
+  new one only once nothing was in flight, and it takes the Tasks nearest the
+  work just done first. At most four slots are held at once in a clone, so a
+  review of more than four reviewers that the agent starts runs them four at a
+  time. A session with no seat starts at most four builders at once. The review
+  and drift commands, called by the agent, run at most the slots free when it
+  starts them, while your own run keeps each command's own cap and default. A
+  worker also starts the review of its own pull request, once the checks let
+  it, where agents review the project's changes. It puts a question only you
+  can answer on the Task, tells you, and goes on with other work. The agent
+  tells you its pace once in a session, and again when it changes. A lowered
+  pace stops nothing that runs. To raise or lower the ceiling, set `subagents`
+  in the project's configuration. `max` costs as many runs as there are ready
+  Tasks that share no file, with their reviews' reviewers beside them, bounded
+  only by the machine and the account's usage limits. The pm skill's work loop,
+  batch plan and review step, the agent's definition, its storyboard and the
+  README say so. Until the build command exists (#2287), a worker builds in its
+  own session, one Task at a time.

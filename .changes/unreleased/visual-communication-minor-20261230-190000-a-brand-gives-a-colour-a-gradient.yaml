@@ -1,0 +1,24 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  A brand may give a colour a gradient, beside its plain colour (#4340). In the
+  capability's extension key on a colour's token, `gradient` gives the fill of
+  every box and ellipse in that colour a soft change through two stops or more,
+  straight at an `angle` or round about a `center`, and `line-gradient` gives
+  the lines in it one from start to end, such as an arrow that fades from its
+  tail. A stop may be see-through. Aliases, colour families and an order's steps
+  carry a gradient, so the starter's components, its `layers` among them, draw
+  it with no edit. The SVG, HTML and PDF renderers draw it alike, as vectors,
+  and a file that switches modes holds each mode's. Texts, signs and written
+  code take the plain colour, and written code reports each colour whose
+  gradient it leaves out. The check of contrast measures a text over a gradient
+  or a see-through fill on its letters' outlines, where the worst point decides,
+  so a text that passed may meet a new `contrast-drawn` there, and it states
+  `contrast-unmeasured` where it cannot measure. Under a reader's forced
+  colours, a see-through box or ellipse now draws no fill, and a see-through
+  sign takes what an opaque one does. A piece whose brand gives no gradient and
+  no see-through fill draws as before. The check's `code-loss` now says that a
+  writer approximates a token it writes otherwise, such as a size's, where it
+  said that the writer leaves the token out.

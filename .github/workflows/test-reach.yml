@@ -54,6 +54,10 @@ jobs:
       - name: Sync (provisions the query commands)
         run: uv run pkit sync
 
+      - name: Install the tools of the JavaScript bundle's tests
+        run: npm ci --ignore-scripts
+        working-directory: tests/javascript_tools
+
       - name: Run the part traced
         env:
           PKIT_PART: ${{ matrix.part }}

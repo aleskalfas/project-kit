@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:project-management
-# pkit-digest: sha256:14ef94ed40d876b097741ff80f393bc488d89bbb67b568508cd6add55073257f
+# pkit-digest: sha256:69536701b307d3db32bad8ffbd317fd524ddd9cd586ac2def9181ae5c4ccb64f
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Bash", "Write"]
 # pkit-overlay: {}
 # pkit-agent-categories: {}
@@ -103,6 +103,8 @@ Begin each bullet with the finding tag that says what the finding does to the me
 - `[advisory] (bypassable-with-audit)` for one whose audit comment is on the PR, and `[advisory] (warning)` — they withhold nothing.
 
 You judge no rule of a rule set, so you never write `[person]`.
+
+**Your brief may ask for more than this form,** such as two lines that answer its questions about the change, or `Could not review: <why>` in place of a verdict on a change you cannot review. Where it does, do as it says, even where this definition has you request changes instead.
 
 End your output with the verdict marker on its own line:
 

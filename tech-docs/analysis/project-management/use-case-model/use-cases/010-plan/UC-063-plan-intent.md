@@ -47,6 +47,8 @@ pkit:
         - project-management:DEC-061#6
         - software-engineering:DEC-020#1
         - software-engineering:DEC-020#5
+        - software-engineering:DEC-015#3
+        - software-engineering:DEC-015#4
         - COR-013
         - COR-017
         - COR-024
@@ -119,6 +121,9 @@ pkit:
 - **6a.** The [project](../../../../core/glossary.md#term-project--project) has software-engineering installed. The batch plan then carries the line `Design brief: yes`, or `Design brief: no, because …` with its reason. The planner may ask the agent to turn a no into a yes ([software-engineering's DEC-020 point 1](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-020-design-brief.md#1-which-work-takes-a-brief)). The line says yes in two cases:
   - **A choice the whole software rests on is open,** such as its framework, and the Tasks would share it. The foundation's first Task writes one [decision record](../../../../core/glossary.md#term-decision-record--decision-record) that holds each such choice. The agent plans the slices only once the planner has accepted the record ([software-engineering's DEC-020 point 5](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-020-design-brief.md#5-the-person-accepts-it-at-every-level)).
   - **The work replaces a choice such an accepted record holds.** A new record takes a Task of its own, and the Task that needs the new choice waits on that Task.
+- **6b.** The project has software-engineering installed, and the intent brings a [kind of software](../../../glossary.md#term-kind-of-software--kind-of-software) the project has not declared, such as its first web page. The batch plan names that kind and its files:
+  - **With a foundation,** a Task between the foundation's records and its thin slice declares the kind ([software-engineering's DEC-015 point 3](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-015-kinds-declared-by-engineer.md#3-in-a-foundation-it-comes-before-the-skeleton-and-is-corrected-after-it)).
+  - **Without one,** the plan asks the planner whether to declare the kind first. On a yes, a Task of its own declares the kind, and each Task that would add such files waits on that Task. On a no, the agent files no such Task. It records the no on the Task that would add the first files ([software-engineering's DEC-015 point 4](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-015-kinds-declared-by-engineer.md#4-outside-a-foundation-the-person-is-asked-when-the-task-is-scheduled)).
 - **7a.** The planner asks for edits to the plan. The agent drafts the plan again, and runs the [reviewers](../../../../core/glossary.md#term-reviewer--reviewer) again where the revision is not trivial. The path rejoins at step 6.
 - **7b.** The planner revises the Task of variant 4a away. Once the plan is approved, the agent keeps the decline with `pkit pm decline-use-case-task`, until the next day ([DEC-054 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-054-use-case-validation.md#5-the-planning-step)). The path goes on at step 8.
 - **7c.** The planner cancels the plan. The agent files nothing, and the use case ends ([DEC-029](../../../../../../.pkit/capabilities/project-management/decisions/DEC-029-project-manager-agent-shape.md)).

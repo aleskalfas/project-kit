@@ -3,7 +3,9 @@ backbone gives them ([pkit:ADR-103]; [pkit:ADR-100] point 9).
 
 A seat's loop records the session that runs it by the name the backbone gives its
 process, and asks later whether a recorded process still runs
-([project-management:DEC-084-seat-session-address] points 1 to 3). The capability reads
+([project-management:DEC-084-seat-session-address] points 1 to 3). The register of the
+clone's runs names the processes each entry lives by, and asks the same of them
+([pkit:ADR-100] point 6). The capability reads
 no process itself, and names no harness: every reading comes from the backbone's
 commands, through `pkit`, and this module only reads their documents
 ([pkit:ADR-103] point 1):
@@ -11,10 +13,14 @@ commands, through `pkit`, and this module only reads their documents
 - :func:`session` runs ``pkit harness session --json``: whether a harness session runs
   this command, whether its harness gives messaging, its process's name and its
   messaging address, and each message's reply address in that address's form.
+- :func:`name` runs ``pkit recorded-process name --json``: the name of a process the
+  caller started, or its own, by its id.
 - :func:`read` runs ``pkit recorded-process read --json`` for the names given, and
   answers each *running*, *ended* or *cannot tell*.
 - :func:`compare` runs ``pkit recorded-process compare --json``: whether two names
   name one process.
+- :func:`boot` runs ``pkit recorded-process boot --json``: the boot this command runs
+  in, for a record that stays in the clone.
 
 A name is stored and passed whole, and never parsed here. A document that cannot be
 read, a version this module does not know and a value of a set it does not know each
@@ -37,6 +43,8 @@ except ImportError:  # pragma: no cover - `scripts/_lib/` itself on sys.path
     import document_keys as keys  # type: ignore[no-redef]
 
 SESSION_ARGV = ("pkit", "harness", "session", "--json")
+NAME_ARGV = ("pkit", "recorded-process", "name", "--json")
+BOOT_ARGV = ("pkit", "recorded-process", "boot", "--json")
 READ_ARGV = ("pkit", "recorded-process", "read", "--json")
 COMPARE_ARGV = ("pkit", "recorded-process", "compare", "--json")
 #: The version of the documents this module reads; another is no answer.
@@ -76,7 +84,8 @@ class Session:
     """The harness session whose shell runs this command, as the backbone gives it.
 
     ``found`` says whether a session runs this command, and ``why`` why not.
-    ``messaging`` says whether its harness gives messaging between sessions.
+    ``adapter`` is the adapter that declares how a command finds one, None where none
+    does. ``messaging`` says whether its harness gives messaging between sessions.
     ``process`` is its process's name, and ``address`` its messaging address, each
     None with why."""
 
@@ -88,6 +97,7 @@ class Session:
     address: str | None = None
     address_why: str | None = None
     replies: tuple[Reply, ...] = ()
+    adapter: str | None = None
 
 
 def session(replies: Sequence[str] = (), *, run: Runner | None = None) -> Session:
@@ -125,7 +135,59 @@ def session_of(document: object) -> Session:
         address=keys.text_or_null(entry, "address", ""),
         address_why=keys.text_or_null(entry, "address_why", ""),
         replies=tuple(replies),
+        adapter=keys.text_or_null(entry, "adapter", ""),
     )
+
+
+# ---- a process's name, and the boot --------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Given:
+    """One text the backbone gives, to store and pass whole, or None with why."""
+
+    text: str | None
+    why: str | None = None
+
+
+def name(pid: int, *, run: Runner | None = None) -> Given:
+    """The name of the process ``pid``, one this command started or its own."""
+    document, why = _ask(list(NAME_ARGV), {"ids": [pid]}, run)
+    if document is None:
+        return Given(None, why)
+    try:
+        return name_of(document)
+    except keys.Untold as exc:
+        return Given(None, f"the document of `pkit recorded-process name` could not be read: {exc}")
+
+
+def name_of(document: object) -> Given:
+    """The name a document of ``pkit recorded-process name`` gives for one id. Raises
+    :class:`keys.Untold` where it cannot be read."""
+    names = keys.objects(_versioned(document), "names", "")
+    if len(names) != 1:
+        raise keys.Untold(f"{len(names)} names for one id asked")
+    where, entry = names[0]
+    return Given(keys.text_or_null(entry, "name", where), keys.text_or_null(entry, "why", where))
+
+
+def boot(*, run: Runner | None = None) -> Given:
+    """The boot of the system this command runs in. It is not derived for the
+    repository, so it stays in the clone and goes on no tracker."""
+    document, why = _ask(list(BOOT_ARGV), None, run)
+    if document is None:
+        return Given(None, why)
+    try:
+        return boot_of(document)
+    except keys.Untold as exc:
+        return Given(None, f"the document of `pkit recorded-process boot` could not be read: {exc}")
+
+
+def boot_of(document: object) -> Given:
+    """The boot a document of ``pkit recorded-process boot`` gives. Raises
+    :class:`keys.Untold` where it cannot be read."""
+    entry = _versioned(document)
+    return Given(keys.text_or_null(entry, "boot", ""), keys.text_or_null(entry, "why", ""))
 
 
 # ---- whether a recorded process runs -------------------------------------------------

@@ -35,7 +35,7 @@ from tests.test_visual_communication_svg import (
 from tests.test_visual_communication_viewing_browser import found_browser, real_browser
 from tests.visual_communication_producer import png
 
-svg, svg_declaration, seam, switching, reading, viewing_browser = load(
+svg, svg_declaration, seam, switching, reading, viewing_browser, chromium = load(
     "visual-communication",
     "plugins.svg",
     "plugins.svg_declaration",
@@ -43,6 +43,7 @@ svg, svg_declaration, seam, switching, reading, viewing_browser = load(
     "switching",
     "reading",
     "viewing_browser",
+    "chromium",
 )
 
 MODES = "svg-modes"
@@ -135,7 +136,7 @@ def test_it_declares_svg_modes_with_the_colour_schemes_pairs_and_no_contrast_pai
             }
         }
     }
-    assert svg.VERSION == "1.5.0"
+    assert svg.VERSION == "1.7.0"
 
 
 @pytest.mark.parametrize("roles", foundations_majors(), ids=lambda path: path.parent.name)
@@ -325,7 +326,7 @@ def test_a_file_of_one_key_holds_no_rule_and_its_loss_names_no_key() -> None:
     ("form", "keys", "said"),
     [
         ("svg-pages", COMBINATIONS, "the svg renderer writes no format `svg-pages`"),
-        (MODES, {}, "a switching file holds at least one key"),
+        (MODES, {}, "a file of the format `svg-modes` holds at least one key"),
         (
             MODES,
             {"default": {"contrast": "standard"}, "contrast.high": {"contrast": "high"}},
@@ -572,16 +573,16 @@ def test_a_real_browser_draws_a_switching_file_in_each_mode_as_its_one_key_file(
     assert browser is not None
     place = tmp_path / "browser"
     place.mkdir()
-    started = viewing_browser._Started(browser, place, 200, 1.0)
+    started = chromium.Started(browser, place, 200, 1.0)
     taken: dict[tuple[str, str], bytes] = {}
     try:
-        started.call("Browser.getVersion", within=viewing_browser.START_SECONDS)
+        started.call("Browser.getVersion", within=chromium.START_SECONDS)
         started.open_tab()
         for key, signals in SIGNALS.items():
             started.emulate(signals)
             for name in ("switching", key):
                 started.open(pages[name].resolve().as_uri())
-                started.ask(viewing_browser.SETTLE)
+                started.ask(chromium.SETTLE)
                 clip = {"x": 0, "y": 0, "width": 200, "height": 100}
                 taken[name, key] = started.picture(clip)
     except viewing_browser.Stopped as stop:

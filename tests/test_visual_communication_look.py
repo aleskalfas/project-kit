@@ -79,6 +79,7 @@ from tests.visual_communication_project import (
     viewing,
     viewing_tool,
     viewing_browser,
+    chromium,
     islands,
     names,
     pl,
@@ -95,6 +96,7 @@ from tests.visual_communication_project import (
     "viewing",
     "viewing_tool",
     "viewing_browser",
+    "chromium",
     "islands",
     "names",
     "pipeline",
@@ -2241,7 +2243,7 @@ def write_program(path: Path) -> Path:
 
 def no_browser_here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """No browser where the step looks."""
-    monkeypatch.setattr(viewing_browser, "PLACES", {sys.platform: (str(tmp_path / "no-browser"),)})
+    monkeypatch.setattr(chromium, "PLACES", {sys.platform: (str(tmp_path / "no-browser"),)})
     monkeypatch.setenv("PATH", str(tmp_path / "no-path"))
 
 
@@ -2715,8 +2717,8 @@ def test_the_browsers_profile_lies_in_the_local_folder_and_a_run_removes_it(
 def test_a_browser_that_stops_part_way_leaves_the_page_file_a_report_and_no_image(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: dict[str, Any]
 ) -> None:
-    monkeypatch.setattr(viewing_browser, "CALL_SECONDS", 1.0)
-    monkeypatch.setattr(viewing_browser, "CLOSE_SECONDS", 0.5)
+    monkeypatch.setattr(chromium, "CALL_SECONDS", 1.0)
+    monkeypatch.setattr(chromium, "CLOSE_SECONDS", 0.5)
     root = drawing_project(tmp_path, picture=False)
     plan = {"fault": {**fault, "document": "flow.en.default.html"}}
     browser_for(root, tmp_path, PIECE, {"flow.en.default.html": "en"}, **plan)
@@ -3360,27 +3362,32 @@ def test_a_text_with_no_ink_in_one_key_alone_is_reported_in_that_key(
     ]
 
 
-def a_dark_picture_of_its_own(root: Path) -> None:
-    """`flow` whose picture takes another file in dark, as a producer can give it."""
-    folder = root / PIECE_FOLDER / "produced" / OUTPUT
-    (folder / f"{DARK_KEY}.png").write_bytes(producer.png(100, 100, (0, 0, 255, 255)))
+def no_dark_picture(root: Path) -> None:
+    """The record of the piece's picture made to map the dark key to no variant."""
+    record = root / PIECE_FOLDER / "produced" / OUTPUT / "record.yaml"
+    text = record.read_text(encoding="utf-8")
+    mapped = re.search(
+        rf"\n  {re.escape(DARK_KEY)}: \S+(?=\n)", text[text.index("combinations:") :]
+    )
+    assert mapped is not None
+    write(record, text.replace(mapped.group(), "", 1))
 
 
 def test_a_loss_in_one_key_of_a_file_is_reported_in_that_key_and_accepted_by_plugin_and_what(
     tmp_path: Path, browser: Browser
 ) -> None:
     root = html_flow(tmp_path)
-    a_dark_picture_of_its_own(root)
+    no_dark_picture(root)
     shown = run_look(root, PIECE, "--renderer", "html", "--every-key")
     assert shown.returncode == 0, shown.stderr
     [loss] = html_report(root)["losses"]
     assert (loss["key"], loss["plugin"], loss["did"], loss["accepted"]) == (
         DARK_KEY,
         "html",
-        "approximated",
+        "left-out",
         False,
     )
-    assert f"`{DARK_KEY}` takes another" in loss["why"]
+    assert f"has no variant for `{DARK_KEY}`" in loss["why"]
     assert any(
         each.startswith(f"loss: {loss['page']} (en, {DARK_KEY}): ")
         for each in shown.stdout.splitlines()
@@ -3635,11 +3642,11 @@ def test_a_loss_of_the_key_a_forced_palette_shows_lies_on_its_image(
 ) -> None:
     """The dark key is not asked for, yet the dark palette shows it, with its loss."""
     root = html_flow(tmp_path)
-    a_dark_picture_of_its_own(root)
+    no_dark_picture(root)
     shown = run_look(root, PIECE, "--renderer", "html", FORCED)
     assert shown.returncode == 0, shown.stderr
     [loss] = html_report(root)["losses"]
-    assert (loss["key"], loss[viewing.FORCED], loss["did"]) == (DARK_KEY, "dark", "approximated")
+    assert (loss["key"], loss[viewing.FORCED], loss["did"]) == (DARK_KEY, "dark", "left-out")
     assert any(
         each.startswith(f"loss: {loss['page']} (en, {DARK_KEY}, forced dark): ")
         for each in shown.stdout.splitlines()

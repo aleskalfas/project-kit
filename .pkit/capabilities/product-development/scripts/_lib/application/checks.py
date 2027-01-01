@@ -12,13 +12,14 @@ number two explorations, or two reports of one, share (`research_numbers`); what
 holds broken (`shaping_checks`), what its element tree does (`element_checks`), what its sketch
 requests do (`sketch_request_checks`), what its saved sketches and kept views do, whose pages it
 reads (`sketch_saved_checks`, `kept_view_checks`), what its field pictures do (`picture_checks`),
-what its field places do (`field_place_checks`), and what the lists of its field's models do
-(`field_model_checks`); and, as a warning, each
-judgement that needs a look (`looks`), and each Markdown copy of a report, an exploration or a
-product's shaping that differs from what it is generated from, or is missing (`copies`,
-`shaping_copy`). What is at risk, a factor's support and the findings taken against an earlier
-version are the status's, never the check's. Each finding's label is listed in the README's "The
-check"."""
+what its field places do (`field_place_checks`), what the lists of its field's models do
+(`field_model_checks`), and what its elements take after does (`takes_after_checks`), with what a
+sketch request brings of that (`sketch_brings_checks`); and, as a warning, each judgement that needs
+a look (`looks`), what an element takes after among them, and each Markdown copy of a report, an
+exploration or a product's shaping that differs from what it is generated from, or is missing
+(`copies`, `shaping_copy`). What is at risk, a factor's support and the findings taken against an
+earlier version are the status's, never the check's. Each finding's label is listed in the README's
+"The check"."""
 
 from __future__ import annotations
 
@@ -36,12 +37,14 @@ from _lib.common.root import CONFIG
 from _lib.pictures import picture_checks
 from _lib.real_use.models import field_model_checks
 from _lib.real_use.places import field_place_checks, field_places
+from _lib.real_use.takes_after import takes_after_checks
 from _lib.records import kinds
 from _lib.records.elements import element_checks, elements
 from _lib.records.references import Reference
 from _lib.records.shaping import shaping_checks, shaping_copy
 from _lib.research import copies, notes, research_numbers
 from _lib.sketches import sketches
+from _lib.sketches.brings import sketch_brings_checks
 from _lib.sketches.kept_views import kept_view_checks, kept_views
 from _lib.sketches.requests import sketch_request_checks, sketch_requests
 from _lib.sketches.saving import sketch_saved_checks
@@ -61,6 +64,7 @@ _OF_PRODUCT = (
     ids.ELEMENT_NAMESPACE,
     ids.VIEW_NAMESPACE,
     ids.FIELD_MODELS_NAMESPACE,
+    ids.TAKES_AFTER_NAMESPACE,
 )
 
 #: The kinds that keep some references below their top, each with how all it keeps are read.
@@ -79,6 +83,10 @@ _LOOKED = {
         "have it drawn again, `pkit product sketch request redraw`, or set it aside"
     ),
     ids.VIEW_NAMESPACE: "retire it, `pkit product view retire`",
+    ids.TAKES_AFTER_NAMESPACE: (
+        "change it, `pkit product element takes-after change`, or its element's words, `pkit "
+        "product element change` with `--answers`, or drop it, `drop`"
+    ),
 }
 
 
@@ -112,7 +120,7 @@ def check(root: Path) -> Report:
     found.extend(_names(held))
     found.extend(_products(held))
     found.extend(_named_nothing(held))
-    found.extend(_looks(held))
+    found.extend(_looks(root, held))
     for served_id, research in held.research.items():
         found.extend(_studies(root, research))
         served = model.served_by(research)
@@ -132,6 +140,8 @@ def check(root: Path) -> Report:
     found.extend(kept_view_checks.findings(root, held))
     found.extend(field_place_checks.findings(root, held))
     found.extend(field_model_checks.findings(root, held))
+    found.extend(takes_after_checks.findings(root, held))
+    found.extend(sketch_brings_checks.findings(root, held))
     found.extend(_copies(root, held))
     origin = "recorded" if where.recorded else "the default, not recorded yet"
     count = len(held.principles)
@@ -174,6 +184,8 @@ def _names(held: model.Holdings) -> list[Finding]:
         (held.findings, "findings", layout.FINDINGS_SUFFIX),
         (held.pictures, "pictures", layout.PICTURES_SUFFIX),
         (held.pictures_yes, "pictures' yes", layout.PICTURES_YES_SUFFIX),
+        (held.fact_reviews, "fact review", layout.FACT_REVIEW_SUFFIX),
+        (held.brought, "takes-after", layout.BROUGHT_SUFFIX),
     ):
         for served_id, record in files.items():
             if layout.name_of(record.rel) != served_id:
@@ -195,6 +207,8 @@ def _products(held: model.Holdings) -> list[Finding]:
     ]
     placed.extend(held.findings.items())
     placed.extend(held.pictures_yes.items())
+    placed.extend(held.fact_reviews.items())
+    placed.extend(held.brought.items())
     for record_id, record in placed:
         named = ids.named(record_id)
         product = named.product if named is not None else None
@@ -244,14 +258,14 @@ def _references(kind: str, record: model.Record) -> list[Reference]:
     return [each for refs in kinds.NAMES[kind] for each in refs.references(record.data)]
 
 
-def _looks(held: model.Holdings) -> list[Finding]:
+def _looks(root: Path, held: model.Holdings) -> list[Finding]:
     """Each record a judgement rests on that asks for a look at it, as a warning (DEC-002 point
     11)."""
     found: list[Finding] = []
-    for record_id, needs in looks.everything(held).items():
+    for record_id, needs in looks.everything(root, held).items():
         for look in needs.looks:
             message = (
-                f"the {ids.spoken(needs.kind)} `{record_id}` needs a look: {look.said()}; "
+                f"the {needs.spoken} `{record_id}` needs a look: {look.said()}; "
                 f"{_LOOKED.get(needs.kind, 'edit it')}, or confirm that it still holds, "
                 f"`pkit product confirm {record_id} --because <reason>`"
             )

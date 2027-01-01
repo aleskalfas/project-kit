@@ -11,9 +11,12 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/names.py
         - .pkit/capabilities/visual-communication/scripts/_lib/places.py
         - .pkit/capabilities/visual-communication/scripts/_lib/colour_steps.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/colour_mixing.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/gradient_laying.py
         - .pkit/capabilities/visual-communication/scripts/_lib/formula.py
         - .pkit/capabilities/visual-communication/scripts/_lib/layout.py
         - .pkit/capabilities/visual-communication/scripts/_lib/scene.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/scene_walk.py
         - .pkit/capabilities/visual-communication/scripts/_lib/trunks.py
         - .pkit/capabilities/visual-communication/scripts/_lib/wrapping.py
         - .pkit/capabilities/visual-communication/scripts/_lib/wrapped_rows.py
@@ -43,6 +46,7 @@ pkit:
         - tests/test_visual_communication_scene.py
         - tests/test_visual_communication_components_index.py
         - .pkit/capabilities/visual-communication/scripts/_lib/catalogue.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/component_drawings.py
         - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue.yaml
         - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue-entry.yaml
         - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue-case.yaml
@@ -187,6 +191,12 @@ pkit:
         - visual-communication:DEC-094#1
         - visual-communication:DEC-094#2
         - visual-communication:DEC-094#3
+        - visual-communication:DEC-095#2
+        - visual-communication:DEC-095#3
+        - visual-communication:DEC-095#4
+        - visual-communication:DEC-097#1
+        - visual-communication:DEC-097#2
+        - visual-communication:DEC-097#4
       artefact:
         - .pkit/capabilities/visual-communication/files.md#what-the-location-holds
         - .pkit/capabilities/visual-communication/files.md#the-library-folder
@@ -205,6 +215,7 @@ pkit:
         - .pkit/capabilities/visual-communication/files.md#fonts
         - .pkit/capabilities/visual-communication/files.md#keys-of-combinations
         - .pkit/capabilities/visual-communication/files.md#signs
+        - .pkit/capabilities/visual-communication/files.md#drawings
 ---
 
 # Components
@@ -381,6 +392,7 @@ An option takes a value from what the component declares, never a free number or
 - **An instance's family** is the family its concept maps to, where the content names one as `concept: <notation>/<concept>` ([content files](files.md#content-files)). Else it is the family, or the step of an order, that the `repeat` part that draws it as an item gives its place, which may differ from place to place ([Repeating over a list](#repeating-over-a-list-row-and-column)), else its component's `colour`, else the family of the component that places it. A state with a `colour` then replaces it. A concept the piece's notations do not hold is reported, and the instance takes its family as if it named none.
 - **An order's steps** (DEC-032 points 3 and 4). Under a word of an option, a pattern may give the places of a list colour steps instead of a family. Place k of the n places the list draws takes the colour (k − 1) / (n − 1) of the way from the order's first end to its last, and a list of one place the first end. Every item drawn counts, one that names its own component included, and an item left out counts for nothing. The foundations declare which roles are the ends and which the text on every step ([`roles.yaml`](files.md#rolesyaml)). A step paints as a family: `:colour.fill` and `:colour.line` paint with the step's colour, and `:colour.text` with the order's text. An item's concept, and a state with a `colour`, still come before its step, and an item passes its step on to what sits in it, as it would a family. Under foundations that declare no ends, a place takes no step, its item takes its family as if the pattern gave none, and the piece's check states it at the lock.
 - **How the engine spreads a step.** In Oklab, along the straight line between the two ends, each end's components multiplied by its alpha before the spread and divided by the step's alpha after, as CSS Color 4 interpolates. A step that falls outside sRGB, the range format 1 gives every colour in, comes back by CSS Color 4's gamut mapping: its lightness and hue stay, and its chroma is lowered until clipping it moves it by less than a difference anyone sees. The first and the last share are the ends exactly as given. Every step between is computed in one fixed order, and each component and its alpha are rounded to 1/10 000, half away from zero, as the scene's lengths are rounded, so the same ends give the same step on every machine. The engine spreads each combination's own ends: a step's value differs by mode, and its name does not ([What a scene holds](#what-a-scene-holds)).
+- **A step between ends with gradients** (DEC-095 point 4). Where a brand gives an order's end a `gradient` ([Gradients](files.md#gradients)), each step's fill takes one too: at each position a stop of either end holds, the mix of the two ends' colours there, by the step's share. An end with no gradient counts as its plain colour throughout. The direction is the first end's, or the last's where the first has none. A step has no `line-gradient`, so a line in its colour draws plain.
 - **What shows a step, and what may fail on one** (DEC-032 point 8). A step shows where a part paints its family's fill, or its family's line where that lies on another fill than the step. A mark painted from its family's line over its own fill, such as an edge round a box on `:colour.fill`, lies in the step's colour on the step, so it shows nothing there. A part that takes its family from its own component, such as a tag that declares one, keeps it inside a stepped item. A step may lie far in lightness from every family's fill, so two kinds of part may fall below their contrast on one, measured as drawn (*checks*, `contrast-drawn`): a part painted with a role from outside its family over the step, such as a text in `text-secondary` on `:colour.fill`, and a part painted in the order's text, `:colour.text`, over a fill from outside its family, such as a card's text on the surface. A pattern's releaser audits the library's own item components for both before a release that makes the steps its default; an item component of another library is caught at the draft's next render, as any change of look is. The starter's audit is in its README, under [*An order's steps*](libraries/starter/README.md#an-orders-steps) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
 - **Only a place takes a step** (DEC-032 point 6). A component's `colour`, a state's and a `repeat` part's family never name `order`, the key the foundations declare the order's roles under, nor one of those roles. No part of a library's component paints with an order's role by its name, which a brand tunes for steps alone. A piece's own component, and content's `override`, may point a part at one, such as a legend's swatch of the first end. Each is found when the component is read (*checks*).
 - **A run's family.** A run of a field of runs that names a concept takes that concept's family, before its instance's own. A run that names none takes its instance's family. A state with a `colour` replaces the family of each run of the instance too, a run's concept included (DEC-012 point 3).
@@ -404,11 +416,12 @@ parts:
 ```
 
 - **`tokens`** maps each token's name to `{type, default}`. The name is one segment of the name shape ([Shapes](files.md#shapes)), and the component's file gives the rest of its path, `component.<library>.<component>.<name>`, a brand's own component's under the brand's own name. The card's tokens above are `component.ui.card.fill` and `component.ui.card.gap`.
-- **Its type** is any type a role takes but `picture`. **Its default** is always given, and aliases a role of that type: an own role of the component's library, or a role of a library it builds on, the shared roles included. In a brand's own component, it aliases a role of a library whose roles the brand reaches, the shared roles included, and never one of the brand's private tokens, which is no role (DEC-044 point 1). It never aliases a component token, the component's own included, nor a role of an order, which a brand tunes for an order's steps alone (DEC-032 point 6; [The foundations](files.md#the-foundations)).
+- **Its type** is any type a role takes but `picture`. **Its default** is always given, and, save a drawing's colour, aliases a role of that type: an own role of the component's library, or a role of a library it builds on, the shared roles included. In a brand's own component, it aliases a role of a library whose roles the brand reaches, the shared roles included, and never one of the brand's private tokens, which is no role (DEC-044 point 1). It never aliases a component token, the component's own included, nor a role of an order, which a brand tunes for an order's steps alone (DEC-032 point 6; [The foundations](files.md#the-foundations)).
 - **A token names what it styles, not a part.** Several of the component's parts may read one token, such as a box's edge and a divider line that a brand restyles as one.
 - **Its own parts read it by its full path,** wherever they read a role. A paint names it, as in `fill: component.ui.card.fill`. So does a text's style, and a formula reads it as `@component.ui.card.gap` ([References](#references)). No other component reads it, and nothing a piece writes names one. A part that reads a token its own component does not declare, in a paint, a text's style or a formula, is reported as `component-token-undeclared`, and the engine keeps what the part reads, the formula included (*checks*).
 - **Its value** is a brand's, where the brand, or a base below it, reaches the library's roles and gives it one, and else its default's, as for a library's own role ([`roles.yaml`](files.md#rolesyaml)). A brand reaches a component library's roles by naming it, and a brand's as the next bullet has it ([A library's roles](files.md#a-librarys-roles)).
 - **A brand's own component's token** takes the brand's value, whether or not the brand has a base, since no base holds it. A brand built on that brand, directly or along its chain, gives it a value only where its own base opens it, and names no brand for it but its base. Under any other brand it draws at its default, in that brand's values where its default leads to one; a formula or a text's style that reads it where its default leads to none fails at the lock ([Errors](#errors), *checks*; DEC-044 points 1 to 3; [A library's roles](files.md#a-librarys-roles), [Open roles](files.md#open-roles)).
+- **A drawing's colours are tokens too.** Each colour named in a drawing that a library's component shows is a token of that component, of the type `color`. The drawing's file declares it and reads it: its default is the colour there, and the component neither declares it nor reads it ([The colours a brand gives](files.md#the-colours-a-brand-gives), DEC-097 point 2).
 - **A local component declares no token.** Where it would want one, let its parts read the role the token's default would alias.
 
 ### Parts
@@ -835,19 +848,26 @@ A primitive's properties lie in its own mapping, under SVG's names.
 | `ellipse` | `fill`, `stroke`, `stroke-width` | an ellipse in its frame |
 | `text` | `content` or `fact` (one of the two required), `style` (required), `fill`, `sign`, `ground`, `text-anchor` | the text of a field or of a fact of its export, in lines, each run in its own role and paint, with its sign and its ground |
 | `line` | `stroke` (required), `stroke-width`, `rx`, `marker-start`, `marker-end` | a straight line from `x1 y1` to `x2 y2`, or a connector between its component's ends, its turns round at `rx` |
-| `image` | `produced`, `content`, `file` or `role` (exactly one required) | the picture of a produced output of the piece, a picture file, or the file the brand gives a picture role |
+| `image` | `produced`, `content`, `file` or `role` (exactly one required) | the picture of a produced output of the piece, a picture file, a drawing, or the file the brand gives a picture role |
 | `sign` | `fill`, `stroke`, `stroke-width` | the sign of the concept whose colour family its instance takes |
 
 - **A paint,** `fill` or `stroke`, is a colour role's token path, `:colour.<member>`, or a switch. `stroke-width` and `rx` are formulas that give a length.
+- **What takes a gradient** (DEC-095 point 3). Where a brand gives a colour a gradient ([Gradients](files.md#gradients)), a component names the role as before, and the part decides:
+  - **The fill of a box or an ellipse** takes the colour's `gradient`, across its own frame.
+  - **Its edge,** its `stroke`, takes the fill's gradient, over the same frame, where the two share one colour and one `gradient`, as a step's always do. Any other edge is plain.
+  - **A line or a connector** takes the colour's `line-gradient`, straight from its start to its end, whatever way it bends. Its arrowhead takes the gradient's colour at its end of the line.
+  - **Some lines cannot carry one:** a line of a group drawn on a shared trunk ([Ties and connectors](#ties-and-connectors)), one with a stretch that runs back against the gradient, and one whose two ends meet. Each draws plain, which is reported as a loss, `approximated` (*outputs*).
+  - **All else is plain:** a text, a sign, the ground behind a run, and a fill or a line whose colour lacks the key for it.
 - **A text** shows the field `content` names, or the fact `fact` names ([Parts](#parts)), in the typography role `style` names. A text that shows a field of runs draws each run in the role and the paint its style chooses ([Switches](#switches)). Such a text alone takes `sign` and `ground`, each a value or a switch on the run styles (DEC-036 point 3). `sign`, `true` or `false`, the default, says whether a run that names a concept with a sign draws it before its text, in the run's paint. `ground`, a paint or `null`, the default, paints a ground behind the run, and is the fill the run is measured against. A text that takes neither draws every run as before. Their lengths come from the foundations' roles `space.sign-gap`, `space.ground-room` and `space.ground-corner` ([The foundations](files.md#the-foundations)). How a text shows a list of paths is in [Fields](#fields). Its height is always its measured text's: a text that gives a `height` is reported as a value with two owners. With a `width`, its lines are broken to that width; without one, each paragraph is one line, and the text is as wide as its widest. `text-anchor` is `start`, the default, `middle` or `end`: where each line stands in the text's width.
 - **A line's frame** comes from its ends: it starts at the lesser of the two `x` and of the two `y`, and is as wide and as tall as the distance between them. A connector's frame holds every point of its route.
 - **An arrowhead,** `marker-start` or `marker-end`, is `none`, the default, or `arrow`, or a switch. It is drawn at that end of the line, pointing away from it, in the line's stroke. It is five widths of the line's stroke long, and as wide at its base. The line stops at the head's base, so its tip lies where the line ends, at either end. A head longer than its leg leaves the line a hundredth of a px of the leg, to point along, and its tip then lies past the end. Two heads on a line of one leg share it, each taking at most half.
 - **An image** names exactly one of four properties, each a source of its picture (DEC-025 point 1):
   - **`produced`** names a field whose value is a produced output of the piece (*outputs*).
   - **`content`** names a field whose value is the bare name of a picture file of the piece ([Content files](files.md#content-files)). A field the content leaves empty draws nothing, and the part has zero size at its place.
-  - **`file`** gives the bare name of a picture file of the component's own library ([Picture files](files.md#picture-files)).
+  - **`file`** gives the bare name of a picture file of the component's own library ([Picture files](files.md#picture-files)), or of a drawing there, an SVG file such as `cover.svg` ([Drawings](files.md#drawings)). A local component's name finds a file of the piece.
   - **`role`** names a picture role, such as `picture.logo`. The image shows the file the brand gives that role, in each mode and at each size ([Picture roles](files.md#picture-roles)).
 - **An image's frame.** It needs a `width`. Where it gives no `height`, its height keeps the picture's proportions. A picture role's files share one proportion at each size, so its height is the same in every value mode. The picture is drawn whole, centred, as large as its frame allows, at every size (DEC-025 point 6). A produced output's points are mapped into the frame the same way. The variants of one picture share one pixel size and the same points, and the engine reads the first variant key in order.
+- **A drawing** is shown by the picture `pkit visual produce` makes of it, in the colours the brand gives. The component writes no more than the file's name, and a piece that shows it writes nothing. Its height keeps the drawing's proportions. It keeps its place before its picture is made, so a render measures the frame the picture is made for (*A drawing's output* in *What is made from a piece*). It exposes no points.
 - **An image not drawn.** An output the piece lacks is not drawn, and is reported. So is a picture file that is missing or cannot be read ([Picture files](files.md#picture-files)).
 - **A picture role the brand gives no file** is not drawn, and the part has zero size at its place. No piece takes a finding for it, since no brand owes one.
 - **A `role` that names no picture role** is refused in the component, whether it names no role or a role of another type.
@@ -1100,6 +1120,8 @@ A `box`, an `ellipse` and a `line` add their paints and lengths, and a line its 
 - **`attached`:** for each end, `start` and `end`, the trace id of the element it meets, with the `side` it meets, or the image part with the `point` it ends at.
 - **Its ends' sources:** the end fields that name them, such as `content:body.links[plan-build].from`.
 
+A line that can carry no gradient, by its geometry alone, adds `no-gradient`, why: `shares-trunk`, `runs-back` or `ends-meet` ([Primitives](#primitives), DEC-095 point 3). It is the same in every mode, so no renderer works it out again.
+
 A `path`, which a sign part draws, adds these (DEC-036 point 1):
 
 - **`d`:** its concept's sign, mapped into its frame by the engine, in SVG's path data. It holds absolute moves, lines, cubic curves and closes, `M`, `L`, `C` and `Z`, its numbers in its parent's frame, as a line's ends are, rounded to 1/100 px. A quadratic curve is the cubic it is, and an arc the cubics that draw it, each a quarter of a turn at most. So a renderer knows no sign by name, and reads no other command.
@@ -1116,6 +1138,7 @@ A `text` adds the rest of what [Text](#text) describes:
 An `image` adds `preserveAspectRatio` (`xMidYMid meet`), and what it shows (DEC-025 point 7):
 
 - **A produced output:** `output`, `variants` by key with each file and pixel size, and `points` mapped into its frame.
+- **A drawing:** as a produced output, under the name of the output its picture is kept as, with no `variants` until the picture is made, and no `points`.
 - **A picture file:** `file`, its bare name, and `library`, where it lies: `piece`, or the library's version as `<library>@<version>`. It holds no variants and no points.
 - **A picture role:** `role`, its token path. It holds no file, no variants and no points, so one scene serves every value mode.
 

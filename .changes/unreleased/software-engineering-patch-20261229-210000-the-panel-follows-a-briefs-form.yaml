@@ -1,0 +1,6 @@
+component: software-engineering
+kind: patch
+body: >
+  The code, docs and security reviewers follow a brief that asks for more than
+  their verdict's form, such as two answers about the change, or that has them
+  say they could not review it (#4215).

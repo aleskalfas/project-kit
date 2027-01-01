@@ -26,6 +26,7 @@ pkit:
         - "software-engineering:DEC-005#10"
         - "software-engineering:DEC-002#4"
         - "software-engineering:DEC-012"
+        - "software-engineering:DEC-013#2"
         - "software-engineering:DEC-016#1"
         - "software-engineering:DEC-016#2"
         - "software-engineering:DEC-016#3"
@@ -61,7 +62,7 @@ pkit:
 
 **Other actors:**
 
-- **AI agent** (`core:ACT-ai-agent`): the `software-engineer` agent, which builds the change. While it builds, it runs the tests of what the change changes and the project's fast checks ([RS-SWE-001](../../../../../../.pkit/capabilities/software-engineering/rule-sets/swe.md#rs-swe-001--while-building-run-the-tests-of-what-you-changed)). Where the project installed a capability for a language it writes, the agent also runs the code checks.
+- **AI agent** (`core:ACT-ai-agent`): the `software-engineer` agent, which builds the change. While it builds, it runs the tests of what the change changes and the project's fast checks ([RS-SWE-001](../../../../../../.pkit/capabilities/software-engineering/rule-sets/swe.md#rs-swe-001--while-building-run-the-tests-of-what-you-changed)). Where the project installed a capability for a language it writes, the agent also runs the code checks. The agent runs them too on a change that adds a file of a web page.
 - **Merge authoriser** (`core:ACT-merge-authoriser`): decides at the merge on a change that the check of libraries fails, as variant 3k says.
 
 **Preconditions:** None.
@@ -103,6 +104,7 @@ pkit:
 - **3i.** On the path of 3b, the change copies code, such as twelve statements from one file into another. The code checks fail on the copy the change wrote, and its finding names the code it copied, which carries no finding. A copy already in the base is still reported, and does not fail the code checks, also where the change reformats it ([software-engineering DEC-012](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-012-copy-findings-by-origin.md)). The agent shares the code, or excepts the copy with its reason, and the path goes on at 3b.
 - **3j.** The change adds a library, with its line in the project's table ([DEC-016 point 1](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-016-technology-choices.md#1-the-table)). The project runs the check of libraries on the change ([DEC-016 point 3](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-016-technology-choices.md#3-the-check)). The library and every package it brings in pass, within the bounds the developer set, such as the licences allowed ([COR-081 point 1](../../../../../../.pkit/decisions/core/COR-081-libraries-handed-to-an-agent.md#1-the-person-declares-the-chooser-and-its-bounds)). The path goes on at step 4.
 - **3k.** On the path of 3j, a package fails, such as one whose name is a letter away from a more used package's. The check of libraries also fails where a service it reads does not answer. It names what failed, and the change waits for the merge authoriser, who decides at its merge ([COR-081 point 4](../../../../../../.pkit/decisions/core/COR-081-libraries-handed-to-an-agent.md#4-the-check)). The path goes on at step 4.
+- **3l.** The change adds a file of a web page, such as `index.html`, and no kind of software the project declared covers it. The agent runs the code checks, also where the project installed no language's checks. They warn of each such file and fail nothing ([software-engineering DEC-013 point 2](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-013-pages-by-kind-of-software.md#2-a-project-declares-its-kinds-once-in-a-file-of-its-own)). The agent's hand-off names a later Task that declares the kind, as `UC-001` variant 3d says, and the path goes on at step 4.
 
 
 - **4a.** The project runs its full suite neither on each change before it lands, nor as 4b says. The agent runs the full suite once before it hands the change on, or says that it could not ([RS-SWE-001](../../../../../../.pkit/capabilities/software-engineering/rule-sets/swe.md#rs-swe-001--while-building-run-the-tests-of-what-you-changed)). The path goes on at step 5.

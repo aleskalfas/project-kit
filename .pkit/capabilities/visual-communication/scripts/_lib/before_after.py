@@ -35,7 +35,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from _lib import code, copies, exports, layout, places, rebranding, tokens
+from _lib import code, copies, exports, layout, places, rebranding, shown_drawings, tokens
 from _lib import pipeline as pl
 from _lib.env import MissingFont
 from _lib.files import Change, FileError, refuse_links
@@ -102,7 +102,7 @@ def drawing(
             found.update(pl.preview_files(name, language, key, drawn.pages))
         return Side(
             found,
-            stale=_stale(project, built),
+            stale=_stale(project, shown_drawings.needed(results, piece.exports), built),
             facts=exports.shown_stand_ins(results),
             unfollowed=rebranding.unfollowed(results),
         )
@@ -249,14 +249,16 @@ def _why(before: Side, after: Side) -> str:
     return "; ".join(said)
 
 
-def _stale(project: pl.Project, built: Path) -> dict[str, list[str]]:
-    """Each produced picture the project's scenes read that is stale under its lock, with
-    what changed, and each that is missing, with why. Git ignores the location `built`, so a
-    picture's inputs are read through the project's own `Held`, which lists its files as
-    they lie."""
+def _stale(
+    project: pl.Project, drawings: Mapping[str, shown_drawings.Needed], built: Path
+) -> dict[str, list[str]]:
+    """Each produced picture the project's scenes read, the `drawings` they show among them, that
+    is stale under its lock, with what changed, and each that is missing, with why. Git ignores
+    the location `built`, so a picture's inputs are read through the project's own `Held`, which
+    lists its files as they lie."""
     stale = {
         output: [change.replace(f"{built}/", "") for change in changes]
-        for output, changes in exports.stale_outputs(project, project.held).items()
+        for output, changes in exports.stale_outputs(project, drawings, project.held).items()
     }
     return {**stale, **{output: [why] for output, why in project.env.missing.items()}}
 

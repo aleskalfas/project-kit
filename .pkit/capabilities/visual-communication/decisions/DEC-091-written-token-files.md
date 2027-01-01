@@ -28,7 +28,7 @@ A brand keeps its tokens as DTCG token files and its modes as one Resolver docum
 
 ### 2. What the files hold
 
-- **Every token the document of values holds** (DEC-005 point 7), at the brand's value or at its default, a default kept as its alias.
+- **Every token the document of values holds** (DEC-005 point 7), at the brand's value or at its default, a default kept as its alias or, for a drawing's colour, as its value (refinement per [visual-communication:DEC-097-svg-drawings] point 2).
 - **The private tokens they alias,** directly or through each other, each carrying the *private mark*, `"$extensions": {"pkit.visual-communication": {"private": true}}`, under the group DEC-004 point 7 reserves, as `private.<brand>.<path>`, `<path>` being its path in its brand's files.
 - **Paths:** a private token's path, and every alias to it, is rewritten to that group. An exported token, and every alias to it, keeps its path.
 - **Each token keeps its `$type`, `$value`, alias, `$description` and `$deprecated`.** A value is in its canonical DTCG form. No other extension goes out.
@@ -49,6 +49,7 @@ A brand keeps its tokens as DTCG token files and its modes as one Resolver docum
 
 - **A picture role,** such as the logo, is left out, reported as a loss known before the writer runs.
 - **A font family** gives its names. Leaving its files out is reported the same way.
+- **A colour's gradient** is left out, reported as approximated by its plain colour (refinement per [visual-communication:DEC-095-brand-gradients] point 7).
 
 ### 6. The files the writer owns
 

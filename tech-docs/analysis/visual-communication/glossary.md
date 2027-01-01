@@ -146,13 +146,14 @@ TERM-final:
 TERM-helper-script:
   name: helper script
   status: active
-  definition: "project's own program, run while a piece is prepared and never while it is drawn, that writes a local component or a picture for it"
+  definition: "project's own program, run while a piece is prepared and never while it is drawn, that writes a local component or a picture for it, and no script that wrote a drawing's file"
   pkit:
     friction:
       anchors:
         record:
           - visual-communication:DEC-001#8
           - visual-communication:DEC-006#1
+          - visual-communication:DEC-097#8
 TERM-layout:
   name: layout
   status: active
@@ -532,6 +533,7 @@ The words of the domain and what each means. A term's id is stable, and its name
 **Distinctions:**
 
 - **Renderer:** draws a piece each time it is shown. A helper script runs only while the piece is prepared, and what it writes is checked like any data.
+- **A script that wrote a drawing:** no helper script. The drawing's file is art a person or the designer keeps, and the piece owes no record of how it was written.
 
 ## TERM-layout — layout
 

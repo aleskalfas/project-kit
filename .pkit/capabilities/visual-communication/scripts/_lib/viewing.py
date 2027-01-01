@@ -107,11 +107,11 @@ from _lib import (
     viewing_tool,
 )
 from _lib import pipeline as pl
+from _lib.browser_choice import browser_named
 from _lib.checks import draws_ground
 from _lib.env import MissingFont
 from _lib.plugins import seam
-from _lib.reading import ReadError, read_yaml
-from _lib.root import CAPABILITY, CONFIG, LOCAL
+from _lib.root import CAPABILITY, LOCAL
 from _lib.scene import SceneResult, anchor, given_width, line_count
 from _lib.scene_checks import LANGUAGES, SIZES, Found, SceneCheck
 
@@ -133,10 +133,6 @@ SMALLEST_TEXT = 10.0
 SVG = "svg"
 HTML = "html"
 RENDERERS = (SVG, HTML)
-
-#: The configuration's key that names the browser the HTML renderer's pages are drawn
-#: through, in place of the first one found (DEC-020 point 7).
-BROWSER_KEY = "browser"
 
 #: What the report says of an image whose page draws no ground: through the SVG renderer it
 #: lies on white, and through the HTML renderer on the browser's own ground in the mode drawn
@@ -392,35 +388,6 @@ def folder_of(name: str, renderer: str) -> str:
     root: `<piece>/` for the SVG renderer's, and `<piece>.<renderer>/` beside it for another's,
     a name no piece can take, since a piece's name holds no `.` (DEC-020 point 5)."""
     return f"{FOLDER}/{name}" if renderer == SVG else f"{FOLDER}/{name}.{renderer}"
-
-
-def browser_named(root: Path) -> Path | None:
-    """The browser the configuration names under `BROWSER_KEY`, or None, where the step takes
-    the first it finds (DEC-020 point 7). No flag and no environment variable names one, so
-    the choice lies in a file the project reviews. A path that starts `~/` lies in the home
-    folder, and a relative one below the project root. Raises Refused where the configuration
-    cannot be read, or names no path there."""
-    target = root / CONFIG
-    if not target.is_file():
-        return None
-    try:
-        data = read_yaml(target)
-    except ReadError as exc:
-        raise pl.Refused(f"{CONFIG} cannot be read: {exc}") from exc
-    if data is None:
-        return None
-    if not isinstance(data, dict):
-        raise pl.Refused(f"{CONFIG} is not a mapping; fix it first")
-    if BROWSER_KEY not in data:
-        return None
-    value = data[BROWSER_KEY]
-    if not isinstance(value, str) or not value:
-        raise pl.Refused(
-            f"{CONFIG} records `{BROWSER_KEY}: {value!r}`, which names no program: write the "
-            f"path of the browser there, or remove the line"
-        )
-    path = Path(value).expanduser()
-    return path if path.is_absolute() else root / path
 
 
 def browser_found(root: Path) -> dict[str, Any]:
@@ -1004,7 +971,8 @@ class _Made:
                 "elements": frames(page, width, height, region),
             }
         )
-        ground = draws_ground(page, pl.colours_at(self.document, key, scene))
+        lit = self.project.colour_gradients()
+        ground = draws_ground(page, pl.colours_at(self.document, key, scene, lit))
         (self.first_screens if first else self.images).append(
             {
                 **at,
@@ -1037,7 +1005,8 @@ class _Made:
             for number in numbers
             for element in _elements(pages[number - 1])
         }
-        known = checks.losses(scene, declared)
+        colours = checks.colours_of(self.project, scene)
+        known = checks.losses(scene, declared, colours)
         for loss in (*known, *(each for each in losses if each not in known)):
             if loss.what in owners:
                 self.losses.append(

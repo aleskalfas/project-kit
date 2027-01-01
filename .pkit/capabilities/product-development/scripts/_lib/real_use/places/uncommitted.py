@@ -1,12 +1,12 @@
 """What a file names that no commit holds yet (product-development DEC-014 point 5; DEC-012 point
 3). Were the file committed first, that commit would name what it does not hold, so the commands
-that write it say that it waits. Where version control leaves the file out, or there is none,
-nothing waits."""
+that write it say, in one list, which files go into one commit with it. Where version control
+leaves the file out, or there is none, nothing waits."""
 
 from __future__ import annotations
 
 import subprocess
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -17,25 +17,30 @@ from _lib.real_use.models import field_models
 from _lib.real_use.places import field_places
 
 
-def lines(root: Path, rel: str, named: Mapping[str, Mapping[str, str]]) -> list[str]:
-    """What to say of each other file that the file `rel` waits with. `named` holds what `rel`
-    names, by the file that holds it, each id with its name. Raises Refused where git does not say
-    what is committed."""
+def lines(
+    root: Path, rel: str, named: Mapping[str, Mapping[str, str]], beside: Sequence[str] = ()
+) -> list[str]:
+    """The one line that lists the files the file `rel` goes into one commit with: those written
+    `beside` it, and each that holds what `rel` names and no commit does. `named` holds what `rel`
+    names, by the file that holds it, each id with its name. Nothing where there is no such file.
+    Raises Refused where git does not say what is committed."""
     try:
         if listing.left_out(root, rel):
             return []
     except listing.ListingFailed as exc:
         raise Refused(f"git does not say what is committed: {exc}") from exc
-    told: list[str] = []
+    together = dict.fromkeys(beside)
+    waits: dict[str, None] = {}
     for other, names in named.items():
         committed = _committed(root, other)
-        waits = [name for each, name in names.items() if each not in committed]
-        if waits:
-            told.append(
-                f"Not to commit yet, or only together with `{other}`: `{rel}`, which names what "
-                f"no commit holds yet: {'; '.join(waits)}."
-            )
-    return told
+        if lacks := [name for each, name in names.items() if each not in committed]:
+            together[other] = None
+            waits |= dict.fromkeys(lacks)
+    if not together:
+        return []
+    listed = ", ".join(f"`{each}`" for each in (rel, *together))
+    since = f", since `{rel}` names what no commit holds yet: {'; '.join(waits)}" if waits else ""
+    return [f"To commit together, in one commit: {listed}{since}."]
 
 
 def _committed(root: Path, rel: str) -> frozenset[str]:

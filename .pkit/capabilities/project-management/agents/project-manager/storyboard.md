@@ -11,7 +11,7 @@ consumers:
 
 This storyboard covers the **autonomous batch-planning flow** the `project-manager` agent runs when a user supplies fuzzy intent + reference material and wants the work sliced into issues filed correctly. The flow is one variation of the agent's PM-direction mode per [project-management:DEC-029-project-manager-agent-shape]; the user does not name it explicitly, the agent infers it from the request shape.
 
-Scenarios 12 and 13 walk one round of each loop a seat's role runs, a planner's and a worker's, through the pm skill's `work-loop` sub-procedure ([project-management:DEC-059-topology-of-seats] point 8). There the seat's role sets the direction, in place of inference from the request. Scenario 14 walks a worker's later round: a pull request that conflicts with the default branch, a fix round, and a pull request that a released seat left in Review. Scenario 15 walks a plan whose Tasks share a file, planned as one Task ([project-management:DEC-066-fold-tasks-that-share-a-file]).
+Scenarios 12 and 13 walk one round of each loop a seat's role runs, a planner's and a worker's, through the pm skill's `work-loop` sub-procedure ([project-management:DEC-059-topology-of-seats] point 8). There the seat's role sets the direction, in place of inference from the request. Scenario 14 walks a worker's later round: a pull request that conflicts with the default branch, a fix round, and a pull request that a released seat left in Review. Scenario 15 walks a plan whose Tasks share a file, planned as one Task ([project-management:DEC-066-fold-tasks-that-share-a-file]). Scenarios 16 and 17 walk how many runs the agent keeps going at once ([project-management:DEC-082-pace-of-subagents]): a worker's, whose pace is lowered while they run, and those of a session with no seat.
 
 Where software-engineering is installed, every plan at the gate carries one line, "Design brief: yes" or "Design brief: no, because …" ([software-engineering:DEC-020-design-brief] point 1). Scenario 12 walks a plan with a brief. The other scenarios run in a project without that capability, so their plans carry no such line.
 
@@ -442,7 +442,7 @@ A session starts in a clone for the planner's seat of the project's topology, an
 
 - The default branch holds a topology of three seats: `planner`, the organizer seat, and two worker seats with no scope, `worker-a` and `worker-b`. No clone holds the planner's seat, and this clone holds none.
 - The work's Tasks would share two choices that nothing settles yet: the web framework, and the layout of the report modules. No open foundation lists either.
-- software-engineering is installed, and the project deploys the `architect` agent. No design brief stands.
+- software-engineering is installed, and the project deploys the `architect` agent. No design brief stands, and the project declares no kind of software.
 - The handoff note schedules the work in Milestone 3, which is open.
 - The use-case point is off, as in Scenario 1.
 
@@ -452,25 +452,26 @@ A session starts in a clone for the planner's seat of the project's topology, an
 >
 > **project-manager:** *Listing the seats…* *Taking the seat planner…* I hold seat 1, the planner's, and both worker seats are free. *Reading the handoff note…*
 >
-> **project-manager:** *Naming the shared choices…* The slices would share two choices that nothing settles yet: the web framework, and the layout of the report modules. So this first plan files the foundation only. The framework is a main choice of the system, so T1 is a design brief: the architect writes how the service works, on which framework and why, for you to accept. T2 then builds a walking skeleton on it, which settles the layout. *Invoking critic on the plan…* Show me the full plan?
+> **project-manager:** *Naming the shared choices…* The slices would share two choices that nothing settles yet: the web framework, and the layout of the report modules. So this first plan files the foundation only. The framework is a main choice of the system, so T1 is a design brief: the architect writes how the service works, on which framework and why, for you to accept. The work also brings a new kind of software, a web service. T2 declares it in the folder the brief gives it, so that good practice for web services binds before any code is written. T3 then builds a walking skeleton on the brief, which settles the layout. *Invoking critic on the plan…* Show me the full plan?
 >
 > **User:** Yes.
 >
-> **project-manager:** *Renders the slicing table, with each shared choice and its judgement.* Design brief: yes. On approval, T1 and T2 go to Backlog under Milestone 3, where a worker may take T1 at once. The four slices wait in the EPIC's outline for a second plan, once you close the foundation's Feature. Approve, revise, or cancel?
+> **project-manager:** *Renders the slicing table, with each shared choice and its judgement.* Design brief: yes. New kind of software: a web service, declared by T2. On approval, T1, T2 and T3 go to Backlog under Milestone 3, where a worker may take T1 at once. The four slices wait in the EPIC's outline for a second plan, once you close the foundation's Feature. Approve, revise, or cancel?
 >
 > **User:** Approve.
 >
-> **project-manager:** Filed #301 (EPIC), #302 (the foundation's Feature), #303 (T1) and #304 (T2, after #303), each with no owner. #303 and #304 are in Backlog at High priority, so a worker can take #303, the design brief, now. I'll plan the slices once you close #302, which waits on your acceptance of the brief and on T2's merge.
+> **project-manager:** Filed #301 (EPIC), #302 (the foundation's Feature), #303 (T1), #304 (T2, after #303) and #305 (T3, after #304), each with no owner. All three Tasks are in Backlog at High priority, so a worker can take #303, the design brief, now. I'll plan the slices once you close #302, which waits on your acceptance of the brief, on T2's merge, by which you accept the declaration's text, and on T3's merge.
 
 ### Behind the scenes
 
 - `pkit pm seats` lists the seats, none marked as this clone's. The person named the seat, so the session was started for one: `pkit pm take-seat planner --agent project-manager`. Its `role:` line reads `planner`: the planner's loop, in PM direction.
-- Batch planning reads the seats, then names the shared choices before it slices. Both are open: the framework is settled by T1's design brief, and the layout by T2's skeleton. The framework is a main choice, so the plan says "Design brief: yes". Had the slices shared the layout alone, it would say "Design brief: no, because the one open choice is a convention, which the skeleton settles".
+- Batch planning reads the seats, then names the shared choices before it slices. Both are open: the framework is settled by T1's design brief, and the layout by T3's skeleton. The framework is a main choice, so the plan says "Design brief: yes". Had the slices shared the layout alone, it would say "Design brief: no, because the one open choice is a convention, which the skeleton settles".
+- The work brings one kind of software the project's declaration does not cover, a web service, which software-engineering's list of kinds names as `web-service`. So the plan names it, and T2, between the brief and the skeleton, declares it in the folder T1's brief gives it, in a change that holds no code ([software-engineering:DEC-015-kinds-declared-by-engineer] points 2 and 3). A kind the list lacks would get no Task, and the gate would say so (point 1).
 - The gate shows each choice's judgement, which the person may overrule, and which Tasks go to Backlog on approval. No `gh` mutation happens before the approval.
-- On approval, the EPIC, the Feature, T1 and T2 are filed in that order. From a planner's seat, `create-issue` writes no owner. T2's `## Dependencies` names #303, and the Feature's `## Shared choices` lists the two choices. One of T1's acceptance criteria is that the person accepts the brief, never a delegate. The EPIC's body holds the intent and the line "Design brief: yes", and `edit-issue` then names #302 in its `## Outline of the slices`.
-- `pkit pm promote-issue 303 --milestone 3 --reason "<the person's approval of the plan>"`, and the same for #304, puts both in Backlog, where workers take them. The person's approval at the gate is the authorisation those moves need.
+- On approval, the EPIC, the Feature, T1, T2 and T3 are filed in that order. From a planner's seat, `create-issue` writes no owner. T2's `## Dependencies` names #303, and T3's names #304. The Feature's `## Shared choices` lists the two choices. One of T1's acceptance criteria is that the person accepts the brief, never a delegate. T2's body names the kind, and says that the person accepts the declaration's text in authorising the merge. The EPIC's body holds the intent and the line "Design brief: yes", and `edit-issue` then names #302 in its `## Outline of the slices`.
+- `pkit pm promote-issue 303 --milestone 3 --reason "<the person's approval of the plan>"`, and the same for #304 and #305, puts all three in Backlog, where workers take them. The person's approval at the gate is the authorisation those moves need.
 - The planner takes no Task, and closes a container only on the person's authorisation. Closing #302 is the person's to authorise.
-- A later round, once #302 has closed, plans the slices: the planner reads #301's body, and slices against T1's accepted brief and T2's merged skeleton, through a gate of their own. That plan says "Design brief: no, because the accepted brief settles the main choices". The outline then names each slice by number.
+- A later round, once #302 has closed, plans the slices: the planner reads #301's body, and slices against T1's accepted brief and T3's merged skeleton, through a gate of their own. That plan says "Design brief: no, because the accepted brief settles the main choices". The outline then names each slice by number.
 - Once the last slice has closed, the agent posts the work's summary on #301 before it asks the person to close it: what was decided without them, each library added, and what changed in the brief ([software-engineering:DEC-020-design-brief] point 7).
 
 ## Scenario 13: A worker's round
@@ -482,6 +483,7 @@ A platform starts a session in a sandbox's clone, with `PKIT_AGENT=project-manag
 ### Preconditions
 
 - The topology of Scenario 12, with `worker-a` free, and no seat held by this clone.
+- Agents review the project's changes, and its configuration sets no `subagents`.
 - #320 "Export a report as CSV", a slice of the second plan, is in Backlog with no owner, and names no open issue among its dependencies. #321 names #320 among its own.
 
 ### Walkthrough
@@ -492,7 +494,9 @@ A platform starts a session in a sandbox's clone, with `PKIT_AGENT=project-manag
 >
 > **project-manager:** *Reading #320, its EPIC and the framework record…* *Building…* Its tests and checks pass, and both its acceptance criteria are met. *Opening the pull request…* PR #330 is ready for review, and #320 is in Review.
 >
-> **project-manager:** *Taking the next ready Task…* No Task is ready for this clone, since #321 waits on #320. I'm ending the loop, and keeping the seat. The merge of PR #330 is yours.
+> **project-manager:** *Taking the next ready Task…* No Task is ready for this clone, since #321 waits on #320. PR #330's checks have passed, so its review is next. I run up to 4 at once, which is the project's ceiling. *Starting its review, its three reviewers at once…* All three approve.
+>
+> **project-manager:** Nothing else is ready, so I'm ending the loop, and keeping the seat. The merge of PR #330 is yours.
 
 ### Behind the scenes
 
@@ -502,7 +506,8 @@ A platform starts a session in a sandbox's clone, with `PKIT_AGENT=project-manag
 - `pkit pm show-issue 320`, then #320's body, its EPIC's body and the record its foundation settled. The build follows the project's conventions, tests and checks, and the skeleton's patterns.
 - `pkit pm check-criterion 320 1 2` ticks the criteria met. The answers the change check asks are written, and the work is committed and pushed.
 - `pkit pm open-pr 320 --draft --body-file <file>`, then `pkit pm review-work 320`, which checks the body, makes the pull request ready and moves #320 to Review.
-- `pkit pm next-task --yes` again exits 5, since #321 names #320, which is still open. The loop ends, and the seat stays taken, so a new session in this clone takes it up.
+- `pkit pm next-task --yes --after 320` exits 5, since #321 names #320, which is still open. The review of #320 is still due, so the loop goes on: `pkit pm seats` shows the pace, `pace 4, the ceiling`, which the agent says once, and `pkit pm review-pr 320 --parallel 4` runs the review.
+- Once the review has ended with nothing to mend, the loop ends. The seat stays taken, so a new session in this clone takes it up.
 - The worker merges nothing. The person lands PR #330 through the merge gate, or asks the worker to, and authorises the merge of its head. A verdict on PR #330 that asks for changes comes first in the next round, fixed on #320's branch.
 
 ## Scenario 14: A worker's later round
@@ -523,13 +528,13 @@ A new session starts in the clone of Scenario 13, which holds seat 2, `worker-a`
 >
 > **project-manager:** *Listing the seats…* *Taking up seat 2, `worker-a`…* *Reading my pull requests in Review…* PR #330 conflicts with `main`, and on PR #332 the code reviewer asks for changes. I'll mend both before I take a Task.
 >
-> **project-manager:** *Merging `main` into #320's branch…* I resolved one conflict in the report module, the checks pass, it's pushed, and I asked for its review again. *Fixing PR #332's blocking finding…* Fixed and pushed, and I answered its advisory finding in the body. Both wait for your landing again.
+> **project-manager:** *Merging `main` into #320's branch…* I resolved one conflict in the report module, the checks pass, it's pushed, and I asked for its review again. *Fixing PR #332's blocking finding…* Fixed and pushed, and I answered its advisory finding in the body. Each gets its review again once its checks pass, and then waits for your landing.
 >
-> **project-manager:** *Taking the next ready Task…* No Task is ready for this clone, so I'm ending the loop and keeping the seat.
+> **project-manager:** *Taking the next ready Task…* No Task is ready for this clone. The checks of both pull requests have passed, so their reviews are next. I run up to 4 at once, which is the project's ceiling. *Starting the review of #320…* *Starting the review of #322 in the slots left…* All approve, so I'm ending the loop, and keeping the seat. Both merges are yours.
 >
 > **User:** Take over #325 too. It was `worker-b`'s, and its PR #340 is still in Review.
 >
-> **project-manager:** *Fetching #325's branch…* PR #340 of `worker-b`, the seat you released, is mine to mend from now on. It merges cleanly, and no reviewer has judged it yet, so it waits for your landing. #325 stays with no owner, since a hand-over moves no claim between clones yet.
+> **project-manager:** *Fetching #325's branch…* PR #340 of `worker-b`, the seat you released, is mine to mend from now on. It merges cleanly, and no reviewer has judged it yet, so its review is next. #325 stays with no owner, since a hand-over moves no claim between clones yet.
 
 ### Behind the scenes
 
@@ -537,7 +542,7 @@ A new session starts in the clone of Scenario 13, which holds seat 2, `worker-a`
 - The clone's Task branches are `feat/320-export-csv` and `feat/322-csv-headers`, and `pkit pm show-issue` reads both Tasks in Review. `pkit pm show-pr feat/320-export-csv` reads `mergeable: CONFLICTING`. `pkit pm show-pr feat/322-csv-headers` reads a `CHANGES_REQUESTED` that is not marked stale.
 - The conflict comes first. `git fetch origin`, then `git merge origin/main` on #320's branch, the conflict resolved, the checks run, and `git push` once `pkit pm seats` still marks the seat, then `pkit pm review-work 320` again, the command last run for it, so its review goes on without the person. Never a rebase or a force-push, since either rewrites the head the reviewers judged. The resolved conflict is an edit, so the person's landing reviews the new head, and they authorise it afresh.
 - The fix round follows. `pkit pm show-pr feat/322-csv-headers --field review` gives the findings, and only the `[block]` one is fixed, on #322's branch. `pkit pm edit-pr 332 --body-file <file>` answers the `[advisory]` one in the body.
-- `pkit pm next-task --yes` exits 5. It never offers #325, which is in Review, outside the pool (DEC-059 point 7). A released seat's pull request in Review is the person's to land or hand over, so the worker waits for the person to tell it.
+- `pkit pm next-task --yes` exits 5. It never offers #325, which is in Review, outside the pool (DEC-059 point 7). A released seat's pull request in Review is the person's to land or hand over, so the worker waits for the person to tell it. The reviews of its own two pull requests are still due, so the loop goes on with them, as in Scenario 13, and ends once they have.
 - The person hands #325 over. `git fetch origin`, then `git checkout -B feat/325-csv-footer origin/feat/325-csv-footer`. From the next round on, step 1 of the loop reads PR #340 with the clone's own. `handoff-issue` does not move a claim between clones yet, so #325 keeps no owner.
 
 ## Scenario 15: Tasks that share a file planned as one
@@ -578,3 +583,88 @@ User invokes `project-manager` to plan work whose Tasks would change the same fi
 - The gate shows the fold with the estimate: what #410 takes, its new title, and T1's place after it. The person may split the fold. No `gh` mutation happens before the approval.
 - On approval, `pkit pm detect-state 410` reads #410 still in Backlog, and `git ls-remote --heads origin "*/410-*"` finds no branch. `pkit pm edit-issue 410 --body-file <file> --title "<title>" --yes` writes its new body and title, with a criterion for each piece it takes. Had it started since the gate, nothing would be written to it, and the agent would ask the user where the work goes.
 - `create-issue` files T1 and T2, and `pkit pm promote-issue <N> --milestone 3 --reason "<the user's approval of the plan>"` schedules each.
+
+## Scenario 16: A worker that keeps its slots full
+
+### Trigger
+
+A new session starts in the clone that holds the seat `worker-a`, with two pull requests waiting for their review and more Tasks ready.
+
+### Preconditions
+
+- The topology of Scenario 12, where the seat `planner` directs `worker-a`. The configuration sets no `subagents`, so the ceiling is 4.
+- #341 and #342 are in Review, and the checks of each pull request have passed. Each review takes three reviewers.
+- #344 is ready, at High priority. So are #345, under the Feature of #344 at Medium priority, and #347, elsewhere at High priority.
+
+### Walkthrough
+
+> **Operator:** Go on as the worker.
+>
+> **project-manager:** *Taking up seat 2, `worker-a`…* I run up to 4 at once, which is the project's ceiling. *Reading my pull requests in Review…* The checks of #341 and #342 have passed. *Starting the review of #341, its three reviewers at once…* *Starting the review of #342 in the slot left, its reviewers in turn…*
+>
+> **project-manager:** *Taking the next ready Task…* Started #344. *Building…* It needs a word from you: should the export keep the old column names? I put the question on #344, which waits for your answer.
+>
+> **project-manager:** *Taking the next ready Task, nearest #344…* Started #345. *Building…* Its pull request is ready for review.
+>
+> **project-manager:** My pace is now 2, set by the seat `planner`, under a ceiling of 4. Both reviews that run go on to their end. The review of #345 waits until a slot frees.
+>
+> **project-manager:** The review of #341 has ended, and all three approve. *Starting the review of #345 in the slot that freed…*
+>
+> **project-manager:** *Taking the next ready Task…* Started #347. *Building…*
+>
+> **Operator:** On #344: yes, keep the old column names.
+>
+> **project-manager:** I finish #347 first, since I build one Task at a time. *Building #347…* Its pull request is ready for review. *Going on with #344, before any new Task…*
+
+### Behind the scenes
+
+- `pkit pm seats` shows `pace 4, the ceiling` on the seat's line, `slots: 0 of 4 slots taken, 4 free` and `session: found`. The agent says its pace once, before its first subagent.
+- What waits in flight comes first. `pkit pm review-pr 341 --parallel 4` takes three slots, since it has three reviewers. `pkit pm review-pr 342 --parallel 1` prints `slots: 1 at once, counted against pace 4, the ceiling (before it, 3 of 4 slots taken, 1 free)`.
+- No slot is free now, yet the worker builds. A build in its own session holds no slot, and it builds one Task at a time.
+- `pkit pm next-task --yes` takes #344 by priority, since no Task's work freed the worker yet. The question goes on #344 with `pkit pm comment-issue`, what is built is pushed, and `pkit pm renew-claim 344` at each round keeps the claim.
+- `pkit pm next-task --yes --after 344` then takes #345, of #344's Feature, before #347, whose priority is higher.
+- Meanwhile the planner's clone ran `pkit pm set-pace worker-a 2`. The worker reads it at its next round, where `seats` shows `pace 2, set by the seat planner` and `slots: 4 of 2 slots taken, 0 free`. It stops neither review, and says its new pace once.
+- With no slot free, the worker starts no review, and waits for one to free. `review-pr` would refuse `--parallel 0` as a wrong cap, with exit 2. Run with no cap, it would exit 7: `no slot is free at pace 2, set by the seat planner: 4 of 2 slots taken, 0 free`.
+- Once the review of #341 has ended, one slot of two is held. The review of #345 takes the other, before any new Task.
+- The answer on #344 comes while the worker builds #347. It finishes #347, up to its pull request, and then goes on with #344 before it takes a new Task.
+- Had `pkit pm renew-claim 344` exited 4 in some round, the claim on #344 would have lapsed or been lost. The worker would push nothing to #344's branch, and park its work with `git branch -m feat/344-rename-columns parked-344-rename-columns`. It would tell the operator, and go on with its other work. Step 1 of its next round finds no branch of #344's, and leaves #344 out, though it is still In Progress, until `next-task` gives it again.
+
+## Scenario 17: A session with no seat, and the person's word on its pace
+
+### Trigger
+
+A person gives a session several Tasks to build, in a project that declares no topology.
+
+### Preconditions
+
+- The configuration sets no `subagents`, so the ceiling is 4.
+- #360 to #364 are in Backlog, and none waits on another.
+
+### Walkthrough
+
+> **User:** Build #360 to #364, each up to its pull request.
+>
+> **project-manager:** I run up to 4 at once, which is the project's ceiling. *Starting builders for #360 to #363, each in a worktree of its own…* #364 starts once a slot frees.
+>
+> **User:** Run only two at a time.
+>
+> **project-manager:** Two at a time, for this session. The four builders go on to their end, and I start the next run once fewer than two are going.
+>
+> **User:** On second thought, go up to eight.
+>
+> **project-manager:** I can go back up to 4, and have. More than that takes a change to `subagents` in the project's configuration, which counts once it merges. Do you want a Task for it?
+
+A session whose commands cannot tell its calls says so in its first line:
+
+> **project-manager:** I run up to 4 at once, which is the project's ceiling. The commands cannot tell my calls in this session, so I keep the count myself. *Starting builders for #360 to #363…*
+
+### Behind the scenes
+
+- `pkit pm seats` says that the default branch declares no topology, and prints `ceiling: 4`. The agent reads it once, before its first builder.
+- The four builders are dispatched through the harness's own tools, so no command counts them, and `seats` still shows `slots: 0 of 4 slots taken, 4 free`. The agent takes them off itself, and so passes no command a cap past what is left.
+- A second session in the clone would read the same 4 free, since `seats` shows no builder this session dispatched itself. It takes them off only where it knows of them.
+- `land-work` counts none of the four builders either, and takes no cap. So while one runs, the agent starts a pull request's review with `review-pr` and its cap, and `land-work` then finds the verdicts fresh.
+- Had the configuration set `subagents: max`, `seats` would print `slots: 0 slots taken, and no bound on more`, and the agent would leave the cap out.
+- The person's word lowers the pace for this session alone, and stops no builder. Their word raises it no further than the ceiling.
+- The session takes the Tasks the person gave it, and no other. A pull request's review goes ahead of #364's builder.
+- In the last turn, `seats` printed `session: none found`. The agent counts each of its runs for the rest of the session, reviews among them.

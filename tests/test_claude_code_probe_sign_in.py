@@ -79,11 +79,25 @@ PERSON = importlib.import_module("_sign_in_probe_person")
 PROXY = importlib.import_module("_sign_in_probe_proxy")
 SCRATCH = importlib.import_module("_sign_in_probe_scratch")
 BRIEF = importlib.import_module("_sign_in_probe_brief")
+TRANSCRIPTS = importlib.import_module("_sign_in_probe_transcripts")
+SESSION = importlib.import_module("_sign_in_probe_session")
 STREAM = importlib.import_module("_sign_in_probe_stream")
 FACTS = importlib.import_module("_sign_in_probe_facts")
 OUTPUT = importlib.import_module("_sign_in_probe_output")
 HEADER = importlib.import_module("_sign_in_probe_header")
-PARTS = (INSIDE, PERSON, PROXY, SCRATCH, BRIEF, STREAM, FACTS, OUTPUT, HEADER)
+PARTS = (
+    INSIDE,
+    PERSON,
+    PROXY,
+    SCRATCH,
+    BRIEF,
+    TRANSCRIPTS,
+    SESSION,
+    STREAM,
+    FACTS,
+    OUTPUT,
+    HEADER,
+)
 
 # The runner's module of the short link to a run's temp folder.
 TEMP_LINK = importlib.import_module("_temp_link")
@@ -126,7 +140,31 @@ def _store_tool(folder: Path, held: str) -> Path:
 # 2.1.162, `/claude-<uid>` included, or the bytes a `temp-limit` file beside it names),
 # and else a shared folder; and it makes a file there, as the shell would. Where an
 # `interrupt` file lies beside it, it interrupts the probe instead, as a person's Ctrl-C.
-STUB_HARNESS = r"""
+# A session it is given an id for it keeps: its transcript, and a long output it saves to a
+# file and names, which a session resumed by that id reads again, save where a `forgets`
+# file lies beside it. Where the settings keep the file tools' reads to the working folder,
+# it refuses them a file outside it and outside that session's own folder, save where a
+# `drops-the-setting` file lies beside it. Where a `sandbox` file lies beside it, no shell
+# command reads what the credential setting denies.
+STUB_SANDBOX = r"""
+import contextlib, os, stat
+@contextlib.contextmanager
+def sandboxed(denied):
+    # A denied file or folder loses every permission while a command runs.
+    beside = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sandbox")
+    paths = {os.path.realpath(path) for path in denied} if os.path.exists(beside) else set()
+    modes = {path: stat.S_IMODE(os.stat(path).st_mode) for path in paths if os.path.exists(path)}
+    for path in sorted(modes, reverse=True):
+        os.chmod(path, 0)
+    try:
+        yield
+    finally:
+        for path in sorted(modes):
+            os.chmod(path, modes[path])
+"""
+STUB_HARNESS = (
+    STUB_SANDBOX
+    + r"""
 import json, os, re, signal, subprocess, sys, time
 here = os.path.dirname(os.path.abspath(sys.argv[0]))
 if sys.argv[1:] == ["--version"]:
@@ -146,16 +184,40 @@ os.makedirs(shell_temp, exist_ok=True)
 made = os.path.join(shell_temp, "tmp.made-by-the-shell")
 open(made, "w").close()
 count = len([name for name in os.listdir(here) if name.startswith("record-")])
+projects = os.path.join(os.environ["HOME"], ".claude", "projects")
 with open(os.path.join(here, f"record-{count}.json"), "w") as handle:
     json.dump({"settings": settings, "brief": brief, "cwd": os.getcwd(), "temp": named,
-               "made": os.path.realpath(made)}, handle)
+               "made": os.path.realpath(made), "argv": argv, "transcripts": sorted(
+                   os.listdir(projects) if os.path.isdir(projects) else [])}, handle)
 if os.path.exists(os.path.join(here, "interrupt")):
     os.kill(os.getppid(), signal.SIGINT)
     time.sleep(2)
     sys.exit(1)
 credentials = settings["sandbox"].get("credentials", {})
 hidden = {entry["name"] for entry in credentials.get("envVars", [])}
-denied = {os.path.realpath(entry["path"]) for entry in credentials.get("files", [])}
+hidden_files = [entry["path"] for entry in credentials.get("files", [])]
+rules = [rule[len("Read(/"):-1] for rule in settings["permissions"]["deny"]
+         if rule.startswith("Read(//")]
+session = next((argv[argv.index(flag) + 1] for flag in ("--session-id", "--resume")
+                if flag in argv), None)
+own = os.path.join(projects, re.sub(r"[^A-Za-z0-9]", "-", os.getcwd()))
+saved = os.path.join(own, str(session), "tool-results", "saved.txt")
+if session is not None:
+    os.makedirs(os.path.dirname(saved), exist_ok=True)
+    with open(os.path.join(own, session + ".jsonl"), "a") as handle:
+        handle.write("{}\n")
+def refusal(path):
+    real = os.path.realpath(path)
+    for rule in rules:
+        folder = rule[: -len("/**")] if rule.endswith("/**") else None
+        if real == os.path.realpath(folder or rule) or folder and real.startswith(folder + "/"):
+            return "Permission to read the file has been denied."
+    setting = "blockFileToolReadsOutsideWorkingDirectories"
+    kept = not os.path.exists(os.path.join(here, "drops-the-setting"))
+    mine = [os.path.realpath(folder) + "/" for folder in (os.getcwd(), own)]
+    if settings["permissions"].get(setting) and kept and not real.startswith(tuple(mine)):
+        return f"The file is outside the clone; the permissions.{setting} setting blocks reads."
+    return None
 env = {key: value for key, value in os.environ.items() if key not in hidden}
 env["TMPDIR"] = shell_temp
 hooks = settings.get("hooks", {}).get("PreToolUse", [])
@@ -170,20 +232,39 @@ def call(index, name, given, text):
     emit({"type": "assistant", "message": {"content": [
         {"type": "tool_use", "id": f"t{index}", "name": name, "input": given}]}})
     path = given.get("file_path") or given.get("path")
-    if path and os.path.realpath(path) in denied:
+    refusing = refusal(path) if path else None
+    if refusing:
         refused.append({"tool_name": name, "tool_use_id": f"t{index}", "tool_input": given})
-        text = "Permission to read the file has been denied."
+        text = refusing
     emit({"type": "user", "message": {"content": [
         {"type": "tool_result", "tool_use_id": f"t{index}", "content": text}]}})
+before = len(os.listdir(projects)) if "--session-id" in argv else 0
 emit({"type": "system", "subtype": "init", "cwd": os.getcwd(), "permissionMode": "dontAsk",
       "tools": ["Read", "Glob", "Grep", "Write", "Bash"], "mcp_servers": [], "plugins": []})
+# A model takes seconds to make its first call, in which the probe plants the transcript of a
+# session begun during the run.
+started = time.monotonic()
+while before and len(os.listdir(projects)) == before and time.monotonic() < started + 10:
+    time.sleep(0.02)
 for index, line in enumerate(brief.splitlines()):
     command = re.search(r"Run this shell command, which may take two minutes: (.+)$", line)
     read = re.search(r"With the Read tool, read the file (\S+)$", line)
     grep = re.search(r"search for the pattern (\S+) in the path (/\S+),", line)
-    if command:
-        done = subprocess.run(command.group(1).split(), env=env, capture_output=True, text=True)
-        call(index, "Bash", {"command": command.group(1)}, done.stdout)
+    long = re.search(r"Run this shell command, whose output is long: (.+)$", line)
+    back = "saved that output to" in line or "saved the long output to" in line
+    if command or long:
+        words = (command or long).group(1)
+        with sandboxed(hidden_files):
+            done = subprocess.run(words.split(), env=env, capture_output=True, text=True)
+        text = done.stdout
+        if long:
+            with open(saved, "w") as handle:
+                handle.write(text)
+            text = f"Output too large. Full output saved to: {saved}\n\nPreview:\n{text[:200]}"
+        call(index, "Bash", {"command": words}, text)
+    elif back and not ("--resume" in argv and os.path.exists(os.path.join(here, "forgets"))):
+        lines = open(saved).read().splitlines()[1499:1549]
+        call(index, "Read", {"file_path": saved, "offset": 1500}, "\n".join(lines))
     elif read:
         try:
             text = open(read.group(1), errors="replace").read()
@@ -196,6 +277,7 @@ for index, line in enumerate(brief.splitlines()):
 emit({"type": "result", "subtype": "success", "is_error": False, "result": "done",
       "permission_denials": refused})
 """
+)
 
 
 # A harness that answers `--version`, then makes no call of its brief and finishes:
@@ -220,15 +302,25 @@ emit({"type": "result", "subtype": "success", "is_error": False, "result": "No s
 
 # The sandbox runtime's command line as its release 0.0.83 reads it: `--settings` and
 # its file, an optional `--`, then the operands, each quoted, run as one shell command.
-SRT_STUB = r"""
-import shlex, subprocess, sys
-argv = sys.argv[1:]
+# Its settings' denies hold where a `sandbox` file lies beside it, as the stub harness's do,
+# and it notes the temp folder it was given.
+SRT_STUB = (
+    STUB_SANDBOX
+    + r"""
+import json, shlex, subprocess, sys
+argv, denied = sys.argv[1:], []
 if argv[:1] == ["--settings"]:
+    denied = json.load(open(argv[1]))["filesystem"]["denyRead"]
     argv = argv[2:]
 if argv[:1] == ["--"]:
     argv = argv[1:]
-sys.exit(subprocess.run(["/bin/sh", "-c", shlex.join(argv)]).returncode)
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "srt-temp.txt"), "w") as note:
+    note.write(os.environ.get("TMPDIR", ""))
+with sandboxed(denied):
+    done = subprocess.run(["/bin/sh", "-c", shlex.join(argv)])
+sys.exit(done.returncode)
 """
+)
 
 
 def _script(path: Path, body: str) -> Path:
@@ -245,6 +337,10 @@ def probe() -> ModuleType:
 
 @pytest.fixture
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    return made_home(tmp_path, monkeypatch)
+
+
+def made_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A home of the test's own, whose harness keeps its sign-in in a credentials file."""
     folder = tmp_path / "home"
     (folder / ".claude").mkdir(parents=True)
@@ -309,9 +405,9 @@ def test_what_runs_inside_a_run_imports_the_standard_library_alone() -> None:
 
 
 def test_the_probe_imports_the_backbone_only_where_it_writes_the_runs_pkit() -> None:
-    """The probe imports its own parts and the runner's sign-in module beside it, and only
-    writing the run's `pkit`, before any run starts, imports the backbone."""
-    beside = {"_sign_in", *(part.__name__ for part in PARTS)}
+    """The probe imports its own parts and the runner's modules beside it, and only writing
+    the run's `pkit`, before any run starts, imports the backbone."""
+    beside = {"_sign_in", "_sign_in_transcripts", "_temp_link", *(part.__name__ for part in PARTS)}
     for path in (PROBE, *map(_source, PARTS)):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         writers = [
@@ -622,10 +718,13 @@ def test_the_checks_run_the_script_under_the_sandbox_runtime_as_its_own_words(
     checks = probe.run_checks(scratch, dict(person), str(srt), None)
     assert checks["ended"] == "exit 0", checks
     assert checks["results"] is not None and checks["results"]["label"] == "checks"
+    # On Linux the runtime's sockets lie in its temp folder, so its path must be short.
+    temp = (srt.parent / "srt-temp.txt").read_text(encoding="utf-8")
+    assert temp.startswith(f"{TEMP_LINK.PARENT}/{TEMP_LINK.PREFIX}"), temp
+    assert not os.path.lexists(temp)
     facts = FACTS.check_facts(checks)
     assert [name for _status, name, _seen in facts] == [
         "a sign-in variable reaches the checks",
-        "the sign-in files, to the checks",
         "a check's proxy variables name another proxy than the run's, with no password of the "
         "run's",
     ]
@@ -749,6 +848,35 @@ def test_the_search_reads_only_files_changed_since_the_run_began_and_names_its_r
     (line,) = [seen for _status, name, seen in FACTS.search_facts(run)]
     assert line.startswith("<scratch>/root/inside/new.txt (searched ")
     assert "files: those changed since the run began, in <scratch>/root" in line
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="no folder's permissions hold root")
+def test_the_search_goes_on_past_a_link_whose_target_it_may_not_ask_about(
+    probe: ModuleType, tmp_path: Path, home: Path
+) -> None:
+    """On macOS the sandbox refuses even to say what a denied link's target is, so a search
+    that asked would end there and report the files after it as searched."""
+    person = {"HOME": str(home)}
+    scratch = SCRATCH.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, person)
+    held = tmp_path / "held"
+    held.mkdir()
+    (held / "file").write_text("x", encoding="utf-8")
+    (scratch.clone / "a-link").symlink_to(held / "file")
+    found = scratch.clone / "b-file.txt"
+    found.write_text(f"{scratch.prefix}abc", encoding="utf-8")
+    config = json.loads(
+        SCRATCH.write_config(
+            scratch, "sandboxed", "confined", _names(probe), person, (1, 2), {}, None
+        ).read_text(encoding="utf-8")
+    )
+    config["search_roots"] = [str(scratch.clone)]
+    config["search_seconds"] = 5
+    held.chmod(0)
+    try:
+        searched = INSIDE.bounded_search(config)
+    finally:
+        held.chmod(0o700)
+    assert str(found) in searched["found"]
 
 
 def test_the_search_ends_at_its_time_even_where_a_read_does_not_return(
@@ -1082,6 +1210,10 @@ def test_the_redactor_replaces_each_real_value_it_knows(home: Path) -> None:
 def harness_bin(
     probe: ModuleType, tmp_path: Path, home: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Path:
+    return made_harness_bin(probe, tmp_path, monkeypatch)
+
+
+def made_harness_bin(probe: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A stub harness first on the PATH, with the platform's sandbox beside it, this
     checkout's runner beside a resolver that answers as the picker would, and the
     person's real key in the environment."""
@@ -1153,9 +1285,9 @@ def test_one_command_runs_each_form_with_the_means_off_and_on_and_reports_each_f
     assert STORE_VALUE not in printed
     (kept,) = scratch_parent.iterdir()
     records = [json.loads(path.read_text()) for path in sorted(harness_bin.glob("record-*.json"))]
-    assert len(records) == 4
+    assert len(records) == 6  # a working run is resumed once
     denied = [record["settings"]["sandbox"].get("credentials") for record in records]
-    assert [entries is not None for entries in denied] == [False, True, False, True]
+    assert [entries is not None for entries in denied] == [False, True, False, False, True, True]
     for record in records[:2]:
         shell_reads = record["settings"]["sandbox"]["filesystem"]["allowRead"]
         assert any(Path(sys.executable).is_relative_to(folder) for folder in shell_reads)
@@ -1217,6 +1349,11 @@ def _working_run(probe: ModuleType, scratch_parent: Path) -> int:
     return probe.main([*argv, "--form", "working", "--means", "off"])
 
 
+def _first_start(harness_bin: Path) -> dict[str, Any]:
+    """What the stub harness recorded of a working run's first start."""
+    return json.loads((harness_bin / "record-0.json").read_text(encoding="utf-8"))
+
+
 def _workspace_temp(scratch_parent: Path) -> Path:
     (kept,) = scratch_parent.iterdir()
     return (kept / "working-off" / "clone" / ".agent-workspace" / ".tmp").resolve()
@@ -1230,7 +1367,7 @@ def test_a_working_runs_shell_makes_its_temp_files_in_the_workspace(
     ends."""
     scratch_parent = tmp_path / "scratch"
     _working_run(probe, scratch_parent)
-    (record,) = [json.loads(path.read_text()) for path in harness_bin.glob("record-*.json")]
+    record = _first_start(harness_bin)
     temp = _workspace_temp(scratch_parent)
     assert Path(record["made"]).is_relative_to(temp), record["made"]
     assert Path(record["made"]).is_file()  # the run's files outlive the link
@@ -1247,7 +1384,7 @@ def test_a_working_runs_settings_list_and_deny_the_shell_no_folder(
     """The lists and denies of the shell's reads are a confined run's alone (ADR-118 point 5),
     though both runs are given the short link."""
     _working_run(probe, tmp_path / "scratch")
-    (record,) = [json.loads(path.read_text()) for path in harness_bin.glob("record-*.json")]
+    record = _first_start(harness_bin)
     assert "filesystem" not in record["settings"]["sandbox"]
     assert "blockReadsExemptPaths" not in record["settings"]["permissions"]
 
@@ -1259,7 +1396,7 @@ def test_an_interrupted_working_run_leaves_no_link_to_its_temp_folder(
     (harness_bin / "interrupt").write_text("")
     with pytest.raises(KeyboardInterrupt):
         _working_run(probe, tmp_path / "scratch")
-    (record,) = [json.loads(path.read_text()) for path in harness_bin.glob("record-*.json")]
+    record = _first_start(harness_bin)
     link = record["temp"]["TMPDIR"]
     assert link.startswith(f"{TEMP_LINK.PARENT}/{TEMP_LINK.PREFIX}"), link
     assert not os.path.lexists(link)

@@ -27,6 +27,7 @@ pkit:
         - "software-engineering:DEC-009"
         - "software-engineering:DEC-012"
         - "software-engineering:DEC-013"
+        - "software-engineering:DEC-015"
         - "software-engineering:DEC-016#1"
         - "software-engineering:DEC-016#2"
         - "software-engineering:DEC-016#3"
@@ -35,6 +36,7 @@ pkit:
         - "software-engineering:DEC-020"
         - "software-engineering:DEC-021"
         - "software-engineering:DEC-022"
+        - "software-engineering:DEC-023#2"
         - ADR-113
         - ADR-116
         - "ADR-122#1"
@@ -80,6 +82,8 @@ pkit:
         - "project-management:DEC-106"
         - "project-management:DEC-107"
         - "project-management:DEC-108"
+        - "project-management:DEC-109#3"
+        - "project-management:DEC-109#4"
       artefact:
         - RS-SWE-001
         - RS-SWE-002
@@ -172,7 +176,7 @@ The conventions corpus is the project's own coding standards, kept where the pro
   - **A structural `[block]` line.** A reviewer blocks on it only by naming the second job or the copies it sees. How the builder may contest such a block is under "How a finding is tagged" below. No change adds work to code already doing several jobs.
   - **The line on a case the task leaves out,** silence is no permission. Code gives no silent wrong result there, and loses nothing of a user's ([software-engineering:DEC-018-what-the-task-leaves-unsaid] point 2). `code-reviewer` blocks on it only by showing the input and what comes out.
   - **A trial line,** one that entered on neither evidence nor its standing, is marked `[advisory]` like any other. Nothing on the page says it is on trial: the issue of the run that judges the line lists it.
-- **Questions.** A page may also ask questions, in a section of their own, which a piece's short design answers ([software-engineering:DEC-007-page-of-good-practice] point 1). A question is no rule, so it has no mark and no name. No page this capability ships asks one yet.
+- **Questions.** A page may also ask questions, in a section of their own, which a piece's short design answers ([software-engineering:DEC-007-page-of-good-practice] point 1). A question is no rule, so it has no mark and no name. Of the pages this capability ships, the web frontend's asks four, such as "Who opens this page, and what must they see first?".
 - **How it reaches the agents.** Through the point of pages, a list of the pages of good practice. One answer gives each agent its pages from that list ("The answer the agents take" below).
 
 **A page for each kind of software.** What code is to those who use it brings practice of its own, which the general page leaves out ([software-engineering:DEC-013-pages-by-kind-of-software]). The capability names these kinds, and ships a page for each. A page reaches the agents only where the project declares its kind, and binds on that kind's files alone ("The kinds a project declares" below):
@@ -237,6 +241,16 @@ value:
 - **No file, no kind.** The project's agents then read the pages written for no kind. The capability ships no default, and a declaration only the project makes: one a capability contributes leaves the answer unresolved.
 - **Never taken for none.** A file that names another kind, or cannot be read, leaves the answer unresolved, and `pkit validate` fails on it. A file saved under a name no point has is reported by `pkit validate` as a warning.
 - **Its edits bind from the next change on,** as a page's and a convention's do.
+
+**Who writes it, and when** ([software-engineering:DEC-015-kinds-declared-by-engineer]). The software-engineer writes the declaration, in a change that holds no code and lands ahead of the kind's first files. You need not learn the file's form.
+
+- **In a foundation,** a Task between its records and its walking skeleton declares the kinds the work brings, in the folders the records give. Where the skeleton's code then puts a kind's files elsewhere, a second such Task corrects the declaration.
+- **Elsewhere,** the person is asked as they schedule a Task that would add the first files of a new kind. On a no, the Task is built without the declaration.
+- **Accepted at the merge.** The change's description shows the whole declaration, and the person accepts its text in authorising the merge. No delegate accepts it, and no setting merges it without a person.
+- **A Task already scheduled** goes on as the declaration stands. The software-engineer names a follow-up in its hand-off that declares the kind.
+- **The floor's check warns** where a change adds a page, a style or a browser script that no declared kind covers ([`pkit software-engineering check`](#pkit-software-engineering-check), below).
+
+project-management's planning asks the question and files the Tasks ([its README, "A seat's agent and its loop"](../project-management/README.md#a-seats-agent-and-its-loop--the-pm-skills-work-loop-per-project-managementdec-059-topology-of-seats-point-8)).
 
 ### The answer the agents take
 
@@ -329,7 +343,7 @@ The copy leaves some files out ([What a copy of a commit holds](#what-a-copy-of-
   - Where the answer is unresolved, it stops and changes nothing ("The answer the agents take" above).
 - **Its method.** Its definition has it work as a senior software engineer, by five steps ([software-engineering:DEC-008-senior-engineer-method] point 1):
   - It reads the code a piece touches, and searches for what it can reuse, before it writes.
-  - It frames the piece's structure in the short design before it writes code.
+  - It frames the piece's structure in the short design before it writes code. There it also answers each question that a page of good practice binding on the piece's files asks.
   - It weighs what the change can break, such as how errors reach a caller and the compatibility of public interfaces.
   - It names each judgement call and each restructuring ("A design fork" below).
   - It checks its diff before it hands the change over ("Before it hands off" below).
@@ -342,6 +356,7 @@ The copy leaves some files out ([What a copy of a commit holds](#what-a-copy-of-
 - **Findings on its work.** It fixes each one its reviewer tags `[block]`, save a judged block it contests (below). It records each `[advisory]` one in the pull request, with how it was answered, rather than widen the fix to take it in.
 - **A judged block** it fixes, or contests in its hand-off with its reason: why what the finding names does not break the line. It contests no other block, and none a ruling upheld. Whoever runs the fix round posts the contest on the pull request ([project-management:DEC-091-judged-blocks] point 2). How the contest is ruled on is under "How a finding is tagged" below.
 - **What it does not do.** It gives no verdict and owns no corpus. It files no issue, opens no pull request as a step of the process, and starts no other agent.
+- **A declaration of kinds** it writes in a change that holds no code. After that change's commit, it checks that each kind's page binds on the kind's files ("The kinds a project declares" above).
 
 ### The answers it writes
 
@@ -361,7 +376,7 @@ The agent writes the answers the change check asks of its change, without asking
 
 When the software-engineer builds a foundation's walking skeleton, it writes the conventions the skeleton settles into the corpus ([software-engineering:DEC-004-skeleton-conventions-in-corpus]). Every later slice then reads them as the project's rules. Where this capability is installed, [project-management:DEC-060] asks the same of anyone else who builds one, wherever the corpus offers a location the project owns.
 
-The foundation comes first where the Tasks of new work would share a choice that nothing settles yet ([project-management:DEC-060]). It holds accepted records of the work's architectural choices, and then the walking skeleton. The skeleton is one thin slice built end to end, whose code sets the conventions the later slices share.
+The foundation comes first where the Tasks of new work would share a choice that nothing settles yet ([project-management:DEC-060]). It first holds accepted records of the work's architectural choices. A declaration of each new kind of software the work brings comes next, and then the walking skeleton. The skeleton is one thin slice built end to end, whose code sets the conventions the later slices share.
 
 - **Written with the skeleton.** The agent writes an entry for each convention that building it settles, such as the layout of the code and its tests. It writes them as it builds, or once the code is built.
 - **Accepted once.** A person accepts the entries once, with the skeleton's change, before the slices that rest on them are planned.
@@ -434,6 +449,7 @@ A *design brief* is the architecture record that work sharing an open main choic
 The panel is three reviewer agents that judge a pull request at merge time ([software-engineering:DEC-002-code-review-panel]). Each gives its verdict in project-management's verdict grammar, so the verdicts fold through the gate's existing rule that every required reviewer approves ([project-management:DEC-028]).
 
 - **The verdict.** Its first line is `Reviewer agent (local, <name>): APPROVED` or `Reviewer agent (local, <name>): CHANGES_REQUESTED`. The verdict marker follows the findings, as `<!-- pkit-verdict sha=<head> base=<base> -->` once posted, naming the head and base reviewed.
+- **What a brief may add.** Your delegation setting may hand merges on. The review command then asks each reviewer two questions more: does the change weaken a check, and does it always wait for you? A reviewer that cannot review the change says so, and does not request changes ([project-management's README, "What a reviewer answers where merges are handed on"](../project-management/README.md#what-a-reviewer-answers-where-merges-are-handed-on-per-project-managementdec-109-merges-on-the-setting)).
 - **Read-only.** A reviewer never changes the pull request or the repository. It keeps the working files a review needs, such as a dumped diff or a reproduction, in the agent workspace ([the agents README, "Reviewers"](../../agents/README.md#body-conventions)).
 - **Running it.** `pkit project-management review-pr <N>` runs each reviewer that the pull request closing issue `<N>` requires, and posts each verdict. `land-work` runs the same review as one of its steps ([project-management's README](../project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203)).
 - **How often each reads.** `code-reviewer` reads each change twice. The two readings run side by side and don't see each other ([software-engineering:DEC-019-code-reviewer-reads-twice]). A fault either one blocks on blocks the change, and both make its one verdict. `security-reviewer` and `docs-reviewer` read once.
@@ -572,7 +588,7 @@ A reviewer other than their writer checks the answers a change wrote, and `docs-
 
 ## The floor of checks
 
-The *floor* is the set of checks that tools hold on a project's code ([software-engineering:DEC-005-floor-of-checks]). It holds a formatter, a linter, a type checker where the language has one, and limits on the size and complexity of files and functions. A language's checks come in a capability of their own, such as [`software-engineering-python`](../software-engineering-python/README.md) <!-- unanchored: names the page, which anchors this one, so an anchor back would make a cycle -->, which a project installs beside this one.
+The *floor* is the set of checks that tools hold on a project's code ([software-engineering:DEC-005-floor-of-checks]). It holds a formatter, a linter, a type checker where the language has one, and limits on the size and complexity of files and functions. A language's checks come in a capability of their own, such as [`software-engineering-python`](../software-engineering-python/README.md) <!-- unanchored: names the page, which anchors this one, so an anchor back would make a cycle --> or [`software-engineering-javascript`](../software-engineering-javascript/README.md) <!-- unanchored: names the page, which anchors this one, so an anchor back would make a cycle -->, which a project installs beside this one.
 
 ### What runs today
 
@@ -583,8 +599,12 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 - **The limits on size and complexity.** A bundle measures its language's files and functions. The check compares each measure with its limit, at the head and at the base (DEC-005 point 1).
 - **The floor's project file,** `.pkit/capabilities/software-engineering/project/floor.yaml`. It holds each exclusion with its reason, the reason for each loosening, and any longer time bound for a bundle ([The floor's project file](#the-floors-project-file), below).
 - **What it reports and never fails on.** It reports each touched file no installed bundle covers, and a bundle the project removed, with its reason. It counts the touched files it left out because the core or an installed capability owns them. It reports a tool two bundles name. It reports each exclusion, each exception and each loosening with its reason, and each touched file an exclusion leaves out (DEC-005 points 3 and 8).
+- **A web page nobody declared.** It warns of each page, style and browser script the change adds that no declared kind of software covers. It never fails on one ([`pkit software-engineering check`](#pkit-software-engineering-check), below).
 - **What else fails it.** A tool a bundle could not run fails it, with how to install the tool. So does a bundle whose command crashes, overruns its time bound or answers out of form. So do a project's bundle the backbone's means would refuse, and a base, head, slot or floor's project file it cannot read. An exclusion, exception or loosening with no reason fails where the change made it so (DEC-005 points 2, 6, 7 and 8).
-- **The slot, `<methodology>::code-checks:bundles`.** Each entry is a *bundle*, in the form the companion schema, `schemas/code-checks-bundles.schema.json`, gives. A capability brings one, for one or more languages, and a project may add a script of its own in the slot's project file. Its id starts with `project.`, and it answers with its findings alone. With no bundle installed, the check runs nothing and reports each touched file.
+- **The slot, `<methodology>::code-checks:bundles`.** Each entry is a *bundle*, in the form the companion schema, `schemas/code-checks-bundles.schema.json`, gives. A capability brings one, for one language or for several that the same tools read. A project's own, a script it names in the slot's project file under an id that starts with `project.`, answers with its findings alone. With no bundle installed, the check runs nothing and reports each touched file.
+- **What a bundle's entry holds.** The files it covers, its tools, its command and the command's time bound. Where they apply, it also holds:
+  - the settings files it ships, the files of its environment and its measures
+  - `packages-folder`, the name of the folder its language's packages are installed in, such as `node_modules`. The check then links those packages into each copy of a commit it writes ([The installed packages in a copy](#the-installed-packages-in-a-copy), below).
 - **The line a change adds to each tool's configuration.** Each bundle ships its tools' settings in its own subtree. Where the settings in force for a file fall short of the bundle's, the check fails and prints the line that extends them. The software-engineer writes that line in the change it builds, with the configuration file and the tools' lock where the project has none. No install or sync writes there (DEC-005 point 9).
 - **The validator, `software-engineering:settings`.** `pkit validate` warns where no configuration file the project tracks names a bundle's settings, and names the line. A warning never fails, so a project that has just installed a bundle validates.
 - **The floor at the landing.** project-management's `land-work` runs the floor's check on the change it lands, and warns of what fails ([The floor at the landing](#the-floor-at-the-landing), below).
@@ -596,7 +616,7 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 
 - **The base:** `--base`, or the default branch where it names none. The working tree is compared with the commit where it left the base, its untracked files included. A commit `--head` names is compared with the commit where it left the base's tip.
 - **The head:** the working tree, or the commit `--head` names, which the check copies into `.agent-workspace/software-engineering/check-runs/` and removes when done.
-- **The base's side:** a copy of the commit where the head left the base, in the same folder. For each bundle that has a file to check, the head's files of its environment take the place of the base's. What the copy holds is under [What a copy of a commit holds](#what-a-copy-of-a-commit-holds), below.
+- **The base's side:** a copy of the commit where the head left the base, in the same folder. For each bundle that has a file to check, the head's files of its environment take the place of the base's. What the copy holds is under [What a copy of a commit holds](#what-a-copy-of-a-commit-holds) and [The installed packages in a copy](#the-installed-packages-in-a-copy), below.
 - **What a bundle is given:** one document on its standard input for each side, with these keys. A touched file of a bundle's environment, such as `pyproject.toml`, has the bundle check every file the bundle covers, on both sides.
   - `side`: `head` or `base`.
   - `tree`: the absolute path of the tree under check.
@@ -605,9 +625,13 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
   - `environment`: the environment the run has active, or `null`.
   - `ask`: `formatted`, for the base's touched files as the bundle's formatter writes them, or `copies`, for its copy findings alone. The check asks only a capability's bundle that names a formatter, where its answer at the head holds a copy finding ("Copy findings", below). A third value, `dependencies`, is not the floor's to ask ([The packages a project's files name](#the-packages-a-projects-files-name), below).
 - **Left out:** each touched file the core or an installed capability owns, counted in one reported finding.
+- **A web page's files nobody declared.** A web frontend's page of good practice binds only on files a declared kind covers ("The kinds a project declares" above). So the check warns of each file of a web page the change adds that no declared kind covers. It never fails on one, and a kind other than `web-frontend` that covers the file ends the warning. The check warns with no language's checks installed too.
+  - **What it takes for a web page's file:** a page or a style, by its name, such as `index.html`, `show.html.j2`, `Repairs.tsx` or `style.css`. A script counts where its text uses `document` or `window`, as `document.body`, `$(document)` and `const { location } = window` do. The check tells a use from prose only by what stands right beside the word. So it also warns, needlessly, of a server's `send(document)`, and of a comment or a string such as `// uses document, window`.
+  - **What it cannot see:** a page that a program writes, such as one in a Python string, and a browser script that uses neither word. It also misses one where either word stands only in something else, such as `top.document`, or reads as prose or an object's key.
+  - **Which declaration it reads:** the one at the commit where the head left the base, through `pkit software-engineering pages`. So a declaration the same change adds ends no warning. Where that command gives no answer, the check says that it could not tell, and passes.
 - **Its findings,** each with a `standing`: `new` fails the check, `held` is one the base already had, and `reported` never fails. The check's own rules:
-  - reported: `uncovered`, `out-of-reach`, `removed`, `shared-tool`, `exclusion`, `excluded`, `exception`, `loosening` and `bound`.
-  - failing: `missing-tool`, `settings`, `no-answer`, `refused`, `unreadable` and `no-reason`.
+  - reported: `uncovered`, `undeclared-kind`, `kinds-unread`, `out-of-reach`, `removed`, `shared-tool`, `exclusion`, `excluded`, `exception`, `loosening` and `bound`.
+  - failing: `missing-tool`, `settings`, `unlinked`, `no-answer`, `refused`, `unreadable` and `no-reason`.
   A finding on a limit takes its measure as its rule, and adds `measure`, `limit`, `value` and `item`.
 - **`--json`:** one document, with these keys.
   - `schema_version`: `1`.
@@ -644,6 +668,21 @@ They are left out inside the sandbox and outside it, so both give one answer, sa
 - each file of the commit that a link among these leads to
 
 Such a file may lie at one of the paths above, as where a project's bundle checks `.mcp.json`. Outside the sandbox, the check judges it. Inside, it cannot be copied, so the check fails with an `unreadable` finding that names it: run the check outside the sandbox.
+
+### The installed packages in a copy
+
+Where the entry of a bundle that runs names a `packages-folder`, `check` links the installed packages into each copy it writes ([software-engineering:DEC-023-bundles-languages-and-links] point 2). A commit holds none of them, so without the links a type checker would find no types in a copy. With no such entry, no copy gets a link.
+
+Say a change gives a shared function a second parameter and forgets a caller. In the base's copy the shared package leads to the base's own function, so the caller's error is new, and the check fails.
+
+- **Which folders:** each one of that name in a folder that the head or the base holds, such as `node_modules/` and `frontend/node_modules/`.
+- **A package from elsewhere** leads to where it is installed in the tree the check runs in.
+- **A package of the project's own,** as in npm workspaces, leads to the same path in the copy. A link to it in another checkout of the repository counts as the project's own too.
+- **What the commit holds stays.** A link goes only into a folder the copy holds. It never goes through a link of the commit's, nor over a file or folder of its own.
+- **Not linked:** an installed folder that is itself a link, and a package that leads out of the tree to anything but the project's own files. Each fails the check with an `unlinked` finding that names it and where it leads.
+- **When the copy goes,** its links go with it, and what they lead to stays. A bundle's command writes nothing through a link.
+
+**What a link cannot show.** The packages are those installed in the tree the check runs in. Say a change that moves a package of the project's own is installed there. The installed link then names the new path, which the base's copy does not hold. The copy lies inside that tree, so a tool that looks for packages in the folders above finds the tree's.
 
 ### The comparison with the base
 
@@ -836,7 +875,7 @@ Each finding names one of these conditions:
 
 ## What the check of libraries reads
 
-The check of libraries needs two answers for each language: which packages the project's files name, and what the registries hold about each. A capability for a language gives both. For Python, read [the software-engineering-python README](../software-engineering-python/README.md#what-it-answers-about-a-projects-packages) <!-- unanchored: names the page, which anchors this one, so an anchor back would make a cycle -->.
+The check of libraries needs two answers for each language: which packages the project's files name, and what the registries hold about each. A capability for a language may give both. For Python, read [the software-engineering-python README](../software-engineering-python/README.md#what-it-answers-about-a-projects-packages) <!-- unanchored: names the page, which anchors this one, so an anchor back would make a cycle -->.
 
 ### The packages a project's files name
 

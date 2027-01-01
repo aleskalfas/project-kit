@@ -1,0 +1,21 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  A brand may keep a house style, `house-style.yaml` beside its version
+  folders, bound to the new schema `visual-communication:house-style`
+  (DEC-096, #4341). It holds the brand's finish, `flat`, `quiet` or `full`,
+  the person's wishes about the look of the brand or of one piece, in their
+  words, and how the brand draws. The graphic designer asks for the finish
+  after the brand's brief, takes that of the nearest brand above, or else
+  `quiet`, where the person chooses none, writes each wish down, and reads
+  the file before each drawing. It looks for a new part in the project's
+  libraries and its other pieces first, and sets new pages beside a piece the
+  person has shipped before a review reads them. An agent that mends a piece,
+  or adds a page that reuses a layout, reads the file too, by the skill
+  `visual-author`. The graphic design reviewer is told not to read it. No
+  release fixes the file, and `pkit visual move` carries it with its brand.
+  `pkit visual check` takes it in a brand's folder alone, fails one that names
+  no schema, and asks for attention on a wish whose piece the location does
+  not hold. A brand without one draws and checks as before.

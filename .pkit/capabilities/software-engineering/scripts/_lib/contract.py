@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from _lib import entry_runs
+from _lib.installed import Installed
 
 #: The requests a call may make beside the full run (DEC-012 point 3).
 FORMATTED = "formatted"
@@ -76,13 +77,15 @@ class Request:
 
 @dataclass(frozen=True)
 class Sides:
-    """Where each side is read, and what every call is given."""
+    """Where each side is read, what every call is given, and the installed packages each
+    copy links to."""
 
     root: Path
     head_tree: Path
     base_tree: Path
     checkouts: list[str]
     environment: str | None
+    installed: Installed = field(default_factory=Installed)
 
     def request(self, side: str, tree: Path, files: list[str], ask: str | None = None) -> Request:
         return Request(side, tree, self.checkouts, files, self.environment, ask)

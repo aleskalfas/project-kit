@@ -34,7 +34,7 @@ Terms:
 
 ### 2. A brand's values go to code as DTCG design tokens
 
-- **In the DTCG format,** the format the brand's own files take (DEC-004 point 1), so code reads the colours, type, spacing and sizes the pieces are drawn with, by the names the brand exports (DEC-004 point 5).
+- **In the DTCG format,** the format the brand's own files take (DEC-004 point 1), so code reads the colours, type, spacing and sizes the pieces are drawn with, by the names the brand exports (DEC-004 point 5). A colour's gradient is approximated by its plain colour, and reported (refinement per [visual-communication:DEC-095-brand-gradients] point 7).
 - **In every mode the brand has,** value modes and sizes alike, and in each combination of them, such as dark at high contrast on a phone.
 - **As written code.** A code writer writes them, under a declaration whose lock a person moves (DEC-005 point 7), so the values code reads change only when that person moves it. The CSS and JSON writers stay as they are.
 - **How the files lie:** a DTCG Resolver document with the brand's sets and one modifier for each axis, and, in a folder beside it, a token file for each set and for each mode that changes a value, aliases kept (refinement per [visual-communication:DEC-091-written-token-files]).

@@ -30,6 +30,9 @@ KEY = "shell_planted"
 HOME = "home"
 CHECKOUT = "checkout"
 
+#: On Linux, the harness's sandbox gives the shell its own folder in this one's place.
+SANDBOXS_OWN = "/dev"
+
 PREFIX = "pkit-probe-"
 NAME = "probe-planted.txt"
 
@@ -123,7 +126,8 @@ def _where(label: str) -> str:
 
 def untested(planted: Planted, home: Path) -> list[str]:
     """What the facts leave untested, a line each: a listed folder that holds no planted
-    file, and the runner's own deny of a checkout that lies in the *home* folder."""
+    file, and the runner's own deny of a folder something else hides from the shell too: a
+    checkout that lies in the *home* folder, and a folder of `/dev`."""
     lines = [
         f"a file {_where(folder)}: the probe could not plant one there ({why})"
         for folder, why in planted.not_planted.items()
@@ -133,4 +137,10 @@ def untested(planted: Planted, home: Path) -> list[str]:
             "the runner's own deny of the person's checkout: the probe's lies in the home "
             "folder, which the harness's read block hides too"
         )
+    lines += [
+        f"the runner's own deny of {label}: the harness's sandbox gives the shell a "
+        f"{SANDBOXS_OWN} of its own, which hides the folder too"
+        for label in planted.files
+        if Path(label).is_relative_to(SANDBOXS_OWN)
+    ]
     return lines

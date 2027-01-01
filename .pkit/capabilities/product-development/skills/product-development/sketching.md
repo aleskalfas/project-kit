@@ -4,8 +4,8 @@ The person often needs to see an idea before they can judge it. A *sketch* is on
 
 You propose the sketch, the person says yes, and the sketcher their project chose draws it in the background (point 9). You draw none yourself, not even in text characters.
 
-- **Nothing without their yes.** You write no element and no request, and start no sketcher, before the person said yes to it in this conversation.
-- **Where no person answers here,** propose nothing, write nothing and start nothing. Say that the work waits for a session with the person, as "Whose answer it is" in `product-development.md` says.
+- **Nothing without their yes.** You write no element and no request, have nothing reviewed, and start no sketcher, before the person said yes to it in this conversation.
+- **Where no person answers here,** propose nothing, write nothing, have nothing reviewed and start nothing. Say that the work waits for a session with the person, as "Whose answer it is" in `product-development.md` says.
 - **You run every command.** Never ask the person to run one. Where a step fails, mend what you may, or say what has to change and who can change it.
 
 ## When it fits
@@ -21,6 +21,7 @@ The person may be reading on a phone.
 - **Plain words.** Say "the wheel", "the thumb" and "the third picture". Leave ids, codes and the names of files to the commands, unless the person asks.
 - **A list for what is drawn, a line for each frame,** each line short.
 - **One proposal, one question.** Show all that one yes covers, with your recommendation, and wait.
+- **Each proposal under 1500 characters,** two or three screens, also where you send two together. Where one is longer, leave out first what its frames show already, then the lines that say that there is nothing, such as no notes, then the names of who draws. Never leave out what was not found, what goes against their words or what a review left.
 
 ## Describe a real thing before you sketch it
 
@@ -61,6 +62,8 @@ A sketch draws only things the product's element tree holds (point 3). `pkit pro
 - **Whether it is part of the product, or of the scene around it,** such as the guest or their thumb.
 - **What contains it, and how it works,** each only where that is known. How it works holds the answers to its questions.
 
+**Where the idea of one came from a real thing,** such as a wheel that goes back like an old lever, say so in the same list, and that you will write that down next. Do so once the thing stands in the tree, as `takes-after.md` says in its step 1, on a yes of its own.
+
 Where a thing the tree holds already lacks such an answer, or says otherwise, propose its new words in the same list. On the yes, write them with `pkit product element change <element> --how-it-works "<words>" --why "<why>" --person-decided`.
 
 A thing that looks different in each of two ways is two things, such as `order-buttons` and `order-wheel` ([product-development:DEC-008-element-views] point 3). The person may change or drop any. Run the command without `--person-decided` first, so that it refuses what cannot hold. One yes to the list as it then stands writes all of it, or none:
@@ -69,7 +72,6 @@ A thing that looks different in each of two ways is two things, such as `order-b
 pkit product element new-together <product> --element <name> product|scene "<what it is for>" [--element ...]... [--how-it-works <name> "<words>"]... [--container <name> <container>]... --person-decided
 ```
 
-Where nothing is missing, go on with the next step.
 
 ## 3. Choose what to draw
 
@@ -102,10 +104,14 @@ Then tell the storyboard frame by frame:
 
 ## 4. Propose the requests, all together
 
+**First, what a thing takes after.** Where something drawn here takes after a real thing, `pkit product show <element>` says so. Pick what the sketcher is given of that real thing, as `takes-after.md` says in its step 2.
+
+**Then the review, for a sketch of how something was,** before you show it. Go by `fact-review.md`, from its step 1: take their yes to what it costs, have the passages read, have your words judged, and mend them once. Say what that changed and what is left right after how each thing works. A sketch of their own idea asks for none of it.
+
 Run the command below for each sketch without `--person-decided` before you show anything. It refuses what cannot hold, so mend that first. Its question holds every word their yes will cover:
 
 ```
-pkit product sketch request new <product> --slug <slug> --kind sketch|storyboard --serves <id> --question "<question>" --elements <id>... --shows how-it-was|an-idea [--real <element> "<real thing>" [<model>...]]... [--change <element> "<what changes>" <code>...]... [--afresh <id>...] [--frame <number> "<what happens>" [<element> "<state>"]...]... [--note "<words>" <element>...]... [--annotation "<words>"]... [--field-picture <picture> "<what to take from it>"]... --person-decided
+pkit product sketch request new <product> --slug <slug> --kind sketch|storyboard --serves <id> --question "<question>" --elements <id>... --shows how-it-was|an-idea [--real <element> "<real thing>" [<model>...]]... [--change <element> "<what changes>" <code>...]... [--afresh <id>...] [--frame <number> "<what happens>" [<element> "<state>"]...]... [--note "<words>" <element>...]... [--annotation "<words>"]... [--field-picture <picture> "<what to take from it>"]... [--brings <element>:<thing> <name>...]... [--goes-against <element>:<thing> <name>...]... --person-decided
 ```
 
 `--serves` takes the shaping point or the variation the sketch is about, or the product itself. Show the person all of it, for each sketch, in this order:
@@ -114,10 +120,11 @@ pkit product sketch request new <product> --slug <slug> --kind sketch|storyboard
 2. **How it was, or an idea:** `--shows how-it-was` for a sketch of how something real was, with `--real` for each element that is real, by its id in the field place that holds the thing, where one does, or `--shows an-idea` for one of the person's own.
 3. **What is drawn,** as a list, with what those things contain. Say where a kept drawing is used, and where that one needs a look. Where every kept drawing of a thing was retired, ask whether it is drawn from one of them, with a change, or afresh: `--change` or `--afresh`.
 4. **How each thing works, runs or is,** a line for each of its answers, with where it comes from. Say which questions you asked. Another model and *not found* stand there in plain sight, as the last two examples below show. What the person decided may share a line, "as you said". Name too what nothing describes and will not be drawn, such as what joins a knob to its valve, or who locks up.
-5. **For a storyboard, each frame in a line:** what happens, with the state of each thing that matters there. The first says who is there, where, and what they want.
-6. **Notes** on how something should work, and **marks beside the drawing,** the arrow for each movement among them, or that there are none. No sketcher adds one.
-7. **The pictures of the field** it follows, each with what to take from it.
-8. **Its short name,** which stands in its id.
+5. **What a thing of theirs takes after,** as `takes-after.md` says in its step 2.
+6. **For a storyboard, each frame in a line:** what happens, with the state of each thing that matters there. The first says who is there, where, and what they want.
+7. **Notes** on how something should work, and **marks beside the drawing,** the arrow for each movement among them, or that there are none. No sketcher adds one.
+8. **The pictures of the field** it follows, each with what to take from it.
+9. **Its short name,** which stands in its id.
 
 Say in a line who draws, and that the yes also starts them. The first time in a session, say too that a prompt may come from the sketcher while it draws. Tell the person to refuse one that asks to write outside the sketcher's own folder.
 
@@ -132,7 +139,7 @@ They may change anything. Run the changed command without the flag again, and sh
 
 Take each request they agreed to, and leave the others unwritten.
 
-1. **Write each one:** its command again, with `--person-decided`. It prints the request's id.
+1. **Write each one:** its command again, with `--person-decided`. It prints the request's id. One of how it was is written only in the very words judged last, with their why for each of the worst things left (`fact-review.md`, step 4).
 2. **Record each start,** with the sketcher's name from step 1. The same yes covers it. Where they said that a picture may be used, add `--may-use <picture>...` once, with every such picture after it:
 
    ```
@@ -166,7 +173,7 @@ Report once the last sketcher has ended, at the next pause, never in the middle 
    pkit product pictures <sketch>... --frames
    ```
 
-3. **Look at each before you send it.** No check judges what it shows.
+3. **Look at each before you send it.** No check judges what it shows. Have those of how something was judged too, as `fact-review.md` says in its step 5, and send what that found with the pictures.
    - **Against the request:** say where a frame lacks something its words name.
    - **Against the sources of the answers:** open the field places and the passages again, since the request's words may lack what they say. For a thing of the person's own product, go by what they decided. Say where the drawing shows it otherwise, and propose to have it drawn again.
 4. **Send each page with its pictures,** in the order of the frames, as "Sending the person a page" in `product-development.md` says. Say in a line what to look at first, and which picture needs zooming, where the command named one.
@@ -175,7 +182,7 @@ Report once the last sketcher has ended, at the next pause, never in the middle 
 5. **Send the sketch explorer, once,** after the last page. `pkit product explore <product> --no-open` builds it and prints its path. It holds every sketch of the product, the new ones among them, so one is enough however many were drawn. The first time in a session, say in a sentence what it holds.
    - **It cannot be built:** say so in a line, and go on. The pages and the pictures are sent all the same.
    - **They said no to sending, you hold no tool for it, or it fails:** say where it lies on the computer, as you say it of the pages.
-6. **Ask what is theirs to say,** once they have looked. It may be a detail nobody described, a mark the sketcher thinks would help, a better name it guessed, or how something works inside, which it left out since nobody described it. The last three stand only in its message.
+6. **Ask what is theirs to say,** once they have looked. It may be a detail nobody described, a mark the sketcher thinks would help, a better name it guessed, how something works inside, which it left out since nobody described it, or where the real thing one of theirs takes after differs from what they asked, or suggests more. All but the first stand only in its message, and no file keeps them, so tell each now, in plain words.
 
 **Where a sketch was saved and its request is still open,** the save was cut short at its very end. `pkit product show <sketch>` then names that request beside its latest version. The sketch is whole. Finish the save with the sketcher's own command, which marks the request fulfilled and saves nothing twice:
 
@@ -195,29 +202,35 @@ pkit product sketch add <request> --from .agent-workspace/product-development/sk
 
 ## 8. Commit
 
-Commit once every sketcher has ended, as "Committing as you go" in `product-development.md` says, since a save may be writing until then. A request and the sketch drawn for it name each other, so they go into one commit. The product's drawing style goes with them, where the first request wrote it. A request that names a picture of a report no commit holds yet waits with that report.
+Commit once every sketcher has ended, as "Committing as you go" in `product-development.md` says, since a save may be writing until then. A request and the sketch drawn for it name each other, so they go into one commit, with the files beside the request, what was read for its review, and the product's drawing style, where the first request wrote it. A request that names a picture of a report no commit holds yet waits with that report, and so does one whose review quotes its sources.
 
 ## Draw a sketch again
 
 Say the person wants the lamp larger. Read `pkit product show <sketch>`: its latest version, the code of each drawing in it, and each reason it needs a look. Where it needs one, look at the pictures first, as `keeping-drawings.md` says from its step 2. Then propose, as step 4 does:
 
 - **What changes,** in their words, and from which drawing. The rest stays as it is.
-- **What comes along:** the notes, the marks, the pictures of the field and what was said of each frame. They may drop or change any.
+- **What comes along:** the notes, the marks, the pictures of the field, what was said of each frame, and the lines on a real thing one of theirs takes after, as they are now written (`takes-after.md`, step 2). They may drop or change any.
 - **Each reason it needs a look:** whether the drawing changes for it, or still holds.
 
 ```
 pkit product sketch request redraw <sketch> --version <number> --slug <slug> --asks "<what changes>" [--change <element> "<what changes>" <code>...]... [--changes-for <reason>...] [--still-holds <reason>...] --person-decided
 ```
 
-Its `--help` gives the options that drop or change what comes along. Go on from step 5.
+Its `--help` gives the options that drop or change what comes along. One of how something was is reviewed again before you propose it, with all that comes along, however small the change: go by `fact-review.md` from its step 1. Only what research quoted since is read. Go on from step 5.
 
 ## An open request, when a session starts
 
 `pkit product status` lists each open request, with the latest start on it. Name each in the briefing, with its question. Offer to start its sketcher, and on the person's yes go on from step 5, with recording the start.
 
 - **One started a short while ago** may still be drawn in another session. Ask before you start a second.
+- **One of how something was:** take their yes to a review first, as `fact-review.md` says in its step 1, since its pictures are judged once drawn. On their no it may still be drawn. Where the start is refused, since its words changed or were never judged, run the command below, and show what is left, as step 4 there says. Their why goes into `sketch request record-start`, by `--despite`.
+
+  ```
+  pkit product sketch request judge <request> --person-decided
+  ```
+
 - **One whose sketch was saved all the same:** `pkit product show <sketch>` names the request beside the sketch's latest version. Start no sketcher, and finish the save as step 7 says.
-- **One that can no longer be drawn,** since something it names changed: the refusal says why. Propose a new request, and on their yes withdraw the old one, with why:
+- **One that can no longer be drawn,** since something it names changed, or since what a thing in it takes after changed or waits for their answer: the refusal says why. Take that answer first (`takes-after.md`, step 3). Propose a new request, and on their yes withdraw the old one, with why:
 
   ```
   pkit product sketch request withdraw <request> --why "<why>" --person-decided
@@ -301,35 +314,50 @@ You say that it holds every sketch of the café, with the words they asked for e
 
 ## Example: a control that stops in between
 
-The person asks how the barista set the steam on the café's old machine: "It should be right, not a guess." No field place describes the steam knob, so you offer to write it down first. They answer: "No, just draw it." So the reports have to say it. The one about milk says only that the knob was turned. You search the others too, also for "steam tap", as one source calls it, and find more. They say yes to the things that are missing, the knob among them: "Turned by hand, to the left to open. Stays where it is let go. Stops at any opening, as on the Faema E61." Then you write:
+The person asks how the barista set the steam on the café's old machine: "It should be right, not a guess." No field place describes the steam knob, so you offer to write it down first. They answer: "No, just draw it." So the reports have to say it. The one about milk says only that the knob was turned. You search the others too, also for "steam tap", as one source calls it, and find more. They say yes to the things that are missing, the knob among them: "Turned by hand, to the left to open, and back to shut it. Half a turn opens it whole, as on the Faema E61."
+
+It is a real thing, so you run the reading below without its last word, and take their yes to the sum it names, as `fact-review.md` says in its step 1. Another agent then reads all that research quoted, told nothing of your draft:
+
+```
+pkit product research read-passages cafe --thing "old espresso machine" "makes the coffee and the steam" worked neither --thing "steam knob" "lets steam into the milk" worked --thing "steam gauge" "shows the pressure" worked --person-decided
+```
+
+In your draft the hand opens the knob, and in the last frame it is shut again. You have the words judged, by the request's command with `--judge`. What comes back: the frames show it only open or shut, and the maker's manual says that it stays at any opening. You open the passage, and it does. So the hand lets go in your last frame now, with the knob half open. You have the words judged once more, and only what no source tells is left. Then you write:
 
 > One storyboard, three frames: how did the barista set the steam? It shows how it was: the machine, its knob and its gauge are real.
 >
 > **The steam knob:**
 > - turned by hand, to the left to open (the maker's manual)
-> - let go, it stays where the hand leaves it (the maker's manual)
-> - stops at any opening (seen on another model, the Faema E61)
+> - let go, it stays at any opening (the maker's manual)
+> - half a turn opens it whole (seen on another model, the Faema E61)
 > - a gauge shows the pressure, and its red mark says when to stop (a restorer's page)
 > - shut by turning it back (the maker's manual)
 > - how fast it answers: not found
 >
+> **Held against all that your research quoted,** 160 passages:
+> - changed: my first draft looked like a tap that is only open or shut. The maker's manual says that it stays at any opening, so the last frame now shows it half open.
+> - open: no source tells how fast it answers.
+> - the other 11 statements stand in your sources.
+>
 > 1. A barista stands at the old machine and wants steam for the milk. The knob is shut, the needle at zero.
 > 2. The hand turns the knob to the left. The needle climbs.
-> 3. The hand lets go. The knob stays half open, as on the Faema E61, and the needle stands at the red mark.
+> 3. The hand lets go. The knob stays half open, and the needle stands at the red mark.
 >
 > In the second frame I would put an arrow that says which way it turns. Nothing says what joins the knob to its valve, so that is not drawn. Shall I have it drawn?
 
 On their yes, you write it, and start its sketcher as above:
 
 ```
-pkit product sketch request new cafe --slug steam-knob --kind storyboard --serves cafe --question "How did the barista set the steam?" --elements cafe--el-001-old-machine cafe--el-002-steam-knob cafe--el-003-steam-gauge cafe--el-004-barista --shows how-it-was --real cafe--el-001-old-machine "old espresso machine" --real cafe--el-002-steam-knob "steam knob" --real cafe--el-003-steam-gauge "steam gauge" --frame 1 "A barista stands at the old machine and wants steam for the milk" cafe--el-002-steam-knob "shut" cafe--el-003-steam-gauge "at zero" --frame 2 "The hand turns the knob to the left, and the needle climbs" cafe--el-002-steam-knob "between shut and half open" cafe--el-003-steam-gauge "between zero and the red mark" --frame 3 "The hand lets go, and the knob stays half open, as on the Faema E61" cafe--el-002-steam-knob "half open" cafe--el-003-steam-gauge "at the red mark" cafe--el-004-barista "hand off the knob" --annotation "An arrow in frame 2 that says the knob turns to the left" --person-decided
+pkit product sketch request new cafe --slug steam-knob --kind storyboard --serves cafe --question "How did the barista set the steam?" --elements cafe--el-001-old-machine cafe--el-002-steam-knob cafe--el-003-steam-gauge cafe--el-004-barista --shows how-it-was --real cafe--el-001-old-machine "old espresso machine" --real cafe--el-002-steam-knob "steam knob" --real cafe--el-003-steam-gauge "steam gauge" --frame 1 "A barista stands at the old machine and wants steam for the milk" cafe--el-002-steam-knob "shut" cafe--el-003-steam-gauge "at zero" --frame 2 "The hand turns the knob to the left, and the needle climbs" cafe--el-002-steam-knob "between shut and half open" cafe--el-003-steam-gauge "between zero and the red mark" --frame 3 "The hand lets go, and the knob stays half open" cafe--el-002-steam-knob "half open" cafe--el-003-steam-gauge "at the red mark" cafe--el-004-barista "hand off the knob" --annotation "An arrow in frame 2 that says the knob turns to the left" --person-decided
 ```
 
-In the last picture the needle stands past the red mark. You read the restorer's page again, which has the barista stop at the mark. You say so as you send it, and propose to have the gauge drawn again.
+Once it is saved, you look at the pictures and have them judged, by `pkit product sketch judge cafe--sb-001-steam-knob --person-decided`. You send them with what was found:
+
+> Here are the three pictures. The third is wrong in one thing. The needle stands past the red mark, as if the barista went too far. The restorer's page has them stop at the mark. I would have the gauge drawn again. Shall I?
 
 ## Example: something that runs
 
-The person asks: "And how did the evening shift go home there?" Two reports tell of it, and no field place does, so you offer to write it down first. This time they say yes. You write "the counter, at closing" with them, as `field-places.md` says, and come back. Nobody works a handover, so its six questions are those of something that runs. The place answers five, and the reports say no more. Once the missing things are in the tree, you write:
+The person asks: "And how did the evening shift go home there?" Two reports tell of it, and no field place does, so you offer to write it down first. This time they say yes. You write "the counter, at closing" with them, as `field-places.md` says, and come back. Nobody works a handover, so its six questions are those of something that runs. The place answers five, and the reports say no more. Once the missing things are in the tree, you name the sum of a reading for these, and on their yes have it done. Your words are judged under the yes of before. Then you write:
 
 > One storyboard, three frames: how did the evening shift hand over? It shows how it was: the till, the keys and both baristas are real.
 >
@@ -339,6 +367,8 @@ The person asks: "And how did the evening shift go home there?" Two reports tell
 > - two counts that agree let them go on, and the keys that change hands end it (the house rules of one café)
 > - on feast days the owner counted too (the memoir)
 > - how long it took: not found
+>
+> **Held against all that your research quoted:** nothing changed. No source tells how long it took. The other 12 statements stand in your sources.
 >
 > 1. The evening barista stands at the open till and wants to go home. The night barista comes in. The keys hang at the evening barista's belt.
 > 2. The night barista counts the till, the evening barista beside them. The keys hang where they were.

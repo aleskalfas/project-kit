@@ -1,0 +1,8 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit recorded-process name --json` gives the name of each process by its
+  id, for a caller that started it (ADR-103 point 2). Until now only a
+  session's process had a command that named it.

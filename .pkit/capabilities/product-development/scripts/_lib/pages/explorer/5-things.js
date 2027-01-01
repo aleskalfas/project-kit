@@ -19,6 +19,10 @@ const framesTold = given => items(given.map(each => [item({ name: `Frame ${each.
 const realThings = given => items(given.map(each => thing(each.element, {}, whole(capital([each.thing, each.models].filter(Boolean).join(', '))),
   each.used_thing && note('A field place tells of it: ', h('code', {}, `pkit product show ${each.used_thing}`)))));
 
+/* what a fact review left open, of the words or of the pictures, the worst first, each with the words of the sources it rests on */
+const leftOpen = given => items(given.map(each => [item({ name: capital(each.said) }, whole(each.words), each.why && note(each.why), each.despite && note('Drawn all the same: ', each.despite)),
+  each.quotes.length > 0 && inside(lines(each.quotes.map(({ quote, source, model }) => `“${quote}” (${[model, source].filter(Boolean).join(', ')})`)))]));
+
 /* parts as they nest, each under the part whose view holds it */
 function inTree(parts) {
   const roots = [], above = [];
@@ -63,6 +67,7 @@ function elementPage(id) {
       ['Contained by', one(it.container)], ['Contains', briefly(it.contains)],
       ['Mark', it.mark === 'scene' ? 'scene, what is shown around the product' : 'product, a piece of what the product is'],
       ['Stands for', it.stands_for_id ? one(it.stands_for_id) : it.stands_for], ['Was called', it.former_names.length > 0 && items(it.former_names.map(each => item({ name: capital(plain(each)) })))]])),
+    it.takes_after.length > 0 && section('What it takes after', takenAfter(it.takes_after)),
     it.views.length ? viewsOf(it.views)
       : section('Its views', note(drawnIn ? 'No view draws it alone. The sketches below show it inside the view of another element.' : 'No sketch has drawn it yet.')),
     section('Shown by', drawnIn ? items(it.shown_in.map(place)) : note('No sketch shows it.')),
@@ -82,11 +87,15 @@ function sketchPage(id, at) {
   return [
     latest ? [heading(id), read(look(id), aside(id))]
       : heading(version.id, { below: note('An earlier version, as it was saved then. ', link(id, 'The sketch now')) }),
-    read(facts([['Question', it.question], ['Shows', request?.shows], ['Asked to change', request?.again?.asks], ['Serves', serving(it.serves)],
+    read(facts([['Question', it.question], ['Shows', request?.shows], ['Held against research', request?.review?.said], ['Its pictures', version.pictures_review?.said], ['Asked to change', request?.again?.asks], ['Serves', serving(it.serves)],
       ['Drawn for', one(version.request)], ['Drawn by', version.sketcher], ['Drawn at', when(version.at)],
       ['Not opened by the check', !version.opened && version.not_opened_because], ['Its page', h('code', {}, version.file)]])),
     sketchFrame(version.id),
     request?.real.length > 0 && section('What in it is real', realThings(request.real)),
+    request?.review?.findings.length > 0 && section('What its fact review left open', leftOpen(request.review.findings)),
+    version.pictures_review?.findings.length > 0 && section('What was found in its pictures', leftOpen(version.pictures_review.findings)),
+    version.pictures_review?.not_seen.length > 0 && section('What of it nobody looked at', lines(version.pictures_review.not_seen)),
+    brought(request?.takes_after, version),
     request?.frames.length > 0 && section('What was to happen, frame by frame', framesTold(request.frames)),
     at > 0 && wide(latest ? 'The version before, beside the one now' : 'The version before, beside this one', beside(version.id)),
     h('div', { class: 'explorer-two' },
@@ -134,10 +143,12 @@ function requestPage(id) {
   return [
     heading(id),
     read(it.state === 'open' && block('box', { held: 'Nothing has been drawn for it yet.' }),
-      facts([['Asks for', `a ${it.kind}`], ['Shows', it.shows], ['Draws again', one(it.again?.version)], ['Asked to change', it.again?.asks], ['Question', it.question], ['Serves', serving(it.serves)], ['What was drawn', briefly(it.made)]])),
+      facts([['Asks for', `a ${it.kind}`], ['Shows', it.shows], ['Held against research', it.review?.said], ['Draws again', one(it.again?.version)], ['Asked to change', it.again?.asks], ['Question', it.question], ['Serves', serving(it.serves)], ['What was drawn', briefly(it.made)]])),
     it.again && again(it.again),
     section('What to draw', items(it.elements.map(each => thing(each, {}, about(each)))), it.brings.length > 0 && group('Which brings with it', items(it.brings.map(each => thing(each, {}, about(each)))))),
     it.real.length > 0 && section('What in it is real', realThings(it.real)),
+    it.review?.findings.length > 0 && section('What its fact review left open', leftOpen(it.review.findings)),
+    brought(it.takes_after),
     it.field_pictures.length > 0 && section('Field pictures the sketcher sees', items(it.field_pictures.map(each => item({ name: capital((each.id || 'a picture').split('--').at(-1)), code: h('small', { class: 'explorer-id' }, each.id) }, whole(each.words)))), note('They are here to study, and never shown on this page.')),
     it.frames.length > 0 && section('What happens, frame by frame', framesTold(it.frames)),
     it.annotations.length > 0 && section('Annotations asked for', annotations(it.annotations)),
@@ -153,6 +164,6 @@ function otherPage(id) {
   const served = [...Object.entries(requests).filter(serves), ...Object.entries(sketches).filter(serves)].map(([each]) => each);
   return [
     heading(id, { title: it.words }),
-    read(look(id), facts([['State', it.state], ['Concerns', briefly(it.concerns)], ['Served by', briefly(served)], ['Everything it says', h('code', {}, `pkit product show ${id}`)]])),
+    read(look(id), facts([['State', it.state], ['Concerns', briefly(it.concerns)], ['Served by', briefly(served)], ['Everything it says', h('code', {}, `pkit product show ${it.told_by || id}`)]])),
   ];
 }

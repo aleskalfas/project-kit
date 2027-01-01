@@ -9,6 +9,9 @@ name, on one whose last brackets hold a citation rather than a name, and on two 
 share a name. A kind's page is read beside the general page, so the two share none either.
 Each kind's page marks every line of its Security section `[block]`, as DEC-013 point 12 has
 it, with no evidence asked.
+
+A page may also ask questions, which a piece's short design answers (DEC-007 point 1). A
+question is no rule, so it carries no mark and no name.
 """
 
 from __future__ import annotations
@@ -21,8 +24,10 @@ import pytest
 from tests.good_practice_pages import (
     GENERAL_PAGE,
     KIND_PAGES,
+    QUESTIONS,
     Line,
     closing_brackets,
+    items_under,
     marked_lines,
 )
 
@@ -47,7 +52,17 @@ _LINES = [line for page in _PAGES for line in marked_lines(page)]
 def test_a_page_has_marked_lines_and_leaves_no_item_unmarked(page: Path) -> None:
     items = [raw for raw in page.read_text(encoding="utf-8").splitlines() if raw.startswith("- ")]
     assert items
-    assert len(marked_lines(page)) == len(items)
+    assert len(marked_lines(page)) + len(items_under(page, QUESTIONS)) == len(items)
+
+
+@pytest.mark.parametrize("page", _PAGES, ids=lambda page: page.name)
+def test_a_page_s_questions_are_questions_with_no_mark_and_no_name(page: Path) -> None:
+    questions = items_under(page, QUESTIONS)
+    assert [raw for raw in questions if not raw.endswith("?") or "`[" in raw] == []
+
+
+def test_the_web_frontend_s_page_asks_its_questions() -> None:
+    assert items_under(KIND_PAGES / "web-frontend.md", QUESTIONS)
 
 
 @pytest.mark.parametrize("line", _LINES, ids=[line.text[:60] for line in _LINES])
@@ -61,21 +76,9 @@ def test_no_two_lines_read_together_share_a_name(page: Path) -> None:
     assert [name for name, count in counts.items() if count > 1] == []
 
 
-def _items_under(page: Path, heading: str) -> list[str]:
-    """The list items of `page`'s section `heading`, as written."""
-    items: list[str] = []
-    section = ""
-    for raw in page.read_text(encoding="utf-8").splitlines():
-        if raw.startswith("## "):
-            section = raw.removeprefix("## ").strip()
-        elif section == heading and raw.startswith("- "):
-            items.append(raw)
-    return items
-
-
 @pytest.mark.parametrize("page", _OF_KINDS, ids=lambda page: page.name)
 def test_a_kind_s_page_marks_each_of_its_security_lines_block(page: Path) -> None:
-    security = _items_under(page, "Security")
+    security = items_under(page, "Security")
     assert security
     assert [raw for raw in security if not raw.startswith("- `[block]` ")] == []
 

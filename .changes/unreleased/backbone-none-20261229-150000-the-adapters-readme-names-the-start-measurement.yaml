@@ -1,0 +1,6 @@
+component: backbone
+kind: none
+body: >
+  Internal. Documentation only: the adapters reference now says that the three
+  requirements on starting agents have been measured in Claude Code and
+  answered. Nothing you run changes.

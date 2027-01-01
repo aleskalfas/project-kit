@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from _lib import bundles as bundles_mod
-from _lib import change, compare, contract, copy_step, floor_file, patterns
+from _lib import change, compare, contract, copy_step, floor_file, installed, patterns
 from _lib import report as rep
 from _lib.contract import Sides
 from _lib.origins import Origins
@@ -214,6 +214,23 @@ def _unreasoned(bundle: str, tool: str | None, what: str, whom: str, carried: bo
     )
 
 
+def report_unlinked(report: rep.Report, plan: Plan, found: installed.Installed) -> None:
+    """Each installed folder or package that no copy links to, of those the bundle's entry
+    asks for: its tools would read the copy without it, so it fails."""
+    for unlinked in found.unlinked:
+        if unlinked.folder == plan.bundle.packages_folder:
+            report.findings.append(
+                rep.Finding(
+                    rep.NEW,
+                    rep.UNLINKED,
+                    f"it leads to {unlinked.leads_to}, which no copy of a commit links to, so "
+                    f"the base is checked without it: install the packages themselves there",
+                    bundle=plan.bundle.id,
+                    file=unlinked.path,
+                )
+            )
+
+
 # --- the runs -------------------------------------------------------------------------------
 
 
@@ -326,6 +343,7 @@ class BaseOwn:
             tree = self.tree
             if not tree.is_dir():
                 self.workspace.copy_of(self.sides.root, self.base_commit, tree.name)
+                self.sides.installed.lay(tree)
             files = (
                 [p for p in self.plan.base_files if p in self.reach]
                 or self.plan.base_files[:1]

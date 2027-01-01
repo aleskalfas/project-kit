@@ -1,0 +1,48 @@
+answers:
+  - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/010-make/UC-096-add-visual-as-data.md
+    read:
+      - 20261103T053645Z-9b958b41.yaml
+      - 20261103T073153Z-01c32629.yaml
+      - 20261103T165045Z-20cf3897.yaml
+      - 20261103T170439Z-32fb6096.yaml
+      - 20261105T210032Z-f3d993fd.yaml
+      - 20261105T214836Z-09cec591.yaml
+      - 20261106T002156Z-812bc5cd.yaml
+      - 20261106T022655Z-7d3a5027.yaml
+      - 20261107T124642Z-7a8e773a.yaml
+      - 20261107T165308Z-ced38a91.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261109T201506Z-00d0d16c.yaml
+      - 20261109T222216Z-7e079af4.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261110T222245Z-de38af02.yaml
+      - 20261110T222753Z-50414ce4.yaml
+      - 20261110T224818Z-1aa347b2.yaml
+      - 20261111T022826Z-52fe4b1c.yaml
+      - 20261111T090717Z-79117d13.yaml
+      - 20261111T115332Z-fe0ee923.yaml
+      - 20261111T205847Z-d7581484.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261111T221925Z-a0e54751.yaml
+      - 20261113T120422Z-73b0591b.yaml
+      - 20261124T120638Z-4e69866a.yaml
+      - 20261124T125736Z-3877a8a7.yaml
+      - 20261124T125835Z-90b30daa.yaml
+      - 20261127T165408Z-04179fad.yaml
+      - 20261127T194537Z-58b48ec5.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261203T232441Z-19f7b087.yaml
+      - 20261210T092952Z-9b36cce3.yaml
+      - 20261212T230120Z-d3bf4602.yaml
+      - 20261215T002151Z-af6a8773.yaml
+      - 20261218T213211Z-28609e00.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+      - 20261221T094820Z-e7b8d44f.yaml
+      - 20261230T190929Z-e1523b32.yaml
+    revalidated:
+      at: 2026-12-30T22:24:30Z
+      outcome: unchanged
+      unchanged-because: "Judged against all that changed since the two answers of 21 December this one replaces, which were made apart. Agents (COR-079): a capability's manifest may now declare an agent point and its agent category (COR-017), and a grant may name that category (COR-013). That says only which agent an agent may start. The use case asks that the capability is installed and says an AI agent may run any step, and both still hold. Layout: a row may now wrap its items (DEC-005 point 2), and a slot may give a width to a component that asks for none (point 3). Both are written as data in a component, so step 1 still holds, and neither sets items round a circle, so variant 1a still needs its script. The list of cases that came with the catalogue is read by a catalogue's top alone, and no step makes one. Gradients (DEC-095): only a brand writes one, beside a role's plain colour, so the local component of step 2 takes it through the role it names and still holds no fixed value. No code runs while the piece is drawn, as the guarantee says."

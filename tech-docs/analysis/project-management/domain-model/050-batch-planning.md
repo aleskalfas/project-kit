@@ -15,6 +15,9 @@ pkit:
         - project-management:DEC-060
         - software-engineering:DEC-020#1
         - software-engineering:DEC-020#5
+        - software-engineering:DEC-015#3
+        - software-engineering:DEC-015#4
+        - software-engineering:DEC-015#5
       artefact:
         - TERM-use-case-entry
         - TERM-batch-plan
@@ -106,6 +109,7 @@ A batch plan is the outline the project-manager agent drafts for an intent. It h
 - the active entries the intent touches that no issue names, and the work that no entry describes (DEC-054 point 5)
 - each choice the slices would share, judged settled, in hand by an open [foundation](../glossary.md#term-foundation--foundation), or open ([DEC-060 point 3](../../../../.pkit/capabilities/project-management/decisions/DEC-060-foundation-before-slices.md#3-the-first-plan-files-the-foundation-and-the-second-plans-the-slices))
 - the line `Design brief: yes`, or `Design brief: no, because …` with its reason, in a [project](../../core/glossary.md#term-project--project) with software-engineering installed ([software-engineering's DEC-020 point 1](../../../../.pkit/capabilities/software-engineering/decisions/DEC-020-design-brief.md#1-which-work-takes-a-brief))
+- each [kind of software](../glossary.md#term-kind-of-software--kind-of-software) the intent brings that the project has not declared, such as its first web page, in a project with software-engineering installed. The person says whether it is declared first ([software-engineering's DEC-015 point 4](../../../../.pkit/capabilities/software-engineering/decisions/DEC-015-kinds-declared-by-engineer.md#4-outside-a-foundation-the-person-is-asked-when-the-task-is-scheduled))
 - the [findings](../../core/glossary.md#term-finding--finding) of the [reviewers](../../core/glossary.md#term-reviewer--reviewer) run on it (DEC-029)
 
 **Relations:**
@@ -133,6 +137,10 @@ A foundation is the first part of new work whose slices would share a choice tha
 Its Tasks are built one at a time. The first holds a record of each architectural choice, which a person accepts. One thin slice, built end to end on those records, then settles the choices of convention.
 
 Where software-engineering is installed and a choice the whole software rests on is open, such as its storage, the first Task writes one [decision record](../../core/glossary.md#term-decision-record--decision-record). The record holds each such choice, with a point for each. Only a person accepts the record, and the slices are planned after that ([software-engineering's DEC-020 point 1](../../../../.pkit/capabilities/software-engineering/decisions/DEC-020-design-brief.md#1-which-work-takes-a-brief) and [point 5](../../../../.pkit/capabilities/software-engineering/decisions/DEC-020-design-brief.md#5-the-person-accepts-it-at-every-level)).
+
+Where software-engineering is installed, the work may bring a [kind of software](../glossary.md#term-kind-of-software--kind-of-software) not yet declared, such as its first web page. A Task between the records and the thin slice then declares which files are of that kind. The person accepts the declaration in authorising its merge. Where the slice's code then puts such files elsewhere, a later Task of the foundation corrects the declaration.
+
+The two points that decide this are [software-engineering's DEC-015 point 3](../../../../.pkit/capabilities/software-engineering/decisions/DEC-015-kinds-declared-by-engineer.md#3-in-a-foundation-it-comes-before-the-skeleton-and-is-corrected-after-it) and [point 5](../../../../.pkit/capabilities/software-engineering/decisions/DEC-015-kinds-declared-by-engineer.md#5-it-never-merges-without-the-person).
 
 **Attributes:**
 

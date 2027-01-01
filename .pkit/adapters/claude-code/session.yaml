@@ -2,8 +2,9 @@ schema_version: 1
 
 # The Claude Code adapter's declaration of a session (ADR-100 point 9, ADR-103
 # point 5): how a command finds the Claude Code session whose shell runs it,
-# that session's process and its messaging address. The backbone reads it as
-# data, through `pkit harness session`, and runs none of this adapter's code.
+# that session's process, the program it runs and its messaging address. The
+# backbone reads it as data, through `pkit harness session`, and runs none of
+# this adapter's code.
 # The adapters README, "What an adapter declares as data", says what each key
 # holds. Measured on macOS with Claude Code 2.1.330 and 2.1.331, and recorded on
 # project-kit#3461 (project-management DEC-084's Context, measurements 9 to 12,
@@ -13,6 +14,11 @@ schema_version: 1
 # Claude Code names it in each command's environment (measurement 10).
 process:
   variable: CLAUDE_PID
+  # The program that process runs, whose path Claude Code names beside it. By it a
+  # command shows that the process is the session's by more than its id (ADR-125
+  # point 3). Measured on macOS and Linux with Claude Code 2.1.358, on
+  # project-kit#4107.
+  program_variable: CLAUDE_CODE_EXECPATH
 
 # The address at which Claude Code delivers messages to the session. A command
 # reads it in `CLAUDE_CODE_MESSAGING_SOCKET`, and each message the session sends

@@ -20,7 +20,8 @@ The draft is one YAML document that names its parts as a place's file does (`fie
 gives its form), so a whole place, or a change to several of its parts, is
 handed over in one go. It writes nothing of the product: the draft waits in the agent workspace,
 `.agent-workspace/product-development/places/`, one for each place, a new one taking an earlier
-one's place.
+one's place. It says too which gaps the draft fills in what the links of elements that take after a
+thing keep, since `place write` has the person asked about one that matters (DEC-016 point 4).
 
 Refused, keeping no draft: a document of another form, a statement that names no source, and a mark
 beside statements that names no models; a product or a place the location does not hold, a place or
@@ -52,6 +53,7 @@ from _lib.real_use.places import (
     field_place_drafts,
     field_place_writes,
 )
+from _lib.real_use.takes_after import takes_after_lines, takes_after_writes
 from _lib.records import acting, recording
 from _lib.records.acting import Context
 
@@ -171,7 +173,11 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         acting.without_errors(ctx, files)
         shown = field_place_draft_lines.lines(planned)
         field_place_drafts.keep(ctx.root, planned.after.id, handed, shown)
+        after = held.with_record(ids.FIELD_PLACE_NAMESPACE, planned.record)
+        filled = takes_after_writes.fill(files, after, planned.product)
     for line in shown:
+        ctx.say(line)
+    for line in takes_after_lines.fills(filled) if filled is not None else []:
         ctx.say(line)
     ctx.say()
     ctx.say(

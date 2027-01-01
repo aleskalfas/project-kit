@@ -1,0 +1,11 @@
+component: claude-code
+kind: patch
+custom:
+  category: Added
+body: >
+  The adapter's enforcement declaration, `permission-enforcement.yaml`, names
+  two parts that run outside the sandbox and still rest on what a sandboxed
+  command can write (ADR-100 point 5): how a command finds the
+  project-management capability's runtime folder, and the writer of a clone's
+  identity there. Each comes with the records that decide it and what it lets
+  past. No command reads the list, and it is not whole yet.

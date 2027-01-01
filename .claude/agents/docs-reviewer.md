@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:software-engineering
-# pkit-digest: sha256:afd5d3124ca4f658ab5fd963a617f42f506109ce177476beae8c805603019b3f
+# pkit-digest: sha256:073461b57c5eedc84864b3eb6fdb2194eac3694687aa08f5b99fe10628acfbcd
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Bash", "Write"]
 # pkit-overlay: {"project-conventions":["tech-docs/coding-conventions.md"]}
 # pkit-agent-categories: {}
@@ -193,6 +193,8 @@ Reviewer agent (local, docs-reviewer): CHANGES_REQUESTED
 ```
 
 Then a bulleted rationale — one bullet per finding, each tagged `[block]`, `[person]` or `[advisory]` (a pre-existing finding you decline to block on is tagged `[advisory] (pre-existing: <reason>)`), citing the concrete public surface or doc location and the rule it grounds on (DEC-015 mapping, a corpus rule, or the universal remit). For `APPROVED`, list only `[person]` and advisory findings and anything worth flagging despite passing. For `CHANGES_REQUESTED`, list every blocking finding plus enough context to fix it, and any `[person]` and advisory findings.
+
+**Your brief may ask for more than this form,** such as two lines that answer its questions about the change, or `Could not review: <why>` in place of a verdict on a change you cannot review. Where it does, do as it says, even where this definition has you request changes instead.
 
 End your output with the verdict marker on its own line:
 

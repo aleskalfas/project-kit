@@ -128,7 +128,14 @@
                 "description": "Each produced output the version's scenes read, with the version used: the `value` of its record's fingerprint (DEC-006 point 7).",
                 "type": "object",
                 "propertyNames": {
-                  "$ref": "defs.schema.json#/$defs/name"
+                  "anyOf": [
+                    {
+                      "$ref": "defs.schema.json#/$defs/name"
+                    },
+                    {
+                      "$ref": "defs.schema.json#/$defs/drawing-output"
+                    }
+                  ]
                 },
                 "additionalProperties": {
                   "$ref": "defs.schema.json#/$defs/sha256"
@@ -138,7 +145,14 @@
                 "description": "The produced outputs the version used while they were stale, as `--use-stale` named them.",
                 "type": "array",
                 "items": {
-                  "$ref": "defs.schema.json#/$defs/name"
+                  "anyOf": [
+                    {
+                      "$ref": "defs.schema.json#/$defs/name"
+                    },
+                    {
+                      "$ref": "defs.schema.json#/$defs/drawing-output"
+                    }
+                  ]
                 },
                 "uniqueItems": true
               },

@@ -1,0 +1,16 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+body: >
+  A web page is built by the good practice for web pages from the first page on.
+  The `software-engineer` writes the project's declaration of its kinds of
+  software, in a change of its own ahead of a kind's first files, and the person
+  accepts its text in authorising the merge (DEC-015). The web frontend's page of
+  good practice now asks four questions, such as who opens the page and what they
+  must see first. The short design of each piece that touches a page answers them,
+  and the `code-reviewer` advises on one left with no answer (DEC-022 point 8).
+  `pkit software-engineering check` warns of each page, style and browser script a
+  change adds that no declared kind covers, under the new rule `undeclared-kind`,
+  and says under `kinds-unread` where it could not tell. It never fails on either,
+  and it cannot see a page that a program writes.

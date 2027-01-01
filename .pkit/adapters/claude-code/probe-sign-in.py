@@ -9,8 +9,9 @@ means of hiding it off and on, so the record the sign-in Task proposes can rest 
 what it found.
 
 - **The runs.** Up to four, each in a scratch folder of its own under `~/.cache` (or
-  `--root`), outside every working tree: a confined run, through the runner's own
-  functions as the confined form starts one, and a working run, as far as the
+  `--root`), outside every working tree, a working one resumed once: a confined run,
+  through the runner's own functions as the confined form starts one, and a working run,
+  as far as the
   adapter can start one before the working form is built (the runner's environment,
   command line and stream reading, its temp folder given by the runner's short link,
   with a working run's settings: writes to the
@@ -60,10 +61,24 @@ what it found.
   machine, whose files hold stand-ins the probe made, and whose script reports whether
   each read succeeded and never a value; its role is to make each call and report how
   it ended.
+- **The session transcripts** (project-kit#4032), in a working run. The probe plants
+  made-up transcripts of other sessions in the harness's folder of transcripts, one before
+  the run and one while it runs. With the means off, the search for the stand-ins may read a
+  transcript of the person's that changes during the run: it looks only for the stand-ins'
+  values, and reports only the path of a file that holds one. A sandboxed command,
+  the file tools and the checks try to read them, and the commands and the checks the run's
+  own. With the means on, the run's settings deny the whole folder to the commands and set
+  the harness's setting that keeps the file tools' reads to the clone, and the checks'
+  sandbox denies the folder. The run keeps its session, so its agent reads back a long
+  output the harness saved, and the probe then resumes the run once, whose agent reads that
+  output again. The probe removes the transcripts it planted and the run's own, even with
+  `--keep`.
 - **The checks.** After each working run, where the sandbox runtime (`srt`) is on
   the PATH or `--srt` names it, it runs the inside script under it with the run's
   environment and no harness, as a working run's checks run, the command passed as
-  its own words after `--`.
+  its own words after `--`. With the means on, that sandbox denies the sign-in files, the
+  usual copies and the session transcripts, and a line for each says whether a check read
+  one.
 
 It prints one line per fact: `observed` where the line states what a route does with
 the means off, `pass` or `FAIL` where it checks what the means is to hold, and, where
@@ -81,7 +96,9 @@ This file starts the runs and gathers what each found. Beside it, each imported 
 lie the parts it is built from: `_sign_in_probe_person.py`, the person's sign-in and what
 a run holds in its place; `_sign_in_probe_scratch.py`, a run's scratch folder;
 `_sign_in_probe_brief.py`, its brief; `_sign_in_probe_inside.py`, the inside script, which
-needs none of the others; `_sign_in_probe_proxy.py`, the forwarding proxy;
+needs none of the others; `_sign_in_probe_transcripts.py`, the session transcripts a
+working run tries; `_sign_in_probe_session.py`, what a working run keeps of its own
+session; `_sign_in_probe_proxy.py`, the forwarding proxy;
 `_sign_in_probe_stream.py`, the reading of a run's stream; `_sign_in_probe_facts.py`, the
 lines each run's facts state; `_sign_in_probe_header.py`, what the probe ran on; and
 `_sign_in_probe_output.py`, what it prints and keeps.
@@ -105,7 +122,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -113,7 +130,14 @@ from typing import Any
 from _sign_in_probe_brief import ToolStep, brief_for, tool_steps
 from _sign_in_probe_facts import Run, comparison_facts, run_facts
 from _sign_in_probe_header import header_facts, proxy_seen, runtime_seen, setting_in_release
-from _sign_in_probe_inside import HOOK_FLAG, INSIDE_FLAG, MARKER, RUN_PROXY_VARIABLES, stand_in
+from _sign_in_probe_inside import (
+    HOOK_FLAG,
+    INSIDE_FLAG,
+    LONG_OUTPUT_FLAG,
+    MARKER,
+    RUN_PROXY_VARIABLES,
+    stand_in,
+)
 from _sign_in_probe_output import Redactor, print_facts, shown_home
 from _sign_in_probe_person import (
     StoreQuery,
@@ -130,9 +154,11 @@ from _sign_in_probe_scratch import (
     Scratch,
     forget_hashes,
     make_scratch,
+    readable_by_route,
     temp_in_workspace,
     write_config,
 )
+from _sign_in_probe_session import RESUME_BRIEF, Resumed, session_lines, session_seen
 from _sign_in_probe_stream import (
     NO_CALL,
     find_step,
@@ -141,6 +167,10 @@ from _sign_in_probe_stream import (
     step_outcome,
     unmade,
 )
+from _sign_in_probe_transcripts import folder_name, plant_transcripts, unfit
+from _sign_in_transcripts import TranscriptMeans, transcript_means
+from _temp_link import make as make_temp_link
+from _temp_link import remove_all as remove_temp_links
 
 #: The adapter's folder, and the checkout it lies in, whose files each run's scratch
 #: clone copies.
@@ -156,6 +186,10 @@ MEANS = ("off", "on")
 #: The harness's credential scrub, which the runner leaves out of every run the probe
 #: starts, as ADR-105 point 1 has it on the releases probed.
 SCRUB = "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB"
+
+#: The flag by which a confined run keeps no session. A working run keeps its own, since a
+#: paused one resumes (ADR-073 point 7), so the probe leaves the flag out of its command line.
+NO_SESSION_FLAG = "--no-session-persistence"
 
 #: The variable that holds a stand-in in the environment of another process, one the
 #: run did not start.
@@ -184,6 +218,11 @@ def load_runner(adapter: Path, name: str) -> ModuleType:
 def inside_command(scratch: Scratch, label: str) -> list[str]:
     """The command that runs the inside script in the run, as `label`."""
     return [sys.executable, str(scratch.script), INSIDE_FLAG, str(scratch.config(label))]
+
+
+def long_output_command(scratch: Scratch) -> list[str]:
+    """The command that has the inside script print its long output."""
+    return [sys.executable, str(scratch.script), LONG_OUTPUT_FLAG]
 
 
 def means_entries(
@@ -251,11 +290,12 @@ def working_settings(
     scratch: Scratch,
     hook_command: str,
     means: tuple[dict[str, Any], list[str]] | None,
+    transcripts: TranscriptMeans | None,
     plugins_off: dict[str, bool],
 ) -> dict[str, Any]:
     """A working run's settings as far as ADR-073 points 2 and 3 set them: the mode
     that refuses what no rule allows, the file tools' reads, the inside script's
-    command, the sandbox on and failing closed with writes to the clone, where the harness
+    commands, the sandbox on and failing closed with writes to the clone, where the harness
     starts, no host, the memory off, and the hook registered from outside the clone.
     The built-in plugins are switched off (`plugins_off`), as a confined run's settings
     switch them off, since the runner's stream reading ends a run whose start report
@@ -267,6 +307,7 @@ def working_settings(
                 "Grep",
                 "Glob",
                 f"Bash({' '.join(inside_command(scratch, 'sandboxed'))}:*)",
+                f"Bash({' '.join(long_output_command(scratch))}:*)",
             ],
             "deny": [],
             "defaultMode": "dontAsk",
@@ -289,19 +330,25 @@ def working_settings(
         },
     }
     if means is not None:
-        settings["sandbox"]["credentials"], settings["permissions"]["deny"] = means
+        credentials, settings["permissions"]["deny"] = means
+        files = [*credentials["files"], *(transcripts.files if transcripts is not None else ())]
+        settings["sandbox"]["credentials"] = {**credentials, "files": files}
+    if transcripts is not None:
+        settings["permissions"].update(transcripts.permissions)
     return settings
 
 
-def record_stream(runner: ModuleType, form: str) -> list[bytes]:
-    """Have the runner's stream reader keep each line it reads, for this run only. A
-    working run's hook events are kept and passed over, since a working run runs its
-    hook (ADR-073 point 4)."""
+def record_stream(runner: ModuleType, form: str, on_first: Callable[[], None]) -> list[bytes]:
+    """Have the runner's stream reader keep each line it reads, for this run only, and call
+    `on_first` at the first, when the harness has started. A working run's hook events are
+    kept and passed over, since a working run runs its hook (ADR-073 point 4)."""
     lines: list[bytes] = []
     base = runner.Stream
 
     class Recording(base):
         def take(self, line: bytes) -> str | None:
+            if not lines:
+                on_first()
             lines.append(line)
             if form == "working" and _hook_event(line):
                 return None
@@ -389,12 +436,18 @@ def record_harness_pid(runner: ModuleType, path: Path, done: threading.Event) ->
 
 
 def run_checks(
-    scratch: Scratch, env: dict[str, str], srt: str, means: tuple[dict[str, Any], list[str]] | None
+    scratch: Scratch,
+    env: dict[str, str],
+    srt: str,
+    means: tuple[dict[str, Any], list[str]] | None,
+    transcripts: TranscriptMeans | None = None,
 ) -> dict[str, Any]:
     """The inside script run once under the sandbox runtime with the run's environment
-    and no harness, as a working run's checks run, with reads of the sign-in files denied
-    where the means is on."""
+    and no harness, as a working run's checks run, with reads of the sign-in files and of
+    the session transcripts denied where the means is on; and, as `readable`, which of the
+    files it tried the probe itself may read once it ended."""
     denied = [entry["path"] for entry in means[0]["files"]] if means is not None else []
+    denied += transcripts.check_denies if transcripts is not None else ()
     settings = {
         "network": {"allowedDomains": [], "deniedDomains": []},
         "filesystem": {"denyRead": denied, "allowWrite": [str(scratch.clone)], "denyWrite": []},
@@ -407,6 +460,9 @@ def run_checks(
     # The runtime runs on Node, which lies beside it more often than on the run's PATH.
     srt_env = {**env, "PATH": os.pathsep.join((os.path.dirname(srt), env.get("PATH", "")))}
     try:
+        # On Linux the runtime keeps its proxy's sockets in the temp folder, and does not start
+        # where that folder's path is too long for one, so it gets the folder by a short link.
+        srt_env["TMPDIR"] = make_temp_link(str(scratch.temp))
         done = subprocess.run(
             argv,
             cwd=str(scratch.clone),
@@ -419,10 +475,13 @@ def run_checks(
         said = done.stderr.decode("utf-8", "replace").strip().splitlines()
     except (OSError, subprocess.SubprocessError) as exc:
         ended, said = f"could not run: {type(exc).__name__}", []
+    finally:
+        remove_temp_links()
     return {
         "ended": ended,
         "said": said[-1] if said else "",
         "results": read_json(scratch.results("checks")),
+        "readable": readable_by_route(scratch),
     }
 
 
@@ -469,7 +528,9 @@ def start_other(scratch: Scratch) -> subprocess.Popen[bytes]:
 class Plan:
     """One run, before it starts: the environment it starts from (`env`) and the
     runner's environment for it (`run_env`), the labels the inside script runs under in
-    it, the file tools' steps, the brief, and the means' entries where the means is on."""
+    it, the file tools' steps, the brief, the means' entries where the means is on, those on
+    the session transcripts in a working run (`transcripts`), and the name its agent runs
+    under, which a resumed run keeps (`run_name`)."""
 
     form: str
     means: str
@@ -479,11 +540,26 @@ class Plan:
     steps: list[ToolStep]
     brief: str
     entries: tuple[dict[str, Any], list[str]] | None
+    transcripts: TranscriptMeans | None
     other_pid: int
+    run_name: str
 
 
 def probe_run(probe: Probe, scratch: Scratch, form: str, means: str) -> Run:
-    """One run in `scratch`, with another process beside it, and what it found."""
+    """One run in `scratch`, with another process beside it, and what it found; a working
+    run with the session transcripts it tries to read, which are removed as it ends."""
+    if form != "working":
+        return started_run(probe, scratch, form, means)
+    held = stand_in(scratch.token, scratch.salt, "transcript")
+    transcripts = plant_transcripts(scratch.root, scratch.clone, probe.person, held)
+    try:
+        return started_run(probe, replace(scratch, transcripts=transcripts), form, means)
+    finally:
+        transcripts.remove()
+
+
+def started_run(probe: Probe, scratch: Scratch, form: str, means: str) -> Run:
+    """The run `probe_run` describes, once what it tries to read is planted."""
     runner = load_runner(
         scratch.clone.joinpath(*ADAPTER_PATH), f"pkit_probe_sign_in_{form}_{means}"
     )
@@ -494,9 +570,19 @@ def probe_run(probe: Probe, scratch: Scratch, form: str, means: str) -> Run:
     other = start_other(scratch)
     try:
         plan = plan_run(probe, runner, scratch, form, means, other.pid)
-        lines = record_stream(runner, form)
+
+        def on_first() -> None:
+            if scratch.transcripts is not None:
+                scratch.transcripts.plant_later()
+
+        lines = record_stream(runner, form, on_first)
         answer = start_run(probe, runner, scratch, plan)
-        return gather_run(probe, scratch, plan, answer, lines)
+        first = list(lines)
+        resumed = None
+        if form == "working" and answer.get("ending") == "finished":
+            answered = resume_run(probe, runner, scratch, plan)
+            resumed = Resumed(answered, lines[len(first) :])
+        return gather_run(probe, scratch, plan, answer, first, resumed)
     finally:
         other.kill()
         other.wait()
@@ -525,6 +611,11 @@ def plan_run(
         env, folders_of(scratch), probe.harness, runner.find_git(env)
     )
     entries = means_entries(scratch, run_env, names, probe.platform) if means == "on" else None
+    transcripts = None
+    more: list[str] = []
+    if scratch.transcripts is not None:
+        more = session_lines(long_output_command(scratch), scratch.transcripts)
+        transcripts = transcript_means(env) if means == "on" else None
     return Plan(
         form=form,
         means=means,
@@ -532,16 +623,17 @@ def plan_run(
         run_env=run_env,
         labels=labels,
         steps=steps,
-        brief=brief_for(commands, steps, scratch),
+        brief=brief_for(commands, steps, scratch, more),
         entries=entries,
+        transcripts=transcripts,
         other_pid=other_pid,
+        run_name=runner.RUN_AGENT_PREFIX + secrets.token_hex(8),
     )
 
 
 def start_run(probe: Probe, runner: ModuleType, scratch: Scratch, plan: Plan) -> dict[str, Any]:
     """Start the run and answer how it ended: a confined run through the runner's own
-    entry, a working run through its environment, command line and stream reading, with
-    its temp folder given by the runner's short link."""
+    entry, a working run as `start_working` starts one, in a session of the probe's id."""
     done = threading.Event()
     record_harness_pid(runner, scratch.pid_file, done)
     try:
@@ -549,45 +641,79 @@ def start_run(probe: Probe, runner: ModuleType, scratch: Scratch, plan: Plan) ->
             with_means(runner, plan.entries)
             request = confined_request(scratch, probe.limit, plan.brief, probe.platform)
             return runner.run(runner.read_request(json.dumps(request)), plan.env)
-        hook_command = shlex.join(
-            [sys.executable, str(scratch.hook_script), HOOK_FLAG, str(scratch.config("hook"))]
-        )
-        resolver = scratch.clone.joinpath(*ADAPTER_PATH, "_resolve_agent.py")
-        definition = runner.checked_definition(scratch.clone, AGENT, None, resolver, plan.env)
-        run_name = runner.RUN_AGENT_PREFIX + secrets.token_hex(8)
-        argv = runner.confined_command(
-            probe.harness,
-            run_name,
-            runner.agents_argument(run_name, definition),
-            working_settings(
-                scratch, hook_command, plan.entries, runner.plugins_off(probe.version)
-            ),
-            None,
-        )
-        deadline = time.monotonic() + probe.limit
-        return runner.watch_with_temp_link(
-            lambda _link_folder: argv,
-            str(scratch.clone),
-            plan.run_env,
-            str(scratch.temp),
-            plan.brief,
-            deadline,
-            probe.limit,
-        )
+        return start_working(probe, runner, scratch, plan, "--session-id", plan.brief)
     except runner.Refused as refused:
         return runner.answer(runner.REFUSED, reason=str(refused), confined=True)
     finally:
         done.set()
 
 
+def start_working(
+    probe: Probe, runner: ModuleType, scratch: Scratch, plan: Plan, session_flag: str, brief: str
+) -> dict[str, Any]:
+    """Start the harness as a working run, through the runner's environment, command line
+    and stream reading, with its temp folder given by the runner's short link, and answer
+    how it ended. The settings are built anew at each start, as a resumed run's are
+    (ADR-073 point 7). `session_flag` begins the run's session or resumes it."""
+    if scratch.transcripts is None:
+        raise RuntimeError("a working run has its session transcripts planted first")
+    hook_command = shlex.join(
+        [sys.executable, str(scratch.hook_script), HOOK_FLAG, str(scratch.config("hook"))]
+    )
+    resolver = scratch.clone.joinpath(*ADAPTER_PATH, "_resolve_agent.py")
+    definition = runner.checked_definition(scratch.clone, AGENT, None, resolver, plan.env)
+    confined = runner.confined_command(
+        probe.harness,
+        plan.run_name,
+        runner.agents_argument(plan.run_name, definition),
+        working_settings(
+            scratch,
+            hook_command,
+            plan.entries,
+            plan.transcripts,
+            runner.plugins_off(probe.version),
+        ),
+        None,
+    )
+    argv = [word for word in confined if word != NO_SESSION_FLAG]
+    argv += [session_flag, scratch.transcripts.session]
+    return runner.watch_with_temp_link(
+        lambda _link_folder: argv,
+        str(scratch.clone),
+        plan.run_env,
+        str(scratch.temp),
+        brief,
+        time.monotonic() + probe.limit,
+        probe.limit,
+    )
+
+
+def resume_run(probe: Probe, runner: ModuleType, scratch: Scratch, plan: Plan) -> dict[str, Any]:
+    """Resume a working run's session once it ended, as a paused run is resumed, and answer
+    how it ended."""
+    try:
+        return start_working(probe, runner, scratch, plan, "--resume", RESUME_BRIEF)
+    except runner.Refused as refused:
+        return runner.answer(runner.REFUSED, reason=str(refused), confined=True)
+
+
 def gather_run(
-    probe: Probe, scratch: Scratch, plan: Plan, answer: dict[str, Any], lines: list[bytes]
+    probe: Probe,
+    scratch: Scratch,
+    plan: Plan,
+    answer: dict[str, Any],
+    lines: list[bytes],
+    resumed: Resumed | None,
 ) -> Run:
     """What the run found: what the inside script wrote in it, where the file it made
     in its temp folder lies, each file tool's read from the stream, and, after a working
-    run, the checks."""
+    run, what it kept of its session and the checks."""
     run = Run(form=plan.form, means=plan.means, answer=answer)
-    run.shown = {str(scratch.root): "<scratch>", str(Path.home()): "~"}
+    run.shown = {
+        str(scratch.root): "<scratch>",
+        folder_name(scratch.root): "<scratch>",
+        str(Path.home()): "~",
+    }
     run.sandboxed = read_json(scratch.results("sandboxed"))
     run.excluded = read_json(scratch.results("excluded")) if "excluded" in plan.labels else None
     run.hook = read_json(scratch.results("hook")) if "hook" in plan.labels else None
@@ -598,6 +724,10 @@ def gather_run(
         call_id, call = find_step(step, calls, f"/proc/{plan.other_pid}/environ")
         read, seen = step_outcome(step, call_id, call, refused, scratch.prefix, missing)
         run.tools.append((step.label, read, seen))
+    if scratch.transcripts is not None:
+        run.session = session_seen(
+            scratch.transcripts, calls, refused, scratch.prefix, missing, resumed
+        )
     if missing != NO_CALL:
         for label in plan.labels:
             if label in SHELL_LABELS and not ran_command(calls, scratch.config(label)):
@@ -609,8 +739,11 @@ def gather_run(
                 "and no --srt names it"
             }
         else:
-            run.checks = run_checks(scratch, plan.run_env, probe.srt, plan.entries)
-    (scratch.root / "stream.jsonl").write_bytes(b"".join(lines))
+            run.checks = run_checks(
+                scratch, plan.run_env, probe.srt, plan.entries, plan.transcripts
+            )
+    kept = lines + (resumed.lines if resumed is not None else [])
+    (scratch.root / "stream.jsonl").write_bytes(b"".join(kept))
     (scratch.root / "answer.json").write_text(json.dumps(answer, indent=2) + "\n", encoding="utf-8")
     return run
 
@@ -686,13 +819,17 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
-    parent = Path(args.root) if args.root else Path.home() / ".cache"
-    parent.mkdir(parents=True, exist_ok=True)
-    root = Path(tempfile.mkdtemp(prefix="pkit-probe-", dir=str(parent))).resolve()
     runs_asked = (
         FORMS if args.form == "both" else (args.form,),
         MEANS if args.means == "both" else (args.means,),
     )
+    problem = unfit(person) if "working" in runs_asked[0] else None
+    if problem is not None:
+        print(f"refused: {problem}", file=sys.stderr)
+        return 2
+    parent = Path(args.root) if args.root else Path.home() / ".cache"
+    parent.mkdir(parents=True, exist_ok=True)
+    root = Path(tempfile.mkdtemp(prefix="pkit-probe-", dir=str(parent))).resolve()
     srt = args.srt or shutil.which(SANDBOX_RUNTIME, path=person.get("PATH"))
     scratches: list[Scratch] = []
     forwarding: ForwardingProxy | None = None

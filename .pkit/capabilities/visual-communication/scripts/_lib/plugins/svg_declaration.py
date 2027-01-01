@@ -22,6 +22,8 @@ combinations that share one, which a page shows as any image (DEC-018 point 1).
   Each mode of the axis has its pair, the default's first, so a rule can name any of them.
   What hands the renderer its keys groups them by these pairs, and the check and an export
   read them to refuse a piece whose combinations differ in a value axis's mode of no pair.
+- `gradients`: whether its medium draws a colour's gradients (DEC-095 point 7). One that says
+  no draws each in its plain colour, a loss the capability knows before it runs.
 - `physical-size`: its format has no physical page. An SVG file is a picture, drawn at the
   size whatever shows it gives, so it loses nothing of a top's physical size (DEC-034
   point 3).
@@ -58,8 +60,8 @@ HOLDS_MODES = {
 DECLARATION = {
     "name": "svg",
     "kind": "renderer",
-    "version": "1.5.0",
-    "seam": 9,
+    "version": "1.7.0",
+    "seam": 10,
     "module": "svg",
     "about": (
         "An SVG file for each page, language and combination of modes, or, as `svg-modes`, "
@@ -70,6 +72,7 @@ DECLARATION = {
     "services": [],
     "holds-modes": HOLDS_MODES,
     "physical-size": {"page": False, "maps": False},
+    "gradients": True,
     "draws": {
         "group": dict.fromkeys((*_FRAME, "page"), DRAWS),
         "box": dict.fromkeys((*_FRAME, "fill", "stroke", "stroke-width", "rx"), DRAWS),
@@ -88,6 +91,7 @@ DECLARATION = {
                 "marker-end",
                 "points",
                 "attached",
+                "no-gradient",
             ),
             DRAWS,
         ),

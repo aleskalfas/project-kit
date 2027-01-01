@@ -1,0 +1,11 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  The core declares a new harness requirement, `command-tells-its-session`: a
+  command that a session's own shell runs, or a helper's, can tell which
+  session it runs within, and can name that session's process, which ends when
+  the session ends. The count of the runs an agent starts in a clone rests on
+  it (ADR-100 point 12). `pkit harness report` lists it, `indeterminate` until
+  a pass can read what the harness does.

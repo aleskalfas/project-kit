@@ -1,0 +1,29 @@
+language js(typescript, jsx)
+
+or {
+  JsAssignmentExpression(left = $target, right = $value) as $write where {
+    $target <: r"(?s).*(?:\.\s*(?:innerHTML|outerHTML|srcdoc)|\[\s*[\"'`](?:innerHTML|outerHTML|srcdoc)[\"'`]\s*\])",
+    $value <: not or { JsStringLiteralExpression(), r"(?s)`(?:[^`$]|\$[^{])*`" }
+  },
+  JsxAttribute(name = $name, initializer = $value) as $write where {
+    $name <: r"srcDoc|srcdoc",
+    $value <: not or { r"(?s)=\s*\"[^\"]*\"", r"(?s)=\s*'[^']*'", r"(?s)=\s*\{\s*\"[^\"]*\"\s*\}", r"(?s)=\s*\{\s*'[^']*'\s*\}", r"(?s)=\s*\{\s*`(?:[^`$]|\$[^{])*`\s*\}" }
+  },
+  or { `$el.setAttribute($name, $value)`, `$el.setAttributeNS($ns, $name, $value)` } as $write where {
+    $name <: r"(?i)[\"'`](?:srcdoc|on(?:abort|animation[a-z]+|auxclick|before[a-z]+|blur|cancel|canplay[a-z]*|change|click|close|contextmenu|copy|cuechange|cut|dblclick|drag[a-z]*|drop|durationchange|emptied|ended|error|focus[a-z]*|formdata|gotpointercapture|hashchange|input|invalid|key(?:down|press|up)|load[a-z]*|lostpointercapture|message[a-z]*|mouse[a-z]+|offline|online|page[a-z]+|paste|pause|play[a-z]*|pointer[a-z]+|popstate|progress|ratechange|rejectionhandled|reset|resize|scroll[a-z]*|securitypolicyviolation|seek[a-z]+|select[a-z]*|slotchange|stalled|storage|submit|suspend|timeupdate|toggle|touch[a-z]+|transition[a-z]+|unhandledrejection|unload|volumechange|waiting|wheel))[\"'`]"
+  },
+  `Object.assign($el, $props)` as $write where {
+    $props <: contains or {
+      JsPropertyObjectMember(name = $key) where { $key <: r"[\"']?(?:innerHTML|outerHTML|srcdoc|on(?:abort|animation[a-z]+|auxclick|before[a-z]+|blur|cancel|canplay[a-z]*|change|click|close|contextmenu|copy|cuechange|cut|dblclick|drag[a-z]*|drop|durationchange|emptied|ended|error|focus[a-z]*|formdata|gotpointercapture|hashchange|input|invalid|key(?:down|press|up)|load[a-z]*|lostpointercapture|message[a-z]*|mouse[a-z]+|offline|online|page[a-z]+|paste|pause|play[a-z]*|pointer[a-z]+|popstate|progress|ratechange|rejectionhandled|reset|resize|scroll[a-z]*|securitypolicyviolation|seek[a-z]+|select[a-z]*|slotchange|stalled|storage|submit|suspend|timeupdate|toggle|touch[a-z]+|transition[a-z]+|unhandledrejection|unload|volumechange|waiting|wheel))[\"']?" },
+      JsShorthandPropertyObjectMember(name = $key) where { $key <: r"innerHTML|outerHTML|srcdoc|on(?:abort|animation[a-z]+|auxclick|before[a-z]+|blur|cancel|canplay[a-z]*|change|click|close|contextmenu|copy|cuechange|cut|dblclick|drag[a-z]*|drop|durationchange|emptied|ended|error|focus[a-z]*|formdata|gotpointercapture|hashchange|input|invalid|key(?:down|press|up)|load[a-z]*|lostpointercapture|message[a-z]*|mouse[a-z]+|offline|online|page[a-z]+|paste|pause|play[a-z]*|pointer[a-z]+|popstate|progress|ratechange|rejectionhandled|reset|resize|scroll[a-z]*|securitypolicyviolation|seek[a-z]+|select[a-z]*|slotchange|stalled|storage|submit|suspend|timeupdate|toggle|touch[a-z]+|transition[a-z]+|unhandledrejection|unload|volumechange|waiting|wheel)" }
+    }
+  },
+  JsStringLiteralExpression() as $write where {
+    $write <: r"(?is)[\"']\s*javascript:.+[\"']"
+  },
+  JsTemplateExpression() as $write where {
+    $write <: r"(?is)`\s*javascript:.+`"
+  }
+} where {
+  register_diagnostic(span = $write, message = "page-writes: a write that could run a script", severity = "error")
+}

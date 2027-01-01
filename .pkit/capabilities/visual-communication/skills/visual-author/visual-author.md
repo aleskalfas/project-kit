@@ -41,6 +41,7 @@ reads:
     - .pkit/capabilities/visual-communication/decisions/DEC-089-hand-off-to-code.md
     - .pkit/capabilities/visual-communication/decisions/DEC-090-new-piece-to-designer.md
     - .pkit/capabilities/visual-communication/decisions/DEC-092-catalogue-of-cases.md
+    - .pkit/capabilities/visual-communication/decisions/DEC-096-finish-and-wishes.md
     - .pkit/capabilities/visual-communication/README.md
     - .pkit/capabilities/visual-communication/files.md
     - .pkit/capabilities/visual-communication/components.md
@@ -85,6 +86,7 @@ Open the matching sub-procedure in this folder and follow it. The framing below 
 - **Where to run a command.** Every command runs from anywhere in the project.
 - **Where the libraries lie.** The library folder keeps them by owner and kind: each owner's folder holds its libraries under the words `foundations`, `brand`, `notation` and `parts`, and may hold owners. The capability's own lie under `standard`. A library's *place* is its owners, then its kind word, such as `standard/parts` for the starter. `pkit visual owners` lists the owners as a tree, each library with its place and its name. `pkit visual start <place>` starts a library of the project's own, and `pkit visual move <source> <target>` moves a library or an owner, keeping its name ([The library folder](../../files.md#the-library-folder)).
 - **A part by its place.** A piece names a part by its place, such as `standard/parts/card`, and its top, brand and notations so too. A two-segment reference, such as `starter/card`, still reads by the library's name. The lock keeps the library's name, and every message names both ([A part by its place](../../components.md#a-part-by-its-place)).
+- **The house style first.** Before you mend a piece, or add a page that reuses a layout, read `house-style.yaml` in the folder of the brand the piece draws in: its finish, the person's wishes and how the brand draws. `build-loop.md` opens by saying how you follow it.
 - **A refused command** prints `error: …` and exits 1, and it has written nothing. Mend what it names, and run it again.
 - **What stays local.** The previews and the images lie in the clone's local folder, and no commit holds them ([The clone's local folder](../../files.md#the-clones-local-folder)).
 - **Who designs.** This skill walks the commands, for anyone. An agent drawing a piece for a person hands a new piece, or a page or part in a new form, to `graphic-designer` first, as `piece.md` opens by saying, save the cases it lists as needing no hand-off, such as a new catalogue under a brand whose values go to code as tokens. `graphic-designer` follows the skill as a person does, and adds a designer's method: it names the content's structure before it chooses a form, and writes the reason for each choice into the brief. Where a choice of form or of a brand is open, it draws two or three variants for you to choose among ([Variants](../../README.md#variants)). `build-loop.md` says when to hand it a page already built ([The designer](../../README.md#the-designer)).

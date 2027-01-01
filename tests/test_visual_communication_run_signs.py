@@ -406,12 +406,12 @@ def drawn_scene(**changes: Any) -> dict[str, Any]:
 
 
 def test_each_renderer_rose_to_draw_them_at_the_seams_version() -> None:
-    assert seam.SEAM_VERSION == 9
+    assert seam.SEAM_VERSION == 10
     versions = {
         declaration.DECLARATION["name"]: declaration.DECLARATION["version"]
         for declaration in (svg_declaration, html_declaration, pdf_declaration)
     }
-    assert versions == {"svg": "1.5.0", "html": "1.10.0", "pdf": "1.6.0"}
+    assert versions == {"svg": "1.7.0", "html": "1.12.0", "pdf": "1.8.0"}
     scene = drawn_scene()
     for declaration in (svg_declaration, html_declaration, pdf_declaration):
         assert declaration.DECLARATION["seam"] == seam.SEAM_VERSION

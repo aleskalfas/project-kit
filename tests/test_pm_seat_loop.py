@@ -19,7 +19,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from click.testing import CliRunner
 
+from project_kit import recorded_processes as rp
+from project_kit.cli import main
+from tests.fake_processes import DECLARED, HARNESS, FakeSystem, in_session, project
 from tests.test_pm_seats import (
     SEATS,
     TAKE,
@@ -112,6 +116,14 @@ class Processes:
         return sum(1 for call in self.calls if tuple(call[1 : 1 + len(words)]) == words)
 
 
+class RealBackbone:
+    """`pkit` itself, run in this process on the system and in the project a test sets."""
+
+    def __call__(self, argv: list[str], **options: Any) -> subprocess.CompletedProcess[str]:
+        result = CliRunner().invoke(main, argv[1:], input=options.get("input"))
+        return subprocess.CompletedProcess(argv, result.exit_code, result.stdout, result.stderr)
+
+
 def _reply(given: str) -> dict[str, Any]:
     if given.startswith("uds:"):
         return {"given": given, "address": given.removeprefix("uds:"), "why": None}
@@ -146,7 +158,7 @@ def _recorded(repo: Any, number: int, seat: str) -> si.Session | None:
     return found.fold.session
 
 
-def _take(root: Path, repo: Any, processes: Processes, **kw: Any) -> int:
+def _take(root: Path, repo: Any, processes: Processes | RealBackbone, **kw: Any) -> int:
     loop = TAKE.Loop(kw.pop("session_name", "worker-1"), yes=kw.pop("yes", False))
     return TAKE.take_seat(
         root,
@@ -233,6 +245,36 @@ def test_a_session_whose_address_is_not_given_records_its_name_and_machine_only(
     assert _take(root, repo, Processes(process=None, address=None)) == 0
     assert _recorded(repo, 12, "worker-1") == si.Session("worker-1", MACHINE)
     assert "no message to or from it counts as a directive" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("own", [True, False], ids=["the-sessions", "another-processs"])
+def test_a_seats_record_names_a_process_only_where_it_is_the_sessions(
+    root: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    own: bool,
+) -> None:
+    """In a process space where the declared id is another process's, the record holds no
+    name, so a later loop cannot tell and records nothing over it unasked (ADR-103 point 5)."""
+    system = in_session(42)
+    if not own:
+        system.entries[FakeSystem.own] = rp.Entry(True, "120.0", parent=1)
+    monkeypatch.chdir(project(tmp_path / "declared", {"h": DECLARED}))
+    monkeypatch.setattr(rp, "this_system", lambda: system)
+    monkeypatch.setenv("HARNESS_PID", "42")
+    monkeypatch.setenv("HARNESS_PROGRAM", HARNESS)
+    monkeypatch.setenv("HARNESS_SOCKET", "/tmp/socks/42.sock")
+    repo = _repo()
+    assert _take(root, repo, RealBackbone()) == 0
+    recorded = _recorded(repo, 12, "worker-1")
+    assert recorded is not None and recorded.address == "/tmp/socks/42.sock"
+    named = rp.parse(recorded.process)
+    assert (named.pid if named else None) == (42 if own else None)
+    capsys.readouterr()
+    assert _take(root, repo, RealBackbone(), session_name="another") == 0
+    unrecorded = "no one can tell whether the recorded session" in capsys.readouterr().out
+    assert unrecorded == (not own)
 
 
 def test_a_dry_run_for_the_loop_records_nothing(root: Path) -> None:

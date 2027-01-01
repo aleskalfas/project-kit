@@ -139,6 +139,8 @@ def test_the_declaration_ships_no_scrub_and_no_root_confirmation(sign_in: Module
         ("2.1.347", "linux", None),
         ("2.1.346", "linux", None),
         ("2.1.345", "linux", "on release 2.1.345 on linux"),
+        ("2.1.358", "linux", None),
+        ("2.1.358", "darwin", "confirmed for no confined run on release 2.1.358 on darwin"),
         ("2.1.345", "darwin", "the process table, to a command of the shell"),
     ],
 )
@@ -158,7 +160,7 @@ def test_the_shipped_declaration_starts_a_confined_run_only_where_the_probe_conf
     assert sign_in.refusal(routes, problems, release, platform, sign_in.CONFINED, True)
 
 
-@pytest.mark.parametrize("release", ["2.1.345", "2.1.346", "2.1.347"])
+@pytest.mark.parametrize("release", ["2.1.345", "2.1.346", "2.1.347", "2.1.358"])
 @pytest.mark.parametrize("platform", ["linux", "darwin"])
 def test_the_shipped_declaration_refuses_every_confined_run_as_root(
     sign_in: ModuleType,
@@ -175,6 +177,54 @@ def test_the_shipped_declaration_refuses_every_confined_run_as_root(
     reason = sign_in.confined_refusal({"HOME": str(home)}, platform, [], release)
     assert reason is not None
     assert f"no probe confirmed a confined run as root on release {release} on {platform}" in reason
+
+
+def test_2_1_358_is_confirmed_for_each_kind_of_run_a_pair_s_route_is_open_in(
+    sign_in: ModuleType,
+) -> None:
+    """The person's two runs of project-kit#4032, on Claude Code 2.1.358 and the sandbox
+    runtime 0.0.84 on Linux: a route a confined run opens too was probed in both kinds, and a
+    usual copy's, a transcript's and a check's in the working run (ADR-120 point 3,
+    "Confirmed for each kind of run the route is open in"). No line tried a file beneath a
+    sign-in folder, so its deny is confirmed for neither."""
+
+    def on(release: str, kind: str) -> set[tuple[str, str]]:
+        return {
+            (declared.route, declared.means)
+            for declared in sign_in.DECLARATION
+            if sign_in.confirmed(*declared[:2], release, "linux", kind, False)
+        }
+
+    in_both = {
+        ("variable-to-shell", "credential-setting"),
+        ("file-to-shell", "credential-setting"),
+        ("file-to-file-tools", "read-deny"),
+        ("environment-to-shell", "process-namespace"),
+        ("environment-to-file-tools", "read-deny"),
+        ("proxy-password-to-shell", "sandbox-proxy"),
+    }
+    assert on("2.1.358", sign_in.CONFINED) == in_both
+    assert on("2.1.358", sign_in.WORKING) == in_both | {
+        ("usual-copy-to-shell", "credential-setting"),
+        ("usual-copy-to-file-tools", "read-deny"),
+        ("transcript-to-shell", "credential-setting-folder"),
+        ("transcript-to-file-tools", "file-tool-reads-block"),
+    }
+    assert on("0.0.84", sign_in.CONFINED) == set()
+    assert on("0.0.84", sign_in.WORKING) == {
+        ("file-to-check", "checks-sandbox-deny"),
+        ("usual-copy-to-check", "checks-sandbox-deny"),
+        ("transcript-to-check", "checks-sandbox-deny"),
+        ("proxy-password-to-check", "checks-sandbox-proxy"),
+    }
+
+
+@pytest.mark.parametrize("kind", ["confined", "working"])
+def test_a_sign_in_folder_refuses_a_run_on_2_1_358(sign_in: ModuleType, kind: str) -> None:
+    folder = sign_in.OpenRoute("file-to-shell", "credential-setting-folder", "~/.aws")
+    reason = sign_in.refusal([folder], [], "2.1.358", "linux", kind, False)
+    assert reason is not None
+    assert f"{sign_in.ROUTES['file-to-shell']} (~/.aws)" in reason
 
 
 # --- the probe's lists -----------------------------------------------------------------------

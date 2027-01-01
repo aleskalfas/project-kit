@@ -1,7 +1,7 @@
 """The PDF renderer (visual-communication DEC-005 points 4, 5, 9 and 10, DEC-006 point 7,
 DEC-025 points 5 to 7): what it declares, what it draws, and what it reports it lost.
 
-The reference outputs below are pinned to the renderer's version, 1.6.0. A change that
+The reference outputs below are pinned to the renderer's version, 1.8.0. A change that
 gives another output for the same scene and values raises the version, and changes them
 with it (DEC-005 point 9). Version 1.1.0 came to draw every image, from the picture it is
 handed, whatever its source: a scene of no picture draws as 1.0.0 drew it, but for the
@@ -16,6 +16,10 @@ ground, at seam 8 (DEC-036 point 3): a scene of neither draws as 1.4.0 drew it, 
 renderer's version the file names. Version 1.6.0 came to stop a line at its arrowhead's base,
 and to draw a connector's turns round at the radius it holds, `rx`, each a cubic Bézier curve
 of its arc: a line with no arrowhead and no radius draws as 1.5.0 drew it, but for the
+renderer's version the file names. Version 1.7.0 came to draw a colour's gradients, at seam 10
+(DEC-095 point 7): a scene of none draws as 1.6.0 drew it, but for the renderer's version the
+file names. Version 1.8.0 came to compress what it decodes of a picture, the colours of a PNG
+with alpha and a soft mask (DEC-097): a scene of neither draws as 1.7.0 drew it, but for the
 renderer's version the file names. A page's content is pinned whole.
 An embedded font is pinned by the glyphs its subset holds and the characters its map gives
 them, not by its bytes, which are fontTools'. A picture is pinned by its image's dictionary
@@ -113,6 +117,13 @@ class Read:
 
     def stream(self, number: int) -> bytes:
         return self.objects[number][1]
+
+    def decoded(self, number: int) -> bytes:
+        """The data of a stream the renderer compressed itself, as it was; any other's as it
+        lies: a JPEG's own bytes, or a PNG's image data under its predictors."""
+        value, data = self.objects[number]
+        own = "/FlateDecode" in value and "/DecodeParms" not in value
+        return zlib.decompress(data) if own else data
 
     def ref(self, number: int, key: str) -> int:
         """The object the entry `key` of an object's dictionary refers to."""
@@ -437,7 +448,7 @@ def image_dictionary(file: Read, page: int) -> tuple[int, str]:
 
 #: The colour space each picture the SVG and HTML renderers' tests draw is embedded in, its
 #: bits for each sample, and how its data is written: as the JPEG's own bytes, as the PNG's
-#: image data with the predictors that undo its filters, or decoded and written as it is.
+#: image data with the predictors that undo its filters, or decoded and compressed again.
 #: The palette is `palette.png`'s, of four colours, its last transparent.
 EMBEDDED = {
     "palette.png": (
@@ -452,7 +463,7 @@ EMBEDDED = {
         " /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 1 /BitsPerComponent 8 "
         "/Columns 4 >>",
     ),
-    "alpha.png": ("/DeviceRGB", 8, ""),
+    "alpha.png": ("/DeviceRGB", 8, " /Filter /FlateDecode"),
     "profile.png": (
         "[/ICCBased {profile} 0 R]",
         8,
@@ -524,18 +535,19 @@ def test_each_encoding_read_is_embedded_as_its_kind_whatever_its_source(
     colours, mask = data_of(data)
     masked = f" /SMask {file.ref(image, 'SMask')} 0 R" if name in MASKED else ""
     assert dictionary == (
-        f"<< /Length {len(colours)} /Type /XObject /Subtype /Image /Width 4 /Height 3 "
+        f"<< /Length {len(file.stream(image))} /Type /XObject /Subtype /Image /Width 4 /Height 3 "
         f"/ColorSpace {space} /BitsPerComponent {bits} /Interpolate true{masked}{written} >>"
         "\nstream\n"
     )
-    assert file.stream(image) == colours
+    assert file.decoded(image) == colours
     if mask is not None:
         alpha = file.ref(image, "SMask")
         assert file.value(alpha) == (
-            "<< /Length 12 /Type /XObject /Subtype /Image /Width 4 /Height 3 "
-            "/ColorSpace /DeviceGray /BitsPerComponent 8 /Interpolate true >>\nstream\n"
+            f"<< /Length {len(file.stream(alpha))} /Type /XObject /Subtype /Image /Width 4 "
+            "/Height 3 /ColorSpace /DeviceGray /BitsPerComponent 8 /Interpolate true "
+            "/Filter /FlateDecode >>\nstream\n"
         )
-        assert file.stream(alpha) == mask
+        assert file.decoded(alpha) == mask
     if profile is not None:
         assert file.stream(int(profile[1])) == pictures.read(data, name).profile
 
@@ -550,7 +562,7 @@ def test_a_palettes_transparency_is_its_soft_mask_each_index_its_alpha() -> None
         draw(scene(image_of({"role": "picture.logo"})), pictures=handed("palette.png"))
     )
     image, _ = image_dictionary(file, page)
-    mask = file.stream(file.ref(image, "SMask"))
+    mask = file.decoded(file.ref(image, "SMask"))
     indices = png.samples(decoded)
     each = [(byte >> shift) & 3 for byte in indices for shift in (6, 4, 2, 0)]
     assert list(mask) == [0 if index == 3 else 255 for index in each]
@@ -565,9 +577,9 @@ def test_an_alpha_channel_is_the_soft_mask_and_the_colours_are_drawn_without_it(
         draw(scene(image_of(SOURCES["a picture file of a library"])), pictures=handed("alpha.png"))
     )
     image, dictionary = image_dictionary(file, page)
-    assert "/Filter" not in dictionary
-    assert file.stream(image) == bytes(b for at, b in enumerate(samples) if at % 4 != 3)
-    assert file.stream(file.ref(image, "SMask")) == samples[3::4]
+    assert dictionary.endswith(" /Filter /FlateDecode >>\nstream\n")
+    assert file.decoded(image) == bytes(b for at, b in enumerate(samples) if at % 4 != 3)
+    assert file.decoded(file.ref(image, "SMask")) == samples[3::4]
 
 
 @pytest.mark.parametrize(
@@ -845,10 +857,9 @@ def test_a_picture_is_handed_by_the_images_trace_id_not_by_its_name() -> None:
     assert file.content(page).count(" Do Q") == 1
 
 
-def test_a_picture_drawn_twice_gives_the_same_bytes_its_decoded_data_uncompressed() -> None:
-    """What the renderer decodes, a soft mask and the colours of a PNG with alpha, is written
-    as it is, so no build of zlib can move a byte of it; a JPEG and a PNG's image data are the
-    file's own."""
+def test_a_picture_drawn_twice_gives_the_same_bytes_its_decoded_data_compressed() -> None:
+    """What the renderer decodes, a soft mask and the colours of a PNG with alpha, it compresses
+    (DEC-097); a JPEG and a PNG's image data are the file's own."""
     children = [image_of(SOURCES["a picture file of the piece"], f"figure/{at}") for at in range(3)]
     shown = {
         **handed("alpha.png", "figure/0"),
@@ -859,7 +870,10 @@ def test_a_picture_drawn_twice_gives_the_same_bytes_its_decoded_data_uncompresse
     assert first.document == second.document
     file = read(first.document)
     filters = [re.findall(r"/Filter /(\w+)", value) for value, _ in file.objects.values()]
-    assert sorted(found for each in filters for found in each) == ["DCTDecode", "FlateDecode"]
+    assert sorted(found for each in filters for found in each) == [
+        "DCTDecode",
+        *["FlateDecode"] * 4,
+    ]
 
 
 # --- pages --------------------------------------------------------------------------------------
@@ -1033,7 +1047,7 @@ def test_the_file_names_its_language_and_its_renderer() -> None:
     root = int(re.findall(r"/Root (\d+) 0 R", file.trailer)[0])
     assert file.value(root) == "<< /Type /Catalog /Pages 2 0 R /Lang (en) >>"
     info = int(re.findall(r"/Info (\d+) 0 R", file.trailer)[0])
-    assert file.value(info) == "<< /Producer (pkit visual-communication pdf 1.6.0) >>"
+    assert file.value(info) == "<< /Producer (pkit visual-communication pdf 1.8.0) >>"
 
 
 def test_a_preview_names_the_piece_in_its_own_data_and_draws_what_an_export_draws() -> None:
@@ -1043,7 +1057,7 @@ def test_a_preview_names_the_piece_in_its_own_data_and_draws_what_an_export_draw
     marked = read(draw(SHAPES, preview="flow").document)
     info = int(re.findall(r"/Info (\d+) 0 R", marked.trailer)[0])
     assert marked.value(info) == (
-        "<< /Producer (pkit visual-communication pdf 1.6.0) /Preview (flow) >>"
+        "<< /Producer (pkit visual-communication pdf 1.8.0) /Preview (flow) >>"
     )
     assert [marked.content(page) for page in marked.pages()] == [
         plain.content(page) for page in plain.pages()
@@ -1254,7 +1268,7 @@ def test_it_declares_each_property_of_an_image_of_every_source_as_the_svg_render
 def test_it_is_shipped_through_the_seam_as_plain_data_at_the_seams_version() -> None:
     declared = seam.declaration("pdf", seam.RENDERER)
     assert declared == pdf_declaration.DECLARATION
-    assert (pdf.NAME, pdf.VERSION, declared["seam"]) == ("pdf", "1.6.0", seam.SEAM_VERSION)
+    assert (pdf.NAME, pdf.VERSION, declared["seam"]) == ("pdf", "1.8.0", seam.SEAM_VERSION)
     assert (declared["programs"], declared["services"], declared["profile"]) == ([], [], "default")
     assert declared["unit"] == {"scene": "px", "page": "pt", "scale": 0.75}
     assert declared["physical-size"] == {"page": True, "maps": True}

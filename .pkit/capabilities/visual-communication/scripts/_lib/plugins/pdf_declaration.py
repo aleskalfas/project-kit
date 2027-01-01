@@ -12,6 +12,8 @@ from the brand's committed font files, calls no outside program and reaches no s
 
 - `unit`: how it maps the scene's unit onto a page with no physical size (DEC-001 point 2).
   Each px of the scene is 0.75 pt of the page, CSS's 96 px to the inch.
+- `gradients`: whether its medium draws a colour's gradients (DEC-095 point 7). One that says
+  no draws each in its plain colour, a loss the capability knows before it runs.
 - `physical-size`: its format has a physical page, and it maps a top's physical size onto
   it (DEC-034 point 3). Each page of a scene whose root holds one is drawn at that size, by
   one scale for the whole page, which the page's width sets.
@@ -37,8 +39,8 @@ IMAGE = ("preserveAspectRatio", "output", "variants", "points", "file", "library
 DECLARATION = {
     "name": "pdf",
     "kind": "renderer",
-    "version": "1.6.0",
-    "seam": 9,
+    "version": "1.8.0",
+    "seam": 10,
     "module": "pdf",
     "about": "A PDF file for each language and combination of modes, its pages in order.",
     "profile": "default",
@@ -46,6 +48,7 @@ DECLARATION = {
     "services": [],
     "unit": {"scene": "px", "page": "pt", "scale": 0.75},
     "physical-size": {"page": True, "maps": True},
+    "gradients": True,
     "not-carried": ["alternative text", "reading order", "structure"],
     "draws": {
         "group": dict.fromkeys((*_FRAME, "page"), DRAWS),
@@ -65,6 +68,7 @@ DECLARATION = {
                 "marker-end",
                 "points",
                 "attached",
+                "no-gradient",
             ),
             DRAWS,
         ),

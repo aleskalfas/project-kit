@@ -40,6 +40,8 @@ A copy is the project's file, and you never edit it ([What the location holds](.
 
 **A brand of the project's own starts from the brand's brief.** Before a brand you start is drawn, or one is changed as a whole, the person who will choose among its variants gives the brand's brief: who the pieces it dresses are for, a few words for how it should feel, and any brands they admire or dislike. Write their words, as they said them, with no sample words offered first, into `brand-brief.yaml` in the brand's version folder, beside its `library.yaml`. Then draw two or three variants of the brand to answer them, each another character, and write the person's choice into the same file once they choose. The person may decline any part, in their own words, which the file keeps. No command writes it, and no review reads it ([A brand's brief](../../files.md#a-brands-brief); [Variants](../../README.md#variants)).
 
+**Then the person chooses its finish,** before the variants are drawn: `flat`, `quiet` or `full`. It goes into the brand's *house style*, `house-style.yaml` in the brand's folder, beside its version folders, with the person's wishes about the look and how the brand draws. Where they choose none, the brand takes the finish of the nearest brand above it, and otherwise `quiet` ([A brand's house style](../../files.md#a-brands-house-style)).
+
 ## 2. Choose what the piece is
 
 Name the piece first. Its name takes the name shape, such as `first-talk`, and its folder is `pieces/<piece>/` ([Shapes](../../files.md#shapes)).

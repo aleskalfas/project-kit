@@ -42,6 +42,7 @@ In every combination of the axes that change a colour (DEC-004 point 8):
 - **The text on both ends.** The foundations declare the order's text on each end as a pair at the level for text, 4.5 to 1 (WCAG 1.4.3). A piece's check measures each text on a step as drawn, as every drawn text.
 - **The text on one side of both ends.** The order's text is lighter than both ends, or darker than both, by WCAG's relative luminance.
 - **The first end stands out most.** The first end contrasts with the page's ground, the shared role the foundations declare for it, at least as much as the last end does, by WCAG's ratio, an end with alpha measured over it. Equal ends pass. Nothing is promised against another fill an order lies on, such as a surface.
+- **Ends with gradients.** The text lies on one side of every colour of both, and which end stands out most is read from average colours (refinement per [visual-communication:DEC-095-brand-gradients] point 6).
 
 ### 3. A pattern gives an order's places their steps, under a word
 
@@ -59,6 +60,7 @@ In every combination of the axes that change a colour (DEC-004 point 8):
 - **In Oklab,** along the straight line between the ends. Under one release, the same files give the same steps on every machine (DEC-005 point 5).
 - **A step paints as a family.** Its fill and line are its colour, and its text is the order's text. An item component paints a step with the members it paints any family with.
 - **One general tool,** built and tested once (DEC-001 point 4), and the one colour the engine computes from a place.
+- **Ends with gradients.** A step's fill mixes them position by position, and its box's edge takes the fill's. Any other line takes the step's plain colour (refinement per [visual-communication:DEC-095-brand-gradients] point 4).
 
 ### 5. A step's values travel with the scene
 

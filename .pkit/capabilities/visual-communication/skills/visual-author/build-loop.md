@@ -4,6 +4,11 @@ A piece is built by turns: render it, check it, read it, mend it, and render it 
 
 Run the steps in this order, on a piece that holds a lock (`piece.md`).
 
+**Read the house style before you draw.** The brand the piece draws in may keep one, `house-style.yaml` in the brand's folder, beside its version folders, and so may each brand above it in the folders, though a shipped brand's speaks only for the pieces drawn in it ([A brand's house style](../../files.md#a-brands-house-style)). Read it before a mend, and before a new page that reuses a layout. Where they differ, the piece's wishes come first, then the brands', the nearer brand's first, then the finish, then the way of drawing. No wish overrides what the piece says, a check, or a rule that binds: draw the nearest that keeps them, and say why.
+- **A wish you are told,** what the person says of the look that the next drawing should keep, such as "less shine", you write into its `wishes` in their words, and name in your report. Where the brand keeps no house style yet, start one with that wish. A new wish replaces an older one it clashes with. Where a wish of the brand clashes with a piece's, ask the person whether the piece's still holds. Name the piece under `piece` where the wish is of that piece alone. "Move this label left" is a mend, and no wish.
+- **Change nothing else in it.** The finish changes on the person's word, which the designer takes, and the way of drawing is the designer's ([visual-communication:DEC-096-finish-and-wishes] point 4).
+- **A piece you rename, copy or give another brand** takes its wishes along: under the new name, repeated for the copy, or into the new brand's house style.
+
 ## 1. Render
 
 `pkit visual render <piece>` moves a draft's lock, computes every scene, and writes `findings.yaml` beside `piece.yaml`. It draws an SVG preview of each scene in the clone's local folder, and replaces the piece's previews from before.

@@ -13,7 +13,9 @@ gives the sketch its number and the slug its request holds, `<product>--sk-<NNN>
 for a storyboard, and writes its folder whole: its page, with the policy first in its head and the
 shipped script and the elements' words last in its body, and its data file, whose parts and
 annotations are read from that page. The data file keeps whether the page was opened and, where it
-was not, why, the sketcher of the request's latest start, and the fingerprints that start took. It
+was not, why, the sketcher of the request's latest start, the fingerprints that start took, and,
+where the request brings what its elements take after, whether the hand-back says that the sketcher
+read it (DEC-016 point 3). It
 marks the request fulfilled by the version it made and, once all that stands, removes the sketcher's
 folder, saying first what its hand-back holds for the person.
 
@@ -143,11 +145,17 @@ def _save(ctx: Context, files: Files, held: Holdings, handed: Handed) -> None:
         if made.number == sketch_saving.FIRST
         else f"version {made.number} of the sketch `{made.sketch}`"
     )
+    unread = (
+        " Its hand-back does not say that the sketcher read what the elements take after, and the "
+        "sketch says so wherever it is shown."
+        if made.takes_after_unread
+        else ""
+    )
     acting.content(
         ctx,
         files,
         f"Saved {said}, and marked the sketch request `{request.id}` fulfilled. Its page: "
-        f"`{made.page}`.",
+        f"`{made.page}`.{unread}",
     )
 
 
@@ -218,12 +226,22 @@ def _for_the_person(hand_back: Mapping[str, Any]) -> Iterator[str]:
         for each in as_list(hand_back.get(sketch_folder.DIFFERS))
     ]
     found += [
+        f"where what an element takes after differs from what was asked: {each}"
+        for each in as_list(hand_back.get(sketch_folder.DIFFERS_FROM_TAKES_AFTER))
+    ]
+    found += [
+        f"what an element takes after suggests, and nobody asked for: {each}"
+        for each in as_list(hand_back.get(sketch_folder.TAKES_AFTER_SUGGESTS))
+    ]
+    found += [
         f"another name for `{as_mapping(each).get('element')}`, a guess at the field's word: "
         f"`{as_mapping(each).get('name')}`"
         for each in as_list(hand_back.get(sketch_folder.GUESSED))
     ]
     yield from _told(
-        "The sketcher's words for the person, data that the sketch does not keep:", found
+        "For whoever started the sketcher to tell the person, the sketcher's words, data that the "
+        "sketch does not keep:",
+        found,
     )
 
 

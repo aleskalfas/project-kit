@@ -34,12 +34,10 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import ctypes
 import fcntl
 import functools
 import json
 import os
-import platform
 import shlex
 import signal
 import stat
@@ -51,9 +49,24 @@ from pathlib import Path
 from typing import Any
 
 from _probe_ending import cleared_up
+from _probe_places import (
+    CHECKOUT,
+    PKIT_SECONDS,
+    POLL_SECONDS,
+    RELEASE_ENV,
+    SESSION_ENV,
+    Fact,
+    call_pkit,
+    confinement,
+    default_pkit,
+    machine_line,
+    read_json,
+    table,
+    wait_for,
+    write_json,
+)
 
 HERE = Path(__file__).resolve()
-CHECKOUT = HERE.parents[3]
 DEFAULT_ROOT = CHECKOUT / ".agent-workspace" / "run-lock-probe"
 
 #: The places a reading comes from, each a watcher.
@@ -75,20 +88,14 @@ DONE = "done"
 RUNS = 2
 #: The longest a run goes on, should the probe be killed before it ends what it started.
 LIMIT_SECONDS = 3600
-#: How long a `pkit` call may take, the first building the checkout's environment.
-PKIT_SECONDS = 180
 #: How long the probe waits for a process it killed to let the lock go.
 SETTLE_SECONDS = 15
 #: How a watcher tries the lock: several times, since another watcher's own try holds it for
 #: an instant. One try that takes it shows it free.
 TRIES, BETWEEN_TRIES = 5, 0.2
-POLL_SECONDS = 0.2
 
 #: Where a stub runner writes what it is.
 SEEN_ENV = "PKIT_PROBE_SEEN"
-#: Set in every command a Claude Code session's shell runs, and what names its release there.
-SESSION_ENV = "CLAUDECODE"
-RELEASE_ENV = "AI_AGENT"
 
 #: The stub runner: it starts a program, as a runner starts its harness, and says which process
 #: is the run command's.
@@ -105,31 +112,7 @@ time.sleep({limit})
 """
 
 
-# ---- files the commands share --------------------------------------------------------------
-
-
-def write_json(path: Path, value: object) -> None:
-    """Write `value` whole: a reader finds the file as it was or as it is now."""
-    part = path.with_name(path.name + ".part")
-    part.write_text(json.dumps(value, sort_keys=True), encoding="utf-8")
-    os.replace(part, path)
-
-
-def read_json(path: Path) -> Any | None:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-
-
-def wait_for(ready: Callable[[], Any], seconds: float) -> Any:
-    """What `ready` gives once it is true, or its last answer after `seconds`."""
-    end = time.monotonic() + seconds
-    while True:
-        answer = ready()
-        if answer or time.monotonic() > end:
-            return answer
-        time.sleep(POLL_SECONDS)
+# ---- the project whose runner stands in for a harness ---------------------------------------
 
 
 def make_project(folder: Path) -> None:
@@ -186,25 +169,6 @@ def read_lock(path: Path) -> str:
     return answer
 
 
-def call_pkit(pkit: list[str], *args: str) -> tuple[str | None, str]:
-    """What `pkit` printed, or None with why."""
-    try:
-        done = subprocess.run(
-            [*pkit, *args],
-            cwd=CHECKOUT,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=PKIT_SECONDS,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return None, str(exc)
-    if done.returncode != 0:
-        said = done.stderr.strip().splitlines()
-        return None, f"exit {done.returncode}: {said[-1] if said else 'no reason given'}"
-    return done.stdout.strip(), ""
-
-
 def read_boot(pkit: list[str]) -> dict[str, str | None]:
     text, why = call_pkit(pkit, "recorded-process", "boot", "--json")
     if text is None:
@@ -214,20 +178,6 @@ def read_boot(pkit: list[str]) -> dict[str, str | None]:
         return {"boot": document["boot"], "why": document["why"]}
     except (ValueError, KeyError, TypeError):
         return {"boot": None, "why": f"no document of the boot: {text[:200]}"}
-
-
-def confinement() -> str:
-    """Whether the operating system holds this command in a sandbox, as far as it shows."""
-    if sys.platform == "darwin":
-        try:
-            held = ctypes.CDLL(None).sandbox_check(os.getpid(), None, 0)
-        except (OSError, AttributeError):
-            return "not known"
-        return "inside a sandbox" if held else "outside any sandbox"
-    try:
-        return f"process namespace {os.readlink('/proc/self/ns/pid')}"
-    except OSError:
-        return "not known"
 
 
 def reading(lock: Path, pkit: list[str]) -> dict[str, Any]:
@@ -385,9 +335,6 @@ def is_running(pid: int) -> bool:
 # ---- the results ---------------------------------------------------------------------------
 
 
-Fact = tuple[str, str, str]
-
-
 def judge(run: Path, readers: list[str], left: bool) -> list[Fact]:
     """Each fact as its verdict (`pass`, `FAIL` or `not read`), what it says and what was seen."""
     facts: list[Fact] = []
@@ -423,28 +370,18 @@ def judge(run: Path, readers: list[str], left: bool) -> list[Fact]:
 
 
 def report(run: Path, facts: list[Fact], pkit: list[str]) -> str:
-    version = call_pkit(pkit, "version")[0] or "pkit of a version not known"
     harness = (read_json(run / f"{RUNNING}.{SESSION}.json") or {}).get("harness")
     session = f"`{harness}`" if harness else "a harness it does not name"
+    title = machine_line("The probe of a run's lock", pkit)
     lines = [
-        f"**The probe of a run's lock** on {platform.platform()}, {platform.machine()}, "
-        f"{time.strftime('%Y-%m-%d')}, with `{version}`, in a session of {session}.",
+        f"{title}, in a session of {session}.",
         "",
-        "| Verdict | Fact | Seen |",
-        "|---|---|---|",
-        *(f"| {verdict} | {fact} | {seen} |" for verdict, fact, seen in facts),
+        *table(facts),
     ]
     return "\n".join(lines) + "\n"
 
 
 # ---- the commands --------------------------------------------------------------------------
-
-
-def default_pkit() -> str:
-    """This checkout's own `pkit` where it is the methodology's source, else the installed one."""
-    if (CHECKOUT / "pyproject.toml").is_file() and (CHECKOUT / "src" / "project_kit").is_dir():
-        return shlex.quote(str(CHECKOUT / ".pkit" / "cli" / "pkit"))
-    return "pkit"
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -18,6 +18,11 @@ point 7).
 - **Colours** stay roles in the scene. The renderer takes each from the brand's resolved
   values in the combination it draws (`colours`), as DeviceRGB, with an opacity where the
   colour is translucent. A role with no colour there is left out, and reported.
+- **A gradient** (DEC-095 points 3 and 7) paints the fill of a box or an ellipse, the edge that
+  shares its colour, and a line, as a shading pattern, a vector, from the plain sRGB stops
+  its colour holds, its see-through stops in a soft mask (`pdf_gradients`). An arrowhead takes
+  the gradient's colour at its end. A line the engine marks as one that can carry none draws
+  plain, and is reported.
 - **Fonts** are embedded from the brand's committed files, never the machine's: each
   family a run draws in once in the file, as a CID-keyed font (Type 0, `Identity-H`), its
   program subset to the glyphs the file draws in it, with a map from each glyph back to the
@@ -70,11 +75,12 @@ point 7).
 Output is fixed for a version: lengths are written to 1/100 px, a page's scale to six
 decimals and colours to 1/10 000, objects in one order, the streams uncompressed, with no
 date and no random id: the file's `/ID` is taken from its own bytes. A picture's data is the
-file's own, and what the renderer decodes, a soft mask and the colours of a PNG with alpha,
-is written uncompressed too, so it rests on no build of zlib. So the same scene and values
-give the same bytes on every machine. A change that could give another output raises the
-version, and the reference outputs pinned to it in the tests catch one made without it
-(DEC-005 point 9).
+file's own, but for what the renderer decodes, a soft mask and the colours of a PNG with alpha,
+which it compresses, since a see-through picture's pixels take tens of MB as they are. So the
+same scene and values give the same bytes on every machine, save those pixels, whose compressed
+form rests on the build of zlib and whose picture never does. A change that could give another
+output raises the version, and the reference outputs pinned to it in the tests catch one made
+without it (DEC-005 point 9).
 """
 
 from __future__ import annotations
@@ -83,6 +89,7 @@ import hashlib
 import io
 import logging
 import math
+import zlib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -92,7 +99,7 @@ import uharfbuzz as hb
 from fontTools import subset
 from fontTools.ttLib import TTFont
 
-from _lib import pictures, png
+from _lib import gradient_laying, pictures, png
 from _lib.canvas import (
     HEAD,
     Course,
@@ -108,6 +115,9 @@ from _lib.canvas import (
     shows,
     unshown,
 )
+from _lib.gradient_laying import Laid
+from _lib.pdf_gradients import Gradients, Standing
+from _lib.pdf_syntax import colour_text, number, pdf_name, pdf_string, stream, xy
 from _lib.plugins import seam
 from _lib.plugins.pdf_declaration import DECLARATION
 
@@ -139,9 +149,6 @@ KAPPA = 0.5522847498307936
 #: How the file opens: its version, then a comment of four bytes above 127, so that a
 #: reader takes it as binary.
 HEADER = b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n"
-
-#: The regular characters a PDF name does not hold as themselves.
-_DELIMITERS = frozenset(b"()<>[]{}/%#")
 
 #: The width of a font's stems the file declares, in thousandths of an em. A reader uses
 #: it only to stand in for a font it lacks, and every font is embedded.
@@ -184,58 +191,6 @@ def render(
     return Drawn(document.written(), document.traces, document.losses)
 
 
-# --- the PDF's syntax ---------------------------------------------------------------------------
-
-
-def number(value: Any, places: int = 2) -> str:
-    """A number as the file holds it: to `places` decimals, with no trailing zero, no
-    exponent and no negative zero."""
-    rounded = round(float(value), places) + 0.0
-    if rounded == int(rounded):
-        return str(int(rounded))
-    return f"{rounded:.{places}f}".rstrip("0")
-
-
-def pdf_name(text: str) -> str:
-    """`text` as a PDF name, `/` first: its UTF-8 bytes, each regular character but `#` as
-    itself, and every other byte as `#` and its two hexadecimal digits. A name cannot hold
-    the byte 0, so U+0000 is written as U+FFFD; a lone surrogate is written as the three
-    bytes UTF-8 would give it. So any name reaches the file as one name, and ends no
-    dictionary or array it lies in."""
-    data = text.replace("\0", "�").encode("utf-8", "surrogatepass")
-    return "/" + "".join(
-        chr(byte) if 0x21 <= byte <= 0x7E and byte not in _DELIMITERS else f"#{byte:02X}"
-        for byte in data
-    )
-
-
-def pdf_string(text: str) -> str:
-    """`text` as a PDF literal string, as a text string holds it: its bytes in ASCII, or
-    UTF-16BE after its byte order mark where it holds another character; `(`, `)` and `\\`
-    with a `\\` before them, and each byte that is not printable ASCII as its octal
-    escape."""
-    data = (
-        text.encode("ascii")
-        if text.isascii()
-        else b"\xfe\xff" + text.encode("utf-16-be", "surrogatepass")
-    )
-    out = []
-    for byte in data:
-        if byte in b"()\\":
-            out.append("\\" + chr(byte))
-        elif 0x20 <= byte <= 0x7E:
-            out.append(chr(byte))
-        else:
-            out.append(f"\\{byte:03o}")
-    return "(" + "".join(out) + ")"
-
-
-def colour_text(value: Mapping[str, Any]) -> tuple[str, float]:
-    """A colour in canonical form as DeviceRGB's three components, each to 1/10 000, and
-    its alpha."""
-    return " ".join(number(c, 4) for c in value["components"]), float(value.get("alpha", 1))
-
-
 def _find(elements: Sequence[Mapping[str, Any]], trace: str) -> Mapping[str, Any] | None:
     stack = list(reversed(elements))
     while stack:
@@ -244,10 +199,6 @@ def _find(elements: Sequence[Mapping[str, Any]], trace: str) -> Mapping[str, Any
             return element
         stack.extend(reversed(element.get("children", [])))
     return None
-
-
-def _point(x: float, y: float) -> str:
-    return f"{number(x)} {number(y)}"
 
 
 # --- fonts --------------------------------------------------------------------------------------
@@ -498,6 +449,9 @@ class _Image:
 #: kind it was handed as: the picture as a file embeds it, or why it cannot be drawn.
 _IMAGES: dict[tuple[str, str, str], _Image | str] = {}
 
+#: The entry that names the filter of data the renderer compressed itself.
+_FLATE = " /Filter /FlateDecode"
+
 #: Each kind of picture, as a message names it.
 _KIND_SAID = {seam.PNG: "PNG", seam.JPEG: "JPEG"}
 
@@ -543,14 +497,21 @@ def _png(decoded: png.Png, read: pictures.Picture) -> _Image:
     if decoded.colour in png.WITH_ALPHA:
         colours, alpha = png.alpha_apart(decoded, png.samples(decoded))
         return _Image(
-            decoded.width, decoded.height, colours, "", 8, read.grey, read.profile, mask=alpha
+            decoded.width,
+            decoded.height,
+            zlib.compress(colours),
+            _FLATE,
+            8,
+            read.grey,
+            read.profile,
+            mask=zlib.compress(alpha),
         )
     predicted = (
         f" /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors {decoded.channels} "
         f"/BitsPerComponent {decoded.depth} /Columns {decoded.width} >>"
     )
     if png.has_palette_alpha(decoded):
-        mask = png.palette_alpha(decoded, png.samples(decoded))
+        mask = zlib.compress(png.palette_alpha(decoded, png.samples(decoded)))
     else:
         png.check(decoded)
         mask = None
@@ -599,6 +560,9 @@ class _Document:
         self._opacities: dict[tuple[str, str], str] = {}
         # Each picture the pages draw, by the SHA-256 of its file: its name, and the picture.
         self._images: dict[str, tuple[str, _Image]] = {}
+        # The gradients the pages draw, and where the parent of the element drawn now stands.
+        self._gradients = Gradients()
+        self._standing = Standing(SCALE, 0.0, (0.0, 0.0))
 
     def _lose(self, what: str, did: str, why: str) -> None:
         loss = seam.Loss(NAME, what, did, why)
@@ -609,9 +573,10 @@ class _Document:
 
     def page(self, element: Mapping[str, Any]) -> None:
         self.traces.append(element["id"])
-        parts = [part for child in element.get("children", []) for part in self._element(child)]
         width, height = float(element["width"]), float(element["height"])
         sheet = _sheet(width, height, self.scene.get("physical-size"))
+        self._standing = Standing(sheet.scale, sheet.top, sheet.box)
+        parts = [part for child in element.get("children", []) for part in self._element(child)]
         if sheet.fit < 1:
             measures = " by ".join(number(side) for side in sheet.measures)
             self._lose(
@@ -633,11 +598,13 @@ class _Document:
     # -- the primitives
 
     def _group(self, element: Mapping[str, Any]) -> list[Part]:
-        inner = [part for child in element.get("children", []) for part in self._element(child)]
         x, y = float(element.get("x", 0)), float(element.get("y", 0))
+        around, self._standing = self._standing, self._standing.within(x, y)
+        inner = [part for child in element.get("children", []) for part in self._element(child)]
+        self._standing = around
         if not inner or (number(x) == "0" and number(y) == "0"):
             return inner
-        return [f"q 1 0 0 1 {_point(x, y)} cm\n", *inner, "Q\n"]
+        return [f"q 1 0 0 1 {xy(x, y)} cm\n", *inner, "Q\n"]
 
     def _paint(self, element: Mapping[str, Any], prop: str) -> tuple[str, float] | None:
         """A paint's colour and alpha; none where it names no role, or a role the brand
@@ -674,6 +641,10 @@ class _Document:
             stroke = None
         if path is None or (fill is None and stroke is None):
             return []
+        laid = gradient_laying.fill_of(element, self.colours)
+        edge = gradient_laying.edge_of(element, self.colours)
+        if laid is not None or (edge is not None and stroke is not None):
+            return self._lit_shape(path, fill, stroke, width, laid, edge)
         ops = ["q"]
         if fill is not None:
             ops += [self._opacity("ca", fill[1])] if fill[1] < 1 else []
@@ -685,6 +656,39 @@ class _Document:
         if fill and even_odd:
             paint += "*"
         return [f"{' '.join(ops)}\n{path}{paint}\nQ\n"]
+
+    def _lit_shape(
+        self,
+        path: str,
+        fill: tuple[str, float] | None,
+        stroke: tuple[str, float] | None,
+        width: float,
+        laid: Laid | None,
+        edge: Laid | None,
+    ) -> list[Part]:
+        """A box or an ellipse whose fill takes the gradient `laid`, its edge `edge` or plain:
+        its fill, then its stroke, each under a state of its own, since a soft mask holds for
+        both."""
+        drawn: list[Part] = []
+        if fill is not None:
+            paint = (
+                self._plain(fill) if laid is None else self._gradients.paint(laid, self._standing)
+            )
+            drawn.append(f"q {paint}\n{path}f\nQ\n")
+        if stroke is not None:
+            paint = (
+                self._plain(stroke, stroke=True)
+                if edge is None
+                else self._gradients.paint(edge, self._standing, stroke=True)
+            )
+            drawn.append(f"q {paint} {number(width)} w\n{path}S\nQ\n")
+        return drawn
+
+    def _plain(self, paint: tuple[str, float], *, stroke: bool = False) -> str:
+        """The operators that set a plain colour as a fill's, or as a stroke's."""
+        rgb, alpha = paint
+        ops = [self._opacity("CA" if stroke else "ca", alpha)] if alpha < 1 else []
+        return " ".join([*ops, f"{rgb} {'RG' if stroke else 'rg'}"])
 
     def _box(self, element: Mapping[str, Any]) -> list[Part]:
         # The stroke is drawn inside the frame: the box is inset by half its width.
@@ -728,10 +732,16 @@ class _Document:
                 f"the line holds neither its ends, `{' '.join(ENDS_OF_LINE)}`, nor its points",
             )
             return []
+        why = gradient_laying.loss_of(element, self.colours)
+        if why is not None:
+            self._lose(element["id"], seam.APPROXIMATED, why)
         stroke = self._paint(element, "stroke")
         width = float(element.get("stroke-width", 1))
         if stroke is None or width <= 0:
             return []
+        laid = gradient_laying.stroke_of(element, self.colours)
+        if laid is not None:
+            return self._lit_line(element, laid, width)
         rgb, alpha = stroke
         ops = ["q"]
         if alpha < 1:
@@ -746,6 +756,19 @@ class _Document:
             ]
             drawn.append(f"{' '.join([*fill, f'{rgb} rg'])}\n{''.join(arrows)}")
         drawn.append("Q\n")
+        return ["".join(drawn)]
+
+    def _lit_line(self, element: Mapping[str, Any], laid: Laid, width: float) -> list[Part]:
+        """A line in the gradient `laid`, along its course, and each of its arrowheads in the
+        gradient's colour at its end."""
+        traced = course(route(element), float(element.get("rx", 0)), heads(element))
+        paint = self._gradients.paint(laid, self._standing, stroke=True)
+        drawn = [f"q {paint} {number(width)} w\n{_course(traced)}S\nQ\n"]
+        for which, head in traced.heads.items():
+            colour = gradient_laying.head_colour(element, self.colours, which)
+            if colour is not None:
+                fill = self._plain(colour_text(colour))
+                drawn.append(f"q {fill}\n{_arrowhead(head, width)}Q\n")
         return ["".join(drawn)]
 
     def _image(self, element: Mapping[str, Any]) -> list[Part]:
@@ -779,7 +802,7 @@ class _Document:
         left = x + (width - drawn_width) / 2
         bottom = y + (height + drawn_height) / 2
         return [
-            f"q {number(drawn_width)} 0 0 {number(-drawn_height)} {_point(left, bottom)} cm "
+            f"q {number(drawn_width)} 0 0 {number(-drawn_height)} {xy(left, bottom)} cm "
             f"/{name} Do Q\n"
         ]
 
@@ -822,7 +845,7 @@ class _Document:
                         size = float(run.get("font-size", 0))
                         paint = self._paint({"id": element["id"], "fill": run.get("fill")}, "fill")
                         parts.append(look.change(self, font, size, paint))
-                        parts.append(f"1 0 0 -1 {_point(pen, baseline)} Tm\n")
+                        parts.append(f"1 0 0 -1 {xy(pen, baseline)} Tm\n")
                         parts.append(_Shown(font, glyphs, size))
                     pen += _advance(face, glyphs, run)
         if not any(isinstance(part, _Shown) for part in parts):
@@ -852,7 +875,7 @@ class _Document:
             filled = {"id": element["id"], "fill": run.get("fill")}
             shape = self._shape(filled, outline, even_odd=sign.get("fill-rule") == "evenodd")
             if shape:
-                moved = f"q 1 0 0 1 {_point(left, top + float(sign['top']))} cm\n"
+                moved = f"q 1 0 0 1 {xy(left, top + float(sign['top']))} cm\n"
                 drawn += [moved, *shape, "Q\n"]
         return drawn
 
@@ -925,7 +948,7 @@ class _Document:
         }
         kids = []
         for sheet, parts in self._pages:
-            content = _stream(_content(sheet, parts).encode("latin-1"))
+            content = stream(_content(sheet, parts).encode("latin-1"))
             contents = add(content)
             box = f"[0 0 {' '.join(number(side) for side in sheet.box)}]"
             kids.append(
@@ -949,14 +972,15 @@ class _Document:
             f"/{name} << /Type /ExtGState /{operand} {value} >>"
             for (operand, value), name in self._opacities.items()
         )
+        states = self._gradients.states(add)
+        patterns = self._gradients.patterns(add)
         # A file that draws no picture names no images, so its resources are as before.
         drawn = " ".join(f"/{name} {ref} 0 R" for name, ref in images.items())
         xobjects = f" /XObject << {drawn} >>" if images else ""
         objects[resources - 1] = (
-            f"<< /Font << {font_list} >> /ExtGState << {opacities} >>{xobjects} >>".encode(
-                "latin-1"
-            )
-        )
+            f"<< /Font << {font_list} >> /ExtGState << {opacities}{states} >>{patterns}{xobjects} "
+            ">>"
+        ).encode("latin-1")
         return _file(objects, catalog, info)
 
 
@@ -1002,20 +1026,20 @@ def _rectangle(x: float, y: float, width: float, height: float, rx: float) -> st
     each at most half the side."""
     across, down = min(rx, width / 2), min(rx, height / 2)
     if across <= 0 or down <= 0:
-        return f"{_point(x, y)} {_point(width, height)} re\n"
+        return f"{xy(x, y)} {xy(width, height)} re\n"
     kx, ky = across * (1 - KAPPA), down * (1 - KAPPA)
     right, bottom = x + width, y + height
     return (
-        f"{_point(x + across, y)} m\n"
-        f"{_point(right - across, y)} l\n"
-        f"{_point(right - kx, y)} {_point(right, y + ky)} {_point(right, y + down)} c\n"
-        f"{_point(right, bottom - down)} l\n"
-        f"{_point(right, bottom - ky)} {_point(right - kx, bottom)} "
-        f"{_point(right - across, bottom)} c\n"
-        f"{_point(x + across, bottom)} l\n"
-        f"{_point(x + kx, bottom)} {_point(x, bottom - ky)} {_point(x, bottom - down)} c\n"
-        f"{_point(x, y + down)} l\n"
-        f"{_point(x, y + ky)} {_point(x + kx, y)} {_point(x + across, y)} c\nh\n"
+        f"{xy(x + across, y)} m\n"
+        f"{xy(right - across, y)} l\n"
+        f"{xy(right - kx, y)} {xy(right, y + ky)} {xy(right, y + down)} c\n"
+        f"{xy(right, bottom - down)} l\n"
+        f"{xy(right, bottom - ky)} {xy(right - kx, bottom)} "
+        f"{xy(right - across, bottom)} c\n"
+        f"{xy(x + across, bottom)} l\n"
+        f"{xy(x + kx, bottom)} {xy(x, bottom - ky)} {xy(x, bottom - down)} c\n"
+        f"{xy(x, y + down)} l\n"
+        f"{xy(x, y + ky)} {xy(x + kx, y)} {xy(x + across, y)} c\nh\n"
     )
 
 
@@ -1044,7 +1068,7 @@ def _outline(data: Any) -> str | None:
             return None
         if len(numbers) != count or not all(math.isfinite(n) for n in numbers):
             return None
-        points = [_point(numbers[i], numbers[i + 1]) for i in range(0, count, 2)]
+        points = [xy(numbers[i], numbers[i + 1]) for i in range(0, count, 2)]
         drawn.append(" ".join([*points, operator]) + "\n")
         at += 1 + count
     return "".join(drawn)
@@ -1054,27 +1078,27 @@ def _ellipse(cx: float, cy: float, rx: float, ry: float) -> str:
     """An ellipse's path: four cubic Bézier curves, one for each quarter."""
     kx, ky = rx * KAPPA, ry * KAPPA
     return (
-        f"{_point(cx + rx, cy)} m\n"
-        f"{_point(cx + rx, cy + ky)} {_point(cx + kx, cy + ry)} {_point(cx, cy + ry)} c\n"
-        f"{_point(cx - kx, cy + ry)} {_point(cx - rx, cy + ky)} {_point(cx - rx, cy)} c\n"
-        f"{_point(cx - rx, cy - ky)} {_point(cx - kx, cy - ry)} {_point(cx, cy - ry)} c\n"
-        f"{_point(cx + kx, cy - ry)} {_point(cx + rx, cy - ky)} {_point(cx + rx, cy)} c\nh\n"
+        f"{xy(cx + rx, cy)} m\n"
+        f"{xy(cx + rx, cy + ky)} {xy(cx + kx, cy + ry)} {xy(cx, cy + ry)} c\n"
+        f"{xy(cx - kx, cy + ry)} {xy(cx - rx, cy + ky)} {xy(cx - rx, cy)} c\n"
+        f"{xy(cx - rx, cy - ky)} {xy(cx - kx, cy - ry)} {xy(cx, cy - ry)} c\n"
+        f"{xy(cx + kx, cy - ry)} {xy(cx + rx, cy - ky)} {xy(cx + rx, cy)} c\nh\n"
     )
 
 
 def _course(traced: Course) -> str:
     """A line's course as a path: its points joined by lines, and each turn drawn round a
     cubic Bézier curve of its arc."""
-    at = _point(*traced.points[0])
+    at = xy(*traced.points[0])
     path = [f"{at} m "]
     for place, point in enumerate(traced.points[1:], start=1):
         arc = traced.arcs.get(place)
-        towards = _point(*(arc.start if arc is not None else point))
+        towards = xy(*(arc.start if arc is not None else point))
         if towards != at:  # no line to where the path already stands
             path.append(f"{towards} l ")
         if arc is not None:
-            (one, two), towards = arc.controls, _point(*arc.end)
-            path.append(f"{_point(*one)} {_point(*two)} {towards} c ")
+            (one, two), towards = arc.controls, xy(*arc.end)
+            path.append(f"{xy(*one)} {xy(*two)} {towards} c ")
         at = towards
     return "".join(path)
 
@@ -1087,7 +1111,7 @@ def _arrowhead(head: Head, width: float) -> str:
     side = (-dy * HEAD / 2 * width, dx * HEAD / 2 * width)
     left = (bx + side[0], by + side[1])
     right = (bx - side[0], by - side[1])
-    return f"{_point(*left)} m {_point(*tip)} l {_point(*right)} l h f\n"
+    return f"{xy(*left)} m {xy(*tip)} l {xy(*right)} l h f\n"
 
 
 @dataclass(frozen=True)
@@ -1142,10 +1166,6 @@ def _content(sheet: _Sheet, parts: Sequence[Part]) -> str:
     return head + "".join(drawn)
 
 
-def _stream(data: bytes, entries: str = "") -> bytes:
-    return f"<< /Length {len(data)}{entries} >>\nstream\n".encode("latin-1") + data + b"\nendstream"
-
-
 def _embedded(font: _Font, add: Callable[[str | bytes], int]) -> int:
     """A family's font, embedded, as its objects: the Type 0 font and its CID font, the
     font's descriptor and program, and its map back to Unicode. Gives the Type 0 font's
@@ -1156,10 +1176,10 @@ def _embedded(font: _Font, add: Callable[[str | bytes], int]) -> int:
     name = pdf_name(f"{tag}+{font.family}")
     scale = 1000 / face.upem
     if face.outlines == "CFF ":
-        program = add(_stream(embedded.program, " /Subtype /CIDFontType0C"))
+        program = add(stream(embedded.program, " /Subtype /CIDFontType0C"))
         kind, held, mapped = "CIDFontType0", "FontFile3", ""
     else:
-        program = add(_stream(embedded.program, f" /Length1 {len(embedded.program)}"))
+        program = add(stream(embedded.program, f" /Length1 {len(embedded.program)}"))
         kind, held, mapped = "CIDFontType2", "FontFile2", " /CIDToGIDMap /Identity"
     flags = 4 | (1 if face.fixed else 0) | (64 if face.italic else 0)
     bbox = " ".join(number(value * scale, 0) for value in face.bbox)
@@ -1177,7 +1197,7 @@ def _embedded(font: _Font, add: Callable[[str | bytes], int]) -> int:
         f"<< /Type /Font /Subtype /{kind} /BaseFont {name} /CIDSystemInfo {system} "
         f"/FontDescriptor {descriptor} 0 R /W [{widths}]{mapped} >>"
     )
-    unicode = add(_stream(_to_unicode([(cid, font.text.get(glyph, "")) for cid, glyph in by_cid])))
+    unicode = add(stream(_to_unicode([(cid, font.text.get(glyph, "")) for cid, glyph in by_cid])))
     return add(
         f"<< /Type /Font /Subtype /Type0 /BaseFont {name} /Encoding /Identity-H "
         f"/DescendantFonts [{descendant} 0 R] /ToUnicode {unicode} 0 R >>"
@@ -1196,7 +1216,7 @@ def _embedded_image(
         if image.profile not in profiles:
             channels = 1 if image.grey else 3
             entries = f" /N {channels} /Alternate {space}"
-            profiles[image.profile] = add(_stream(image.profile, entries))
+            profiles[image.profile] = add(stream(image.profile, entries))
         space = f"[/ICCBased {profiles[image.profile]} 0 R]"
     if image.palette:
         top = len(image.palette) // 3 - 1
@@ -1205,10 +1225,10 @@ def _embedded_image(
     entries = f"{size} /ColorSpace {space} /BitsPerComponent {image.bits} /Interpolate true"
     if image.mask is not None:
         grey = f"{size} /ColorSpace /DeviceGray /BitsPerComponent 8 /Interpolate true"
-        entries += f" /SMask {add(_stream(image.mask, grey))} 0 R"
+        entries += f" /SMask {add(stream(image.mask, grey + _FLATE))} 0 R"
     elif image.key is not None:
         entries += f" /Mask [{' '.join(f'{sample} {sample}' for sample in image.key)}]"
-    return add(_stream(image.data, entries + image.filter))
+    return add(stream(image.data, entries + image.filter))
 
 
 def _widths(widths: Sequence[tuple[int, str]]) -> str:

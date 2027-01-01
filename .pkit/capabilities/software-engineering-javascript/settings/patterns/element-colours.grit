@@ -1,0 +1,30 @@
+language js(typescript, jsx)
+
+pattern colour_text() {
+  or { JsStringLiteralExpression(), JsTemplateExpression() } as $text where {
+    $text <: r"(?s).*(?:(?:[^(]|[^lL]\()#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b|\b(?:rgb|hsl|hwb|lab|lch|oklab|oklch|color|color-mix)a?\().*"
+  }
+}
+
+or {
+  JsxAttribute(name = $name, initializer = $value) as $write where {
+    $name <: r"style",
+    $value <: contains colour_text()
+  },
+  JsAssignmentExpression(left = $target, right = $value) as $write where {
+    $target <: r"(?s).*\.\s*style\s*(?:\.\s*[A-Za-z]+|\[.*\])?",
+    $value <: contains colour_text()
+  },
+  `$el.style.setProperty($property, $value)` as $write where {
+    $value <: contains colour_text()
+  },
+  `Object.assign($el.style, $value)` as $write where {
+    $value <: contains colour_text()
+  },
+  `$el.setAttribute($name, $value)` as $write where {
+    $name <: r"[\"'`]style[\"'`]",
+    $value <: contains colour_text()
+  }
+} where {
+  register_diagnostic(span = $write, message = "element-colours: a colour written in place", severity = "error")
+}

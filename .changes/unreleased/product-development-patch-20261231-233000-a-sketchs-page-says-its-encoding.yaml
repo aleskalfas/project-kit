@@ -1,0 +1,13 @@
+component: product-development
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The letters of a sketch read right in every browser (#4399). A sketcher may
+  leave out which text encoding its page is in, and a browser that is told
+  nothing guesses, so a caption such as "Café – the rider picks" could show a
+  few odd letters in place of the dash and the accent. `pkit product sketch add`
+  now says in the page's head that its text is UTF-8, right after the policy,
+  where the page does not. `sketch check` finds a page that says another
+  encoding, and what to write in its place. A sketch saved earlier stays as it
+  is, and is no error.

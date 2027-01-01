@@ -38,6 +38,9 @@
 #   looked at or that holds words addressing whoever looks, their word once they had seen it that it
 #   may be used, `may-be-used`, with who and the moment, `by` and `at`. In a sketch drawn again,
 #   those of the request before it that the person kept, and those added.
+# - `takes-after` — the name of the file beside it, `<request>.takes-after.yaml`, that holds what it
+#   brings of the real things its elements take after (DEC-016 point 2), bound to
+#   `takes-after-brought`. Left out where it brings nothing of them.
 # - `annotations` — the marks asked for that explain the drawing and show no element, each with its
 #   `number` and its `words`. In a sketch drawn again, those kept keep their numbers.
 # - `behaviour-notes` — how something in the sketch should work, each with its `number`, its

@@ -103,7 +103,25 @@ requirements:
       report listing no plugin. The runner gives the harness the run's temp
       folder by a short link, whose own folder lies in `/tmp`, which the shell
       is denied. With it, the probe on 2.1.354 on macOS and on Linux found the
-      shell's temp file in the workspace.
+      shell's temp file in the workspace. On Claude Code 2.1.358 a person ran
+      the probe once, on Linux on 31 December 2026, in a privileged container
+      of Debian bookworm, not as root, with the harness signed in by
+      `CLAUDE_CODE_OAUTH_TOKEN`, as recorded on project-kit#4085. It passed
+      every fact. The shell was refused the file planted in `/dev/shm`, and
+      ran Python's `multiprocessing`, its processes started by `spawn`. The
+      run does not show the runner's own deny of `/dev/shm`, which was a
+      folder there, so the `/dev` the sandbox gives the shell hides it too,
+      nor its deny of the person's checkout, since the scratch checkout lay in
+      the home folder. As on 2.1.354, the probe held open the runner's refusal
+      of a route to the harness's sign-in. In such a container, on the same
+      release, the probe also ran with a scripted stand-in for the model and
+      no account. It passed every fact with `/dev/shm` a folder and with it a
+      link to `/run/shm`. With the deny left out, the shell read the file
+      where `/dev/shm` was that link, and no other fact failed. In the
+      person's run and in these, the shell read a System V memory segment and
+      a POSIX message queue the probe had made beside it, since the sandbox
+      gave it no space of its own for these. In these, Python 3.11's own way
+      of starting processes, `fork`, worked too.
   unattended-working-run:
     grade: at-cost
     cost: >-
@@ -262,6 +280,33 @@ requirements:
       sessions started under one name each sent under an address of its own
       (measurement 9), and the address is a socket named after the session's
       process, which holds it (10).
+  command-tells-its-session:
+    grade: at-cost
+    cost: >-
+      A command finds its session wherever the session's shell runs it. It
+      can name the session's process only where it runs in that process's own
+      process space, outside the harness's sandbox. On Linux the sandbox
+      gives each command a space of its own, where the id the harness gives
+      is no sign of the process. Inside the macOS sandbox the backbone can
+      name no process at all. A helper entered there is counted until its
+      lead ends its entry, or a person does (ADR-125 point 3).
+    # The one version the probe of the session passed on, on both platforms.
+    # Only whoever runs the probe on another version widens the range (COR-047
+    # point 2).
+    harness_versions: ["2.1.358", "2.1.358"]
+    evidence: >-
+      The adapter's probe of the session, `probe-session.py`, passed every
+      fact with Claude Code 2.1.358 on 29 December 2026, on macOS outside the
+      sandbox and in a Debian container on Linux inside it, as recorded on
+      project-kit#4107. A command the session's
+      shell ran and one a helper's shell ran each found the session, by
+      `CLAUDE_PID`, and a command in a person's terminal found none. The
+      process it names read as running while the session went on and as ended
+      once it had ended. On macOS each command descended from that process,
+      which ran the program `CLAUDE_CODE_EXECPATH` names. On Linux it was in
+      another process space, and neither command took a process for the
+      session's. The descent and the program were read by the backbone, through
+      `pkit harness session`.
   agent-holds-instructions:
     grade: at-cost
     cost: >-
@@ -297,13 +342,14 @@ requirements:
     harness_versions: ["2.1.358", "2.1.358"]
     evidence: >-
       Measured on macOS in Claude Code 2.1.358 on 29 December 2026, by one run
-      of the probe of project-kit#4060, which records each session. A session's
-      agent was granted `Agent` or `Task` with one name, `Agent(a)`, or with two,
-      `Agent(a, b)` and `Agent(a,b)`. It was started from its deployed copy, and
-      from a definition passed on the command line. In each of these cases it
-      started the agents named, and Claude Code refused it a third agent and its
-      own default agent. With the tool granted whole, the same agent started
-      both. Not measured: Linux.
+      of the adapter's probe of starting agents, `probe-agent-start.py`, as
+      recorded on project-kit#4060. A session's agent was granted `Agent` or
+      `Task` with one name, `Agent(a)`, or with two, `Agent(a, b)` and
+      `Agent(a,b)`. It was started from its deployed copy, and from a definition
+      passed on the command line. In each of these cases it started the agents
+      named, and Claude Code refused it a third agent and its own default agent.
+      With the tool granted whole, the same agent started both. Not measured:
+      Linux.
   helper-start-narrowed:
     grade: not-achievable
     # The version #4060's measurement ran on, as above.

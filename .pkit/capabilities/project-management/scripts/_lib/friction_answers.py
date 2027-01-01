@@ -135,10 +135,11 @@ except ImportError:  # pragma: no cover
 # The one start of a `pkit` call, the package's first, so every module a run loads
 # shares it, whichever form loaded them.
 try:
-    from _lib import backbone
+    from _lib import backbone, discovery
     from _lib import document_keys as keys
 except ImportError:  # pragma: no cover
     import backbone  # type: ignore[no-redef]
+    import discovery  # type: ignore[no-redef]
     import document_keys as keys  # type: ignore[no-redef]
 
 #: The heading directly above the region an earlier run of these commands wrote into
@@ -187,11 +188,6 @@ SHORT = pr_head.SHORT
 #: failure a temporary checkout of the head answers.
 RESOLVER_ELSEWHERE = "resolver-elsewhere"
 
-#: What the change check is asked about, read at one commit through the
-#: backbone's discovery (`pkit friction artefacts --json --at <rev>`): the one
-#: reading of the friction settings a capability's script makes, which never
-#: re-reads the configuration itself (the CLI README, "friction artefacts").
-ARTEFACTS = ("friction", "artefacts", "--json", "--at")
 #: Whether what changed between two heads lies inside answer files the change adds, a
 #: clean merge of the base counting as none, as the backbone answers it (`pkit friction
 #: since`, the CLI README, "friction since"): this capability never reads an answer itself.
@@ -270,32 +266,12 @@ Discovery = tuple[tuple[str, ...], dict[str, bool]]
 
 
 def _discovery_at(commit: str) -> Discovery | str:
-    """The backbone's discovery at `commit`, run as the change check is (unrouted),
-    or why it could not be read."""
-    command = f"`pkit friction artefacts --json --at {commit}`"
+    """What the change check is asked about at `commit`, or why it could not be read."""
     try:
-        proc = backbone.run(
-            [*PKIT, *ARTEFACTS, commit],
-            env={**os.environ, **UNROUTED},
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=TIMEOUT,
-        )
-    except FileNotFoundError as exc:
-        return f"{command}: `pkit` is not on PATH ({exc})"
-    except subprocess.TimeoutExpired:
-        return f"{command}: it did not answer within {TIMEOUT}s"
-    except OSError as exc:
-        return f"{command}: it could not be run ({exc})"
-    said = [line.strip() for line in (proc.stderr or "").splitlines() if line.strip()]
-    if proc.returncode != 0:
-        return f"{command}: it exited {proc.returncode}" + (f": {said[-1]}" if said else "")
-    try:
-        document = json.loads(proc.stdout or "")
-    except ValueError:
-        return f"{command}: its answer is not JSON"
-    return discovery_of(document, command)
+        document = discovery.document_at(commit)
+    except discovery.NoAnswer as exc:
+        return str(exc)
+    return discovery_of(document, discovery.command_at(commit))
 
 
 #: Why discovery skips a place, as the backbone names it.
@@ -307,11 +283,11 @@ def discovery_of(document: Any, command: str) -> Discovery | str:
     none pm can read: a key it reads missing, null where the CLI reference does not
     print it null, of another type, or a reason for a skip pm does not know, never a
     default such as a file left in (ADR-097 point 3)."""
-    version = document.get("schema_version") if isinstance(document, dict) else None
-    if type(version) is not int or version != SCHEMA_VERSION:
-        return f"{command}: its answer is not a document of version {SCHEMA_VERSION}"
     try:
-        return _places(document), _standing(document)
+        found = discovery.known(document, command)
+        return _places(found), _standing(found)
+    except discovery.NoAnswer as exc:
+        return str(exc)
     except keys.Untold as exc:
         return f"{command}: its answer is one pm cannot read: {exc}"
 

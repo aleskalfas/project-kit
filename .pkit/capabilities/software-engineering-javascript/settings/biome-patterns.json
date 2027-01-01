@@ -1,0 +1,10 @@
+{
+  "root": true,
+  "files": { "maxSize": 2000000 },
+  "plugins": [
+    "./patterns/page-writes.grit",
+    "./patterns/style-colours.grit",
+    "./patterns/element-colours.grit"
+  ],
+  "linter": { "enabled": true, "rules": { "preset": "none" } }
+}

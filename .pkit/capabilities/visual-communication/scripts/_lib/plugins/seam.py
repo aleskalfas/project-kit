@@ -43,8 +43,11 @@ from typing import Any
 #: engine gave them, which a renderer that sets runs at its own widths leaves too
 #: (visual-communication DEC-036 points 3 and 7). 9 since a paint may name a step of an
 #: order, whose value in each combination comes with the scene among its colours, by that
-#: name (visual-communication DEC-032 point 5).
-SEAM_VERSION = 9
+#: name (visual-communication DEC-032 point 5). 10 since a colour may hold gradients beside its
+#: plain colour, `gradient` for a fill and `line-gradient` for a line, each as plain sRGB stops,
+#: and a line may say it can carry none, `no-gradient` (visual-communication DEC-095 points 3
+#: and 7).
+SEAM_VERSION = 10
 
 RENDERER = "renderer"
 PRODUCER = "producer"

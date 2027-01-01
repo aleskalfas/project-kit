@@ -25,6 +25,11 @@ After the seats it says the ceiling, and, in a clone that holds no seat or a
 project with no topology, that the clone runs at it (point 8). It warns of a
 ceiling, or a setting, that does not read.
 
+It then counts this clone's slots (`_lib/slots_listing`): how many the agent's runs hold
+and how many are free, what holds them, and each hold apart, with its reason and its way
+out. It says too whether it found the session of the project's harness it runs in, by
+which the commands tell the agent's call from a person's (points 7 and 10).
+
 It then names each open state issue of a seat that no seat of the topology
 names, such as one a change closed unmerged left, for a person to close on
 GitHub (point 3). The open state issues come from the one read of issues, never
@@ -75,15 +80,14 @@ Exit codes:
   1  refused: membership, or the default branch cannot be resolved
   2  usage error: the capability is not found, or not bootstrapped
   3  a seat's state issue, the listing of open issues, a Task's log, the
-     listing of open pull requests, or where pools are declared the open
-     milestones, could not be read
+     listing of open pull requests, where pools are declared the open
+     milestones, or the register of this clone's runs, could not be read
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 import sys
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
@@ -97,6 +101,7 @@ _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 from _lib import (
     axis_labels,
+    backbone,
     board_status,
     bootstrap_gate,
     clone_pace,
@@ -107,6 +112,7 @@ from _lib import (
     lifecycle_inference,
     pools,
     session_guard,
+    slots_listing,
     state_issues,
     task_pool,
     topology,
@@ -180,7 +186,7 @@ def list_seats(
     *,
     login: str | None,
     gh: state_issues.Gh,
-    run: Callable[..., Any] = subprocess.run,
+    run: Callable[..., Any] = backbone.run,
     git: topology.Git | None = None,
     versions: Any = None,
 ) -> int:
@@ -207,7 +213,7 @@ def list_seats(
     if snap is None:
         print(f"{VERB}: the default branch declares no topology ({topology.TOPOLOGY_RELATIVE}).")
         show_ceiling(ceiling, seated=False)
-        return 0
+        return 0 if slots_listing.show(capability_root, ceiling.pace, run=run) else 3
     tree = snap.topology
     retired = len(tree.seats) - len(tree.active)
     print(
@@ -223,9 +229,16 @@ def list_seats(
             file=sys.stderr,
         )
     code = 0
+    took = instance_identity.read_seat_hint(capability_root)
+    # The pace this clone runs at: its seat's, or the ceiling where it holds none, and none
+    # where it took a seat it is not read as the holder of.
+    own_pace = ceiling.pace if took is None else None
     for state in snap.states():
         paced = None if state.seat.retired else clone_pace.of_seat(tree, state, ceiling)
-        print(seat_line(state, paced, mine=state.held_by(snap.clone)))
+        mine = state.held_by(snap.clone)
+        if mine and paced is not None:
+            own_pace = paced.pace
+        print(seat_line(state, paced, mine=mine))
         if state.state == topology.UNREAD and state.seat.state_issue is not None:
             code = 3
         for warning in paced.warnings() if paced is not None else ():
@@ -233,8 +246,10 @@ def list_seats(
     show_ceiling(
         ceiling,
         seated=any(state.held_by(snap.clone) for state in snap.states()),
-        took=instance_identity.read_seat_hint(capability_root),
+        took=took,
     )
+    if not slots_listing.show(capability_root, own_pace, run=run):
+        code = 3
     pool_map: pools.PoolMap | None = None
     if tree.pools is not None:
         pool_map = pools.read_map(tree.pools, gh=snap.run.gh)

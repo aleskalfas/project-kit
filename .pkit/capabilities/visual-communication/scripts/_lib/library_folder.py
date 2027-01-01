@@ -22,7 +22,9 @@ against it, from the files the location lists (`Held`).
   the place its record names.
 - `library-loose`: a file, or a folder, that lies in no version's folder: in the library
   folder (its list aside), an owner's folder or a library's. A folder that holds a
-  `library.yaml` and is not named `X.Y.Z` is `library-folder`'s (`Held.findings`).
+  `library.yaml` and is not named `X.Y.Z` is `library-folder`'s (`Held.findings`). A
+  brand's house style is none: `house_style` judges where a file of its name lies (DEC-096
+  point 1).
 - `library-kind`: a version whose file declares another kind than its kind word.
 - `component-kind-word`: a component of a version named with a kind word (point 4).
 - `base-place`: a version of a brand, not released, whose file names another base than
@@ -49,7 +51,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from _lib import places, shipped
+from _lib import house_style, places, shipped
 from _lib.findings import ATTENTION, FAILS, PROJECT, Finding
 from _lib.libraries import FOLDER, PLACE_COMMAND, Held, LibraryError, Version
 from _lib.names import is_name
@@ -92,7 +94,8 @@ def findings(held: Held, ships: Mapping[str, Place] | None = None) -> list[Findi
     a run of the migration left empty. `ships` gives the place of each library the capability
     ships, by name, read from its record unless given (`shipped_places`)."""
     judge = _Judge(held, shipped_places() if ships is None else ships)
-    judge.folders(_tree(held.every_file, f"{held.location}/{FOLDER}/"))
+    laid = [rel for rel in held.every_file if not house_style.is_named(rel)]
+    judge.folders(_tree(laid, f"{held.location}/{FOLDER}/"))
     judge.versions()
     return [*judge.found, *emptied(held)]
 

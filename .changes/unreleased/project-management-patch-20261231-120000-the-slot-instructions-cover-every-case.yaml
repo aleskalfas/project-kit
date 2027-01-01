@@ -1,0 +1,14 @@
+component: project-management
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The pm skill now says what the agent does with its slots in the cases it left open.
+  With no slot free, it starts no review and waits for one to free. At the pace `max`,
+  it passes `review-pr` and `fix-drift` no cap. While a subagent it dispatched itself
+  runs, such as a critic, it asks for a review with `review-pr` before `land-work`,
+  which does not count that subagent. Where you answer a question on a Task while the
+  agent builds another, it finishes that build first, and then goes on with the answered
+  Task before any new one. Where its claim on a waiting Task lapsed or was lost, it
+  pushes nothing, parks the work and tells you. The README says too that `seats` does
+  not show a subagent another session of the clone dispatched itself.

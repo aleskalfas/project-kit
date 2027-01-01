@@ -3,11 +3,14 @@ file for each thing in the product's folder of readings, which holds the questio
 passages read for each kind of them, and the answers that held. It is a working copy: nothing cites
 it, and it can be made again. A passage whose words changed since counts as not read, and what was
 answered from it no longer stands. One that an answer was dropped from for its quote is left to read
-again too, so that the answer is not lost, and what else was answered from it stands.
+again too, so that the answer is not lost, and so is each of a run that gave as many answers as one
+may, since it was not read to its end. What else was answered from these stands. One that was alone
+in the file of such a run counts as read, and is named as one that may say more.
 
 What a run came to waits in the agent workspace as soon as the run ended (`keep_waiting`), so that a
 call cut short loses nothing that was paid for. Each call takes what waits into the readings with
-one write (`take_in`), and until then `of_product` reads both as one."""
+one write (`take_in`), and until then `of_product` reads both as one. Of a thing nothing could be
+read for, why waits there too, for the day it was tried (`keep_failed`)."""
 
 from __future__ import annotations
 
@@ -33,19 +36,25 @@ _VERSION = 1
 #: Where what a run came to waits, a folder for each product.
 WORKSPACE = ".agent-workspace/product-development/readings"
 
+#: The file there that says of each thing nothing could be read for why, by the thing's key.
+_FAILED = "failed.json"
+
 #: The most characters of a thing's name in its file's.
 _NAMED = 40
 
 #: Under what a reading's file holds the passages to read again, where there are any.
 _AGAIN = "read-again"
+#: Under what it holds those that may say more than one run gives, where there are any.
+_MORE = "may-say-more"
 
 
 @dataclass(frozen=True)
 class Reading:
     """A reading: its product, the thing by its `name`, what it is for, and the questions `asked` of
     it, by their kind; for each kind the passages `read` for its questions, each slug with what
-    tells whether its words changed since; the slugs of those to read `again` for it; those of them
-    that address an AI, as they were read; and the answers."""
+    tells whether its words changed since; the slugs of those to read `again` for it, and of those
+    that say `more` than one run gives, though each was read alone; those of them that address an
+    AI, as they were read; and the answers."""
 
     product: str
     name: str
@@ -53,6 +62,7 @@ class Reading:
     asked: Mapping[str, tuple[str, ...]]
     read: Mapping[str, Mapping[str, str]]
     again: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    more: Mapping[str, frozenset[str]] = field(default_factory=dict)
     addressing: Mapping[str, str] = field(default_factory=dict)
     answers: tuple[Answer, ...] = ()
 
@@ -73,6 +83,15 @@ class Reading:
             for each in passages.values()
             if read.get(each.slug) != each.fingerprint or each.slug in again
         ]
+
+    def may_say_more(self, passages: Mapping[str, Passage]) -> set[str]:
+        """The slugs of those of `passages` that, as they stand, say more than one run gives."""
+        return {
+            slug
+            for kind, slugs in self.more.items()
+            for slug in slugs
+            if slug in passages and self.read.get(kind, {}).get(slug) == passages[slug].fingerprint
+        }
 
     def standing(self, passages: Mapping[str, Passage]) -> tuple[Answer, ...]:
         """The answers whose passage still stands among `passages` as it was read."""
@@ -95,6 +114,7 @@ class Reading:
         }
         read = {kind: held for kind, held in self.read.items() if kind not in afresh}
         again = {kind: held for kind, held in self.again.items() if kind not in afresh}
+        more = {kind: held for kind, held in self.more.items() if kind not in afresh}
         taken_over = {
             (kind, slug)
             for kind, held in later.read.items()
@@ -115,8 +135,11 @@ class Reading:
         for kind, held in later.read.items():
             read[kind] = {**read.get(kind, {}), **held}
             again[kind] = again.get(kind, frozenset()).difference(held)
+            more[kind] = more.get(kind, frozenset()).difference(held)
         for kind, slugs in later.again.items():
             again[kind] = again.get(kind, frozenset()) | slugs
+        for kind, slugs in later.more.items():
+            more[kind] = more.get(kind, frozenset()) | slugs
         return Reading(
             product=self.product,
             name=self.name,
@@ -124,6 +147,7 @@ class Reading:
             asked={**self.asked, **later.asked},
             read=read,
             again=again,
+            more=more,
             addressing={**self.addressing, **later.addressing},
             answers=(*filter(stays, self.answers), *later.answers),
         )
@@ -200,6 +224,50 @@ def _waiting(root: Path, product: str) -> dict[str, list[Reading]]:
     return found
 
 
+# --- what could not be read ----------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Failed:
+    """That nothing could be read for a thing: why, by its name, and in words."""
+
+    why: str
+    words: str
+
+
+def keep_failed(root: Path, product: str, keys: Iterable[str], failed: Failed, on: str) -> None:
+    """Keep that a reading tried on the day `on` gave nothing for the things of `keys`."""
+    path = root / WORKSPACE / product / _FAILED
+    path.parent.mkdir(parents=True, exist_ok=True)
+    held = _failures(path)
+    entry = {"on": on, "why": failed.why, "words": failed.words}
+    text = json.dumps({**held, **dict.fromkeys(keys, entry)}, ensure_ascii=False, indent=1)
+    writes.write_whole(path, text.encode("utf-8"))
+
+
+def failed(root: Path, product: str, on: str) -> dict[str, Failed]:
+    """Why nothing could be read for each thing it was tried for on the day `on`, by its key. What
+    failed on an earlier day may go well now, so it is left out."""
+    held = _failures(root / WORKSPACE / product / _FAILED)
+    return {
+        key: Failed(entry["why"], entry["words"])
+        for key, entry in held.items()
+        if entry["on"] == on
+    }
+
+
+def _failures(path: Path) -> dict[str, dict[str, str]]:
+    """What the file holds, nothing where there is none or it is broken: the next try writes it."""
+    try:
+        held = json.loads(path.read_text(encoding="utf-8"))
+        return {
+            str(key): {each: str(v[each]) for each in ("on", "why", "words")}
+            for key, v in held.items()
+        }
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
 # --- the files -----------------------------------------------------------------------------------
 
 
@@ -230,7 +298,10 @@ def _kept(root: Path, location: str, product: str) -> dict[str, Reading]:
 
 
 def _record(reading: Reading) -> dict[str, Any]:
-    again = {kind: sorted(slugs) for kind, slugs in reading.again.items() if slugs}
+    marked = {
+        key: {kind: sorted(slugs) for kind, slugs in held.items() if slugs}
+        for key, held in ((_AGAIN, reading.again), (_MORE, reading.more))
+    }
     return {
         "pkit_schema": layout.FACT_READING,
         "schema_version": _VERSION,
@@ -239,7 +310,7 @@ def _record(reading: Reading) -> dict[str, Any]:
         "purpose": reading.purpose,
         "questions": {kind: list(asked) for kind, asked in reading.asked.items()},
         "read": {kind: dict(read) for kind, read in reading.read.items()},
-        **({_AGAIN: again} if again else {}),
+        **{key: held for key, held in marked.items() if held},
         "addressing": dict(reading.addressing),
         "answers": [fact_answers.as_entry(each) for each in reading.answers],
     }
@@ -253,6 +324,7 @@ def _of_record(data: Mapping[str, Any]) -> Reading:
         asked={kind: tuple(asked) for kind, asked in data["questions"].items()},
         read={kind: dict(read) for kind, read in data["read"].items()},
         again={kind: frozenset(slugs) for kind, slugs in data.get(_AGAIN, {}).items()},
+        more={kind: frozenset(slugs) for kind, slugs in data.get(_MORE, {}).items()},
         addressing=dict(data["addressing"]),
         answers=fact_answers.of_entries(data["answers"]),
     )

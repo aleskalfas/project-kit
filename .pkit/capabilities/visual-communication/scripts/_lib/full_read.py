@@ -31,8 +31,9 @@ those build on (`libraries.newest_of_majors`).
   (`pipeline.brand_findings`, DEC-009 point 9). A notation against the
   foundations' colour families. Each picture file the version holds in `pictures/`, read
   as the engine reads it (`pictures.Folder.read`, DEC-025 point 9), whether or not anything
-  names it, and each name an image of its components gives by `file`, found there as the
-  engine finds it (`pictures.Folder.judge`). It computes no scene.
+  names it, and each drawing there against what a drawing's file may hold
+  (`drawing_files.read`, DEC-097 points 2 and 3). And each name an image of its components gives
+  by `file`, found there as the engine finds it (`pictures.Folder.judge`). It computes no scene.
 
 What it reads is kept, beside what it finds (`FullRead`): the comparison reads the model of
 each component, the scope and the brand from it. Each finding lies in the version. A version
@@ -44,10 +45,23 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 
-from _lib import files, layout, libraries, notations, pictures, places, reading, tokens
+from _lib import (
+    component_drawings,
+    drawing_files,
+    files,
+    layout,
+    libraries,
+    notations,
+    pictures,
+    places,
+    reading,
+    svg_drawings,
+    tokens,
+)
 from _lib import pipeline as pl
 from _lib.findings import FAILS, Finding
 
@@ -270,7 +284,10 @@ def _named_findings(
         for part in component.parts.values():
             if part.kind != "image" or "file" not in part.props:
                 continue
-            judged = reader.judge(
+            judge = reader.judge
+            if component_drawings.names_drawing(part.props["file"]):
+                judge = partial(drawing_files.judge, reader)
+            judged = judge(
                 part.props["file"],
                 named=f"{component.use}: the image `{part.name}`",
                 file=f"{shown}{pl.COMPONENTS}/{stem}.yaml",
@@ -283,15 +300,27 @@ def _named_findings(
 def _picture_findings(
     held: libraries.Held, library: libraries.Library, reader: pictures.Folder
 ) -> list[Finding]:
-    """What reading each picture file the version holds finds: each file directly in its
-    `pictures/` folder that git lists, under a bare name, as the engine reads it."""
+    """What reading each picture file and each drawing the version holds finds: each file
+    directly in its `pictures/` folder that git lists, under a bare name, as the engine reads
+    it."""
     folder = library.folder / pictures.FOLDER
     names = [
-        path.name
-        for path in held.files(library.name, library.version)
-        if path.parent == folder and pictures.is_bare_name(path.name)
+        path.name for path in held.files(library.name, library.version) if path.parent == folder
     ]
-    return [finding for name in names for finding in reader.read(name).findings]
+    return [
+        *(
+            finding
+            for name in names
+            if pictures.is_bare_name(name)
+            for finding in reader.read(name).findings
+        ),
+        *(
+            finding
+            for name in names
+            if svg_drawings.is_bare_name(name)
+            for finding in drawing_files.read(reader, name).findings
+        ),
+    ]
 
 
 def _once(found: Iterable[Finding]) -> list[Finding]:

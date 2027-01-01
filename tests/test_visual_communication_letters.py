@@ -455,7 +455,7 @@ def test_the_findings_record_keeps_the_word_s_version_and_a_release_turns_it_int
     root = piece_with(tmp_path)
     piece = checks.pl.read_piece(root, "visual", PIECE)
     project = checks.pl.Project(piece, piece.lock, checks.Held(root, "visual"))
-    record = rendering.record_text(rendering.record(project, checks.computed(project), None))
+    record = rendering.record_text(rendering.record(project, checks.computed(project), {}, None))
     (root / PIECE_FOLDER / "findings.yaml").write_bytes(record)
     assert "lies-over-in: test-brand@1.0.0" in record.decode("utf-8")
     assert [label for label, *_ in judged(root)] == [letters.LETTERS_TOUCH]

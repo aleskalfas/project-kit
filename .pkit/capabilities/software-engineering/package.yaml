@@ -16,7 +16,7 @@ requires_capabilities:
 commands:
   check:
     script: scripts/check.py
-    help: "The floor's check (DEC-005): run every bundle the pkit::code-checks:bundles point holds on the files a change touches, at the head and at its base under one environment, and fail only on what the change added: a new finding, a new item over its limit, or an item over its limit that grew. Each line is traced to its origin at the base, so code moved, renamed or split keeps its findings and sizes, and code copied does not. --base names the base for this run (the default branch where not given), --head a commit to check in place of the working tree; --json prints the check's document. Each bundle runs through `pkit connections run`, under its bound or the longer one the floor's project file sets, and each touched file no bundle covers is reported. The exclusions, exceptions and loosenings are reported with their reasons, and one with no reason fails where the change made it so. A missing tool, a bundle that gives no answer, and a configuration that does not extend a bundle's settings each fail, the last with the line that extends them. Writes only its own folder in the agent workspace, removed when it ends."
+    help: "The floor's check (DEC-005): run every bundle the pkit::code-checks:bundles point holds on the files a change touches, at the head and at its base under one environment, and fail only on what the change added: a new finding, a new item over its limit, or an item over its limit that grew. Each line is traced to its origin at the base, so code moved, renamed or split keeps its findings and sizes, and code copied does not. --base names the base for this run (the default branch where not given), --head a commit to check in place of the working tree; --json prints the check's document. Each bundle runs through `pkit connections run`, under its bound or the longer one the floor's project file sets, and each touched file no bundle covers is reported. Each page, style and browser script the change adds that no kind of software the project declares covers is warned of, and never fails (DEC-013, DEC-015). The exclusions, exceptions and loosenings are reported with their reasons, and one with no reason fails where the change made it so. A missing tool, a bundle that gives no answer, and a configuration that does not extend a bundle's settings each fail, the last with the line that extends them. Writes only its own folder in the agent workspace, removed when it ends."
   check-settings:
     script: scripts/check-settings.py
     help: "The software-engineering:settings validator (DEC-005 point 9): a warning for each tool of an installed bundle that takes a line where no configuration file the repository tracks under the tool's names names the bundle's settings file, with the line to add and where, and for each entry of the floor's project file that gives no reason. Reads the text only; never runs a bundle. --json prints the findings document `pkit validate` reads. A query: read-only, offline; `pkit sync` provisions its dependencies."
@@ -122,20 +122,22 @@ connections:
         schema: code-checks-bundles.schema.json
         description: >-
           The bundles of the floor of checks (DEC-005 point 4): what a capability
-          for one language brings, or what the project brings as a check of its
-          own, each keyed by its id. An entry declares the files it covers, its
-          tools and for each whether it reads one file at a time or the whole
-          program and whether it takes a line, its measures, the settings files
-          it ships, the files of its environment, its command and the command's
-          time bound. The floor's check runs each through the backbone's means,
-          one call for each side of the comparison, with the input document the
-          companion schema gives, and reads its answer in the schema's form; the
-          version covers both. A project's bundle has an id that starts with
-          `project.`, names a file of the project's own and answers with its
-          findings alone. Additive, so a bundle leaves only through the project's
-          removal override with its reason; no default, so with no bundle
-          installed the floor holds nothing; a filler that cannot answer leaves
-          the point unresolved, and the check fails.
+          brings for one language, or for several that the same tools read, or
+          what the project brings as a check of its own, each keyed by its id. An
+          entry declares the files it covers, its tools and for each whether it
+          reads one file at a time or the whole program and whether it takes a
+          line, its measures, the settings files it ships, the files of its
+          environment, the folder its packages are installed in where a copy of a
+          commit needs links to them, its command and the command's time bound.
+          The floor's check runs each through the backbone's means, one call for
+          each side of the comparison, with the input document the companion
+          schema gives, and reads its answer in the schema's form; the version
+          covers both. A project's bundle has an id that starts with `project.`,
+          names a file of the project's own and answers with its findings alone.
+          Additive, so a bundle leaves only through the project's removal
+          override with its reason; no default, so with no bundle installed the
+          floor holds nothing; a filler that cannot answer leaves the point
+          unresolved, and the check fails.
         combination: additive
         inert: fail
       # Its pass stands in for a person's decision, so no entry may name a project's

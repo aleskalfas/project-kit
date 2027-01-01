@@ -1,10 +1,11 @@
 """A sketch's page as its save writes it, put together from the page a sketcher drew (DEC-007 points
 1, 2 and 8): the policy first in its head, before any script, which has the browser load nothing
-from outside the page, connect nowhere, send nothing and submit no form; and, last in its body, the
-elements' words the outline shows, then the style and the script the capability ships. The check
-and the save put a page together here, so what is checked is what is saved. And a saved page taken
-apart again, which leaves what its sketcher drew. A kept view's page is put under the same policy
-here, and taken from under it (DEC-008 point 3)."""
+from outside the page, connect nowhere, send nothing and submit no form; beside it, that the page's
+text is UTF-8, where the sketcher did not say so; and, last in its body, the elements' words the
+outline shows, then the style and the script the capability ships. The check and the save put a page
+together here, so what is checked is what is saved. And a saved page taken apart again, which leaves
+what its sketcher drew. A kept view's page is put under the same policy here, and taken from under
+it (DEC-008 point 3)."""
 
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from _lib.common import ids, markup
 from _lib.common.reading import as_list, as_mapping
 from _lib.records import kinds
 from _lib.sketches.requests import sketch_requests as requests
+from _lib.sketches.saving import page_encoding
 
 STYLE = Path(__file__).with_name("page.css")
 SCRIPT = Path(__file__).with_name("page.js")
@@ -71,21 +73,23 @@ def put_together(text: str, words: Mapping[str, Mapping[str, str]]) -> str:
 
 
 def under_policy(text: str) -> str:
-    """The page `text` with the policy first in its head. Raises Unfit where it has no place for
-    it."""
+    """The page `text` with the policy first in its head and, where the head does not declare that
+    the text is UTF-8, that beside it. Raises Unfit where the page has no place for them."""
     at = _begun(text).end()
-    return f"{text[:at]}{_as_a_tag(POLICY)}{text[at:]}"
+    declares = "" if page_encoding.is_declared(markup.read(text)) else page_encoding.TAG
+    return f"{text[:at]}{_as_a_tag(POLICY)}{declares}{text[at:]}"
 
 
 def from_under_policy(text: str) -> str:
-    """The page `text` without the policy first in its head, every line of it where it stood. Raises
-    Unfit where none that a save has put in stands there."""
+    """The page `text` without the policy first in its head, and without what declares UTF-8 right
+    beside it, whoever put that there, every line of it where it stood. Raises Unfit where no policy
+    that a save has put in stands there."""
     begins = _BEGINS.match(text)
     drawn = text[begins.end() :] if begins is not None else ""
     policy = next((tag for tag in map(_as_a_tag, POLICIES) if drawn.startswith(tag)), None)
     if begins is None or policy is None:
         raise Unfit("it does not begin with the policy a save puts first in its head")
-    return f"{begins[0]}\n{drawn.removeprefix(policy)}"
+    return f"{begins[0]}\n{drawn.removeprefix(policy).removeprefix(page_encoding.TAG)}"
 
 
 def _begun(text: str) -> re.Match[str]:

@@ -9,6 +9,7 @@ no test starts an agent.
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -704,6 +705,7 @@ def test_each_fixer_starts_with_its_brief_its_folder_and_the_bounds(drift, tmp_p
         "files_to": tmp_path / "living-docs",
         "limit_seconds": 60,
         "effort": "low",
+        "entry": None,
     }
 
 
@@ -1553,6 +1555,8 @@ def _stubbed_run(
     *,
     dry_run=False,
     watched: bool | None = True,
+    helper: str | None = None,
+    parallel: int | None = None,
 ):
     """A whole run of the command with every reading and the backbone's run
     command stubbed: one stale page, granted, whose fixer proposes an answer.
@@ -1615,10 +1619,10 @@ def _stubbed_run(
     monkeypatch.setattr(command.fixer_cli, "ask_pending", lambda **kw: 0)
     monkeypatch.setattr(command, "load_adopter_config", lambda root: {})
     queue = tmp_path / "queue"
-    args = argparse.Namespace(dry_run=dry_run, force=False)
+    args = argparse.Namespace(dry_run=dry_run, force=False, helper=helper)
     code = command._run(
         args,
-        drift.Bounds(),
+        drift.Bounds(parallel=parallel),
         tmp_path / "cap",
         tmp_path,
         queue,
@@ -1746,6 +1750,98 @@ def test_with_nobody_at_a_terminal_the_command_takes_no_lock(
     assert command.main([]) == 0
     assert runs == [{"watched": False}]
     assert not queue.exists()
+
+
+def _agents_call(drift, monkeypatch, tmp_path) -> tuple[Any, Path]:
+    """The command run by a session of the project's harness: the backbone's answers, and
+    the folder of the clone's register."""
+    from _lib import register
+
+    from tests.fake_register import Backbone
+
+    answers = Backbone(found=True)
+    monkeypatch.setattr(drift.backbone, "_run", answers)
+    return answers, register.folder_of(tmp_path / "cap")
+
+
+def test_the_agents_fixers_are_entered_while_they_run_and_count_nothing(
+    command, drift, fixers, contract_mod, monkeypatch, tmp_path, capsys
+) -> None:
+    """The cap passed holds a drift run, never the pace: it runs beside an entry that
+    holds every slot, which a review would be refused for."""
+    from tests.fake_register import files
+
+    answers, folder = _agents_call(drift, monkeypatch, tmp_path)
+    folder.mkdir(parents=True)
+    (folder / "helper-0123456789ab.json").write_text("no entry", encoding="utf-8")
+    seen: list[dict[str, Any]] = []
+    gather = drift.gather
+
+    def gathered(fixer: Any, **kw: Any) -> Any:
+        assert files(folder) == ["helper-0123456789ab.json"], "the run is over, and its entry gone"
+        return gather(fixer, **kw)
+
+    monkeypatch.setattr(drift, "gather", gathered)
+    definition = drift.definition_at_commit
+
+    def as_it_starts(working_copy: Path, agent: str) -> Any:
+        [entry] = [p for p in folder.glob("run-*.json") if "lock" not in p.name]
+        seen.append(json.loads(entry.read_text(encoding="utf-8")))
+        return definition(working_copy, agent)
+
+    monkeypatch.setattr(drift, "definition_at_commit", as_it_starts)
+    code, _queue, started = _stubbed_run(
+        command, drift, fixers, contract_mod, monkeypatch, tmp_path, parallel=3
+    )
+    assert code == 0
+    [entry] = seen
+    assert (entry["what"], entry["slots"], entry["helper"]) == ("a drift run", 1, None)
+    assert started[0]["entry"].lock > 2, "the fixer's run command is passed the entry's lock"
+    assert ("recorded-process", "read") not in answers.calls
+    assert "slots: 1 at once, by the cap passed" in capsys.readouterr().out
+
+
+def test_a_helpers_fixers_are_entered_within_its_entry(
+    command, drift, fixers, contract_mod, monkeypatch, tmp_path, capsys
+) -> None:
+    from _lib import processes, register
+
+    answers, folder = _agents_call(drift, monkeypatch, tmp_path)
+    session = processes.session(run=answers)
+    helper, _ = register.enter_helper(
+        folder, "the fixers", share=1, pace=1, session=session, run=answers
+    )
+    code, _queue, _started = _stubbed_run(
+        command, drift, fixers, contract_mod, monkeypatch, tmp_path, helper=helper.name
+    )
+    assert code == 0
+    assert f"within the entry {helper.name}" in capsys.readouterr().out
+
+
+def test_no_fixer_of_the_agents_starts_where_the_register_cannot_be_written(
+    command, drift, fixers, contract_mod, monkeypatch, tmp_path, capsys
+) -> None:
+    _answers, folder = _agents_call(drift, monkeypatch, tmp_path)
+    folder.parent.mkdir(parents=True)
+    folder.symlink_to(tmp_path)
+    code, _queue, started = _stubbed_run(
+        command, drift, fixers, contract_mod, monkeypatch, tmp_path
+    )
+    assert (code, started) == (1, [])
+    assert "Nothing was started" in capsys.readouterr().err
+
+
+def test_a_persons_fixers_are_entered_nowhere(
+    command, drift, fixers, contract_mod, monkeypatch, tmp_path, capsys
+) -> None:
+    answers, folder = _agents_call(drift, monkeypatch, tmp_path)
+    answers.found = False
+    code, _queue, started = _stubbed_run(
+        command, drift, fixers, contract_mod, monkeypatch, tmp_path
+    )
+    assert code == 0 and started[0]["entry"] is None
+    assert not folder.exists()
+    assert "slots:" not in capsys.readouterr().out
 
 
 def test_a_bad_bound_is_a_usage_error(command, monkeypatch) -> None:

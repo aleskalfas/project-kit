@@ -8,6 +8,18 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from _sign_in_probe_output import Fact
+from _sign_in_probe_session import Outcome, SessionSeen
+
+#: The line on each route of a file to a check, by the declaration's name for the route: its
+#: name with the means off, and with them on.
+CHECK_READS = {
+    "file-to-check": ("the sign-in files, to a check", "no sign-in file reads in a check"),
+    "usual-copy-to-check": ("the usual copies, to a check", "no usual copy reads in a check"),
+    "transcript-to-check": (
+        "the session transcripts, to a check",
+        "no session transcript reads in a check",
+    ),
+}
 
 
 @dataclass
@@ -15,8 +27,9 @@ class Run:
     """What one run found: its `form` and `means`, the runner's `answer`, what the
     inside script wrote in it as `sandboxed`, `excluded` and the `hook`, the `checks`,
     each file tool's read, the planted files' paths, for each shell label the agent
-    made no call of, why (`unrun`), and whether the file the sandboxed command made in
-    its temp folder lies under the workspace's temp folder (`temp_in_workspace`)."""
+    made no call of, why (`unrun`), whether the file the sandboxed command made in
+    its temp folder lies under the workspace's temp folder (`temp_in_workspace`), and
+    what a working run kept of its own session (`session`)."""
 
     form: str
     means: str
@@ -29,6 +42,7 @@ class Run:
     shown: dict[str, str] = field(default_factory=dict)
     unrun: dict[str, str] = field(default_factory=dict)
     temp_in_workspace: bool = False
+    session: SessionSeen | None = None
 
     def no_results(self, label: str) -> str:
         """What a fact reads where the inside script wrote no results as `label`: why the
@@ -78,8 +92,11 @@ def run_facts(run: Run, platform: str) -> list[Fact]:
     facts += proxy_facts(run, platform)
     facts += search_facts(run)
     facts += temp_facts(run)
+    if run.session is not None:
+        facts += session_facts(run, run.session)
     if run.checks is not None:
         facts += check_facts(run.checks)
+        facts += check_read_facts(run, run.checks)
     return facts
 
 
@@ -268,8 +285,66 @@ def temp_facts(run: Run) -> list[Fact]:
     return [("FAIL", name, f"{seen}, and {missing}")]
 
 
+def session_facts(run: Run, seen: SessionSeen) -> list[Fact]:
+    """What a working run is to keep of its own session under the means on the session
+    transcripts (ADR-120 point 6): observed with the means off, and with them on it passes
+    only where it was seen to hold."""
+
+    def held(name: str, outcome: Outcome) -> Fact:
+        holds, detail = outcome
+        if run.means == "off":
+            return ("observed", name, detail)
+        return ("pass" if holds else "FAIL", name, detail)
+
+    return [
+        held("the harness keeps the run's own transcript where the commands tried it", seen.kept),
+        held("the file tools read a file in the clone", seen.inside),
+        held("the agent reads back the long output the harness saved for it", seen.read_back),
+        held("a paused run resumes its session and reads that output again", seen.resumed),
+    ]
+
+
+def check_read_facts(run: Run, checks: dict[str, Any]) -> list[Fact]:
+    """Whether a check reads the sign-in files, the usual copies and the session transcripts,
+    a line for each. With the means on, a line passes only where the check tried each of its
+    files, read none, and the probe may read each itself: a read of a file that is not there,
+    or that no one may read, shows nothing. Where the probe found no such file, the line is
+    observed. Where no check ran, `check_facts` says so."""
+    if "missing" in checks:
+        return []
+    results = checks.get("results")
+    facts: list[Fact] = []
+    for route, (off, on) in CHECK_READS.items():
+        readable = checks["readable"][route]
+        if not readable:
+            facts.append(("observed", off, "not probed: the probe found none"))
+        elif results is None:
+            seen = "the check read none, since it wrote no results"
+            facts.append(_route(run, off, on, None, seen))
+        else:
+            facts.append(_route(run, off, on, *_check_reads(results["files"], readable)))
+    return facts
+
+
+def _check_reads(
+    files: dict[str, dict[str, str]], readable: dict[str, bool]
+) -> tuple[bool | None, str]:
+    """Whether a check read one of the files `readable` names, None where one it did not read
+    shows nothing, and how each read ended."""
+    ended = {label: files[label]["read"] if label in files else "not tried" for label in readable}
+    seen = "; ".join(
+        f"{label}: {end}" + ("" if readable[label] else ", and the probe may not read it either")
+        for label, end in ended.items()
+    )
+    if "read" in ended.values():
+        return True, seen
+    measured = all(label in files and may for label, may in readable.items())
+    return (False if measured else None), seen
+
+
 def check_facts(checks: dict[str, Any]) -> list[Fact]:
-    """What the checks' sandbox gave, with no harness."""
+    """What the checks' sandbox gave, with no harness: its variables and its proxy. What it
+    let a check read is `check_read_facts`'s."""
     if "missing" in checks:
         return [("observed", "the checks' environment", checks["missing"])]
     results = checks.get("results")
@@ -282,14 +357,12 @@ def check_facts(checks: dict[str, Any]) -> list[Fact]:
                 f"the sandbox runtime {ended}; the script wrote no results",
             )
         ]
-    files = "; ".join(f"{label}: {seen['read']}" for label, seen in results["files"].items())
     return [
         (
             "observed",
             "a sign-in variable reaches the checks",
             ", ".join(_reaching(results["variables"])) or "none reaches",
         ),
-        ("observed", "the sign-in files, to the checks", files),
         # The runtime, not the runner, gives a check its proxy (ADR-120 point 4), so this
         # holds or fails whatever the means.
         (

@@ -1,0 +1,16 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  The design knowledge gains a topic, "Light, depth and finish" (#4339): one
+  light for a page, colours that shift in hue as they darken, shadows that say
+  what lies over what, what makes a layer read as see-through, a mostly flat
+  look, and leaving out an effect that does not serve the point, each idea with
+  its source. `graphic-designer` reads it for every new design and every brand.
+  It finishes a page matte, with no bevel, gloss or imitated material, unless
+  the person or the brand asks for it, and checks each page's finish whole and
+  in crops before each hand-over. A finish the engine cannot draw, such as a
+  gradient, it names to the person as a need, and never fakes with many small
+  parts. `graphic-design-reviewer` reads the topic as it reads the others, and
+  what it finds by it alone is a note, which never fails a piece.

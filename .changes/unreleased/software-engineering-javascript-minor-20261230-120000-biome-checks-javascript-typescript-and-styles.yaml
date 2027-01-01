@@ -1,0 +1,22 @@
+component: software-engineering-javascript
+kind: minor
+custom:
+  category: Added
+requires_backbone: release
+body: >
+  The capability is installable, and brings the checks for JavaScript,
+  TypeScript and style sheets to software-engineering's floor (DEC-001, #4314).
+  Its bundle, `javascript`, runs Biome 2.6.11 from the project's own packages on
+  the files a change touches. It lints and formats them, and refuses a write
+  that could run a script in a page, such as `innerHTML` set to a name, and a
+  colour outside the files the project names. A file is held to 300 lines, and a
+  function to 50 statements, a cognitive complexity of 15 and 5 parameters. A
+  suppression with no reason fails, and one with a reason is shown. A frontend
+  in a subfolder is checked by its own settings and its own Biome. A project's
+  `biome.json` extends the bundle's settings in one line, which
+  `pkit software-engineering check` prints where it is missing, with how to
+  install Biome where it is not installed. Its contribution to the floor's slot
+  is marked mandatory, so it installs only where the slot is provided. It needs
+  the backbone this release ships, which reads that mark and lets the clone's
+  cleanup take `node_modules` as a folder that is rebuilt. Types and copied code
+  come later.

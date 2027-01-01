@@ -2476,6 +2476,26 @@ def test_review_pr_raising_still_ends_with_a_step_line(world, capsys, monkeypatc
 # ---- a head that moves --------------------------------------------------------
 
 
+def test_a_review_with_no_slot_free_on_the_agents_call_stops_the_run(
+    world, capsys, monkeypatch
+) -> None:
+    """A review the run command holds to the clone's slots (DEC-082 point 7) runs no
+    reviewer where every slot is held. A helper's entry reaches the review."""
+    run = world()
+    calls = run.land.agent_call
+    session = calls.processes.Session(found=True)
+    monkeypatch.setattr(calls.processes, "session", lambda **_options: session)
+    folder = run.work / ".pkit/capabilities/project-management/project/instance"
+    folder.mkdir()
+    (folder / "run-0123456789ab.json").write_text("no entry", encoding="utf-8")
+    rc, out, err = run.authorised("--helper", "helper-0123456789ab", capsys=capsys)
+    assert rc == run.land.EXIT_REVIEW_INCOMPLETE
+    assert "review: stopped — no slot is free at pace" in out
+    assert "No live entry stands as helper-0123456789ab" in out
+    assert str(folder / "run-0123456789ab.json") in err
+    assert run.invoked == [] and run.github.merges == []
+
+
 def test_a_head_that_moves_during_the_reviews_posts_their_verdicts_and_stops(world, capsys) -> None:
     """The reviewers ran at once on the pinned head (#1594), and the PR moved
     while they ran: each verdict is the pinned head's and is posted, and
