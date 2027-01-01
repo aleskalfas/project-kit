@@ -1,13 +1,15 @@
 """How one call of the reading of a product's passages is told (DEC-015 points 3 and 8): how far the
-reading is, what went wrong, where anything did, and which passages are read again, or are not, and
-why. That passages are left, or go into smaller files, is told as what comes next, and never as an
-error."""
+reading is, what was dropped, what went wrong, where anything did, and which passages are read
+again, or are not, and why. That passages are left, or go into smaller files, is told as what comes
+next, and never as an error."""
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Sequence
 
 from _lib.common.phrasing import count
+from _lib.research.facts import fact_answers
+from _lib.research.facts.fact_answers import Said
 from _lib.research.facts.fact_call import Came
 from _lib.research.facts.fact_limits import FactLimits
 
@@ -17,6 +19,25 @@ def how_far(read: int, passages: int, *, goes_on: bool) -> str:
     yes `goes_on`."""
     on = "; run it again to go on" if goes_on else ""
     return f"Read {read} of the {many(passages)}{on}."
+
+
+def dropped(said: Sequence[Said]) -> list[str]:
+    """What of all that the runs `said` was dropped, and why; nothing where nothing was."""
+    lines = []
+    if gone := fact_answers.sums(said):
+        why = "; ".join(f"{number} {each}" for each, number in gone.most_common())
+        lines.append(f"Dropped {count(gone.total(), 'answer', 'answers')}: {why}.")
+    if models := sum(each.models_dropped for each in said):
+        lines.append(
+            f"{count(models, 'answer', 'answers')} named a model its passage does not, and is kept "
+            f"without it."
+        )
+    if warnings := sum(each.warnings_dropped for each in said):
+        lines.append(
+            f"{count(warnings, 'warning', 'warnings')} of words that address an AI named no "
+            f"passage of the file read, so it is not known which holds them."
+        )
+    return lines
 
 
 def broke_off(came: Came) -> list[str]:

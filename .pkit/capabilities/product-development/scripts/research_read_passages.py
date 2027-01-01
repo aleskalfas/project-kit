@@ -6,10 +6,11 @@
 # ]
 # ///
 """product-development capability — research read-passages, `pkit product research read-passages
-<product> [--thing <name> <what it is for> <questions>...]... [--request <request>]
-[--person-decided | --goes-on]`: have what research quoted for a product read for how real things
-were, before a sketch of them is judged (DEC-015 points 2 and 3). Without a thing it lists the
-readings there are, and starts nothing.
+<product> [--thing <name> <what it is for> <questions>...]... [--request <request> |
+--place <place> [--account]] [--person-decided | --goes-on]`: have what research quoted for a
+product read for how real things were, before a sketch of them is judged (DEC-015 points 2 and 3),
+or a field place that writes of them (DEC-017 point 1). Without a thing it lists the readings there
+are, and starts nothing.
 
 Each thing comes with which questions fit it: `worked`, `runs` or `neither`, one or more, whose
 words the skill holds (`fact_questions`). It asks with what the runs may cost at most, and says that
@@ -17,6 +18,13 @@ the passages go to the model's provider again. The capability's fact reviewer th
 product's passages, shared over as many runs as they need, one file each (`fact_plan`,
 `fact_reviewer`). A run gets the things' names, what each is for and the questions, and nothing of
 any proposal.
+
+With `--place`, a field place that is kept or whose draft waits, each thing is one of its used
+things, told by what it is, such as "a garment", and never by what it is for, which the draft says
+(`fact_things`). It is asked the place's own parts too, such as what went wrong. `--account` adds
+the place's account, as one more thing. The command then says which of the place's things were not
+read for yet (`field_place_to_read`). A reading is kept by its thing's name, so one of another thing
+of that name is refused.
 
 An answer is kept only where its quote stands in the passage it names and is not too short to show
 anything, and the rest are counted aloud. What each run came to is kept as soon as it ended
@@ -39,10 +47,9 @@ from __future__ import annotations
 import argparse
 import shlex
 import sys
-from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from _lib.application import running
@@ -52,11 +59,11 @@ from _lib.common.model import Holdings
 from _lib.common.phrasing import count
 from _lib.common.plain_text import one_line
 from _lib.common.writes import Files, Refused
-from _lib.real_use.places import field_places
+from _lib.real_use.places import field_place_to_read, field_places
+from _lib.real_use.places.field_place_to_read import ToRead
 from _lib.records import acting, recording
 from _lib.records.acting import Context
 from _lib.research.facts import (
-    fact_answers,
     fact_asking,
     fact_call,
     fact_call_lines,
@@ -65,9 +72,9 @@ from _lib.research.facts import (
     fact_plan,
     fact_questions,
     fact_readings,
+    fact_things,
     fact_yes,
 )
-from _lib.research.facts.fact_answers import Said
 from _lib.research.facts.fact_asking import quoted
 from _lib.research.facts.fact_call import Came
 from _lib.research.facts.fact_call_lines import many
@@ -101,16 +108,29 @@ def parser() -> argparse.ArgumentParser:
         nargs="+",
         default=[],
         metavar=("NAME", "WORDS"),
-        help="A real thing by a plain name, what it is for in a few words that claim nothing of "
-        "how it worked, and which questions of the skill's `questions-of-a-thing.md` fit it: "
-        "`worked` for what somebody works, `runs` for what runs step by step, `neither` for the "
-        "rest, one or more. Once for each thing.",
+        help="A real thing by a plain name, what it is for, or, with `--place`, what it is, in a "
+        "few words that claim nothing of how it worked, and which questions of the skill's "
+        "`questions-of-a-thing.md` fit it: `worked` for what somebody works, `runs` for what runs "
+        "step by step, `neither` for the rest, one or more. Once for each thing.",
     )
-    made.add_argument(
+    shown_in = made.add_mutually_exclusive_group()
+    shown_in.add_argument(
         "--request",
         metavar="REQUEST",
         help="A sketch request, by its id: refused where one of its real things is not among those "
         "given with `--thing`.",
+    )
+    shown_in.add_argument(
+        "--place",
+        metavar="PLACE",
+        help="A field place, by its id, kept or drafted: each `--thing` is then a used thing of "
+        "it, by its name there, with what it is, such as `a garment`, and never what it is for.",
+    )
+    made.add_argument(
+        "--account",
+        action="store_true",
+        help="With `--place`: read for the place's account too, what it was for, how the work ran "
+        "and what came to it and left it. It counts as one thing.",
     )
     yes = made.add_mutually_exclusive_group()
     acting.person_decided(yes)
@@ -126,10 +146,11 @@ def parser() -> argparse.ArgumentParser:
 
 def run(args: argparse.Namespace, ctx: Context) -> int | None:
     limits = fact_limits.read()
-    things = _things(args.thing, limits)
     target = writes.recorded_alone(ctx.root, "a reading of its passages")
     held = recording.held(Files(ctx.root, target))
     recording.product_held(held, args.product)
+    place = _place(ctx, held, args)
+    things = _things(args, place, limits)
     if args.request:
         _refuse_one_left_out(ctx.root, held, args, things)
     wanted = Wanted(
@@ -140,7 +161,9 @@ def run(args: argparse.Namespace, ctx: Context) -> int | None:
     )
     if not things:
         _list(ctx, args.product, wanted)
+        _tell_left(ctx, args.product, place)
         return acting.DONE
+    fact_things.refuse_another(things, wanted.readings)
     if not wanted.passages:
         raise Refused(
             f"no source was kept: research quoted no passage for `{args.product}`, so there is "
@@ -148,7 +171,10 @@ def run(args: argparse.Namespace, ctx: Context) -> int | None:
         )
     if not fact_plan.planned(wanted, limits, anew=not args.goes_on).runs:
         _nothing_left(ctx, args.product, wanted)
+        _tell_left(ctx, args.product, place)
         return acting.DONE
+    for line in fact_things.maybe_others(things, wanted.readings):
+        ctx.say(line)
 
     if args.goes_on:
         yes = fact_asking.going_on(ctx, args.product, wanted, limits)
@@ -160,6 +186,7 @@ def run(args: argparse.Namespace, ctx: Context) -> int | None:
     if came.failed or came.cut:
         why = came.failed[0][1] if came.failed else NotRead(TIMED_OUT)
         _keep_why_nothing_was_read(ctx, args.product, things, why)
+    _tell_left(ctx, args.product, place)
     _say(ctx, args, wanted, came, yes, limits)
     return acting.REFUSED if came.broke_off else acting.DONE
 
@@ -183,37 +210,24 @@ def _nothing_left(ctx: Context, product: str, wanted: Wanted) -> None:
 # --- what was asked -------------------------------------------------------------------------------
 
 
-def _things(given: Sequence[Sequence[str]], limits: FactLimits) -> list[Thing]:
-    """The things asked about. Raises Refused where one is not given whole, or is given twice."""
-    if len(given) > limits.things:
-        raise Refused(
-            f"one call reads for {limits.things} real things at the most, not {len(given)}: ask "
-            f"for the others in a call of their own"
-        )
-    questions = fact_questions.by_kind()
-    things = [_thing(each, questions, limits) for each in given]
-    twice = [key for key, many in Counter(each.key for each in things).items() if many > 1]
-    if twice:
-        raise Refused(f"`{twice[0]}` is given twice: name each thing once, with all its questions")
+def _place(ctx: Context, held: Holdings, args: argparse.Namespace) -> ToRead | None:
+    """What is to be read for of the field place asked about, None where none is. Raises Refused for
+    an account of no place."""
+    if args.place:
+        return field_place_to_read.of(ctx, held, args.product, args.place)
+    if args.account:
+        raise Refused("`--account` is that of a field place: name the place with `--place`")
+    return None
+
+
+def _things(args: argparse.Namespace, place: ToRead | None, limits: FactLimits) -> list[Thing]:
+    """The things asked about, each of the `place` where one is. Raises Refused where one is not
+    given whole, is given twice, or is none of the place's."""
+    if place is None:
+        return fact_things.of_sketch(args.thing, limits)
+    things = fact_things.of_place(args.thing, place.name if args.account else None, limits)
+    field_place_to_read.refuse_others(place, (each[0] for each in args.thing))
     return things
-
-
-def _thing(
-    given: Sequence[str], questions: Mapping[str, tuple[str, ...]], limits: FactLimits
-) -> Thing:
-    named = ", ".join(f"`{kind}`" for kind in fact_questions.KINDS)
-    form = f'`--thing "<name>" "<what it is for>" <questions>...`, the questions among {named}'
-    words = [one_line(each) for each in given]
-    if len(words) < 3 or not all(words) or set(words[2:]) - set(fact_questions.KINDS):
-        raise Refused(f"a thing is given as {form}, and not as {' '.join(map(shlex.quote, given))}")
-    name, purpose, *kinds = words
-    for what, words, most in (("name", name, limits.name), ("purpose", purpose, limits.purpose)):
-        if len(words) > most:
-            raise Refused(
-                f"the {what} of `{name[: limits.name]}` has {len(words)} characters, and takes "
-                f"{most}: the reviewer is given no claim, so say only what the thing is for"
-            )
-    return Thing(name, purpose, {kind: questions[kind] for kind in dict.fromkeys(kinds)})
 
 
 def _refuse_one_left_out(
@@ -285,15 +299,11 @@ def _say(
         yes.end()
     read = len(wanted.passages) - len(fact_plan.unread(wanted))
     ctx.say(fact_call_lines.how_far(read, len(wanted.passages), goes_on=goes_on))
-    _say_dropped(ctx, came.said)
+    for line in fact_call_lines.dropped(came.said):
+        ctx.say(line)
     _tell_readings(ctx, args.product, wanted, goes_on=goes_on)
-    for each in wanted.things:
-        kept = before.readings.get(each.key)
-        if kept is not None and kept.purpose != each.purpose:
-            ctx.say(
-                f"`{each.name}` keeps what it was said to be for when it was first read: "
-                f"{kept.purpose}."
-            )
+    for line in fact_things.kept_words(wanted.things, before.readings):
+        ctx.say(line)
     for told in dict.fromkeys(one_line(why.told) for _, why in came.failed if why.told):
         print(told, file=ctx.err)
     for line in (
@@ -311,23 +321,6 @@ def _say(
         elif not came.broke_off:
             ctx.say("The sum you said yes to is used up.")
         ctx.say(f"With a new yes, run again: `{_again(args)}`")
-
-
-def _say_dropped(ctx: Context, said: Sequence[Said]) -> None:
-    dropped = fact_answers.sums(said)
-    if dropped:
-        why = "; ".join(f"{many} {each}" for each, many in dropped.most_common())
-        ctx.say(f"Dropped {count(dropped.total(), 'answer', 'answers')}: {why}.")
-    if models := sum(each.models_dropped for each in said):
-        ctx.say(
-            f"{count(models, 'answer', 'answers')} named a model its passage does not, and is kept "
-            f"without it."
-        )
-    if warnings := sum(each.warnings_dropped for each in said):
-        ctx.say(
-            f"{count(warnings, 'warning', 'warnings')} of words that address an AI named no "
-            f"passage of the file read, so it is not known which holds them."
-        )
 
 
 def _tell_readings(ctx: Context, product: str, wanted: Wanted, *, goes_on: bool = False) -> None:
@@ -359,16 +352,28 @@ def _tell_readings(ctx: Context, product: str, wanted: Wanted, *, goes_on: bool 
         )
 
 
+def _tell_left(ctx: Context, product: str, place: ToRead | None) -> None:
+    """Say what of the field `place` asked about was not read for yet."""
+    if place is None:
+        return
+    location = writes.recorded_alone(ctx.root, "a reading of its passages").path
+    readings = fact_readings.of_product(ctx.root, location, product)
+    for line in field_place_to_read.left(place, readings):
+        ctx.say(line)
+
+
 def _list(ctx: Context, product: str, held: Wanted) -> None:
     """Say which things have a reading, so that a thing is asked about by the name it has."""
     if not held.readings:
         ctx.say(f"No real thing of `{product}` was read for yet: name one with `--thing`.")
     for reading in held.readings.values():
-        of_one = replace(held, things=[Thing(reading.name, reading.purpose, reading.asked)])
+        what = reading.what if reading.purpose is None else None
+        thing = Thing(reading.name, reading.purpose, what, reading.asked)
+        of_one = replace(held, things=[thing])
         given_up = fact_plan.given_up(of_one)
         left = fact_plan.unread(of_one) - set(given_up)
         ctx.say(
-            f"`{reading.name}`, {reading.purpose}: {', '.join(reading.asked)}; "
+            f"`{reading.name}`, {reading.purpose or reading.what}: {', '.join(reading.asked)}; "
             f"{count(len(reading.standing(held.passages)), 'answer', 'answers')}; "
             f"{len(left)} of {many(len(held.passages))} left to read for it."
         )
@@ -382,11 +387,13 @@ def _again(args: argparse.Namespace, *flags: str) -> str:
     for each in args.thing:
         words += ["--thing", *map(shlex.quote, each)]
     words += ["--request", shlex.quote(args.request)] if args.request else []
+    words += ["--place", shlex.quote(args.place)] if args.place else []
+    words += ["--account"] if args.account else []
     return " ".join([*words, *flags])
 
 
 def main() -> int:
-    return running.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":
