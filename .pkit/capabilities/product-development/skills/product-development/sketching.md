@@ -27,7 +27,7 @@ The person may be reading on a phone.
 
 Where the person asks to see how a real thing was, `pkit product show <product>` lists the field places that may describe it:
 
-- **One describes it:** go on, where its lines were checked. Where `pkit product status` says that some were not reviewed, or that research quoted more since, offer that first, with your recommendation: "Nobody has checked what we wrote of the wheel against the sources. I would have that done before I draw from it. Shall I?" On their yes, go by the end of step 6 of `fact-review.md`. On their no, go on, and say with the sketch that nobody checked those lines.
+- **One describes it:** go on, where its lines were checked. Where `pkit product status` says that some were not reviewed, or that research quoted more since, offer that first, with your recommendation: "Nobody has checked what we wrote of the wheel against the sources. I would have that done before I draw from it. Shall I?" On their yes, go by the end of step 6 of `fact-review.md`. On their no, go on, and say with the sketch that nobody checked those lines. Then see what of it one website alone tells, and offer once to look for a second source, as `research.md` says in its step 11.
 - **None does, and a report tells of it:** say so in a line, and offer to write it down first, with your recommendation: "How the wheel was trued is not written down yet. I would do that first, from what the reports quote, so that the sketch rests on it. Shall I, or do you want the sketch now?" On their yes, go by `field-places.md`, and come back here once it is written. On their no, go on from the reports.
 - **Nothing tells of it:** recommend research first, as `research.md` says from its step 5.
 

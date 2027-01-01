@@ -25,6 +25,7 @@ metadata:
     - pkit product research allow-pictures
     - pkit product research show-pictures
     - pkit product research read-passages
+    - pkit product research second-sources
     - pkit product research look-again
     - pkit product research take-in-descriptions
     - pkit product research take-in-pictures
@@ -192,6 +193,7 @@ It lists each principle with its support, and beside it the studies found to go 
 | Choose which models are compared, or set one aside | `field-models.md`, its step 7 | `models compare`, `models draft`, `models write` |
 | See how a field worked, on one page | `field-places.md`, its step 5 | `place show` |
 | Gather the questions a field place leaves open into one more part of the research | `field-places.md`, its step 6 | `status`, the researcher |
+| Look for a second source of what one website alone tells, before something rests on it | `research.md`, its step 11 | `research second-sources`, the researcher, `place draft` |
 | Have a sketch draw on what a picture shows | `research.md`, its step 10, then `sketching.md` | `show`, `sketch request new` or `redraw` |
 | Show the person a page or a picture while they are away from the computer | "Sending the person a page" below | `research show-pictures`, `place show`, `explore`, `show`, `pictures` |
 | Commit what a step wrote | "Committing as you go" below | none: version control |

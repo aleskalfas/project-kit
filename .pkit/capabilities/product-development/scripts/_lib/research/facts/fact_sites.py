@@ -79,6 +79,11 @@ def site_of(address: str) -> str:
     return ".".join(names[-3 if under_a_country else -2 :])
 
 
+def is_website(address: str) -> bool:
+    """Whether `address` is that of a page on a website, so that `site_of` names one."""
+    return bool(_parts(address)[0])
+
+
 def _parts(address: str) -> tuple[str, str]:
     """The host an address names, in small letters, and what follows it; no host where it names
     none."""

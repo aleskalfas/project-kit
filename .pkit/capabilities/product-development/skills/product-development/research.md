@@ -228,6 +228,32 @@ The person may want a sketch to draw on what a picture shows, as in "use picture
 
 Say what comes of it: what the picture shows may be drawn, in the product's style. The picture itself is never traced and goes on no page. Where it and an element's words differ, the words are drawn, and the sketcher says so. If the person would rather have it as the picture shows, the element's words are what to change.
 
+## 11. Look for a second source
+
+One website can be wrong, and nobody would know. Say a sketch of an oil lamp is about to rest on what one repair page says of the wick. Another page that says the same, and did not copy it, makes that surer. So offer to look, once what is written was checked, and before a sketch or an idea of theirs rests on it (`sketching.md`, `takes-after.md`). It is a batch like any other: nothing starts before their yes (DEC-003 point 5).
+
+1. **See what there is,** with each thing the sketch or the idea is about, by its id:
+
+   ```
+   pkit product research second-sources <product> --for <used thing>
+   ```
+
+   Give `--for` once for each. It starts nothing and costs nothing. It lists what something of theirs rests on and one website alone tells, a step of a dance or a repair too, at most ten such facts at once. Where it says that some were not checked, offer that first (`fact-review.md`, the end of its step 6). Where it lists nothing to look for, say nothing of it.
+2. **Ask once for all of it,** in one question. Name the things, never the ids. Say how many searches it starts, and that each may find nothing. Say that each searcher is told which website to leave out, since a search may carry that name to the search provider:
+
+   > Three things your lamp rests on are told by one website only: the wick, the glass and the oil. Shall I look for a second source for them? That is three searches in the background, one for each. I tell each which website to leave out. Each may find nothing, and then all stays as it is.
+
+   They may drop one. Where they said yes to a batch of something else, this is still a question of its own. A no holds for this sketch or this idea.
+3. **On their yes,** run the same command with `--words`, and start one researcher for each search, as step 6 says: the exploration's id, its task, and the part, with the name and the words the command gives, word for word. Add nothing, and least of all what the first website says: a searcher who knows the answer finds it everywhere. Where the command names no exploration, agree one first (step 5).
+4. **The sketch need not wait.** Offer to draw it now, and to say afterwards what came of it.
+5. **Read what came back** at a pause, as step 7 says.
+   - **A copy is no second source.** Where a passage says that its page has it from the website you left out, or from the same book as that one, do not add it. Say so: "The second page copied the first."
+   - **Something more was found:** draft it into the field place, as `field-places.md` says in its step 7. One that says the same joins the line as another source. One that says otherwise stands beside it, and you tell them. It is checked and kept on their yes, like every draft. Have it read under a yes of its own where the one of this session does not cover it (`fact-review.md`, its step 1).
+   - **Nothing was found:** say so, and that it makes the first website neither right nor wrong. The command remembers it by the report, and does not offer it again.
+   - **A searcher that saved nothing** leaves no report, so the command offers it again. Say that it broke off, and ask before you start it once more.
+
+   Then set each report aside on their word. Where a sketch was drawn meanwhile and what came back goes against it, name the sketch and offer to draw it again.
+
 ## Example
 
 The principle `habits-lab--pri-001`, that a missed day keeps progress, cites no study yet, so its support is *assumed*. You propose a batch of two questions: for `habits-lab--pri-001`, "What do studies say about streaks that survive a missed day?"; and for the factor `habit-app--fa-001`, that people silence more of their phones' notifications than they did, "How has the share of notifications people silence changed?". You say that each question's words go to the search provider. The person rewords the second to "Do people silence more phone notifications than they did five years ago?", and says yes. You start two `product-researcher` agents in the background, each given its id and its question, and go on with the person.
