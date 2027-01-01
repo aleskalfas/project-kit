@@ -5,7 +5,8 @@ The bundle is a stand-in run by the backbone's means in place of software-engine
 one entry for two languages, TypeScript and style sheets, which names `node_modules`. Its
 checker finds each package a file imports as Node does, in the nearest `node_modules` at or
 above the file's folder, and finds a call whose number of arguments is not the package's. It
-also logs what each tree it is given holds of installed packages.
+also logs what each tree it is given holds of installed packages, and the text of each
+`web.toml` it holds.
 """
 
 from __future__ import annotations
@@ -66,8 +67,15 @@ def calls():
                     yield {"tool": "types", "rule": "call", "file": file.as_posix(),
                            "line": number, "message": f"{name}: {found}, given {given}"}
 
+def settings():
+    return {
+        path.relative_to(tree).as_posix(): path.read_text()
+        for path in tree.glob("**/web.toml")
+        if not {".agent-workspace", ".pkit"} & set(path.relative_to(tree).parts)
+    }
+
 with open(LOG, "a") as log:
-    log.write(json.dumps({**request, "installed": installed()}) + "\\n")
+    log.write(json.dumps({**request, "installed": installed(), "settings": settings()}) + "\\n")
 if ask == "formatted":
     print(json.dumps({"formatted": [
         {"file": f, "text": (tree / f).read_text().replace("; ", "\\n")} for f in request["files"]
@@ -223,6 +231,84 @@ def test_a_change_that_breaks_a_caller_of_the_projects_own_package_fails(
     else:
         project.repo.write(change)
     assert project.check(*args) == (1, [("call", "packages/app/main.ts", "new")])
+
+
+@pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path")
+@pytest.mark.parametrize("how", ["unstaged", "staged", "committed"])
+def test_a_package_of_the_projects_own_the_change_moves_leads_where_the_base_has_it(
+    project: Project, how: str
+) -> None:
+    """The installed link names the package's new folder, which the base's copy does not
+    hold: there it leads to the folder the package was moved from, so the call the change
+    broke is new, whether git sees the move as renames or, unstaged, does not. The package's
+    settings, a file of the bundle's environment, follow it there too."""
+    project.bundle({**ENTRY, "environment": ["**/web.toml"]})
+    manifest = {"packages/shared/package.json": "shared\n", "packages/shared/web.toml": "a = 1\n"}
+    base = project.repo.commit("its manifest", manifest)
+    committed = how == "committed"
+    if how == "unstaged":
+        (project.root / "packages" / "shared").rename(project.root / "packages" / "common")
+    else:
+        project.repo.git("mv", "packages/shared", "packages/common")
+    project.repo.write(
+        {"packages/common/index.ts": "takes 2\n", "packages/common/web.toml": "a = 2\n"}
+    )
+    (project.root / "node_modules" / "shared").unlink()
+    project.link("node_modules/shared", "../packages/common")
+    args = ["--base", base]
+    if committed:
+        args += ["--head", project.repo.commit("moved", files=None)]
+    elif how == "staged":
+        project.repo.git("add", "--all")
+    found = project.check(*args)
+    copies = project.copies()
+    assert copies["base"]["node_modules/shared"] == "copy:packages/shared", copies
+    assert found == (1, [("call", "packages/app/main.ts", "new")])
+    if committed:
+        assert copies["head"]["node_modules/shared"] == "copy:packages/common"
+    (at_base,) = [c["settings"] for c in project.calls() if Path(c["tree"]).name == "base"]
+    assert at_base == {"packages/shared/web.toml": "a = 2\n"}
+
+
+@pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path")
+@pytest.mark.parametrize("how", ["unstaged", "staged", "committed"])
+def test_a_package_taken_out_of_one_that_stays_is_not_read_as_a_move(
+    project: Project, how: str
+) -> None:
+    """The change moves a module of `shared` into a new package, `extra`, and `shared` stays:
+    in the base's copy `extra` leads to its own folder, and its settings take nothing of
+    `shared`'s place."""
+    project.bundle({**ENTRY, "environment": ["**/web.toml"]})
+    base = project.repo.commit(
+        "its manifest and a module",
+        {
+            "packages/shared/package.json": "shared\n",
+            "packages/shared/web.toml": "a = 1\n",
+            "packages/shared/other.ts": "takes 3\n",
+        },
+    )
+    (project.root / "packages" / "extra").mkdir()
+    if how == "unstaged":
+        (project.root / "packages" / "shared" / "other.ts").rename(
+            project.root / "packages" / "extra" / "other.ts"
+        )
+    else:
+        project.repo.git("mv", "packages/shared/other.ts", "packages/extra/other.ts")
+    project.repo.write(
+        {"packages/extra/package.json": "extra\n", "packages/extra/web.toml": "b = 1\n"}
+    )
+    project.link("node_modules/extra", "../packages/extra")
+    args = ["--base", base]
+    if how == "committed":
+        args += ["--head", project.repo.commit("extracted", files=None)]
+    elif how == "staged":
+        project.repo.git("add", "--all")
+    project.check(*args)
+    assert project.copies()["base"]["node_modules/extra"] == "copy:packages/extra"
+    (at_base,) = [c["settings"] for c in project.calls() if Path(c["tree"]).name == "base"]
+    assert at_base == {"packages/shared/web.toml": "a = 1\n", "packages/extra/web.toml": "b = 1\n"}
 
 
 @pytest.mark.process(PROCESS)

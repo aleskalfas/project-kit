@@ -1,0 +1,16 @@
+component: software-engineering
+kind: patch
+custom:
+  category: Fixed
+body: >
+  A package of the project's own that a change moves to another folder is read
+  in the floor's copy of the base as the base has it (#4316). Its installed link
+  names the new folder, which the base does not hold, so the copy's link now
+  leads to the folder the package was moved from, which git's renames of its
+  files name or, staged or not, the files the change removed at the same paths
+  in another folder; and the head's files
+  of the bundle's environment in that package take the place of the base's
+  there. So a caller the move breaks fails, where before the base read the
+  moved code too and the break was held. A package taken out of one that
+  stays, such as a module moved into a package of its own, is not read as a
+  move, since the one that stays still holds its files.

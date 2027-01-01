@@ -27,7 +27,7 @@ The same tools read them all, so they share their settings and their lock. The c
 Where a bundle's entry names a folder of installed packages, the check lays links to them in each copy it writes, at the same place as in the tree it runs in. *Each copy* is the head's, the base's, the base as formatted, and the base under its own settings.
 
 - **Where it lays them:** only in a folder the copy holds, through no link the commit holds, and never over a file or folder of the commit's. A commit may hold `frontend` as a link that leads outside the copy, and a link laid through it would be written there.
-- **A package of the project's own** leads to the same path in the copy.
+- **A package of the project's own** leads to the same path in the copy. A package the change moved leads, in the copies of the base, to where the base holds it.
 - **Not linked:** an installed folder that is itself a link, or a package that leads out of the tree to anything but the project's own files. The bundle reports it as a failing finding that names it.
 - **Removing a copy** removes its links, never what they lead to.
 - **A bundle's command** writes nothing through a link.

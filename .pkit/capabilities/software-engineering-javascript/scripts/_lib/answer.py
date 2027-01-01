@@ -11,9 +11,10 @@ from dataclasses import dataclass, field
 from typing import Any
 
 #: The tools, as the bundle's entry and its findings name them. The adapter counts lines and
-#: finds missing reasons.
+#: finds missing reasons; `tsc` is TypeScript's checker.
 BIOME = "biome"
 ADAPTER = "js-adapter"
+TSC = "tsc"
 
 #: The rule of a file Biome's formatter would change.
 FORMAT = "format"

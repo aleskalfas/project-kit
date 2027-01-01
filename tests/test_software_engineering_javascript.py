@@ -21,6 +21,7 @@ from tests.software_engineering_javascript_support import (
     CAPABILITY,
     MODULES,
     REPO_ROOT,
+    TSC,
     Tree,
     configuration,
     need_biome,
@@ -497,7 +498,10 @@ def test_a_file_that_cannot_be_read_gives_one_finding(tree: Tree) -> None:
     (tree.root / "src" / "latin.js").write_bytes(b'export const a = "\xe9";\n')
     (tree.root / "src" / "nowhere.js").symlink_to("gone.js")
     findings = tree.answer("src/a.js", "src/latin.js", "src/nowhere.js")["findings"]
-    assert sorted(f["file"] for f in findings) == ["src/latin.js", "src/nowhere.js"]
+    assert sorted(f["file"] for f in findings if f["tool"] != TSC) == [
+        "src/latin.js",
+        "src/nowhere.js",
+    ]
 
 
 def test_a_configuration_biome_cannot_read_is_no_answer(tree: Tree) -> None:
@@ -516,7 +520,7 @@ def _missing(root: Path, files: dict[str, str]) -> str:
     tree.root = root
     tree.write({"frontend/biome.json": configuration(), "frontend/a.js": "go();\n", **files})
     answer = tree.answer("frontend/a.js")
-    assert answer["findings"] == []
+    assert [f for f in answer["findings"] if f["tool"] != TSC] == []
     tool, install = only([(m["tool"], m["install"]) for m in answer["missing"]])
     assert tool == "biome"
     return install
@@ -600,7 +604,8 @@ def test_a_request_the_command_does_not_answer_ends_as_the_schema_says(
     assert tree.ask("src/a.js", ask=ask)[0] == 2
 
 
-def test_the_command_installs_the_version_the_tests_run() -> None:
+def test_the_command_installs_the_versions_the_tests_run() -> None:
     (installed,) = load(CAPABILITY, "installed")
     lock = json.loads((MODULES.parent / "package-lock.json").read_text(encoding="utf-8"))
-    assert lock["packages"]["node_modules/@biomejs/biome"]["version"] == installed.VERSION
+    for tool in (installed.BIOME, installed.TYPESCRIPT):
+        assert lock["packages"][f"node_modules/{tool.package}"]["version"] == tool.version
