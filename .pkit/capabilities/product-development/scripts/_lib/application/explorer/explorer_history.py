@@ -14,7 +14,7 @@ from _lib.common import ids
 from _lib.common.model import Holdings
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.records import kinds
-from _lib.records.elements import elements
+from _lib.records.elements import acts_on, elements, kind_of
 from _lib.records.shaping import shaping
 from _lib.sketches import sketch_versions, sketches
 from _lib.sketches.kept_views import kept_views
@@ -114,6 +114,10 @@ def _said(held: Holdings, key: str, value: object) -> str | None:
         return str(record.data["id"]) if record is not None else named
     if key == elements.STANDS_FOR:
         return elements.stood_said(as_mapping(value))
+    if key in kind_of.KEYS:
+        return kind_of.said(key, value)
+    if key == acts_on.ACTS_ON:
+        return acts_on.said(value)
     return str(value)
 
 

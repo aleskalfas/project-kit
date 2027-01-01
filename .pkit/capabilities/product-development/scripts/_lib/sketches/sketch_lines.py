@@ -196,7 +196,7 @@ def _parts(held: Holdings, sketch_id: str, version: Mapping[str, Any]) -> list[s
     lines = ["  parts, each with the element it shows:"]
     for part in sketches.parts(version):
         element = tree.get(part.element or 0)
-        shown = element_lines.listed(element) if element is not None else "(not held)"
+        shown = element_lines.listed(held, element) if element is not None else "(not held)"
         lines.append(f"    {'  ' * len(part.within)}{sketch_id}--{part.cited}  {shown}")
     return lines
 

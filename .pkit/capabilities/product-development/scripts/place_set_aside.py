@@ -45,6 +45,7 @@ from _lib.common import ids
 from _lib.common.model import Record
 from _lib.common.reading import as_list
 from _lib.common.writes import Refused
+from _lib.real_use.origins import origin_lines, origins
 from _lib.real_use.places import (
     field_place_commits,
     field_place_namers,
@@ -218,6 +219,7 @@ def _set_aside(
     naming = [
         *field_place_namers.lines(places, place, thing),
         *takes_after_lines.still(links, gone),
+        *origin_lines.still(origins.kept(ctx.root, acted.held, acted.product), gone),
     ]
     still = "".join(f" {each}" for each in naming)
     told = "".join(f"{line}\n" for line in taken.told)

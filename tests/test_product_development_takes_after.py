@@ -3,8 +3,9 @@ field place, a lever as well as a mend, a dance or a garment, written, changed a
 the person's yes, with who, when and why, and with what the field then says of the thing and its
 pieces; what is refused, with nothing written; the link told from the element, from the thing and
 whole; the file of links true, and untouched, whatever becomes of the element, and no fingerprint
-of an element covering one; what the check finds; a split that takes none; a statement that fills a
-gap, taken in by the write that brings it; and the file that waits with what it names."""
+of an element covering one; what the check finds; a split that takes none, and keeps the thing's
+name; a statement that fills a gap, taken in by the write that brings it; and the file that waits
+with what it names."""
 
 from __future__ import annotations
 
@@ -547,7 +548,7 @@ def test_no_sketch_needs_a_look_for_a_link(tmp_path: Path, monkeypatch: pytest.M
     assert not [label for label, _ in pd.check_findings(here) if label == "look"]
 
 
-def test_a_product_split_off_takes_no_link(linked: World) -> None:
+def test_a_product_split_off_takes_no_link_and_keeps_the_things_name(linked: World) -> None:
     done = ok(
         linked,
         *("shaping_variation_new", PRODUCT, "--slug", "at-home"),
@@ -560,7 +561,11 @@ def test_a_product_split_off_takes_no_link(linked: World) -> None:
     )
     copies = linked.root / pd.LOCATION / "products/kitchen"
     assert list(copies.glob("kitchen--el-001-*.yaml"))
-    assert not list(copies.rglob("*takes-after*"))
+    [file] = copies.rglob("*takes-after*")
+    told = file.read_text(encoding="utf-8")
+    assert "links:" not in told
+    assert "used-thing" not in told
+    assert "name: Brewing lever" in told
     assert len(kept(linked)) == 1
 
 

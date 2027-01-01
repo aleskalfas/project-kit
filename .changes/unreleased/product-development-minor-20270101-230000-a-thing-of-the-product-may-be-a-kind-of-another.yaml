@@ -1,0 +1,22 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A thing of your product may be *a kind of* one other, and then holds only what
+  differs (DEC-021 point 3). Say you design bicycles. The children's one is a
+  kind of the general one, with a pedal brake *in place of* the hand brake,
+  without the bell, and with a flag added. It takes over what the general one is
+  for, how it works, its parts and what it acts on, each read there and never
+  written twice, and words of its own stand instead. `pkit product element
+  kind-of new` writes all of that on one yes, `kind-of change` and `kind-of drop`
+  change it with why, and `pkit product element new-together` takes it with new
+  elements, one that is a kind needing no purpose of its own. A general element
+  that is there only for its kinds may be marked *not built by itself*. `show`
+  says of each word and part whose it is, and `status` lists each kind with what
+  differs. When the general words change, the sketches and kept drawings of each
+  kind that takes them over need a look, and so does one that shows, as a kind's,
+  a part it no longer takes over. No element goes round in a circle through what
+  it contains and what it is a kind of, and a general one is not retired while
+  others are a kind of it. Every file you have reads as before, and no drawing of
+  an element that is a kind of nothing needs a new look.

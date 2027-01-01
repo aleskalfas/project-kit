@@ -66,11 +66,21 @@ folders:
     holds: >-
       A product's element tree.
     modules:
+      - acts_on
+      - acts_on_checks
+      - acts_on_lines
+      - acts_on_writes
       - element_checks
+      - element_fingerprints
       - element_lines
       - element_values
       - element_writes
       - elements
+      - kind_of
+      - kind_of_checks
+      - kind_of_lines
+      - kind_of_writes
+      - taken_over
   research:
     holds: >-
       Research notes and reports.
@@ -231,12 +241,29 @@ folders:
       - field_models
       - picture_models
       - written_since
+  real_use/origins:
+    holds: >-
+      Where each element of the product comes from: a real thing, the person's invention, or both.
+    modules:
+      - invented
+      - invented_writes
+      - kept_name_writes
+      - kept_names
+      - left_out
+      - left_out_writes
+      - on_word
+      - origin_checks
+      - origin_clash
+      - origin_lines
+      - origins
+      - part_writes
   real_use/takes_after:
     holds: >-
       What a product's elements take after: links from an element to a used thing of a field place.
     modules:
       - field_open
       - field_said
+      - links_file
       - takes_after
       - takes_after_answers
       - takes_after_brought

@@ -1,11 +1,12 @@
 """Several new elements of a product as one call gives them, before any is written
 (product-development DEC-007 point 3): each by its name, once, with its mark and what it is for,
-how it works where that is given, and what contains it, an element the product holds or another of
-the same call. Each refusal names the element it is about. `element_writes` writes them."""
+which one that is a kind of another may take over instead (DEC-021 point 3), how it works where that
+is given, and what contains it, an element the product holds or another of the same call. Each
+refusal names the element it is about. `element_writes` writes them."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Container, Iterable, Mapping, Sequence
 
 from _lib.common import ids
 from _lib.common.writes import Refused
@@ -15,20 +16,21 @@ from _lib.records.elements import elements
 Drafts = dict[str, dict[str, str]]
 
 
-def drafted(given: Iterable[tuple[str, str, str]]) -> Drafts:
+def drafted(given: Iterable[tuple[str, str, str]], kinds: Container[str] = ()) -> Drafts:
     """The elements `given`, each its name, its mark and its purpose. Raises Refused for one with
-    another mark or no purpose, and for a name given twice."""
+    another mark, one with no purpose that is none of `kinds`, those that are a kind of another and
+    take it over, and for a name given twice."""
     found: Drafts = {}
     for name, mark, words in given:
         if mark not in elements.MARKS:
             marks = " or ".join(f"`{each}`" for each in elements.MARKS)
             raise Refused(f"the element `{name}` is marked `{mark}`: a mark is {marks}")
         purpose = words.strip()
-        if not purpose:
+        if not purpose and name not in kinds:
             raise Refused(f"the element `{name}` is given with no purpose: write what it is for")
         if name in found:
             raise Refused(f"the name `{name}` is given twice, and names one element")
-        found[name] = {elements.MARK: mark, elements.PURPOSE: purpose}
+        found[name] = {elements.MARK: mark, **({elements.PURPOSE: purpose} if purpose else {})}
     return found
 
 

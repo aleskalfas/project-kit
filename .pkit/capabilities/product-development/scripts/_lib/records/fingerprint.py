@@ -10,9 +10,10 @@ stands for another's. A shaping point's covers less than its file: its question,
 and that state's answer (DEC-006 point 7). For a sketch that serves it, a shaping point's covers its
 question and whether it is set aside, and a variation's its idea and whether it is set aside, each
 under an `of` of its own (DEC-007 point 6). An element has two fingerprints, each under an `of` of
-its own: one of its words, its purpose and how it works, and one of its place, its container, by its
-number, and whether it is retired, so no rename, its container's included, and no move of its mark
-changes either (DEC-007 point 6; DEC-008 point 7). A kept view's covers its drawing and its latest
+its own: one of its words, its purpose, how it works and what it acts on, each other element by its
+number, and one of its place, its container, by its number, and whether it is retired, so no rename,
+that of an element it names included, and no move of its mark changes either (DEC-007 point 6;
+DEC-008 point 7). A kept view's covers its drawing and its latest
 retirement (DEC-008 point 7). How a product's sketches look is no record, and
 its fingerprint covers its words and its reference drawing (DEC-008 point 4). The form's version
 fixes what each covers, and every form the capability shipped stays here."""

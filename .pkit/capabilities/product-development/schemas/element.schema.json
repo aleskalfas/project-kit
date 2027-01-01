@@ -3,15 +3,26 @@
   "$id": "element.schema.json",
   "x-pkit-entry-id": "/id",
   "title": "An element of a product — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<product>--el-<NNN>-<name>.yaml` (product-development DEC-007 point 3): one thing a product's ideas are made of, such as the van, the booking or the arrival notice, with its name, which its id carries, its mark, product or scene, what a scene element stands for, its purpose, how it works, the element that contains it, its states and its history. Each element names at most one container, so a product's elements form a tree. The person may change, rename, move, mark and retire it, each with why, and its history keeps what stood before each change, from which its former names and earlier words are worked out. A rename changes its id's name, its file's name and every reference to it, and its number stays. That a container is no element it contains, that only a scene element names what it stands for, that a name and a number belong to one element of the product, that the records it names are its own product's or a principle, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `element` namespace, each element one entry named by its `id`, which `[element:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/<product>--el-<NNN>-<name>.yaml` (product-development DEC-007 point 3): one thing a product's ideas are made of, such as the van, the booking or the arrival notice, with its name, which its id carries, its mark, product or scene, what a scene element stands for, its purpose, how it works, which elements it acts on, the element that contains it, the element it is a kind of with what differs in it, its states and its history. Each element names at most one container, so a product's elements form a tree. The person may change, rename, move, mark and retire it, each with why, and its history keeps what stood before each change, from which its former names and earlier words are worked out. A rename changes its id's name, its file's name and every reference to it, and its number stays. That no element goes back to itself through what it contains and what it is a kind of, that one stands in place of or leaves out only what is taken over otherwise, that only a scene element names what it stands for, that a name and a number belong to one element of the product, that the records it names are its own product's or a principle, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `element` namespace, each element one entry named by its `id`, which `[element:<id>]` names (COR-029 point 6). Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
     "schema_version",
     "id",
     "mark",
-    "purpose",
     "states"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "purpose"
+      ]
+    },
+    {
+      "required": [
+        "kind-of"
+      ]
+    }
   ],
   "additionalProperties": false,
   "properties": {
@@ -42,13 +53,33 @@
       "description": "The element that contains it, `[element:<id>]`; left out for a root of the tree.",
       "$ref": "product-shapes.schema.json#/$defs/element-ref"
     },
+    "kind-of": {
+      "description": "The more general element of the product it is a kind of, `[element:<id>]` (DEC-021 point 3). It takes over what that one is for, how it works, its parts and what it acts on, each read there and never copied here; what it says itself under one of these stands instead. Left out where it is a kind of nothing.",
+      "$ref": "product-shapes.schema.json#/$defs/element-ref"
+    },
+    "in-place-of": {
+      "description": "For a part of an element that is a kind of another: the part of the general one it stands in place of, `[element:<id>]`. Left out for a part that is added.",
+      "$ref": "product-shapes.schema.json#/$defs/element-ref"
+    },
+    "leaves-out": {
+      "description": "For an element that is a kind of another: the parts of the general one it does not have, `[element:<id>]`, each once.",
+      "$ref": "#/$defs/left-out-parts"
+    },
+    "not-built-by-itself": {
+      "description": "That it is there for its kinds to take over, and is not built by itself. Left out for any other.",
+      "const": true
+    },
     "purpose": {
-      "description": "What it is for, for the product's people or for the product.",
+      "description": "What it is for, for the product's people or for the product. An element that is a kind of another may leave it out, and then takes it over.",
       "$ref": "product-shapes.schema.json#/$defs/text"
     },
     "how-it-works": {
       "description": "How it works, written once it is known.",
       "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "acts-on": {
+      "description": "The elements of the product it acts on, such as a knob on a light (DEC-020 point 3). What acts on an element is worked out from the others' files, and kept nowhere. Left out where it acts on none.",
+      "$ref": "#/$defs/acts-on"
     },
     "states": {
       "description": "Its states, in the order they were set; the latest is its state.",
@@ -125,7 +156,7 @@
         "additionalProperties": false,
         "properties": {
           "changed": {
-            "description": "What changed: its `name`, its `purpose`, `how-it-works`, its `container`, its `mark` or what it `stands-for`; a move of its mark to product that clears what it stood for names both.",
+            "description": "What changed: its `name`, its `purpose`, `how-it-works`, what it `acts-on`, its `container`, what it is a `kind-of`, stands `in-place-of` or `leaves-out`, whether it is `not-built-by-itself`, its `mark` or what it `stands-for`; a move of its mark to product that clears what it stood for names both.",
             "type": "array",
             "minItems": 1,
             "uniqueItems": true,
@@ -134,7 +165,12 @@
                 "name",
                 "purpose",
                 "how-it-works",
+                "acts-on",
                 "container",
+                "kind-of",
+                "in-place-of",
+                "leaves-out",
+                "not-built-by-itself",
                 "mark",
                 "stands-for"
               ]
@@ -165,6 +201,22 @@
                 "description": "The element that contained it.",
                 "$ref": "product-shapes.schema.json#/$defs/element-ref"
               },
+              "kind-of": {
+                "description": "The more general element it was a kind of.",
+                "$ref": "product-shapes.schema.json#/$defs/element-ref"
+              },
+              "in-place-of": {
+                "description": "The general part it stood in place of.",
+                "$ref": "product-shapes.schema.json#/$defs/element-ref"
+              },
+              "leaves-out": {
+                "description": "The general parts it left out.",
+                "$ref": "#/$defs/left-out-parts"
+              },
+              "not-built-by-itself": {
+                "description": "Whether it was marked as not built by itself.",
+                "const": true
+              },
               "purpose": {
                 "description": "What its purpose said.",
                 "$ref": "product-shapes.schema.json#/$defs/text"
@@ -172,6 +224,10 @@
               "how-it-works": {
                 "description": "What its words on how it works said.",
                 "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "acts-on": {
+                "description": "What it acted on.",
+                "$ref": "#/$defs/acts-on"
               }
             }
           },
@@ -186,6 +242,41 @@
           "at": {
             "description": "The moment they changed it.",
             "$ref": "product-shapes.schema.json#/$defs/moment"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "left-out-parts": {
+      "description": "Parts of a more general element, each once.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/element-ref"
+      }
+    },
+    "acts-on": {
+      "description": "Elements of the product acted on, each once.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "element",
+          "how"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "element": {
+            "description": "The other element, `[element:<id>]`.",
+            "$ref": "product-shapes.schema.json#/$defs/element-ref"
+          },
+          "how": {
+            "description": "How it acts on it, in a word or two, such as `brightens`.",
+            "$ref": "product-shapes.schema.json#/$defs/text",
+            "maxLength": 40
           }
         }
       }

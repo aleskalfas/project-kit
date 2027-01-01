@@ -19,7 +19,7 @@ from _lib.common.reading import as_mapping
 from _lib.common.writes import Files, Refused
 from _lib.records import fingerprint, kinds, recording
 from _lib.records.acting import Context
-from _lib.records.elements import elements
+from _lib.records.elements import element_fingerprints, elements, taken_over
 from _lib.records.references import Refs
 from _lib.records.shaping import shaping, shaping_writes
 from _lib.records.shaping.shaping_writes import quoted
@@ -135,7 +135,7 @@ def started(
             requests.SKETCHER: sketcher,
             **_served_as_it_stands(held, data),
             requests.STYLE: _style(held, data) or style.fingerprint(),
-            requests.BROUGHT: [_as_it_stands(record.data) for record in brought.values()],
+            requests.BROUGHT: [_as_it_stands(held, record.data) for record in brought.values()],
             **({requests.OFFERED: list(offered)} if offered else {}),
         },
     )
@@ -160,16 +160,17 @@ def _served_as_it_stands(held: Holdings, data: Mapping[str, Any]) -> dict[str, A
     return {requests.SERVED: taken.as_data()}
 
 
-def _as_it_stands(data: Mapping[str, Any]) -> dict[str, Any]:
-    """The element `data` as a start keeps it: its number, its purpose and how it works, which the
-    page's outline shows (DEC-007 point 2), and its two fingerprints."""
+def _as_it_stands(held: Holdings, data: Mapping[str, Any]) -> dict[str, Any]:
+    """The element `data` as a start keeps it: its number, its purpose and how it works, its own or
+    taken over, which the page's outline shows (DEC-007 point 2), and its two fingerprints."""
     numbered = ids.read_numbered(data.get("id"))
     assert numbered is not None
+    read = taken_over.as_read(held, data)
     return {
         requests.NUMBER: numbered.number,
-        **{key: words for key in kinds.ELEMENT.fields if (words := data.get(key))},
+        **{key: words for key in kinds.ELEMENT.fields if (words := read.get(key))},
         requests.FINGERPRINTS: {
-            requests.WORDS: fingerprint.of_record(elements.WORDS_OF, data).as_data(),
-            requests.PLACE: fingerprint.of_record(elements.PLACE_OF, data).as_data(),
+            requests.WORDS: element_fingerprints.of_words(held, data).as_data(),
+            requests.PLACE: element_fingerprints.of_place(data).as_data(),
         },
     }

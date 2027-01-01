@@ -1,0 +1,20 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  Your product's own model says what acts on what, where each part comes from,
+  and what you left out on purpose (DEC-020 point 3). Say you shape a table lamp
+  after an old oil lamp. Its knob *brightens* its light: `pkit product element
+  acts-on new` writes that, in a word or two, and `show` on the light says that
+  the knob acts on it. The knob takes after the old one, as before. The charging
+  plug is *invented*, which `pkit product element invented new` writes, and one
+  that takes after a real thing may say what is new or different in it. An
+  element nobody has said it of reads *not said yet*. The old lamp's wick is
+  *left out on purpose*, with why if you like, by `pkit product left-out new`.
+  Each can be changed and dropped, with why, and keeps what it said before.
+  `pkit product element new-together` takes all of it with new elements, so one
+  yes covers a whole part. `show` and `status` tell it, and the check finds what
+  a hand edit broke. A product split off keeps the name of each real thing its
+  elements take after, as text. An element that acts on nothing needs no new
+  look, and every file you have reads as before.

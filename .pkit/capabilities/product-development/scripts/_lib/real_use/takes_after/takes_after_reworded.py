@@ -80,9 +80,7 @@ def of(ctx: Context, acted: Acted, names: Sequence[str], why: str) -> Reworded:
         return Reworded(None, tuple(listed), ())
     answered = takes_after_answers.by_element_words(ctx, acted, names, why)
     done = {each.link.name for each in answered.asked}
-    waits = takes_after_commits.lines(
-        ctx.root, acted.held, acted.product, answered.record.rel, answered.links
-    )
+    waits = takes_after_commits.of_file(ctx.root, acted.held, acted.product, answered.record)
     return Reworded(answered, tuple(each for each in listed if each not in done), tuple(waits))
 
 

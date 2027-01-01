@@ -138,9 +138,7 @@ def _records(
     waits = [
         line
         for file in linked
-        for line in takes_after_commits.lines(
-            ctx.root, held, file.product, file.record.rel, file.links
-        )
+        for line in takes_after_commits.of_file(ctx.root, held, file.product, file.record)
     ]
     acting.act(
         ctx,
