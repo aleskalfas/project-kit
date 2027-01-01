@@ -5,13 +5,13 @@ that asked for it gives it."""
 
 from __future__ import annotations
 
-import json
 from collections.abc import Sequence
 from pathlib import Path
 
-from _lib.common import ids, layout, writes
+from _lib.common import ids, layout
 from _lib.common.reading import as_mapping
-from _lib.common.writes import Files, Refused
+from _lib.common.writes import Files
+from _lib.research.facts import fact_waiting
 from _lib.sketches.reviews import sketch_picture_reviews
 from _lib.sketches.reviews import sketch_reviews as reviews
 from _lib.sketches.reviews.sketch_picture_reviews import PictureReview
@@ -68,25 +68,11 @@ def lies_at(product: str, name: str) -> str:
 
 def keep_waiting(root: Path, product: str, name: str, review: Review) -> None:
     """Have `review` wait under `name`, in the place of an earlier one."""
-    path = root / lies_at(product, name)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps({"version": _VERSION, "review": review.data}, ensure_ascii=False, indent=1)
-    writes.write_whole(path, text.encode("utf-8"))
+    fact_waiting.keep(root, lies_at(product, name), review.data)
 
 
 def waiting(root: Path, product: str, name: str) -> Review | None:
     """The review that waits under `name`, None where there is none. Raises Refused for one that
     cannot be read."""
-    rel = lies_at(product, name)
-    try:
-        data = json.loads((root / rel).read_text(encoding="utf-8"))
-        if data["version"] != _VERSION or not isinstance(data["review"], dict):
-            raise ValueError("a version this command does not know")
-    except FileNotFoundError:
-        return None
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise Refused(
-            f"`{rel}`, which holds the review of this request's words, cannot be read: {exc}. Have "
-            f"them judged again"
-        ) from exc
-    return Review(data["review"])
+    held = fact_waiting.read(root, lies_at(product, name), "this request's words")
+    return Review(held) if held is not None else None

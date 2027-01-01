@@ -5,9 +5,12 @@
 #
 # - `product`: the product whose passages were read, by its id.
 # - `name`: the real thing, by the plain name it was asked about under.
-# - `purpose`: what it is for, as the reviewer was told.
+# - `purpose`: what it is for, as the reviewer was told for a sketch.
+# - `what`: what it is, such as a garment, as the reviewer was told for a field place (DEC-017
+#   point 1). One of the two stands at the least.
 # - `questions`: what was asked of it, by what the thing is: `worked` by somebody, `runs` step by
-#   step, or `neither`.
+#   step, or `neither`; and, for a field place, `part`, what it keeps of a used thing besides, or
+#   `account`, what it keeps of its account.
 # - `read`: the passages read for each kind's questions, by their slugs, each with a fingerprint of
 #   its words. One whose words changed since is read again.
 # - `read-again`: those of them the next call reads again, since an answer from them was dropped for
@@ -32,14 +35,22 @@ schema_version: 1
 product: bike-repair
 name: Truing a wheel
 purpose: takes the wobble out of a rim
+what: a repair
 questions:
   runs:
     - Who does each step?
     - In which order, and what goes on at once?
+  part:
+    - What is it for?
+    - What does it act on?
+    - "What shows that it had its effect: something seen, heard or felt?"
+    - What goes wrong with it, or while it is used or runs?
 read:
   runs:
     workshop-notes-spokes: 9f86d081884c7d65
     forum-spoke-key: 60303ae22b998861
+  part:
+    workshop-notes-spokes: 9f86d081884c7d65
 read-again:
   runs:
     - workshop-notes-spokes
@@ -53,6 +64,10 @@ answers:
     says: The spokes on the side the rim swings away from are tightened first.
     passage: workshop-notes-spokes
     quote: tighten the spokes opposite the swing before you loosen any
+  - question: part-4
+    says: A spoke tightened too far snaps.
+    passage: workshop-notes-spokes
+    quote: one turn too many and the spoke snaps
   - says: It is called straightening too.
     passage: workshop-notes-spokes
     quote: straightening, as the old hands call it

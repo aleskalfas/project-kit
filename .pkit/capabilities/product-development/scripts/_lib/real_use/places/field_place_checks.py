@@ -5,11 +5,12 @@ description does not name; a step naming a used thing its place lacks, or, at an
 product lacks; a model the product's list does not hold, a part marked for a model it also holds a
 statement of, and a used thing made of itself, of one that is itself made of others, or of one the
 product lacks (DEC-014); a used thing set aside for one the product does not hold; a question naming
-a report that is none of the product's; and a number two used things, or two questions, of a place
-share, so neither can be told by it. A place set aside for another product's is found with every
-record that names others, and one set aside for a place nobody holds is the core's data
-validation's. A part not written yet is no error. Each finding's label is listed in the README's
-"The check"."""
+a report that is none of the product's; a number two used things, or two questions, of a place
+share, so neither can be told by it; and a fact review of a used thing its place lacks, or of a
+place where the location holds none (DEC-017 point 7). A place set aside for another product's is
+found with every record that names others, and one set aside for a place nobody holds is the core's
+data validation's. A part not written yet is no error. Each finding's label is listed in the
+README's "The check"."""
 
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.pictures import field_pictures, picture_things, project_pictures
 from _lib.pictures.looking import picture_description as form
 from _lib.real_use.models import field_model_checks
+from _lib.real_use.places import field_place_reviews as reviews
 from _lib.real_use.places import field_places
 from _lib.real_use.places.field_places import Around, FieldPlace, Shown, UsedThing
 
@@ -39,7 +41,32 @@ def findings(root: Path, held: Holdings) -> list[Finding]:
         unread = model.evidence_slugs(root, evidence) is None
         for place in field_places.of_product(root, held, product):
             found += _Checking(held, product, place, evidence, unread, around).findings()
-    return found
+    return [*found, *_reviews(held)]
+
+
+def _reviews(held: Holdings) -> Iterator[Finding]:
+    """Each used thing a fact review is of that its place lacks, and each review where the location
+    holds no field place at all, which the core's data validation only warns of."""
+    records = held.of_kind(ids.FIELD_PLACE_NAMESPACE)
+    for place_id, record in held.place_reviews.items():
+        if not records:
+            named = ids.reference(ids.FIELD_PLACE_NAMESPACE, place_id)
+            message = f"the fact review is of `{named}`, and the location holds no field place"
+            yield Finding(ERROR, f"{record.rel}#/{reviews.PLACE}", message, "serves")
+        if place_id not in records:
+            continue
+        things = as_list(records[place_id].data.get(field_places.USED_THINGS))
+        # A list, since a hand edit may have put anything where a number belongs.
+        numbers = [as_mapping(each).get(field_places.NUMBER) for each in things]
+        for index, entry in enumerate(as_list(record.data.get(reviews.OF))):
+            number = as_mapping(entry).get(reviews.USED_THING)
+            if number is not None and number not in numbers:
+                at = f"{record.rel}#/{reviews.OF}/{index}/{reviews.USED_THING}"
+                message = (
+                    f"the fact review of the field place `{place_id}` is of its used thing "
+                    f"{number}, which it lacks"
+                )
+                yield Finding(ERROR, at, message, "refers")
 
 
 @dataclass(frozen=True)

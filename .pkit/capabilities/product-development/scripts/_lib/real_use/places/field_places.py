@@ -12,7 +12,7 @@ as holding nothing there, and the backbone's data validation says so."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Generic, TypeVar
 
@@ -24,6 +24,8 @@ from _lib.real_use.cited import Cited, Evidence
 from _lib.real_use.models import field_models
 from _lib.real_use.models.field_models import FieldModels, Mention, Of
 from _lib.real_use.persons_yes import SetAside, Yes
+from _lib.real_use.places import field_place_kept
+from _lib.real_use.places.field_place_kept import Kept
 from _lib.records.references import Reference, Refs, under
 from _lib.records.shaping import shaping
 
@@ -83,7 +85,7 @@ SAID = {
 #: The marks a part may carry in place of what it holds, or, for the models a mark names, beside
 #: what it holds of others, under `MARK`; as the file writes each, and how prose says it; and how
 #: prose says that a part carries neither, and holds nothing (DEC-012 point 2).
-MARK = "mark"
+MARK = field_place_kept.MARK
 NOT_FOUND = "not-found"
 DOES_NOT_APPLY = "does-not-apply"
 MARKS = {NOT_FOUND: "not found", DOES_NOT_APPLY: "does not apply"}
@@ -91,8 +93,8 @@ NOT_WRITTEN = "not written yet"
 
 #: The keys of a statement, of a step, of a picture that shows a used thing, and of a question's
 #: guess and of what a finding claimed.
-WORDS = "words"
-HOLDS_FOR = "holds-for"
+WORDS = field_place_kept.WORDS
+HOLDS_FOR = field_place_kept.HOLDS_FOR
 SOURCES = cited.SOURCES
 MODELS = field_models.MODELS
 STATEMENTS = "statements"
@@ -169,8 +171,10 @@ class Part(Generic[T]):
     """A part of an account or of a used thing: what it holds, with each mark that names its models;
     or, where it holds nothing, the one mark it carries, None for one not written yet. A mark that
     names no model holds for every one, those added later too, but one that says *not found* is
-    `unasked` once the product has models, until the person said which it is of."""
+    `unasked` once the product has models, until the person said which it is of. Its one mark lies
+    where the part does, at `at`."""
 
+    at: str = field(compare=False)
     key: str
     holds: tuple[T, ...]
     mark: str | None
@@ -212,12 +216,13 @@ class OtherName:
 
 @dataclass(frozen=True)
 class Account:
-    """A place's account."""
+    """A place's account, with what the person kept of it against its fact review."""
 
     purpose: Part[Statement]
     steps: Part[Step]
     received: Part[Statement]
     passed_on: Part[Statement]
+    kept: Kept
 
     @property
     def parts(self) -> tuple[Part[Statement] | Part[Step], ...]:
@@ -239,8 +244,8 @@ class Shown:
 class UsedThing:
     """A used thing: its number in its place, its id, its name, its parts that hold statements by
     their keys, the pictures that show it, the used things it was made of, in the order they worked,
-    how those worked together, step by step, other names for it, each yes to it, in order, and
-    whether it is set aside."""
+    how those worked together, step by step, other names for it, what the person kept of it against
+    its fact review, each yes to it, in order, and whether it is set aside."""
 
     at: str
     number: int
@@ -251,6 +256,7 @@ class UsedThing:
     pieces: tuple[Mention, ...]
     worked_together: tuple[str, ...]
     other_names: tuple[OtherName, ...]
+    kept: Kept
     given: tuple[Yes, ...]
     set_aside: SetAside | None
 
@@ -439,6 +445,7 @@ def of_data(rel: str, data: Mapping[str, Any], read_by: Around) -> FieldPlace:
             pieces=mentions(entry.get(PIECES)),
             worked_together=tuple(str(each) for each in as_list(entry.get(WORKED_TOGETHER))),
             other_names=_each(entry, OTHER_NAMES, at, other_name),
+            kept=field_place_kept.of(entry),
             given=persons_yes.given(entry),
             set_aside=_set_aside(entry, at),
         )
@@ -452,6 +459,7 @@ def of_data(rel: str, data: Mapping[str, Any], read_by: Around) -> FieldPlace:
             steps=part(account, STEPS, at, step),
             received=part(account, RECEIVED, at, statement),
             passed_on=part(account, PASSED_ON, at, statement),
+            kept=field_place_kept.of(account),
         ),
         used_things=_each(data, USED_THINGS, "", used_thing),
         questions=_each(data, QUESTIONS, "", _question),
@@ -513,7 +521,8 @@ def _part(
         else:
             holds.append(read_one(entry, lies))
     unasked = mark == NOT_FOUND and bool(models.in_use)
-    return Part(key, tuple(holds), mark if mark in MARKS else None, tuple(marked), unasked)
+    stands = mark if mark in MARKS else None
+    return Part(f"{at}/{key}", key, tuple(holds), stands, tuple(marked), unasked)
 
 
 def _entries(data: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:

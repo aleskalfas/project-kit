@@ -5,25 +5,28 @@ no piece of another, a called order as much as a lever.
 
 For each compared model it gives what is said of the model itself, what comes across one tie and
 whose that is, the marks, and what is not written yet, part by part of the control and of each of
-its pieces; the pictures likewise; how many of the control's rows are known; and what is missing.
+its pieces; the pictures likewise; how many of the control's rows are known; and what is missing. A
+statement its place's fact review goes against stands where it is said, and makes no row known: what
+only such a one says is missing, as *contested* (DEC-017 point 5).
 Beside that stands what is of no compared model: what no source names a model for, what nobody was
 asked about, and what is of models not compared. A mark holds for the models it names alone, and
 comes across no tie, so a gap is never hidden by another model's."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Generic, TypeVar
 
 from _lib.common.model import Holdings
 from _lib.pictures import project_pictures
-from _lib.real_use.models import field_models, picture_models
+from _lib.real_use.models import field_models, picture_models, written_since
 from _lib.real_use.models.field_models import FieldModels, Mention, Model, Of, Related
-from _lib.real_use.places import field_places
+from _lib.real_use.models.written_since import WrittenSince
+from _lib.real_use.places import field_place_sureness, field_places
+from _lib.real_use.places.field_place_sureness import Sureness
 from _lib.real_use.places.field_places import FieldPlace, Marked, Part, Shown, Statement, UsedThing
-from _lib.records.shaping import shaping
 
 T = TypeVar("T")
 
@@ -33,6 +36,9 @@ ROWS = tuple(key for key in field_places.THING_PARTS if key != field_places.PURP
 #: Why a whole piece is missing, whatever the model.
 SET_ASIDE = "set aside"
 NOT_HELD = "not held"
+
+#: Why a part is missing though something is said there.
+CONTESTED = field_place_sureness.Sure(field_place_sureness.CONTESTED).said
 
 
 @dataclass(frozen=True)
@@ -75,19 +81,26 @@ class Spread(Generic[T]):
 
 @dataclass(frozen=True)
 class PartAt:
-    """One part of a used thing at one compared model: what is said of it there, and, where nothing
-    is said of the model itself, the mark it carries for the model, None where it carries none.
-    `unasked` says that it reads *not found*, and nobody was asked of which models."""
+    """One part of a used thing at one compared model: what is said of it there, and what of that
+    `counts`, since its review does not go against it; and, where nothing is said of the model
+    itself, the mark it carries for the model, None where it carries none. `unasked` says that it
+    reads *not found*, and nobody was asked of which models."""
 
     key: str
     said: At[Statement]
+    counts: At[Statement]
     mark: str | None
     unasked: bool
 
     @property
     def known(self) -> bool:
-        """Whether it holds a statement of the model's own."""
-        return bool(self.said.own)
+        """Whether it holds a statement of the model's own that is not contested."""
+        return bool(self.counts.own)
+
+    @property
+    def known_through(self) -> bool:
+        """Whether one that is not contested comes across a tie."""
+        return bool(self.counts.through)
 
     @property
     def applies(self) -> bool:
@@ -95,9 +108,12 @@ class PartAt:
 
     @property
     def missing(self) -> str | None:
-        """How prose says that nothing is said of the model itself, or None where something is."""
+        """How prose says that nothing counts as said of the model itself, or None where something
+        does."""
         if self.known:
             return None
+        if self.said.own:
+            return CONTESTED
         if self.mark is not None:
             return field_places.MARKS[self.mark]
         return field_models.NOT_ASKED if self.unasked else field_places.NOT_WRITTEN
@@ -116,11 +132,12 @@ class PartCompared:
 
 @dataclass(frozen=True)
 class ThingCompared:
-    """A used thing across the compared models, with its place, its parts by their keys, and the
-    pictures that show it."""
+    """A used thing across the compared models, with its place and how sure all that its product's
+    places say is, its parts by their keys, and the pictures that show it."""
 
     thing: UsedThing
     place: FieldPlace
+    sureness: Sureness
     parts: Mapping[str, PartCompared]
     pictures: Spread[Shown]
 
@@ -153,7 +170,8 @@ class Piece:
 @dataclass(frozen=True)
 class Counted:
     """How much of a control is known of a model: how many of its rows hold a statement of the
-    model's own, how many there are, and how many hold only what comes across a tie."""
+    model's own, how many there are, and how many hold only what comes across a tie, none of it
+    contested."""
 
     known: int
     rows: int
@@ -167,21 +185,19 @@ class Counted:
 @dataclass(frozen=True)
 class Missing:
     """What is still missing of a model: a part of the control, or of the piece named, or the whole
-    piece, where `part` is None; how prose says why; and whether something comes across a tie."""
+    piece, where `part` is None; how prose says why; and whether something that is not contested
+    comes across a tie."""
 
     piece: Mention | None
     part: str | None
     why: str
     through: bool
 
-
-@dataclass(frozen=True)
-class WrittenSince:
-    """What was written anew since a control's explanation: in the control or in the piece `of`,
-    each part by its key."""
-
-    of: Mention
-    parts: tuple[str, ...]
+    @property
+    def is_gap(self) -> bool:
+        """Whether nothing stands in its place: what a related model says fills a part nothing is
+        written in, and settles nothing where what is said of the model itself is contested."""
+        return not self.through or self.why == CONTESTED
 
 
 @dataclass(frozen=True)
@@ -198,7 +214,7 @@ class Control:
         left out, and pictures do not count."""
         rows = [row for row in self._rows(model_id) if _applies(row)]
         known = [any(part.known for part in row) for row in rows]
-        across = [any(part.said.through for part in row) for row in rows]
+        across = [any(part.known_through for part in row) for row in rows]
         through = sum(there and not own for own, there in zip(known, across, strict=True))
         return Counted(sum(known), len(rows), through)
 
@@ -253,12 +269,15 @@ def of_product(root: Path, held: Holdings, product: str) -> Comparison:
     """The comparison of the controls of `product`; with no control in it where the product has no
     models, since nothing is asked of them there."""
     models = field_models.of_product(root, held, product)
-    return of(held, models, field_places.of_product(root, held, product))
+    sureness = field_place_sureness.of_product(root, held, product)
+    return of(held, models, field_places.of_product(root, held, product), sureness)
 
 
-def of(held: Holdings, models: FieldModels, places: Sequence[FieldPlace]) -> Comparison:
+def of(
+    held: Holdings, models: FieldModels, places: Sequence[FieldPlace], sureness: Sureness
+) -> Comparison:
     """The comparison of the controls of `places`, all the field places of a product, whose field's
-    models are `models`."""
+    models are `models`, and all they say is as sure as `sureness` tells."""
     if not models.in_use:
         return Comparison(models, ())
     in_use = [
@@ -267,15 +286,18 @@ def of(held: Holdings, models: FieldModels, places: Sequence[FieldPlace]) -> Com
     pieces = {piece.id for _, thing in in_use for piece in thing.pieces}
     every = {thing.id: (place, thing) for place in places for thing in place.used_things}
 
+    def compared(place: FieldPlace, thing: UsedThing) -> ThingCompared:
+        return _thing(held, models, place, thing, sureness)
+
     def piece(named: Mention) -> Piece:
         found = every.get(named.id)
-        return Piece(named, _thing(held, models, *found) if found is not None else None)
+        return Piece(named, compared(*found) if found is not None else None)
 
     controls = [
         Control(
-            whole=_thing(held, models, place, thing),
+            whole=compared(place, thing),
             pieces=tuple(piece(each) for each in thing.pieces),
-            written_since=_written_since(
+            written_since=written_since.of(
                 thing, [every[each.id][1] for each in thing.pieces if each.id in every]
             ),
         )
@@ -286,13 +308,17 @@ def of(held: Holdings, models: FieldModels, places: Sequence[FieldPlace]) -> Com
 
 
 def _thing(
-    held: Holdings, models: FieldModels, place: FieldPlace, thing: UsedThing
+    held: Holdings, models: FieldModels, place: FieldPlace, thing: UsedThing, sureness: Sureness
 ) -> ThingCompared:
+    def is_contested(each: Statement) -> bool:
+        return sureness.at(place.id, each.at).state == field_place_sureness.CONTESTED
+
     pictures = [(shown, _shows(held, models, shown)) for shown in thing.pictures.holds]
     return ThingCompared(
         thing=thing,
         place=place,
-        parts={key: _part(models, part) for key, part in thing.parts.items()},
+        sureness=sureness,
+        parts={key: _part(models, part, is_contested) for key, part in thing.parts.items()},
         pictures=_spread(models, pictures),
     )
 
@@ -303,7 +329,9 @@ def _shows(held: Holdings, models: FieldModels, shown: Shown) -> Of | None:
     return picture_models.of(models, picture) if picture is not None else None
 
 
-def _part(models: FieldModels, part: Part[Statement]) -> PartCompared:
+def _part(
+    models: FieldModels, part: Part[Statement], is_contested: Callable[[Statement], bool]
+) -> PartCompared:
     said = _spread(models, [(each, each.of) for each in part.holds])
     marks: dict[str, set[str]] = {each.id: set() for each in models.compared}
     not_compared: list[Marked] = []
@@ -317,6 +345,10 @@ def _part(models: FieldModels, part: Part[Statement]) -> PartCompared:
         model_id: PartAt(
             key=part.key,
             said=there,
+            counts=At(
+                tuple(each for each in there.own if not is_contested(each)),
+                tuple(each for each in there.through if not is_contested(each.what)),
+            ),
             mark=None if there.own else _mark(part, marks[model_id]),
             unasked=part.unasked,
         )
@@ -380,37 +412,4 @@ def _is_missing(part: PartAt) -> bool:
 
 
 def _missing(piece: Mention | None, part: PartAt) -> Missing:
-    return Missing(piece, part.key, part.missing or "", through=bool(part.said.through))
-
-
-def _written_since(whole: UsedThing, pieces: Iterable[UsedThing]) -> tuple[WrittenSince, ...]:
-    """What the explanation of how the pieces of `whole` worked together draws on that was written
-    anew since it was: a statement at the control or at one of its `pieces`, or which pieces it
-    has."""
-    if not whole.worked_together or not whole.given:
-        return ()
-    explained = max(
-        index
-        for index, yes in enumerate(whole.given)
-        if index == 0 or field_places.WORKED_TOGETHER in yes.changed
-    )
-    drawn_on = (*field_places.THING_PARTS, field_places.PIECES)
-    found = [_since(whole, [yes.changed for yes in whole.given[explained + 1 :]], drawn_on)]
-    moment = shaping.moment(whole.given[explained].moment)
-    for piece in pieces:
-        written = tuple(key for key, part in piece.parts.items() if part.holds)
-        since = [
-            yes.changed or written
-            for yes in piece.given
-            if moment is not None and (at := shaping.moment(yes.moment)) is not None and at > moment
-        ]
-        found.append(_since(piece, since, field_places.THING_PARTS))
-    return tuple(each for each in found if each.parts)
-
-
-def _since(
-    thing: UsedThing, changed: Iterable[Sequence[str]], drawn_on: Iterable[str]
-) -> WrittenSince:
-    keys = {key for each in changed for key in each}
-    parts = tuple(key for key in drawn_on if key in keys)
-    return WrittenSince(Mention(thing.id, thing.name), parts)
+    return Missing(piece, part.key, part.missing or "", through=part.known_through)

@@ -2,8 +2,9 @@
 that says what an element takes after keeps it (product-development DEC-016 points 1 and 4). What
 the field says now and what a link kept are read into that shape alike, so the two compare
 statement by statement: by the words, the models, one set aside read as the one that takes its
-place, and the limit, never by the sources. What the field says now names the passages it rests on,
-and a statement a file keeps names none. A mark is no statement."""
+place, and the limit, never by the sources. What the field says now names the passages it rests on
+and says how sure it is (DEC-017 point 5), and a statement a file keeps does neither. A mark is no
+statement."""
 
 from __future__ import annotations
 
@@ -18,7 +19,9 @@ from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.real_use.models import field_models
 from _lib.real_use.models.field_models import FieldModels, Mention, Of
 from _lib.real_use.persons_yes import SetAside
-from _lib.real_use.places import field_places
+from _lib.real_use.places import field_place_sureness, field_places
+from _lib.real_use.places.field_place_kept import LeftOut
+from _lib.real_use.places.field_place_sureness import Sure, Sureness
 from _lib.real_use.places.field_places import FieldPlace, UsedThing
 
 #: The key a file names a used thing under, beside its parts.
@@ -35,14 +38,20 @@ class Said:
     """A statement as it is compared: its words, for which it holds, where it holds only for some,
     and the models it is of, by their ids, one set aside by the one that takes its place; none for
     a statement whose source names none, or of which nobody was asked. Two that agree in these are
-    equal. `of` is how prose tells its models, and `sources` names the passages it rests on, by
-    their slugs, where the field says it now."""
+    equal. `of` is how prose tells its models; `sources` names the passages it rests on, by their
+    slugs, and `sure` is how sure it is, where the field says it now."""
 
     words: str
     holds_for: str | None
     models: frozenset[str]
     of: Of | None = field(compare=False)
     sources: tuple[str, ...] = field(default=(), compare=False)
+    sure: Sure | None = field(default=None, compare=False)
+
+    @property
+    def contested(self) -> bool:
+        """Whether the field says it now and its review goes against it."""
+        return self.sure is not None and self.sure.state == field_place_sureness.CONTESTED
 
 
 @dataclass(frozen=True)
@@ -56,13 +65,14 @@ class OfAThing:
 
 @dataclass(frozen=True)
 class Field:
-    """What a product keeps of its field: each used thing with its place, by its id, and its
-    models."""
+    """What a product keeps of its field: each used thing with its place, by its id, its models, and
+    how sure what its places say is."""
 
     product: str
     places: tuple[FieldPlace, ...]
     things: Mapping[str, tuple[FieldPlace, UsedThing]]
     models: FieldModels
+    sureness: Sureness
 
     def mention(self, thing_id: str) -> Mention:
         """The used thing `thing_id` as a file names it, with its present name."""
@@ -83,7 +93,16 @@ class Field:
             return ()
         pieces = (self.things.get(each.id) for each in found[1].pieces)
         standing = (each for each in pieces if each and self.set_aside(each[1].id) is None)
-        return tuple(self._of(thing) for _, thing in (found, *standing))
+        return tuple(self._of(place, thing) for place, thing in (found, *standing))
+
+    def left_out(self, thing_id: str, part: str) -> tuple[LeftOut, ...]:
+        """What the person left out of the `part` of the used thing `thing_id`, though its review
+        found that this would mislead, in the guide's words (DEC-017 point 3)."""
+        found = self.things.get(thing_id)
+        if found is None:
+            return ()
+        place, thing = found
+        return self.sureness.left_out(place.id, thing.number, part)
 
     def kept(self, value: object) -> tuple[OfAThing, ...]:
         """What the field said, read from the `value` a file keeps, as `as_data` writes it."""
@@ -95,17 +114,25 @@ class Field:
         stands = ((each.id, self.models.read_as(each.id)) for each in models)
         return frozenset(found.id if found is not None else own for own, found in stands)
 
-    def _of(self, thing: UsedThing) -> OfAThing:
+    def _of(self, place: FieldPlace, thing: UsedThing) -> OfAThing:
         parts = {
             key: tuple(
-                self._said(
-                    each.words, each.holds_for, each.of, tuple(one.slug for one in each.sources)
+                replace(
+                    self._said(each.words, each.holds_for, each.of),
+                    sources=tuple(one.slug for one in each.sources),
+                    sure=self.sureness.at(place.id, each.at),
                 )
                 for each in field_places.statements_of(part)
             )
             for key, part in thing.parts.items()
         }
-        steps = tuple(self._said(each, None, None) for each in thing.worked_together)
+        steps = tuple(
+            replace(
+                self._said(words, None, None),
+                sure=self.sureness.at(place.id, f"{thing.at}/{WORKED_TOGETHER}/{index}"),
+            )
+            for index, words in enumerate(thing.worked_together)
+        )
         return of_a_thing(Mention(thing.id, thing.name), {**parts, WORKED_TOGETHER: steps})
 
     def _kept(self, entry: Mapping[str, Any]) -> OfAThing:
@@ -127,11 +154,9 @@ class Field:
             self.models.of(entry.get(field_models.MODELS)),
         )
 
-    def _said(
-        self, words: str, holds_for: str | None, of: Of | None, sources: tuple[str, ...] = ()
-    ) -> Said:
+    def _said(self, words: str, holds_for: str | None, of: Of | None) -> Said:
         models = self.read_as(of.models if of is not None else ())
-        return Said(words, holds_for, models, of, sources)
+        return Said(words, holds_for, models, of)
 
 
 def of_product(root: Path, held: Holdings, product: str) -> Field:
@@ -142,6 +167,7 @@ def of_product(root: Path, held: Holdings, product: str) -> Field:
         places=places,
         things={thing.id: (place, thing) for place in places for thing in place.used_things},
         models=field_models.of_product(root, held, product),
+        sureness=field_place_sureness.of_product(root, held, product),
     )
 
 

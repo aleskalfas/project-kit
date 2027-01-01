@@ -86,7 +86,7 @@ def _missing(thing: ThingCompared, control: Control, each: Compared) -> list[Mis
     return [
         one
         for one in control.missing(each.id)
-        if (one.piece.id if one.piece is not None else None) == at and not one.through
+        if (one.piece.id if one.piece is not None else None) == at and one.is_gap
     ]
 
 

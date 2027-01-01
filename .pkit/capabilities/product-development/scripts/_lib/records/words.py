@@ -76,12 +76,7 @@ class Words:
             value = getattr(args, _dest(name), None)
             if value is None:
                 continue
-            words = str(value).strip()
-            if not words:
-                raise Refused(
-                    f"`--{name}` is given with no words: write some, or leave the flag out"
-                )
-            found[name] = words
+            found[name] = words_of(f"--{name}", str(value))
         return found
 
     def content(self, record_id: str, fields: Mapping[str, Any]) -> dict[str, Any]:
@@ -109,6 +104,15 @@ class Words:
             raise Refused(f"`{both[0]}` is both given and cleared: do one")
         kept = {key: value for key, value in data.items() if key not in cleared}
         return {**kept, **fields}
+
+
+def words_of(flag: str, given: str) -> str:
+    """The words `given` through `flag`, cleaned of the space around them. Raises Refused for
+    none."""
+    words = given.strip()
+    if not words:
+        raise Refused(f"`{flag}` is given with no words: write some, or leave the flag out")
+    return words
 
 
 def _dest(name: str) -> str:

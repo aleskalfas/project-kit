@@ -77,7 +77,9 @@ def words_in(brought_for: dict[str, Any]) -> list[str]:
     told = [brought_for[key] for key in ("name", "of", "take") if key in brought_for]
     for line in brought_for.get("lines", ()):
         told += [
-            line[key] for key in ("question", "words", "holds-for", "name", "of") if key in line
+            line[key]
+            for key in ("question", "words", "left-out", "holds-for", "name", "of")
+            if key in line
         ]
     return told
 
@@ -118,7 +120,7 @@ def test_the_question_shows_all_that_is_brought_and_the_file_holds_no_more(here:
         assert each in question, f"brought and not shown: {each}"
     assert "what showed the effect: not found in what research kept" in question
     assert 'asked "How fast does it answer?": not written yet' in question
-    assert question.count("no reviewer judged these lines") == 1
+    assert question.count("no reviewer judged any of the 3 lines that can be judged") == 1
     assert "3 more statements of it not given, none said to go against what to take" in question
     assert errors(here) == []
 
@@ -328,6 +330,7 @@ def test_a_link_in_general_brings_how_the_pieces_worked_together(here: World) ->
     assert line == {
         "part": "worked-together",
         "words": "The barista moved a lever or a switch.",
+        "sure": {"state": "not-reviewed"},
     }
     assert errors(here) == []
 
@@ -340,7 +343,7 @@ def test_a_statement_of_another_model_comes_only_for_a_question_left_open(here: 
     assert f"such as `worked-2={turned}`" in bare
     lines = ("--brings", WHEEL_MOVED, f"worked-2={turned}", clicked)
     question = asked(here, *lines)
-    assert '"A switch was turned." (Faema E61, another model)' in question
+    assert '"A switch was turned." (Faema E61, another model; not reviewed)' in question
     requested(here, *lines)
     first, second = brought(here)[0]["lines"]
     assert (first["asked"], first["of"]) == ("worked-2", "Faema E61, another model")
@@ -463,7 +466,7 @@ def test_a_link_that_needs_a_look_brings_nothing_until_it_is_answered(here: Worl
 
 def test_a_thing_set_aside_brings_nothing_though_its_link_still_holds(here: World) -> None:
     links(here, WHEEL, LEVER)
-    ok(here, "place_set_aside", LEVER, *WHY, DECIDED)
+    ok(here, "place_set_aside", "--unreviewed", LEVER, *WHY, DECIDED)
     ok(here, "confirm", WHEEL_LEVER, "--because", "It still goes back", DECIDED)
     assert "since that is set aside" in asked(here)
     assert "set aside" in refused(here, "sketch_request_new", *asking("--brings", WHEEL_LEVER))
@@ -581,7 +584,7 @@ def _answered_since(here: World) -> None:
 def _a_not_found_answered(here: World) -> None:
     draft = {"number": 1, "showed-effect": [said_of("A drop fell.", "lever-manual")]}
     ok(here, "place_draft", PLACE, given=json.dumps({"used-things": [draft]}))
-    ok(here, "place_write", PLACE, "--answers-request", WHEEL_LEVER, DECIDED)
+    ok(here, "place_write", "--unreviewed", PLACE, "--answers-request", WHEEL_LEVER, DECIDED)
 
 
 def _named_since_as_addressing(here: World) -> None:

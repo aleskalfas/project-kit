@@ -9,21 +9,17 @@ proposal is for, and how it is spoken of, is the caller's to say (`Manner`)."""
 
 from __future__ import annotations
 
-import tempfile
 import textwrap
 import time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from _lib.common import looking_run
-from _lib.common.looking_run import NoAnswer
 from _lib.common.phrasing import count
 from _lib.common.plain_text import one_line
-from _lib.research.facts import fact_answers, fact_passages, fact_reviewer, fact_verdicts
+from _lib.research.facts import fact_passages, fact_questions, fact_run, fact_verdicts
 from _lib.research.facts.fact_answers import Answer
 from _lib.research.facts.fact_limits import FactLimits
-from _lib.research.facts.fact_reviewer import BROKEN_FORM, NO_CODE, NotRead
 from _lib.research.facts.fact_verdicts import Claim, Resolve, Verdicts
 
 #: The name the file takes in the run's folder.
@@ -31,10 +27,6 @@ FILE = "proposal-and-answers.txt"
 
 _WIDTH = 1000
 _INDENT = "    "
-
-
-class NotJudged(NotRead):
-    """Why a proposal was not judged, in the words a reading that failed has."""
 
 
 @dataclass(frozen=True)
@@ -55,11 +47,13 @@ class Manner:
 
 @dataclass(frozen=True)
 class Meant:
-    """A real thing the proposal shows: its name, what it is for, how the elements that show it are
-    named, and which models are meant, None where its product has none to ask about."""
+    """A real thing the proposal shows: its name, its `purpose`, what it is for, or, where it was
+    read for a field place alone, `what` it is, how the elements that show it are named, and which
+    models are meant, None where its product has none to ask about."""
 
     name: str
-    purpose: str
+    purpose: str | None
+    what: str | None
     shown_by: tuple[str, ...]
     models: str | None
 
@@ -115,26 +109,16 @@ def fitting(answers: Iterable[Given], most: int) -> tuple[list[Given], int]:
 
 def judge(root: Path, case: Case, limits: FactLimits, manner: Manner) -> Verdicts:
     """What one run said of `case` that holds, a proposal of the kind `manner` tells of. Raises
-    NotJudged."""
+    fact_run.NotJudged."""
     code = fact_passages.new_code()
     by = time.monotonic() + limits.judging.call
-    try:
-        with tempfile.TemporaryDirectory(prefix="product-proposal-") as folder:
-            file = Path(folder) / FILE
-            file.write_text(file_of(case, code, manner), encoding="utf-8")
-            asked = brief(case, limits, manner)
-            answer = looking_run.answer(
-                root, fact_reviewer.AGENT, {FILE: file}, asked, by, limits.judging
-            )
-    except NoAnswer as exc:
-        raise NotJudged(exc.why, exc.told) from exc
     addressing = {each.number: each.addresses_an_ai for each in case.answers}
-    try:
+
+    def read(answer: str) -> Verdicts:
         return fact_verdicts.read(answer, code, case.claims, addressing, limits, manner.resolve)
-    except fact_answers.NoCode as exc:
-        raise NotJudged(NO_CODE) from exc
-    except fact_answers.BrokenForm as exc:
-        raise NotJudged(BROKEN_FORM, str(exc)) from exc
+
+    files = {FILE: file_of(case, code, manner)}
+    return fact_run.judged(root, files, brief(case, limits, manner), by, limits.judging, read)
 
 
 # --- the file -------------------------------------------------------------------------------------
@@ -189,7 +173,7 @@ def _thing(number: int, thing: Meant, shown_as: str) -> str:
     return block(
         f"thing {number}",
         thing.name,
-        f"What it is for: {thing.purpose}",
+        fact_questions.told(thing.purpose, thing.what),
         f"{shown_as}: {', '.join(thing.shown_by)}",
         *([f"Meant: {thing.models}"] if thing.models else []),
     )

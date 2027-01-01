@@ -50,11 +50,13 @@ share-again: 0.5
 # thing go first.
 files: 60
 
-# How many real things one call takes, and the most characters of the name of one and of what it is
-# for. The words are short, so that no proposal and none of its claims reach the agent in them.
+# How many real things one call takes, a field place's account counted as one, and the most characters
+# of the name of one, of what it is for and, for a field place, of what it is. The words are short, so
+# that no proposal, no draft and none of their claims reach the agent in them.
 things: 6
 name: 80
 purpose: 160
+what: 80
 
 # What an answer is held to: the most characters of what it says, the fewest words of a quote, since
 # a word or two stand in any passage, and the most answers one run gives. Where a script puts no
@@ -87,6 +89,32 @@ judging:
   # leaves out.
   verdicts-a-claim: 3
   left-out: 12
+
+# The runs that judge a field place (product-development DEC-017 point 2), which its things are shared
+# over, none split.
+place-judging:
+  # How long one call has, how long a run has, and the least one is started with, as for the judging of
+  # a sketch. As many go at once as `at-once`, and a call starts none that it has no whole time for.
+  # What is left then, a later call goes on with.
+  call-seconds: 240
+  seconds: 220
+  least-seconds: 220
+  ending-seconds: 5
+  late-seconds: 10
+  at-once: 4
+  # What one costs at most, in US cents: as much as the judging of a sketch. Not measured on a field
+  # place yet.
+  cents: 65
+  # How much a second look may add to the sum the person says yes to, as a part of what the runs cost at
+  # most: once what was found is mended, only what changed is judged, and that is never more than all.
+  share-again: 1
+  # How much of what is judged, the answers and the passages cited one run is given, in bytes, and how
+  # many statements and marks it judges. One thing alone may go past either, since none is split. Only
+  # its answers are then cut down to the bytes, and the command says how many were not given.
+  file-bytes: 150000
+  statements: 50
+  # The most one run says is left out of all it is given.
+  left-out: 24
 
 # The one run that judges the pictures of a finished drawing. It opens each picture, and one file,
 # which holds what they were to show and the answers.

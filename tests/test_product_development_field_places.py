@@ -209,22 +209,22 @@ def test_show_gives_each_statement_beside_the_passage_it_rests_on(here: World) -
     out = ok(here, "show", PLACE)
     assert "nobody checked it against its page" in out
     [said, passage] = _after(out, "what it was for:", 2)
-    assert said == "- Coffee was made there, one cup at a time."
+    assert said == "- Coffee was made there, one cup at a time.  (not reviewed)"
     assert passage.startswith(
         'barista-memoir: "We held the lever down until the cup was full, then pushed it up by '
         'hand." (Barista memoir https://cafe.example/barista-memoir, read on 2026-12-10'
     )
     assert _after(out, f"step 2, with {LEVER} Brewing lever:", 1) == [
-        "- The barista pulled the lever down."
+        "- The barista pulled the lever down.  (not reviewed)"
     ]
 
 
 def test_show_lets_two_sources_that_disagree_stand_each_with_its_own(here: World) -> None:
     told = ok(here, "show", LEVER)
     [first, manual, second, memoir] = _after(told, "how it was worked or ran:", 4)
-    assert first.endswith("(holds for: Machines with a spring)")
+    assert first.endswith("(holds for: Machines with a spring)  (not reviewed)")
     assert manual.startswith("lever-manual: ")
-    assert second == "- It was held down, then pushed up by hand."
+    assert second == "- It was held down, then pushed up by hand.  (not reviewed)"
     assert memoir.startswith("barista-memoir: ")
 
 
@@ -280,7 +280,7 @@ def test_show_lists_the_places_of_a_product(here: World) -> None:
     assert line == f"{PLACE}  The barista's side  (3 used things; 1 part not written yet)"
 
 
-def test_status_names_each_place_with_its_open_questions_alone(here: World) -> None:
+def test_status_names_each_place_with_its_review_and_its_open_questions(here: World) -> None:
     aside = {key: value for key, value in data()["used-things"][3]["states"][1].items()}
     aside["replaced-by"] = f"[field-place:{PLACE}]"
     questions = data()["questions"][:1]
@@ -289,11 +289,12 @@ def test_status_names_each_place_with_its_open_questions_alone(here: World) -> N
     named = [index for index, line in enumerate(lines) if line.startswith(PLACE)]
     assert len(named) == 1, lines
     at = named[0]
-    assert lines[at + 1 : at + 3] == [
+    assert lines[at + 1 : at + 4] == [
+        "not reviewed",
         "open question 1: What was the second lever for?",
         "open question 2: How long did one cup take?",
     ]
-    assert lines[at + 3].startswith(f"{OTHER_PLACE}  The till  (set aside, replaced by {PLACE}")
+    assert lines[at + 4].startswith(f"{OTHER_PLACE}  The till  (set aside, replaced by {PLACE}")
     assert sum(line.startswith("open question") for line in lines) == 2
 
 

@@ -187,13 +187,15 @@ def test_a_control_says_its_purpose_its_names_and_how_its_pieces_worked_together
     section = control(markup_of(here))
     shown = in_the_open(section)
     assert "It pressed the water through the coffee. Model not said" in shown
-    assert "Also called: Group (the trade's word); The lever group" in shown
+    [also] = classed(section, "places-also")
+    names = [read(those(each, "p")[0]) for each in those(also, "li")]
+    assert names == ["Group (the trade's word)", "The lever group ( Gaggia Classica )"]
     names = those(section, "bdi")
     assert "Gaggia Classica" in [read(each) for each in names]
     [steps] = [each for each in those(section, "ol") if "places-steps" in each.classes]
     assert [read(each) for each in those(steps, "li")] == [
-        "The barista moved a lever or a switch.",
-        "The water was pressed through the coffee.",
+        "The barista moved a lever or a switch. Not reviewed",
+        "The water was pressed through the coffee. Not reviewed",
     ]
     assert "In the guide's words" in shown and "Written anew" not in shown
 
@@ -228,7 +230,8 @@ def test_each_piece_stands_in_its_order_with_the_models_it_knows_beside_one_anot
         "The whole of it": [FAEMA, MUSEUM],
     }
     moved = cells(piece(root, "1. What the barista moved"))
-    assert "How it was worked or ran A long lever was pulled down. 1 source" in read(moved[GAGGIA])
+    worked = parts(moved[GAGGIA])["How it was worked or ran"]
+    assert in_the_open(worked) == "A long lever was pulled down. Not reviewed"
     assert "A switch was turned." in read(moved[FAEMA])
     assert "A switch was turned." not in read(moved[GAGGIA])
     assert "At The till" in in_the_open(piece(root, "2. The pump"))

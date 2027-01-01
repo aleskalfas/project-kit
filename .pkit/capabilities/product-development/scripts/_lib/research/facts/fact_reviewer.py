@@ -1,7 +1,8 @@
 """The fact reviewer's reading runs (DEC-015 points 2 and 3): the capability's agent
 `product-fact-reviewer`, started as a looking run (`looking_run`) on one file of passages, with a
-brief that names the real things, what each is for and the questions that fit it, and nothing of any
-proposal. What each run is asked is planned before any starts (`fact_plan`)."""
+brief that names the real things, what each is for, or, for a field place, what it is (DEC-017 point
+1), and the questions that fit it, and nothing of any proposal or any draft. What each run is asked
+is planned before any starts (`fact_plan`)."""
 
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ from typing import ClassVar
 
 from _lib.common import looking_run
 from _lib.common.looking_run import NO_TIME, TIMED_OUT, NoAnswer
-from _lib.research.facts import fact_answers, fact_passages
+from _lib.research.facts import fact_answers, fact_passages, fact_questions
 from _lib.research.facts.fact_answers import Said
 from _lib.research.facts.fact_limits import FactLimits
 from _lib.research.facts.fact_plan import Asked
@@ -134,6 +135,7 @@ def parts(product: str, asked: Asked, said: Said, tries: Tries) -> list[Reading]
                 product=product,
                 name=thing.name,
                 purpose=thing.purpose,
+                what=thing.what,
                 asked=thing.asked,
                 read=dict.fromkeys(thing.asked, read),
                 again=again,
@@ -149,7 +151,7 @@ def _brief(asked: Asked, limits: FactLimits) -> str:
     things = "\n".join(
         "\n".join(
             [
-                f"{number}. {thing.name}. What it is for: {thing.purpose}",
+                f"{number}. {thing.name}. {fact_questions.told(thing.purpose, thing.what)}",
                 *(f"   - `{name}`: {words}" for name, words in thing.questions.items()),
             ]
         )

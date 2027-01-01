@@ -176,7 +176,7 @@ def test_a_draft_shows_the_whole_place_and_writes_nothing_of_the_product(bare: W
 
 def test_the_yes_writes_the_place_shown_with_who_and_when_and_breaks_nothing(bare: World) -> None:
     drafted(bare, whole())
-    out = ok(bare, "place_write", PLACE, DECIDED)
+    out = ok(bare, "place_write", "--unreviewed", PLACE, DECIDED)
     assert f"Wrote the field place `{PLACE}`: `{PLACE_FILE}`." in out
     place = read(bare.root, PLACE_FILE)
     [order, lever] = place["used-things"]
@@ -205,7 +205,7 @@ def test_without_the_persons_word_the_draft_is_shown_again_and_nothing_written(
 ) -> None:
     shown = drafted(bare, whole()).out.split("\n\n")[0]
     stood = location(bare)
-    done = bare.run("place_write", PLACE)
+    done = bare.run("place_write", "--unreviewed", PLACE)
     assert done.code == 3
     assert done.out.startswith(shown)
     assert location(bare) == stood
@@ -213,10 +213,10 @@ def test_without_the_persons_word_the_draft_is_shown_again_and_nothing_written(
 
 def test_a_person_at_the_terminal_is_asked_with_the_whole_draft(bare: World) -> None:
     shown = drafted(bare, whole()).out.split("\n\n")[0]
-    refused = bare.run("place_write", PLACE, terminal=True, answers=[False])
+    refused = bare.run("place_write", "--unreviewed", PLACE, terminal=True, answers=[False])
     assert refused.code == 1
     assert not (bare.root / PLACE_FILE).exists()
-    written = bare.run("place_write", PLACE, terminal=True, answers=[True])
+    written = bare.run("place_write", "--unreviewed", PLACE, terminal=True, answers=[True])
     assert written.code == 0
     assert written.asked[0].startswith(shown)
     assert "never that a source is right" in written.asked[0]
@@ -228,7 +228,7 @@ def test_a_place_and_its_things_take_numbers_never_given_before(here: World) -> 
         here, {"name": "The till", "used-things": [{"name": "Bell"}]}, PRODUCT, "--slug", "till"
     )
     assert f"{PRODUCT}--fp-002-till--ut-001  Bell" in said(done.out)
-    ok(here, "place_write", f"{PRODUCT}--fp-002-till", DECIDED)
+    ok(here, "place_write", "--unreviewed", f"{PRODUCT}--fp-002-till", DECIDED)
     place = data()
     del place["used-things"][3]
     write(here.root, PLACE_FILE, place)
@@ -241,7 +241,7 @@ def test_words_are_written_as_they_are_shown(bare: World) -> None:
     draft = {"name": "The\n  bar\x1b[2J", "used-things": [{"name": "Lever"}]}
     out = drafted(bare, draft).out
     assert "name: The bar [2J" in said(out)
-    ok(bare, "place_write", PLACE, DECIDED)
+    ok(bare, "place_write", "--unreviewed", PLACE, DECIDED)
     assert read(bare.root, PLACE_FILE)["name"] == "The bar [2J"
 
 
@@ -264,7 +264,7 @@ def test_the_draft_the_skill_gives_as_its_example_is_taken_whole(bare: World) ->
     given = re.sub(r"report: \S+", f"report: {REPORT}", example)
     done = bare.run("place_draft", PRODUCT, "--slug", SLUG, given=given)
     assert done.code == 0, done.err
-    ok(bare, "place_write", PLACE, DECIDED)
+    ok(bare, "place_write", "--unreviewed", PLACE, DECIDED)
     assert errors(bare) == []
 
 
@@ -296,7 +296,7 @@ def test_a_change_keeps_which_parts_it_wrote_who_said_yes_and_when(here: World) 
         account={"passed-on": "does-not-apply", "purpose": stood["account"]["purpose"]},
         used_things=[{"number": 1, "went-wrong": "not-found"}],
     )
-    done = here.run("place_write", PLACE, DECIDED, who=pd.OTHER)
+    done = here.run("place_write", "--unreviewed", PLACE, DECIDED, who=pd.OTHER)
     assert done.code == 0, done.err
     place = read(here.root, PLACE_FILE)
     assert place["account"] == {**stood["account"], "passed-on": "does-not-apply"}
@@ -336,7 +336,7 @@ def test_what_would_no_longer_be_what_was_shown_is_not_written(here: World, chan
     changed(here, used_things=[{"number": 1, "purpose": [MADE, PRESSED]}])
     change(here)
     stood = location(here)
-    done = here.run("place_write", PLACE, DECIDED)
+    done = here.run("place_write", "--unreviewed", PLACE, DECIDED)
     assert done.code == 1
     assert "something else than was shown" in done.err
     assert location(here) == stood
@@ -345,15 +345,15 @@ def test_what_would_no_longer_be_what_was_shown_is_not_written(here: World, chan
 def test_a_new_place_whose_number_was_taken_meanwhile_is_not_written(bare: World) -> None:
     drafted(bare, whole())
     drafted(bare, {"name": "The till"}, PRODUCT, "--slug", "till")
-    ok(bare, "place_write", f"{PRODUCT}--fp-001-till", DECIDED)
-    done = bare.run("place_write", PLACE, DECIDED)
+    ok(bare, "place_write", "--unreviewed", f"{PRODUCT}--fp-001-till", DECIDED)
+    done = bare.run("place_write", "--unreviewed", PLACE, DECIDED)
     assert done.code == 1
     assert not (bare.root / PLACE_FILE).exists()
 
 
 @pytest.mark.parametrize("place", [PLACE, "../../../etc/passwd", PRODUCT])
 def test_a_place_no_draft_waits_for_is_not_written(bare: World, place: str) -> None:
-    done = bare.run("place_write", place, DECIDED)
+    done = bare.run("place_write", "--unreviewed", place, DECIDED)
     assert done.code == 1
     assert "place draft" in done.err
 
@@ -467,7 +467,7 @@ def test_a_question_is_answered_where_statements_say_it_and_shown_with_them(here
     [words, passage] = after(out, head, 2)
     assert words == "- It pressed the water through the coffee."
     assert passage.startswith("lever-manual: ")
-    ok(here, "place_write", PLACE, DECIDED)
+    ok(here, "place_write", "--unreviewed", PLACE, DECIDED)
     states = read(here.root, PLACE_FILE)["questions"][0]["states"]
     assert [each["state"] for each in states] == ["open", "answered"]
     assert states[-1]["by"] == pd.PERSON
@@ -483,7 +483,7 @@ def test_a_question_is_dropped_with_why_and_a_new_one_kept_after_it(here: World)
     )
     assert "2. dropped, because The time does not matter: How long did one cup take?" in said(out)
     assert "4. open: Who cleaned the machine?" in said(out)
-    ok(here, "place_write", PLACE, DECIDED)
+    ok(here, "place_write", "--unreviewed", PLACE, DECIDED)
     questions = read(here.root, PLACE_FILE)["questions"]
     assert questions[1]["states"][-1]["why"] == "The time does not matter"
     assert questions[3]["number"] == 4
@@ -519,7 +519,15 @@ def test_a_question_that_cannot_be_ended_so_is_refused(
 def test_a_used_thing_is_set_aside_with_why_what_replaces_it_and_where_it_is_named(
     here: World,
 ) -> None:
-    words = ("place_set_aside", LEVER, "--why", "It is the gauge", "--replaced-by", GAUGE)
+    words = (
+        "place_set_aside",
+        "--unreviewed",
+        LEVER,
+        "--why",
+        "It is the gauge",
+        "--replaced-by",
+        GAUGE,
+    )
     asked = here.run(*words)
     assert asked.code == 3
     assert "Step 2 of how the work ran there still names it" in asked.out
@@ -537,16 +545,21 @@ def test_a_used_thing_is_set_aside_with_why_what_replaces_it_and_where_it_is_nam
 def test_a_place_is_set_aside_for_another_and_takes_nothing_more(here: World) -> None:
     other = f"{PRODUCT}--fp-002-counter"
     drafted(here, {"name": "The counter"}, PRODUCT, "--slug", "counter")
-    ok(here, "place_write", other, DECIDED)
+    ok(here, "place_write", "--unreviewed", other, DECIDED)
     why = ("--why", "They are one", "--replaced-by", other)
-    ok(here, "place_set_aside", PLACE, *why, DECIDED)
+    ok(here, "place_set_aside", "--unreviewed", PLACE, *why, DECIDED)
     state = read(here.root, PLACE_FILE)["states"][-1]
     assert (state["state"], state["replaced-by"]) == ("set-aside", f"[field-place:{other}]")
     assert errors(here) == []
     assert "set aside" in drafted(here, {"name": "The bar"}, PLACE).err
-    assert "set aside already" in here.run("place_set_aside", LEVER, "--why", "x", DECIDED).err
+    assert (
+        "set aside already"
+        in here.run("place_set_aside", "--unreviewed", LEVER, "--why", "x", DECIDED).err
+    )
     back = ("--why", "x", "--replaced-by", PLACE)
-    assert "is set aside too" in here.run("place_set_aside", other, *back, DECIDED).err
+    assert (
+        "is set aside too" in here.run("place_set_aside", "--unreviewed", other, *back, DECIDED).err
+    )
 
 
 @pytest.mark.parametrize(
@@ -570,7 +583,7 @@ def test_what_cannot_be_set_aside_so_is_refused(
     started(here, "teahouse")
     stood = location(here)
     by = ("--replaced-by", instead) if instead else ()
-    done = here.run("place_set_aside", target, "--why", "Wrong", *by, DECIDED)
+    done = here.run("place_set_aside", "--unreviewed", target, "--why", "Wrong", *by, DECIDED)
     assert done.code == 1
     assert why in done.err, done.err
     assert location(here) == stood
@@ -590,16 +603,16 @@ def test_a_place_that_names_what_a_waiting_report_found_says_that_it_waits(
     bare: World, draft: dict[str, Any]
 ) -> None:
     drafted(bare, draft)
-    assert f"{WAITS}, nor `{PLACE_FILE}`" in ok(bare, "place_write", PLACE, DECIDED)
+    assert f"{WAITS}, nor `{PLACE_FILE}`" in ok(bare, "place_write", "--unreviewed", PLACE, DECIDED)
 
 
 def test_a_place_waits_for_nothing_once_the_person_looked_or_where_it_names_nothing(
     bare: World,
 ) -> None:
     drafted(bare, {"name": "The till"}, PRODUCT, "--slug", "till")
-    assert WAITS not in ok(bare, "place_write", f"{PRODUCT}--fp-001-till", DECIDED)
+    assert WAITS not in ok(bare, "place_write", "--unreviewed", f"{PRODUCT}--fp-001-till", DECIDED)
     ok(bare, "record_visibility", "private", DECIDED)
     ok(bare, "research_take_in_pictures", REPORT, DECIDED)
     drafted(bare, whole(), PRODUCT, "--slug", SLUG)
     second = f"{PRODUCT}--fp-002-{SLUG}"
-    assert WAITS not in ok(bare, "place_write", second, DECIDED)
+    assert WAITS not in ok(bare, "place_write", "--unreviewed", second, DECIDED)

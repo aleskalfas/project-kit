@@ -21,7 +21,7 @@ from _lib.real_use import kept_pictures
 from _lib.real_use.kept_pictures import Kept
 from _lib.real_use.models import asked_models, field_models
 from _lib.real_use.models.field_models import FieldModels
-from _lib.real_use.places import field_places, things_at_places
+from _lib.real_use.places import field_place_sureness, field_places, things_at_places
 from _lib.real_use.places.things_at_places import AtPlace
 from _lib.research import notes, research_names
 
@@ -141,7 +141,8 @@ def of_product(root: Path, held: Holdings, product: str) -> AllPictures:
     could not be told apart: where a report and its record of pictures disagree, a record has
     another shape than its schema's or no report, or a label names two pictures."""
     models = field_models.of_product(root, held, product)
-    at_places = things_at_places.by_picture(field_places.of_product(root, held, product))
+    sureness = field_place_sureness.of_product(root, held, product)
+    at_places = things_at_places.by_picture(field_places.of_product(root, held, product), sureness)
     explorations: list[Exploration] = []
     read: set[str] = set()
     for exploration_id, record in held.of_product(product, ids.EXPLORATION_NAMESPACE).items():

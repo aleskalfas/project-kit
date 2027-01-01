@@ -34,7 +34,7 @@ def of(each: Compared, comparison: Comparison, pictures: Mapping[str, Placed]) -
         [(control, [one for one in missing if one.through]) for control, missing in lacks], _parts
     )
     missing = _by_control(
-        [(control, [one for one in missing if not one.through]) for control, missing in lacks],
+        [(control, [one for one in missing if one.is_gap]) for control, missing in lacks],
         known_at_model.gaps,
     )
     known = f"{comparison_board.head('Known only of related models')}{related}" if related else ""
@@ -88,14 +88,19 @@ def _control(control: Control, each: Compared, pictures: Mapping[str, Placed]) -
 
 
 def _known(thing: ThingCompared, each: Compared, pictures: Mapping[str, Placed]) -> str:
-    """What is said of the model at `thing`, which parts do not apply to it, and the pictures."""
+    """What is said of the model at `thing`, what was left out of those parts, which do not apply to
+    it, and the pictures."""
     parts = thing.parts_at(each.id, field_places.THING_PARTS)
     at = thing.pictures.at[each.id]
     smalls = known_at_model.smalls([*(Through(one, ()) for one in at.own), *at.through], pictures)
     if not smalls and (none := known_at_model.nothing_applies(parts)):
         return none
     said = known_at_model.said(thing, each.id, field_places.THING_PARTS)
-    return f"{said}{known_at_model.gaps((), known_at_model.not_applying(parts))}{smalls}"
+    left_out = known_at_model.left_out(
+        thing, [part.key for part in parts if part.said.own or part.said.through]
+    )
+    gaps = known_at_model.gaps((), known_at_model.not_applying(parts))
+    return f"{said}{left_out}{gaps}{smalls}"
 
 
 #: How the parts of one thing that are missing are told.

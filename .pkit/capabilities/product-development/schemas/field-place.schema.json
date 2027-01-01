@@ -3,7 +3,7 @@
   "$id": "field-place.schema.json",
   "x-pkit-entry-id": "/id",
   "title": "A field place — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<product>--fp-<NNN>-<slug>.yaml` (product-development DEC-012 points 1 to 3; DEC-014 points 2 and 3): a place or a role in the field where people worked, with its account, what it was for, how the work ran there in ordered steps, and what it received from other places and passed on to them; the things used there, each a row with a number that is never given again; and its questions. Each part of the account and of a row holds statements, each citing its sources by their slugs in the product's evidence file, or one of two marks, `not-found` or `does-not-apply`. Where the product has models, a statement names those it is of, and a mark that names its own stands beside the statements of others. A part left out is not written yet, which is no error. Where sources disagree, each statement stands with its own source. What the person said yes to keeps who and the moment. It backs nothing, and nothing rests on it but what an element takes after (point 4; DEC-016 point 1). That a picture, a thing in it, a source, a model, a step's used thing, a piece and what takes the place of one set aside are there, that they are the product's own, that no part holds a statement and a mark of one model, that a piece is made of no others, that no two rows and no two questions share a number, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `field-place` namespace, each field place one entry named by its `id`, which `[field-place:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/<product>--fp-<NNN>-<slug>.yaml` (product-development DEC-012 points 1 to 3; DEC-014 points 2 and 3; DEC-017 points 3 and 7): a place or a role in the field where people worked, with its account, what it was for, how the work ran there in ordered steps, and what it received from other places and passed on to them; the things used there, each a row with a number that is never given again; and its questions. Each part of the account and of a row holds statements, each citing its sources by their slugs in the product's evidence file, or one of two marks, `not-found` or `does-not-apply`. Where the product has models, a statement names those it is of, and a mark that names its own stands beside the statements of others. A part left out is not written yet, which is no error. Where sources disagree, each statement stands with its own source. What the person said yes to keeps who and the moment. What they kept against the place's fact review, or left out though that would mislead, stands beside the parts with their why; the review itself lies in a file beside this one, and how sure a statement is is worked out from it, never written. It backs nothing, and nothing rests on it but what an element takes after (point 4; DEC-016 point 1). That a picture, a thing in it, a source, a model, a step's used thing, a piece and what takes the place of one set aside are there, that they are the product's own, that no part holds a statement and a mark of one model, that a piece is made of no others, that no two rows and no two questions share a number, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `field-place` namespace, each field place one entry named by its `id`, which `[field-place:<id>]` names (COR-029 point 6). Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -68,6 +68,44 @@
         "passed-on": {
           "description": "What it passed on to other places.",
           "$ref": "#/$defs/part"
+        },
+        "kept-against": {
+          "description": "What of it the person kept against its fact review, each with their why (DEC-017 point 7).",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/kept-against"
+              },
+              {
+                "properties": {
+                  "part": {
+                    "$ref": "#/$defs/account-part"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "left-out": {
+          "description": "What the person left out of it though its fact review found that this would mislead, each with their why (DEC-017 point 3).",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/left-out"
+              },
+              {
+                "properties": {
+                  "part": {
+                    "$ref": "#/$defs/account-part"
+                  }
+                }
+              }
+            ]
+          }
         }
       },
       "minProperties": 1
@@ -193,6 +231,123 @@
     }
   },
   "$defs": {
+    "account-part": {
+      "description": "A part of the account.",
+      "enum": [
+        "purpose",
+        "steps",
+        "received",
+        "passed-on"
+      ]
+    },
+    "thing-part": {
+      "description": "A part of a used thing that a fact review judges, or what it keeps beside its parts.",
+      "enum": [
+        "purpose",
+        "how-worked",
+        "acted-on",
+        "showed-effect",
+        "went-wrong",
+        "other-names",
+        "worked-together"
+      ]
+    },
+    "kept-against": {
+      "description": "A statement, another name, a step of how pieces worked together or a mark that the person kept against its fact review, as it stood then, with their why. Once the place says it otherwise, it is of nothing that stands. It stands beside the parts, since a part that is a bare mark holds no list.",
+      "type": "object",
+      "required": [
+        "part",
+        "why",
+        "by",
+        "at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "part": {
+          "description": "The part it stands in."
+        },
+        "words": {
+          "description": "Its words, or the other name.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "mark": {
+          "$ref": "#/$defs/mark"
+        },
+        "holds-for": {
+          "description": "Its limit, where it holds only for some.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "models": {
+          "$ref": "product-shapes.schema.json#/$defs/models-of"
+        },
+        "sources": {
+          "description": "The sources it cited, each by its slug.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "product-shapes.schema.json#/$defs/study-slug"
+          }
+        },
+        "why": {
+          "description": "Why it is kept all the same, in the person's words.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "by": {
+          "description": "Who said so.",
+          "$ref": "product-shapes.schema.json#/$defs/person"
+        },
+        "at": {
+          "description": "The moment they said so.",
+          "$ref": "product-shapes.schema.json#/$defs/moment"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "words"
+          ]
+        },
+        {
+          "required": [
+            "mark"
+          ]
+        }
+      ]
+    },
+    "left-out": {
+      "description": "Something the person left out though that would mislead. It is shown beside its part wherever that part is shown.",
+      "type": "object",
+      "required": [
+        "part",
+        "words",
+        "why",
+        "by",
+        "at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "part": {
+          "description": "The part that lacks it. A thing the work went by that the place lacks is left out of the account's `steps`."
+        },
+        "words": {
+          "description": "What is left out, in the guide's words, never the review's.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "why": {
+          "description": "Why it is left out all the same, in the person's words.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "by": {
+          "description": "Who said so.",
+          "$ref": "product-shapes.schema.json#/$defs/person"
+        },
+        "at": {
+          "description": "The moment they said so.",
+          "$ref": "product-shapes.schema.json#/$defs/moment"
+        }
+      }
+    },
     "mark": {
       "description": "What a part holds in place of statements: `not-found`, where no passage kept for the product says it, or, for the pictures, no field picture kept for it shows the thing; or `does-not-apply`, as what a gauge acted on. Alone, it stands for the whole part: `does-not-apply` holds for every model, those added later too, and `not-found` reads *not asked yet* once the product has models.",
       "enum": [
@@ -427,6 +582,44 @@
                 }
               }
             }
+          }
+        },
+        "kept-against": {
+          "description": "What of it the person kept against its fact review, each with their why (DEC-017 point 7).",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/kept-against"
+              },
+              {
+                "properties": {
+                  "part": {
+                    "$ref": "#/$defs/thing-part"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "left-out": {
+          "description": "What the person left out of it though its fact review found that this would mislead, each with their why (DEC-017 point 3).",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/left-out"
+              },
+              {
+                "properties": {
+                  "part": {
+                    "$ref": "#/$defs/thing-part"
+                  }
+                }
+              }
+            ]
           }
         },
         "states": {

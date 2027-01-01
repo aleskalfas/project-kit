@@ -77,7 +77,7 @@ PM_CONFIG = (
 )
 
 #: The jobs of the workflow, the slices among them, and the parts `checks` judges.
-SLICES = 3
+SLICES = 4
 SLICE_JOBS = [f"slice-{i}" for i in range(1, SLICES + 1)]
 JOBS = ["decide", "quick", "rest", *SLICE_JOBS, "checks"]
 DRAWINGS = "drawings"

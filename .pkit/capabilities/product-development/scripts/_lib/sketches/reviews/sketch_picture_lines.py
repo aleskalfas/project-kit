@@ -14,6 +14,7 @@ from typing import Any
 
 from _lib.common.model import Holdings, Record
 from _lib.common.phrasing import count
+from _lib.research.facts import fact_quote_lines
 from _lib.sketches import sketches
 from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.reviews import sketch_picture_reviews, sketch_review_lines
@@ -38,7 +39,7 @@ def review_lines(review: PictureReview, indent: str = "") -> list[str]:
     lines = [f"{indent}{summary(review)}"]
     for each in review.found:
         lines.append(f"{indent}  {each.told}")
-        lines += sketch_review_lines.quote_lines(each.quotes, f"{indent}    ")
+        lines += fact_quote_lines.of(each.quotes, f"{indent}    ")
     lines += [f"{indent}  not looked at: {each}" for each in review.not_seen]
     return [*lines, *sketch_review_lines.not_taken_in(review.data, f"{indent}  ")]
 

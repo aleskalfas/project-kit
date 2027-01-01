@@ -1,0 +1,19 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  What a sketcher is given of a real thing now says how sure each line is, and
+  you are told when something your element takes after turns out doubtful
+  (#4418, DEC-016 points 2 and 4, DEC-017 points 3 and 5). Say a product's knob
+  takes after the wheel of an old oil lamp, since "a slow turn raised the flame".
+  Months later a reviewer reads the passages and goes against that line. The
+  link then needs a look, `pkit product status` says which line it is, and no
+  sketcher starts on a request that brings it, until you say that it still holds
+  or change it. A line that was contested when you wrote the link asks for
+  nothing, since you knew. Before you say yes to a sketch request, each line
+  reads "on one site", "sources disagree", "contested" or "not reviewed". Beside
+  the lines of a part stands what you left out of it though that would mislead,
+  in the guide's words. And it says once how many of the lines no reviewer
+  judged. The sketch explorer shows the same. Links and requests you have stay as
+  they are, and none asks for a look by itself.

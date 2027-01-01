@@ -14,6 +14,7 @@ from typing import Any
 from _lib.common.model import Holdings
 from _lib.common.writes import Refused
 from _lib.records.shaping.shaping_writes import quoted
+from _lib.records.words import words_of
 from _lib.sketches.requests import sketch_drawable, sketch_request_writes
 from _lib.sketches.requests import sketch_requests as requests
 
@@ -97,7 +98,7 @@ def _read(
     element with no state or given twice, and one the product does not hold or that is retired."""
     if not (number.isascii() and number.isdigit() and int(number) > 0):
         raise Refused(f"`{FLAG}` begins with a frame's number, from 1, and `{number}` is none")
-    words = sketch_request_writes.words_of(FLAG, happens)
+    words = words_of(FLAG, happens)
     if len(states) % 2:
         raise Refused(
             f"frame {number} gives `{states[-1]}` no state: after what happens come an element's "
