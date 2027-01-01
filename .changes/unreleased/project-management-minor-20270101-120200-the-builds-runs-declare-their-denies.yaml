@@ -1,0 +1,12 @@
+component: project-management
+kind: minor
+requires_backbone: release
+custom:
+  category: Added
+body: >
+  `permissions/runs.yaml` declares what the runs of `build-task` are denied:
+  writing to the work tracker, pushing or changing a remote, starting an
+  agent, sending a message to another session, and each command of this
+  capability that writes (DEC-063 point 4). `pkit agents rules
+  project-management:build-task` shows them. The command itself is not built
+  yet, so nothing starts such a run.

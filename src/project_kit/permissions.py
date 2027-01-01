@@ -106,6 +106,21 @@ def projection_core(target_root: Path) -> Any:
     return _projection_mod(target_root)
 
 
+def refused_calls_core(target_root: Path) -> Any:
+    """The target tree's reading of which refused calls a run's own denies refuse
+    (`.pkit/permissions/refused_calls.py`, ADR-134 point 3), for the run command, at the
+    commit the run's rules came from. A tree that holds none raises `PermissionsError`."""
+    path = target_root / ".pkit" / "permissions" / "refused_calls.py"
+    if not path.is_file():
+        raise PermissionsError(f"the reading of refused calls is not at {path}.")
+    spec = importlib.util.spec_from_file_location("pkit_perm_refused_calls", path)  # noqa: TID251  # the tree's own core, as `_decide_mod` loads it
+    if spec is None or spec.loader is None:
+        raise PermissionsError(f"the reading of refused calls cannot be loaded from {path}.")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _load_model(target_root: Path) -> dict[str, Any]:
     catalog = _load_catalog(target_root)
     return _decide_mod(target_root).load_model(str(target_root), catalog)

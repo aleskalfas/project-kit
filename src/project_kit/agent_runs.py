@@ -456,7 +456,7 @@ def run_agent(target_root: Path, request: Request) -> AgentRun:
         stdin=json.dumps(request.as_json()).encode("utf-8"),
         grace_seconds=END_GRACE_SECONDS,
     )
-    return _read(request.agent, found.adapter, run)
+    return read_answer(request.agent, found.adapter, run)
 
 
 def _refused(
@@ -494,40 +494,54 @@ def _unconfined_root(target_root: Path, folder: Path) -> Path:
     return target_root
 
 
-def _runner_of(root: Path, request: Request) -> Runner | AgentRun:
-    """The one runner the adapters registered in the project at `root` register, or
-    the refusal that says why there is none to run."""
+class NoRunner(Exception):
+    """No one runner is registered to run an agent, and why. `adapter` names the one whose
+    runner cannot be run, where it is an adapter's fault."""
+
+    def __init__(self, reason: str, adapter: str | None = None) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.adapter = adapter
+
+
+def the_runner(root: Path) -> Runner:
+    """The one runner the adapters registered in the project at `root` register. Raises
+    `NoRunner`, which says why there is none to run."""
     runners, adapters = find_runners(root)
     if not runners:
         named = ", ".join(adapters) if adapters else "none is registered"
-        return _refused(
-            request,
+        raise NoRunner(
             f"no registered adapter registers an agent runner (the `{RUNNER_REFERENCE}` "
-            f"command); registered adapters: {named}",
+            f"command); registered adapters: {named}"
         )
     if len(runners) > 1:
         named = ", ".join(runner.adapter for runner in runners)
-        return _refused(
-            request,
+        raise NoRunner(
             f"more than one registered adapter registers an agent runner: {named}. A "
-            "project runs its agents through one adapter's runner",
+            "project runs its agents through one adapter's runner"
         )
     [runner] = runners
     if not runner.script.is_file():
-        return _refused(
-            request,
+        raise NoRunner(
             f"the runner `{runner.adapter}` registers, {runner.script}, does not exist",
-            runner=runner.adapter,
+            runner.adapter,
         )
     folder = (root / ".pkit" / "adapters" / runner.adapter).resolve()
     if not runner.script.resolve().is_relative_to(folder):
-        return _refused(
-            request,
+        raise NoRunner(
             f"the runner `{runner.adapter}` registers, {runner.script}, lies outside "
             "the adapter's folder",
-            runner=runner.adapter,
+            runner.adapter,
         )
     return runner
+
+
+def _runner_of(root: Path, request: Request) -> Runner | AgentRun:
+    """The runner of the project at `root` (`the_runner`), or the request's refusal."""
+    try:
+        return the_runner(root)
+    except NoRunner as none:
+        return _refused(request, none.reason, runner=none.adapter)
 
 
 def _run_confined(target_root: Path, request: Request) -> AgentRun:
@@ -572,7 +586,7 @@ def _run_in_review_clone(target_root: Path, request: Request, review: ReviewerCl
                 stdin=json.dumps(payload).encode("utf-8"),
                 grace_seconds=END_GRACE_SECONDS,
             )
-            return _read(request.agent, found.adapter, run)
+            return read_answer(request.agent, found.adapter, run)
     except agent_confinement.Refused as refused:
         return _refused(request, refused.reason, cause=refused.cause)
 
@@ -629,7 +643,7 @@ def _run_in(made: Confinement, request: Request) -> AgentRun:
         stdin=json.dumps(payload).encode("utf-8"),
         grace_seconds=END_GRACE_SECONDS,
     )
-    answered = _read(request.agent, found.adapter, run)
+    answered = read_answer(request.agent, found.adapter, run)
     check = agent_confinement.check(made.clone, before)
     check = check.with_refusals(agent_confinement.copy_files(made.workspace, files_to))
     return dataclasses.replace(
@@ -643,7 +657,7 @@ def _run_in(made: Confinement, request: Request) -> AgentRun:
     )
 
 
-def _read(agent: str, adapter: str, run: command_runner.CommandRun) -> AgentRun:
+def read_answer(agent: str, adapter: str, run: command_runner.CommandRun) -> AgentRun:
     """The run's document from the runner's run: its answer, or what ended it."""
     named = f"the runner `{adapter}`"
     if run.ending is Ending.ANSWERED:

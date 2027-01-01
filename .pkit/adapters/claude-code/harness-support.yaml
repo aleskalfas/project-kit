@@ -125,31 +125,31 @@ requirements:
   unattended-working-run:
     grade: at-cost
     cost: >-
-      Holds on Linux with bubblewrap, and only where the run leaves Claude
-      Code's scrub of sign-in variables off, as ADR-105 has the runner do on
-      this release. A working run is to hide the harness's sign-in from its
-      programs by the means the adapter declares the probe of the means
-      confirmed, and is refused where a route to the sign-in stays open, a
-      run as root and a run whose environment carries a proxy's password among
-      them (ADR-120); until the working form builds that, no working run
-      builds a Task (ADR-105 point 3).
+      Holds on Linux with bubblewrap and the sandbox runtime the checks run
+      in, and only where the run leaves Claude Code's scrub of sign-in
+      variables off (ADR-105). The runner's working form hides the harness's
+      sign-in from the run's programs by the means the adapter declares the
+      probe of the means confirmed, and refuses a run where a route to the
+      sign-in stays open, a run as root among them (ADR-120).
       With the scrub on, the harness forces its own permission mode and
       widens the sandbox's writes. macOS is not
       probed, so it has no grade here. The producer agent's build in such a
       run, and a check's sandbox with no harness, are not confirmed yet, so
-      the grade covers only what the probe ran.
-    # The versions the probe of ADR-073 point 11 ran on. The runner's working
-    # form is not built yet; once it is, this bound is its tested range, as
-    # the confined run's is.
-    harness_versions: ["2.1.303", "2.1.303"]
+      the grade covers only what the probe by hand ran.
+    # The runner's tested range of the working form on Linux, empty until the
+    # adapter's author widens it after probe-working-run.py passes (ADR-134
+    # point 5). Widen both together.
+    harness_versions: []
     evidence: >-
-      The probe of ADR-073 point 11, on 29 October, on Linux with bubblewrap
-      0.12.0: runs of `claude -p` with no settings sources, inline settings,
+      The probe of ADR-073 point 11, by hand, on 29 October, on Claude Code
+      2.1.303 on Linux with bubblewrap 0.12.0, before the working form was
+      built: runs of `claude -p` with no settings sources, inline settings,
       `dontAsk` and the sandbox on. Without the scrub, writes went to the
       run's folder only. Its results, on #2289, do not yet cover the producer
       agent's build or the checks' sandbox with no harness. The adapter's
       README, "The probe of a working run", lists each fact they confirm and
-      how it was checked.
+      how it was checked. The probe of the form as built,
+      probe-working-run.py, waits for a person to run it.
   session-loads-rules:
     grade: at-cost
     cost: >-
@@ -165,7 +165,7 @@ requirements:
       below the project's root whose person declined the external imports.
       A confined run loads no CLAUDE.md, and holds every layer's rules all the
       same: the adapter's runner ends the agent's instructions with them
-      (ADR-123). Unobserved: whether a session in a worktree under
+      (ADR-123). So does a working run, its rules the default branch's. Unobserved: whether a session in a worktree under
       `.claude/worktrees/` also loads the main checkout's files beside its own,
       and whether a confined run's rules hold after the harness shortens its
       context. The adopter keeps
@@ -179,12 +179,8 @@ requirements:
       Claude Code's documentation of memory files, subagents, settings and the
       Agent SDK, read on 29 October 2026. No session has been observed holding
       an imported capability file yet, so the answer vouches for no version.
-      Apart from the cost, a known gap of the adapter's own runner: a builder's
-      working run, not built yet, loads no settings file, so it holds no
-      layer's rules, core's included, until its instructions carry them as a
-      confined run's do. The gap comes from how the adapter starts a run, not
-      from the harness, so nothing an adopter keeps closes it; #2290 takes it
-      up.
+      Whether a working run's rules reach the model waits for a person to run
+      probe-working-run.py.
   session-agent-withheld-tools:
     grade: at-cost
     cost: >-

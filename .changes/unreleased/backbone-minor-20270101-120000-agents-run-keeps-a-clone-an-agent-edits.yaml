@@ -1,0 +1,19 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit agents run` takes a third form, a working run: with `--task`, it runs
+  an agent that edits and commits in a sandboxed clone the backbone makes,
+  keeps for the run's caller and checks after (ADR-073, ADR-134). Its runner,
+  settings, hook, permission model, definition and operational rules come from
+  the default branch's head the caller names, and none from the clone. Each
+  process is held until the caller has its name, and each refused call says
+  whether the command's own denies refuse it. Three calls beside it start no
+  agent: `pkit agents can-start` names every cause that would refuse such a
+  run, `pkit agents check-build` runs a build's checks in the kept clone with
+  no sign-in, and `pkit agents kept-run` says what is kept of a Task's runs
+  and takes the caller's word, which alone removes a clone. `pkit agents
+  rules` shows a working run's denies, and its JSON gains `form`. No
+  capability's command starts a working run yet, and the Claude Code adapter's
+  range for it ships empty, so each is refused.

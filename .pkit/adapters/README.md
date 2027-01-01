@@ -312,10 +312,11 @@ A command that starts an agent nobody can answer during its run never calls a ha
 
 **The levels of `effort`** are `low`, `medium`, `high`, `xhigh` and `max`, the named levels Claude Code takes ([the Claude Code adapter's README, "`deploy-agents.sh`"](claude-code/README.md#deploy-agentssh)). A runner passes a level, where one is set, to its harness in that harness's own terms. That level wins over the effort the agent's definition sets.
 
-The request then takes one of two forms:
+The request then takes one of three forms:
 
 - **Unconfined,** the form of the review command's runs, and of a drift command's fixers where the confined form does not hold them. It holds `folder`, an absolute path, where the run runs under the person's and the project's settings.
 - **Confined,** the form every fixer's run takes where that form is built and the harness holds it. It has no `folder` and no `local_settings_from`. It holds `confined`, an object the backbone fills in once it has made the run's clone, and `carried_rules`, the text the agent's instructions end with.
+- **Working,** the form of a run that edits and commits, for a build. It holds `working`, and `carried_rules` where it starts an agent ("The working request" below).
 
 An unconfined request may also hold this key:
 
@@ -409,7 +410,43 @@ A start report that does not match the run's settings ends the run at once, as `
   - the part of the offline marker a command reads, `PKIT_OFFLINE`, kept in the harness's environment where the backbone set it. So the run is held offline.
   - the shell writing only the workspace, and reaching no host
 
-What the backbone does around a confined run, and the command itself, are [the CLI reference's, "Agent runs"](../cli/README.md#agent-runs) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->. The Claude Code adapter's runner is `run-agent.py` ([its README, "The agent runner"](claude-code/README.md#the-agent-runner-run-agentpy)).
+<a id="the-working-request"></a>
+
+**The working request.** A request with `working` is about a run in a clone the backbone keeps for the run's caller ([ADR-134](../../tech-docs/architecture/decisions/ADR-134-working-run-calls.md)). Each of its folders is absolute, and the runner it goes to is the one the default branch's head registers, run from that head. Its `action` says what is asked:
+
+| `action` | What the runner does |
+|---|---|
+| `run` | starts the agent in the clone, and ends what is left of it once it ends |
+| `ask` | names each cause that would refuse the run or a check of it, and starts no agent |
+| `checks` | runs a build's checks in the clone, in the run's sandbox, with no agent and no sign-in |
+| `end` | ends what is left of a run and of its checks |
+
+Every action's `working` holds these keys:
+
+- `project_root`: the caller's clone, which no command of the run may read.
+- `head`: the folder that holds the default branch's `.pkit` and its harness's own folder, where the runner reads everything that shapes the run.
+- `folder` and `records`: the folder for the run's settings, and the one that holds every run's.
+- `clone`: the clone the run edits, or `null` where `ask` is for a first run.
+- `hosts` and `tracker_host`: the hosts the run may reach, and the work tracker's, which no listed host may reach.
+- `session_id`: the session to resume, or `null`.
+
+A `run` and an `ask` add three keys. `denies` holds native denies, in the form `rules` takes above. `allow_once` is one rule in the harness's own form, or `null`. `pkit_folder` is as in a confined run.
+
+A `run` adds `run_id`, `progress`, the file each event goes to, `idle_seconds`, `resume` and `exchange`. A `checks` adds `run_id`, `checks`, each `name`, `command` and `limit_seconds`, and `exchange`. An `end` adds `run_id`.
+
+`exchange` is the number of a socket the runner inherits. The runner starts the harness, and each check, held. It writes `{"what", "pid"}` there, one JSON object on a line, and lets the process go only on the answer `{"go": true}`. Where the stream ends first, the process runs nothing.
+
+The answer adds `working`, an object:
+
+- `causes`: each cause that refuses what was asked, never only the first.
+- `nothing_left`: `true` only where the runner confirmed that no process of the run or of its checks is left.
+- `session_id`: the harness's session, or `null` where the harness never started.
+- `checks`: for each check `name`, `ending` (`passed`, `failed`, `timed-out` or `did-not-run`), `exit_code`, `output` and `reason`. A check whose sandbox did not start never reads as passed.
+- `refused_calls_unread`: why the harness's report of the calls it refused cannot be read whole, or `null`.
+
+A runner that does not know this form refuses the request, as one with any other key.
+
+What the backbone does around a confined or a working run, and the commands themselves, are [the CLI reference's, "Agent runs"](../cli/README.md#agent-runs) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->. The Claude Code adapter's runner is `run-agent.py` ([its README, "The agent runner"](claude-code/README.md#the-agent-runner-run-agentpy)).
 
 ## Harness requirements
 

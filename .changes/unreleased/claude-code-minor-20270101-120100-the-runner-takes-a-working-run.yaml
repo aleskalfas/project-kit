@@ -1,0 +1,18 @@
+component: claude-code
+kind: minor
+requires_backbone: release
+custom:
+  category: Added
+body: >
+  The runner takes a working run: an agent that edits and commits in the clone
+  the backbone keeps (ADR-073 points 1 to 5, ADR-134). It starts the harness
+  with no settings sources, the definition passed on its command line,
+  `dontAsk`, the sandbox failing closed and memory off, hides the harness's
+  sign-in from the run and its checks, ends what is left of both, and runs a
+  build's checks in the sandbox runtime, `srt`, with no harness. The
+  permission hook takes `--model-root` and `--subject`, so such a run is
+  judged by the default branch's model. The form has a tested range of its own
+  for each platform, which ships empty: no working run starts until the
+  adapter's author widens it, once the new probe, `probe-working-run.py`,
+  passes on Linux. `harness-support.yaml` vouches for no version of
+  `unattended-working-run` until then.

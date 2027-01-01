@@ -45,11 +45,11 @@ def _tree(
     return root
 
 
-def _invoke(root: Path, payload: dict) -> tuple[int, dict | None]:
-    """Run the hook with `payload` on stdin; return (exit_code, parsed stdout
-    or None when the hook abstained with no output)."""
+def _invoke(root: Path, payload: dict, *words: str) -> tuple[int, dict | None]:
+    """Run the hook with `payload` on stdin and `words` on its command line; return
+    (exit_code, parsed stdout or None when the hook abstained with no output)."""
     proc = subprocess.run(
-        [sys.executable, str(HOOK)],
+        [sys.executable, str(HOOK), *words],
         input=json.dumps(payload),
         capture_output=True,
         text=True,
@@ -130,6 +130,34 @@ def test_hook_subagent_subject(tmp_path):
         },
     )
     assert _decision(parsed) == "allow"
+
+
+def test_a_working_runs_hook_judges_by_the_heads_model_and_for_its_agent(tmp_path):
+    """ADR-073 point 2: the registration names the default branch's head and the agent. The
+    clone's own model, which the agent can edit, judges nothing, and the clone is still the
+    project a path is held against."""
+    grant = (
+        "schema_version: 1\n"
+        "grants:\n"
+        "  - subject: {subject}\n"
+        '    privilege: "[privilege-catalog:vcs]"\n'
+        "    effect: {effect}\n"
+    )
+    head = _tree(tmp_path / "head", grants=grant.format(subject="agent:builder", effect="deny"))
+    clone = _tree(tmp_path / "clone", grants=grant.format(subject="operator", effect="allow"))
+    call = {
+        "tool_name": "Bash",
+        "tool_input": {"command": "git status"},
+        "cwd": str(clone),
+        "agent_type": "pkit-run-0011",
+    }
+    named = ("--model-root", str(head), "--subject", "agent:builder")
+    assert _decision(_invoke(clone, call)[1]) != "deny"
+    assert _decision(_invoke(clone, call, *named)[1]) == "deny"
+    writes = {"tool_name": "Write", "tool_input": {"file_path": str(clone / "a")}}
+    assert _invoke(clone, writes, *named)[1] is None
+    writes["tool_input"] = {"file_path": str(head / "a")}
+    assert _decision(_invoke(clone, writes, *named)[1]) == "ask"
 
 
 def test_hook_fails_open_on_malformed_payload(tmp_path):

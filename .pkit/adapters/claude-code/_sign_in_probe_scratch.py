@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+import _runner_files as runner_files
 import _sign_in_probe_inside
 from _sign_in import CLOUD_FOLDERS
 from _sign_in_probe_inside import STAND_IN_PREFIX, digest, stand_in
@@ -35,11 +36,7 @@ ADAPTER_PATH = (".pkit", "adapters", "claude-code")
 RUNNER = "run-agent.py"
 ADAPTER_FILES = (
     RUNNER,
-    "_shared_folders.py",
-    "_sign_in.py",
-    "_sign_in_links.py",
-    "_temp_link.py",
-    "_carried_rules.py",
+    *runner_files.MODULES,
     "_resolve_agent.py",
     "tool-access.json",
 )

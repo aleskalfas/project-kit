@@ -87,6 +87,7 @@ import _instruction_probe_facts as instruction_facts
 import _instruction_probe_person as person_file
 import _instruction_probe_plant as planting
 import _probe_ending as ending
+import _runner_files as runner_files
 
 #: The adapter's folder, and the tree that holds it, whose files the probe copies.
 HERE = Path(__file__).resolve().parent
@@ -102,11 +103,7 @@ RUNNER = "run-agent.py"
 #: reader of capability records, which the picker loads.
 COPIED = (
     (".pkit", "adapters", "claude-code", RUNNER),
-    (".pkit", "adapters", "claude-code", "_shared_folders.py"),
-    (".pkit", "adapters", "claude-code", "_sign_in.py"),
-    (".pkit", "adapters", "claude-code", "_sign_in_links.py"),
-    (".pkit", "adapters", "claude-code", "_temp_link.py"),
-    (".pkit", "adapters", "claude-code", "_carried_rules.py"),
+    *((".pkit", "adapters", "claude-code", name) for name in runner_files.MODULES),
     (".pkit", "adapters", "claude-code", "_resolve_agent.py"),
     (".pkit", "adapters", "claude-code", "tool-access.json"),
     (".pkit", "adapters", "claude-code", "package.yaml"),

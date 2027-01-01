@@ -310,7 +310,7 @@ def _refuse_in_a_temp_folder(resolved: Path) -> None:
 def _working_trees(project_root: Path) -> list[Path]:
     """Every working tree of the repository at `project_root`, resolved. Raises
     `Refused` when git cannot list them, since the run root cannot then be judged."""
-    listed = _git(project_root, "worktree", "list", "--porcelain", timeout=60)
+    listed = run_git(project_root, "worktree", "list", "--porcelain", timeout=60)
     if isinstance(listed, str):
         raise Refused(f"the working trees of the repository cannot be listed: {listed}")
     return [
@@ -485,7 +485,7 @@ def _git_environment() -> dict[str, str]:
     return env
 
 
-def _git(cwd: Path, *args: str, timeout: float = GIT_TIMEOUT_SECONDS) -> str | list[str]:
+def run_git(cwd: Path, *args: str, timeout: float = GIT_TIMEOUT_SECONDS) -> str | list[str]:
     """Run git with `args` from `cwd`, with no hook, in `_git_environment`. Its
     standard output as lines when it exits 0; else why it failed, as one string."""
     try:
@@ -515,7 +515,7 @@ def _git(cwd: Path, *args: str, timeout: float = GIT_TIMEOUT_SECONDS) -> str | l
 
 def holds_commit(project_root: Path, commit: str) -> bool:
     """Whether the repository at `project_root` holds the commit `commit`."""
-    return not isinstance(_git(project_root, "cat-file", "-e", f"{commit}^{{commit}}"), str)
+    return not isinstance(run_git(project_root, "cat-file", "-e", f"{commit}^{{commit}}"), str)
 
 
 def make_clone(project_root: Path, commit: str, clone: Path) -> None:
@@ -524,7 +524,7 @@ def make_clone(project_root: Path, commit: str, clone: Path) -> None:
     The clone shares no object file with the repository, by link or by reference.
     Raises `Refused` when it cannot be made, holds no such commit, borrows objects
     from elsewhere, or its HEAD does not name the commit after the checkout."""
-    cloned = _git(
+    cloned = run_git(
         clone.parent,
         "clone",
         "--quiet",
@@ -539,13 +539,13 @@ def make_clone(project_root: Path, commit: str, clone: Path) -> None:
     if isinstance(cloned, str):
         raise Refused(f"the run's clone cannot be made: {cloned}")
     if not holds_commit(clone, commit):
-        fetched = _git(clone, "fetch", "--quiet", "--no-tags", "origin", commit)
+        fetched = run_git(clone, "fetch", "--quiet", "--no-tags", "origin", commit)
         if isinstance(fetched, str) or not holds_commit(clone, commit):
             why = fetched if isinstance(fetched, str) else "the fetch did not bring it"
             raise Refused(f"the run's clone does not hold the commit {commit}: {why}")
     if os.path.lexists(clone / ".git" / "objects" / "info" / "alternates"):
         raise Refused("the run's clone borrows objects from another repository")
-    checked = _git(
+    checked = run_git(
         clone, "-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", commit
     )
     if isinstance(checked, str):
@@ -739,13 +739,13 @@ def record(clone: Path) -> State:
     _record_under(str(clone), "", entries, unread, shallow=frozenset({".git", WORKSPACE}))
     git = clone / ".git"
     for name in GIT_FILES:
-        _record_entry(git / name, f".git/{name}", entries, unread)
+        record_entry(git / name, f".git/{name}", entries, unread)
     for name in REFERENCES:
-        _record_entry(git / name, f".git/{name}", references, unread)
+        record_entry(git / name, f".git/{name}", references, unread)
     return State(entries, references, tuple(unread))
 
 
-def _record_entry(path: Path, name: str, into: dict[str, str], unread: list[str]) -> None:
+def record_entry(path: Path, name: str, into: dict[str, str], unread: list[str]) -> None:
     """Record the entry at `path` as `name`, and everything under it when it is a
     folder. An entry that does not exist is not recorded."""
     if not os.path.lexists(path):
@@ -775,7 +775,7 @@ def _record_under(
         try:
             listing = sorted(os.scandir(path), key=lambda entry: entry.name)
         except OSError as exc:
-            unread.append(f"{_shown(prefix or '.')}: {exc.strerror or exc}")
+            unread.append(f"{shown(prefix or '.')}: {exc.strerror or exc}")
             continue
         for entry in listing:
             name = f"{prefix}/{entry.name}" if prefix else entry.name
@@ -805,7 +805,7 @@ def _described(path: str, name: str, unread: list[str]) -> str | None:
             return f"file {mode} {_hash(path, held)}"
         return f"other {kind:o} {mode}"
     except OSError as exc:
-        unread.append(f"{_shown(name)}: {exc.strerror or exc}")
+        unread.append(f"{shown(name)}: {exc.strerror or exc}")
         return None
 
 
@@ -832,26 +832,26 @@ def check(clone: Path, before: State) -> Check:
         if was == now:
             continue
         if was is None:
-            changes.append(f"appeared: {_shown(name)}")
+            changes.append(f"appeared: {shown(name)}")
         elif now is None:
-            changes.append(f"removed: {_shown(name)}")
+            changes.append(f"removed: {shown(name)}")
         else:
-            changes.append(f"changed: {_shown(name)}")
+            changes.append(f"changed: {shown(name)}")
     for name in sorted(before.references.keys() | after.references.keys()):
         was, now = before.references.get(name), after.references.get(name)
         if was == now:
             continue
         if was is None:
-            changes.append(f"reference appeared: {_shown(name)}")
+            changes.append(f"reference appeared: {shown(name)}")
         elif now is None:
-            changes.append(f"reference removed: {_shown(name)}")
+            changes.append(f"reference removed: {shown(name)}")
         else:
-            changes.append(f"reference moved: {_shown(name)}")
+            changes.append(f"reference moved: {shown(name)}")
     changes.extend(f"unreadable: {line}" for line in after.unread)
     return Check(BREACH if changes else CLEAN, tuple(changes))
 
 
-def _shown(name: str) -> str:
+def shown(name: str) -> str:
     """A path as a line of the check shows it: as it is, or quoted with its escapes
     where it holds a character that is not printable, so it stays one line."""
     return name if name.isprintable() else repr(name)
@@ -919,7 +919,7 @@ class _Copy:
     refused: list[str] = field(default_factory=list[str])
 
     def refuse(self, name: str, why: str) -> None:
-        self.refused.append(f"refused: {_shown(name)}: {why}")
+        self.refused.append(f"refused: {shown(name)}: {why}")
 
     def folder(self, handle: int, target: Path, rel: str, depth: int) -> None:
         """Copy what the open folder `handle` holds into `target`. `rel` names the

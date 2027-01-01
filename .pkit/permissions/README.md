@@ -506,6 +506,11 @@ A command that starts agents nobody can answer during their runs may confine eac
 
 Where the projection cannot tell that two recognizers never match the same call, it takes them to match the same call.
 
+**A working run's rules are denies alone.** Some commands start an agent that edits and commits, as project-management's build is to. Such a command declares no deny with an exception, so nothing in its run is an allowlist. Its run is allowed what the project's own permission rules allow at the default branch's head, and these denies take calls from that. The backbone refuses a run whose command declares a deny that no native rule can name whole.
+
+- **The mark.** The run command says of each refused call whether these denies refuse it (`.pkit/permissions/refused_calls.py`). The mark is `refused`, `not-refused` or `cannot-tell`. The last is for a call that hides what it runs, as one through a shell, an interpreter or a substitution may. A caller counts `cannot-tell` as refused by them.
+- **What a native deny misses:** the harness matches the words a command starts with, so `git -C <folder> push` passes the deny of `git push`. The run's sandbox, which reaches no remote, stops it, and the mark still names it.
+
 `pkit agents rules <capability>:<command>` shows the allowlist, the denies and how each is held ([the CLI README, "agents rules"](../cli/README.md#agents-rules-capabilitycommand---agent-agent---json)). `pkit permissions overview` and `explain` list each run's rules under "RULES OF AGENT RUNS", with the capability that contributed them.
 
 <a id="the-permission-prompt-diagnostic-loop-prj-006"></a>

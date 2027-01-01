@@ -415,6 +415,7 @@ def run_command(
     stderr_to: Callable[[str], None] | None = None,
     parse: bool = True,
     on_start: Callable[[float], None] | None = None,
+    pass_fds: Sequence[int] = (),
 ) -> CommandRun:
     """Run `script` with `args` from `cwd`, in its own process group, bounded by
     `COMMAND_TIMEOUT_SECONDS`, and read its answer. `extra_env` is laid over
@@ -437,7 +438,9 @@ def run_command(
     its tail, on every ending, an overrun's too. `parse=False` reads standard
     output as text, not as a JSON document: an exit-0 run whose output is
     UTF-8 answers, with `document` None. `on_start` is told the bound the
-    run applies, once its command has started.
+    run applies, once its command has started. `pass_fds` are the open
+    descriptors the command inherits beside its three streams, under the same
+    numbers: a working run's exchange with its caller (`process_exchange`).
 
     Inside a live run (`inherited_deadline`) the run is nested (the module
     docstring): bounded by the time remaining, in the outermost run's process
@@ -467,6 +470,7 @@ def run_command(
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             start_new_session=not tree.is_nested,
+            pass_fds=pass_fds,
         )
     except (OSError, ValueError) as exc:
         # `ValueError`: an argument the system cannot pass — one holding a NUL byte.

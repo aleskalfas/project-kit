@@ -55,6 +55,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
+from tests.adapter_modules import RUNNER_FILES
 from tests.test_claude_code_probe_reviewer_clone import IDENTITY_RESOLVER, _load
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -402,7 +403,8 @@ def test_what_runs_inside_a_run_imports_the_standard_library_alone() -> None:
 def test_the_probe_imports_the_backbone_only_where_it_writes_the_runs_pkit() -> None:
     """The probe imports its own parts and the runner's modules beside it, and only writing
     the run's `pkit`, before any run starts, imports the backbone."""
-    beside = {"_sign_in", "_sign_in_transcripts", "_temp_link", *(part.__name__ for part in PARTS)}
+    modules = {"_runner_files", "_sign_in", "_sign_in_transcripts", "_temp_link"}
+    beside = modules | {part.__name__ for part in PARTS}
     for path in (PROBE, *map(_source, PARTS)):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         writers = [
@@ -1222,13 +1224,7 @@ def made_harness_bin(probe: ModuleType, tmp_path: Path, monkeypatch: pytest.Monk
     adapter = tmp_path / "adapter"
     adapter.mkdir()
     shutil.copy2(RUNNER, adapter / RUNNER.name)
-    for name in (
-        "_sign_in.py",
-        "_sign_in_links.py",
-        "_carried_rules.py",
-        "_temp_link.py",
-        "_shared_folders.py",
-    ):
+    for name in RUNNER_FILES:
         shutil.copy2(ADAPTER / name, adapter / name)
     shutil.copy2(DECLARATION, adapter / DECLARATION.name)
     _script(adapter / "_resolve_agent.py", IDENTITY_RESOLVER)

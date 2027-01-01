@@ -2991,6 +2991,17 @@ To deliberately override the deny (not recommended — it removes the methodolog
 
 The session model's denies that bind on the run's agent come along, the guardrails among them. A deny that reaches what the run needs and that no native rule can hold refuses the run. What `pkit agents rules project-management:fix-drift` shows is in [the CLI README, "agents rules"](../../cli/README.md#agents-rules-capabilitycommand---agent-agent---json). `pkit permissions overview` and `explain` list the rules under "RULES OF AGENT RUNS", with this capability as their source.
 
+### The rules of a builder's run
+
+`permissions/runs.yaml` also declares what the run of a Task's builder is denied, keyed by `build-task`, the build command, which is not built yet ([project-management:DEC-063-task-builder] point 4). They are denies alone, above what your project's own permission rules allow ([the permissions README, "The rules of an agent run"](../../permissions/README.md#the-rules-of-an-agent-run)):
+
+- writing to the work tracker, `gh api` whole among it
+- pushing, and changing a remote
+- starting an agent, and sending a message to another session
+- every command of this capability that writes
+
+The seat does these itself. `pkit agents rules project-management:build-task` lists them. A new writing command of this capability is added there by hand, and a test fails until it is.
+
 ## Upgrading
 
 When `pkit capabilities upgrade project-management` lands a new version that ships a migration manifest under `migrations/`, the adopter's GitHub state may need reconciliation. The upgrade itself is **not** auto-chained with migration — explicit invocation, so the adopter reads the migration plan before authorising:
