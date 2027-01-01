@@ -1,7 +1,8 @@
 """What a used thing keeps beside its parts, as the page of a product's field places writes it
-(DEC-014 point 3): the trade's names for it and what each model called it, with their sources; what
-it was made of; and how its pieces worked together, marked as the guide's words, with what they draw
-on that was written anew since."""
+(DEC-014 point 3): the trade's names for it and what each model called it, each opening its
+passages; what it was made of; and how its pieces worked together, marked as the guide's words, with
+what they draw on that was written anew since. Each name and each step says how sure it is, and what
+was left out of either stands with it (DEC-017 points 3 and 5)."""
 
 from __future__ import annotations
 
@@ -9,29 +10,36 @@ from collections.abc import Iterable, Mapping, Sequence
 
 from _lib.pages.base import page_base
 from _lib.pages.base.page_text import line, text
-from _lib.pages.blocks import statement_markup
-from _lib.real_use.models.field_comparison import WrittenSince
+from _lib.pages.blocks import statement_markup, sureness_markup
+from _lib.real_use.models.field_comparison import ThingCompared
 from _lib.real_use.models.field_models import Mention
-from _lib.real_use.places import field_places
+from _lib.real_use.models.written_since import WrittenSince
+from _lib.real_use.places import field_place_lines, field_places
+from _lib.real_use.places.field_place_review_lines import Beside
 from _lib.real_use.places.field_places import OtherName, UsedThing
 
 _GUIDES = "In the guide's words, which cite no source and say only what the statements here say."
 
 
-def names(thing: UsedThing) -> str:
-    """The other names for the thing, beside its plain one, with whose each is; where they are from
-    is folded away."""
-    if not thing.other_names:
-        return ""
-    said = "; ".join(f"<bdi>{line(each.name)}</bdi> ({_whose(each)})" for each in thing.other_names)
-    whence = "".join(
-        f'<p dir="auto"><b>{line(each.name)}</b></p>' + statement_markup.passages(each.sources)
+def beside(compared: ThingCompared) -> Beside:
+    """What stands beside what the thing `compared` across the models says."""
+    return field_place_lines.beside_of(compared.place, compared.thing.kept, compared.sureness)
+
+
+def names(thing: UsedThing, beside: Beside) -> str:
+    """The other names for the thing, beside its plain one, each with whose it is and how sure that
+    is; and what was left out of them."""
+    key = field_places.OTHER_NAMES
+    said = statement_markup.listed(
+        statement_markup.judged_entry(
+            f"<p><bdi>{line(each.name)}</bdi> ({_whose(each)})</p>", each, key, beside
+        )
         for each in thing.other_names
     )
-    return (
-        f'<div class="places-also"><p>Also called: {said}</p>'
-        f"{page_base.fold('Where these names are from', whence)}</div>"
-    )
+    left_out = sureness_markup.left_out(beside, key)
+    if not (thing.other_names or left_out):
+        return ""
+    return f'<div class="places-also"><p>Also called</p>{said}{left_out}</div>'
 
 
 def steps(told: Iterable[str]) -> str:
@@ -52,12 +60,20 @@ def made_of(pieces: Sequence[Mention], names: Mapping[str, str]) -> str:
     return f'<ol class="places-made-of">{said}</ol>'
 
 
-def together(thing: UsedThing, since: Sequence[WrittenSince]) -> str:
-    """How the pieces of the thing worked together, and what of it was written anew `since`."""
+def together(thing: UsedThing, since: Sequence[WrittenSince], beside: Beside) -> str:
+    """How the pieces of the thing worked together, each step with how sure it is, what of it was
+    written anew `since`, and what was left out of it."""
+    key = field_places.WORKED_TOGETHER
+    left_out = sureness_markup.left_out(beside, key)
     if not thing.worked_together:
-        return statement_markup.mark(field_places.NOT_WRITTEN)
-    told = steps(f'<p dir="auto">{line(each)}</p>' for each in thing.worked_together)
-    return f'<div class="places-together">{told}{page_base.note(_GUIDES)}{_anew(since)}</div>'
+        return f"{statement_markup.mark(field_places.NOT_WRITTEN)}{left_out}"
+    told = steps(
+        f'<p dir="auto">{line(each)}</p>{sureness_markup.of(beside, f"{thing.at}/{key}/{index}")}'
+        f"{sureness_markup.whys_folded(beside, key, each)}"
+        for index, each in enumerate(thing.worked_together)
+    )
+    notes = f"{page_base.note(_GUIDES)}{_anew(since)}"
+    return f'<div class="places-together">{told}{left_out}{notes}</div>'
 
 
 def _whose(name: OtherName) -> str:

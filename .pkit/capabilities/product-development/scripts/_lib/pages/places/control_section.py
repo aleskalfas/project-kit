@@ -12,6 +12,7 @@ from _lib.pages.blocks import statement_markup
 from _lib.pages.places import (
     comparison_board,
     comparison_table,
+    known_at_model,
     models_beside,
     of_no_compared_model,
     thing_markup,
@@ -27,15 +28,14 @@ _NO_PICTURE = "No picture shows this."
 
 def of(control: Control, compared: Sequence[Compared], pictures: Mapping[str, Placed]) -> str:
     whole = control.whole
-    purpose = whole.thing.parts[_PURPOSE]
-    told = statement_markup.held(
-        purpose, statement_markup.statements(purpose.holds) if purpose.holds else ""
-    )
+    purpose, beside = whole.thing.parts[_PURPOSE], thing_markup.beside(whole)
+    said = statement_markup.statements(purpose.holds, _PURPOSE, beside) if purpose.holds else ""
+    told = statement_markup.held(purpose, said, beside)
     pieces = "".join(
         _piece(number, each, control, compared, pictures)
         for number, each in enumerate(control.pieces, 1)
     )
-    under = f"{_kept_at(whole)}{thing_markup.names(whole.thing)}"
+    under = f"{_kept_at(whole)}{thing_markup.names(whole.thing, beside)}"
     return comparison_board.of(
         comparison_table.anchor(control),
         f"{comparison_board.top(whole.thing.name, under)}"
@@ -54,7 +54,8 @@ def _kept_at(thing: ThingCompared) -> str:
 def _together(control: Control) -> str:
     if not control.pieces:
         return ""
-    told = thing_markup.together(control.whole.thing, control.written_since)
+    whole = control.whole
+    told = thing_markup.together(whole.thing, control.written_since, thing_markup.beside(whole))
     return f"{comparison_board.head(field_places.SAID[field_places.WORKED_TOGETHER])}{told}"
 
 
@@ -78,8 +79,9 @@ def _piece(
         return f'<div class="places-piece">{head}{page_base.warning(why)}</div>'
     elsewhere = _kept_at(found) if found.place.id != control.whole.place.id else ""
     return (
-        f'<div class="places-piece">{head}{elsewhere}{thing_markup.names(found.thing)}'
-        f"{_general(found)}"
+        f'<div class="places-piece">{head}{elsewhere}'
+        f"{thing_markup.names(found.thing, thing_markup.beside(found))}"
+        f"{_general(found)}{known_at_model.left_out(found, field_places.THING_PARTS)}"
         f"{_beside(found, control, compared, pictures, field_places.THING_PARTS)}</div>"
     )
 
@@ -87,13 +89,13 @@ def _piece(
 def _general(piece: ThingCompared) -> str:
     """What a piece was for, as far as no source says it of a compared model. What one says of one
     stands at it."""
-    purpose = piece.parts[_PURPOSE]
+    purpose, beside = piece.parts[_PURPOSE], thing_markup.beside(piece)
     if purpose.part.missing is not None:
-        said = statement_markup.held(purpose.part, "")
+        said = statement_markup.nothing(purpose.part, beside)
     else:
         others = [each.what for each in purpose.said.not_compared]
         of_none = (*purpose.said.not_said, *purpose.said.not_asked, *others)
-        said = statement_markup.statements(of_none) if of_none else ""
+        said = statement_markup.statements(of_none, _PURPOSE, beside) if of_none else ""
     what = line(field_places.SAID[_PURPOSE])
     return page_base.facts([page_base.fact(what, said)]) if said else ""
 
@@ -112,7 +114,9 @@ def _whole(control: Control, compared: Sequence[Compared], pictures: Mapping[str
             if key == field_places.WENT_WRONG or (key != _PURPOSE and each.part.written)
         ]
     beside = _beside(whole, control, compared, pictures, keys)
-    return f'<div class="places-piece">{comparison_board.part(head)}{beside}</div>'
+    above = known_at_model.left_out(whole, [key for key in whole.parts if key != _PURPOSE])
+    held = f"{above}{beside}"
+    return f'<div class="places-piece">{comparison_board.part(head)}{held}</div>'
 
 
 def _beside(

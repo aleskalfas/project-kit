@@ -53,7 +53,7 @@ from _lib.pages.pictures import pictures_page
 from _lib.pictures import part_pictures, picture_limits
 from _lib.real_use import kept_pictures
 from _lib.real_use.kept_pictures import Kept
-from _lib.real_use.places import field_places, things_at_places
+from _lib.real_use.places import field_place_sureness, field_places, things_at_places
 from _lib.records.acting import Context
 from _lib.research import notes
 
@@ -117,7 +117,8 @@ def _of_a_report(ctx: Context, report_id: str) -> str:
     named = ids.named(report.exploration)
     product = named.product if named is not None and named.product else ""
     places = field_places.of_product(ctx.root, found.held, product)
-    at_places = things_at_places.by_picture(places)
+    sureness = field_place_sureness.of_product(ctx.root, found.held, product)
+    at_places = things_at_places.by_picture(places, sureness)
     unnumbered = picture_unnumbered.why(
         found.held, {ids.picture_id(report_id, each.code): each for each in kept}
     )

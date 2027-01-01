@@ -2,7 +2,8 @@
 its used things, each a card, and its questions. A part that holds nothing says why in the open, in
 the place of what it would hold; and a guess, or what a finding claims, stands apart from the
 question it is about. A thing made of others names them (DEC-014 point 3), and one that elements of
-the product take after names those (DEC-016 point 1)."""
+the product take after names those (DEC-016 point 1). Each statement and each mark says how sure it
+is, and a part says what was left out of it (DEC-017 points 3 and 5)."""
 
 from __future__ import annotations
 
@@ -16,32 +17,46 @@ from _lib.pages.blocks import statement_markup
 from _lib.pages.places import place_pictures, thing_markup
 from _lib.pages.places.place_pictures import Placed
 from _lib.real_use.persons_yes import SetAside
-from _lib.real_use.places import field_places
-from _lib.real_use.places.field_places import FieldPlace, Part, Question, Shown, Step, UsedThing
+from _lib.real_use.places import field_place_lines, field_places
+from _lib.real_use.places.field_place_review_lines import Beside
+from _lib.real_use.places.field_place_sureness import Sureness
+from _lib.real_use.places.field_places import (
+    FieldPlace,
+    Part,
+    Question,
+    Shown,
+    Statement,
+    Step,
+    UsedThing,
+)
 
 T = TypeVar("T")
 
 
 def section(
     place: FieldPlace,
+    sureness: Sureness,
     names: Mapping[str, str],
     pictures: Mapping[str, Placed],
     at_cards: Mapping[str, str],
     after: Mapping[str, str],
 ) -> str:
-    """The section of `place`. `names` holds the name of each field place and used thing on the
-    page, by its id, and `pictures` each picture on it, by its. A used thing the product holds and
-    the page does not is set aside, or its place is. By the id of a used thing, `at_cards` holds
-    what stands at the end of its card, and `after` the fact of what takes after it."""
+    """The section of `place`, all it says as sure as `sureness` tells. `names` holds the name of
+    each field place and used thing on the page, by its id, and `pictures` each picture on it, by
+    its. A used thing the product holds and the page does not is set aside, or its place is. By the
+    id of a used thing, `at_cards` holds what stands at the end of its card, and `after` the fact of
+    what takes after it."""
     account = place.account
+    beside = field_place_lines.beside_of(place, account.kept, sureness)
+    steps = _part(account.steps, lambda held: _steps(held, names, beside), beside)
     told = [
-        _told(_part(account.purpose, statement_markup.statements)),
-        _told(_part(account.steps, lambda steps: _steps(steps, names)), "places-account-steps"),
-        _told(_part(account.received, statement_markup.statements)),
-        _told(_part(account.passed_on, statement_markup.statements)),
+        _told(_statements(account.purpose, beside)),
+        _told(steps, "places-account-steps"),
+        _told(_statements(account.received, beside)),
+        _told(_statements(account.passed_on, beside)),
     ]
     things = "\n".join(
-        _thing(each, place, names, pictures, at_cards, after) for each in place.in_use
+        _thing(each, place, sureness, names, pictures, at_cards, after) for each in place.in_use
     )
     used = f'<div class="places-used">{things}</div>' if things else "<p>None yet.</p>"
     questions = [page_base.box(_question(each)) for each in place.open_questions]
@@ -86,18 +101,30 @@ def _told(part: str, look: str = "") -> str:
     return f"<div{named}>{page_base.facts([part])}</div>"
 
 
-def _part(part: Part[T], told: Callable[[Sequence[T]], str]) -> str:
-    """A part under what it is: what it holds, as `told` writes it, or why it holds nothing."""
+def _statements(part: Part[Statement], beside: Beside) -> str:
+    return _part(part, lambda held: statement_markup.statements(held, part.key, beside), beside)
+
+
+def _part(part: Part[T], told: Callable[[Sequence[T]], str], beside: Beside) -> str:
+    """A part under what it is: what it holds, as `told` writes it, or why it holds nothing, with
+    what stands `beside` it."""
     what = line(field_places.SAID[part.key])
-    if part.missing is None:
-        held = statement_markup.held(part, told(part.holds) if part.holds else "")
-        return page_base.fact(what, held)
-    return page_base.fact(what, statement_markup.mark(part.missing, "span"), short=True)
+    if part.missing is not None and part.key not in _lacking(beside):
+        return page_base.fact(what, statement_markup.nothing(part, beside), short=True)
+    said = told(part.holds) if part.holds else ""
+    return page_base.fact(what, statement_markup.held(part, said, beside))
 
 
-def _steps(steps: Sequence[Step], names: Mapping[str, str]) -> str:
+def _lacking(beside: Beside) -> set[str]:
+    """The parts something was left out of."""
+    return {each.part for each in beside.kept.left_out}
+
+
+def _steps(steps: Sequence[Step], names: Mapping[str, str], beside: Beside) -> str:
     return thing_markup.steps(
-        f"{statement_markup.statements(each.statements)}{_used(each, names)}" for each in steps
+        f"{statement_markup.statements(each.statements, field_places.STEPS, beside)}"
+        f"{_used(each, names)}"
+        for each in steps
     )
 
 
@@ -122,23 +149,26 @@ def _used(step: Step, names: Mapping[str, str]) -> str:
 def _thing(
     thing: UsedThing,
     place: FieldPlace,
+    sureness: Sureness,
     names: Mapping[str, str],
     pictures: Mapping[str, Placed],
     at_cards: Mapping[str, str],
     after: Mapping[str, str],
 ) -> str:
     due = thing.unwritten
+    beside = field_place_lines.beside_of(place, thing.kept, sureness)
+    lacking = _lacking(beside)
     parts = [
-        _part(each, statement_markup.statements)
+        _statements(each, beside)
         for each in thing.parts.values()
-        if each.written or each in due
+        if each.written or each in due or each.key in lacking
     ]
     if thing.pieces:
         made_of = thing_markup.made_of(thing.pieces, names)
         what = line(field_places.SAID[field_places.PIECES])
         parts.append(page_base.fact(what, made_of))
     if thing.pictures.written or thing.pictures in due:
-        parts.append(_part(thing.pictures, lambda held: _shown(held, pictures)))
+        parts.append(_part(thing.pictures, lambda held: _shown(held, pictures), beside))
     if thing.id in after:
         parts.append(after[thing.id])
     code = thing.id.removeprefix(f"{place.id}--")
@@ -147,7 +177,7 @@ def _thing(
     held = (
         '<div class="places-thing"><header class="places-thing-head">'
         f'<h4 dir="auto">{line(thing.name)}</h4>{page_base.note(text(code))}</header>'
-        f"{thing_markup.names(thing)}{page_base.facts(parts)}{beneath}</div>"
+        f"{thing_markup.names(thing, beside)}{page_base.facts(parts)}{beneath}</div>"
     )
     return page_base.box(held, tag="article", anchor=thing.id)
 

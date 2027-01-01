@@ -31,14 +31,17 @@ class Beside:
         """How sure what lies `at` is, after two spaces and in brackets; empty where nobody asks."""
         return f"  ({self.sure(at).told})" if self.sure is not None else ""
 
+    def against(self, part: str, said: Said) -> tuple[KeptAgainst, ...]:
+        """What the person kept in the `part` against its review that is `said`, as it stands."""
+        return tuple(each for each in self.kept.against if each.part == part and _is(each, said))
+
     def why(self, part: str, said: Said, indent: str) -> list[str]:
         """The line that says why `said` stands in the `part` against its review, where the person
         kept it so."""
         return [
             f"{indent}kept against its review, because {one_line(each.why)} "
             f"({each.by}, {each.moment})"
-            for each in self.kept.against
-            if each.part == part and _is(each, said)
+            for each in self.against(part, said)
         ]
 
     def left_out(self, part: str, indent: str) -> list[str]:

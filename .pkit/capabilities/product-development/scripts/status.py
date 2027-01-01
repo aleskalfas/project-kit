@@ -132,7 +132,7 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
         ctx.say(line)
     models = field_models.of_product(ctx.root, held, product)
     for line in field_model_lines.status_lines(
-        field_comparison.of(held, models, places),
+        field_comparison.of(held, models, places, sureness),
         places,
         picture_models.unasked(held, models, product),
         "    ",

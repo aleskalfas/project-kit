@@ -44,7 +44,7 @@ _NOT_ASKED = f"which model: {field_models.NOT_ASKED}"
 
 def place_lines(place: FieldPlace, sureness: Sureness) -> list[str]:
     """The lines `show` gives the field place `place`, with how sure what it says is."""
-    account = _beside(place, place.account.kept, sureness)
+    account = beside_of(place, place.account.kept, sureness)
     return [
         f"{place.id}  a field place{aside(place.set_aside)}",
         f"  name: {one_line(place.name)}",
@@ -54,7 +54,7 @@ def place_lines(place: FieldPlace, sureness: Sureness) -> list[str]:
         *(
             line
             for thing in place.used_things
-            for line in _thing(thing, "    ", _beside(place, thing.kept, sureness))
+            for line in _thing(thing, "    ", beside_of(place, thing.kept, sureness))
         ),
         "  questions:" if place.questions else "  questions: none",
         *(line for each in place.questions for line in _question(each, "    ")),
@@ -62,7 +62,9 @@ def place_lines(place: FieldPlace, sureness: Sureness) -> list[str]:
     ]
 
 
-def _beside(place: FieldPlace, kept: Kept, sureness: Sureness) -> Beside:
+def beside_of(place: FieldPlace, kept: Kept, sureness: Sureness) -> Beside:
+    """What stands beside what `place` says in its account, or of a used thing, which keeps `kept`
+    of the person's whys."""
     return Beside(lambda at: sureness.at(place.id, at), kept)
 
 
@@ -78,7 +80,7 @@ def thing_lines(place: FieldPlace, number: int, sureness: Sureness) -> list[str]
         *(
             line
             for each in found
-            for line in _thing(each, "  ", _beside(place, each.kept, sureness))
+            for line in _thing(each, "  ", beside_of(place, each.kept, sureness))
         ),
     ]
 

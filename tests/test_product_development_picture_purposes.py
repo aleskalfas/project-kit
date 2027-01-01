@@ -1,6 +1,6 @@
 """What a thing in a field picture was for, where a field place says so, on the page of its report's
 pictures (`pkit product research show-pictures`, DEC-012 point 6): the place, and each statement
-with how many sources it has, or its mark, under the thing's line, leading nowhere, and a guess
+with how sure it is, or its mark, under the thing's line, leading nowhere, and a guess
 still a guess; and the numbers of DEC-013 on the page of field places (`pkit product place show`),
 the same as on the page of pictures, each leading to its line and back."""
 
@@ -109,7 +109,7 @@ def purposes(line: Any) -> list[list[str]]:
 # --- on the page of a report's pictures ---------------------------------------------------------
 
 
-def test_a_thing_says_what_it_was_for_at_which_place_with_its_sources_or_its_mark(
+def test_a_thing_says_what_it_was_for_at_which_place_and_how_sure_that_is_or_its_mark(
     here: World,
 ) -> None:
     place = data()
@@ -131,14 +131,14 @@ def test_a_thing_says_what_it_was_for_at_which_place_with_its_sources_or_its_mar
         [
             f"What it was for, {AT}",
             "It pressed the water through the coffee.",
-            "1 source",
+            "Not reviewed",
             "It set how strong the cup was",
             "Only for: Machines without a spring",
-            "2 sources 1 with no passage",
+            "Not reviewed 1 with no passage",
         ]
     ]
     assert purposes(lines["Steam tap"]) == [
-        [f"What it was for, as “Boiler pressure gauge” {AT}", "Not found"]
+        [f"What it was for, as “Boiler pressure gauge” {AT}", "Not found Not reviewed"]
     ]
     assert purposes(lines["Drip tray"]) == purposes(lines["Smell of coffee"]) == []
 

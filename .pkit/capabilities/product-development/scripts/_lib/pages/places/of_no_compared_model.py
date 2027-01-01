@@ -14,8 +14,8 @@ from _lib.common.phrasing import count
 from _lib.pages.base import page_base
 from _lib.pages.base.page_text import line
 from _lib.pages.blocks import statement_markup
-from _lib.pages.blocks.statement_markup import bare, entry, which
-from _lib.pages.places import place_pictures
+from _lib.pages.blocks.statement_markup import bare, judged_entry, which
+from _lib.pages.places import place_pictures, thing_markup
 from _lib.pages.places.place_pictures import Placed
 from _lib.real_use.models import field_models
 from _lib.real_use.models.field_comparison import Control, Spread, ThingCompared
@@ -87,8 +87,8 @@ def _group(
         if key != field_places.PURPOSE
         and (
             found := [
-                entry(f"{bare(each)}{beside}", each.sources)
-                for each, beside in group.statements(part.said)
+                judged_entry(f"{bare(each)}{whose}", each, key, thing_markup.beside(thing))
+                for each, whose in group.statements(part.said)
             ]
         )
     )
@@ -108,7 +108,11 @@ def _group(
 def _marks(things: Sequence[ThingCompared]) -> str:
     """The marks that name none of the compared models."""
     return "".join(
-        _under(thing, key, statement_markup.marked(part.marks_not_compared))
+        _under(
+            thing,
+            key,
+            statement_markup.marked(part.marks_not_compared, key, thing_markup.beside(thing)),
+        )
         for thing in things
         for key, part in thing.parts.items()
         if part.marks_not_compared
