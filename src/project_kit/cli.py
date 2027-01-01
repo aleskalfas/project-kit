@@ -795,10 +795,10 @@ def agents_run(
       place of --branch and --commit, it goes on with the Task's latest run.
       `pkit agents can-start` says first whether one can start.
 
-    With --lock, in either form, the command holds the lock its caller passes
-    until it ends, so a later command can tell that the run goes on where it
-    cannot see the process (ADR-125 point 1). A lock on no regular file, or one
-    that cannot be held, refuses the run.
+    With --lock, which no working run takes, the command holds the lock its
+    caller passes until it ends, so a later command can tell that the run goes
+    on where it cannot see the process (ADR-125 point 1). A lock on no regular
+    file, or one that cannot be held, refuses the run.
 
     \b
     With --json, one line of JSON, keys sorted: `schema_version` (1), `agent`,

@@ -200,7 +200,7 @@ What each field holds:
 - **`gates`:** the records whose acceptance a skill needs before it runs. Skills only, and each entry counts as a `reads.records` entry too.
 - **`storyboards`:** the storyboards the agent drives, each by its file name beside the definition ([`storyboards.md`](storyboards.md)).
 
-**Any other key** in an agent's definition is none of these fields. `pkit refs validate`, and the `refs` member of `pkit validate`, warn of such a key at the agent's file, without failing. The deploy copies the key through unread, and a confined run of the agent refuses the key. A harness's own key is such a key, as Claude Code's `disallowedTools` is, and no check reads one as the agent's tool access.
+**Any other key** in an agent's definition is none of these fields. `pkit refs validate`, and the `refs` member of `pkit validate`, warn of such a key at the agent's file, without failing. The deploy copies the key through unread, and a confined or a working run of the agent refuses the key. A harness's own key is such a key, as Claude Code's `disallowedTools` is, and no check reads one as the agent's tool access.
 
 ### Tool access
 

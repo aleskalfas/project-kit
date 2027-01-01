@@ -375,17 +375,17 @@ A run is `refused` for one of these reasons. The first five refuse it before it 
 - in a reviewer's clone, the runner cannot read the seat's settings file (`seat_permissions` above)
 - the harness's start report did not match the run's settings
 
-What the answer's three texts hold, in either form of request unless an item names one:
+What the answer's three texts hold, in every form of request unless an item names one:
 
 - `output`: for a `finished` run, the agent's text.
   - In the unconfined form, what the harness printed on its standard output.
-  - In the confined form, the agent's final message, never a tool's result.
+  - In the confined and the working form, the agent's final message, never a tool's result.
 - `diagnostics`: what the harness wrote on its standard error, which may be empty.
 - `reason`: for each ending but `finished`, why the run ended so, naming the cause the table or the list above gives. A `finished` run's `reason` is empty.
 
 Each of the three is a string, and the backbone reads one the answer leaves out as empty. Anything else the runner prints, or an exit other than 0, is a run with no answer.
 
-A confined run's answer adds two keys:
+A confined or a working run's answer adds two keys:
 
 - `refused_calls`: each call the harness refused, as `{"tool", "input"}`, or `[]` where the harness reports none.
 - `start_report`: what the harness reported at its start, or `null`.
@@ -398,10 +398,10 @@ A start report that does not match the run's settings ends the run at once, as `
 - **No bypass.** It passes the harness only flags from a closed set, which its adapter's README lists. No member of the set approves a call, or loads configuration other than the run's own.
 - **The limit.** At `limit_seconds`, the runner ends the harness, and every process still descended from the harness, one in a session of its own included.
   - **What it misses:** a process that left that tree before the limit, as a daemon does. The adapter's README says so.
-  - **The backbone's margin:** thirty seconds past the limit, for the runner to end the harness and answer. Then the backbone asks the runner to stop with `SIGTERM`, and kills it two seconds later.
+  - **The backbone's margin:** thirty seconds past the limit, for the runner to end the harness and answer. Then the backbone asks the runner to stop with `SIGTERM`, and kills it two seconds later. A working run's runner has three minutes more, to end what is left of the run.
   - **Asked to stop,** a runner ends the harness the same way.
 - **The environment.** It does not pass on the backbone's own variables for its run of the runner, save `PKIT_OFFLINE` for a confined run (below).
-- **The marker.** It refuses when `PKIT_AGENT_RUN` is in its own environment, even empty. It sets `PKIT_AGENT_RUN=1` in the harness's environment, in both forms. So no route around the backbone's run command starts an agent from a run.
+- **The marker.** It refuses when `PKIT_AGENT_RUN` is in its own environment, even empty. It sets `PKIT_AGENT_RUN` in the harness's environment, to `1`, or to the run's id in a working run. So no route around the backbone's run command starts an agent from a run.
 - **For a confined run,** each of these, as its adapter's README states:
   - the harness's version within the range its author tested the confined form on, and the platform's sandbox, or a refusal
   - only its own settings, and a checked definition

@@ -281,8 +281,8 @@ requirements:
       Holds for an agent started by a session's Agent tool without a name, by
       `--agent`, or by the agent runner's unconfined form, the three ways
       measured. The methodology dispatches its helpers without a name
-      (project-management DEC-029). Not measured: the runner's confined form,
-      which refuses every run while its tested range is empty; a teammate
+      (project-management DEC-029). Not measured: the runner's confined and
+      working forms, which refuse every run while their tested ranges are empty; a teammate
       spawned by the experimental agent-teams feature, or a helper given a name
       while it is on; a session after the harness shortens its context; Linux;
       and any other version. The answer covers the body of a copy started from
