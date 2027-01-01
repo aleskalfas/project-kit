@@ -14,12 +14,13 @@ from _lib.pages.base.page_text import line, link, text
 from _lib.pages.blocks import sureness_markup
 from _lib.real_use.cited import Cited
 from _lib.real_use.models import field_models
-from _lib.real_use.models.field_models import Of
+from _lib.real_use.models.field_models import Mention, Of
 from _lib.real_use.places import field_place_sureness, field_places
 from _lib.real_use.places.field_place_review_lines import Beside
 from _lib.real_use.places.field_place_sureness import Sure
 from _lib.real_use.places.field_places import Marked, OtherName, Part, Statement
 from _lib.research import note_document
+from _lib.research.facts import fact_findings, fact_verdicts
 
 #: What each word that stands in place of what a part holds looks like in the style. Any other says
 #: that something waits to be written or asked.
@@ -70,19 +71,46 @@ def nothing(part: Part[Any], beside: Beside) -> str:
 
 
 def words(statement: Statement) -> str:
-    """What the statement says, for which period or kind alone it holds, where it does, which used
-    things it says so of, where it names any, and which models it is of, where the product has
+    """What the statement says, for which period or kind alone it holds, where it does, which
+    models it is of, where the product has any, and which used things it says so of, where it names
     any."""
-    return f"{bare(statement)}{which(statement.of)}"
+    return f"{_said(statement)}{which(statement.of)}{_says_so_of(statement)}"
 
 
 def bare(statement: Statement) -> str:
     """`words`, where which models it is of stands beside them already."""
+    return f"{_said(statement)}{_says_so_of(statement)}"
+
+
+def _says_so_of(statement: Statement) -> str:
+    named = page_base.listed(map(_named, statement.used_things), page_base.CLOSE)
+    return f"{_only('Says so of:')}{named}" if statement.used_things else ""
+
+
+def _said(statement: Statement) -> str:
     only = _only(f"Only for: {line(statement.holds_for)}") if statement.holds_for else ""
-    named = "; ".join(line(each.name or each.id) for each in statement.used_things)
-    says_so_of = _only(f"Says so of: {named}") if named else ""
-    said = f'<p class="statement-markup-words" dir="auto">{line(statement.words)}</p>'
-    return f"{said}{only}{says_so_of}"
+    return f'<p class="statement-markup-words" dir="auto">{line(statement.words)}</p>{only}'
+
+
+def _named(thing: Mention) -> str:
+    """A used thing a statement says so of, leading to its card, which a page that shows such a
+    statement holds for each thing in use; and the verdict on whether that one is meant, *not
+    judged* until the fact reviewer judges the things a statement names."""
+    name = line(thing.name or thing.id)
+    if thing.name is None:
+        return page_base.warning(f"{name}, which the product does not hold")
+    if thing.set_aside:
+        return page_base.note(f"{name}, set aside")
+    return f"{page_base.way(f'#{thing.id}', name)}{_meant(fact_verdicts.NOT_JUDGED)}"
+
+
+def _meant(judged: str) -> str:
+    """The verdict on whether the passages of a statement mean a used thing it names; empty where
+    they do."""
+    if judged == fact_verdicts.HOLDS:
+        return ""
+    said = fact_findings.SAID_OF.get(judged, judged)
+    return page_base.note(f"Whether this very thing is meant: {line(said)}")
 
 
 def which(of: Of | None) -> str:
@@ -124,6 +152,14 @@ def closed_entry(statement: Statement, beside: Beside) -> str:
     """The statement as one of a list on a page that opens no passage, with how sure it is."""
     sure = f"{sureness_markup.of(beside, statement.at)}{_lacking(statement.sources)}"
     return _entry(f"{words(statement)}<p>{sure}</p>")
+
+
+def named_entry(leads: str, statement: Statement, sure: Sure, judged: str) -> str:
+    """The statement as one of a list at a used thing it names, under what `leads` to the thing it
+    stands at, which opens its passages; with how `sure` it is, and the verdict, `judged`, on
+    whether its passages mean the thing it is listed at."""
+    told = f"<p>{sureness_markup.state(sure)}{_lacking(statement.sources)}</p>"
+    return _entry(f"{leads}{_said(statement)}{which(statement.of)}{told}{_meant(judged)}")
 
 
 def _entry(held: str) -> str:

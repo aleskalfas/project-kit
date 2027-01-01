@@ -27,18 +27,24 @@ def whose(stands: Stands[object], named: Callable[[Related], str], *, limited: b
     """How prose says whose `stands` is, such as `known of Lever machines in general; not known
     whether this one had it`, each level by the name that `named` writes; empty for what is the
     model's own. `limited` says that it holds only for some."""
+    return "; ".join(each_said(stands, named, limited=limited))
+
+
+def each_said(
+    stands: Stands[object], named: Callable[[Related], str], *, limited: bool = False
+) -> list[str]:
+    """What `whose` joins, each by itself: first whose it is, then each thing nobody knows of it."""
     if not stands.whose:
-        return ""
+        return []
     known = [f"of {named(each)}{_KNOWN_OF[each.relation]}" for each in _known(stands)]
     seen = [named(each) for each in stands.whose if each.relation == levels.EXAMPLE]
-    said = [
+    return [
         *([f"known {'; '.join(known)}"] if known else []),
         *([f"seen in one of them, {'; '.join(seen)}"] if seen else []),
         *([NOT_KNOWN] if stands.standing == levels.IN_GENERAL else []),
         *([_LIMITED] if limited and stands.relation == levels.GENERAL else []),
         *_ties(stands),
     ]
-    return "; ".join(said)
 
 
 def placed(models: FieldModels, each: Model) -> str:

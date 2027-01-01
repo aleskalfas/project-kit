@@ -1,7 +1,7 @@
 /* What the page of a product's field places has of its own, over the base and the blocks. */
 
 /* What stands one under another, and in columns where there is room for the least width of one. */
-.places-jump,.places-used,.places-cells,.places-gallery,.places-cards,.places-thing,.places-account,.places-together,.places-board-top,.places-piece,.places-cell,.places-gaps,.places-apart,.places-by-control,.places-missing,.places-missing-parts{display:grid;grid-template-columns:minmax(0,1fr)}
+.places-jump,.places-used,.places-cells,.places-gallery,.places-cards,.places-thing,.places-account,.places-together,.places-board-top,.places-piece,.places-cell,.places-gaps,.places-apart,.places-by-control,.places-missing,.places-missing-parts,.places-level{display:grid;grid-template-columns:minmax(0,1fr)}
 
 /* The places, each leading to its section. */
 .places-jump{--places-least:300px;gap:10px;margin:18px 0 8px;list-style:none}
@@ -22,6 +22,7 @@
 .places-also{color:var(--base-soft);font-size:15px}
 .places-together{gap:8px}
 .places-made-of{padding-left:22px}
+.places-level{gap:12px}
 
 /* What went on step by step, and the ways to the things used in a step. */
 .places-steps{counter-reset:places-step;list-style:none}
@@ -88,6 +89,8 @@
 .places-table{width:100%;border-collapse:separate;border-spacing:4px}
 .places-table-edge{padding:0;text-align:left;font-size:15px;line-height:1.25}
 .places-table-line{position:sticky;left:0;z-index:1;background:var(--base-paper)}
+.places-table-deep{padding-left:min(calc(var(--places-deep)*12px),36px)}
+.places-table-within{max-width:min(38vw,240px);padding:0 4px 4px;color:var(--base-soft);font-size:13px;font-weight:400}
 .places-table-model{vertical-align:bottom;border-bottom:3px solid var(--places-tint);color:var(--places-tint)}
 .places-table-way{display:block;min-width:76px;max-width:min(38vw,240px);padding:var(--base-press-room) 4px}
 .places-table-model>.places-table-way{color:inherit}
@@ -99,7 +102,8 @@
 .places-cells{--places-least:230px;gap:10px}
 .places-cell{align-content:start;gap:8px;min-width:0;padding:2px 12px 12px;border:1px solid var(--base-line);border-left:5px solid var(--places-tint);border-radius:8px}
 .places-name{color:var(--places-tint);font-weight:600}
-.places-tied{display:block;margin-top:2px;color:var(--base-doubt);font-size:14px}
+.places-tied{display:block;margin-bottom:2px;color:var(--base-doubt);font-size:14px}
+.places-tied-whose{font-weight:600}
 .places-gaps{gap:8px}
 .places-lacks{color:var(--base-soft);font-size:15px}
 .places-why{margin-top:10px;padding-left:12px;border-left:3px solid var(--places-tint)}

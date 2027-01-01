@@ -1,13 +1,14 @@
 """One field place on the page of a product's field places (DEC-012 points 1, 2 and 6): its account,
 its used things, each a card, and its questions. A part that holds nothing says why in the open, in
 the place of what it would hold; and a guess, or what a finding claims, stands apart from the
-question it is about. A thing made of others names them (DEC-014 point 3), and one that elements of
-the product take after names those (DEC-016 point 1). Each statement and each mark says how sure it
-is, and a part says what was left out of it (DEC-017 points 3 and 5)."""
+question it is about. What else the page says of a thing stands on its card too
+(`OnCards`). Each statement and each mark says how sure it is, and a part says what was left out of
+it (DEC-017 points 3 and 5)."""
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from typing import TypeVar
 
 from _lib.common.phrasing import count
@@ -33,19 +34,29 @@ from _lib.real_use.places.field_places import (
 T = TypeVar("T")
 
 
+@dataclass(frozen=True)
+class OnCards:
+    """What the page says on the cards of its used things beside what stands at each, by the
+    thing's id, written already: what stands between it and the others (`related_things`), what of
+    the product takes after it (`taken_after`), the choice of a level (`level_choice`), all facts,
+    and last the ways to the comparison (`comparison_views`)."""
+
+    related: Mapping[str, str]
+    after: Mapping[str, str]
+    levels: Mapping[str, str]
+    ways: Mapping[str, str]
+
+
 def section(
     place: FieldPlace,
     sureness: Sureness,
     names: Mapping[str, str],
     pictures: Mapping[str, Placed],
-    at_cards: Mapping[str, str],
-    after: Mapping[str, str],
+    on_cards: OnCards,
 ) -> str:
     """The section of `place`, all it says as sure as `sureness` tells. `names` holds the name of
     each field place and used thing on the page, by its id, and `pictures` each picture on it, by
-    its. A used thing the product holds and the page does not is set aside, or its place is. By the
-    id of a used thing, `at_cards` holds what stands at the end of its card, and `after` the fact of
-    what takes after it."""
+    its. A used thing the product holds and the page does not is set aside, or its place is."""
     account = place.account
     beside = field_place_lines.beside_of(place, account.kept, sureness)
     steps = _part(account.steps, lambda held: _steps(held, names, beside), beside)
@@ -55,9 +66,7 @@ def section(
         _told(_statements(account.received, beside)),
         _told(_statements(account.passed_on, beside)),
     ]
-    things = "\n".join(
-        _thing(each, place, sureness, names, pictures, at_cards, after) for each in place.in_use
-    )
+    things = "\n".join(_thing(each, place, sureness, pictures, on_cards) for each in place.in_use)
     used = f'<div class="places-used">{things}</div>' if things else "<p>None yet.</p>"
     questions = [page_base.box(_question(each)) for each in place.open_questions]
     asked = page_base.listed(questions, page_base.ROOM) if questions else "<p>None.</p>"
@@ -150,10 +159,8 @@ def _thing(
     thing: UsedThing,
     place: FieldPlace,
     sureness: Sureness,
-    names: Mapping[str, str],
     pictures: Mapping[str, Placed],
-    at_cards: Mapping[str, str],
-    after: Mapping[str, str],
+    on_cards: OnCards,
 ) -> str:
     due = thing.unwritten
     beside = field_place_lines.beside_of(place, thing.kept, sureness)
@@ -163,16 +170,12 @@ def _thing(
         for each in thing.all_said
         if each.written or each in due or each.key in lacking
     ]
-    if thing.pieces:
-        made_of = thing_markup.made_of(thing.pieces, names)
-        what = line(field_places.SAID[field_places.PIECES])
-        parts.append(page_base.fact(what, made_of))
+    parts.append(on_cards.related.get(thing.id, ""))
     if thing.pictures.written or thing.pictures in due:
         parts.append(_part(thing.pictures, lambda held: _shown(held, pictures), beside))
-    if thing.id in after:
-        parts.append(after[thing.id])
+    parts += [on_cards.after.get(thing.id, ""), on_cards.levels.get(thing.id, "")]
     code = thing.id.removeprefix(f"{place.id}--")
-    way = at_cards.get(thing.id, "")
+    way = on_cards.ways.get(thing.id, "")
     beneath = f"<div>{way}</div>" if way else ""
     held = (
         '<div class="places-thing"><header class="places-thing-head">'

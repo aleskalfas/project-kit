@@ -1,6 +1,6 @@
 """What is known of a used thing in one compared model, as both views of the page write it (DEC-014
 point 4): part by part, what is said of the model itself, then what is said of another, always
-with whose it is and what nobody knows of it (DEC-021 points 1 and 2); and what is missing, each
+under whose it is and what nobody knows of it (DEC-021 points 1 and 2); and what is missing, each
 reason once, with the parts it holds for."""
 
 from __future__ import annotations
@@ -25,9 +25,14 @@ from _lib.real_use.places.field_places import Shown, Statement
 
 def said(thing: ThingCompared, model_id: str, keys: Iterable[str]) -> str:
     """What the parts `keys` of the thing say of the model; empty where they say nothing."""
-    beside = thing_markup.beside(thing)
-    parts = [_part(each, beside) for each in thing.parts_at(model_id, keys) if _is_said(each)]
-    return page_base.facts(parts) if parts else ""
+    return facts(thing.parts_at(model_id, keys), thing_markup.beside(thing))
+
+
+def facts(parts: Iterable[PartAt], beside: Beside) -> str:
+    """What each of `parts`, all of one thing at one model, says there; empty where none says
+    anything."""
+    told = [_part(each, beside) for each in parts if _is_said(each)]
+    return page_base.facts(told) if told else ""
 
 
 def left_out(thing: ThingCompared, keys: Iterable[str]) -> str:
@@ -38,13 +43,16 @@ def left_out(thing: ThingCompared, keys: Iterable[str]) -> str:
 
 
 def whose(stands: Stands[Statement] | Stands[Shown]) -> str:
-    """Whose it is that stands at the model, and what nobody knows of it; empty for the model's
-    own."""
+    """Whose it is that stands at the model, and under it, each on its line, what nobody knows of
+    it; empty for the model's own."""
     limited = isinstance(stands.what, Statement) and stands.what.holds_for is not None
-    said = field_level_words.whose(
+    first, *rest = field_level_words.each_said(
         stands, lambda each: f"<bdi>{text(each.name)}</bdi>", limited=limited
-    )
-    return f'<span class="places-tied">{capital(said)}</span>' if said else ""
+    ) or [""]
+    if not first:
+        return ""
+    unknown = "".join(f'<span class="places-tied">{capital(each)}</span>' for each in rest)
+    return f'<span class="places-tied places-tied-whose">{capital(first)}</span>{unknown}'
 
 
 def smalls(shown: Iterable[Stands[Shown]], pictures: Mapping[str, Placed]) -> str:
@@ -94,7 +102,7 @@ def _is_said(part: PartAt) -> bool:
 
 def _part(part: PartAt, beside: Beside) -> str:
     entries = [
-        judged_entry(f"{bare(each.what)}{whose(each)}", each.what, part.key, beside)
+        judged_entry(f"{whose(each)}{bare(each.what)}", each.what, part.key, beside)
         for each in part.said.stands
     ]
     return page_base.fact(line(field_places.SAID[part.key]), statement_markup.listed(entries))
