@@ -124,9 +124,16 @@ answers:
       - 20261231T185534Z-b4016c5d.yaml
       - 20261231T194404Z-2dcaed39.yaml
       - 20270101T001629Z-80a05bfa.yaml
-      - 20270101T004847Z-b88d692d.yaml
     revalidated:
       deferred:
+        - anchor:
+            kind: path
+            value: .pkit/capabilities/product-development/package.yaml
+          reason: "The help of show, status and check says how sure each statement of a field place is, what of its review is open, and that a review of a used thing its place lacks is an error (DEC-017 points 5 and 7). The README tells what the three did before; #4421 writes it anew once drafts are judged too."
+        - anchor:
+            kind: path
+            value: .pkit/capabilities/product-development/scripts/*.py
+          reason: "show gives each statement of a field place how sure it is, with the person's whys and what was left out, and the status has one line for what of that is open at a place (DEC-017 points 5 and 7). The README tells what the two printed before; #4421 writes it anew once drafts are judged too."
         - anchor:
             kind: path
             value: .pkit/capabilities/product-development/schemas/*.schema.json
