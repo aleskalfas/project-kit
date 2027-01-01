@@ -24,6 +24,7 @@ from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
 from tests.software_engineering_floor_support import run_check
 from tests.software_engineering_javascript_support import (
     CAPABILITY,
+    CHECKER_FLOOR,
     FLOOR,
     JS,
     TSC,
@@ -242,6 +243,30 @@ def test_an_error_in_a_programs_configuration_gives_no_answer(tree: Tree) -> Non
     assert "TS5069" in stderr
 
 
+#: A program whose configuration names a file the tree lacks, and the code TypeScript gives.
+LACKING = {
+    "one of its files": (_program(files=["src/a.ts", "src/b.ts"]), "TS6053"),
+    "a configuration it extends": (
+        json.dumps({"extends": [CHECKER_SETTINGS, "./configs/shared.json"]}) + "\n",
+        "TS5083",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", sorted(LACKING))
+def test_a_file_the_configuration_names_and_the_tree_lacks(tree: Tree, case: str) -> None:
+    """At the head it gives no answer; at the base, where the change adds the file, the
+    program holds nothing, not even the type error the copy shows."""
+    program, code = LACKING[case]
+    tree.write({"tsconfig.json": program, "src/a.ts": 'export const n: number = "1";\n'})
+    exit_code, document, stderr = tree.ask("src/a.ts")
+    assert (exit_code, document) == (1, {})
+    assert code in stderr
+    exit_code, document, stderr = tree.ask("src/a.ts", side="base")
+    assert exit_code == 0, stderr
+    assert [f for f in document["findings"] if f["tool"] == TSC] == []
+
+
 def test_the_settings_in_force_are_read_beside_the_bundles(tree: Tree) -> None:
     files = {"src/a.ts": "export const a = 1;\n", "scripts/b.ts": "export const b = 1;\n"}
     tree.write(
@@ -412,6 +437,64 @@ def test_a_program_the_check_cannot_answer_for_fails_and_holds_nothing(
     assert unanswered, document
     assert all(said in f["message"] for f in unanswered)
     assert _judged(document, "held") == []
+
+
+#: Changes whose head's configurations name a file the base lacks: each adds it, and
+#: `broken` the file of it that breaks the chart's type.
+ADDED = {
+    "a file added to a program's files": {
+        "tsconfig.json": checker_configuration(
+            compilerOptions={"allowImportingTsExtensions": True},
+            files=["src/data.ts", "src/chart.ts", "src/extra.ts"],
+        ),
+        "src/extra.ts": 'import { bar } from "./chart.ts";\n\nexport const twice = bar;\n',
+    },
+    "a new program that lists its files": {
+        "tools/tsconfig.json": checker_configuration("../", files=["build.ts"]),
+        "tools/build.ts": "export const build = (): number => 1;\n",
+    },
+    "an extends of a new shared configuration": {
+        "tsconfig.json": json.dumps(
+            {"extends": ["./" + CHECKER_FLOOR, "./configs/shared.json"]}, indent=2
+        )
+        + "\n",
+        "configs/shared.json": json.dumps(
+            {"compilerOptions": {"allowImportingTsExtensions": True}}, indent=2
+        )
+        + "\n",
+    },
+}
+
+
+@pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path")
+@pytest.mark.parametrize("case", sorted(ADDED))
+def test_a_change_that_adds_a_file_its_configurations_name_passes(
+    adopter: AdopterRepo, case: str
+) -> None:
+    """The base's copy takes the head's configurations, which name a file the base lacks:
+    a change with no type error passes, and one that breaks a type fails on it."""
+    adopter.write(
+        {
+            ".gitignore": "node_modules\n",
+            **_settings(""),
+            "tsconfig.json": checker_configuration(
+                compilerOptions={"allowImportingTsExtensions": True},
+                files=["src/data.ts", "src/chart.ts"],
+            ),
+            "src/data.ts": DATA,
+            "src/chart.ts": CHART,
+        }
+    )
+    adopter.commit("base", files=None)
+    install(adopter.root)
+    adopter.write(ADDED[case])
+    code, document, _ = run_check(adopter)
+    assert code == 0, document
+    adopter.write({"src/data.ts": DATA.replace("score", "result")})
+    code, document, _ = run_check(adopter)
+    assert code == 1, document
+    assert _judged(document, "new") == [("TS2339", "src/chart.ts", 3)]
 
 
 def _workspaces(adopter: AdopterRepo) -> None:

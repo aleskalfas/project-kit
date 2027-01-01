@@ -109,10 +109,13 @@ class Tree:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
 
-    def ask(self, *files: str, ask: str | None = None) -> tuple[int, dict[str, Any], str]:
-        """The command's exit code, its document and its standard error, on `files`."""
+    def ask(
+        self, *files: str, ask: str | None = None, side: str = "head"
+    ) -> tuple[int, dict[str, Any], str]:
+        """The command's exit code, its document and its standard error, on `files` at
+        `side`."""
         document: dict[str, Any] = {
-            "side": "head",
+            "side": side,
             "tree": str(self.root),
             "checkouts": [],
             "files": list(files),

@@ -18,6 +18,13 @@ full answer ([software-engineering-javascript:DEC-001-javascript-typescript-floo
     checker's output does not say which of them stop it. One that says the program reads
     no file, as the base's copy of a program the change adds says, hides nothing, and is a
     finding on the program's configuration.
+- **A file the base lacks.** At the base, an error that names a file of the tree the base's
+  copy lacks, one of the program's `files` or a configuration it extends, still gives an
+  answer: the floor's check runs the base only once the head answered, under the same
+  configurations, so the head holds the file, and the change adds it. The program holds
+  nothing at the base, since its copy there lacks part of what the head checks:
+  TypeScript stops its type check on a missing file, and checks the rest under less than
+  the head's configuration where one it extends is missing.
 - **Its findings:** each diagnostic, its rule TypeScript's code, as `TS2322`, in a file of the
   tree; one in a folder of installed packages, or outside the tree, is not the project's.
   A parameter JavaScript leaves untyped is no finding, so a script needs no type it would
@@ -74,6 +81,11 @@ _DECLARATIONS = ("--declaration", "true")
 #: change adds with its files does.
 _NO_INPUTS = "TS18003"
 
+#: TypeScript's codes for a file a configuration names that it cannot find, one of the
+#: program's `files` and a configuration it extends, and the path its message quotes.
+_NOT_FOUND = ("TS6053", "TS5083")
+_QUOTED = re.compile(r"'(?P<path>[^']+)'")
+
 #: The checker's exit codes for a run that checked: none found, and some found.
 _CHECKED = (0, 1, 2)
 
@@ -89,17 +101,6 @@ _LINE = (
 )
 
 
-@dataclass
-class Checked:
-    """One program's run: the files the checker read, each by its real path, what it found,
-    and, in words, each error it gave that may have stopped its type check."""
-
-    configuration: str
-    read: set[str] = field(default_factory=set)
-    findings: list[dict[str, Any]] = field(default_factory=list)
-    hiding: list[str] = field(default_factory=list)
-
-
 @dataclass(frozen=True)
 class _Said:
     """One diagnostic the checker printed: the real path of the file it lies in, None where it
@@ -108,9 +109,27 @@ class _Said:
     path: str | None
     finding: dict[str, Any]
 
+    def words(self) -> str:
+        finding = self.finding
+        return f"{finding['file'] or self.path}: {finding['rule']} {finding['message']}"
 
-def add(found: answer.Answer, tree: Path, files: list[str], checkouts: list[str]) -> None:
-    """Add to `found` the checker's part for the scripts among `files` (module docstring)."""
+
+@dataclass
+class Checked:
+    """One program's run: the files the checker read, each by its real path, what it found,
+    and each error it gave that may have stopped its type check."""
+
+    configuration: str
+    read: set[str] = field(default_factory=set)
+    findings: list[dict[str, Any]] = field(default_factory=list)
+    hiding: list[_Said] = field(default_factory=list)
+
+
+def add(
+    found: answer.Answer, tree: Path, files: list[str], checkouts: list[str], *, base: bool
+) -> None:
+    """Add to `found` the checker's part for the scripts among `files`, in `tree` at the base
+    where `base` says so (module docstring)."""
     scripts = [f for f in files if f.endswith(SCRIPTS)]
     ran: list[Checked] = []
     unrun = False
@@ -124,7 +143,7 @@ def add(found: answer.Answer, tree: Path, files: list[str], checkouts: list[str]
                 found.missing.append(entry)
             unrun = True
             continue
-        ran.append(_checked(program, tree, configuration))
+        ran.append(_checked(program, tree, configuration, base))
     seen: set[tuple[Any, ...]] = set()
     for checked in ran:
         for finding in checked.findings:
@@ -142,9 +161,9 @@ def _folder(configuration: str) -> str:
     return "" if folder == "." else folder
 
 
-def _checked(program: Path, tree: Path, configuration: str) -> Checked:
-    """The checker's run over the program `configuration` of `tree`, or no answer where the
-    check cannot answer for it (module docstring)."""
+def _checked(program: Path, tree: Path, configuration: str, base: bool) -> Checked:
+    """The checker's run over the program `configuration` of `tree`, at the base where `base`
+    says so, or no answer where the check cannot answer for it (module docstring)."""
     where = Path(os.path.abspath(tree / configuration))
     arguments = list(_ARGUMENTS)
     if checker_settings.options(programs.chain(where)).get("composite") is True:
@@ -163,13 +182,23 @@ def _checked(program: Path, tree: Path, configuration: str) -> Checked:
             f"the types of {configuration} are not checked: it references other programs, "
             "and the check does not check types across references yet"
         )
-    if checked.hiding:
+    return _unhidden(checked, base, root)
+
+
+def _unhidden(checked: Checked, base: bool, root: str) -> Checked:
+    """`checked` where it gave no error that may hide its types; at the base, where each it
+    gave names a file the tree whose real root is `root` lacks, the files it read and no
+    finding; else no answer (module docstring)."""
+    hiding = [d for d in checked.hiding if not (base and _names_what_is_lacking(d, root))]
+    if hiding:
         raise tools.NoAnswer(
-            f"TypeScript's checker could not check the types of {configuration}: it gave "
-            "errors outside its scripts, such as in its configuration, and one that stops "
-            "its type check hides every type error, so mend them first: "
-            + "; ".join(checked.hiding)
+            f"TypeScript's checker could not check the types of {checked.configuration}: it "
+            "gave errors outside its scripts, such as in its configuration, and one that "
+            "stops its type check hides every type error, so mend them first: "
+            + "; ".join(d.words() for d in hiding)
         )
+    if checked.hiding:
+        return Checked(checked.configuration, read=checked.read)
     return checked
 
 
@@ -186,12 +215,10 @@ def _read(printed: str, cwd: Path, configuration: str, root: str) -> Checked:
         elif os.path.isabs(line.strip()):
             checked.read.add(os.path.realpath(line.strip()))
     for diagnostic in said:
-        finding = diagnostic.finding
         if _may_hide_types(diagnostic):
-            where = finding["file"] or diagnostic.path
-            checked.hiding.append(f"{where}: {finding['rule']} {finding['message']}")
-        elif _kept(finding):
-            checked.findings.append(finding)
+            checked.hiding.append(diagnostic)
+        elif _kept(diagnostic.finding):
+            checked.findings.append(diagnostic.finding)
     return checked
 
 
@@ -201,6 +228,19 @@ def _may_hide_types(diagnostic: _Said) -> bool:
     if diagnostic.finding["rule"] == _NO_INPUTS:
         return False
     return diagnostic.path is None or not diagnostic.path.endswith(SCRIPTS)
+
+
+def _names_what_is_lacking(diagnostic: _Said, root: str) -> bool:
+    """Whether a diagnostic says a configuration names a file of the tree whose real root is
+    `root` that the tree lacks."""
+    finding = diagnostic.finding
+    quoted = _QUOTED.search(finding["message"])
+    if finding["rule"] not in _NOT_FOUND or quoted is None:
+        return False
+    path = quoted["path"]
+    if not os.path.isabs(path) or os.path.lexists(path):
+        return False
+    return _own(os.path.realpath(path), root) is not None
 
 
 def _diagnostic(line: str, cwd: Path, configuration: str, root: str) -> _Said | None:

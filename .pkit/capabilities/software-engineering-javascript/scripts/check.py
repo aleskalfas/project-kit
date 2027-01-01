@@ -12,7 +12,7 @@ standard output.
 - **The full run,** where the input asks nothing: for each project the files lie in
   (`_lib.projects`), what its tools find (`_lib.gathered`), or how to install the Biome it
   lacks (`_lib.installed`); and what TypeScript's checker finds over each program of the tree
-  (`_lib.checker`).
+  (`_lib.checker`), which reads a file the base lacks by the side the input names.
 - **`ask: "formatted"`:** the files asked, as Biome's formatter writes them.
 
 It installs nothing, reaches no network and writes no file. Standard library only, on Python
@@ -39,6 +39,10 @@ from _lib.projects import Biome
 #: The rule of a path the commit holds that leads to no file.
 NO_FILE = "no-file"
 
+#: The sides a call may check, and the one that is the base.
+SIDES = ("head", "base")
+BASE = "base"
+
 
 def main() -> int:
     try:
@@ -51,7 +55,9 @@ def main() -> int:
         print(f"error: the input {problem}", file=sys.stderr)
         return 2
     try:
-        request = Request(Path(data["tree"]), list(data["files"]), list(data["checkouts"]))
+        request = Request(
+            data["side"], Path(data["tree"]), list(data["files"]), list(data["checkouts"])
+        )
         printed = ANSWERS[data.get("ask")](request)
     except tools.NoAnswer as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -63,6 +69,8 @@ def main() -> int:
 def _problem(data: Any) -> str | None:
     if not isinstance(data, Mapping):
         return "is not an object"
+    if data.get("side") not in SIDES:
+        return f"names the side {data.get('side')!r}, not one of {', '.join(SIDES)}"
     if not isinstance(data.get("tree"), str) or not data["tree"]:
         return "names no tree under check"
     files = data.get("files")
@@ -78,9 +86,10 @@ def _problem(data: Any) -> str | None:
 
 @dataclass(frozen=True)
 class Request:
-    """What the input asks of: the tree under check, the files to check in it, and the
-    repository's checkouts."""
+    """What the input asks of: the side it checks, the tree under check, the files to check
+    in it, and the repository's checkouts."""
 
+    side: str
     tree: Path
     files: list[str]
     checkouts: list[str]
@@ -104,7 +113,7 @@ def check(request: Request) -> dict[str, Any]:
                 found.missing.append(entry)
             continue
         gathered.add(found, Biome(program, tree, project))
-    checker.add(found, tree, held, request.checkouts)
+    checker.add(found, tree, held, request.checkouts, base=request.side == BASE)
     return found.document()
 
 

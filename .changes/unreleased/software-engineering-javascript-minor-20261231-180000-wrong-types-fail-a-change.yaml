@@ -11,7 +11,10 @@ body: >
   others and reads files of its own fails the check, with a message that its
   types across references are not checked yet; so does an error outside a
   program's scripts, such as an option of its configuration, since one that
-  stops TypeScript's type check hides every type error. Programs are checked in strict
+  stops TypeScript's type check hides every type error. At the base, an error
+  that names a file the change adds, among a program's `files` or as a
+  configuration it extends, fails nothing, and that program holds nothing there.
+  Programs are checked in strict
   mode, JavaScript's types among them, save a parameter JavaScript leaves
   untyped; an `enum` and other syntax that does not vanish with the types fails,
   and so does a script that no program reads, as `no-program`. Each
