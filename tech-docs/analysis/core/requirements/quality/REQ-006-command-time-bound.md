@@ -4,8 +4,8 @@ title: The backbone stops a command it runs for an anchor, a data point, validat
 status: active
 statement: The backbone never waits past a fixed time bound on the commands it runs for anchors, data points, validation, capabilities' defaults or processes.
 measure: Thirty seconds after such a command starts, the backbone kills it and reads it as giving no result. A command started inside another such run has at most the time that run has left.
-applies-to: "Every command the backbone runs to resolve an anchor, fill a data point, join validation or give the default paths of a capability. It also covers every command a process's definition declares. An agent run, `pkit agents run`, is outside it: its bound is the limit its caller sets, and a margin in which the runner answers. So is a command a data point's entry names, whose bound is the longer of its entry's and the one the point's provider passes."
-obligation: v1:sha256:fd324d0e92a0b8d2b5685541cf6831633e474d88cfd27b877917f2592b523eb7
+applies-to: "Every command the backbone runs to resolve an anchor, fill a data point, join validation or give the default paths of a capability. It also covers every command a process's definition declares. An agent run, `pkit agents run`, is outside it: its bound is the limit its caller sets, and a margin in which the run must answer. So is a command a data point's entry names, whose bound is the longer of its entry's and the one the point's provider passes."
+obligation: v1:sha256:5e67473334e900eaeae2e4bc2db15067157ee1f4672548422a174dccdfc54c21
 actors:
   - ACT-ci-pipeline
 refines: []

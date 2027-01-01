@@ -15,6 +15,15 @@ pkit:
         - src/project_kit/agent_runs.py
         - src/project_kit/run_lock.py
         - src/project_kit/agent_confinement.py
+        - src/project_kit/working_commands.py
+        - src/project_kit/working_runs.py
+        - src/project_kit/kept_clones.py
+        - src/project_kit/kept_clone_check.py
+        - src/project_kit/kept_runs.py
+        - src/project_kit/run_records.py
+        - src/project_kit/build_checks.py
+        - src/project_kit/build_denies.py
+        - src/project_kit/process_exchange.py
         - src/project_kit/backbone_folders.py
         - src/project_kit/review_clones.py
         - src/project_kit/harness_session.py
@@ -300,6 +309,10 @@ pkit:
         - "ADR-127#2"
         - "ADR-127#3"
         - "ADR-127#4"
+        - ADR-073
+        - "ADR-100#2"
+        - "ADR-133#2"
+        - ADR-134
       artefact:
         - .pkit/agents/README.md#diagnosing--repairing-the-overlay
         - .pkit/agents/README.md#an-undefined-category
@@ -1514,13 +1527,13 @@ Runs `<agent>` once, on the brief read from standard input, and ends it at `<sec
 
 ### The working form
 
-`agents run` with `--task` runs `<agent>` in a clone it may edit and commit in, which the backbone keeps for the run's caller, as a build needs ([ADR-073](../../tech-docs/architecture/decisions/ADR-073-builder-runs.md), [ADR-134](../../tech-docs/architecture/decisions/ADR-134-working-run-calls.md)). No command of a capability asks for it yet. What the run is held by is the adapter's ([the Claude Code adapter's README, "The working form"](../adapters/claude-code/README.md#the-working-form)), whose tested range ships empty, so every working run is refused until its author widens it.
+`agents run` with `--task` runs `<agent>` in a clone it may edit and commit in, which the backbone keeps for the run's caller, as a build needs ([ADR-073](../../tech-docs/architecture/decisions/ADR-073-builder-runs.md), [ADR-134](../../tech-docs/architecture/decisions/ADR-134-working-run-calls.md)). No command of a capability asks for it yet. What the run is held by is the adapter's ([the Claude Code adapter's README, "The working form"](../adapters/claude-code/README.md#the-working-form)).
 
 - **The clone.** Made from the caller's clone, sharing no object with it, on `--branch` at `--commit`, with the default branch's head held beside it under `refs/pkit/default-head`. Its one remote is the caller's clone, which the run may not read. Its git folder holds no hook, and its commits carry the caller's identity, unsigned. It is not provisioned, since provisioning would run the branch's code outside the sandbox: the agent provisions it, inside. It lies in the backbone's run root, as a confined run's does.
 - **What shapes the run** comes from `--default-head`, never from the clone: the runner, the settings, the hook, the permission model, the agent's definition and the operational rules.
 - **Its rules.** What the project's permission rules allow, with `--allow-once` for this run, less the denies `--rules-of` declares ([the permissions README, "The rules of an agent run"](../permissions/README.md#the-rules-of-an-agent-run)). `--host` names a host its commands may reach. None that reaches the remote's or the work tracker's hosts is taken.
 - **The exchange.** `--exchange` is the number of a stream socket the command inherits, one end of a pair the caller itself made, since the backbone names the caller from it. The command writes one JSON object on a line: `{"event": "run"}` with the run's id, clone and progress file, then `{"event": "process"}` for each process, with the name the backbone gives it ([Recorded-process commands](#recorded-process-commands)). To each the caller answers `{"go": true}` once it wrote that down. Until then the process runs nothing, and where the caller goes first, it never does.
-- **The limits.** `--limit` for the whole run, and `--idle` for how long the harness may report no event. Past `--limit`, the backbone gives the runner three and a half minutes to end what is left and answer. `--progress` names the file in the run's record that each event goes to, with its time.
+- **The limits.** `--limit` for the whole run, and `--idle` for how long the harness may report no event. Past `--limit`, the backbone gives the runner time to end what is left and answer ([the lifecycle reference, "How a registered command is run"](../lifecycle/manifest.md#how-a-registered-command-is-run)). `--progress` names the file in the run's record that each event goes to, with its time.
 - **The check.** Once nothing of the run is left, the backbone checks the clone. It is a breach where its branch does not descend from `--commit`, where another reference, its git configuration or its hooks changed, or where a file of its working tree is not as its last commit holds it. An ignored file is listed and is no breach, unless something other than the committed ignore rules hides it. Where it cannot confirm that nothing is left, `verdict` is `not-run`.
 - **What it keeps.** A record of each run: its Task, its clone, its session, its processes, its refused calls and the check's verdict. The clone stays until the caller gives the word `brought-back`. A run refused before its harness started keeps neither.
 - **`--resume`** goes on in the session and the clone of the Task's latest run, under settings built again from the same `--default-head`. It names no branch and no commit, and is refused while that run's caller lives.

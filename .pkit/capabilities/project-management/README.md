@@ -3000,7 +3000,7 @@ The session model's denies that bind on the run's agent come along, the guardrai
 - starting an agent, and sending a message to another session
 - every command of this capability that writes
 
-The seat does these itself. `pkit agents rules project-management:build-task` lists them. A new writing command of this capability is added there by hand, and a test fails until it is.
+The seat does these itself. A new writing command of this capability is added to `permissions/runs.yaml` by hand.
 
 ## Upgrading
 

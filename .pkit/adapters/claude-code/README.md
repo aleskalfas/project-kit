@@ -592,6 +592,8 @@ The form of a run that edits and commits, for the build command ([ADR-073](../..
 
 **What stays open.** The project's allow rules decide what the agent may run, so a project that allows little gets a builder that can do little. What a published sign-in would reach is under "What stays open" below.
 
+<a id="the-limit-for-both-forms"></a>
+
 #### The limit, for every form
 
 At the limit the runner ends the harness and every process still descended from it. A confined run's limit counts from the runner's start, so the checks before the harness starts count against it.
@@ -729,7 +731,7 @@ Two probes are meant here. The first ran by hand before the working form was bui
 | A resumed session takes the settings built again, and keeps the run's denies | a new allow and a new deny applied, and the first run's deny still held |
 | A sandbox that cannot start stops the harness at start | without `bwrap`, the harness refused to start, before any model call |
 
-Two facts are the runner's own logic, with nothing of the harness beneath them, so a probe by hand could not confirm them: the refusal of a host list where the adapter declares no host set, which the tests of `_code_hosts.py` cover, and the check of the clone again before its commits come back, which the tests of `check-build` cover.
+Two facts are the runner's own logic, with nothing of the harness beneath them, so a probe by hand could not confirm them: the refusal of a host list where the adapter declares no host set, and the check of the clone again before its commits come back.
 
 **Not measured by this probe yet,** as #2289's results name them: the producer agent's build, wildcards in a host list, the ending of a check's processes, and the checks' sandbox with no harness. Nothing here confirms them. The probe of the sign-in below measured one part of the last: whether that sandbox keeps the sign-in from a check.
 

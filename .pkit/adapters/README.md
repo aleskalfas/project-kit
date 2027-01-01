@@ -39,6 +39,11 @@ pkit:
         - src/project_kit/schemas_validate.py
         - src/project_kit/sync.py
         - src/project_kit/upgrade.py
+        - src/project_kit/working_runs.py
+        - src/project_kit/runner_questions.py
+        - src/project_kit/process_exchange.py
+        - src/project_kit/build_checks.py
+        - .pkit/adapters/claude-code/_working_run.py
       record:
         - COR-001
         - COR-002
@@ -76,6 +81,7 @@ pkit:
         - "ADR-125#3"
         - "ADR-126#4"
         - "ADR-126#5"
+        - ADR-134
       artefact:
         - .pkit/adapters/claude-code/README.md
         - .pkit/adapters/claude-code/README.md#what-this-adapter-ships
@@ -398,7 +404,7 @@ A start report that does not match the run's settings ends the run at once, as `
 - **No bypass.** It passes the harness only flags from a closed set, which its adapter's README lists. No member of the set approves a call, or loads configuration other than the run's own.
 - **The limit.** At `limit_seconds`, the runner ends the harness, and every process still descended from the harness, one in a session of its own included.
   - **What it misses:** a process that left that tree before the limit, as a daemon does. The adapter's README says so.
-  - **The backbone's margin:** thirty seconds past the limit, for the runner to end the harness and answer. Then the backbone asks the runner to stop with `SIGTERM`, and kills it two seconds later. A working run's runner has three minutes more, to end what is left of the run.
+  - **The backbone's margin:** thirty seconds past the limit, for the runner to end the harness and answer. Then the backbone asks the runner to stop with `SIGTERM`, and kills it two seconds later. A working run's runner has longer, to end what is left of the run ([the lifecycle reference, "How a registered command is run"](../lifecycle/manifest.md#how-a-registered-command-is-run)).
   - **Asked to stop,** a runner ends the harness the same way.
 - **The environment.** It does not pass on the backbone's own variables for its run of the runner, save `PKIT_OFFLINE` for a confined run (below).
 - **The marker.** It refuses when `PKIT_AGENT_RUN` is in its own environment, even empty. It sets `PKIT_AGENT_RUN` in the harness's environment, to `1`, or to the run's id in a working run. So no route around the backbone's run command starts an agent from a run.
@@ -412,11 +418,11 @@ A start report that does not match the run's settings ends the run at once, as `
 
 <a id="the-working-request"></a>
 
-**The working request.** A request with `working` is about a run in a clone the backbone keeps for the run's caller ([ADR-134](../../tech-docs/architecture/decisions/ADR-134-working-run-calls.md)). Each of its folders is absolute, and the runner it goes to is the one the default branch's head registers, run from that head. Its `action` says what is asked:
+**The working request.** A request with `working` is about a run in a clone the backbone keeps for the run's caller. Each of its folders is absolute, and the runner it goes to is the one the default branch's head registers, run from that head. Its `action` says what is asked:
 
 | `action` | What the runner does |
 |---|---|
-| `run` | starts the agent in the clone, and ends what is left of it once it ends |
+| `run` | starts the agent in the clone, and ends what is left of the run once the agent ends |
 | `ask` | names each cause that would refuse the run or a check of it, and starts no agent |
 | `checks` | runs a build's checks in the clone, in the run's sandbox, with no agent and no sign-in |
 | `end` | ends what is left of a run and of its checks |
@@ -430,9 +436,23 @@ Every action's `working` holds these keys:
 - `hosts` and `tracker_host`: the hosts the run may reach, and the work tracker's, which no listed host may reach.
 - `session_id`: the session to resume, or `null`.
 
-A `run` and an `ask` add three keys. `denies` holds native denies, in the form `rules` takes above. `allow_once` is one rule in the harness's own form, or `null`. `pkit_folder` is as in a confined run.
+A `run` and an `ask` add:
 
-A `run` adds `run_id`, `progress`, the file each event goes to, `idle_seconds`, `resume` and `exchange`. A `checks` adds `run_id`, `checks`, each `name`, `command` and `limit_seconds`, and `exchange`. An `end` adds `run_id`.
+- `denies`: native denies, in the form `rules` takes above.
+- `allow_once`: one rule in the harness's own form, or `null`.
+- `pkit_folder`: as in a confined run.
+
+A `run` also adds:
+
+- `progress`: the file each event goes to.
+- `run_id`, `idle_seconds`, `resume` and `exchange`.
+
+A `checks` adds:
+
+- `checks`: a list, each check with its `name`, `command` and `limit_seconds`.
+- `run_id` and `exchange`.
+
+An `end` adds `run_id`.
 
 `exchange` is the number of a socket the runner inherits. The runner starts the harness, and each check, held. It writes `{"what", "pid"}` there, one JSON object on a line, and lets the process go only on the answer `{"go": true}`. Where the stream ends first, the process runs nothing.
 

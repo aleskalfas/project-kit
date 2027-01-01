@@ -20,6 +20,7 @@ pkit:
         - src/project_kit/workspace_remove.py
         - src/project_kit/visibility.py
         - src/project_kit/run_rules.py
+        - src/project_kit/build_denies.py
         - .pkit/schemas/permission-runs.schema.json
         - .pkit/permissions/project/grants.yaml
         - .pkit/permissions/project/config.yaml
@@ -54,6 +55,8 @@ pkit:
         - "ADR-127#1"
         - "ADR-127#2"
         - "ADR-127#3"
+        - "ADR-073#2"
+        - "ADR-134#3"
       artefact:
         - .pkit/cli/README.md#surface
         - .pkit/cli/README.md#agents-rules-capabilitycommand---agent-agent---json
