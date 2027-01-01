@@ -16,7 +16,6 @@ body: >
   place you kept, or one whose draft waits for your yes. It says what of the
   place was not read for yet. Two different things of one name, such as a
   thimble for the finger and one on a rope's end, share no reading: the second
-  is refused until one has a name of its own. Nothing judges a field place by
-  these readings yet. A thing read before is read once more, for the new
-  questions alone, at the cost the command names first. The next `pkit sync`
-  deploys the agent.
+  is refused until one has a name of its own. A thing read before is read once
+  more, for the new questions alone, at the cost the command names first. The
+  next `pkit sync` deploys the agent.
