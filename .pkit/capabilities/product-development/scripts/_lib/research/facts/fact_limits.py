@@ -60,9 +60,9 @@ class FactLimits:
     least; how many bytes a file of passages holds, and one of those read again, in how many files
     what one held is read again, how large a part of what reading each once costs a yes adds for
     that, and for how many files its sum is worked out; how many real things one call takes, and the
-    most characters of a name and of a purpose; the most characters of what an answer says, the
-    fewest words of a quote and the most answers of a run; and what holds for the `judging` and for
-    the judging of `pictures`."""
+    most characters of a name, of a purpose and of what a thing is; the most characters
+    of what an answer says, the fewest words of a quote and the most answers of a run; and what
+    holds for the `judging` and for the judging of `pictures`."""
 
     call: float
     seconds: int
@@ -82,6 +82,7 @@ class FactLimits:
     things: int
     name: int
     purpose: int
+    what: int
     says: int
     quote_words: int
     answers: int
@@ -143,6 +144,7 @@ def read() -> FactLimits:
         things=int(data["things"]),
         name=int(data["name"]),
         purpose=int(data["purpose"]),
+        what=int(data["what"]),
         says=int(answer["says"]),
         quote_words=int(answer["quote-words"]),
         answers=int(answer["answers"]),

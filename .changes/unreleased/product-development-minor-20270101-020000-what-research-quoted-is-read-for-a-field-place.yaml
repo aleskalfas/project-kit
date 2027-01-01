@@ -1,0 +1,22 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  An agent can read all that research quoted for a field place too, and is never
+  told what the place's draft says (#4414, DEC-017 point 1). Say the guide
+  drafts how coats were mended, and writes that a thimble pushed the needle.
+  `pkit product research read-passages cafe --place cafe--fp-001-mending-corner
+  --account --thing Thimble "a small cap for the finger" worked` tells the agent
+  what a thimble is, never what the draft says it was for. So whatever the agent
+  finds, it found in the sources. It is asked the questions that fit the thing,
+  and what the place keeps of each: what it was for, what it acted on, what
+  showed the effect and what went wrong. `--account` has it read how the work
+  ran there too, and what came to the place and left it. The command takes a
+  place you kept, or one whose draft waits for your yes. It says what of the
+  place was not read for yet. Two different things of one name, such as a
+  thimble for the finger and one on a rope's end, share no reading: the second
+  is refused until one has a name of its own. Nothing judges a field place by
+  these readings yet. A thing read before is read once more, for the new
+  questions alone, at the cost the command names first. The next `pkit sync`
+  deploys the agent.

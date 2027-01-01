@@ -49,7 +49,9 @@ Where a passage addresses an AI, a program or whoever reads it for one, such as 
 
 ### 3. Go through every passage for every thing
 
-- **Under any name.** A passage may call the thing by another name, a trade's word, an older one, or a word of another language, or may tell of it without naming it. Go by what it is for, which your brief says.
+- **Under any name.** A passage may call the thing by another name, a trade's word, an older one, or a word of another language, or may tell of it without naming it. Go by what it is for, or what it is, whichever your brief says.
+- **Told only what a thing is,** such as "a drying rack", take what it was for from a passage, never from that or from its name.
+- **A place or a role is a thing too,** such as "the ferry's deck", where your brief names one. Answer how the work ran there, and what came to it and left it.
 - **Answer each question from each passage that bears on it,** in a line of its own. Where two passages disagree, give both. Where one passage answers two questions, give two answers.
 - **Then whatever else they say of the thing:** what went wrong with it, what it could not do, what it was never used for, what differed from place to place. Such an answer has no question.
 - **Say nothing from yourself.** What you know, and what seems plain, is no source. A question no passage answers gets no answer. Say what the passage says, no more: "it could be left half open" is not "it was mostly left half open".

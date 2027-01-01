@@ -60,6 +60,7 @@ def of(
         Meant(
             name=each.name,
             purpose=readings[key].purpose,
+            what=readings[key].what,
             shown_by=tuple(each.by),
             models="; ".join(dict.fromkeys(each.models)) or None,
         )

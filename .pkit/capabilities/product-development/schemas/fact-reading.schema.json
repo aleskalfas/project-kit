@@ -9,11 +9,22 @@
     "schema_version",
     "product",
     "name",
-    "purpose",
     "questions",
     "read",
     "addressing",
     "answers"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "purpose"
+      ]
+    },
+    {
+      "required": [
+        "what"
+      ]
+    }
   ],
   "additionalProperties": false,
   "properties": {
@@ -34,11 +45,15 @@
       "$ref": "#/$defs/words"
     },
     "purpose": {
-      "description": "What the thing is for, as the reviewer was told when it was first read.",
+      "description": "What the thing is for, as the reviewer was told when it was first read for a sketch. Left out where it was read for a field place alone.",
+      "$ref": "#/$defs/words"
+    },
+    "what": {
+      "description": "What the thing is, such as `a garment`, as the reviewer was told when it was first read for a field place, whose draft says what it was for. Left out where it was read for a sketch alone.",
       "$ref": "#/$defs/words"
     },
     "questions": {
-      "description": "The questions asked of it, as they were worded, by what the thing is: `worked` by somebody, `runs` step by step, or `neither`. The skill's `questions-of-a-thing.md` holds them.",
+      "description": "The questions asked of it, as they were worded, by what the thing is: `worked` by somebody, `runs` step by step, or `neither`, which the skill's `questions-of-a-thing.md` holds; and, for a field place, by what it keeps and those leave out: `part` of a used thing, or `account` of the place's account.",
       "type": "object",
       "minProperties": 1,
       "propertyNames": {
@@ -87,7 +102,9 @@
       "enum": [
         "worked",
         "runs",
-        "neither"
+        "neither",
+        "part",
+        "account"
       ]
     },
     "words": {
@@ -136,7 +153,7 @@
         "question": {
           "description": "The question it answers, by its kind and its place among that kind's, such as `worked-2`. Left out for whatever else a passage says of the thing.",
           "type": "string",
-          "pattern": "^(worked|runs|neither)-[1-9][0-9]*$"
+          "pattern": "^(worked|runs|neither|part|account)-[1-9][0-9]*$"
         },
         "says": {
           "description": "What the passage says of the thing, in the reviewer's words.",

@@ -53,7 +53,7 @@ LIB_NAMES = (
     *("explorer_frames", "fetching", "field_open"),
     *("field_comparison", "field_models", "field_pictures", "field_places", "findings"),
     *("fact_answers", "fact_limits", "fact_passages", "fact_questions", "fact_readings"),
-    *("fact_judging", "fact_verdicts", "sketch_judging", "sketch_names"),
+    *("fact_judging", "fact_things", "fact_verdicts", "sketch_judging", "sketch_names"),
     *("sketch_reviews", "sketch_review_files"),
     *("fact_picture_faults", "fact_picture_judging", "sketch_finished_pictures"),
     *("sketch_picture_judging", "sketch_picture_reviews"),
