@@ -17,7 +17,7 @@ Say a person shapes a home espresso machine, and a photo of a 1950s café shows 
 
 ## Decision
 
-**A product keeps a record of each *field place*: its account and the things used there, in statements that each cite a source, or marks. The guide drafts it from quoted passages, the person sees each statement with its passage, and their yes writes it.**
+**A product keeps a record of each *field place*: its account and the things used there, in statements that each cite a source, or marks. The guide drafts it from quoted passages, an agent holds it against them, the person sees what is open, and their yes writes it (refinement per [product-development:DEC-017-field-places-reviewed]).**
 
 ### 1. A field place
 
@@ -42,8 +42,8 @@ Say *the called order* is a row beside *the brewing lever*: it told the barista 
 ### 3. Drafted from passages, written on the person's yes
 
 - **From the passage, not the finding.** The guide goes through a report's findings, and drafts each statement from the passage its evidence record quotes. Saved reports serve too, with no new search for what their passages say.
-- **The person sees each statement with its passage** before their yes, which may cover a whole place. A passage in another language comes with a translation, marked as the guide's.
-- **The yes says** that each statement follows from its passage and is of the models it names (refinement per [product-development:DEC-014-models-of-a-field]), and each row is one thing, never that a source is right.
+- **The person sees what the fact review left open,** and, where there was none, each statement with its passage (refinement per [product-development:DEC-017-field-places-reviewed]), before their yes, which may cover a whole place. A passage in another language comes with a translation, marked as the guide's.
+- **The yes says** that each row is one thing, and that the rest is kept on the reviewer's word or, where it was not reviewed, unchecked (refinement per [product-development:DEC-017-field-places-reviewed]). It never says that a source is right.
 - **Changed the same way,** with who and when. A place or a used thing, or a model or a tie of one (refinement per [product-development:DEC-014-models-of-a-field]), found wrong or double is set aside with why, naming the one that takes its place, where one does.
 - **Committed no earlier than its reports.** A place that names a picture or a source of a report still waiting for the person's second yes waits with it (DEC-010 point 6). So does a place that names a model, or a used thing at another place, not yet committed (refinement per [product-development:DEC-014-models-of-a-field]).
 
@@ -58,7 +58,7 @@ For each thing people used, its findings say what it was for, how it was worked,
 ### 6. Read on one page
 
 - **A command builds one page of a product's field places,** each opening with its account, then its things, then its questions, and, where the product has models, the two views of [product-development:DEC-014-models-of-a-field] point 4 (refinement per [product-development:DEC-014-models-of-a-field]). On a narrow screen each thing is a card, its parts one under another. *Not found* and both sides of a disagreement stand in the open.
-- **Said once, at the top:** that the passages are a fetching tool's, copied or summed up, and nobody checked them against their pages. Each statement shows how many sources it has, and opens their passages.
+- **Said once, at the top:** that the passages are a fetching tool's, copied or summed up, and nobody checked them against their pages. Each statement shows how sure it is, and opens its passages. A part shows what was left out of it (refinement per [product-development:DEC-017-field-places-reviewed]).
 - **Held to DEC-010 point 6's rules** for the page of pictures: no script, nothing loaded, all words shown as text, with whose they are. A picture stands with its owner, licence and any warning, or says that it is removed or not on this computer.
 - **Where it lies:** in the agent workspace, never in the project. The guide may send it ([product-development:DEC-011-pages-sent]).
 - **On the page of a report's pictures,** a thing the viewer named shows its purpose only where a row names it, with the place, and how sure the viewer was that the thing is there.
