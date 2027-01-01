@@ -2,7 +2,7 @@
 
 A field a product draws on often holds many machines, or whatever its things are, and each did the same job in its own way. Say the barista pressed the water through the coffee with a lever on the Gaggia Classica, and with a pump, started by a switch, on the Faema E61. "Pressing the water" is then one *control*, and each machine is a *model* ([product-development:DEC-014-models-of-a-field] points 1 and 3). The person sees one control in every model side by side, or one model with all its controls and what is still missing to build it again.
 
-This file adds to `field-places.md` what models ask for. Its steps, its rules on passages and its one yes hold here too. You draft everything from what the reports quote, the person's yes writes it, and it backs nothing. Which model the product makes again, or whether it mixes them, they decide when they shape the product (`shaping.md`).
+This file adds to `field-places.md` what models ask for. Its steps, its rules on passages, its check by an agent and its one yes hold here too. You draft everything from what the reports quote, the person's yes writes it, and it backs nothing. Which model the product makes again, or whether it mixes them, they decide when they shape the product (`shaping.md`).
 
 ## When it fits
 
@@ -64,7 +64,7 @@ models:
 DRAFT
 ```
 
-Run `pkit product models write <product>` without the flag, and show what it prints: each model with what it is, and, for each tie, the passage beside it. Take the yes as "Asking a judgement" in `product-development.md` says, from its step 4, and run it again with `--person-decided`.
+Run `pkit product models write <product>` without the flag, and show what it prints: each model with what it is, and, for each tie, the passage beside it. No agent checks this list, so the person's own look at those passages is all there is. Say so in a line: "The museum's page says 'our E61, a Faema'. Nobody else checked that, so look whether it says so." Take the yes as "Asking a judgement" in `product-development.md` says, from its step 4, and run it again with `--person-decided`.
 
 **What waits is told in a line.** Where a command says that a file waits, or is to be committed only together with another, say so in one sentence, such as "this list goes into a commit only once you have looked through the report's pictures". Commit such files together.
 
@@ -76,6 +76,7 @@ A control is made of pieces, and each piece stands at a place. Where the place i
 - **`models: not-said`** where the source names none. A finding that names one is no ground, nor is your guess: keep a question. A statement with no `models` at all reads as if nobody had asked.
 - **A mark names its models too,** as `mark: not-found` with the models you looked for, beside the statements of others. *Does not apply* is for a model that had no such thing, and only where a passage or the thing itself makes that plain.
 - **`holds-for`** is then for a period or a circumstance, never for a model.
+- **The check looks at this too.** Say you wrote that the Gaggia switched itself off, and the page says so of the Faema. That is the slip a person cannot see, and the agent that read the passages can. Name the right model, and mend it with the rest (`fact-review.md`, step 6).
 
 ## 3. One control, by its pieces
 
@@ -88,7 +89,7 @@ A control is made of pieces, and each piece stands at a place. Where the place i
 - **A thing written already becomes a piece** by its `number`: give it the new `name`, and keep the old one under `other-names` where a source uses it.
 - **Said at the piece, or at the control, never at both.** The control keeps what the whole was for, and what went wrong with the whole. Where the draft says "perhaps said twice", settle it before you show the draft.
 - **Each compared model at each piece** has a statement or a mark, so that the person sees that you looked.
-- **`worked-together`** says in a few short steps how the pieces worked as one. It is your explanation, so it holds only what the statements say: where nothing says what the switch started, it does not say so either.
+- **`worked-together`** says in a few short steps how the pieces worked as one. It is your explanation, so it holds only what the statements say: where nothing says what the switch started, it does not say so either. The check holds it against those statements, and it is only as sure as the least sure of them. Once one of them changes, it reads *not reviewed* until you have the place judged again.
 
 Such a change, shortened to the parts that show its form:
 
@@ -130,7 +131,7 @@ questions:
 DRAFT
 ```
 
-Name beside a piece only the pictures that show that piece, as `field-places.md` says in its step 2. Then show the draft and take the one yes, as its step 4 says. Each line under a passage names its piece and its model: "What the barista moved, on the Gaggia: a long lever, pulled down by hand." How the pieces worked together comes after the passages, once, as your own words.
+Name beside a piece only the pictures that show that piece, as `field-places.md` says in its step 2. Then have the draft judged, show what is open and take the one yes, as its steps 3 and 4 say. Each line names its piece and its model: "What the barista moved, on the Gaggia: a long lever, pulled down by hand." Show how the pieces worked together too, once, as your own words.
 
 ## 4. Which model each picture shows
 
@@ -160,6 +161,7 @@ Then ask one thing: whether each picture shows what stands beside it. Where one 
 
 - **Not written yet** is your work: go through the passages again.
 - **Not asked yet** is a question for the person, as in step 2 or 4.
+- **Contested** is something they kept though the check went against it, so it does not count as known. Say what goes against it, and offer research.
 - **Not found** may go to research. Say it in their words, for the one model they care for most: "To build the Faema again, we do not know what showed the pressure, nor what went wrong with the pump." Then propose it as one more part of the exploration, on their yes, as `field-places.md` says in its step 6. The question names the exact model, and holds no guess: "What showed the pressure on the Faema E61, and what went wrong with its pump?"
 
 Once that report is read, begin again at step 1: it may name a model that is new.
@@ -177,7 +179,7 @@ A person wants to build a small espresso machine like those they remember, and h
 
 You draft the models, and show them: two types, and "the museum's machine is one of the Faema E61. The museum says: 'Our E61, a Faema of 1961, still leaks at its seal.'" They say yes, and you write it. You add: "The list goes into a commit once you have looked through the pictures."
 
-The barista's side is written already, before there were models, so you go through its six statements: four name the Gaggia, two name no machine. They say yes to that. Then you draft pressing the water, with what the barista moved and what pushed the water, and show it machine by machine. They say "on the Gaggia it was a spring, surely". You look, and no passage says it. It stays a question, with their guess and why they think so.
+The barista's side is written already, before there were models, so you go through its six statements: four name the Gaggia, two name no machine. They say yes to that. Then you draft pressing the water, with what the barista moved and what pushed the water, and have it judged. You had written that both machines had a pump, and the agent finds that the page says so of the Faema alone. You mend that, and show what is left machine by machine. They say "on the Gaggia it was a spring, surely". You look, and no passage says it. It stays a question, with their guess and why they think so.
 
 Two pictures are left to ask about. One has a caption that says Gaggia Classica, and they say yes. The other shows a chrome lever, and its page names no machine. The agent that looked thought of a Faema, which is a guess, so it stays *not said*, and it stands at neither machine.
 

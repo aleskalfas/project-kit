@@ -14,6 +14,7 @@ Go by what the thing is, never by the field it comes from:
 
 - **Named the same to a command.** Where an agent is to read what research quoted, as `fact-review.md` says in its step 2, `pkit product research read-passages` takes the sets that fit each thing as `worked`, `runs` and `neither`, in the order above, and asks the questions as they stand here.
 - **More than one set where more than one fits.** At a feast, the dance runs, and the dancers' costume is neither.
+- **What kind of thing it is says nothing of how it was.** That a skirt is a garment tells which questions to ask. It tells neither its cloth nor who wore it: only a passage does.
 - **Say which you took,** in a line and in plain words, such as "I asked how the dance ran, step by step, and what the costume was like".
 - **Leave none out in silence.** Name one that nothing answers as open. Name one that makes no sense for the thing as such.
 
@@ -47,3 +48,21 @@ Say a mechanic trues a bicycle wheel, alone. A rim that rubs on the brake starts
 4. **Who uses it, and for what?**
 
 Say a skirt for a village feast: of brown wool, down to the ankle, worn over two petticoats, by the married women, to dance in.
+
+## Where each answer goes
+
+Say you write down that skirt as `field-places.md` says. It has no part named "cloth", and needs none: "It was of brown wool, down to the ankle, and worn over two petticoats" stands under how it was worked, and "The married women danced in it" under what it was for.
+
+| The answer | Of a thing people used | Of how the work ran at the place |
+|---|---|---|
+| How it is worked, what happens when it is let go, its values, how it is undone, how fast it answers | `how-worked` | |
+| What shows the value, and tells somebody to stop | `showed-effect` | |
+| Who does each step, and in which order | `how-worked`, a statement for each step | `steps`, one for each |
+| What starts it | `how-worked`, the first | the first step, or `received` where it came from another place |
+| What tells them to go on or to stop | `showed-effect` | the step it ends. What they went by, such as a bell, is a thing of its own too |
+| What varies, and with what | `how-worked`, with the day or the case in `holds-for` | the step it changes, in a statement of its own, with the day or the case in `holds-for` |
+| How long it takes | `how-worked`, the last | the step it is of, or the last step for the whole |
+| What it is made of, how large it is, where it stands or how it is worn | `how-worked`, in words of its use | `purpose`, where the place itself is the room you ask of |
+| Who uses it, and for what | `purpose` | `purpose` |
+
+Two more are asked of every thing, whatever it is: what it acts on, which goes under `acted-on`, and what goes wrong with it, under `went-wrong`. Where nothing answers one, the part says *not found*, or the question is kept as one.

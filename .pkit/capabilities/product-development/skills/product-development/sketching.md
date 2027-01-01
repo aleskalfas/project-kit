@@ -27,7 +27,7 @@ The person may be reading on a phone.
 
 Where the person asks to see how a real thing was, `pkit product show <product>` lists the field places that may describe it:
 
-- **One describes it:** go on.
+- **One describes it:** go on, where its lines were checked. Where `pkit product status` says that some were not reviewed, or that research quoted more since, offer that first, with your recommendation: "Nobody has checked what we wrote of the wheel against the sources. I would have that done before I draw from it. Shall I?" On their yes, go by the end of step 6 of `fact-review.md`. On their no, go on, and say with the sketch that nobody checked those lines.
 - **None does, and a report tells of it:** say so in a line, and offer to write it down first, with your recommendation: "How the wheel was trued is not written down yet. I would do that first, from what the reports quote, so that the sketch rests on it. Shall I, or do you want the sketch now?" On their yes, go by `field-places.md`, and come back here once it is written. On their no, go on from the reports.
 - **Nothing tells of it:** recommend research first, as `research.md` says from its step 5.
 
@@ -41,7 +41,7 @@ Ask what fits each thing the sketch's question is about, as `questions-of-a-thin
 
 **A real thing, to see how it was:** only the product's field places, and what its reports quote, can answer. What you know yourself, or what seems plain, is no answer.
 
-- **Begin with the field place that describes it,** where there is one. Search the reports for what it lacks.
+- **Begin with the field place that describes it,** where there is one. Search the reports for what it lacks. `pkit product show <place>` says how sure each line is: draw on one the check went against only where the person wants it, and say so.
 - **Search all of them,** for the thing under each name it goes by, and never only the one at hand: every report in the product's `notes/`, those set aside among them, and the passages in its `evidence.yaml`.
 - **Go by the passage,** never by a finding that says more, as `field-places.md` says in its step 2. A dial in a picture is a reason to search for what it showed, and no answer.
 - **Say where each answer comes from,** in plain words, such as "the maker's manual". Name the model where it is another one, or say that the source names none. Where two sources disagree, give both, and ask which one the sketch follows. Where none says it, the answer is *not found*.
@@ -357,7 +357,7 @@ Once it is saved, you look at the pictures and have them judged, by `pkit produc
 
 ## Example: something that runs
 
-The person asks: "And how did the evening shift go home there?" Two reports tell of it, and no field place does, so you offer to write it down first. This time they say yes. You write "the counter, at closing" with them, as `field-places.md` says, and come back. Nobody works a handover, so its six questions are those of something that runs. The place answers five, and the reports say no more. Once the missing things are in the tree, you name the sum of a reading for these, and on their yes have it done. Your words are judged under the yes of before. Then you write:
+The person asks: "And how did the evening shift go home there?" Two reports tell of it, and no field place does, so you offer to write it down first. This time they say yes. You write "the counter, at closing" with them, as `field-places.md` says, and come back. Nobody works a handover, so its six questions are those of something that runs. On their yes to the cost, what you wrote down is checked before they keep it, and nothing goes against it. The place answers five, and the reports say no more. Once the missing things are in the tree, you name the sum of a reading for these, and on their yes have it done. Your words are judged under the yes of before. Then you write:
 
 > One storyboard, three frames: how did the evening shift hand over? It shows how it was: the till, the keys and both baristas are real.
 >
