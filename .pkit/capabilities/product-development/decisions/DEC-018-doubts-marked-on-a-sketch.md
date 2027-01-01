@@ -28,7 +28,7 @@ What this does not secure: that whatever has no label is true. A source can be w
   - *sources disagree*
   - *not all shown:* what was left out would mislead, so it is always marked
   - *more than the source says*
-  - *known of another one:* another model, place or time, also where the words say so
+  - *known of another one:* another model, place or time
   - *not checked:* the review gave no verdict
   - *no source found*
   - *made up here*
@@ -44,21 +44,21 @@ What this does not secure: that whatever has no label is true. A source can be w
 - **The person sees them before their yes,** and no request is written without them.
 - **They are annotations,** the marks that explain a drawing ([product-development:DEC-007-sketching-elements] point 2), and follow the same rules, with two exceptions:
   - The review does not judge them, since they are made from it.
-  - A redraw does not carry them along. Once words are judged again, they are worked out anew and shown to the person.
-- **What the sketcher makes up** is asked for too: in each picture, one label that names it. It covers what a kept drawing, or the version drawn again, already holds as made up. So no guess becomes a fact by being used again.
+  - A redraw does not carry them along. It has them worked out anew.
+- **Once words are judged again,** the next start of a sketcher puts the new marks in place of the old, on the person's yes. A request already drawn keeps its marks.
+- **What the sketcher makes up** is asked for too: in each picture where something was made up, one label that names it. It covers what a kept drawing, or the version drawn again, already holds as made up. So no guess becomes a fact by being used again.
 
 ### 3. How they read
 
 - **The words carry the meaning,** never colour or line alone. The product's style says how a mark looks.
 - **They can be read on a phone,** and a frame sent alone still has its own.
-- **One for each thing in a picture:** the worst, with "+2" for two more.
-- **Where a picture would be crowded,** the worst keep their labels, and one says "much of this is in doubt". The guide then recommends research first.
-- **The list** stands whole under the drawing, the worst first. Beside *no source found* it says how many passages were not read. It quotes no source. Under an idea, it says only that this is one.
+- **One for each thing:** the worst, with "+2" for two more. It is drawn in each frame that shows the thing.
+- **The list** stands whole under the drawing, the worst first. Beside *no source found* it says how many passages were not read. It quotes no source and none of the reviewer's words: what was left out stands in the guide's. Under an idea, it says only that this is one.
 
 ### 4. What the check holds
 
-- **From the page's text:** each mark asked for is there, in its frame and in its exact words. What is held as made up has its label.
-- **In the browser:** it is seen, stands at its thing, and can be read on a phone.
+- **From the page's text:** each mark asked for is there, in its frames and in its exact words, however its lines are broken. What is held as made up has its label.
+- **In the browser:** it is seen, and can be read on a phone. Whether it stands at its thing, the sketcher and the review of the pictures judge.
 - **A sketcher from elsewhere stays usable,** since it already draws the annotations a request asks for.
 
 ## Rationale
@@ -74,6 +74,8 @@ What this does not secure: that whatever has no label is true. A source can be w
 ### Not decided here
 
 - Telling when a doubt is settled, dropping a mark, a list that opens on a tap, and marks on sketches already saved.
+- A rule for a picture crowded with marks. The trial counts them.
+- A mark where the words hold, and yet only another model, place or time backs them.
 
 ## Implications
 
@@ -84,24 +86,25 @@ It lands no earlier than DEC-017, on whose edits its own rest.
 Each is a refinement per this record, made once it is accepted.
 
 1. **DEC-001 point 4, "an annotation":** "such as an arrow or a stamp of time (refinement per [product-development:DEC-007-sketching-elements]);" becomes "such as an arrow or a stamp of time (refinement per [product-development:DEC-007-sketching-elements]), or a *doubt mark*, which says what is in doubt in a sketch of how a real thing was (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch]);".
-2. **DEC-002 point 11, "Errors":** "the policy, the shipped script and the elements' words the save puts in excepted;" becomes "the policy, the shipped script, the elements' words and the list of doubts (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch]) the save puts in excepted;".
-3. **DEC-007 point 2, "Annotations":** "a note says how the product should work, an annotation helps the picture read." becomes "a note says how the product should work, an annotation helps the picture read. In a sketch of how a real thing was, a command asks for annotations too, the *doubt marks*, in words the person saw. One of them has the sketcher name what it made up (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch] points 1 and 2).".
+2. **DEC-002 point 11, "Errors":** "the policy, the shipped script and the elements' words the save puts in excepted;" becomes "the policy, the shipped script, the elements' words and the list of doubts (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch]) the save puts in excepted; a missing label for what was made up is no error in a saved page (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch]);".
+3. **DEC-007 point 2, "Annotations":** "a note says how the product should work, an annotation helps the picture read." becomes "a note says how the product should work, an annotation helps the picture read. In a sketch of how a real thing was, a command asks for annotations too, the *doubt marks*, in words the person saw. One of them has the sketcher name what it made up, and is left out where it made up nothing (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch] points 1 and 2).".
 4. **DEC-007 point 5, "A redraw starts from the last request":** "The guide proposes the carried annotations with the redraw, and the person's yes to the request takes them." becomes "The guide proposes the carried annotations with the redraw, and the person's yes to the request takes them. Doubt marks are not carried, but worked out anew (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch]).".
 5. **DEC-007 point 8, the check:** "It finds, too, what [product-development:DEC-008-element-views] point 8 lists." becomes "It finds, too, what [product-development:DEC-008-element-views] point 8 lists, and a doubt mark that is not as [product-development:DEC-018-doubts-marked-on-a-sketch] point 4 asks (refinement per that record).".
 6. **DEC-007 point 8, "Saved all or none":** "the shipped script and the elements' words the outline shows (point 2)," becomes "the shipped script, the elements' words the outline shows (point 2) and, under the drawing, the list of what is in doubt, or that the sketch shows an idea (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch]),".
 7. **DEC-015 point 4, "One run":** "and what a redraw changes or brings along." becomes "and what a redraw changes or brings along. Only the doubt marks, made from the review, are no part of it (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch]).".
-8. **DEC-015 point 4, "One verdict for each claim":** "Each but *no source* names an answer." becomes "Each but *no source* names an answer. Of a claim that *holds*, the reviewer says where only another model, place or time backs it (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch]).".
+8. **DEC-007 point 5, "Numbered and named":** "since what it asks is written once" becomes "since what it asks is written once, save its doubt marks, which a start replaces after a new review (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch])".
 9. **DEC-015 point 5, "The person sees":** "What holds is a number." becomes "What holds is a number. They see, too, the doubt marks the drawing will have, without which no request is written (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch]).".
-10. **DEC-015 point 5, "The words drawn are the words judged":** "They are then judged again, and the new review joins the same request." becomes "They are then judged again, and the new review joins the same request, with its doubt marks in place of the earlier ones (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch]).".
+10. **DEC-015 point 5, "The words drawn are the words judged":** "They are then judged again, and the new review joins the same request." becomes "They are then judged again, and the new review joins the same request; the next start takes its doubt marks (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch]).".
 11. **DEC-015 "Not decided here":** the line "- marks on the drawing itself for what is not known" goes.
 12. **DEC-017 "Not decided here":** the line "- Marks on a drawing for what is not known." goes.
+13. **DEC-015 point 6:** "and what the sketcher says nobody described." becomes "what the sketcher says nobody described, and the doubt marks. A mark is no fault, and a guess that has one is not drawn as known (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch]).".
 
 ### What follows in the build
 
 - **The sketcher point keeps its version.** Neither its promise nor its markup changes: a mark is an annotation the request asks for, under its number, and its words in the request say what to write and where. What a sketcher misses, the check names.
-- **Schemas** only gain: what an annotation of a request marks, from which finding, and where; and that only another one backs a claim that holds. No file has to move. A request still open from before gets its marks before its sketcher starts.
+- **Schemas** only gain: what an annotation of a request marks, from which finding, and where. No file has to move. A request still open from before gets its marks before its sketcher starts.
 - **Commands:** the writing, the redrawing, the judging and the start of a request; the check and the save. The list counts sites as [product-development:DEC-017-field-places-reviewed] point 5 does.
-- **The numbers** for lettering on a phone and for a crowded picture stand with the check's other limits.
+- **The number** for lettering on a phone stands with the check's other limits.
 - **The definitions of the sketcher, the fact reviewer and the guide, the default style with its reference drawing, the skill and the README.**
 - **Tried before it ships,** on a lamp, a coat and a dance, each with every kind of doubt planted, on a phone and printed in grey. Tried, too, are a drawing used again, a redraw, a sketch without a review, and a sketcher whose definition says nothing of marks. Somebody who sees only the drawing says what is in doubt. The marks in each picture are counted. It does not ship as it is where:
   - a planted doubt has no mark, or reads as known
@@ -110,13 +113,14 @@ Each is a refinement per this record, made once it is accepted.
   - the sketcher that was told nothing cannot bring its page through the check
 - **Tests** hold:
   - a request refused while a mark lacks its word or its place, and while an omission that misleads is said to be not drawn
-  - a review still standing once its marks are added, and the marks replaced once words are judged again
-  - a claim that only another model backs marked, though it holds, and one without a verdict marked *not checked*
-  - a page refused that lacks a mark its request asks for, or has it in another frame or in other words
+  - a review still standing once its marks are added, the marks replaced at the next start once words are judged again, and those of a request already drawn left as they are
+  - a claim without a verdict marked *not checked*
+  - a page refused that lacks a mark its request asks for, or has it in another frame or in other words, and one taken whose label is broken into lines
+  - a page taken without the label for what was made up where nothing was
   - a page refused whose new, kept or redrawn view holds a made-up detail of a real thing and that has no label for it
-  - a mark too small for a phone, or away from its thing, found in the browser
+  - a mark too small for a phone found in the browser
   - a stamp in each frame of a sketch without a review
-  - the worst mark at a thing, with the number of the others, and the stamp on a crowded picture
+  - the worst mark at a thing, with the number of the others, in each frame that shows it
   - a list with every doubt and no word of a source's quote, and a fact on one site counted and not marked
   - a redraw that carries the person's annotations and no doubt mark
   - no mark asked for in a sketch of an idea, whose page is checked as before
