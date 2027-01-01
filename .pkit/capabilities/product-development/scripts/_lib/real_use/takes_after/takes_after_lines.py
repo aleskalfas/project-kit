@@ -181,23 +181,24 @@ def _statement(said: Said) -> str:
 
 
 def asks_new(planned: Planned) -> str:
-    """What the person says yes to in a new link, beside what the field says of the thing, but for
-    what it says of models not meant, which is only counted, and the questions kept open there."""
+    """What the person says yes to in a new link."""
+    return "\n".join([*new_link(planned), "", "Write this link?"])
+
+
+def new_link(planned: Planned) -> list[str]:
+    """A new link as a question puts it, beside what the field says of the thing, but for what it
+    says of models not meant, which is only counted, and the questions kept open there."""
     link, says = planned.after, planned.says
     meant = [field_said.of_a_thing(each.thing, link.compared(each)) for each in says]
     others = _statements(says) - _statements(meant)
     beside = f"  and {others} more, of other models or of how the pieces worked together, kept too"
-    return "\n".join(
-        [
-            f"{element_said(link)} is to take after {thing_said(link)}",
-            f"  what to take: {one_line(link.take)}",
-            *_field_lines("what the field says of it, which the link keeps", meant, "  "),
-            *([beside] if others else []),
-            *_open(planned.open),
-            "",
-            "Write this link?",
-        ]
-    )
+    return [
+        f"{element_said(link)} is to take after {thing_said(link)}",
+        f"  what to take: {one_line(link.take)}",
+        *_field_lines("what the field says of it, which the link keeps", meant, "  "),
+        *([beside] if others else []),
+        *_open(planned.open),
+    ]
 
 
 def asks_change(planned: Planned, before: Link) -> str:

@@ -18,6 +18,7 @@ from _lib.common import ids
 from _lib.common.model import Holdings, Record
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.records import kinds
+from _lib.records.elements import acts_on
 from _lib.records.references import Reference, under
 from _lib.records.shaping import shaping
 
@@ -128,6 +129,12 @@ def is_retired(data: Mapping[str, Any]) -> bool:
     return state is not None and state.name == RETIRED
 
 
+def in_the_product_model(data: Mapping[str, Any]) -> bool:
+    """Whether the element `data` is a part of the product model: marked product, and not retired
+    (DEC-020 point 3)."""
+    return data.get(MARK) == PRODUCT and not is_retired(data)
+
+
 def retired_before(data: Mapping[str, Any], at: datetime) -> bool:
     """Whether the element `data` was retired before the moment `at`."""
     return any(
@@ -229,25 +236,31 @@ def concerns(data: Mapping[str, Any], element_id: str) -> bool:
 
 
 def references(data: Mapping[str, Any]) -> list[Reference]:
-    """Each reference the element `data` keeps: its container, the factor it stands for, and those
-    its history holds from before."""
+    """Each reference the element `data` keeps: its container, the elements it acts on, the factor
+    it stands for, and those its history holds from before."""
     found = [
         *kinds.CONTAINER.references(data),
+        *acts_on.references(data),
         *under(f"/{STANDS_FOR}", kinds.STANDS_FOR.references(as_mapping(data.get(STANDS_FOR)))),
     ]
     for index, entry in enumerate(history(data)):
         was = as_mapping(entry.get(BEFORE))
         at = f"/{HISTORY}/{index}/{BEFORE}"
-        found += under(at, kinds.CONTAINER.references(was))
+        found += under(at, [*kinds.CONTAINER.references(was), *acts_on.references(was)])
         stood = kinds.STANDS_FOR.references(as_mapping(was.get(STANDS_FOR)))
         found += under(f"{at}/{STANDS_FOR}", stood)
     return found
 
 
 def covered_words(data: Mapping[str, Any]) -> dict[str, Any]:
-    """What the fingerprint of the words of the element `data` covers: its purpose and how it works,
-    never its name, its mark or what it stands for (DEC-007 point 6; DEC-008 point 7)."""
-    return {PURPOSE: data.get(PURPOSE), HOW_IT_WORKS: data.get(HOW_IT_WORKS)}
+    """What the fingerprint of the words of the element `data` covers: its purpose, how it works
+    and what it acts on, never its name, its mark or what it stands for (DEC-007 point 6; DEC-008
+    point 7)."""
+    return {
+        PURPOSE: data.get(PURPOSE),
+        HOW_IT_WORKS: data.get(HOW_IT_WORKS),
+        acts_on.ACTS_ON: acts_on.covered(data),
+    }
 
 
 def covered_place(data: Mapping[str, Any]) -> dict[str, Any]:

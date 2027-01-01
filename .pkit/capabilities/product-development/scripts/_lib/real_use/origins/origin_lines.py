@@ -1,0 +1,185 @@
+"""How `show` and `status`, and the commands that write it, tell where a product's elements come
+from and what it leaves out on purpose (product-development DEC-020 point 3; DEC-007 point 4). What
+an element takes after is told link by link by `takes_after_lines`, and whether that is all of it is
+told here. Words that name a used thing come from what others wrote, so each stands on one line,
+with no sign a terminal acts on."""
+
+from __future__ import annotations
+
+from collections.abc import Collection, Iterable, Mapping
+
+from _lib.common.model import Holdings
+from _lib.common.phrasing import count
+from _lib.common.plain_text import one_line
+from _lib.real_use.origins import left_out, origins
+from _lib.real_use.origins.left_out import LeftOut
+from _lib.real_use.origins.on_word import OnWord
+from _lib.real_use.origins.origins import Extent, Kept, Origin
+from _lib.real_use.places import field_place_lines
+
+#: How each extent reads.
+TOLD = {
+    Extent.FULL: "takes after a real thing, nothing new named",
+    Extent.PARTLY: "takes after a real thing, and partly new",
+    Extent.INVENTED: "invented",
+    Extent.NOT_SAID: "not said yet",
+}
+
+#: How a count of the elements of each extent reads, after its number.
+COUNTED = {
+    Extent.FULL: "from real things in full",
+    Extent.PARTLY: "partly new",
+    Extent.INVENTED: "invented",
+    Extent.NOT_SAID: "not said yet",
+}
+
+
+# --- what `show` and `status` tell ----------------------------------------------------------------
+
+
+def of_element(keeps: Kept, element: int, *, in_the_model: bool) -> list[str]:
+    """Where the element numbered `element` comes from: how much of it from a real thing, where it
+    is `in_the_model` of the product, what is new in it, and the names a split kept."""
+    lines = [f"  origin: {TOLD[keeps.origin(element).extent]}"] if in_the_model else []
+    for each in keeps.names:
+        if each.element == element:
+            lines += [f"    after: {_name(each.name)}{_dropped(each.word)}"]
+    for each in keeps.invented:
+        if each.element == element:
+            lines.append(f"    {_new(each.new)}{_dropped(each.word)}")
+            lines += _told(each.word, "      ")
+    return lines
+
+
+def of_used_thing(keeps: Kept, thing_id: str, indent: str) -> list[str]:
+    """That the product leaves out the used thing `thing_id` on purpose; nothing where it does
+    not."""
+    found = [each for each in left_out.standing(keeps.left_out) if each.thing.id == thing_id]
+    return [f"{indent}left out of the product on purpose{_because(each)}" for each in found]
+
+
+def of_file(keeps: Kept) -> list[str]:
+    """What the file of links keeps beside its links, what is dropped among it."""
+    lines: list[str] = []
+    for each in keeps.names:
+        named = each.element_id or f"the element {each.element}, not held"
+        lines.append(f"  {named} takes after {_name(each.name)}{_dropped(each.word)}")
+        lines += _told(each.word, "    ")
+    for each in keeps.invented:
+        named = each.element_id or f"the element {each.element}, not held"
+        lines.append(f"  {named}, {_new(each.new)}{_dropped(each.word)}")
+        lines += _told(each.word, "    ")
+    for each in keeps.left_out:
+        lines.append(f"  left out on purpose: {_thing(each)}{_dropped(each.word)}")
+        lines += _told(each.word, "    ")
+    return lines
+
+
+def of_product(held: Holdings, product: str, keeps: Kept, indent: str) -> list[str]:
+    """Where each element of the product model of `product` comes from, and each real thing the
+    product leaves out on purpose; nothing where it holds no such element and leaves none out."""
+    return _product(
+        origins.of_product(held, product, keeps), left_out.standing(keeps.left_out), indent, True
+    )
+
+
+def summary(held: Holdings, product: str, keeps: Kept, indent: str) -> list[str]:
+    """What `of_product` tells, counted, for `status`, which lists the elements already."""
+    return _product(
+        origins.of_product(held, product, keeps), left_out.standing(keeps.left_out), indent, False
+    )
+
+
+def _product(
+    found: Mapping[str, Origin], out: Collection[LeftOut], indent: str, listed: bool
+) -> list[str]:
+    lines: list[str] = []
+    if found:
+        said = (
+            f"{number} {COUNTED[extent]}"
+            for extent in Extent
+            if (number := sum(each.extent is extent for each in found.values()))
+        )
+        lines.append(f"{indent}where its elements come from: {'; '.join(said)}")
+        lines += _by_extent(found, f"{indent}  ") if listed else []
+    if out:
+        lines.append(f"{indent}left out on purpose: {count(len(out), 'real thing', 'real things')}")
+        lines += [f"{indent}  {_thing(each)}" for each in out] if listed else []
+    return lines
+
+
+def _by_extent(found: Mapping[str, Origin], indent: str) -> list[str]:
+    """Each element of `found`, by where it comes from, with what it takes after and what is new."""
+    return [
+        f"{indent}{element_id}  {TOLD[origin.extent]}{_what(origin)}"
+        for extent in Extent
+        for element_id, origin in found.items()
+        if origin.extent is extent
+    ]
+
+
+def _what(origin: Origin) -> str:
+    after = ", ".join(one_line(each.name) for each in origin.after)
+    new = one_line(origin.new) if origin.new else ""
+    said = [*([f"after {after}"] if after else []), *([f"new: {new}"] if new else [])]
+    return f"  ({'; '.join(said)})" if said else ""
+
+
+# --- what the commands ask and say ----------------------------------------------------------------
+
+
+def invented_said(element_id: str, new: str | None) -> str:
+    """That an element is invented, or what is new in it, as a question puts it."""
+    return f"`{element_id}`, {_new(new)}"
+
+
+def left_out_said(keeps: Kept, thing_id: str) -> str:
+    """The used thing `thing_id`, which the product leaves out by what its file of links `keeps`,
+    as a question puts it."""
+    found = left_out.standing(keeps.left_out)
+    return next((_thing(each) for each in found if each.thing.id == thing_id), thing_id)
+
+
+def still(keeps: Kept, things: Collection[str]) -> list[str]:
+    """A sentence for each of the used `things`, by their ids, that the product leaves out on
+    purpose, and goes on naming so once those are set aside."""
+    return [
+        f"{field_place_lines.called(each.thing)} (`{each.thing.id}`) is still named as left out on "
+        f"purpose, until you drop that."
+        for each in left_out.standing(keeps.left_out)
+        if each.thing.id in things
+    ]
+
+
+def _new(new: str | None) -> str:
+    return f"new or different in it: {one_line(new)}" if new else "invented"
+
+
+def _name(name: str) -> str:
+    return f"{one_line(name)}, kept by name since the product was split off"
+
+
+def _thing(each: LeftOut) -> str:
+    aside = field_place_lines.aside(each.set_aside)
+    return f"{field_place_lines.called(each.thing)} ({each.thing.id}){aside}{_because(each)}"
+
+
+def _because(each: LeftOut) -> str:
+    return f": {one_line(each.because)}" if each.because else ", no reason given"
+
+
+def _dropped(word: OnWord) -> str:
+    gone = word.dropped
+    if gone is None:
+        return ""
+    return f", dropped because {one_line(gone.why)} ({gone.by}, {gone.moment})"
+
+
+def _told(word: OnWord, indent: str) -> Iterable[str]:
+    """On whose word an entry was written and since when, and each change of its words, the latest
+    last."""
+    if word.given is not None:
+        yield f"{indent}written on the word of: {word.given.by}, {word.given.moment}"
+    for each in word.changes:
+        yield f"{indent}changed, because {one_line(each.why)} ({each.by}, {each.moment})"
+        yield f"{indent}  before: {one_line(each.before) if each.before else 'nothing named'}"

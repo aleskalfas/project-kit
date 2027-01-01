@@ -68,9 +68,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     take = takes_after_writes.WORDS.given(args)["take"]
     with element_writes.acting_on(ctx, args.element) as acted:
         planned = takes_after_writes.new(ctx, acted, str(args.thing), args.models, take)
-        waits = takes_after_commits.lines(
-            ctx.root, acted.held, acted.product, planned.record.rel, planned.links
-        )
+        waits = takes_after_commits.of_file(ctx.root, acted.held, acted.product, planned.record)
         acting.act(
             ctx,
             acted.files,

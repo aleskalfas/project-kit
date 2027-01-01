@@ -1,10 +1,10 @@
 """The lines a product's elements take in the read-only commands, `show` and `status` (DEC-007 point
 3): the element tree, each element under the one that contains it, with its mark and what it is for;
 and what is said about one element: its name and former names, its mark and what it stands for, its
-purpose, how it works, its container and what it contains, its states, its history, and the shaping
-points and product choices that name it (DEC-007 point 4). The sketch requests that name it are
-`sketch_request_lines`'. Each is worked out from the files and never stored, and returned as lines
-for the command to print."""
+purpose, how it works, what it acts on and what acts on it, its container and what it contains, its
+states, its history, and the shaping points and product choices that name it (DEC-007 point 4). The
+sketch requests that name it are `sketch_request_lines`'. Each is worked out from the files and
+never stored, and returned as lines for the command to print."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from _lib.common.phrasing import count as _count
 from _lib.common.phrasing import line as _line
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.records import kinds
-from _lib.records.elements import elements
+from _lib.records.elements import acts_on, acts_on_lines, elements
 from _lib.records.shaping import shaping
 
 #: How the history names what changed, by the key it changed.
@@ -25,6 +25,7 @@ _CHANGED = {
     elements.NAME: "renamed",
     elements.PURPOSE: "purpose changed",
     elements.HOW_IT_WORKS: "how it works changed",
+    acts_on.ACTS_ON: "what it acts on changed",
     elements.CONTAINER: "moved in the tree",
     elements.MARK: "mark moved",
     elements.STANDS_FOR: "what it stands for changed",
@@ -46,13 +47,16 @@ def status_lines(held: Holdings, product: str, indent: str) -> list[str]:
     return [
         f"{indent}element tree: {_count(len(found), 'element', 'elements')}, {', '.join(said)}",
         *_tree(held, product, f"{indent}  "),
+        *acts_on_lines.of_product(held, product, indent),
     ]
 
 
 def product_lines(held: Holdings, product: str, indent: str) -> list[str]:
-    """The lines `show` gives a product's element tree."""
+    """The lines `show` gives a product's element tree, and what acts on what in it."""
     tree = _tree(held, product, f"{indent}  ")
-    return [f"{indent}element tree:", *tree] if tree else [f"{indent}element tree: none yet"]
+    if not tree:
+        return [f"{indent}element tree: none yet"]
+    return [f"{indent}element tree:", *tree, *acts_on_lines.of_product(held, product, indent)]
 
 
 def element_lines(held: Holdings, element_id: str, record: Record) -> list[str]:
@@ -70,6 +74,7 @@ def element_lines(held: Holdings, element_id: str, record: Record) -> list[str]:
     for key, field in kinds.ELEMENT.fields.items():
         words = as_text(data.get(key))
         lines.append(f"  {field.label}: {_line(words) if words else 'not written yet'}")
+    lines += acts_on_lines.of_element(held, current, record)
     lines.append(f"  contained by: {elements.container_of(held, data) or 'nothing'}")
     inside = elements.contained(held, current)
     lines.append("  contains:" if inside else "  contains: nothing")
@@ -154,6 +159,8 @@ def _was(key: str, was: Mapping[str, Any]) -> str:
         return f"contained by {kinds.CONTAINER.said(was)}"
     if key == elements.STANDS_FOR:
         return f"standing for {elements.stood_said(as_mapping(was[key]))}"
+    if key == acts_on.ACTS_ON:
+        return acts_on.said(was[key])
     return _line(str(was[key]))
 
 

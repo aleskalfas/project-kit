@@ -435,4 +435,5 @@ def test_a_split_takes_neither_a_request_nor_what_it_brings(here: World) -> None
     ok(here, "shaping_variation_split_off", made.split("`")[1], *new)
     copies = Path(here.root) / Path(EVIDENCE).parent.parent / "kitchen"
     assert list(copies.glob("kitchen--el-001-*.yaml"))
-    assert not list(copies.rglob("*takes-after*"))
+    own = [each.name for each in copies.rglob("*takes-after*")]
+    assert own == ["kitchen--takes-after.yaml"], "the thing's name alone, and nothing brought"

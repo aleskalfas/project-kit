@@ -12,14 +12,17 @@
 # - `container` — the element that contains it, `[element:<id>]`; left out for a root of the tree.
 # - `purpose` — what it is for.
 # - `how-it-works` — how it works, written once it is known.
+# - `acts-on` — the elements it acts on, each with the other `element`, `[element:<id>]`, and `how`,
+#   in a word or two, such as `brightens`; left out where it acts on none. What acts on it is worked
+#   out from the others' files.
 # - `states` — `active`, as it was written, then `retired`, with `why`, where it was. Each keeps
 #   who set it and the moment, under `by` and `at`.
 # - `history` — each change: what `changed`, by its key here, the name as `name`; what stood
 #   `before` under each, one that held nothing left out; `why`, `by` and `at`.
 #
 # `pkit product element new` writes it, or `element new-together` several, and `change`,
-# `rename`, `move`, `mark` and `retire` change it, each on the person's yes. The body below is the
-# reference instance: valid, the schema's self-test.
+# `rename`, `move`, `mark`, `acts-on` and `retire` change it, each on the person's yes. The body below
+# is the reference instance: valid, the schema's self-test.
 
 pkit_schema: product-development:element
 schema_version: 1

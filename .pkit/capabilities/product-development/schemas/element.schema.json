@@ -3,7 +3,7 @@
   "$id": "element.schema.json",
   "x-pkit-entry-id": "/id",
   "title": "An element of a product — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<product>--el-<NNN>-<name>.yaml` (product-development DEC-007 point 3): one thing a product's ideas are made of, such as the van, the booking or the arrival notice, with its name, which its id carries, its mark, product or scene, what a scene element stands for, its purpose, how it works, the element that contains it, its states and its history. Each element names at most one container, so a product's elements form a tree. The person may change, rename, move, mark and retire it, each with why, and its history keeps what stood before each change, from which its former names and earlier words are worked out. A rename changes its id's name, its file's name and every reference to it, and its number stays. That a container is no element it contains, that only a scene element names what it stands for, that a name and a number belong to one element of the product, that the records it names are its own product's or a principle, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `element` namespace, each element one entry named by its `id`, which `[element:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/<product>--el-<NNN>-<name>.yaml` (product-development DEC-007 point 3): one thing a product's ideas are made of, such as the van, the booking or the arrival notice, with its name, which its id carries, its mark, product or scene, what a scene element stands for, its purpose, how it works, which elements it acts on, the element that contains it, its states and its history. Each element names at most one container, so a product's elements form a tree. The person may change, rename, move, mark and retire it, each with why, and its history keeps what stood before each change, from which its former names and earlier words are worked out. A rename changes its id's name, its file's name and every reference to it, and its number stays. That a container is no element it contains, that only a scene element names what it stands for, that a name and a number belong to one element of the product, that the records it names are its own product's or a principle, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `element` namespace, each element one entry named by its `id`, which `[element:<id>]` names (COR-029 point 6). Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -49,6 +49,10 @@
     "how-it-works": {
       "description": "How it works, written once it is known.",
       "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "acts-on": {
+      "description": "The elements of the product it acts on, such as a knob on a light (DEC-020 point 3). What acts on an element is worked out from the others' files, and kept nowhere. Left out where it acts on none.",
+      "$ref": "#/$defs/acts-on"
     },
     "states": {
       "description": "Its states, in the order they were set; the latest is its state.",
@@ -125,7 +129,7 @@
         "additionalProperties": false,
         "properties": {
           "changed": {
-            "description": "What changed: its `name`, its `purpose`, `how-it-works`, its `container`, its `mark` or what it `stands-for`; a move of its mark to product that clears what it stood for names both.",
+            "description": "What changed: its `name`, its `purpose`, `how-it-works`, what it `acts-on`, its `container`, its `mark` or what it `stands-for`; a move of its mark to product that clears what it stood for names both.",
             "type": "array",
             "minItems": 1,
             "uniqueItems": true,
@@ -134,6 +138,7 @@
                 "name",
                 "purpose",
                 "how-it-works",
+                "acts-on",
                 "container",
                 "mark",
                 "stands-for"
@@ -172,6 +177,10 @@
               "how-it-works": {
                 "description": "What its words on how it works said.",
                 "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "acts-on": {
+                "description": "What it acted on.",
+                "$ref": "#/$defs/acts-on"
               }
             }
           },
@@ -186,6 +195,32 @@
           "at": {
             "description": "The moment they changed it.",
             "$ref": "product-shapes.schema.json#/$defs/moment"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "acts-on": {
+      "description": "Elements of the product acted on, each once.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "element",
+          "how"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "element": {
+            "description": "The other element, `[element:<id>]`.",
+            "$ref": "product-shapes.schema.json#/$defs/element-ref"
+          },
+          "how": {
+            "description": "How it acts on it, in a word or two, such as `brightens`.",
+            "$ref": "product-shapes.schema.json#/$defs/text",
+            "maxLength": 40
           }
         }
       }

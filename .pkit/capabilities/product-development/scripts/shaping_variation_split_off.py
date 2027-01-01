@@ -14,12 +14,13 @@ or set aside since reaches the new product. The new product takes, all or none, 
 that skeleton, renumbered as its own, each shaping point naming the one it came from; copies of the
 original's intended experience, qualities, factors, elements and kept views as they stand, the
 factors with no research file, each element with its number and each kept view with its page; a copy
-of how its sketches look, where the product has it, with the reference drawing; and the record of
-where it came from, `<new>--split-from`, all in its own folder with an evidence file of its own. The
-variation is marked split off, naming the new product, a final state, and both products' shaping
-copies are written. Refused for a variation the location does not hold, one folded in or split off,
-a new product's id of another form, and one the location holds or whose folder exists. The person's
-judgement: asked at a terminal, needed off one."""
+of how its sketches look, where the product has it, with the reference drawing; of where its
+elements come from, which are invented, and the name of each real thing one takes after, as text;
+and the record of where it came from, `<new>--split-from`, all in its own folder with an evidence
+file of its own. The variation is marked split off, naming the new product, a final state, and both
+products' shaping copies are written. Refused for a variation the location does not hold, one folded
+in or split off, a new product's id of another form, and one the location holds or whose folder
+exists. The person's judgement: asked at a terminal, needed off one."""
 
 from __future__ import annotations
 
@@ -31,11 +32,18 @@ from _lib.application import running, splitting
 from _lib.common import ids, layout, numbering, writes
 from _lib.common.model import Record
 from _lib.common.writes import Refused
+from _lib.real_use.origins import kept_name_writes
 from _lib.records import acting, kinds, recording
 from _lib.records.acting import Context
 from _lib.records.shaping import shaping, shaping_writes
 from _lib.sketches import sketch_style
 from _lib.sketches.kept_views import view_writes
+
+#: What the question adds where the elements' origins are known.
+WHENCE = (
+    " Of where the elements come from it keeps what is invented, and each real thing by its name "
+    "alone."
+)
 
 
 def parser() -> argparse.ArgumentParser:
@@ -102,6 +110,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             files.put_new(each.rel, each.data)
         view_writes.copy_pages(files, held, product, split.views)
         styled = sketch_style.copied(files, product, new)
+        whence = kept_name_writes.split_off(files, held, product, new)
         if split.numbers:
             files.put(
                 layout.numbering_path(files.location), numbering.given_all(held, split.numbers)
@@ -127,7 +136,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             f"`{new}`, because {shaping_writes.quoted(why)}? It takes the variation's whole "
             f"skeleton{when}, and copies of the intended experience, the qualities, the factors, "
             f"the elements and the kept views of `{product}`, the factors' verdicts left behind"
-            + (", and of how its sketches look." if styled else "."),
+            + (", and of how its sketches look." if styled else ".")
+            + (WHENCE if whence else ""),
             decided=args.person_decided,
         )
 

@@ -11,15 +11,16 @@ from __future__ import annotations
 import argparse
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
+from dataclasses import dataclass
 from typing import Any
 
 from _lib.common import ids, layout, numbering, writes
-from _lib.common.model import Holdings
+from _lib.common.model import Holdings, Record
 from _lib.common.reading import as_list, as_mapping
 from _lib.common.writes import Files, Refused
 from _lib.records import acting, kinds, recording
 from _lib.records.acting import Context
-from _lib.records.elements import elements
+from _lib.records.elements import acts_on, elements
 from _lib.records.recording import Acted
 from _lib.records.shaping import shaping, shaping_writes
 from _lib.records.shaping.shaping_writes import quoted
@@ -29,6 +30,18 @@ def acting_on(ctx: Context, element_id: str) -> AbstractContextManager[Acted]:
     """The element whose number `element_id` gives, under the capability's lock. Raises Refused
     where the location holds none."""
     return recording.acting_on(ctx.root, element_id, ids.ELEMENT_NAMESPACE)
+
+
+def in_use(held: Holdings, product: str, element_id: str) -> Record:
+    """The element of `product` whose number `element_id` gives. Raises Refused for one it does not
+    hold, and for one retired."""
+    recording.referenced(held, product, kinds.CONTAINER, [element_id])
+    record = recording.found(held, element_id, [ids.ELEMENT_NAMESPACE]).record
+    if elements.is_retired(record.data):
+        raise Refused(
+            f"the element `{record.data['id']}` is retired, and nothing new is said of it"
+        )
+    return record
 
 
 # --- what an element may be ----------------------------------------------------------------------
@@ -115,44 +128,80 @@ def started(ctx: Context, element_id: str, fields: Mapping[str, Any]) -> dict[st
     }
 
 
+#: What each new element of one call names of the others, by its name, once their ids, given by
+#: their names, are known.
+Joined = Callable[[Mapping[str, str]], Mapping[str, Mapping[str, Any]]]
+
+
+@dataclass(frozen=True)
+class New:
+    """The new elements of `product` one call puts into its write: each one's id by its name, and
+    its record, in the order they were given."""
+
+    product: str
+    ids: Mapping[str, str]
+    records: tuple[Record, ...]
+
+    @property
+    def done(self) -> str:
+        """That they were written, each in which file."""
+        written = (f"`{each.data['id']}`: `{each.rel}`" for each in self.records)
+        return f"Wrote the {self._noun} {'; '.join(written)}."
+
+    @property
+    def asks(self) -> str:
+        """The words the person says yes to."""
+        asked = (f"`{each.data['id']}`, {described(each.data)}" for each in self.records)
+        return f"Write the {self._noun} of the product `{self.product}`: {'; '.join(asked)}?"
+
+    @property
+    def _noun(self) -> str:
+        return "element" if len(self.records) == 1 else "elements"
+
+
 def write_new(
     ctx: Context,
     product: str,
     drafts: Callable[[Holdings], Mapping[str, Mapping[str, Any]]],
     *,
     decided: bool,
-    within: Mapping[str, str] | None = None,
 ) -> None:
     """Write the new elements of `product` that `drafts`, given the location's files, names, each
-    by its name with its fields, on one word of the person's to all their words. `within` gives, by
-    the names of both, each that another of them contains."""
+    by its name with its fields, on one word of the person's to all their words."""
     with numbering.locked(ctx.root):
         files = Files(ctx.root, writes.for_writing(ctx.root))
         held = recording.held(files)
         recording.product_held(held, product)
-        drafted = {free_name(held, product, name): each for name, each in drafts(held).items()}
-        first = numbering.give(
-            files, held, ids.numbering_of(product, ids.ELEMENT_KIND), len(drafted)
-        )
-        given = {name: ids.element_id(product, at, name) for at, name in enumerate(drafted, first)}
-        written: list[str] = []
-        asked: list[str] = []
-        for name, fields in drafted.items():
-            element_id, holder = given[name], (within or {}).get(name)
-            inside = {ids.ELEMENT_NAMESPACE: [given[holder]]} if holder is not None else {}
-            data = started(ctx, element_id, {**fields, **kinds.CONTAINER.content(inside)})
-            rel = layout.product_record_path(files.location, product, element_id)
-            files.put_new(rel, data)
-            written.append(f"`{element_id}`: `{rel}`")
-            asked.append(f"`{element_id}`, {described(data)}")
-        noun = "element" if len(drafted) == 1 else "elements"
-        acting.act(
-            ctx,
-            files,
-            f"Wrote the {noun} {'; '.join(written)}.",
-            question=f"Write the {noun} of the product `{product}`: {'; '.join(asked)}?",
-            decided=decided,
-        )
+        new = put_new(ctx, files, held, product, drafts(held))
+        acting.act(ctx, files, new.done, question=new.asks, decided=decided)
+
+
+def put_new(
+    ctx: Context,
+    files: Files,
+    held: Holdings,
+    product: str,
+    drafts: Mapping[str, Mapping[str, Any]],
+    *,
+    within: Mapping[str, str] | None = None,
+    joined: Joined | None = None,
+) -> New:
+    """Put the new elements of `product` that `drafts` names into `files`, each by its name with
+    its fields, under the capability's lock. `within` gives, by the names of both, each that
+    another of them contains, and `joined` what else one names of another."""
+    drafted = {free_name(held, product, name): each for name, each in drafts.items()}
+    first = numbering.give(files, held, ids.numbering_of(product, ids.ELEMENT_KIND), len(drafted))
+    given = {name: ids.element_id(product, at, name) for at, name in enumerate(drafted, first)}
+    more = joined(given) if joined is not None else {}
+    records: list[Record] = []
+    for name, fields in drafted.items():
+        element_id, holder = given[name], (within or {}).get(name)
+        inside = {ids.ELEMENT_NAMESPACE: [given[holder]]} if holder is not None else {}
+        fields = {**fields, **kinds.CONTAINER.content(inside), **more.get(name, {})}
+        rel = layout.product_record_path(files.location, product, element_id)
+        records.append(Record(rel, started(ctx, element_id, fields)))
+        files.put_new(rel, records[-1].data)
+    return New(product, given, tuple(records))
 
 
 def changed(
@@ -221,4 +270,6 @@ def described(data: Mapping[str, Any]) -> str:
     for key, field in kinds.ELEMENT.fields.items():
         if data.get(key):
             parts.append(f"{field.label} {quoted(data[key])}")
+    if data.get(acts_on.ACTS_ON):
+        parts.append(f"acting on others: {acts_on.said(data[acts_on.ACTS_ON])}")
     return ", ".join(parts)
