@@ -68,7 +68,7 @@ from _lib.real_use.places import field_place_lines, field_place_sureness, field_
 from _lib.real_use.takes_after import takes_after_lines, takes_after_look_lines
 from _lib.records import confirmation, fingerprint, kinds, support, uses
 from _lib.records.acting import Context
-from _lib.records.elements import element_lines, elements
+from _lib.records.elements import element_lines
 from _lib.records.shaping import shaping_lines
 from _lib.records.words import Words
 from _lib.research import notes
@@ -108,10 +108,9 @@ def _element_lines(root: Path, held: Holdings, element_id: str, record: Record) 
     keeps = origins.kept(root, held, product)
     asked = takes_after_look_lines.of_product(root, held, product)
     own = number.number if number is not None else 0
-    in_the_model = elements.in_the_product_model(record.data)
     return [
         *element_lines.element_lines(held, element_id, record),
-        *origin_lines.of_element(keeps, own, in_the_model=in_the_model),
+        *origin_lines.of_element(held, keeps, record),
         *takes_after_lines.of_element(keeps.links, own, asked),
         *sketch_request_lines.naming_lines(held, current),
         *kept_view_lines.of_element(held, current, "  "),

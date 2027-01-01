@@ -1,7 +1,7 @@
 """A whole part of the product model, written on one yes (product-development DEC-020 point 4): new
-elements, what each acts on, and where each comes from, what it takes after and what is invented,
-with what the product leaves out on purpose, all or none. Each is written and refused as the
-command for it alone does."""
+elements, what each acts on, what each is a kind of (DEC-021 point 3), and where each comes from,
+what it takes after and what is invented, with what the product leaves out on purpose, all or none.
+Each is written and refused as the command for it alone does."""
 
 from __future__ import annotations
 
@@ -17,8 +17,9 @@ from _lib.real_use.origins import invented_writes, left_out_writes, origin_lines
 from _lib.real_use.takes_after import takes_after_commits, takes_after_lines, takes_after_writes
 from _lib.records import acting, recording
 from _lib.records.acting import Context
-from _lib.records.elements import acts_on_writes, element_writes
+from _lib.records.elements import acts_on_writes, element_writes, kind_of_writes
 from _lib.records.elements.acts_on_writes import Pair
+from _lib.records.elements.kind_of_writes import Given
 from _lib.records.recording import Acted
 
 
@@ -35,11 +36,12 @@ class After:
 
 @dataclass(frozen=True)
 class Part:
-    """What one call says beside its new elements' own words: what acts on what; what takes after
-    what; what is invented, by the element, with what is new in it; and what is left out, by the
-    used thing, with why."""
+    """What one call says beside its new elements' own words: what acts on what; which are a kind of
+    which, with what differs; what takes after what; what is invented, by the element, with what is
+    new in it; and what is left out, by the used thing, with why."""
 
     acts_on: tuple[Pair, ...] = ()
+    kinds: Given = field(default_factory=Given)
     takes_after: tuple[After, ...] = ()
     invented: Mapping[str, str | None] = field(default_factory=dict)
     left_out: Mapping[str, str | None] = field(default_factory=dict)
@@ -114,10 +116,12 @@ def write(
             product,
             drafts(held),
             within=within,
-            joined=lambda given: acts_on_writes.started(held, product, part.acts_on, given),
+            joined=lambda given: _joined(held, product, part, given),
         )
+        before = held
         for record in new.records:
             held = held.with_record(ids.ELEMENT_NAMESPACE, record)
+        kind_of_writes.holds(before, held, product)
         if not part.says_origins:
             acting.act(ctx, files, new.done, question=new.asks, decided=decided)
             return
@@ -132,6 +136,16 @@ def write(
         )
         for each in said.waits(ctx):
             ctx.say(each)
+
+
+def _joined(
+    held: Holdings, product: str, part: Part, given: Mapping[str, str]
+) -> dict[str, dict[str, Any]]:
+    """What the new elements, whose ids are `given` by their names, name of each other and of those
+    `product` holds, by their names: what each acts on, and what it is a kind of."""
+    acts = acts_on_writes.started(held, product, part.acts_on, given)
+    kinds = kind_of_writes.started(held, product, part.kinds, given)
+    return {name: {**acts.get(name, {}), **kinds.get(name, {})} for name in given}
 
 
 def write_origins(ctx: Context, product: str, part: Part, *, decided: bool) -> None:

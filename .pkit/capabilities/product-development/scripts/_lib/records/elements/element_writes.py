@@ -20,7 +20,7 @@ from _lib.common.reading import as_list, as_mapping
 from _lib.common.writes import Files, Refused
 from _lib.records import acting, kinds, recording
 from _lib.records.acting import Context
-from _lib.records.elements import acts_on, elements
+from _lib.records.elements import acts_on, elements, kind_of
 from _lib.records.recording import Acted
 from _lib.records.shaping import shaping, shaping_writes
 from _lib.records.shaping.shaping_writes import quoted
@@ -267,6 +267,7 @@ def described(data: Mapping[str, Any]) -> str:
     container = kinds.CONTAINER.ids(data)
     if container:
         parts.append(f"contained by `{container[0]}`")
+    parts += kind_of.clauses(data)
     for key, field in kinds.ELEMENT.fields.items():
         if data.get(key):
             parts.append(f"{field.label} {quoted(data[key])}")

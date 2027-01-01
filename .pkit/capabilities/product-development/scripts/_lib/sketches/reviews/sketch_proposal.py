@@ -23,7 +23,7 @@ from _lib.common.reading import as_text
 from _lib.real_use.models import field_models
 from _lib.real_use.places.field_places import Around
 from _lib.records import fingerprint, kinds
-from _lib.records.elements import element_values, elements
+from _lib.records.elements import element_values, elements, taken_over
 from _lib.records.fingerprint import Fingerprint
 from _lib.research import sentences
 from _lib.research.facts.fact_verdicts import Claim
@@ -95,7 +95,7 @@ def of(held: Holdings, product: str, data: Mapping[str, Any], read_by: Around) -
     if requests.shows(data) != requests.HOW_IT_WAS:
         return None
     tree = {
-        element_values.number(element_id): record.data
+        element_values.number(element_id): taken_over.as_read(held, record.data)
         for element_id, record in requests.brought(held, product, data).items()
         if not elements.is_retired(record.data)
     }

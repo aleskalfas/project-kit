@@ -10,17 +10,17 @@ serving, or a record or a note set aside naming, a kind of record the location h
 the core only warns of, and an exploration following a report or a lead that does not resolve; a
 number two explorations, or two reports of one, share (`research_numbers`); what a product's shaping
 holds broken (`shaping_checks`), what its element tree does (`element_checks`), what its elements
-act on (`acts_on_checks`), what its sketch requests do (`sketch_request_checks`), what its saved
-sketches and kept views do, whose pages it reads (`sketch_saved_checks`, `kept_view_checks`), what
-its field pictures do (`picture_checks`), what its field places do (`field_place_checks`), what the
-lists of its field's models do (`field_model_checks`), what its elements take after does
-(`takes_after_checks`), with what is invented and left out on purpose beside it (`origin_checks`),
-and what a sketch request brings of that (`sketch_brings_checks`); and, as a warning, each judgement
-that needs a look (`looks`), what an element takes after among them, and each Markdown copy of a
-report, an exploration or a product's shaping that differs from what it is generated from, or is
-missing (`copies`, `shaping_copy`). What is at risk, a factor's support and the findings taken
-against an earlier version are the status's, never the check's. Each finding's label is listed in
-the README's "The check"."""
+act on (`acts_on_checks`), what those that are a kind of another do (`kind_of_checks`), what its
+sketch requests do (`sketch_request_checks`), what its saved sketches and kept views do, whose pages
+it reads (`sketch_saved_checks`, `kept_view_checks`), what its field pictures do (`picture_checks`),
+what its field places do (`field_place_checks`), what the lists of its field's models do
+(`field_model_checks`), what its elements take after does (`takes_after_checks`), with what is
+invented and left out on purpose beside it (`origin_checks`), and what a sketch request brings of
+that (`sketch_brings_checks`); and, as a warning, each judgement that needs a look (`looks`), what
+an element takes after among them, and each Markdown copy of a report, an exploration or a product's
+shaping that differs from what it is generated from, or is missing (`copies`, `shaping_copy`). What
+is at risk, a factor's support and the findings taken against an earlier version are the status's,
+never the check's. Each finding's label is listed in the README's "The check"."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ from _lib.real_use.origins import origin_checks
 from _lib.real_use.places import field_place_checks, field_places
 from _lib.real_use.takes_after import takes_after_checks
 from _lib.records import kinds
-from _lib.records.elements import acts_on_checks, element_checks, elements
+from _lib.records.elements import acts_on_checks, element_checks, elements, kind_of_checks
 from _lib.records.references import Reference
 from _lib.records.shaping import shaping_checks, shaping_copy
 from _lib.research import copies, notes, research_numbers
@@ -137,6 +137,7 @@ def check(root: Path) -> Report:
     found.extend(shaping_checks.findings(held))
     found.extend(element_checks.findings(held))
     found.extend(acts_on_checks.findings(held))
+    found.extend(kind_of_checks.findings(held))
     found.extend(sketch_request_checks.findings(root, held))
     found.extend(sketch_saved_checks.findings(root, held))
     found.extend(picture_checks.findings(root, held, visibility))

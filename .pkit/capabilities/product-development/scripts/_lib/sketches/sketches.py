@@ -172,8 +172,15 @@ def showing_views(drawn: Sequence[Part], number: int) -> list[str]:
 def held_in(drawn: Sequence[Part], view: str) -> list[tuple[int | None, Part]]:
     """Each of the parts `drawn` that stands in the view whose code is `view`, at any depth, after
     the number of the element whose view stands right around it."""
+    return [(around[0], part) for around, part in standing_in(drawn, view)]
+
+
+def standing_in(drawn: Sequence[Part], view: str) -> list[tuple[tuple[int | None, ...], Part]]:
+    """Each of the parts `drawn` that stands in the view whose code is `view`, at any depth, after
+    the numbers of the elements whose views it stands in, from the one right around it out to that
+    view's own."""
     return [
-        (_element_of(around[0]), part)
+        (tuple(map(_element_of, around[: around.index(view) + 1])), part)
         for part, around in zip(drawn, views_around(drawn), strict=True)
         if view in around
     ]
@@ -188,6 +195,18 @@ def holders(drawn: Sequence[Part], number: int) -> set[int]:
         if part.element == number and around
     )
     return {each for each in found if each is not None}
+
+
+def drawn_within(drawn: Sequence[Part], number: int) -> set[int]:
+    """The numbers of the elements in whose views, at any depth, those of the parts `drawn` that
+    show the element numbered `number` stand."""
+    return {
+        each
+        for part, around in zip(drawn, views_around(drawn), strict=True)
+        if part.element == number
+        for each in map(_element_of, around)
+        if each is not None
+    }
 
 
 def _element_of(view: str) -> int | None:

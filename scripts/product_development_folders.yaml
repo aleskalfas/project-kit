@@ -71,10 +71,16 @@ folders:
       - acts_on_lines
       - acts_on_writes
       - element_checks
+      - element_fingerprints
       - element_lines
       - element_values
       - element_writes
       - elements
+      - kind_of
+      - kind_of_checks
+      - kind_of_lines
+      - kind_of_writes
+      - taken_over
   research:
     holds: >-
       Research notes and reports.

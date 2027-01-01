@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
 
-from _lib.common.model import Holdings
+from _lib.common import ids
+from _lib.common.model import Holdings, Record
 from _lib.common.phrasing import count
 from _lib.common.plain_text import one_line
 from _lib.real_use.origins import left_out, origins
@@ -16,6 +17,7 @@ from _lib.real_use.origins.left_out import LeftOut
 from _lib.real_use.origins.on_word import OnWord
 from _lib.real_use.origins.origins import Extent, Kept, Origin
 from _lib.real_use.places import field_place_lines
+from _lib.records.elements import elements
 
 #: How each extent reads.
 TOLD = {
@@ -37,10 +39,16 @@ COUNTED = {
 # --- what `show` and `status` tell ----------------------------------------------------------------
 
 
-def of_element(keeps: Kept, element: int, *, in_the_model: bool) -> list[str]:
-    """Where the element numbered `element` comes from: how much of it from a real thing, where it
-    is `in_the_model` of the product, what is new in it, and the names a split kept."""
-    lines = [f"  origin: {TOLD[keeps.origin(element).extent]}"] if in_the_model else []
+def of_element(held: Holdings, keeps: Kept, record: Record) -> list[str]:
+    """Where the element `record` comes from: how much of it from a real thing, where it is a part
+    of the product model, what is new in it, and the names a split kept."""
+    numbered = ids.read_numbered(record.data.get("id"))
+    element = numbered.number if numbered is not None else 0
+    lines: list[str] = []
+    if elements.in_the_product_model(record.data):
+        origin = origins.of_element(held, record.data, keeps)
+        told = _what(origin) if origin.taken_from else ""
+        lines.append(f"  origin: {TOLD[origin.extent]}{_whose(origin)}{told}")
     for each in keeps.names:
         if each.element == element:
             lines += [f"    after: {_name(each.name)}{_dropped(each.word)}"]
@@ -111,11 +119,16 @@ def _product(
 def _by_extent(found: Mapping[str, Origin], indent: str) -> list[str]:
     """Each element of `found`, by where it comes from, with what it takes after and what is new."""
     return [
-        f"{indent}{element_id}  {TOLD[origin.extent]}{_what(origin)}"
+        f"{indent}{element_id}  {TOLD[origin.extent]}{_whose(origin)}{_what(origin)}"
         for extent in Extent
         for element_id, origin in found.items()
         if origin.extent is extent
     ]
+
+
+def _whose(origin: Origin) -> str:
+    """Whose origin it is, where it is that of the element's general one."""
+    return f", as {origin.taken_from}, which it is a kind of," if origin.taken_from else ""
 
 
 def _what(origin: Origin) -> str:

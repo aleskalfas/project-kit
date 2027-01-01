@@ -1,10 +1,11 @@
 """The lines a product's elements take in the read-only commands, `show` and `status` (DEC-007 point
 3): the element tree, each element under the one that contains it, with its mark and what it is for;
 and what is said about one element: its name and former names, its mark and what it stands for, its
-purpose, how it works, what it acts on and what acts on it, its container and what it contains, its
-states, its history, and the shaping points and product choices that name it (DEC-007 point 4). The
-sketch requests that name it are `sketch_request_lines`'. Each is worked out from the files and
-never stored, and returned as lines for the command to print."""
+purpose, how it works, what it acts on and what acts on it, what it is a kind of, what it takes over
+and its own kinds (DEC-021 point 3), its container and what it contains, its states, its history,
+and the shaping points and product choices that name it (DEC-007 point 4). The sketch requests that
+name it are `sketch_request_lines`'. Each is worked out from the files and never stored, and
+returned as lines for the command to print."""
 
 from __future__ import annotations
 
@@ -17,7 +18,14 @@ from _lib.common.phrasing import count as _count
 from _lib.common.phrasing import line as _line
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.records import kinds
-from _lib.records.elements import acts_on, acts_on_lines, elements
+from _lib.records.elements import (
+    acts_on,
+    acts_on_lines,
+    elements,
+    kind_of,
+    kind_of_lines,
+    taken_over,
+)
 from _lib.records.shaping import shaping
 
 #: How the history names what changed, by the key it changed.
@@ -27,6 +35,10 @@ _CHANGED = {
     elements.HOW_IT_WORKS: "how it works changed",
     acts_on.ACTS_ON: "what it acts on changed",
     elements.CONTAINER: "moved in the tree",
+    kind_of.KIND_OF: "what it is a kind of changed",
+    kind_of.IN_PLACE_OF: "what it stands in place of changed",
+    kind_of.LEAVES_OUT: "what it leaves out changed",
+    kind_of.NOT_BUILT: "whether it is built by itself changed",
     elements.MARK: "mark moved",
     elements.STANDS_FOR: "what it stands for changed",
 }
@@ -48,15 +60,22 @@ def status_lines(held: Holdings, product: str, indent: str) -> list[str]:
         f"{indent}element tree: {_count(len(found), 'element', 'elements')}, {', '.join(said)}",
         *_tree(held, product, f"{indent}  "),
         *acts_on_lines.of_product(held, product, indent),
+        *kind_of_lines.of_product(held, product, indent),
     ]
 
 
 def product_lines(held: Holdings, product: str, indent: str) -> list[str]:
-    """The lines `show` gives a product's element tree, and what acts on what in it."""
+    """The lines `show` gives a product's element tree, what acts on what in it, and which are a
+    kind of which."""
     tree = _tree(held, product, f"{indent}  ")
     if not tree:
         return [f"{indent}element tree: none yet"]
-    return [f"{indent}element tree:", *tree, *acts_on_lines.of_product(held, product, indent)]
+    return [
+        f"{indent}element tree:",
+        *tree,
+        *acts_on_lines.of_product(held, product, indent),
+        *kind_of_lines.of_product(held, product, indent),
+    ]
 
 
 def element_lines(held: Holdings, element_id: str, record: Record) -> list[str]:
@@ -71,10 +90,14 @@ def element_lines(held: Holdings, element_id: str, record: Record) -> list[str]:
     stood = as_mapping(data.get(elements.STANDS_FOR))
     if stood:
         lines.append(f"  stands for: {_stands_for(held, stood)}")
+    read = taken_over.words(held, data)
     for key, field in kinds.ELEMENT.fields.items():
-        words = as_text(data.get(key))
-        lines.append(f"  {field.label}: {_line(words) if words else 'not written yet'}")
+        said = read.get(key)
+        words = as_text(said.value) if said is not None else None
+        whose = kind_of_lines.told_from(said.taken_from) if said is not None else ""
+        lines.append(f"  {field.label}{whose}: {_line(words) if words else 'not written yet'}")
     lines += acts_on_lines.of_element(held, current, record)
+    lines += kind_of_lines.of_element(held, current, record)
     lines.append(f"  contained by: {elements.container_of(held, data) or 'nothing'}")
     inside = elements.contained(held, current)
     lines.append("  contains:" if inside else "  contains: nothing")
@@ -110,20 +133,21 @@ def concerned(held: Holdings, data: Mapping[str, Any], indent: str) -> list[str]
 
 def _tree(held: Holdings, product: str, indent: str) -> list[str]:
     return [
-        f"{indent}{'  ' * each.depth}{listed(each.record)}" for each in elements.tree(held, product)
+        f"{indent}{'  ' * each.depth}{listed(held, each.record)}"
+        for each in elements.tree(held, product)
     ]
 
 
 def listed_by_id(held: Holdings, element_id: str) -> str:
     """The line the element `element_id` takes in a list of those a record names."""
     record = held.element(element_id)
-    return listed(record) if record is not None else f"{element_id}  (not held)"
+    return listed(held, record) if record is not None else f"{element_id}  (not held)"
 
 
-def listed(record: Record) -> str:
+def listed(held: Holdings, record: Record) -> str:
     """The line an element takes in a list: its id, its mark, whether it is retired, and what it is
-    for."""
-    data = record.data
+    for, in its own words or those it takes over."""
+    data = taken_over.as_read(held, record.data)
     retired = ", retired" if elements.is_retired(data) else ""
     purpose = _line(as_text(data.get(elements.PURPOSE)) or "")
     return f"{data.get('id', '')}  {data.get(elements.MARK, '')}{retired}: {purpose}"
@@ -159,6 +183,8 @@ def _was(key: str, was: Mapping[str, Any]) -> str:
         return f"contained by {kinds.CONTAINER.said(was)}"
     if key == elements.STANDS_FOR:
         return f"standing for {elements.stood_said(as_mapping(was[key]))}"
+    if key in kind_of.KEYS:
+        return kind_of.said(key, was[key])
     if key == acts_on.ACTS_ON:
         return acts_on.said(was[key])
     return _line(str(was[key]))

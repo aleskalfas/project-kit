@@ -14,7 +14,7 @@ from _lib.common import ids
 from _lib.common.model import Holdings
 from _lib.common.writes import Refused
 from _lib.records import kinds, look
-from _lib.records.elements import elements
+from _lib.records.elements import element_values, elements
 from _lib.records.shaping.shaping_writes import quoted
 from _lib.sketches import drawn_on, sketch_looks, sketch_versions, sketches
 from _lib.sketches.requests import sketch_anew_writes, sketch_drawable, sketch_request_writes
@@ -137,7 +137,7 @@ def looks(
 def _may_hold(held: Holdings, product: str, sketch: Mapping[str, Any], reason: Reason) -> None:
     """Refuse to say that the drawing still holds for `reason` where no new version may show it so:
     a view it shows is retired, or an element it shows is, or stands in a view of an element that
-    contains it no longer (DEC-008 point 7)."""
+    neither contains it nor takes it over any longer (DEC-008 point 7)."""
     if reason.of == requests.PLACE and isinstance(reason.about, int):
         may = _may_stay_in_place(held, product, sketch, reason, reason.about)
     elif reason.of == requests.RETIRED:
@@ -155,17 +155,19 @@ def _may_stay_in_place(
     held: Holdings, product: str, sketch: Mapping[str, Any], reason: Reason, number: int
 ) -> bool:
     """Whether the element numbered `number`, whose place changed, still stands where the sketch
-    shows it: it was moved, and is contained by each element in whose view it stands."""
-    record = elements.by_number(held, product).get(number)
-    if record is None or reason.look.why != look.MOVED:
+    shows it: it was moved, or whether it is taken over changed, and each element in whose view it
+    stands contains it or takes it over."""
+    tree = element_values.of_product(held, product)
+    if number not in tree or reason.look.why not in (look.MOVED, look.TAKEN_OVER):
         return False
-    element_id = str(record.data["id"])
-    within = {
-        numbered.number
-        for each in (element_id, *elements.containers(held, element_id))
-        if (numbered := ids.read_numbered(each)) is not None
-    }
-    return sketches.holders(sketches.parts(sketches.latest(sketch)), number) <= within
+    drawn = sketches.parts(sketches.latest(sketch))
+    return all(
+        each in tree and number in tree[each].may_show for each in sketches.holders(drawn, number)
+    ) and not any(
+        number in tree[each].without
+        for each in sketches.drawn_within(drawn, number)
+        if each in tree
+    )
 
 
 def _is_asked_for(

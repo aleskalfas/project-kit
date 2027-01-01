@@ -1,12 +1,14 @@
 """Where each element of a product comes from, worked out each time as plain values
 (product-development DEC-020 point 3; DEC-018 point 7): whether it takes after real things in full,
-partly, or is invented, or that nobody has said yet, with what it takes after and what is new in
-it; and what the product leaves out on purpose. A page or a command only tells it."""
+partly, or is invented, or that nobody has said yet, with what it takes after and what is new in it;
+and what the product leaves out on purpose. An element that is a kind of another has an origin of
+its own; where none is said, and it says nothing in words of its own, that of its general one
+stands, by its name (DEC-021 point 3). A page or a command only tells it."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -21,7 +23,7 @@ from _lib.real_use.origins.left_out import LeftOut
 from _lib.real_use.takes_after import field_said, takes_after
 from _lib.real_use.takes_after.field_said import Field
 from _lib.real_use.takes_after.takes_after import Link
-from _lib.records.elements import elements
+from _lib.records.elements import elements, taken_over
 
 
 class Extent(Enum):
@@ -51,11 +53,13 @@ class After:
 @dataclass(frozen=True)
 class Origin:
     """Where an element comes from: how much of it from real things, which ones, and what is `new`
-    or different in it, None where the person named nothing."""
+    or different in it, None where the person named nothing; and the more general element whose
+    origin this is, `taken_from`, None where it is its own."""
 
     extent: Extent
     after: tuple[After, ...] = ()
     new: str | None = None
+    taken_from: str | None = None
 
 
 @dataclass(frozen=True)
@@ -68,7 +72,7 @@ class Kept:
     left_out: tuple[LeftOut, ...] = ()
 
     def origin(self, element: int) -> Origin:
-        """Where the element numbered `element` comes from."""
+        """Where the element numbered `element` itself is said to come from."""
         after = (
             *(
                 _linked(each)
@@ -107,15 +111,35 @@ def read(held: Holdings, data: Mapping[str, Any], field: Field) -> Kept:
     )
 
 
+def of_element(held: Holdings, data: Mapping[str, Any], keeps: Kept) -> Origin:
+    """Where the element `data` comes from, by what its product's file of links `keeps`: its own
+    origin, or, where none is said and it has no words of its own, that of the nearest general
+    element that has either."""
+    own = _own(data, keeps)
+    if own.extent is not Extent.NOT_SAID or taken_over.says_its_own(data):
+        return own
+    for general in taken_over.generals(held, data):
+        found = _own(general.data, keeps)
+        if found.extent is not Extent.NOT_SAID:
+            return replace(found, taken_from=str(general.data["id"]))
+        if taken_over.says_its_own(general.data):
+            break
+    return own
+
+
+def _own(data: Mapping[str, Any], keeps: Kept) -> Origin:
+    numbered = ids.read_numbered(data.get("id"))
+    return keeps.origin(numbered.number if numbered is not None else 0)
+
+
 def of_product(held: Holdings, product: str, keeps: Kept) -> dict[str, Origin]:
     """Where each element of the product model of `product` comes from, by its id, in id order:
     those marked product and not retired, since what only sets the scene has no origin. `keeps` is
     what the product's file of links keeps."""
     return {
-        element_id: keeps.origin(numbered.number)
+        element_id: of_element(held, record.data, keeps)
         for element_id, record in elements.of_product(held, product).items()
         if elements.in_the_product_model(record.data)
-        and (numbered := ids.read_numbered(element_id)) is not None
     }
 
 

@@ -7,7 +7,9 @@
 # ///
 """product-development capability — element new-together, `pkit product element new-together
 <product> --element <name> product|scene <purpose>... [--how-it-works <name> <words>]...
-[--container <name> <container>]... [--acts-on <name> <other> <how>]... [--takes-after <name>
+[--container <name> <container>]... [--acts-on <name> <other> <how>]... [--kind-of <name>
+<general>]... [--in-place-of <name> <general-part>]... [--leaves-out <name> <general-part>]...
+[--not-built-by-itself <name>]... [--takes-after <name>
 <used-thing> <take>]... [--models <name> <used-thing> <model>]... [--invented <name> [<what is
 new>]]... [--left-out <used-thing> [<why>]]... [--person-decided]`: write several elements of a
 product, product and scene alike, on one yes of the person's to all their words (DEC-007 point 3),
@@ -17,7 +19,9 @@ the same call, by its name, in whatever order they are given. What a scene eleme
 given after, by `element change`.
 
 The same yes may cover a whole part of the product model (DEC-020 point 4): what each new element
-acts on, one of the call or one the product holds; what an element takes after, as `element
+acts on, one of the call or one the product holds; which more general element it is a kind of, and
+what differs in it, as `element kind-of new` writes it, such a kind taking over what it is for where
+its purpose is given as `''` (DEC-021 point 3); what an element takes after, as `element
 takes-after new` writes it, and what is invented, or new in it, as `element invented new` does, each
 of an element of the call, by its name, or of one the product holds, by its id; and what the product
 leaves out on purpose, as `left-out new` does.
@@ -40,7 +44,13 @@ from _lib.real_use.origins import part_writes
 from _lib.real_use.origins.part_writes import Part
 from _lib.records import acting
 from _lib.records.acting import Context
-from _lib.records.elements import acts_on_writes, element_drafts, element_writes, elements
+from _lib.records.elements import (
+    acts_on_writes,
+    element_drafts,
+    element_writes,
+    elements,
+    kind_of_writes,
+)
 
 HOW_IT_WORKS = f"--{elements.HOW_IT_WORKS}"
 CONTAINER = f"--{elements.CONTAINER}"
@@ -68,7 +78,8 @@ def parser() -> argparse.ArgumentParser:
         nargs=3,
         metavar=("NAME", "MARK", "PURPOSE"),
         help="An element's name, as `element new` takes one, then its mark, `product` or `scene`, "
-        "then what it is for; give it once for each element.",
+        "then what it is for, `''` for one that takes that over from the element it is a kind of; "
+        "give it once for each element.",
     )
     made.add_argument(
         HOW_IT_WORKS,
@@ -105,6 +116,7 @@ def _part_flags(made: argparse.ArgumentParser) -> None:
         "name, or one the product holds, by its id; and how, in a word or two, such as "
         "`brightens`; give it once for each.",
     )
+    kind_of_writes.add_flags(made, by="its name in this call")
     made.add_argument(
         TAKES_AFTER,
         action="append",
@@ -148,6 +160,7 @@ def _part_flags(made: argparse.ArgumentParser) -> None:
 def _part(args: argparse.Namespace) -> Part:
     return Part(
         acts_on=acts_on_writes.pairs(args.acts_on),
+        kinds=kind_of_writes.given(args),
         takes_after=part_writes.after(args.takes_after, args.models, (TAKES_AFTER, MODELS)),
         invented=part_writes.worded(INVENTED, args.invented),
         left_out=part_writes.worded(LEFT_OUT, args.left_out),
@@ -156,7 +169,10 @@ def _part(args: argparse.Namespace) -> Part:
 
 def run(args: argparse.Namespace, ctx: Context) -> None:
     product = str(args.product)
-    drafts = element_drafts.drafted((name, mark, purpose) for name, mark, purpose in args.element)
+    part = _part(args)
+    drafts = element_drafts.drafted(
+        ((name, mark, purpose) for name, mark, purpose in args.element), part.kinds.kind_of
+    )
     works = element_drafts.of_each(HOW_IT_WORKS, args.how_it_works, drafts)
     containers = element_drafts.of_each(CONTAINER, args.container, drafts)
     within = element_drafts.within_call(containers, drafts)
@@ -175,7 +191,6 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             for name, words in drafts.items()
         }
 
-    part = _part(args)
     part_writes.write(ctx, product, fields, part, within=within, decided=args.person_decided)
 
 

@@ -48,9 +48,12 @@ class Words:
         """The fields a record may leave out until the person writes them."""
         return tuple(name for name, each in self.fields.items() if each.optional)
 
-    def add_flags(self, parser: argparse.ArgumentParser, *, required: bool) -> None:
+    def add_flags(
+        self, parser: argparse.ArgumentParser, *, required: bool, clears: tuple[str, ...] = ()
+    ) -> None:
         """Add a flag for each field, the fields no record may leave out required where `required`,
-        and, where not, `--clear` for the optional ones."""
+        and, where not, `--clear` for the optional ones, and for those `clears` names, which some
+        records of the kind may leave out and the command holds to that."""
         for name, each in self.fields.items():
             parser.add_argument(
                 f"--{name}",
@@ -59,11 +62,11 @@ class Words:
                 choices=each.choices or None,
                 help=each.asks,
             )
-        if not required and self.optional:
+        if not required and (self.optional or clears):
             parser.add_argument(
                 "--clear",
                 action="append",
-                choices=self.optional,
+                choices=(*clears, *self.optional),
                 default=[],
                 help="Take out a field a record may leave out.",
             )
