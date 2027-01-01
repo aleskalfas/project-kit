@@ -104,7 +104,9 @@ def look(page: Path, cwd: Path, *args: str) -> tuple[int, dict[str, Any]]:
 
 def copy_of(folder: str, into: Path) -> Path:
     target = into / folder
-    shutil.copytree(FIXTURES / folder, target, symlinks=True)
+    shutil.copytree(
+        FIXTURES / folder, target, symlinks=True, ignore=shutil.ignore_patterns("__pycache__")
+    )
     return target
 
 
