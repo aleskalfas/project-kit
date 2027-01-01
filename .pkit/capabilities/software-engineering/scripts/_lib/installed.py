@@ -14,7 +14,9 @@ A bundle's entry names the folder its language's packages are installed in, such
   relative link, so a copy of the copy keeps its own. Where the base holds no file there,
   since the change moved the package, it leads in a copy of the base to the folder the
   change moved it from (`Change.moved_from`): the one git's renames of its files name, or
-  else the one whose files at the same paths in it the change removed, staged or not.
+  else the one whose files at the same paths in it the change removed, staged or not. A
+  folder the head still holds one of the package's files in, at the same path, it was not
+  moved from.
 - **Not linked, and reported** (`Unlinked`): an installed folder that is itself a link, and a
   package that leads out of the tree to anything else.
 - **Where a link is laid** (`Installed.lay`): only in a folder the copy holds, through no
@@ -104,10 +106,26 @@ class Change:
 
     def moved_from(self, folder: str) -> str | None:
         """Where the base holds `folder`, a folder of the head, where the change moved it
-        there from another and the base holds no file in it; else None."""
+        there from another and the base holds no file in it; else None. A folder the head
+        still holds a file of `folder` in, at the same path, was not moved: the change took
+        part of a package out of one that stays, such as a module into a package of its
+        own, and the new package's files would take the place of those of the one that
+        stays."""
         if any(_inside(path, folder) for path in self.base):
             return None
-        return moved_from(folder, self.renamed) or self._removed_from(folder)
+        was = moved_from(folder, self.renamed) or self._removed_from(folder)
+        if was is None or self._both_held(folder, was):
+            return None
+        return was
+
+    def _both_held(self, folder: str, was: str) -> bool:
+        """Whether the head holds a file at the same path in `folder` and in `was`."""
+        inside = PurePosixPath(folder)
+        return any(
+            f"{was}/{PurePosixPath(path).relative_to(inside).as_posix()}" in self.head
+            for path in self.head
+            if _inside(path, folder)
+        )
 
     def _removed_from(self, folder: str) -> str | None:
         """The folder whose files the change removed at the paths the head holds in `folder`,

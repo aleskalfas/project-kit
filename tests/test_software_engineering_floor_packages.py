@@ -273,6 +273,46 @@ def test_a_package_of_the_projects_own_the_change_moves_leads_where_the_base_has
 
 @pytest.mark.process(PROCESS)
 @pytest.mark.usefixtures("pkit_on_path")
+@pytest.mark.parametrize("how", ["unstaged", "staged", "committed"])
+def test_a_package_taken_out_of_one_that_stays_is_not_read_as_a_move(
+    project: Project, how: str
+) -> None:
+    """The change moves a module of `shared` into a new package, `extra`, and `shared` stays:
+    in the base's copy `extra` leads to its own folder, and its settings take nothing of
+    `shared`'s place."""
+    project.bundle({**ENTRY, "environment": ["**/web.toml"]})
+    base = project.repo.commit(
+        "its manifest and a module",
+        {
+            "packages/shared/package.json": "shared\n",
+            "packages/shared/web.toml": "a = 1\n",
+            "packages/shared/other.ts": "takes 3\n",
+        },
+    )
+    (project.root / "packages" / "extra").mkdir()
+    if how == "unstaged":
+        (project.root / "packages" / "shared" / "other.ts").rename(
+            project.root / "packages" / "extra" / "other.ts"
+        )
+    else:
+        project.repo.git("mv", "packages/shared/other.ts", "packages/extra/other.ts")
+    project.repo.write(
+        {"packages/extra/package.json": "extra\n", "packages/extra/web.toml": "b = 1\n"}
+    )
+    project.link("node_modules/extra", "../packages/extra")
+    args = ["--base", base]
+    if how == "committed":
+        args += ["--head", project.repo.commit("extracted", files=None)]
+    elif how == "staged":
+        project.repo.git("add", "--all")
+    project.check(*args)
+    assert project.copies()["base"]["node_modules/extra"] == "copy:packages/extra"
+    (at_base,) = [c["settings"] for c in project.calls() if Path(c["tree"]).name == "base"]
+    assert at_base == {"packages/shared/web.toml": "a = 1\n", "packages/extra/web.toml": "b = 1\n"}
+
+
+@pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path")
 def test_every_copy_holds_the_links_and_its_removal_leaves_what_they_lead_to(
     project: Project,
 ) -> None:

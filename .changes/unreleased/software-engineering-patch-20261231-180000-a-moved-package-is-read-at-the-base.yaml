@@ -11,4 +11,6 @@ body: >
   in another folder; and the head's files
   of the bundle's environment in that package take the place of the base's
   there. So a caller the move breaks fails, where before the base read the
-  moved code too and the break was held.
+  moved code too and the break was held. A package taken out of one that
+  stays, such as a module moved into a package of its own, is not read as a
+  move, since the one that stays still holds its files.
