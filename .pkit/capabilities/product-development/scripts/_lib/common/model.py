@@ -167,6 +167,11 @@ class Holdings:
         records = {**self.records, kind: {**self.records[kind], str(record.data["id"]): record}}
         return replace(self, records=records)
 
+    def with_place_review(self, place_id: str, review: Record) -> Holdings:
+        """These holdings, with `review` as the fact review of the field place `place_id`, as a
+        write would leave them."""
+        return replace(self, place_reviews={**self.place_reviews, place_id: review})
+
     def with_note(self, note: Record) -> Holdings:
         """These holdings, with the research note `note`, as a write would leave them."""
         return replace(self, notes={**self.notes, str(note.data["id"]): note})
