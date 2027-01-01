@@ -39,7 +39,7 @@ Ask once the missing things are written, before the first review of the session:
 
    With 60 quotes, that sentence says about 50 cents, and two or three minutes.
 
-**For a place you wrote down,** ask the same way. Add up the most for the reading, and for the runs that judge it, each twice, since you mend once. A small place takes one run, and a dozen things take about three. With 45 cents at the most for the reading, and one run that judges, say:
+**For a place you wrote down,** ask the same way. Add up the most for the reading, and for the runs that judge it, each twice, since you mend once. A small place takes one run, and a dozen things take two or three. With 45 cents at the most for the reading, and one run that judges, say:
 
 > Before you keep this, I would have another agent hold it against the 60 quotes your research kept. It can cost 1 dollar and 75 cents at the most, and takes a few minutes. The quotes and my words go to the model's provider again. Your yes holds for this whole session, for sketches too, but for reading more later, or for a place that costs more. Shall I?
 
