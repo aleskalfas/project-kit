@@ -29,17 +29,18 @@ that cannot be read is left out.
 under `tokens`, by its name alone, as `{type, default}`: its path is
 `component.<library>.<component>.<name>`. Its type is any a role takes but a picture and a
 shadow, and its default, always given, aliases what a library's own role's default may
-alias, never a component token (DEC-035 points 1, 2 and 4). It is resolved as a library's own role is, so
-the scope holds it among its library's roles, and tells it apart (`Scope.tokens`). A token
-that cannot be read is left out, its finding in its component's file. No pair names one
-(DEC-035 point 8). Only its component reads it, which the engine judges where it reads the
-component (`layout`). The foundations ship components too, so theirs declare tokens at
-`component.foundations`, as any library's do, though the foundations have no own roles. So
-does each brand's own component, a drawing among them, at `component.<brand>`, the brand
-standing as the component's library: format 1 reads no brand's own roles, so its
-components' tokens are all the scope holds of a brand (DEC-035 point 1, DEC-044 point 1). A colour a
-drawing of the component names is a token too, of the type `color`, whose default is the value
-the drawing's file gives (`component_drawings.colours`, DEC-097 point 2).
+alias, never a component token (DEC-035 points 1, 2 and 4). It is resolved as a
+library's own role is, so the scope holds it among its library's roles, and tells it
+apart (`Scope.tokens`). A token that cannot be read is left out, its finding in its
+component's file. No pair names one (DEC-035 point 8). Only its component reads it,
+which the engine judges where it reads the component (`layout`). The foundations ship
+components too, so theirs declare tokens at `component.foundations`, as any library's
+do, though the foundations have no own roles. So does each brand's own component, a
+drawing among them, at `component.<brand>`, the brand standing as the component's
+library: format 1 reads no brand's own roles, so its components' tokens are all the
+scope holds of a brand (DEC-035 point 1, DEC-044 point 1). A colour a drawing of the
+component names is a token too, of the type `color`, whose default is the value the
+drawing's file gives (`component_drawings.colours`, DEC-097 point 2).
 
 **A scope** (`Scope`) is the roles one resolution reads: the foundations' and the own roles
 of each component library resolved with them, and the component tokens of each such
