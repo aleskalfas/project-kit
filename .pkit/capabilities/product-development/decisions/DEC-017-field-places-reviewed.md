@@ -35,9 +35,9 @@ What this does not secure: that a line is true. A source can be wrong, and two t
 ### 2. What the reviewer judges
 
 - **It is given** the draft, the readings, and each passage the draft cites, whole.
-- **Shared over as many runs as it needs,** no thing split. Each run gets the names of all the place's things, its account, and what is said at a thing's pieces, at other places too. So nothing said there counts as left out. What a run was not given is said.
-- **One verdict for each statement, other name and mark,** of those in DEC-015 point 4. A statement is held against its own passages first, and each that does not say it is named. How pieces worked together is held against the statements it rests on.
-- **Marks.** *Not found* holds where no reading answers it. *Does not apply* falls only where a passage shows that it does apply. Marks on pictures are not judged.
+- **Shared over as many runs as it needs,** no thing split. Each run gets the names of all the place's things, its account, and what is said at a thing's pieces, at other places too. Of pieces made of pieces, it gets those at any depth (refinement per [product-development:DEC-020-two-linked-models]). So nothing said there counts as left out. What a run was not given is said.
+- **One verdict for each statement, other name and mark,** of those in DEC-015 point 4. A statement is held against its own passages first, and each that does not say it is named. So is each used thing it names that the passage does not mean (refinement per [product-development:DEC-020-two-linked-models]). How pieces worked together is held against the statements it rests on.
+- **Marks.** *Not found* holds where no reading answers it. *Does not apply* falls only where a passage shows that it does apply. Marks on pictures are not judged. Each *is one of* tie is judged against the passage it cites (refinement per [product-development:DEC-021-levels-of-both-models]).
 - **Left out** is what the readings hold and the draft lacks:
   - an answer to a question that was asked, also where the draft keeps it as a question
   - a thing the work went by
@@ -51,7 +51,7 @@ What this does not secure: that a line is true. A source can be wrong, and two t
 - **The guide mends once.** It rewords the statement, takes it back or makes it a question, and writes what was left out. Then only what changed is judged, and what it leaves out.
 - **What the second verdict still goes against** is put to the person, with the passage and the reviewer's reason. The guide recommends making it a question. It is kept only with the person's why, and then reads *contested*.
 - **Something still left out** that would mislead takes their why too. Kept so, it is shown in the guide's words beside its part, wherever that part is shown or brought to a sketch.
-- **The words written are the words judged.** A verdict counts only for those words, with their limit, models and passages, under the same part of the same thing, by number and name. Whatever changed since, by the person too, is judged before the command writes it.
+- **The words written are the words judged.** A verdict counts only for those words, with their limit, models and passages, and the used things they name, where they name any (refinement per [product-development:DEC-020-two-linked-models]), under the same part of the same thing, by number and name. Whatever changed since, by the person too, is judged before the command writes it.
 - **A kept statement that becomes contested** makes an element's link that kept it uncontested need a look ([product-development:DEC-016-elements-take-after] point 4).
 - **Where no review could be made,** only the command writes why, from a run it tried itself. Where the person wants none, that is written as their word.
 
@@ -72,7 +72,7 @@ What this does not secure: that a line is true. A source can be wrong, and two t
   - *sources disagree:* the review names another statement against it
   - *no source that counts*
   - *on one site,* or on how many, never "two sources"
-- **What counts:** a passage the statement cites, which the review found to say it, and none that addresses an AI. Passages of one site count as one, and so do those that largely share their words. Of the counts for each model the statement names, the fewest is shown.
+- **What counts:** a passage the statement cites, which the review found to say it, and none that addresses an AI. Passages of one site count as one, and so do those that largely share their words. Of the counts for each model the statement names, the fewest is shown. A used thing it names is as sure as the passages found to mean it (refinement per [product-development:DEC-020-two-linked-models]).
 - **How pieces worked together** takes the least sure state of what it rests on. Once any of that changed, it reads *not reviewed* until it is judged again.
 - **Beside it, and beside *not found*,** stands how many passages were not read for it, those added since among them.
 - **Shown wherever the person meets the statement,** and in the file a sketch request brings, never in the review's words.
@@ -87,10 +87,10 @@ What this does not secure: that a line is true. A source can be wrong, and two t
 
 - **One review for each field place,** in a file beside it, committed with it. It holds:
   - the latest verdict on each statement and mark, with the quote it rests on
-  - which of the passages a statement cites say it, and of which of its models
+  - which of the passages a statement cites say it, and of which of its models, and which of the used things it names they mean (refinement per [product-development:DEC-020-two-linked-models])
   - what was left out, which statements disagree, and which questions nothing answers
   - for each thing and for the account, how many passages there were and how many were read
-- **The person's whys,** each with what was kept or left out on it, stand in the field place.
+- **The person's whys,** each with what was kept or left out on it, stand in the field place. The verdicts on ties stand in a file beside the list of models (refinement per [product-development:DEC-021-levels-of-both-models]).
 - **The status** names each place where something is contested, left out or not reviewed.
 
 ## Rationale
@@ -116,9 +116,8 @@ What this does not secure: that a line is true. A source can be wrong, and two t
 ### Not decided here
 
 - A second search where one source alone stands behind something that matters, by itself or on a yes.
-- Marks on a drawing for what is not known.
 - Each passage compared with its page, and whether two sites copied one another.
-- A review of the list of models and their ties. The person sees each beside its passage.
+- A review of the list of models and of *was built into* (refinement per [product-development:DEC-021-levels-of-both-models]). The person sees each beside its passage.
 
 ## Implications
 
