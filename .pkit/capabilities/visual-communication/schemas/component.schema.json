@@ -132,7 +132,7 @@
       "const": true
     },
     "tokens": {
-      "description": "Its component tokens, by name (DEC-004 point 7, DEC-035 points 1, 2 and 4): each a role at `component.<library>.<component>.<name>` that a brand naming the library may give a value, with its type, any a role takes but `picture`, and its default, always given, an alias to a role, which it takes wherever no brand gives it a value. Only the component reads them, by their full paths; a piece's own component declares none.",
+      "description": "Its component tokens, by name (DEC-004 point 7, DEC-035 points 1, 2 and 4): each a role at `component.<library>.<component>.<name>` that a brand naming the library may give a value, with its type, any a role takes but `picture` and `shadow`, and its default, always given, an alias to a role, which it takes wherever no brand gives it a value. Only the component reads them, by their full paths; a piece's own component declares none.",
       "type": "object",
       "propertyNames": {
         "$ref": "defs.schema.json#/$defs/name"
