@@ -271,10 +271,10 @@ _KIND_OF = {
 def is_of(kept: KeptAgainst, said: Judgeable) -> bool:
     """Whether what the person kept against a review is `said`, as it stands now."""
     words = kept.mark if said.kind == field_place_keys.MARK else kept.words
-    return (kept.part, words, kept.holds_for, set(kept.models), set(kept.sources)) == (
-        said.part,
-        said.words,
-        said.holds_for,
-        set(said.models),
-        {each.slug for each in said.sources},
+    stood = (kept.part, words, kept.holds_for)
+    beside = (set(kept.models), set(kept.sources), set(kept.used_things))
+    cites = {each.slug for each in said.sources}
+    return (stood, beside) == (
+        (said.part, said.words, said.holds_for),
+        (set(said.models), cites, set(said.used_things)),
     )

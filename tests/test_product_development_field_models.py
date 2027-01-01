@@ -49,6 +49,7 @@ from tests.product_development_models import (
     till,
     with_models,
 )
+from tests.product_development_place_review import judgeable
 from tests.product_development_viewer import FOLDER, PRODUCT, REPORT, Viewer
 from tests.product_development_world import DECIDED, World, ok, read, started, write
 
@@ -254,9 +255,9 @@ def test_the_check_names_each_model_and_used_thing_a_place_names_that_cannot_sta
     assert (label, f"{PLACE_FILE}#{at}") in errors(here)
 
 
-def test_a_piece_made_of_others_at_another_place_is_an_error(here: World) -> None:
+def test_a_piece_made_of_others_at_another_place_breaks_nothing(here: World) -> None:
     lay(here, _put(till(), "/used-things/0/pieces", [LEVER]))
-    assert errors(here) == [("made-of", f"{PLACE_FILE}#/used-things/4/pieces/1")]
+    assert errors(here) == []
 
 
 def test_a_step_may_name_a_used_thing_at_another_place(here: World) -> None:
@@ -295,6 +296,12 @@ def test_a_picture_that_shows_a_model_the_product_lacks_is_an_error(
     assert errors(here) == [(label, f"{PICTURES_FILE}#{at}")]
 
 
+def test_what_names_nothing_keeps_the_key_its_older_verdicts_counted_by(here: World) -> None:
+    keys = {at: each.key.sha256 for at, each in judgeable(here, PLACE).items()}
+    assert keys["/used-things/5/acted-on/0"].startswith("2b101eba13f7efb8")
+    assert keys["/used-things/4/worked-together/0"].startswith("80b3d678a9dc2a9a")
+
+
 # --- told ----------------------------------------------------------------------------------------
 
 
@@ -328,9 +335,9 @@ def test_show_tells_what_is_known_of_a_model_what_comes_through_a_tie_and_what_i
 ) -> None:
     out = ok(here, "show", FAEMA)
     lines = _reviewless(out)
-    assert f"{PRESSING} Pressing the water: 2 of 4, and 1 through a tie" in lines
+    assert f"{PRESSING} Pressing the water: 2 of 4" in lines
     assert "- A switch was turned." in lines
-    assert "- Its seal leaked.  (known of The E61 in the museum, one of these)" in lines
+    assert "- Its seal leaked.  (seen in one of them, The E61 in the museum)" in lines
     assert "- The switch clicked.  (known of Pump switch, which was built in)" in lines
     [moved] = [line for line in lines if line.startswith("What the barista moved: ")]
     assert moved.endswith("; what went wrong (not found)")
@@ -411,8 +418,8 @@ def test_the_status_tells_the_models_what_is_known_and_what_waits_to_be_asked(he
     out = ok(here, "status")
     assert _after(out, "5 models of its field, 3 compared, with 3 ties", 5) == [
         "known of Gaggia Classica, over all used things: 1 of 12",
-        "known of Faema E61, over all used things: 2 of 13, and 1 through a tie",
-        "known of The E61 in the museum, over all used things: 1 of 13, and 2 through a tie",
+        "known of Faema E61, over all used things: 2 of 13",
+        "known of The E61 in the museum, over all used things: 1 of 13, 2 in general",
         f"nobody was asked which model, of 14 statements and 4 marks at {PLACE}",
         f"nobody was asked which model, of the pictures {REPORT} keeps: pic-003",
     ]

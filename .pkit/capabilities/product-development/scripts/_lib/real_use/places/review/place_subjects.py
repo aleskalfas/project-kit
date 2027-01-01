@@ -159,8 +159,8 @@ def _gone(before: FieldPlace | None, after: FieldPlace) -> tuple[UsedThing, ...]
 
 
 def _says_something(thing: UsedThing) -> bool:
-    parts = (each for each in thing.parts.values())
-    return bool(thing.other_names or thing.worked_together) or any(each.written for each in parts)
+    beside = bool(thing.other_names or thing.worked_together)
+    return beside or any(each.written for each in thing.all_said)
 
 
 def _emptied(

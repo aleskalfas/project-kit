@@ -20,6 +20,7 @@ from _lib.pages.places import (
 from _lib.pages.places.compared_models import Compared
 from _lib.pages.places.place_pictures import Placed
 from _lib.real_use.models.field_comparison import SET_ASIDE, Control, Piece, ThingCompared
+from _lib.real_use.models.thing_at_level import PARTS
 from _lib.real_use.places import field_places
 
 _PURPOSE = field_places.PURPOSE
@@ -78,11 +79,16 @@ def _piece(
         )
         return f'<div class="places-piece">{head}{page_base.warning(why)}</div>'
     elsewhere = _kept_at(found) if found.place.id != control.whole.place.id else ""
+    own = (
+        page_base.way(f"#{comparison_table.anchor_of(found)}", "Its own pieces")
+        if found.thing.pieces
+        else ""
+    )
     return (
-        f'<div class="places-piece">{head}{elsewhere}'
+        f'<div class="places-piece">{head}{elsewhere}{own}'
         f"{thing_markup.names(found.thing, thing_markup.beside(found))}"
-        f"{_general(found)}{known_at_model.left_out(found, field_places.THING_PARTS)}"
-        f"{_beside(found, control, compared, pictures, field_places.THING_PARTS)}</div>"
+        f"{_general(found)}{known_at_model.left_out(found, PARTS)}"
+        f"{_beside(found, control, compared, pictures, PARTS)}</div>"
     )
 
 

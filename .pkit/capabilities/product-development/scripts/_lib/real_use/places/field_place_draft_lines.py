@@ -13,7 +13,7 @@ from collections.abc import Sequence
 
 from _lib.common.plain_text import one_line
 from _lib.real_use.models import field_models
-from _lib.real_use.places import field_place_lines, field_places
+from _lib.real_use.places import field_place_lines, field_place_pieces, field_places
 from _lib.real_use.places.field_place_repeats import Repeat
 from _lib.real_use.places.field_place_writes import AnswerStands, Planned
 from _lib.real_use.places.field_places import (
@@ -125,19 +125,15 @@ def _things(before: FieldPlace | None, after: FieldPlace) -> list[str]:
 
 
 def _in_order(place: FieldPlace) -> list[UsedThing]:
-    """The used things of `place`, each followed by those of its pieces that stand there, in the
-    order they worked, a piece of several after the first."""
+    """The used things of `place`, each followed by those of its pieces that stand there and by
+    theirs, in the order they worked, a piece of several after the first."""
     here = {each.id: each for each in place.used_things}
     pieces = {piece.id for each in place.used_things for piece in each.pieces}
     ordered: dict[str, UsedThing] = {}
     for each in place.used_things:
         if each.id not in pieces:
-            ordered[each.id] = each
-            ordered |= {
-                piece.id: here[piece.id]
-                for piece in each.pieces
-                if piece.id in here and piece.id not in ordered
-            }
+            for one in (each, *field_place_pieces.beneath(each, here)):
+                ordered.setdefault(one.id, one)
     return [*ordered.values(), *(here[each] for each in here if each not in ordered)]
 
 

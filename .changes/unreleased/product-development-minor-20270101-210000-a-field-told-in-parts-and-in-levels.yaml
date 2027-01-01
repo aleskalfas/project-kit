@@ -1,0 +1,22 @@
+component: product-development
+kind: minor
+body: >
+  What you keep of a field, how real things worked, can now be told in parts as
+  deep as you need, and in levels from a whole kind down to one single thing. A
+  piece of a used thing may have pieces of its own, here or at another place,
+  and nothing may be a piece of itself. A statement of what a thing acted on,
+  or of what showed its effect, may name the things it says so of, under
+  `used-things`, and `show` then says of each of these what acted on it. A used
+  thing may say which models had no such thing, under `had-none`, each with its
+  source. What is known of a more general model is now shown at every model
+  that is one of it, however many ties lie between, under that model's own
+  words and by the general one's name. Only what a thing was for holds by
+  itself. Of anything else the answer says that nobody knows whether this one
+  had it. So the count on the table of controls reads otherwise, such as "3 of
+  5, 1 in general, 1 from a device built in", where it read "and 2 through a
+  tie", and what was seen in one single thing is an example that no longer
+  counts for its type. Each used thing that has pieces has a line of its own
+  there. The check names a circle of *is one of* ties, and how to mend it. Your
+  files stay valid as they are.
+custom:
+  category: Added

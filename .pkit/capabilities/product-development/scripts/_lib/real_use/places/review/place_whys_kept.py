@@ -124,7 +124,11 @@ def _written_anew(subject: Subject, part: str, before: FieldPlace | None) -> boo
 
 def _says(said: Iterable[Judgeable], subject: Subject, part: str) -> set[tuple[Any, ...]]:
     return {
-        (*(each.kind, each.words, each.holds_for, each.models), frozenset(_slugs(each)))
+        (
+            *(each.kind, each.words, each.holds_for, each.models),
+            frozenset(_slugs(each)),
+            frozenset(each.used_things),
+        )
         for each in said
         if each.thing == subject.number and each.part == part
     }
@@ -142,6 +146,7 @@ def _said_data(said: Judgeable) -> dict[str, Any]:
         key: said.words,
         **({field_place_kept.HOLDS_FOR: said.holds_for} if said.holds_for else {}),
         **({field_place_kept.MODELS: list(said.models)} if said.models else {}),
+        **({field_place_kept.USED_THINGS: list(said.used_things)} if said.used_things else {}),
         **({field_place_kept.SOURCES: _slugs(said)} if said.sources else {}),
     }
 
@@ -151,6 +156,7 @@ def _against_data(each: KeptAgainst) -> dict[str, Any]:
     beside = {
         field_place_kept.HOLDS_FOR: each.holds_for,
         field_place_kept.MODELS: list(each.models),
+        field_place_kept.USED_THINGS: list(each.used_things),
         field_place_kept.SOURCES: list(each.sources),
     }
     return {

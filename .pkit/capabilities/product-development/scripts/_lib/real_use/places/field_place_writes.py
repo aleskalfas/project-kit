@@ -163,24 +163,62 @@ def _things(
         following += 1
     named = _named_anew(things, placed)
     for at, thing in placed:
-        parts = dict(thing.parts)
-        if field_places.PIECES in parts:
-            where = f"what `{named[at].get(field_places.NAME)}` was made of"
-            pieces = [
-                _used(held, place_id, named, each, where) for each in parts[field_places.PIECES]
-            ]
-            parts[field_places.PIECES] = list(dict.fromkeys(pieces))
+        called = named[at].get(field_places.NAME)
+        parts = {
+            key: _with_ids(held, place_id, named, called, key, part)
+            for key, part in thing.parts.items()
+        }
         if thing.name is not None:
             parts = {field_places.NAME: thing.name, **parts}
         things[at] = _written(ctx, things[at], parts, started=at >= stood)
     return things, given
 
 
+def _with_ids(
+    held: Holdings,
+    place_id: str,
+    things: Sequence[Mapping[str, Any]],
+    called: str,
+    key: str,
+    part: Any,
+) -> Any:
+    """The `part` `key` of the used thing `called` so, at the place `place_id`, each used thing it
+    names, as a piece or in a statement, by its id."""
+    what = field_places.SAID[key]
+    if key == field_places.PIECES:
+        return _all_used(held, place_id, things, part, f"{what}, of `{called}`,")
+    if key not in field_places.NAMING_PARTS or isinstance(part, str):
+        return part
+    used = field_places.USED_THINGS
+    return [
+        {
+            **each,
+            used: _all_used(
+                held, place_id, things, each[used], f"{what}, of `{called}`, statement {order},"
+            ),
+        }
+        if used in each
+        else each
+        for order, each in enumerate(part, 1)
+    ]
+
+
+def _all_used(
+    held: Holdings,
+    place_id: str,
+    things: Sequence[Mapping[str, Any]],
+    named: Iterable[str],
+    where: str,
+) -> list[str]:
+    """The id of each used thing `named`, once each, as `_used` finds it."""
+    return list(dict.fromkeys(_used(held, place_id, things, each, where) for each in named))
+
+
 def _named_anew(
     things: Sequence[Mapping[str, Any]], placed: Iterable[tuple[int, Thing]]
 ) -> list[dict[str, Any]]:
-    """`things`, each of those `placed` among them by the name the draft gives it, so that a piece
-    may be named by the name of a used thing written after it."""
+    """`things`, each of those `placed` among them by the name the draft gives it, so that a used
+    thing may be named by its name before it is written."""
     named = [dict(each) for each in things]
     for at, thing in placed:
         if thing.name is not None:
@@ -226,7 +264,7 @@ def _steps(held: Holdings, place_id: str, part: Any, things: Sequence[Mapping[st
     for order, step in enumerate(part, 1):
         named = step.get(field_places.USED_THINGS, [])
         where = f"step {order} of how the work ran"
-        used = list(dict.fromkeys(_used(held, place_id, things, each, where) for each in named))
+        used = _all_used(held, place_id, things, named, where)
         steps.append({**step, **({field_places.USED_THINGS: used} if used else {})})
     return steps
 
@@ -350,7 +388,7 @@ def _stands(
             raise Refused(f"{where} is to stand at `{named.thing}`, which is at another place")
         number = _numbered(things, named.thing, where)
         thing = next(each for each in after.used_things if each.number == number)
-        part = thing.parts[named.part]
+        part = next(each for each in thing.all_said if each.key == named.part)
     if not part.holds:
         of = f", of `{thing.name}`," if thing is not None else ""
         raise Refused(

@@ -171,7 +171,7 @@ def test_a_model_says_what_was_left_out_of_a_part_it_shows(here: World) -> None:
 
 def test_a_contested_line_makes_no_row_known_and_is_missing_as_contested(here: World) -> None:
     found = compared(here)
-    assert str(found.counted(GAGGIA)) == "0 of 3, and 1 through a tie"
+    assert str(found.counted(GAGGIA)) == "0 of 3, 1 in general"
     missing = {(each.piece.id, each.part): each for each in found.missing(GAGGIA) if each.piece}
     assert missing[MOVED, "how-worked"].why == "contested"
     reviewed(here, PLACE)
@@ -181,7 +181,7 @@ def test_a_contested_line_makes_no_row_known_and_is_missing_as_contested(here: W
 def test_the_page_counts_and_lists_a_contested_line_so_and_still_shows_it(here: World) -> None:
     root = markup_of(here)
     row = next(each for each in those(root, "tr") if "Pressing the water" in read(each))
-    assert read(those(row, "td")[0]).replace(" ,", ",") == "0 of 3, and 1 through a tie"
+    assert read(those(row, "td")[0]).replace(" ,", ",") == "0 of 3, 1 in general"
     gaggia = cells(piece(root, MOVED_HEAD))[GAGGIA]
     assert "A long lever was pulled down. Contested" in in_the_open(gaggia)
     lacks = [read(each) for each in classed(gaggia, "places-lacks")]

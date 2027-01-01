@@ -81,8 +81,11 @@ def _is(kept: KeptAgainst, said: Said) -> bool:
     words, holds_for = (
         (said.name, None) if isinstance(said, OtherName) else (said.words, said.holds_for)
     )
-    sources = {each.slug for each in said.sources}
-    return (kept.words, kept.holds_for, set(kept.sources)) == (words, holds_for, sources)
+    named = said.used_things if isinstance(said, Statement) else ()
+    return (kept.words, kept.holds_for) == (words, holds_for) and (
+        (set(kept.sources), set(kept.used_things))
+        == ({each.slug for each in said.sources}, {each.id for each in named})
+    )
 
 
 def _left_out(left: LeftOut, indent: str) -> str:

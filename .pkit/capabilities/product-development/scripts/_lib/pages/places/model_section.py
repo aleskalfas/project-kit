@@ -15,14 +15,9 @@ from _lib.pages.places import comparison_board, comparison_table, known_at_model
 from _lib.pages.places.compared_models import Compared
 from _lib.pages.places.place_pictures import Placed
 from _lib.real_use.models import field_models
-from _lib.real_use.models.field_comparison import (
-    Comparison,
-    Control,
-    Missing,
-    ThingCompared,
-    Through,
-)
+from _lib.real_use.models.field_comparison import Comparison, Control, Missing, ThingCompared
 from _lib.real_use.models.field_models import FieldModels, Model
+from _lib.real_use.models.thing_at_level import PARTS
 from _lib.real_use.places import field_places
 
 
@@ -73,7 +68,11 @@ def _control(control: Control, each: Compared, pictures: Mapping[str, Placed]) -
     known = _known(whole, each, pictures)
     for number, piece in enumerate(control.pieces, 1):
         if piece.found is not None and piece.gone is None:
-            said = _known(piece.found, each, pictures)
+            said = (
+                _by_itself(piece.found)
+                if piece.found.thing.pieces
+                else _known(piece.found, each, pictures)
+            )
             name = line(piece.found.thing.name)
             known += (
                 f'<h5 class="places-by-control-piece">{number}. <bdi>{name}</bdi></h5>{said}'
@@ -87,18 +86,20 @@ def _control(control: Control, each: Compared, pictures: Mapping[str, Placed]) -
     )
 
 
+def _by_itself(piece: ThingCompared) -> str:
+    """The way to where a piece that has pieces of its own is told."""
+    return page_base.way(f"#{comparison_table.anchor_of(piece)}", "It has pieces of its own")
+
+
 def _known(thing: ThingCompared, each: Compared, pictures: Mapping[str, Placed]) -> str:
     """What is said of the model at `thing`, what was left out of those parts, which do not apply to
     it, and the pictures."""
-    parts = thing.parts_at(each.id, field_places.THING_PARTS)
-    at = thing.pictures.at[each.id]
-    smalls = known_at_model.smalls([*(Through(one, ()) for one in at.own), *at.through], pictures)
+    parts = thing.parts_at(each.id, PARTS)
+    smalls = known_at_model.smalls(thing.pictures.at[each.id].stands, pictures)
     if not smalls and (none := known_at_model.nothing_applies(parts)):
         return none
-    said = known_at_model.said(thing, each.id, field_places.THING_PARTS)
-    left_out = known_at_model.left_out(
-        thing, [part.key for part in parts if part.said.own or part.said.through]
-    )
+    said = known_at_model.said(thing, each.id, PARTS)
+    left_out = known_at_model.left_out(thing, [part.key for part in parts if part.said.stands])
     gaps = known_at_model.gaps((), known_at_model.not_applying(parts))
     return f"{said}{left_out}{gaps}{smalls}"
 

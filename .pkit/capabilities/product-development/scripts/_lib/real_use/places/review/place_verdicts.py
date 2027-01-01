@@ -69,7 +69,12 @@ ACCOUNT_PARTS = (
     field_places.RECEIVED,
     field_places.PASSED_ON,
 )
-THING_PARTS = (*field_places.THING_PARTS, field_places.OTHER_NAMES, field_places.WORKED_TOGETHER)
+THING_PARTS = (
+    field_places.HAD_NONE,
+    *field_places.THING_PARTS,
+    field_places.OTHER_NAMES,
+    field_places.WORKED_TOGETHER,
+)
 
 
 @dataclass(frozen=True)

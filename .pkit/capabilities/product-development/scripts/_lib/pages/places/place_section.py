@@ -160,7 +160,7 @@ def _thing(
     lacking = _lacking(beside)
     parts = [
         _statements(each, beside)
-        for each in thing.parts.values()
+        for each in thing.all_said
         if each.written or each in due or each.key in lacking
     ]
     if thing.pieces:

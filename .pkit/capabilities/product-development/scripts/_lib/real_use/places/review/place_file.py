@@ -1,14 +1,15 @@
 """The file one run that judges a part of a field place opens (product-development DEC-017 point 2).
 It tells the place by the names of all its things and its account; then each subject the run judges,
-with all that is said of it, and what is said at its pieces, at other places too, so that nothing
-said there counts as left out; then the answers, and each passage cited, whole. Every word of it is
-somebody's, and stands indented under a line of the command's own."""
+with all that is said of it, and what is said at its pieces and theirs, and at all it is a piece of,
+at other places too, so that nothing said there counts as left out; then the answers, and each
+passage cited, whole. Every word of it is somebody's, and stands indented under a line of the
+command's own."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
 
-from _lib.real_use.places import field_place_keys
+from _lib.real_use.places import field_place_keys, field_place_pieces
 from _lib.real_use.places.field_place_keys import Judgeable
 from _lib.real_use.places.field_places import MARKS, SAID, UsedThing
 from _lib.real_use.places.review.place_case import Case, Line, Of
@@ -121,14 +122,16 @@ def names_of(case: Case, said: Judgeable) -> list[str]:
 
 
 def _elsewhere(case: Case, thing: UsedThing, number: int) -> Iterator[str]:
-    """What is said at the pieces of `thing`, and at what it is a piece of, wherever they stand."""
-    pieces = {each.id for each in thing.pieces}
+    """What is said at the pieces of `thing`, and at what it is a piece of, at any depth and
+    wherever they stand."""
+    things = field_place_pieces.standing(case.scope.places)
+    pieces = {each.id for each in field_place_pieces.beneath(thing, things)}
     for place, other in _in_use(case):
         if other.id == thing.id:
             continue
         if other.id in pieces:
             tells = f"said at a piece of thing {number}"
-        elif thing.id in {each.id for each in other.pieces}:
+        elif thing.id in {each.id for each in field_place_pieces.beneath(other, things)}:
             tells = f"said at what thing {number} is a piece of"
         else:
             continue

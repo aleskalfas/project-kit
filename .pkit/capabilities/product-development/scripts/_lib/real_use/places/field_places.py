@@ -4,10 +4,10 @@ account, its used things, each with its parts, and its questions; each part into
 mark it carries, or neither, which is not written yet; and each statement into its words, the
 passages its sources quote, by the product's evidence file, and the models it is of, by the
 product's list of them (DEC-014 point 2). A part may hold statements of some models and marks of
-others. A used thing that a step or another used thing names, here or at another place, is told by
-its name. Whether something is set aside, and a question's state, are its latest state's. Everything
-read says where in the file it lies, as a JSON Pointer. A file edited by hand to another shape reads
-as holding nothing there, and the backbone's data validation says so."""
+others. A used thing that a step, a statement or another used thing names, here or at another place,
+is told by its name. Whether something is set aside, and a question's state, are its latest state's.
+Everything read says where in the file it lies, as a JSON Pointer. A file edited by hand to another
+shape reads as holding nothing there, and the backbone's data validation says so."""
 
 from __future__ import annotations
 
@@ -54,6 +54,13 @@ WENT_WRONG = "went-wrong"
 FIELD_PICTURES = "field-pictures"
 THING_PARTS = (PURPOSE, HOW_WORKED, ACTED_ON, SHOWED_EFFECT, WENT_WRONG)
 
+#: The parts whose statements may name the used things they say so of (DEC-020 point 2).
+NAMING_PARTS = (ACTED_ON, SHOWED_EFFECT)
+
+#: That a model had no such thing, each a statement, beside the parts of a used thing. Where nobody
+#: says so, nothing is missing (DEC-021 point 2).
+HAD_NONE = "had-none"
+
 #: What else a used thing may keep (DEC-014 point 3): the used things it was made of, by their ids;
 #: how those worked together, in the guide's words; and other names for it, each with its source.
 PIECES = "pieces"
@@ -68,6 +75,7 @@ WHOLE_PARTS = (PURPOSE, WENT_WRONG)
 #: thing that ran, such as a dance, from one that was worked, so what is said of both fits both.
 SAID = {
     NAME: "its name",
+    HAD_NONE: "where there was none",
     PURPOSE: "what it was for",
     STEPS: "how the work ran",
     RECEIVED: "what it received from other places",
@@ -90,6 +98,7 @@ NOT_FOUND = "not-found"
 DOES_NOT_APPLY = "does-not-apply"
 MARKS = {NOT_FOUND: "not found", DOES_NOT_APPLY: "does not apply"}
 NOT_WRITTEN = "not written yet"
+NOBODY_SAYS = "nobody says so"
 
 #: The keys of a statement, of a step, of a picture that shows a used thing, and of a question's
 #: guess and of what a finding claimed.
@@ -137,24 +146,25 @@ T = TypeVar("T")
 class Around:
     """What a field place is read by, beside its own file: the records of its product's evidence
     file, by their slugs, the models of the product's field, and the name of each used thing the
-    product's places hold, by its id, and which of them are made of others."""
+    product's places hold, by its id."""
 
     evidence: Evidence
     models: FieldModels
     things: Mapping[str, str]
-    made_of_others: frozenset[str]
 
 
 @dataclass(frozen=True)
 class Statement:
     """What a part says, with the records it cites, and, where it holds only for some, for which;
-    and the models it is of, None where the product has none to ask about."""
+    the models it is of, None where the product has none to ask about; and, of what a used thing
+    acted on or what showed its effect, the used things it says so of."""
 
     at: str
     words: str
     holds_for: str | None
     sources: tuple[Cited, ...]
     of: Of | None
+    used_things: tuple[Mention, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -190,6 +200,8 @@ class Part(Generic[T]):
         """How prose says that it holds nothing, or None where it holds something."""
         if self.holds or self.marked:
             return None
+        if self.key == HAD_NONE:
+            return NOBODY_SAYS
         return MARKS[self.mark] if self.mark is not None else NOT_WRITTEN
 
 
@@ -242,15 +254,17 @@ class Shown:
 
 @dataclass(frozen=True)
 class UsedThing:
-    """A used thing: its number in its place, its id, its name, its parts that hold statements by
-    their keys, the pictures that show it, the used things it was made of, in the order they worked,
-    how those worked together, step by step, other names for it, what the person kept of it against
-    its fact review, each yes to it, in order, and whether it is set aside."""
+    """A used thing: its number in its place, its id, its name, the statements that a model had no
+    such thing, its parts that hold statements by their keys, the pictures that show it, the used
+    things it was made of, in the order they worked, how those worked together, step by step, other
+    names for it, what the person kept of it against its fact review, each yes to it, in order, and
+    whether it is set aside."""
 
     at: str
     number: int
     id: str
     name: str
+    had_none: Part[Statement]
     parts: Mapping[str, Part[Statement]]
     pictures: Part[Shown]
     pieces: tuple[Mention, ...]
@@ -261,15 +275,23 @@ class UsedThing:
     set_aside: SetAside | None
 
     @property
+    def all_said(self) -> tuple[Part[Statement], ...]:
+        """All of it that holds statements: that a model had none, then its parts, in their
+        order."""
+        return self.had_none, *self.parts.values()
+
+    @property
     def all_parts(self) -> tuple[Part[Statement] | Part[Shown], ...]:
-        """Its parts, in their order, the pictures that show it the last."""
-        return *self.parts.values(), self.pictures
+        """`all_said`, and the pictures that show it, the last."""
+        return *self.all_said, self.pictures
 
     @property
     def unwritten(self) -> tuple[Part[Statement] | Part[Shown], ...]:
-        """Its parts not written yet. What is said at a piece is not said again at what it is a
-        piece of (DEC-014 point 3), so of one with pieces only two are ever still to be written."""
-        due = self.all_parts if not self.pieces else tuple(self.parts[key] for key in WHOLE_PARTS)
+        """Its parts not written yet, and never that a model had none, which nobody waits for. What
+        is said at a piece is not said again at what it is a piece of (DEC-014 point 3), so of one
+        with pieces only two are ever still to be written."""
+        parts = (*self.parts.values(), self.pictures)
+        due = parts if not self.pieces else tuple(self.parts[key] for key in WHOLE_PARTS)
         return tuple(part for part in due if not part.written)
 
 
@@ -393,7 +415,6 @@ def around(root: Path, held: Holdings, product: str) -> Around:
         evidence=evidence or {},
         models=field_models.of_product(root, held, product),
         things={each: as_text(entry.get(NAME)) or "" for each, entry in things.items()},
-        made_of_others=frozenset(each for each, entry in things.items() if entry.get(PIECES)),
     )
 
 
@@ -417,7 +438,8 @@ def of_data(rel: str, data: Mapping[str, Any], read_by: Around) -> FieldPlace:
     def statement(entry: Mapping[str, Any], at: str) -> Statement:
         words, holds_for = as_text(entry.get(WORDS)) or "", as_text(entry.get(HOLDS_FOR))
         sources = cited.of(entry, read_by.evidence)
-        return Statement(at, words, holds_for, sources, models.of(entry.get(MODELS)))
+        of, used = models.of(entry.get(MODELS)), mentions(entry.get(USED_THINGS))
+        return Statement(at, words, holds_for, sources, of, used)
 
     def step(entry: Mapping[str, Any], at: str) -> Step:
         said = _each(entry, STATEMENTS, at, statement)
@@ -440,6 +462,7 @@ def of_data(rel: str, data: Mapping[str, Any], read_by: Around) -> FieldPlace:
             number=number,
             id=ids.used_thing_id(place_id, number),
             name=as_text(entry.get(NAME)) or "",
+            had_none=part(entry, HAD_NONE, at, statement),
             parts={key: part(entry, key, at, statement) for key in THING_PARTS},
             pictures=part(entry, FIELD_PICTURES, at, _shown),
             pieces=mentions(entry.get(PIECES)),

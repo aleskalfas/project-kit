@@ -16,7 +16,10 @@ was shown, on the person's yes.
 
 Where the product has models, each statement and each mark says which it is of, *model not said* or
 *not asked yet* (DEC-014 point 2). A used thing may name the pieces it was made of, how they worked
-together and its other names, and what it and a piece seem to say alike is pointed out (point 3).
+together and its other names, and what it and a piece seem to say alike is pointed out (point 3). A
+piece may have pieces of its own, a statement of what a thing acted on, or of what showed its
+effect, may name the used things it says so of, and a thing may say which models *had none*
+(DEC-020 points 1 and 2; DEC-021 point 2).
 
 The draft is one YAML document that names its parts as a place's file does (`field_place_document`
 gives its form), so a whole place, or a change to several of its parts, is
@@ -27,12 +30,12 @@ thing keep, since `place write` has the person asked about one that matters (DEC
 
 Refused, keeping no draft: a document of another form, a statement that names no source, and a mark
 beside statements that names no models; a product or a place the location does not hold, a place or
-a used thing set aside, and a slug of another form; a step, a piece or an answer that names a used
-thing the place lacks, and how pieces worked together where none is named; an answer in a part that
-holds no statement, and a question answered or dropped already; and whatever would leave the check
-with an error, such as a source the product's evidence file does not hold, a thing in a picture its
-description does not name, a model the product lacks, a part marked for a model it also holds a
-statement of, or a piece that is itself made of others.
+a used thing set aside, and a slug of another form; a step, a statement, a piece or an answer that
+names a used thing the place lacks, and how pieces worked together where none is named; an answer in
+a part that holds no statement, and a question answered or dropped already; and whatever would leave
+the check with an error, such as a source the product's evidence file does not hold, a thing in a
+picture its description does not name, a model the product lacks, a part marked for a model it also
+holds a statement of, or a used thing that is a piece of itself, at any depth.
 
 Exit codes:
   0  shown, or nothing in it would change
@@ -113,19 +116,30 @@ used-things:
         models: [cafe--mo-002-gaggia-classica]
         sources: [gaggia-page]
   - name: What the barista moved
-    how-worked:
-      - words: A long lever was pulled down.
+    had-none:
+      - words: The home machine had nothing to move.
         models: [cafe--mo-002-gaggia-classica]
         sources: [gaggia-page]
+    acted-on:
+      - words: It let the water in.
+        models: [cafe--mo-003-faema-e61]
+        used-things: [Pressing the water]
+        sources: [lever-manual]
+    how-worked:
+      - words: A long lever was pulled down.
+        models: not-said
+        sources: [lever-manual]
       - mark: not-found
         models: [cafe--mo-003-faema-e61]
 
-Another name with no `models` is the trade's word. `pieces`, `worked-together` and `other-names`
-are each taken away by an empty list, `[]`.
+A piece may have pieces of its own. Only a statement under `acted-on` or `showed-effect` names
+`used-things`, those it says so of and no others. `had-none` says which models had no such thing.
+Another name with no `models` is the trade's word. `pieces`, `worked-together`, `other-names` and
+`had-none` are each taken away by an empty list, `[]`.
 
 A change names only what it writes anew, each part whole, a used thing there already by its
-`number`. A step, a piece and an answer name a used thing by its id, such as
-`cafe--fp-001-baristas-side--ut-003`, or, at this place, by its name; a step and a piece may name
+`number`. A step, a statement, a piece and an answer name a used thing by its id, such as
+`cafe--fp-001-baristas-side--ut-003`, or, at this place, by its name; all but an answer may name
 one at another place. A question there already is ended by its `number`, with `answered-in`, a list
 of the parts its answer stands in, each a `part` and, for a used thing's, the `used-thing`, or with
 `dropped`, why. What a finding claims beyond its passage stands in a question under `claimed`, with

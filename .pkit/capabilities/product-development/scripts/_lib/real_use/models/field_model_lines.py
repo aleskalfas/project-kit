@@ -3,28 +3,24 @@ DEC-002 point 11): the list, each model with its kind and its ties; one model wi
 ties rest on, all that is known of it, control by control, and what is still missing; how much is
 known of a control in each compared model; each statement with how sure it is, and what was left out
 of a part beside it (DEC-017 point 5); and, for the status, what waits for the person to say
-which model it is of. What comes across a tie is always told with whose it is. A product with no
-models has no line here."""
+which model it is of. What is said of another model is always told with whose it is, and with what
+nobody knows of it (DEC-021 points 1 and 2). A product with no models has no line here."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from _lib.common.levels import Stands
 from _lib.common.phrasing import count
 from _lib.common.plain_text import one_line
-from _lib.real_use.models import field_models
-from _lib.real_use.models.field_comparison import (
-    Comparison,
-    Control,
-    Missing,
-    PartAt,
-    ThingCompared,
-)
-from _lib.real_use.models.field_models import FieldModels, Model, Related, Tie
+from _lib.real_use.models import field_level_words, field_models
+from _lib.real_use.models.field_comparison import Comparison, Control, Missing, ThingCompared
+from _lib.real_use.models.field_models import FieldModels, Model, Tie
+from _lib.real_use.models.thing_at_level import PARTS, PartAt
 from _lib.real_use.places import field_place_lines, field_places
 from _lib.real_use.places.field_place_lines import aside, called, cited_line, given
 from _lib.real_use.places.field_place_review_lines import Beside
-from _lib.real_use.places.field_places import FieldPlace, Statement
+from _lib.real_use.places.field_places import FieldPlace, Shown, Statement
 
 
 def product_lines(models: FieldModels, indent: str) -> list[str]:
@@ -68,8 +64,8 @@ def model_lines(each: Model, comparison: Comparison) -> list[str]:
 
 def control_lines(comparison: Comparison, thing_id: str, indent: str) -> list[str]:
     """The lines that say how much of the control `thing_id` is known of each compared model, and
-    what its explanation no longer rests on; none for a thing that is a piece of another, or where
-    no model is compared."""
+    what its explanation no longer rests on; none for a thing of no pieces that is a piece of
+    another, or where no model is compared."""
     control = next((each for each in comparison.controls if each.whole.thing.id == thing_id), None)
     if control is None:
         return []
@@ -164,6 +160,11 @@ def _known(each: Model, comparison: Comparison) -> list[str]:
         for piece in control.pieces:
             if piece.found is None or piece.gone is not None:
                 continue
+            if piece.found.thing.pieces:
+                lines.append(
+                    f"      its piece {_named(piece.found)}: told by itself, as it has pieces"
+                )
+                continue
             said = _thing(piece.found, each, "        ")
             lines += [f"      its piece {_named(piece.found)}:", *said] if said else []
         lines += _missing(control, each, "      ")
@@ -178,26 +179,21 @@ def _thing(compared: ThingCompared, each: Model, indent: str) -> list[str]:
     """What is said of the model `each` at a used thing, part by part, then its pictures."""
     lines: list[str] = []
     beside = field_place_lines.beside_of(compared.place, compared.thing.kept, compared.sureness)
-    for part in compared.parts_at(each.id, field_places.THING_PARTS):
+    for part in compared.parts_at(each.id, PARTS):
         said = _said(part, f"{indent}  ", beside)
         lines += [f"{indent}{field_places.SAID[part.key]}:", *said] if said else []
-    pictures = compared.pictures.at[each.id]
-    shown = [(picture.picture, "") for picture in pictures.own]
-    shown += [(one.what.picture, _whose(one.whose)) for one in pictures.through]
-    if shown:
+    if shown := compared.pictures.at[each.id].stands:
         lines.append(f"{indent}{field_places.SAID[field_places.FIELD_PICTURES]}:")
-        lines += [f"{indent}  {picture}{whose}" for picture, whose in shown]
+        lines += [f"{indent}  {one.what.picture}{_whose(one)}" for one in shown]
     return lines
 
 
 def _said(part: PartAt, indent: str, beside: Beside) -> list[str]:
     """What the part says of the model, and what was left out of it; none where it says nothing."""
-    own = [(statement, "") for statement in part.said.own]
-    through = [(one.what, _whose(one.whose)) for one in part.said.through]
     said = [
         line
-        for statement, whose in (*own, *through)
-        for line in _statement(statement, whose, part.key, indent, beside)
+        for one in part.said.stands
+        for line in _statement(one.what, _whose(one), part.key, indent, beside)
     ]
     return [*said, *beside.left_out(part.key, indent)] if said else []
 
@@ -212,8 +208,11 @@ def _statement(
     ]
 
 
-def _whose(related: Sequence[Related]) -> str:
-    return f"  ({field_models.known_of(related, lambda each: one_line(each.name))})"
+def _whose(stands: Stands[Statement] | Stands[Shown]) -> str:
+    """Whose it is that stands, after two spaces and in brackets; empty for the model's own."""
+    limited = isinstance(stands.what, Statement) and stands.what.holds_for is not None
+    said = field_level_words.whose(stands, lambda each: one_line(each.name), limited=limited)
+    return f"  ({said})" if said else ""
 
 
 def _missing(control: Control, each: Model, indent: str) -> list[str]:

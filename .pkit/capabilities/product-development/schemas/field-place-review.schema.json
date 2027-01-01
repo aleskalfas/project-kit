@@ -177,6 +177,7 @@
         "steps",
         "received",
         "passed-on",
+        "had-none",
         "how-worked",
         "acted-on",
         "showed-effect",
