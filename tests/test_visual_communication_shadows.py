@@ -2,8 +2,9 @@
 it, how each renderer draws it before its box, what forced colours do with it, and what the
 checks and the code writers say of it.
 
-- **The brand** is a copy of the neutral brand being built, whose token files a test edits, over
-  the foundations being built, which declare the role.
+- **The brand** is a copy of the neutral brand being built, with the gradients and the shadow of
+  its own taken out, whose token files a test edits, over the foundations being built, which
+  declare the role. So a brand that gives no shadow is that copy unedited.
 - **The renderers** draw one scene, handed layers as the pipeline hands them. Each file is read
   back: the SVG and the HTML as XML, and the PDF by its operators. One drawing is read as pixels,
   against the blur worked out here from the normal distribution.
@@ -34,6 +35,7 @@ from tests.visual_communication_project import (
     copy_library,
     hold_shipped,
     importable,
+    made_flat,
     project,
     version_folder,
     write,
@@ -118,12 +120,12 @@ def edited(file: Path, *edits: Edit) -> None:
 
 
 def read_brand(tmp_path: Path, **files: Edit) -> Any:
-    """The neutral brand being built, each of its token files `files` names edited, read as a
-    piece's brand is."""
+    """The neutral brand being built, made flat, each of its token files `files` names edited, read
+    as a piece's brand is."""
     root = project(tmp_path)
     scope = {"foundations": copy_library(root, FOUNDATIONS, "foundations", "1.2.0")}
     scope["starter"] = copy_library(root, CAPABILITY / "libraries" / "starter", "starter", "1.1.0")
-    brand = copy_library(root, NEUTRAL, "neutral", "1.1.0")
+    brand = made_flat(copy_library(root, NEUTRAL, "neutral", "1.1.0"))
     for name, edit in files.items():
         edited(brand / "tokens" / f"{name}.tokens.json", edit)
     return tokens.read_brand(brand, tokens.read_scope(scope))
@@ -539,10 +541,10 @@ BODY = {
 
 
 def piece_of(tmp_path: Path, *, cast: bool) -> Any:
-    """A piece of cards and an aside in the neutral brand, given a shadow or none."""
+    """A piece of cards and an aside in the neutral brand made flat, given a shadow or none."""
     root = project(tmp_path)
     held = {name: hold_shipped(root, name) for name in ("foundations", "starter", "neutral")}
-    folder = version_folder(root, "neutral", held["neutral"].version) / "tokens"
+    folder = made_flat(version_folder(root, "neutral", held["neutral"].version)) / "tokens"
     if cast:
         edited(folder / "base.tokens.json", given([written(blur=2), written()]))
         edited(folder / "dark.tokens.json", given([written(BLACK, blur=2), written(BLACK)]))

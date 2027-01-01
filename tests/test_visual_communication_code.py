@@ -27,12 +27,25 @@ from tests.visual_communication_project import (
     hold_shipped,
     importable,
     project,
+    version_folder,
     write,
     yaml_text,
 )
 from tests.visual_communication_writes import FULL, failing
 
-code, css, json_writer, seam, files, fingerprint, reading, findings_, before_after, copies = load(
+(
+    code,
+    css,
+    json_writer,
+    seam,
+    files,
+    fingerprint,
+    reading,
+    findings_,
+    before_after,
+    copies,
+    tokens,
+) = load(
     "visual-communication",
     "code",
     "plugins.css",
@@ -44,6 +57,7 @@ code, css, json_writer, seam, files, fingerprint, reading, findings_, before_aft
     "findings",
     "before_after",
     "copies",
+    "tokens",
 )
 
 NAME = "brand-css"
@@ -678,6 +692,22 @@ def neutral(tmp_path: Path, **fields: Any) -> Any:
     return code.plan(root, "visual", code.read(root, "visual", NAME))
 
 
+def lit_roles(root: Path) -> set[str]:
+    """The colours the neutral brand held in the project at `root` gives a gradient, in some
+    combination."""
+    folders = {
+        name: version_folder(root, name, hold_shipped(root, name).version)
+        for name in ("foundations", "neutral")
+    }
+    scope = tokens.read_scope({"foundations": folders["foundations"]})
+    brand = tokens.read_brand(folders["neutral"], scope)
+    return {
+        role
+        for role in brand.valued
+        if any(brand.gradients_of(role, each) for each in brand.combinations())
+    }
+
+
 #: The keys of the neutral brand's value axes, with no size.
 VALUE_KEYS = [
     "default",
@@ -695,15 +725,18 @@ def test_the_neutral_brand_is_written_as_css_at_a_desktops_values_losing_its_siz
     step of the deck's margin at a slide's top and foot, which a projector halves
     (DEC-082 point 2). A projector raises its types too, which the writer leaves out. It
     spells no size axis, so it writes each length at a desktop's value, and reports each
-    as approximated (DEC-021 point 8)."""
+    as approximated (DEC-021 point 8). Every other value it approximates is a colour the
+    brand gives a gradient, written plain (DEC-095 point 7)."""
     planned = neutral(tmp_path)
     assert planned.document["keys"] == VALUE_KEYS
+    lit = lit_roles(tmp_path)
     approximated = [loss.as_dict() for loss in planned.losses if loss.did == "approximated"]
+    assert lit and lit <= {loss["what"] for loss in approximated}
     why = (
         "form 1 of the css writer spells no size axis, so it writes the value at "
         "`device`'s default, `desktop`"
     )
-    assert approximated == [
+    assert [loss for loss in approximated if loss["what"] not in lit] == [
         {"plugin": "css", "what": what, "did": "approximated", "why": why}
         for what in ("component.foundations.deck.end-margin-step", "size.site")
     ]
@@ -713,7 +746,10 @@ def test_the_neutral_brand_is_written_as_css_at_a_desktops_values_losing_its_siz
 
 
 def test_the_neutral_brand_written_as_json_holds_the_keys_of_device(tmp_path: Path) -> None:
-    """A site is as wide on a projector as on a desktop, where a slide keeps its width."""
+    """A site is as wide on a projector as on a desktop, where a slide keeps its width. The
+    writer spells every size, so all it loses is the brand's light and depth: it writes each
+    colour that has a gradient plain, and leaves the shadow out (DEC-095 point 7, DEC-098
+    point 5)."""
     planned = neutral(tmp_path, writer="json", out=JSON_OUT)
     sizes = ["device.tablet", "device.phone", "device.projector"]
     assert set(planned.document["keys"]) == {
@@ -723,7 +759,9 @@ def test_the_neutral_brand_written_as_json_holds_the_keys_of_device(tmp_path: Pa
     }
     site = planned.document["tokens"]["size.site"]["values"]
     assert [site[key]["value"] for key in ("default", *sizes)] == [1280, 768, 390, 1280]
-    assert planned.losses == ()
+    lost = {(loss.what, loss.did) for loss in planned.losses}
+    lit = {(role, seam.APPROXIMATED) for role in lit_roles(tmp_path)}
+    assert lit and lost == {*lit, ("stroke.shadow", seam.LEFT_OUT)}
 
 
 def test_the_json_writer_refuses_a_prefix_naming_why(root: Path) -> None:

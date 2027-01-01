@@ -25,7 +25,19 @@
       }
     },
     "grey": {
-      "$description": "Ten steps of cool grey from near-white to near-black, for grounds, rules, text and the ends of an order's steps. Each tilts a plain grey a touch toward the accent's blue at the same luminance: the page reads calm and professional, of a piece with the accent, every contrast stays as it was, and the greys still sit quietly beside any of the brand's hues. The light scheme reads them from the top, the dark scheme from the bottom. Steps 500, 550 and 750 stand where an order's ends need them, as the colour scheme says.",
+      "$description": "Steps of cool grey from near-white to near-black, for grounds, rules, text and the ends of an order's steps. Each tilts a plain grey a touch toward the accent's blue, so the page reads calm and professional, of a piece with the accent, and the greys still sit quietly beside any of the brand's hues. The light scheme reads them from the top, the dark scheme from the bottom.",
+      "30": {
+        "$description": "The page beside the window: near-white, a trace of blue in it, so the light reads as daylight.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9804,
+            0.9843,
+            0.9961
+          ],
+          "hex": "#fafbfe"
+        }
+      },
       "50": {
         "$value": {
           "colorSpace": "srgb",
@@ -35,6 +47,90 @@
             0.9804
           ],
           "hex": "#f5f7fa"
+        }
+      },
+      "60": {
+        "$description": "A tray's lit corner: near the page beside the window, so a form's field, which takes the same fill, reads as open to be filled.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9647,
+            0.9725,
+            0.9882
+          ],
+          "hex": "#f6f8fc"
+        }
+      },
+      "70": {
+        "$description": "A card's far corner: a trace under white, so the card turns from the light and still stands off its tray.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9373,
+            0.9529,
+            0.9765
+          ],
+          "hex": "#eff3f9"
+        }
+      },
+      "100": {
+        "$description": "The page's middle, which stands for the whole of it.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.949,
+            0.9608,
+            0.9804
+          ],
+          "hex": "#f2f5fa"
+        }
+      },
+      "120": {
+        "$description": "The page's far side: a pale blue-grey, as far from white as daylight falls off across a wall. From the near side its red, green and blue fall by 16, 12 and 8 of a screen's 255 steps, so no two step at one place, where a band would show.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9176,
+            0.9373,
+            0.9647
+          ],
+          "hex": "#eaeff6"
+        }
+      },
+      "130": {
+        "$description": "A tray's middle, which stands for the whole of it.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9255,
+            0.9451,
+            0.9686
+          ],
+          "hex": "#ecf1f7"
+        }
+      },
+      "150": {
+        "$description": "A tray's far corner: deeper than the page's far side, so a white card on it stands out. From the lit corner its red, green and blue fall by 20, 15 and 10 steps, for the page's reason.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.8863,
+            0.9137,
+            0.949
+          ],
+          "hex": "#e2e9f2"
+        }
+      },
+      "190": {
+        "$description": "An edge, in the page's blue air: clear of the white card it bounds and of the page, and far paler than any text.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.8118,
+            0.8431,
+            0.898
+          ],
+          "hex": "#cfd7e5"
         }
       },
       "200": {
@@ -48,6 +144,30 @@
           "hex": "#d7d9de"
         }
       },
+      "250": {
+        "$description": "The edge of a tray, and the bar at an aside's side: a step deeper than a card's edge, since a tray casts no shadow.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.7176,
+            0.7608,
+            0.8392
+          ],
+          "hex": "#b7c2d6"
+        }
+      },
+      "300": {
+        "$description": "The last end of an order in light: more than 1.35 to 1 off the page, so the faintest step still shows its shape.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.7725,
+            0.8,
+            0.8549
+          ],
+          "hex": "#c5ccda"
+        }
+      },
       "400": {
         "$value": {
           "colorSpace": "srgb",
@@ -57,6 +177,30 @@
             0.6902
           ],
           "hex": "#a3aab0"
+        }
+      },
+      "440": {
+        "$description": "The lit side of an order's first end in light, a step paler, as the other lit fills are.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.5725,
+            0.6039,
+            0.6627
+          ],
+          "hex": "#929aa9"
+        }
+      },
+      "490": {
+        "$description": "An order's first end in light: as deep as a fill goes while the dark text on it holds 5 to 1.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.502,
+            0.5333,
+            0.6039
+          ],
+          "hex": "#80889a"
         }
       },
       "500": {
@@ -81,6 +225,30 @@
           "hex": "#656b74"
         }
       },
+      "555": {
+        "$description": "An order's first end in dark: as light as a fill goes while the near-white text on it holds 5 to 1.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.3843,
+            0.4157,
+            0.4824
+          ],
+          "hex": "#626a7b"
+        }
+      },
+      "565": {
+        "$description": "The far side of an order's first end in dark, a step deeper, as the other lit fills are.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.3255,
+            0.3569,
+            0.4235
+          ],
+          "hex": "#535b6c"
+        }
+      },
       "600": {
         "$value": {
           "colorSpace": "srgb",
@@ -92,15 +260,40 @@
           "hex": "#565e67"
         }
       },
-      "700": {
+      "660": {
+        "$description": "The edge of a tray in dark: a step lighter than a card's edge, since a tray casts no shadow.",
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.2078,
-            0.2392,
-            0.2706
+            0.2902,
+            0.3333,
+            0.4196
           ],
-          "hex": "#353d45"
+          "hex": "#4a556b"
+        }
+      },
+      "720": {
+        "$description": "An edge in dark: clear of the card it bounds and of the page, and far dimmer than any text.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2275,
+            0.2627,
+            0.3333
+          ],
+          "hex": "#3a4355"
+        }
+      },
+      "740": {
+        "$description": "The last end of an order in dark: more than 1.35 to 1 off the page, so the faintest step still shows its shape.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2118,
+            0.2392,
+            0.302
+          ],
+          "hex": "#363d4d"
         }
       },
       "750": {
@@ -114,6 +307,66 @@
           "hex": "#2b2f36"
         }
       },
+      "755": {
+        "$description": "A card's lit corner in dark: the lightest plain fill, since in dark what lies higher is lighter.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1725,
+            0.2196,
+            0.2941
+          ],
+          "hex": "#2c384b"
+        }
+      },
+      "775": {
+        "$description": "A card's middle in dark, which stands for the whole of it.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1529,
+            0.1922,
+            0.2549
+          ],
+          "hex": "#273141"
+        }
+      },
+      "785": {
+        "$description": "A tray's lit corner in dark: over the page, and under a card.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1294,
+            0.1647,
+            0.2235
+          ],
+          "hex": "#212a39"
+        }
+      },
+      "790": {
+        "$description": "A card's far corner in dark: still over the tray's far corner. From the lit corner its red, green and blue fall by 10, 15 and 20 of a screen's 255 steps, so no two step at one place.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1333,
+            0.1608,
+            0.2157
+          ],
+          "hex": "#222937"
+        }
+      },
+      "795": {
+        "$description": "A tray's middle in dark, which stands for the whole of it.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1176,
+            0.149,
+            0.2
+          ],
+          "hex": "#1e2633"
+        }
+      },
       "800": {
         "$value": {
           "colorSpace": "srgb",
@@ -123,6 +376,42 @@
             0.1686
           ],
           "hex": "#20232b"
+        }
+      },
+      "830": {
+        "$description": "The dark page beside the window, a deep blue, and a tray's far corner.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1059,
+            0.1294,
+            0.1765
+          ],
+          "hex": "#1b212d"
+        }
+      },
+      "860": {
+        "$description": "The dark page's middle, which stands for the whole of it.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0902,
+            0.1059,
+            0.1451
+          ],
+          "hex": "#171b25"
+        }
+      },
+      "890": {
+        "$description": "The dark page's far side: near-black, not black, so a shadow still shows on it. From the near side its red, green and blue fall by 8, 12 and 16 of a screen's 255 steps, so no two step at one place, where a band would show.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0745,
+            0.0824,
+            0.1137
+          ],
+          "hex": "#13151d"
         }
       },
       "900": {
@@ -138,6 +427,18 @@
       }
     },
     "blue": {
+      "40": {
+        "$description": "A tint's lit corner: near white, its hue turned towards the light's side.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9412,
+            0.9725,
+            1.0
+          ],
+          "hex": "#f0f8ff"
+        }
+      },
       "50": {
         "$value": {
           "colorSpace": "srgb",
@@ -147,6 +448,30 @@
             1.0
           ],
           "hex": "#dfeeff"
+        }
+      },
+      "60": {
+        "$description": "A tint, which stands for its whole gradient: as pale as it can be while its hue still tells it from the other tints.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.898,
+            0.9412,
+            1.0
+          ],
+          "hex": "#e5f0ff"
+        }
+      },
+      "80": {
+        "$description": "A tint's far corner: a step deeper, its hue turned on as it darkens, so it never greys.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.8588,
+            0.902,
+            0.9961
+          ],
+          "hex": "#dbe6fe"
         }
       },
       "100": {
@@ -171,6 +496,30 @@
           "hex": "#75aaef"
         }
       },
+      "450": {
+        "$description": "A tint's edge in dark: 3 to 1 or more on the tint, so the edge tells the shape (WCAG 2, 1.4.11).",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.4078,
+            0.5765,
+            0.8353
+          ],
+          "hex": "#6893d5"
+        }
+      },
+      "500": {
+        "$description": "A tint's edge in light: 3 to 1 or more on the tint, so the edge tells the shape (WCAG 2, 1.4.11).",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.3333,
+            0.502,
+            0.7686
+          ],
+          "hex": "#5580c4"
+        }
+      },
       "600": {
         "$value": {
           "colorSpace": "srgb",
@@ -193,6 +542,42 @@
           "hex": "#153d6d"
         }
       },
+      "840": {
+        "$description": "A tint's lit corner in dark: a step lighter, its hue turned towards the light's side.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1098,
+            0.2314,
+            0.3294
+          ],
+          "hex": "#1c3b54"
+        }
+      },
+      "860": {
+        "$description": "A tint in dark, which stands for its whole gradient: deep enough for its pale text, and still of its hue.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1137,
+            0.1961,
+            0.298
+          ],
+          "hex": "#1d324c"
+        }
+      },
+      "880": {
+        "$description": "A tint's far corner in dark: a step deeper, its hue turned on as it darkens.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1137,
+            0.1608,
+            0.2588
+          ],
+          "hex": "#1d2942"
+        }
+      },
       "900": {
         "$value": {
           "colorSpace": "srgb",
@@ -206,6 +591,18 @@
       }
     },
     "green": {
+      "40": {
+        "$description": "A tint's lit corner: near white, its hue turned towards the light's side.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9294,
+            0.9843,
+            0.9529
+          ],
+          "hex": "#edfbf3"
+        }
+      },
       "50": {
         "$value": {
           "colorSpace": "srgb",
@@ -215,6 +612,30 @@
             0.8863
           ],
           "hex": "#dff3e2"
+        }
+      },
+      "60": {
+        "$description": "A tint, which stands for its whole gradient: as pale as it can be while its hue still tells it from the other tints.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.8824,
+            0.9647,
+            0.8941
+          ],
+          "hex": "#e1f6e4"
+        }
+      },
+      "80": {
+        "$description": "A tint's far corner: a step deeper, its hue turned on as it darkens, so it never greys.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.8431,
+            0.9373,
+            0.8157
+          ],
+          "hex": "#d7efd0"
         }
       },
       "100": {
@@ -228,26 +649,28 @@
           "hex": "#c5e9cb"
         }
       },
-      "400": {
+      "450": {
+        "$description": "A tint's edge in dark: 3 to 1 or more on the tint, so the edge tells the shape (WCAG 2, 1.4.11).",
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.4392,
-            0.7373,
-            0.5059
+            0.3882,
+            0.6431,
+            0.4078
           ],
-          "hex": "#70bc81"
+          "hex": "#63a468"
         }
       },
-      "600": {
+      "500": {
+        "$description": "A tint's edge in light: 3 to 1 or more on the tint, so the edge tells the shape (WCAG 2, 1.4.11).",
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.1059,
-            0.4627,
-            0.2275
+            0.3059,
+            0.5725,
+            0.3333
           ],
-          "hex": "#1b763a"
+          "hex": "#4e9255"
         }
       },
       "800": {
@@ -259,6 +682,42 @@
             0.1255
           ],
           "hex": "#064a20"
+        }
+      },
+      "840": {
+        "$description": "A tint's lit corner in dark: a step lighter, its hue turned towards the light's side.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.098,
+            0.2549,
+            0.1765
+          ],
+          "hex": "#19412d"
+        }
+      },
+      "860": {
+        "$description": "A tint in dark, which stands for its whole gradient: deep enough for its pale text, and still of its hue.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1059,
+            0.2196,
+            0.1333
+          ],
+          "hex": "#1b3822"
+        }
+      },
+      "880": {
+        "$description": "A tint's far corner in dark: a step deeper, its hue turned on as it darkens.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1059,
+            0.1843,
+            0.0902
+          ],
+          "hex": "#1b2f17"
         }
       },
       "900": {
@@ -274,6 +733,18 @@
       }
     },
     "orange": {
+      "40": {
+        "$description": "A tint's lit corner: near white, its hue turned towards the light's side.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            1.0,
+            0.9608,
+            0.9137
+          ],
+          "hex": "#fff5e9"
+        }
+      },
       "50": {
         "$value": {
           "colorSpace": "srgb",
@@ -283,6 +754,30 @@
             0.8471
           ],
           "hex": "#fde9d8"
+        }
+      },
+      "60": {
+        "$description": "A tint, which stands for its whole gradient: as pale as it can be while its hue still tells it from the other tints.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            1.0,
+            0.9216,
+            0.8549
+          ],
+          "hex": "#ffebda"
+        }
+      },
+      "80": {
+        "$description": "A tint's far corner: a step deeper, its hue turned on as it darkens, so it never greys.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            1.0,
+            0.8745,
+            0.7961
+          ],
+          "hex": "#ffdfcb"
         }
       },
       "100": {
@@ -296,26 +791,28 @@
           "hex": "#f9d7b9"
         }
       },
-      "400": {
+      "450": {
+        "$description": "A tint's edge in dark: 3 to 1 or more on the tint, so the edge tells the shape (WCAG 2, 1.4.11).",
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.8588,
-            0.5882,
-            0.3412
+            0.7725,
+            0.502,
+            0.2588
           ],
-          "hex": "#db9657"
+          "hex": "#c58042"
         }
       },
-      "600": {
+      "500": {
+        "$description": "A tint's edge in light: 3 to 1 or more on the tint, so the edge tells the shape (WCAG 2, 1.4.11).",
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.5804,
-            0.3098,
-            0.0
+            0.702,
+            0.4275,
+            0.1569
           ],
-          "hex": "#944f00"
+          "hex": "#b36d28"
         }
       },
       "800": {
@@ -327,6 +824,42 @@
             0.0
           ],
           "hex": "#5f2f00"
+        }
+      },
+      "840": {
+        "$description": "A tint's lit corner in dark: a step lighter, its hue turned towards the light's side.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2941,
+            0.2,
+            0.0549
+          ],
+          "hex": "#4b330e"
+        }
+      },
+      "860": {
+        "$description": "A tint in dark, which stands for its whole gradient: deep enough for its pale text, and still of its hue.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2667,
+            0.1647,
+            0.0549
+          ],
+          "hex": "#442a0e"
+        }
+      },
+      "880": {
+        "$description": "A tint's far corner in dark: a step deeper, its hue turned on as it darkens.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2392,
+            0.1333,
+            0.0549
+          ],
+          "hex": "#3d220e"
         }
       },
       "900": {
@@ -342,6 +875,18 @@
       }
     },
     "purple": {
+      "40": {
+        "$description": "A tint's lit corner: near white, its hue turned towards the light's side.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9843,
+            0.9569,
+            1.0
+          ],
+          "hex": "#fbf4ff"
+        }
+      },
       "50": {
         "$value": {
           "colorSpace": "srgb",
@@ -351,6 +896,30 @@
             1.0
           ],
           "hex": "#f2e8ff"
+        }
+      },
+      "60": {
+        "$description": "A tint, which stands for its whole gradient: as pale as it can be while its hue still tells it from the other tints.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9529,
+            0.9216,
+            1.0
+          ],
+          "hex": "#f3ebff"
+        }
+      },
+      "80": {
+        "$description": "A tint's far corner: a step deeper, its hue turned on as it darkens, so it never greys.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9059,
+            0.8863,
+            0.9961
+          ],
+          "hex": "#e7e2fe"
         }
       },
       "100": {
@@ -364,26 +933,28 @@
           "hex": "#e6d5fc"
         }
       },
-      "400": {
+      "450": {
+        "$description": "A tint's edge in dark: 3 to 1 or more on the tint, so the edge tells the shape (WCAG 2, 1.4.11).",
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.7216,
-            0.5843,
-            0.8863
+            0.6196,
+            0.5098,
+            0.7961
           ],
-          "hex": "#b895e2"
+          "hex": "#9e82cb"
         }
       },
-      "600": {
+      "500": {
+        "$description": "A tint's edge in light: 3 to 1 or more on the tint, so the edge tells the shape (WCAG 2, 1.4.11).",
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.4549,
-            0.3059,
-            0.6118
+            0.549,
+            0.4353,
+            0.7294
           ],
-          "hex": "#744e9c"
+          "hex": "#8c6fba"
         }
       },
       "800": {
@@ -395,6 +966,42 @@
             0.3922
           ],
           "hex": "#492e64"
+        }
+      },
+      "840": {
+        "$description": "A tint's lit corner in dark: a step lighter, its hue turned towards the light's side.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2627,
+            0.1843,
+            0.302
+          ],
+          "hex": "#432f4d"
+        }
+      },
+      "860": {
+        "$description": "A tint in dark, which stands for its whole gradient: deep enough for its pale text, and still of its hue.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2157,
+            0.1608,
+            0.2784
+          ],
+          "hex": "#372947"
+        }
+      },
+      "880": {
+        "$description": "A tint's far corner in dark: a step deeper, its hue turned on as it darkens.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1686,
+            0.1412,
+            0.2471
+          ],
+          "hex": "#2b243f"
         }
       },
       "900": {
@@ -410,6 +1017,18 @@
       }
     },
     "red": {
+      "40": {
+        "$description": "A tint's lit corner: near white, its hue turned towards the light's side.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            1.0,
+            0.9569,
+            0.949
+          ],
+          "hex": "#fff4f2"
+        }
+      },
       "50": {
         "$value": {
           "colorSpace": "srgb",
@@ -419,6 +1038,30 @@
             0.8902
           ],
           "hex": "#ffe5e3"
+        }
+      },
+      "60": {
+        "$description": "A tint, which stands for its whole gradient: as pale as it can be while its hue still tells it from the other tints.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9961,
+            0.9176,
+            0.9098
+          ],
+          "hex": "#feeae8"
+        }
+      },
+      "80": {
+        "$description": "A tint's far corner: a step deeper, its hue turned on as it darkens, so it never greys.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9961,
+            0.8627,
+            0.8784
+          ],
+          "hex": "#fedce0"
         }
       },
       "100": {
@@ -432,26 +1075,28 @@
           "hex": "#ffd0ce"
         }
       },
-      "400": {
+      "450": {
+        "$description": "A tint's edge in dark: 3 to 1 or more on the tint, so the edge tells the shape (WCAG 2, 1.4.11).",
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.9059,
-            0.5373,
-            0.5294
+            0.8039,
+            0.4588,
+            0.4745
           ],
-          "hex": "#e78987"
+          "hex": "#cd7579"
         }
       },
-      "600": {
+      "500": {
+        "$description": "A tint's edge in light: 3 to 1 or more on the tint, so the edge tells the shape (WCAG 2, 1.4.11).",
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.6196,
-            0.2549,
-            0.2588
+            0.7333,
+            0.3804,
+            0.4
           ],
-          "hex": "#9e4142"
+          "hex": "#bb6166"
         }
       },
       "800": {
@@ -465,6 +1110,42 @@
           "hex": "#662426"
         }
       },
+      "840": {
+        "$description": "A tint's lit corner in dark: a step lighter, its hue turned towards the light's side.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.3216,
+            0.1725,
+            0.1451
+          ],
+          "hex": "#522c25"
+        }
+      },
+      "860": {
+        "$description": "A tint in dark, which stands for its whole gradient: deep enough for its pale text, and still of its hue.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2863,
+            0.1451,
+            0.1412
+          ],
+          "hex": "#492524"
+        }
+      },
+      "880": {
+        "$description": "A tint's far corner in dark: a step deeper, its hue turned on as it darkens.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2431,
+            0.1176,
+            0.1373
+          ],
+          "hex": "#3e1e23"
+        }
+      },
       "900": {
         "$value": {
           "colorSpace": "srgb",
@@ -474,6 +1155,74 @@
             0.1098
           ],
           "hex": "#431d1c"
+        }
+      }
+    },
+    "shade": {
+      "$description": "What a box's shadow paints with: a deep blue, the hue of the page it falls on, and a near-black one in dark, each see-through.",
+      "contact": {
+        "$description": "The shadow where a box touches the page: 8 in a hundred, a thin line that only grounds the box.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1137,
+            0.2,
+            0.3412
+          ],
+          "alpha": 0.08,
+          "hex": "#1d3357"
+        }
+      },
+      "cast": {
+        "$description": "The shadow a box casts: 20 in a hundred, which a wide blur thins to a few at its edge, so it is felt before it is seen.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1137,
+            0.2,
+            0.3412
+          ],
+          "alpha": 0.2,
+          "hex": "#1d3357"
+        }
+      },
+      "contact-dark": {
+        "$description": "The shadow where a box touches the dark page: 40 in a hundred, since a dark page hides a fainter one.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0118,
+            0.0235,
+            0.0471
+          ],
+          "alpha": 0.4,
+          "hex": "#03060c"
+        }
+      },
+      "cast-dark": {
+        "$description": "The shadow a box casts in dark: 65 in a hundred, for the same reason.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0118,
+            0.0235,
+            0.0471
+          ],
+          "alpha": 0.65,
+          "hex": "#03060c"
+        }
+      },
+      "none": {
+        "$description": "No shadow, for high contrast, where an edge alone sets a part apart.",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "alpha": 0,
+          "hex": "#000000"
         }
       }
     }
