@@ -20,7 +20,13 @@ from _lib.common import looking_run
 from _lib.common.looking_run import NoAnswer
 from _lib.common.phrasing import count
 from _lib.common.plain_text import one_line
-from _lib.research.facts import fact_answers, fact_passages, fact_reviewer, fact_verdicts
+from _lib.research.facts import (
+    fact_answers,
+    fact_passages,
+    fact_questions,
+    fact_reviewer,
+    fact_verdicts,
+)
 from _lib.research.facts.fact_answers import Answer
 from _lib.research.facts.fact_limits import FactLimits
 from _lib.research.facts.fact_reviewer import BROKEN_FORM, NO_CODE, NotRead
@@ -55,11 +61,13 @@ class Manner:
 
 @dataclass(frozen=True)
 class Meant:
-    """A real thing the proposal shows: its name, what it is for, how the elements that show it are
-    named, and which models are meant, None where its product has none to ask about."""
+    """A real thing the proposal shows: its name, its `purpose`, what it is for, or, where it was
+    read for a field place alone, `what` it is, how the elements that show it are named, and which
+    models are meant, None where its product has none to ask about."""
 
     name: str
-    purpose: str
+    purpose: str | None
+    what: str | None
     shown_by: tuple[str, ...]
     models: str | None
 
@@ -189,7 +197,7 @@ def _thing(number: int, thing: Meant, shown_as: str) -> str:
     return block(
         f"thing {number}",
         thing.name,
-        f"What it is for: {thing.purpose}",
+        fact_questions.told(thing.purpose, thing.what),
         f"{shown_as}: {', '.join(thing.shown_by)}",
         *([f"Meant: {thing.models}"] if thing.models else []),
     )

@@ -95,7 +95,7 @@ def test_the_answer_its_definition_shows_is_in_the_form() -> None:
         )
         for each in shown["answers"]
     } | {slug: passing.Passage(slug, "", "") for slug in shown["addressing"]}
-    knob = asking.Thing("steam knob", "steam", {"worked": asking.by_kind()["worked"]})
+    knob = asking.Thing("steam knob", "steam", None, {"worked": asking.by_kind()["worked"]})
     held = answering.read(json.dumps(shown), shown["code"], [knob], passages, LIMITS)
     assert [answering.as_entry(each)["says"] for each in held.answers["steam knob"]] == [
         each["says"] for each in shown["answers"]
@@ -530,7 +530,7 @@ def test_a_passage_that_addresses_an_ai_is_named_and_marked_for_every_thing(
 
 def test_the_forms_of_a_reading_are_the_schemas_own() -> None:
     form = json.loads(SHAPE.read_text(encoding="utf-8"))
-    assert tuple(form["$defs"]["kind"]["enum"]) == asking.KINDS
+    assert tuple(form["$defs"]["kind"]["enum"]) == (*asking.KINDS, *asking.OF_PLACE)
 
 
 # --- what a later call reads ----------------------------------------------------------------------

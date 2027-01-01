@@ -263,7 +263,7 @@ def test_a_step_may_name_a_used_thing_at_another_place(here: World) -> None:
     lay(here, _put(side(), "/account/steps/0/used-things", [PUMP]))
     assert errors(here) == []
     assert _after(ok(here, "show", PLACE), f"step 1, with {PUMP} The pump:", 1) == [
-        "- The barista called the order back.  (which model: not asked yet)"
+        "- The barista called the order back.  (which model: not asked yet)  (not reviewed)"
     ]
 
 
@@ -337,18 +337,23 @@ def test_show_tells_what_is_known_of_a_model_what_comes_through_a_tie_and_what_i
     assert "what it acted on (not written yet, known only of related models)" in moved
 
 
+def _reviewless(out: str) -> list[str]:
+    """The lines of `out`, without that nobody reviewed what each says."""
+    return [line.removesuffix("  (not reviewed)") for line in _lines(out)]
+
+
 def test_show_says_which_models_each_statement_and_mark_is_of(here: World) -> None:
     out = ok(here, "show", MOVED)
-    lines = _lines(out)
+    lines = _reviewless(out)
     assert "- A switch was turned.  (of: Faema E61)" in lines, "read as what takes its place"
     assert "- It was worked with one hand.  (of: The machine of the old bar)" in lines
     assert "- not found  (of: Gaggia Classica)" in lines
-    control = _lines(ok(here, "show", PRESSING))
+    control = _reviewless(ok(here, "show", PRESSING))
     assert "- It pressed the water through the coffee.  (model not said)" in control
-    assert "what showed the effect: not found  (which model: not asked yet)" in _lines(
+    assert "what showed the effect: not found  (which model: not asked yet)" in _reviewless(
         ok(here, "show", SHOWED)
     )
-    assert "how it was worked or ran: does not apply" in _lines(ok(here, "show", SHOWED))
+    assert "how it was worked or ran: does not apply" in _reviewless(ok(here, "show", SHOWED))
 
 
 def test_show_gives_a_control_with_its_pieces_its_names_and_how_much_is_known(
@@ -361,10 +366,10 @@ def test_show_gives_a_control_with_its_pieces_its_names_and_how_much_is_known(
         f"{SHOWED} What showed the pressure",
     ]
     assert _after(out, "how its pieces worked together, in the guide's words", 2) == [
-        "1. The barista moved a lever or a switch.",
-        "2. The water was pressed through the coffee.",
+        "1. The barista moved a lever or a switch.  (not reviewed)",
+        "2. The water was pressed through the coffee.  (not reviewed)",
     ]
-    lines = _lines(out)
+    lines = _reviewless(out)
     assert "- Group  (the trade's word)" in lines
     assert "- The lever group  (of: Gaggia Classica)" in lines
     assert _after(out, "known of each compared model:", 1) == ["Gaggia Classica: 1 of 3"]

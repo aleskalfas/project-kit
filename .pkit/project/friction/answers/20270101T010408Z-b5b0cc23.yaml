@@ -128,13 +128,25 @@ answers:
       deferred:
         - anchor:
             kind: path
+            value: .pkit/capabilities/product-development/agents/product-fact-reviewer.md
+          reason: "The fact reviewer now reads for a field place too: it is told each thing's kind and never what the draft says, and is asked the place's own parts (DEC-017 point 1). The README tells of its readings for a sketch alone. #4421 writes the README anew once drafts are judged too."
+        - anchor:
+            kind: path
+            value: .pkit/capabilities/product-development/package.yaml
+          reason: "The help of read-passages names a place and its account, and the help of show, status and check says how sure each statement of a field place is (DEC-017 points 1, 5 and 7). The README tells what the four did before. #4421 writes the README anew once drafts are judged too."
+        - anchor:
+            kind: path
             value: .pkit/capabilities/product-development/schemas/*.schema.json
-          reason: "A field place's review has a schema of its own, and a place keeps the person's whys and what was left out (DEC-017 point 7). \"Your files\" names neither yet; #4421 writes the README anew once drafts are judged too."
+          reason: "A field place's review has a schema of its own, a place keeps the person's whys and what was left out, and a reading keeps a thing's kind (DEC-017 points 1 and 7). \"Your files\" names none of it yet; #4421 writes the README anew once drafts are judged too."
         - anchor:
             kind: path
             value: .pkit/capabilities/product-development/schemas/*.yaml
-          reason: "The reference instances gain a field place's review, and the whys and what was left out beside the parts of a place (DEC-017 point 7). \"Your files\" names neither yet; #4421 writes the README anew once drafts are judged too."
+          reason: "The reference instances gain a field place's review, the whys and what was left out beside the parts of a place, and a thing's kind in a reading (DEC-017 points 1 and 7). \"Your files\" names none of it yet; #4421 writes the README anew once drafts are judged too."
+        - anchor:
+            kind: path
+            value: .pkit/capabilities/product-development/scripts/*.py
+          reason: "read-passages reads for a place, show gives each statement of a field place how sure it is, and the status has one line for what is open at a place (DEC-017 points 1, 5 and 7). The README tells what the three printed before. #4421 writes the README anew once drafts are judged too."
         - anchor:
             kind: path
             value: .pkit/capabilities/product-development/scripts/_lib/**
-          reason: "Each statement of a field place now says how sure it is, and its review has a file of its own beside the place (DEC-017 points 5 and 7). The README tells of field places as the commands showed them before; #4421 writes it anew once drafts are judged too."
+          reason: "A reading is made for a field place too, each statement of a place says how sure it is, and its review has a file of its own beside the place (DEC-017 points 1, 5 and 7). The README tells of field places as the commands showed them before. #4421 writes the README anew once drafts are judged too."
