@@ -262,7 +262,7 @@ def state_description(tag: Tag) -> Iterator[str]:
 
 @recipe("_lib/provenance.py", "render_filing_comment")
 def filing(tag: Tag) -> Iterator[str]:
-    yield tag.call(tag.module("_lib/provenance.py").render_filing_comment)
+    yield tag.call(tag.module("_lib/provenance.py").render_filing_comment, today="2026-11-02")
 
 
 @recipe("_lib/containment.py", "render_children_comment_body")

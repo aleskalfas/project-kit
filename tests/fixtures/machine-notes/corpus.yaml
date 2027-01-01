@@ -53,7 +53,7 @@ notes:
     body: |-
       <!-- pkit-provenance:filing -->
 
-      🧰 Filed under pkit — tree `2.0.0` · pm `0.55.0` · cli `2.0.0` — 2027-01-01
+      🧰 Filed under pkit — tree `2.0.0` · pm `0.55.0` · cli `2.0.0` — 2026-11-02
   - tag: v1.142.0
     writer: done-work.py::_post_ci_bypass_audit
     body: |-
