@@ -1,0 +1,561 @@
+# The registry of machine-read notes: every kind of note the capability writes
+# into the tracker and one of its commands reads back.
+#
+# Per [project-management:DEC-101-machine-notes-one-mechanism], one mechanism
+# writes and reads all of them, and [pkit:ADR-119] point 3 decides what this
+# registry holds. `scripts/_lib/machine_notes/` is the library that parses and
+# writes each form, and tests hold it, each reader and each seam to this file. A
+# hidden pkit line, or a prefix a reader matches by, that is missing here fails a
+# test. The event types of the audit stamp, which are no kinds of their own, are in
+# `audit-log.yaml`.
+
+schema_version: 1
+
+# Kinds. Lookup by id, which the parser gives as a note's `kind`.
+#
+# Per-entry fields:
+#   summary:        what the note says, for a person
+#   stands_in:      where a note of the kind stands: a `comment`, the body of a
+#                   `review`, the `body` of an issue or a pull request, or a `label`'s
+#                   description
+#   forms:          each spelling of the kind, by the name the parser gives it. `<x>`
+#                   stands for a value.
+#     spelling:     the form as it is written
+#     version:      the version it carries, for a form that carries one
+#     writer:       the library's writer of it. A form with none is no longer written.
+#     earlier:      true for a form only earlier releases wrote, which is still read
+#   seams:          the module that alone composes the kind, for a kind one holds; for
+#                   the audit stamp, one for each family of events
+#   readers:        each reader that matches the kind, a prompt that names its marker
+#                   among them, with the category DEC-101 point 6 gives it: it
+#                   `grants`, `excludes`, `restricts` or `hints`. `at` is a module under
+#                   `scripts/` with its function, or with the constant that holds a
+#                   prompt, or an agent's definition after the name of its
+#                   capability. `events` names what an audit stamp's reader
+#                   counts: a family, or one event type.
+#   released_tails: for a kind a reader grants by, the hidden lines each released
+#                   writer wrote after the note, one list for each tail. Generated from
+#                   the corpus of released notes by
+#                   `scripts/note_corpus/gather.py tails`; never edited by hand.
+kinds:
+  audit:
+    summary: >-
+      An event on an issue: an ownership event of a Task, or an event of a state
+      issue. Its event types are the audit-log schema's.
+    stands_in: [comment]
+    forms:
+      stamp:
+        spelling: "<!-- pkit:audit v=1 event=<event> <field>=<value> ... -->"
+        version: 1
+        writer: audit
+      instance-owner:
+        spelling: "<!-- pkit:instance-owner v=1 event=<event> instance=<instance> to=<to> ts=<ts> -->"
+        version: 1
+        earlier: true
+    seams:
+      - module: _lib/instance_ownership.py
+        events: ownership
+      - module: _lib/state_issues.py
+        events: state-issue
+    readers:
+      - at: _lib/instance_ownership.py::parse_events
+        category: grants
+        events: ownership
+      - at: _lib/state_issues.py::read
+        category: grants
+        events: state-issue
+      - at: _lib/audit_log.py::posted
+        category: grants
+      - at: _lib/head_programs.py::build_commits
+        category: restricts
+        events: build-hand-back
+    released_tails:
+      - []
+      -   - <!-- pkit-abandon -->
+      -   - <!-- pkit-claim -->
+      -   - <!-- pkit-handoff -->
+      -   - <!-- pkit-release -->
+      -   - <!-- pkit-renew -->
+      -   - <!-- pkit-state-claim -->
+      -   - <!-- pkit-state-force-release -->
+      -   - <!-- pkit-state-pace -->
+      -   - <!-- pkit-state-pace-clear -->
+      -   - <!-- pkit-state-release -->
+      -   - <!-- pkit-state-session -->
+  state-issue:
+    summary: The marker that makes an issue a state issue, naming the kind of state and its key.
+    stands_in: [comment, body]
+    forms:
+      marker:
+        spelling: "<!-- pkit:state-issue v=1 kind=<kind> key=<key> -->"
+        version: 1
+        writer: state_issue
+    seams:
+      - module: _lib/state_issues.py
+    readers:
+      - at: _lib/state_issues.py::is_state_issue
+        category: excludes
+      - at: _lib/state_issues.py::read
+        category: grants
+      - at: _lib/state_issues.py::find
+        category: grants
+      - at: _lib/state_issues.py::finish
+        category: grants
+      - at: _lib/state_issues.py::region_holders
+        category: hints
+      - at: seats.py::stray_state_issues
+        category: hints
+    released_tails:
+      -   - <!-- pkit-state-marker -->
+      -   - <!-- pkit:state-view:begin -->
+          - <!-- pkit:state-view:end -->
+      -   - <!-- pkit:state-view:begin -->
+          - <!-- pkit:state-holder v=1 state=<state> -->
+          - <!-- pkit:state-view:end -->
+      -   - <!-- pkit:state-view:begin -->
+          - <!-- pkit:state-holder v=1 state=<state> account=<account> clone=<clone> take=<take> -->
+          - <!-- pkit:state-view:end -->
+  state-view:
+    summary: The region of a state issue's description that shows the state its comments give.
+    stands_in: [body]
+    forms:
+      begin:
+        spelling: "<!-- pkit:state-view:begin -->"
+        writer: state_view_begin
+      end:
+        spelling: "<!-- pkit:state-view:end -->"
+        writer: state_view_end
+    seams:
+      - module: _lib/state_issues.py
+    readers:
+      - at: _lib/state_issues.py::read_region
+        category: hints
+  state-holder:
+    summary: The line of a state issue's region that names its holder and its take, or that it is free.
+    stands_in: [body]
+    forms:
+      line:
+        spelling: "<!-- pkit:state-holder v=1 state=<state> account=<account> clone=<clone> take=<take> -->"
+        version: 1
+        writer: state_holder
+    seams:
+      - module: _lib/state_issues.py
+    readers:
+      - at: _lib/state_issues.py::read_region
+        category: hints
+  owner-region:
+    summary: >-
+      The region of an issue's description that shows its owner, as the owner
+      summary or as the mirror written before it.
+    stands_in: [body]
+    forms:
+      begin:
+        spelling: "<!-- pkit:instance-owner-mirror:begin -->"
+        writer: owner_region_begin
+      end:
+        spelling: "<!-- pkit:instance-owner-mirror:end -->"
+        writer: owner_region_end
+    seams:
+      - module: _lib/instance_ownership.py
+    readers:
+      - at: _lib/instance_ownership.py::render_mirror_body
+        category: hints
+      - at: _lib/instance_ownership.py::summary_body
+        category: hints
+      - at: _lib/instance_ownership.py::summary_body_cleared
+        category: hints
+  owner-summary:
+    summary: The stamp in an issue's owner region that names the seat that owns it, or none.
+    stands_in: [body]
+    forms:
+      stamp:
+        spelling: "<!-- pkit:owner-summary v=1 seat=<seat> -->"
+        version: 1
+        writer: owner_summary
+    seams:
+      - module: _lib/instance_ownership.py
+    readers:
+      - at: _lib/instance_ownership.py::read_summary
+        category: hints
+      - at: _lib/instance_ownership.py::summary_body
+        category: hints
+      - at: _lib/instance_ownership.py::summary_body_cleared
+        category: hints
+  seat-label:
+    summary: The mark that makes a label a seat's, in the one visible form a label's description can hold.
+    stands_in: [label]
+    forms:
+      mark:
+        spelling: "(pkit:seat=<seat>)"
+        writer: seat_label
+    seams:
+      - module: _lib/instance_ownership.py
+    readers:
+      - at: _lib/instance_ownership.py::seat_of_label
+        category: hints
+  verdict:
+    summary: >-
+      The marker of a reviewer agent's verdict, naming the head it reviewed and the
+      base it reviewed it against.
+    stands_in: [comment, review]
+    forms:
+      marker:
+        spelling: "<!-- pkit-verdict sha=<sha> base=<base> -->"
+        writer: verdict
+    readers:
+      - at: _lib/agent_verdicts.py::all_verdicts
+        category: grants
+      - at: _lib/judged_block_landing.py::standings
+        category: grants
+      - at: _lib/idle_changes.py::signs_of
+        category: grants
+      - at: _lib/approvals.py::judge_review
+        category: excludes
+      - at: _lib/agent_verdicts.py::findings
+        category: excludes
+      - at: _lib/agent_verdicts.py::is_incomplete
+        category: excludes
+      - at: _lib/two_answers.py::read
+        category: excludes
+      - at: _lib/agent_verdicts.py::stamp_verdict
+        category: hints
+      - at: software-engineering:agents/code-reviewer.md
+        category: hints
+    released_tails:
+      - []
+  incomplete-verdict:
+    summary: The marker of a verdict that lacks one of its reviewer's readings.
+    stands_in: [comment]
+    forms:
+      marker:
+        spelling: "<!-- pkit-incomplete-verdict -->"
+        writer: incomplete_verdict
+    readers:
+      - at: _lib/agent_verdicts.py::is_incomplete
+        category: excludes
+      - at: software-engineering:agents/code-reviewer.md
+        category: excludes
+  judged-block:
+    summary: A builder's contest of a judged block, or the person's ruling on one.
+    stands_in: [comment]
+    forms:
+      stamp:
+        spelling: "<!-- pkit-judged-block v=1 kind=<kind> ruling=<ruling> reviewer=<reviewer> head=<head> line=<line> finding=<finding> reason=<reason> -->"
+        version: 1
+        writer: judged_block
+    readers:
+      - at: _lib/judged_blocks.py::read
+        category: grants
+      - at: review-pr.py::RULINGS
+        category: grants
+    released_tails:
+      -   - '<!-- pkit-audit-key: judged-block-contest:<digest> -->'
+      -   - '<!-- pkit-audit-key: judged-block-ruling:<digest> -->'
+  clash-ahead:
+    summary: The person's word that lets a change go ahead of another one it clashes with.
+    stands_in: [comment]
+    forms:
+      marker:
+        spelling: "<!-- pkit-clash-ahead of=<of> head=<head> -->"
+        writer: clash_ahead
+    readers:
+      - at: _lib/clashes.py::line_of
+        category: grants
+    released_tails:
+      -   - '<!-- pkit-audit-key: clash-go-ahead:<digest> -->'
+  clash-go-on:
+    summary: The person's word that lets a change go on past its third clash.
+    stands_in: [comment]
+    forms:
+      marker:
+        spelling: "<!-- pkit-clash-go-on head=<head> -->"
+        writer: clash_go_on
+    readers:
+      - at: _lib/clashes.py::line_of
+        category: grants
+    released_tails:
+      -   - '<!-- pkit-audit-key: clash-go-on:<digest> -->'
+  idle-bypass:
+    summary: The person's word that passes idle pull requests over for a start, until a moment it names.
+    stands_in: [comment]
+    forms:
+      marker:
+        spelling: "<!-- pkit-idle-bypass until=<until> prs=<prs> -->"
+        writer: idle_bypass
+    readers:
+      - at: _lib/idle_gate.py::bypasses_in
+        category: grants
+    released_tails:
+      -   - '<!-- pkit-audit-key: idle-gate-bypass:<digest> -->'
+  audit-marker:
+    summary: The marker of an audit comment, and of the comment that records a governed move.
+    stands_in: [comment]
+    forms:
+      marker:
+        spelling: "<!-- pkit-audit -->"
+        writer: audit_marker
+    readers:
+      - at: _lib/judged_blocks.py::read
+        category: grants
+      - at: review-pr.py::RULINGS
+        category: grants
+    released_tails:
+      - []
+      -   - '<!-- pkit-audit-key: create-issue-checks-bypass:<digest> -->'
+      -   - '<!-- pkit-audit-key: done-work-reviewer-override:<digest> -->'
+      -   - '<!-- pkit-audit-key: edit-issue-checks-bypass:<digest> -->'
+      -   - '<!-- pkit-audit-key: edit-issue-marker-bypass:<digest> -->'
+      -   - '<!-- pkit-audit-key: head-named:<digest> -->'
+      -   - '<!-- pkit-audit-key: move-issue:<digest> -->'
+      -   - '<!-- pkit-audit-key: open-pr-integration-base:<digest> -->'
+      -   - '<!-- pkit-audit-key: ownership-guard:<digest> -->'
+      -   - '<!-- pkit-audit-key: record-bypass:<digest> -->'
+      -   - '<!-- pkit-audit-key: review-work-force:<digest> -->'
+      -   - '<!-- pkit-audit-key: start-waits-bypass:<digest> -->'
+      -   - <!-- pkit-clash-ahead of=<of> head=<head> -->
+          - '<!-- pkit-audit-key: clash-go-ahead:<digest> -->'
+      -   - <!-- pkit-clash-go-on head=<head> -->
+          - '<!-- pkit-audit-key: clash-go-on:<digest> -->'
+      -   - <!-- pkit-idle-bypass until=<until> prs=<prs> -->
+          - '<!-- pkit-audit-key: idle-gate-bypass:<digest> -->'
+      -   - <!-- pkit-judged-block v=1 kind=<kind> reviewer=<reviewer> head=<head> line=<line> finding=<finding> reason=<reason> -->
+          - '<!-- pkit-audit-key: judged-block-contest:<digest> -->'
+      -   - <!-- pkit-judged-block v=1 kind=<kind> ruling=<ruling> reviewer=<reviewer> head=<head> line=<line> finding=<finding> reason=<reason> -->
+          - '<!-- pkit-audit-key: judged-block-ruling:<digest> -->'
+  audit-key:
+    summary: The key that closes an audit comment, by which a retry of one act knows its own comment.
+    stands_in: [comment]
+    forms:
+      marker:
+        spelling: "<!-- pkit-audit-key: <writer>:<digest> -->"
+        writer: audit_key
+    readers:
+      - at: _lib/idle_gate.py::bypasses_in
+        category: grants
+    released_tails:
+      - []
+  hook:
+    summary: >-
+      The stamp that opens a hook's comment, naming the hook and the firing. The
+      audits that name themselves as a hook does carry no firing, and neither did an
+      earlier release's hooks.
+    stands_in: [comment]
+    forms:
+      stamp:
+        spelling: "<!-- pkit-hook: <name>:<firing> -->"
+        writer: hook
+    readers:
+      - at: _lib/hooks.py::hook_comment_posted
+        category: grants
+    released_tails:
+      - []
+      -   - '<!-- pkit-audit-key: done-work-bypass:<digest> -->'
+      -   - '<!-- pkit-audit-key: done-work-ci-bypass:<digest> -->'
+      -   - '<!-- pkit-audit-key: edit-issue-milestone:<digest> -->'
+      -   - '<!-- pkit-audit-key: handoff-issue:<digest> -->'
+      -   - '<!-- pkit-audit-key: merge-pr-ci-bypass:<digest> -->'
+  freeform:
+    summary: The marker that closes a free-form comment, which tells it from every note a command composes.
+    stands_in: [comment]
+    forms:
+      marker:
+        spelling: "<!-- pkit-freeform -->"
+        writer: freeform
+    readers:
+      - at: _lib/comment.py::stamp_freeform
+        category: hints
+  posted-by:
+    summary: The clone that posted a free-form comment, by its instance, its seat and its key.
+    stands_in: [comment]
+    forms:
+      stamp:
+        spelling: "<!-- pkit:posted-by v=1 instance=<instance> seat=<seat> seat_number=<seat_number> clone=<clone> -->"
+        version: 1
+        writer: posted_by
+    readers:
+      - at: _lib/comment.py::read_poster
+        category: hints
+  filing:
+    summary: The marker of the one comment that says under which versions an issue was filed.
+    stands_in: [comment]
+    forms:
+      marker:
+        spelling: "<!-- pkit-provenance:filing -->"
+        writer: filing
+    seams:
+      - module: _lib/provenance.py
+    readers:
+      - at: _lib/provenance.py::post_filing_comment
+        category: grants
+      - at: _lib/state_issues.py::finish
+        category: grants
+    released_tails:
+      - []
+  provenance:
+    summary: The footer region of a body, which names the versions that last wrote it.
+    stands_in: [body]
+    forms:
+      start:
+        spelling: "<!-- pkit-provenance:start -->"
+        writer: provenance_start
+      end:
+        spelling: "<!-- pkit-provenance:end -->"
+        writer: provenance_end
+    seams:
+      - module: _lib/provenance.py
+    readers:
+      - at: _lib/provenance.py::strip_footer
+        category: excludes
+      - at: _lib/wait_lines.py::write
+        category: excludes
+  children-view:
+    summary: The marker of the comment that lists a parent's children, rewritten in place.
+    stands_in: [comment]
+    forms:
+      marker:
+        spelling: "<!-- pkit:children-view do-not-edit -->"
+        writer: children_view
+    readers:
+      - at: _lib/containment.py::find_children_comment
+        category: hints
+  friction-answers:
+    summary: >-
+      The region an earlier release wrote into a pull request's description to list
+      the answers of its change. No command writes it now, and each finds and strips it.
+    stands_in: [body]
+    forms:
+      start:
+        spelling: "<!-- pkit-friction-answers:start head=<head> base=<base> -->"
+        earlier: true
+      end:
+        spelling: "<!-- pkit-friction-answers:end -->"
+        earlier: true
+    readers:
+      - at: _lib/friction_answers.py::strip
+        category: excludes
+      - at: _lib/friction_answers.py::has_list
+        category: hints
+      - at: _lib/friction_answers.py::orphaned
+        category: hints
+  comment-marker:
+    summary: >-
+      The marker of a comment kind that has no kind of its own here: an event's,
+      named for its event type, and those `comment_kinds` gives it.
+    stands_in: [comment]
+    forms:
+      marker:
+        spelling: "<!-- pkit-<comment> -->"
+        writer: comment_marker
+
+# The comment kinds that are no event type of the audit stamp
+# ([project-management:DEC-103-comments-read-alike]), each with its marker and the
+# kind above that holds the marker, whose readers are the marker's.
+comment_kinds:
+  audit:
+    marker: "<!-- pkit-audit -->"
+    kind: audit-marker
+  children-view:
+    marker: "<!-- pkit:children-view do-not-edit -->"
+    kind: children-view
+  filing:
+    marker: "<!-- pkit-provenance:filing -->"
+    kind: filing
+  freeform:
+    marker: "<!-- pkit-freeform -->"
+    kind: freeform
+  hook:
+    marker: "<!-- pkit-hook: <name>:<firing> -->"
+    kind: hook
+  idle-return:
+    marker: "<!-- pkit-idle-return -->"
+    kind: comment-marker
+  state-marker:
+    marker: "<!-- pkit-state-marker -->"
+    kind: comment-marker
+  verdict:
+    marker: "<!-- pkit-verdict sha=<sha> base=<base> -->"
+    kind: verdict
+
+# The bare markers the free-form comment commands let through (DEC-101 point 7),
+# each with its reader, where it has one, and when that reader ends.
+let_through:
+  - marker: "<!-- pkit-audit -->"
+    reader: review-pr.py::RULINGS
+    ends: once the landing command reads rulings, and the brief hands a reviewer only those it counts
+
+# Contract lines: each visible line a program parses, with the record that owns its
+# wording and its reader. The composer of comments places one word for word
+# ([pkit:ADR-054] point 10). The typed lines of a body are written down in
+# `body-format.yaml`, and a test holds the ones here to it.
+#
+# Per-entry fields:
+#   lines:   each shape the line takes, `<x>` standing for a value
+#   earlier: each shape only earlier releases wrote, which is still read
+#   records: the records that own its wording
+#   readers: what parses it
+contract_lines:
+  verdict:
+    lines:
+      - "Reviewer agent: APPROVED"
+      - "Reviewer agent: CHANGES_REQUESTED"
+      - "Reviewer agent (local, <name>): APPROVED"
+      - "Reviewer agent (local, <name>): CHANGES_REQUESTED"
+    records: ["project-management:DEC-028"]
+    readers: ["_lib/agent_verdicts.py::parse_verdict_line"]
+  finding-tag:
+    lines:
+      - "[block]"
+      - "[advisory]"
+      - "[person]"
+      - "[block] (judged: <line>)"
+    records: ["project-management:DEC-028", "project-management:DEC-091#1"]
+    readers: ["_lib/agent_verdicts.py::findings"]
+  reading-heading:
+    lines:
+      - "### Reading <number> of <of>: <verdict>"
+      - "### Reading <number> of <of>, \"<focus>\": <verdict>"
+    records: ["project-management:DEC-106#3", "project-management:DEC-107#3"]
+    readers: ["_lib/agent_verdicts.py::findings"]
+  approved:
+    lines: ["Approved"]
+    records: ["project-management:DEC-026", "project-management:DEC-079#3"]
+    readers: ["_lib/approvals.py::approving_comment"]
+  bypass:
+    lines:
+      - "Bypassed: <reason>"
+      - "Approved by bypass: <reason>"
+    earlier: ["Bypassed by <name> <email>: <reason>"]
+    records: ["project-management:DEC-014", "project-management:DEC-049#4"]
+    readers: ["_lib/comment.py::structured_comment_reason"]
+  integration:
+    lines: ["Integration: integration/<slug>"]
+    records: ["project-management:DEC-013"]
+    readers: ["_lib/lifecycle_inference.py::integration_slug"]
+  closes:
+    lines: ["Closes #<N>"]
+    records: ["project-management:DEC-013"]
+    readers: ["_lib/pr_validation.py::extract_closing_issues"]
+  parent:
+    lines:
+      - "<Label>: #<N>"
+      - "Milestone: [#<N>](../milestone/<N>)"
+    records: ["project-management:DEC-005"]
+    readers: ["_lib/body_parent_ref.py::read_first_line"]
+  blocked-by:
+    lines:
+      - "Blocked by: #<N>"
+      - "Blocked by: nothing"
+    records: ["project-management:DEC-085#1", "project-management:DEC-085#6"]
+    readers: ["_lib/waits.py::section"]
+  builds:
+    lines: ["Builds: <point>"]
+    records: ["project-management:DEC-087#1"]
+    readers: ["_lib/build_claims.py::read"]
+  watches:
+    lines: ["Watches: <start>"]
+    records: ["project-management:DEC-087#1", "project-management:DEC-087#2"]
+    readers: ["_lib/build_claims.py::read"]
+  milestone-close:
+    lines: ["Closed via `pkit project-management close-milestone` on <date> (<clauses>)."]
+    records: ["project-management:DEC-016"]
+    readers: ["close-milestone.py::_recorded_target"]
