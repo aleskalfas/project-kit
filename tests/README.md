@@ -38,13 +38,13 @@ suite in one process. The two passes by hand:
 A plain `uv run pytest -q` still runs everything in one process, the `serial`
 tests included.
 
-**CI splits a full run across five machines** (ADR-078). The hook runs the
-aggregator whole, on one machine. CI runs it as five parts side by side, each
+**CI splits a full run across six machines** (ADR-078). The hook runs the
+aggregator whole, on one machine. CI runs it as six parts side by side, each
 a job of its own, which the aggregator defines:
 
-- **three slices,** `./scripts/check.sh --shard 1/3`, `--shard 2/3` and
-  `--shard 3/3`. Each runs its share of the parallel pass, in parallel workers,
-  and nothing else;
+- **four slices,** `./scripts/check.sh --shard 1/4`, `--shard 2/4`,
+  `--shard 3/4` and `--shard 4/4`. Each runs its share of the parallel pass, in
+  parallel workers, and nothing else;
 - **the quick checks,** `./scripts/check.sh --quick`: every line of the
   aggregator but the test step and the console fences. They end within a few
   minutes;
@@ -54,7 +54,7 @@ a job of its own, which the aggregator defines:
 
 **How the suite is cut.** A slice reads the tests left after the `serial` mark's
 filter, in the order pytest collects them. It cuts them into runs of
-consecutive tests, where the running time crosses each third of the total
+consecutive tests, where the running time crosses each quarter of the total
 (`tests/slices.py`). So every module stays in one slice, but those a cut falls
 in.
 
@@ -77,7 +77,7 @@ in.
   one digest and one count, and their shares add up to it.
 - **An empty share fails.** A slice whose share holds no test fails, where the
   aggregator's passes of the tests marked `serial` and `answers` pass with none.
-- **By hand:** `uv run pytest -n auto -m "not serial" --shard=1/3` runs a slice's
+- **By hand:** `uv run pytest -n auto -m "not serial" --shard=1/4` runs a slice's
   tests alone. The option takes one token.
 
 **When a slice is added.** A slice is stopped at 45 minutes. The maintainer adds
