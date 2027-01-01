@@ -330,41 +330,6 @@ answers:
       at: 2027-01-01T21:26:07Z
       outcome: unchanged
       unchanged-because: "In `cli.py` this change alters only the `pkit agents` group: `agents run` takes the working form, `can-start`, `check-build` and `kept-run` join it, and `agents rules` shows a `form`. `release check-shareable`, the one command of the path, is untouched, and fetching a capability from elsewhere is still not built."
-  - artefact: tech-docs/analysis/core/requirements/functional/030-change/REQ-021-reviewer-changes-nothing.md
-    read:
-      - 20261026T043015Z-eb9c3dc3.yaml
-      - 20261026T145234Z-564794a2.yaml
-      - 20261102T131449Z-ba7364e3.yaml
-      - 20261102T140915Z-ee6e244c.yaml
-      - 20261102T232455Z-c8529620.yaml
-      - 20261103T221653Z-e4168d96.yaml
-      - 20261105T214520Z-1bee3213.yaml
-      - 20261107T145338Z-3834e35f.yaml
-      - 20261108T220940Z-0b404379.yaml
-      - 20261108T221648Z-ac7a1532.yaml
-      - 20261109T003739Z-1282ec53.yaml
-      - 20261109T014028Z-33dd8c89.yaml
-      - 20261109T075620Z-bee9e107.yaml
-      - 20261109T102842Z-19c5fb4f.yaml
-      - 20261109T180207Z-2ee4d62d.yaml
-      - 20261109T195651Z-606019d5.yaml
-      - 20261110T212240Z-c6177e80.yaml
-      - 20261111T211406Z-59d1a8df.yaml
-      - 20261112T094911Z-6ef4bac4.yaml
-      - 20261112T123303Z-7c4eb2ad.yaml
-      - 20261112T163411Z-b652b29d.yaml
-      - 20261128T215034Z-a40f7a34.yaml
-      - 20261129T024907Z-634f3092.yaml
-      - 20261204T174619Z-1c994bf9.yaml
-      - 20261226T185434Z-e7a1001d.yaml
-      - 20261226T191746Z-7ee0bcc1.yaml
-      - 20261228T025713Z-8aa3894b.yaml
-      - 20261228T174828Z-41be270d.yaml
-      - 20261229T095955Z-4d44fb34.yaml
-    revalidated:
-      at: 2027-01-01T21:26:26Z
-      outcome: unchanged
-      unchanged-because: The agents README now says that a working run, as a confined one, refuses a definition with a key it does not know. Its account of reviewers, their independence and their working files, which this requirement rests on, did not change.
   - artefact: tech-docs/analysis/core/use-case-model/use-cases/030-change/UC-042-challenge-and-check.md
     read:
       - 20261026T013021Z-befdc31c.yaml
