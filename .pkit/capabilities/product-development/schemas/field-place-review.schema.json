@@ -1,0 +1,362 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "field-place-review.schema.json",
+  "title": "The fact review of a field place — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<place>.fact-review.yaml` (product-development DEC-017 points 2, 5 and 7): beside a field place, what the capability's fact reviewer, an agent, found when it held each statement, other name and mark of the place against what it had read, or why no review could be made, or that the person wanted none. It holds the latest verdict on each, by the fingerprint of what it judged, so a verdict counts only for the words, the limit, the models and the passages it judged, under the same part of the same thing. How sure a statement is, is worked out from it each time and never written. It holds the answers it rests on, and points into no reading. The person's whys stand in the field place. That the file's name repeats the place's id, and that the place holds each used thing it is of, are the capability's check's to hold. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "place",
+    "of"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:field-place-review`.",
+      "const": "product-development:field-place-review"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "place": {
+      "description": "The field place that was judged, `[field-place:<id>]`.",
+      "$ref": "product-shapes.schema.json#/$defs/field-place-ref"
+    },
+    "of": {
+      "description": "What was found of the account and of each used thing, one entry for each.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/reviewed"
+      }
+    }
+  },
+  "$defs": {
+    "reviewed": {
+      "description": "What was found of the account, or of one used thing. Where a later try made no review, or the person wanted none, it says so beside the verdicts that were there, which go on counting for what they judged.",
+      "type": "object",
+      "required": [
+        "name",
+        "at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "used-thing": {
+          "description": "The used thing, by its number in the place. Left out for the account.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "description": "The name of the used thing, or of the place for its account, as it was then.",
+          "$ref": "product-shapes.schema.json#/$defs/reviewed-words"
+        },
+        "at": {
+          "description": "The moment it was last judged, tried or declined.",
+          "$ref": "product-shapes.schema.json#/$defs/moment"
+        },
+        "passages": {
+          "description": "How many passages research had kept for the product, and how many of them had been read for it.",
+          "type": "object",
+          "required": [
+            "kept",
+            "read"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kept": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "read": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "verdicts": {
+          "description": "The latest verdict on each statement, other name, step of how pieces worked together and mark.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/judged"
+          }
+        },
+        "left-out": {
+          "description": "What the answers say and the place lacked, what misleads first.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/left-out"
+          }
+        },
+        "unanswered": {
+          "description": "The questions asked of it that nothing read answers.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/question"
+          }
+        },
+        "answers": {
+          "description": "The answers the verdicts and what is left out rest on, each whole, since the reading they come from is a working copy.",
+          "type": "array",
+          "items": {
+            "$ref": "product-shapes.schema.json#/$defs/answer"
+          }
+        },
+        "not-reviewed": {
+          "$ref": "product-shapes.schema.json#/$defs/not-reviewed"
+        },
+        "declined": {
+          "description": "That the person wanted no review, for the one write they said it of.",
+          "type": "object",
+          "required": [
+            "by",
+            "at"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "by": {
+              "description": "Who said so.",
+              "$ref": "product-shapes.schema.json#/$defs/person"
+            },
+            "at": {
+              "description": "The moment they said so.",
+              "$ref": "product-shapes.schema.json#/$defs/moment"
+            }
+          }
+        }
+      },
+      "dependentRequired": {
+        "verdicts": [
+          "passages",
+          "left-out",
+          "answers"
+        ],
+        "passages": [
+          "verdicts"
+        ],
+        "left-out": [
+          "verdicts"
+        ],
+        "unanswered": [
+          "verdicts"
+        ],
+        "answers": [
+          "verdicts"
+        ]
+      },
+      "anyOf": [
+        {
+          "required": [
+            "verdicts"
+          ]
+        },
+        {
+          "required": [
+            "not-reviewed"
+          ]
+        },
+        {
+          "required": [
+            "declined"
+          ]
+        }
+      ],
+      "not": {
+        "required": [
+          "not-reviewed",
+          "declined"
+        ]
+      }
+    },
+    "part": {
+      "description": "A part of the account or of a used thing, or what a used thing keeps beside its parts.",
+      "enum": [
+        "purpose",
+        "steps",
+        "received",
+        "passed-on",
+        "how-worked",
+        "acted-on",
+        "showed-effect",
+        "went-wrong",
+        "other-names",
+        "worked-together"
+      ]
+    },
+    "question": {
+      "description": "A question asked of a real thing, by its kind and its number, such as `worked-2`.",
+      "type": "string",
+      "pattern": "^[a-z][a-z-]*-[1-9][0-9]*$(?!\\n)"
+    },
+    "slug": {
+      "description": "A passage, by the slug of its evidence record in the product's evidence file, as it stood then.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$(?!\\n)"
+    },
+    "judged": {
+      "type": "object",
+      "required": [
+        "number",
+        "part",
+        "judged",
+        "verdict"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "description": "Its number, by which the person answers it, as `statement-4`, or `mark-2` for a mark.",
+          "$ref": "product-shapes.schema.json#/$defs/review-number"
+        },
+        "part": {
+          "$ref": "#/$defs/part"
+        },
+        "judged": {
+          "description": "The fingerprint of all it judged: the thing's number and name, the part, the words or the mark, the limit, the models and each passage cited; and, for how pieces worked together, all it rests on. Once any of that changed, the verdict counts no more.",
+          "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+        },
+        "words": {
+          "description": "The statement, the other name or the step that was judged.",
+          "$ref": "product-shapes.schema.json#/$defs/reviewed-words"
+        },
+        "mark": {
+          "description": "The mark that was judged.",
+          "enum": [
+            "not-found",
+            "does-not-apply"
+          ]
+        },
+        "verdict": {
+          "description": "What stands of it. `not-judged` where nothing the reviewer said of it stands, never `holds`. One that its own passage says and another denies `holds`, and `disagrees-with` the other.",
+          "enum": [
+            "contradicted",
+            "says-more",
+            "another-model",
+            "no-source",
+            "not-judged",
+            "holds"
+          ]
+        },
+        "said-by": {
+          "description": "Each passage it cites that says it.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/said-by"
+          }
+        },
+        "not-said-by": {
+          "description": "Each passage it cites that does not say it.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/slug"
+          }
+        },
+        "answers": {
+          "$ref": "product-shapes.schema.json#/$defs/answer-numbers"
+        },
+        "disagrees-with": {
+          "description": "Each other statement of the place that cannot be true together with it, by the digest of what was judged of that one.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "product-shapes.schema.json#/$defs/fingerprint/properties/sha256"
+          }
+        },
+        "questions": {
+          "description": "The skill's questions it answers, such as what its settings were.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/question"
+          }
+        },
+        "why": {
+          "description": "Why, in the reviewer's words, or the command's where it is not judged.",
+          "$ref": "product-shapes.schema.json#/$defs/reviewed-words"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "words"
+          ]
+        },
+        {
+          "required": [
+            "mark"
+          ]
+        }
+      ]
+    },
+    "said-by": {
+      "type": "object",
+      "required": [
+        "passage",
+        "quote"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "passage": {
+          "$ref": "#/$defs/slug"
+        },
+        "quote": {
+          "description": "The passage's own words, which a program found in it.",
+          "$ref": "product-shapes.schema.json#/$defs/reviewed-words"
+        },
+        "models": {
+          "description": "Of which of the statement's models the passage says it. Left out where the statement names none, or the passage says it of none of them.",
+          "$ref": "product-shapes.schema.json#/$defs/model-ids"
+        },
+        "addresses-an-ai": {
+          "description": "That the passage addresses an AI, so that it counts for nothing. Left out where it does not.",
+          "const": true
+        }
+      }
+    },
+    "left-out": {
+      "description": "What the answers say and the place lacked, as the other fact reviews keep it, with the part that lacked it. The person's why stands in the place.",
+      "type": "object",
+      "required": [
+        "number",
+        "part",
+        "says",
+        "misleads",
+        "answers"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "description": "Its number, by which the person answers it, as `left-out-1`.",
+          "$ref": "product-shapes.schema.json#/$defs/review-number"
+        },
+        "part": {
+          "description": "The part that lacked it. A thing the work went by that the place lacks is left out of the account's `steps`.",
+          "$ref": "#/$defs/part"
+        },
+        "question": {
+          "description": "The question it answers, where it answers one.",
+          "$ref": "#/$defs/question"
+        },
+        "says": {
+          "$ref": "product-shapes.schema.json#/$defs/left-out/properties/says"
+        },
+        "misleads": {
+          "description": "Whether somebody who knows the thing from this place alone, and would draw or rebuild it, would get it wrong.",
+          "type": "boolean"
+        },
+        "how": {
+          "$ref": "product-shapes.schema.json#/$defs/left-out/properties/how"
+        },
+        "answers": {
+          "$ref": "product-shapes.schema.json#/$defs/answer-numbers"
+        }
+      }
+    }
+  }
+}

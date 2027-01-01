@@ -1,0 +1,19 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit product show` says how sure each line of a field place is, worked out
+  each time you read it (#4415, DEC-017 points 5 and 7). Say a village feast's
+  place tells that the eldest couple opened the dance. Beside it stands on how
+  many sites that is told, "on one site" or "on 3 sites", and two pages of one
+  site count as one, as do two that share most of their words. Or it reads
+  "sources disagree", "contested", where the reviewer found against it, or "no
+  source that counts". With it stands how many of the passages research quoted
+  were not read for it. Change the line, its models or a passage under it, and
+  it reads "not reviewed" until it is judged again. `pkit product status` has
+  one line under each place for what in it is contested, left out or not
+  reviewed. The review lies in a file of its own beside the place, and your
+  whys, for what you keep against it or leave out, in the place. Nothing writes
+  a review yet, so every line reads "not reviewed" for now, and your places stay
+  as they are.

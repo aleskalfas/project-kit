@@ -103,6 +103,7 @@ folders:
       - fact_readings
       - fact_reviewer
       - fact_reviews
+      - fact_sites
       - fact_tries
       - fact_verdicts
       - fact_yes
@@ -163,9 +164,13 @@ folders:
       - field_place_document
       - field_place_draft_lines
       - field_place_drafts
+      - field_place_kept
+      - field_place_keys
       - field_place_lines
       - field_place_namers
       - field_place_repeats
+      - field_place_reviews
+      - field_place_sureness
       - field_place_waiting
       - field_place_writes
       - field_places
