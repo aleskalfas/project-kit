@@ -154,8 +154,9 @@ def test_marks_of_several_models_are_as_sure_as_the_least_sure(here: World) -> N
 
 
 def judged(question: str) -> str:
-    [told] = re.findall(r"\w+ reviewer judged .*? judged\b", question)
-    return told
+    told = re.findall(r"\w+ reviewer judged .*? judged\b", question)
+    assert len(told) == 1, question
+    return told[0]
 
 
 def test_the_question_says_once_how_many_of_the_lines_no_reviewer_judged(here: World) -> None:
@@ -189,7 +190,7 @@ def test_a_request_of_before_any_review_still_says_that_none_judged_it(here: Wor
     links(here, WHEEL, LEVER)
     requested(here, "--brings", WHEEL_LEVER, name_of(says(here), PULLED))
     file = kept(here, brought_file())
-    del file["takes-after"][0]["lines"][0]["sure"]
+    file["takes-after"][0]["lines"][0].pop("sure", None)
     write(here.root, brought_file(), file)
     review(here)
     told = ok(here, "show", ORDER)
