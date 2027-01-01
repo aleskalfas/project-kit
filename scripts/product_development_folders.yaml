@@ -438,6 +438,7 @@ folders:
       - explorer_frames
       - explorer_history
       - explorer_names
+      - explorer_product_model
       - explorer_sketches
       - explorer_taken_after
       - explorer_views
@@ -512,6 +513,7 @@ folders:
       - explorer/3-picked.js
       - explorer/3-sketches.js
       - explorer/4-history.js
+      - explorer/5-product-model.js
       - explorer/5-takes-after.js
       - explorer/5-things.js
       - explorer/6-list-place.js

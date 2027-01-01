@@ -49,7 +49,10 @@ function link(named, text, look = 'explorer-link-way') {
 
 /* what a list says of a thing below its name, where that says more than the name does */
 const wordsOf = id => (held(elements, id) ? elements[id].purpose : held(views, id) ? views[id].shows : held(sketches, id) ? sketches[id].question : held(requests, id) ? requests[id].again?.asks || requests[id].question : null);
-const about = id => { const words = wordsOf(id); return words?.toLowerCase() !== views[id]?.name?.toLowerCase() && cut(words); };
+const about = id => {
+  const words = wordsOf(id), from = elements[id]?.purpose_from;        // whose they are comes first, since the end is cut
+  return words?.toLowerCase() !== views[id]?.name?.toLowerCase() && cut(from ? `Taken over from ${label(from)}: ${words}` : words);
+};
 /* a thing in a list, by its short name or the one `given`, over `more` to know, a line for each */
 function thing(named, given = {}, ...more) {
   const id = named && keyOf(named);

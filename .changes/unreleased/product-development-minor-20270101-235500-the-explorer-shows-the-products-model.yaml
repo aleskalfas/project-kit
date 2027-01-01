@@ -1,0 +1,17 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  The sketch explorer shows your product's own model (DEC-020 point 6, DEC-021
+  point 5). Say you open your table lamp on a phone. The page of its knob says
+  that it *brightens* the light, and the light's that the knob does, each a tap
+  from the other. Each part says where it comes from, by a sign and in words: a
+  full circle where it takes after a real thing, a half where something in it is
+  new, an empty one where it is invented, and a question mark where nobody has
+  said yet. What you left out on purpose stands on the first page, with why. A
+  clip lamp that is a kind of the table lamp shows whose its words are, and each
+  of its parts: as it is there, in place of one, added or left out. The history
+  names a change to any of these, with a way to each part it names. Beside a
+  sketch of how something was, the page says that this is the drawing alone, and
+  how to see what it rests on. Nothing of your product's files changes.
