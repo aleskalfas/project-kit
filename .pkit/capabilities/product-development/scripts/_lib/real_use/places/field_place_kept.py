@@ -67,6 +67,10 @@ class Kept:
     left_out: tuple[LeftOut, ...] = ()
 
 
+#: What one nobody kept anything of keeps.
+NOTHING = Kept()
+
+
 def of(entry: Mapping[str, Any]) -> Kept:
     """The person's whys the account or the used thing `entry` keeps."""
     return Kept(
