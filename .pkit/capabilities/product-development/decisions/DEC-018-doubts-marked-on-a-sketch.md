@@ -1,7 +1,7 @@
 ---
 id: DEC-018
 title: A sketch of a real thing shows on the drawing what is in doubt
-status: proposed
+status: accepted
 date: 2027-01-01
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
