@@ -9,9 +9,11 @@ page's title larger than its heading, and the lead larger than its body, in ever
 combination, and gives the deck's lead no value, so it takes the lead (DEC-072 point 3). It
 gives an order's two ends values of its own, its text keeping 5 to 1 on each, and the
 starter's components, drawn on its steps, fall below their contrast only where the
-starter's README says (DEC-032 points 2 and 8). The starter's reference renders, drawn
-under it, pass the check, and each of their texts reaches its contrast as drawn in every
-combination (DEC-004 point 8). Its fonts and their licences are the files their upstream
+starter's README says (DEC-032 points 2 and 8). In light and dark its fills carry gradients
+and it gives a box a soft shadow, and at high contrast every fill is plain and no shadow
+shows (DEC-095 point 5, DEC-098 point 2). The starter's reference renders, drawn under it,
+pass the check, and each of their texts reaches its contrast as drawn in every combination
+(DEC-004 point 8). Its fonts and their licences are the files their upstream
 releases ship, unchanged, and each weight its typography roles use is a family of its own,
 whose file has that weight (DEC-012 point 4, "A weight's own file").
 
@@ -39,6 +41,7 @@ from tests.visual_communication_project import (
     CAPABILITY,
     FIXTURES,
     FOUNDATIONS,
+    GRADIENT_KEYS,
     TEST_NOTATION,
     bound,
     copy_library,
@@ -52,11 +55,13 @@ from tests.visual_communication_project import (
     yaml_text,
 )
 
-add, checks, colour_steps, keys, pl, reading, tokens = load(
+add, checks, colour_steps, gradient_contrast, gradients, keys, pl, reading, tokens = load(
     "visual-communication",
     "add.py",
     "checks",
     "colour_steps",
+    "gradient_contrast",
+    "gradients",
     "keys",
     "pipeline",
     "reading",
@@ -155,8 +160,8 @@ def test_it_gives_every_shared_role_but_its_logo_a_value_in_every_combination(
     brand: Any,
 ) -> None:
     """It gives `picture.logo` no value, which no brand owes, so it does not export it, and
-    its version states so (DEC-025 points 4 and 9). No brand owes `stroke.shadow` one either, and
-    it states nothing of it (DEC-098 point 2)."""
+    its version states so (DEC-025 points 4 and 9). No brand owes `stroke.shadow` one either
+    (DEC-098 point 2), and the one it gives is held below."""
     shared = {
         role: declared
         for role, declared in read(FOUNDATIONS / "roles.yaml")["roles"].items()
@@ -232,6 +237,120 @@ def test_the_decks_lead_takes_the_lead_and_its_title_the_value_the_brand_gives_i
         assert brand.resolve(lead, combination) == brand.resolve("type.lead", combination)
 
 
+# --- its light and depth ----------------------------------------------------------------------
+
+SHADOW = "stroke.shadow"
+
+
+def at_contrast(brand: Any, mode: str) -> list[dict[str, str]]:
+    """Each combination of the brand's axes at the contrast `mode`."""
+    found = [each for each in brand.combinations() if each["contrast"] == mode]
+    assert found
+    return found
+
+
+def light_of(combination: Mapping[str, str]) -> dict[str, str]:
+    """`combination` in the light scheme."""
+    return {**combination, "colour-scheme": "light"}
+
+
+def shadow_colours(brand: Any, combination: Mapping[str, str]) -> list[Mapping[str, Any]]:
+    """The colour of each layer of the brand's shadow in `combination`."""
+    return [layer["color"] for layer in brand.shadows_at(combination)[SHADOW]]
+
+
+def test_its_ground_surfaces_families_and_order_carry_gradients_in_light_and_dark(
+    brand: Any,
+) -> None:
+    """At standard contrast, on every size the brand gives. An order takes its gradient from
+    either end, since a step mixes the two (DEC-095 point 4). Dark gives each its own, since a
+    mode that left one out would keep light's (DEC-095 point 5)."""
+    for combination in at_contrast(brand, "standard"):
+        plain = [role for role in grounds(brand) if not brand.gradients_of(role, combination)]
+        assert plain == [], combination
+        ends = [brand.gradients_of(ORDER[end], combination) for end in ("first", "last")]
+        assert any(ends), combination
+        if combination["colour-scheme"] == "dark":
+            for role in grounds(brand):
+                lit = brand.gradients_of(role, light_of(combination))
+                assert brand.gradients_of(role, combination) != lit, (role, combination)
+
+
+def test_no_colour_carries_a_gradient_at_high_contrast(brand: Any) -> None:
+    for combination, role in itertools.product(at_contrast(brand, "high"), brand.valued):
+        assert not brand.gradients_of(role, combination), (role, combination)
+
+
+def test_its_shadow_shows_in_light_and_dark_and_is_see_through_at_high_contrast(
+    brand: Any,
+) -> None:
+    """A mode may not take a shadow away, so high contrast makes each of its layers see-through
+    (DEC-098 point 2)."""
+    for combination in at_contrast(brand, "standard"):
+        assert any(colour["alpha"] > 0 for colour in shadow_colours(brand, combination))
+    for combination in at_contrast(brand, "high"):
+        assert {colour["alpha"] for colour in shadow_colours(brand, combination)} == {0}
+
+
+def test_every_size_keeps_the_dark_shadow_in_dark(brand: Any) -> None:
+    """A dark slide on a projector casts dark's shadow, never light's: dark changes the private
+    colours the shadow's layers alias, so no size's file brings light's back (`files.md`,
+    *Shadows*)."""
+    dark = shadow_colours(brand, {"colour-scheme": "dark"})
+    assert dark != shadow_colours(brand, {})
+    sizes = brand.axes["device"].modes
+    assert "projector" in sizes
+    for size in sizes:
+        combination = {"colour-scheme": "dark", "device": size}
+        assert shadow_colours(brand, combination) == dark, size
+
+
+def test_a_card_is_filled_otherwise_than_the_group_that_holds_it(brand: Any) -> None:
+    """A card is filled with the surface and a group with the neutral family's fill, so in light
+    and dark the card stands out from the group by its fill, in its plain colour and in its
+    gradient. At high contrast a line as strong as the text sets each apart."""
+    card, group = "surface", brand.scope.families["neutral"]
+    for combination in at_contrast(brand, "standard"):
+        fill = group["fill"]
+        assert brand.resolve(card, combination) != brand.resolve(fill, combination), combination
+        lit = brand.gradients_of(fill, combination)
+        assert brand.gradients_of(card, combination) != lit, combination
+    for combination in at_contrast(brand, "high"):
+        text = brand.resolve("text-primary", combination)
+        edges = {"line", group["line"]}
+        assert all(brand.resolve(edge, combination) == text for edge in edges), combination
+
+
+def given_light(token: Mapping[str, Any]) -> bool:
+    """Whether a token of a brand's file gives a gradient, a shadow or a see-through colour."""
+    value = token["$value"]
+    see_through = isinstance(value, dict) and value.get("alpha", 1) < 1
+    beside = token.get("$extensions", {}).get(tokens.EXTENSION, {})
+    lit = any(key in beside for key in GRADIENT_KEYS)
+    return see_through or lit or token.get("$type") == "shadow"
+
+
+def tokens_in(tree: Mapping[str, Any], path: str = "") -> Iterator[tuple[str, Mapping[str, Any]]]:
+    """Each token of a token file, by its path."""
+    for name, held in tree.items():
+        if not name.startswith("$") and isinstance(held, dict):
+            if "$value" in held:
+                yield f"{path}{name}", held
+            else:
+                yield from tokens_in(held, f"{path}{name}.")
+
+
+def test_each_gradient_shadow_and_see_through_colour_gives_its_reason() -> None:
+    found = [
+        (f"{file.name}: {path}", str(token.get("$description", "")).strip())
+        for file in sorted((NEUTRAL / "tokens").glob("*.tokens.json"))
+        for path, token in tokens_in(read_json(file))
+        if given_light(token)
+    ]
+    assert found
+    assert [where for where, reason in found if not reason] == []
+
+
 # --- its contrast -----------------------------------------------------------------------------
 
 
@@ -239,6 +358,17 @@ def contrast(brand: Any, ink: str, ground: str, combination: Mapping[str, str]) 
     return tokens.contrast_ratio(
         brand.resolve(ink, combination), brand.resolve(ground, combination)
     )
+
+
+def weakest_contrast(brand: Any, ink: str, ground: str, combination: Mapping[str, str]) -> float:
+    """The contrast of `ink` on `ground` where it is least: on the ground's plain colour, and on
+    each colour its gradient runs through."""
+    plain = contrast(brand, ink, ground, combination)
+    lit = brand.gradients_of(ground, combination).get(gradients.FILL)
+    if lit is None:
+        return plain
+    weakest, _ = gradient_contrast.contrast_over(brand.resolve(ink, combination), lit)
+    return min(plain, weakest)
 
 
 def grounds(brand: Any) -> list[str]:
@@ -278,7 +408,7 @@ def test_a_shared_text_role_reaches_the_level_of_text_on_every_ground(brand: Any
         (ground, combination, round(ratio, 2))
         for ground in grounds(brand)
         for combination in brand.combinations()
-        if (ratio := contrast(brand, ink, ground, combination)) < tokens.LEVELS["text"]
+        if (ratio := weakest_contrast(brand, ink, ground, combination)) < tokens.LEVELS["text"]
     ]
     assert below == []
 
@@ -314,9 +444,9 @@ def test_its_orders_text_holds_its_margin_on_each_end_and_its_last_end_stands_of
     the page's ground, so a level on it shows its shape with no edge."""
     for combination in brand.combinations():
         for end in ("first", "last"):
-            on_end = contrast(brand, ORDER["text"], ORDER[end], combination)
+            on_end = weakest_contrast(brand, ORDER["text"], ORDER[end], combination)
             assert on_end >= TEXT_ON_ENDS, (end, combination, round(on_end, 2))
-        off = contrast(brand, ORDER["last"], ORDER["ground"], combination)
+        off = weakest_contrast(brand, ORDER["last"], ORDER["ground"], combination)
         assert off >= OFF_THE_PAGE, (combination, round(off, 2))
 
 
@@ -327,7 +457,8 @@ def test_its_orders_text_reaches_the_level_of_text_on_every_ground(brand: Any) -
         (ground, combination, round(ratio, 2))
         for ground in grounds(brand)
         for combination in brand.combinations()
-        if (ratio := contrast(brand, ORDER["text"], ground, combination)) < tokens.LEVELS["text"]
+        if (ratio := weakest_contrast(brand, ORDER["text"], ground, combination))
+        < tokens.LEVELS["text"]
     ]
     assert below == []
 
@@ -340,7 +471,8 @@ def test_each_familys_text_reaches_the_level_of_marks_on_every_ground(brand: Any
         for family in brand.scope.families.values()
         for ground in grounds(brand)
         for combination in brand.combinations()
-        if (ratio := contrast(brand, family["text"], ground, combination)) < tokens.LEVELS["marks"]
+        if (ratio := weakest_contrast(brand, family["text"], ground, combination))
+        < tokens.LEVELS["marks"]
     ]
     assert below == []
 
@@ -391,12 +523,18 @@ def drawn(location: Path) -> dict[str, Any]:
 
 
 def colours_of(piece: Any) -> dict[str, Mapping[str, Any]]:
-    """Each colour role of a piece as the engine draws it, with its value in each key."""
-    return {
-        path: token["values"]
-        for path, token in piece.values()["tokens"].items()
-        if token["type"] == "color"
-    }
+    """Each colour role of a piece as the engine draws it, with its value in each key and its
+    gradients beside it."""
+    return piece.colours()
+
+
+def below_as_drawn(
+    piece: Any, scene: Mapping[str, Any], colours: Mapping[str, Any], served: list[str]
+) -> list[Any]:
+    """What the check of contrast finds in `scene`, of the piece `piece`, painted in `colours`:
+    over a gradient, it measures each text on its letters' outlines (DEC-095 point 6)."""
+    faces = checks.Faces(piece.env.font_file)
+    return checks.drawn_contrast(scene, with_steps(scene, colours, served), served, faces)
 
 
 def scenes_of(piece: Any) -> Iterator[tuple[list[str], Mapping[str, Any]]]:
@@ -638,9 +776,7 @@ def test_each_text_of_the_reference_renders_reaches_its_contrast_in_every_combin
         assert sorted(piece.keys) == sorted(expected), name
         colours = colours_of(piece)
         for served, scene in scenes_of(piece):
-            assert checks.drawn_contrast(scene, with_steps(scene, colours, served), served) == [], (
-                name
-            )
+            assert below_as_drawn(piece, scene, colours, served) == [], name
             measured += sum(1 for _ in texts(scene))
     assert measured > 0
 
@@ -653,7 +789,7 @@ def test_the_measure_of_a_text_reads_each_combination(drawn: Mapping[str, Any]) 
     last = sorted(card.keys)[-1]
     weak = {**colours["text-secondary"], last: colours["surface"][last]}
     [(_, scene), *_] = scenes_of(card)
-    found = checks.drawn_contrast(scene, {**colours, "text-secondary": weak}, card.keys)
+    found = below_as_drawn(card, scene, {**colours, "text-secondary": weak}, card.keys)
     assert found
     assert all(finding.code == "contrast-drawn" for finding in found)
     assert all(f"`{last}`" in finding.message for finding in found)
@@ -763,7 +899,7 @@ def below_on_steps(name: str, piece: Any) -> set[tuple[str, str, str]]:
             str(text["id"]): {run["fill"] for paragraph in text["paragraphs"] for run in paragraph}
             for text in texts(scene)
         }
-        for finding in checks.drawn_contrast(scene, with_steps(scene, colours, served), served):
+        for finding in below_as_drawn(piece, scene, colours, served):
             assert finding.code == "contrast-drawn", finding
             part = finding.where.partition("/body/levels[")[2].partition("]/")[2]
             paints = runs[finding.where]
