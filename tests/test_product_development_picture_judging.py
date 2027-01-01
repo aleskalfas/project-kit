@@ -702,7 +702,7 @@ def test_a_page_without_frames_is_pictured_in_each_state_it_declares(
 
 
 def test_the_answer_its_definition_shows_for_pictures_is_in_the_form() -> None:
-    shown = json.loads(agents.definition(REVIEWER).split("```json")[3].split("```")[0])
+    shown = json.loads(agents.definition(REVIEWER).split("```json")[4].split("```")[0])
     known = faults.Known(*(range(1, 10) for _ in range(4)))
     held = faults.read(json.dumps(shown), shown["code"], known, LIMITS)
     assert held.shown == {each["picture"]: each["shows"] for each in shown["pictures"]}
