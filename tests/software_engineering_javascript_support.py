@@ -69,7 +69,13 @@ def install(root: Path, folder: str = "") -> None:
         except OSError:
             shutil.copy2(source, target)
 
-    shutil.copytree(MODULES, root / folder / "node_modules", symlinks=True, copy_function=link)
+    shutil.copytree(
+        MODULES,
+        root / folder / "node_modules",
+        symlinks=True,
+        copy_function=link,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
 
 
 def checker_configuration(depth: str = "", **more: Any) -> str:
