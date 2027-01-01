@@ -14,6 +14,12 @@ pkit:
         - .pkit/capabilities/software-engineering/agents/software-engineer.md
         - .pkit/capabilities/software-engineering/agents/code-reviewer.md
         - .pkit/capabilities/software-engineering/rule-sets/swe.md
+        - .pkit/capabilities/software-engineering/scripts/look.py
+        - .pkit/capabilities/software-engineering/scripts/_lib/browser.py
+        - .pkit/capabilities/software-engineering/scripts/_lib/look_files.py
+        - .pkit/capabilities/software-engineering/scripts/_lib/look_page.py
+        - .pkit/capabilities/software-engineering/scripts/_lib/look_report.py
+        - .pkit/capabilities/software-engineering/scripts/_lib/look_run.py
       record:
         - software-engineering:DEC-006
         - software-engineering:DEC-022#8

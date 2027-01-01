@@ -405,7 +405,7 @@ The software grows in pieces of work, each working end to end when it lands, as 
   - pictures only, nothing pressed, and why
   - not looked at, and why
 - **What the review holds of that look.** `code-reviewer` blocks a description that says none of the three. It only advises where the diff touches no page's HTML, styles or drawing script, nor what a program writes into one. No merge waits for the look, since the second or the third is enough.
-- **The command that opens a page.** `pkit software-engineering look` opens a page file in a real browser ("`pkit software-engineering look`" below). The software-engineer runs it on each change to what a person sees or does on a page. It opens every picture before it hands the page over. A page a server hands out is not opened yet, so it is reported as not looked at.
+- **The command that opens a page.** `pkit software-engineering look` opens a page file in a real browser ("`pkit software-engineering look`" below). The software-engineer runs it on each change to what a person sees or does on a page. The software-engineer opens every picture before it hands the page over. A page a server hands out is not opened yet, so it is reported as not looked at.
 - **What the software-engineer reports.** Its definition says what its hand-off reports of the process.
 - **project-management's roles.** The record names project-management as the holder of its roles only in its point 1. That point maps a piece of work to a Task, and maps its change to a pull request. New work also starts from project-management's foundation (the record's point 9). No check of the base run exists yet, so the builder's report and the reviewer's own run carry it.
 
@@ -435,12 +435,12 @@ The software grows in pieces of work, each working end to end when it lands, as 
 - **Why one is not pressed:** hidden until another press shows it, or kept outside the window until it has the focus, as a "Skip to the page" link is. Or it is disabled, left out by name, or a further link to an address already pressed.
 - **Pictures.** At each size, the whole page, taken while scrolling down it, in bands that overlap by an eighth of the window. Each band is the window's height, so under 1,568 pixels. Then the window after each press that changed more than the scroll. They lie in `.agent-workspace/software-engineering/look/<the page's path>/`, which each run replaces, and the report names each.
 - **How long it took** heads the report.
-- **The browser** is one of Chrome's engine the machine already has, or the one `--browser` names. It installs none, and gives it an empty throwaway profile, removed at the end. Its own sandbox stays on, and it is driven over a pipe, never a port. The command names no exclusion from the session's sandbox ([visual-communication:DEC-024-outside-programs-sandbox]).
+- **The browser** is one of Chrome's engine the machine already has, or the one `--browser` names. The command installs none, and gives the browser an empty throwaway profile, removed at the end. The browser's own sandbox stays on, and the browser is driven over a pipe, never a port. The command names no exclusion from the session's sandbox ([visual-communication:DEC-024-outside-programs-sandbox]).
 - **The page reaches no network,** by two safeguards:
   - Each request is refused and named, in every tab, window and worker, save the folder's files. Each new one is held at its start until its requests are caught, so none runs a line first.
   - The browser itself has no way out. Its traffic goes to a proxy where nothing listens, the machine's own addresses included, and it makes no direct connection, as a video call does.
 - **One file drives the browser,** software-engineering's own. visual-communication keeps its own (the record's point 7).
-- **Where no browser can run,** it says why, such as a sandbox that stopped it. The page then counts as not looked at, never as passed. The builder asks whoever started it to look, or to tell the person before they open the page.
+- **Where no browser can run,** the command says why, such as a sandbox that stopped the browser. The page then counts as not looked at, never as passed. The builder asks whoever started the builder to look, or to tell the person before they open the page.
 - **The document.** `--json` prints one document, version `1` in `schema_version`, with these keys:
   - `page`: the page's path, from the repository's root, or whole where it lies outside it
   - `pictures_folder`: the folder of the pictures, given the same way

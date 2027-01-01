@@ -11,6 +11,8 @@ pkit:
         - .pkit/capabilities/software-engineering/agents/docs-reviewer.md
         - .pkit/capabilities/software-engineering/review-contributions.yaml
         - .pkit/capabilities/software-engineering/package.yaml
+        - .pkit/capabilities/software-engineering/scripts/_lib/look_run.py
+        - .pkit/capabilities/software-engineering/scripts/_lib/look_page.py
       record:
         - "software-engineering:DEC-001"
         - "software-engineering:DEC-002"
