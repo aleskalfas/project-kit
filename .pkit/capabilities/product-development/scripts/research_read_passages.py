@@ -214,7 +214,7 @@ def _place(ctx: Context, held: Holdings, args: argparse.Namespace) -> ToRead | N
     """What is to be read for of the field place asked about, None where none is. Raises Refused for
     an account of no place."""
     if args.place:
-        return field_place_to_read.of(ctx, held, args.product, args.place)
+        return field_place_to_read.of(ctx, held, args.product, args.place, args.account)
     if args.account:
         raise Refused("`--account` is that of a field place: name the place with `--place`")
     return None

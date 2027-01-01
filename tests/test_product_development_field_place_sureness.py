@@ -492,6 +492,10 @@ def test_the_check_names_a_review_that_is_of_nothing_there(here: World) -> None:
     data["of"][1]["used-thing"] = 99
     write(here.root, rel, data)
     assert errors(here) == [("refers", f"{rel}#/of/1/used-thing")]
+    # A hand edit may put anything there, and the check still tells it.
+    data["of"][1]["used-thing"] = {"a": [1]}
+    write(here.root, rel, data)
+    assert ("refers", f"{rel}#/of/1/used-thing") in errors(here)
     other = rel.replace(PLACE, "the-bar")
     (here.root / rel).rename(here.root / other)
     assert ("name", other) in errors(here)
