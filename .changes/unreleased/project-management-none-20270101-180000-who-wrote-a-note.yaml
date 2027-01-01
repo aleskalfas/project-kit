@@ -1,0 +1,7 @@
+component: project-management
+kind: none
+body: >
+  Internal. The library of machine-read notes says who wrote a comment, whether a
+  record stands as its writer wrote it, and how typed words are escaped, and holds the
+  one check of who may write, which the state-issue module now calls there. No command,
+  flag or message changes, and every note already posted reads as it did.

@@ -45,6 +45,14 @@ from pathlib import Path
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
+# Both forms, since a script may put `_lib` itself on the import path.
+try:
+    from _lib.machine_notes.trust import is_own_unedited as is_own_unedited_comment
+except ImportError:  # pragma: no cover
+    from machine_notes.trust import (  # type: ignore[no-redef]
+        is_own_unedited as is_own_unedited_comment,
+    )
+
 #: The severity whose `audit_comment_template` is the canonical format (DEC-014).
 SEVERITY_BYPASSABLE = "bypassable-with-audit"
 
@@ -180,26 +188,6 @@ def normalise_comment_body(body) -> str:
     character a reader sees."""
     text = str(body or "").replace("\r\n", "\n").replace("\r", "\n")
     return "\n".join(line.rstrip() for line in text.split("\n")).rstrip("\n")
-
-
-def is_own_unedited_comment(comment) -> bool:
-    """True when `comment` (a `gh … view --json comments` entry) was posted by
-    the account `gh` posts as and has never been edited.
-
-    Both fields come from GitHub itself: `viewerDidAuthor` is GitHub's answer to
-    "did the viewer write this?" for whoever `gh` is logged in as, so no login is
-    resolved or compared here; `includesCreatedEdit` is true once anyone has
-    edited the comment. Anything else — a missing field, a non-boolean — counts
-    as not-own, which makes the caller post again.
-
-    "Own" is broader than "pkit wrote it": it is every comment that account
-    wrote. See `own_audit_posted` for why that is acceptable.
-    """
-    return (
-        isinstance(comment, dict)
-        and comment.get("viewerDidAuthor") is True
-        and comment.get("includesCreatedEdit") is False
-    )
 
 
 def own_audit_posted(comments, body: str) -> bool:

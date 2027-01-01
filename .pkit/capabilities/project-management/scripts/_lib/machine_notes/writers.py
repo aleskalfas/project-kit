@@ -15,6 +15,7 @@ from . import spellings
 from .encoding import encode
 
 _STATE_KIND = re.compile(r"[a-z][a-z0-9-]*")
+_MARKED = re.compile(r"[^()\s]+")
 
 
 def _encoded(fields: Iterable[tuple[str, str]]) -> str:
@@ -23,6 +24,14 @@ def _encoded(fields: Iterable[tuple[str, str]]) -> str:
 
 def _stamp(opens: str, version: int, fields: Iterable[tuple[str, str]]) -> str:
     return f"<!-- {opens} v={version}{_encoded(fields)} -->"
+
+
+def _mark(opens: str, value: str) -> str:
+    """A label's mark. Its value is written as it is, so one that would end the mark
+    early, or leave it with nothing to say, is refused."""
+    if not _MARKED.fullmatch(value):
+        raise ValueError(f"a label's mark holds no space and no bracket: {value!r}")
+    return f"({opens}={value})"
 
 
 def audit(event: str, payload: Iterable[tuple[str, str]]) -> str:
@@ -93,7 +102,7 @@ def owner_summary(seat: str | None = None) -> str:
 
 def seat_label(seat: str) -> str:
     """The mark a seat's label carries in its description."""
-    return f"({spellings.SEAT_MARK}={seat})"
+    return _mark(spellings.SEAT_MARK, seat)
 
 
 def verdict(sha: str = "", base: str = "") -> str:

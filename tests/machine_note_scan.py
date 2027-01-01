@@ -61,6 +61,18 @@ def literals(path: Path, source: str | None = None) -> Literals:
     return Literals(frozenset(opened), frozenset(prefixes - opened))
 
 
+#: GitHub's endpoint for one account's access to a repository, up to the account.
+_PERMISSION = re.compile(r"\bcollaborators/")
+
+
+def permission_asked(path: Path, source: str | None = None) -> bool:
+    """Whether ``path`` names GitHub's endpoint for an account's permission on the
+    repository: in Python, in a string of its own, a docstring aside."""
+    source = path.read_text(encoding="utf-8") if source is None else source
+    held = _strings(ast.parse(source)) if path.suffix == ".py" else [source]
+    return any(_PERMISSION.search(text) for text in held)
+
+
 def _strings(tree: ast.AST) -> Iterator[str]:
     docs = {
         id(node.body[0].value)
