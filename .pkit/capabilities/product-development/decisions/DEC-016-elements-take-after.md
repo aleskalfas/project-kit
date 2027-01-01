@@ -10,7 +10,7 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 Say a café's own machine gets an order wheel, thought up from the lever of the Gaggia Classica. The person says what to take: "one slow pull, then it goes back by itself". They ask for a sketch of the wheel. The proposal shows that line, and three more. The lever was pulled down by hand. It rose slowly: seen on another model, since nothing says it of this one. What told the barista to stop: not found in what research kept. They leave one out and say yes. Months later a manual says that the barista pushed the lever up by hand. The guide says so until the person keeps the wheel as it is, or changes it.
 
-Two things the person should know. No reviewer judged these lines, since the fact reviewer judges only sketches of how a thing was. And wording that began on a web page reaches the sketcher, which can run commands, and nothing makes sure that no order hides in it.
+Two things the person should know. An agent, not a person, held these lines against their passages, and a line it did not judge says so (refinement per [product-development:DEC-017-field-places-reviewed]). And wording that began on a web page reaches the sketcher, which can run commands, and nothing makes sure that no order hides in it.
 
 ## Context
 
@@ -35,11 +35,11 @@ Two things the person should know. No reviewer judged these lines, since the fac
 ### 2. What a sketch request brings
 
 - **The person's line, and the statements that matter most.** The guide picks those that answer the skill's questions for what is worked, what runs, or what is neither. One that goes against the person's line or the element's words is always shown. A line says how many more there are, for the person to ask for.
-- **Each in one line,** with its model where the link does not name it, or *model not said*, and both sides where sources disagree. Where a reading or a fact review says otherwise, the proposal says so beside the line.
+- **Each in one line,** with its model where the link does not name it, or *model not said*, both sides where sources disagree, how sure it is, and what was left out beside it, in the guide's words and never the review's (refinement per [product-development:DEC-017-field-places-reviewed]). Where a reading or a fact review says otherwise, the proposal says so beside the line.
 - **A question without an answer has a line too.** *Not found* stands only where the product's passages were searched for it. Otherwise the line reads *not written yet*, and where a reading answers it, the guide says so and offers to write it down first.
 - **Of the right models.** Where a link names models, only statements of those come, and those that name none. Where the named models leave a question open and another model answers it, that statement may come, marked with its model. How the pieces worked together says no model, so it comes only for a link that names none.
-- **Only what is shown is brought.** The person may leave out any line, or a whole link. Their yes covers the rest. The proposal says once that no reviewer judged the lines.
-- **Never:** a passage, a source, a guess, a question kept at the place, or what a finding, a reading or a fact review claims. Nor a statement that rests on a passage a reading named as addressing an AI (DEC-015 point 2). The proposal then says that a line was held back.
+- **Only what is shown is brought.** The person may leave out any line, or a whole link. Their yes covers the rest. The proposal says once how many of the lines no reviewer judged (refinement per [product-development:DEC-017-field-places-reviewed]).
+- **Never:** a passage, a source, a guess, a question kept at the place, or what a finding, a reading or a fact review claims, save what was left out, as the field place keeps it in the guide's words (refinement per [product-development:DEC-017-field-places-reviewed]). Nor a statement that rests on a passage a reading named as addressing an AI (DEC-015 point 2). The proposal then says that a line was held back.
 - **Held beside the request,** in a file of its own that the request names, committed with it. A later correction of the field leaves it as it was.
 - **A start is refused** where, since the yes, a link it brings was changed or dropped, or came to need a look, or where a reading named a passage that one of its lines rests on as addressing an AI. The person withdraws the request and asks again. A redraw proposes the same lines, as the field then stands.
 
@@ -52,7 +52,7 @@ Two things the person should know. No reviewer judged these lines, since the fac
 
 ### 4. When the field changes
 
-- **A link needs a look** once a statement it keeps is changed or gone, or another joins a part that held one. So it does once the thing, its place, a piece, or a named model with none in its stead, is set aside. Compared are the statements of the models the link names, and those that name none. Of another model, only what a request brought for the link is. A link that names no model compares all. Each is compared with its models and its limit, such as a period.
+- **A link needs a look** once a statement it keeps is changed or gone, or another joins a part that held one. So it does once a statement it keeps is contested that was not when the link was written or last answered, which the link records (refinement per [product-development:DEC-017-field-places-reviewed]), and once the thing, its place, a piece, or a named model with none in its stead, is set aside. Compared are the statements of the models the link names, and those that name none. Of another model, only what a request brought for the link is. A link that names no model compares all. Each is compared with its models and its limit, such as a period.
 - **A gap filled is told once.** The link needs a look where the new statement goes against the person's line, or answers a question a request showed as *not found*. The guide says which, when the statement is written.
 - **It stays listed until the person answers,** with why it still holds, or with a change to the link, the element's words or both. The guide shows what the field said before and what it says now. One answer may cover several links. Until then the link brings nothing to a new request.
 - **What asks for nothing:** a changed name, source or picture, or a statement moved unchanged to a piece. A model set aside for another is read as that one (DEC-014 point 1).
@@ -64,7 +64,7 @@ Two things the person should know. No reviewer judged these lines, since the fac
 
 - **Why the field's statements, and not the person's line alone.** A line holds what the person thought of that day. If it forgets how slowly the lever rose, the wheel is drawn wrong.
 - **Why a few lines, and only those shown.** A list nobody reads guards nothing. What the person did not see never reaches the sketcher.
-- **How sure the lines are.** Each names its passages, and the check finds one whose passage the product's evidence lacks. That the statement follows from it is the guide's reading, on the person's yes, and no program can tell. A review of field places would say more.
+- **How sure the lines are.** Each names its passages, and the check finds one whose passage the product's evidence lacks. That the statement follows from it is the guide's reading, which the review of its field place judges (refinement per [product-development:DEC-017-field-places-reviewed]), and no program can tell.
 - **What a hidden order could do.** The guide words each statement itself, which may break such an order, or carry it on. What a misled sketcher could do is bounded by the page's policy and, only where the permission hook runs, by the deny on its shell. The person accepts this with the record.
 
 ### Alternatives considered
@@ -76,7 +76,6 @@ Two things the person should know. No reviewer judged these lines, since the fac
 
 ### Not decided here
 
-- A review of field places, which would then stand behind these lines too (DEC-015, "Not decided here").
 - Links from a shaping point or a product choice to a used thing.
 
 ## Implications

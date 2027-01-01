@@ -56,7 +56,7 @@ The page of field places gains two views once the product's list holds a model, 
 
 - **A table on top:** a line for each used thing that is no piece of another, against each compared model.
   - It counts one row for each piece and one for what went wrong with the whole or, for a thing of no pieces, one for each of its parts but what it was for.
-  - A row is known once it holds a statement of the model's own. One that holds only what comes through a tie is counted apart: "3 of 5, and 1 through a tie".
+  - A row is known once it holds a statement of the model's own that is not contested (refinement per [product-development:DEC-017-field-places-reviewed]). One that holds only what comes through a tie is counted apart: "3 of 5, and 1 through a tie".
   - A row that does not apply to the model is left out, and pictures do not count.
 - **By control:** its purpose, how its pieces worked together, then piece by piece the compared models beside one another, with their pictures. It ends with *said of no named model* and *of models not compared*.
 - **By model:** all that is known of it, control by control, and at the end what is still missing to build it, down to each part of each piece.
@@ -64,7 +64,7 @@ The page of field places gains two views once the product's list holds a model, 
 
 ### 5. Written as a place is
 
-- **The guide drafts, the person's yes writes** (DEC-012 point 3), models and ties too, from what the reports already say first.
+- **The guide drafts, the person's yes writes** (DEC-012 point 3), from what the reports already say first. So it is with models and ties, each shown beside its passage, since no fact review judges them (refinement per [product-development:DEC-017-field-places-reviewed]).
 - **The researcher names the exact model** of each finding, as its source does, and what each piece of a thing did.
 - **What waits, waits together.** A list of models with a tie from a report that waits, waits with it, and so does a place that names a model or a used thing not yet committed.
 - **Without a model in the list,** nothing here is asked.

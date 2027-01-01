@@ -42,10 +42,10 @@ This says how well a fact is backed, never that it is true. A wrong source still
 
 - **All of the product's passages,** as research quoted them, shared over as many runs as they need, one file each.
 - **Without the proposal.** Beside the passages, a run gets only the names of the real things and what each is for.
-- **It answers the six questions,** and lists whatever else its passages say of those things, under any name. Each answer names its passage, quotes it exactly, and gives the model where the passage does.
+- **It answers the six questions,** and lists whatever else its passages say of those things, under any name. For a field place, it is asked that place's own parts too, and told each thing's kind in place of what it is for (refinement per [product-development:DEC-017-field-places-reviewed]). Each answer names its passage, quotes it exactly, and gives the model where the passage does.
 - **The command checks each quote** against its passage. An answer whose quote does not stand there is dropped, and counted aloud.
 - **A *reading* is what came of it,** in one file for each real thing. It is a working copy, which nothing cites and which can be made again. What is worth keeping is proposed for a field place ([product-development:DEC-012-field-places]).
-- **Read again** are only passages added or changed since, or all of them for a thing without a reading. The command lists the names that have one, for the guide to take. A second name for one thing costs a second reading, and nothing else.
+- **Read again** are only passages added or changed since, those of a run that gave as many answers as one may (refinement per [product-development:DEC-017-field-places-reviewed]), or all of them for a thing without a reading. The command lists the names that have one, for the guide to take. A second name for one thing costs a second reading, and nothing else.
 - **Nothing is left out in silence.** The command ends each file with a code that the answer must repeat. Without it, those passages count as not read. Past a limit, passages that hold a thing's name go first. The command says how many were not read, and the guide passes it on.
 - **Where research kept no passage,** no run starts. The proposal says *no source was kept*, and the guide offers research.
 
@@ -103,8 +103,6 @@ This says how well a fact is backed, never that it is true. A wrong source still
 
 Planned next, each with a decision of its own:
 
-- a review of each field place when it is written, and what the person's yes to one then covers
-- how sure each fact is, shown wherever it stands: two sources, one, another model, or sources that disagree
 - each passage compared with its page when research saves it
 - a second search where one source alone stands behind something that matters
 - marks on the drawing itself for what is not known
