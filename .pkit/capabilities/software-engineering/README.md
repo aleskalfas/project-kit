@@ -688,7 +688,7 @@ Say a change gives a shared function a second parameter and forgets a caller. In
 
 - **Into a folder where the base holds files.** The link leads to those files.
 - **With no rename git sees,** from one of two folders the change emptied that held as many of the package's files. The base's copy does not hold the new path.
-- **Where none of its files comes from the same place in another folder,** by a rename git sees or a file the change removed, as where the package's files were rearranged too. The base's copy does not hold the new path.
+- **Where none of its files comes from the same place in another folder,** by a rename git sees or a file the change removed. That happens where the package's files were rearranged too. The base's copy does not hold the new path.
 
 The copy lies inside that tree, so a tool that looks for packages in the folders above finds the tree's.
 
