@@ -16,7 +16,8 @@ act through it and the studies found to go against its principle, each product c
 rests on and, where it is at risk, the principle uses that put it there, each exploration with how
 many reports answer it and, under it, each report that waits on the person, each picture its reports
 keep that nobody looked at, and each report whose pictures wait for the person's yes to go into the
-project, each field place with its open questions under it, the models of its field, how much is
+project, each field place with one line for what in it is contested, left out or not reviewed
+(DEC-017 point 7) and its open questions under it, the models of its field, how much is
 known of each compared one, and the statements, marks and field pictures nobody was asked about,
 which model they are of, its element tree, each element with its mark and what it is for, its open
 sketch requests, each with its question, what it serves and the latest start of a sketcher on it,
@@ -43,7 +44,7 @@ from _lib.common.phrasing import count
 from _lib.pictures import project_picture_lines
 from _lib.real_use import field_picture_lines
 from _lib.real_use.models import field_comparison, field_model_lines, field_models, picture_models
-from _lib.real_use.places import field_place_lines, field_places
+from _lib.real_use.places import field_place_lines, field_place_sureness, field_places
 from _lib.records.acting import Context
 from _lib.records.elements import element_lines
 from _lib.records.shaping import shaping_lines
@@ -91,9 +92,9 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     each principle use with its support, each product choice with what it rests on and whether it is
     at risk, each exploration with how many reports answer it and, under it, each waiting report,
     each kept picture nobody looked at and each report whose pictures wait for the person's yes,
-    each field place with its open questions, the models of its field, its element tree, its open
-    sketch requests, its sketches, those saved unopened again apart, its shaping, and each record
-    that needs a look."""
+    each field place with what of its review is open and its open questions, the models of its
+    field, its element tree, its open sketch requests, its sketches, those saved unopened again
+    apart, its shaping, and each record that needs a look."""
     stated = ids.experience_id(product) in held.of_kind(ids.EXPERIENCE_NAMESPACE)
     qualities = held.of_product(product, ids.QUALITY_NAMESPACE)
     factors = held.of_product(product, ids.FACTOR_NAMESPACE)
@@ -126,11 +127,12 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
         for line in project_picture_lines.waiting(held, exploration_id, "      "):
             ctx.say(line)
     places = field_places.of_product(ctx.root, held, product)
-    for line in field_place_lines.status_lines(places, "    "):
+    sureness = field_place_sureness.of_product(ctx.root, held, product)
+    for line in field_place_lines.status_lines(places, sureness, "    "):
         ctx.say(line)
     models = field_models.of_product(ctx.root, held, product)
     for line in field_model_lines.status_lines(
-        field_comparison.of(held, models, places),
+        field_comparison.of(held, models, places, sureness),
         places,
         picture_models.unasked(held, models, product),
         "    ",

@@ -2,6 +2,7 @@
 it is asked and in this one place (product-development DEC-016 point 4):
 
 - a statement it is compared by is changed or gone, or another joined a part that held one;
+- a statement it keeps is contested, which was not when the person left the link (DEC-017 point 3);
 - a statement written where it kept nothing is one the guide said to ask the person about;
 - the used thing, its place, a piece, or a model meant with none in its stead was set aside.
 
@@ -18,7 +19,7 @@ from dataclasses import dataclass
 
 from _lib.real_use.models.field_models import Mention
 from _lib.real_use.persons_yes import SetAside
-from _lib.real_use.takes_after import field_said, takes_after
+from _lib.real_use.takes_after import field_said, takes_after, takes_after_contested
 from _lib.real_use.takes_after.field_said import Field, OfAThing, Said
 from _lib.real_use.takes_after.takes_after import Differs, Link
 from _lib.records import look
@@ -29,8 +30,9 @@ class Reason:
     """One reason a link needs a look: `why`, as `look` names it; what it is `about`, a used thing,
     or a field place or a model set aside; and where the file of links keeps what it is told
     against, `at`. Of a `part` of the thing, what the field said `before`, what it says `now`, by
-    the statements the link is compared by, and whether the thing is a piece `no_longer`. Of what
-    was set `aside`, that, and the thing the link keeps, `of`."""
+    the statements the link is compared by, and whether the thing is a piece `no_longer`. Where
+    statements are contested since, they alone are what it says `now`. Of what was set `aside`,
+    that, and the thing the link keeps, `of`."""
 
     why: str
     about: Mention
@@ -55,6 +57,7 @@ def reasons(link: Link, field: Field) -> tuple[Reason, ...]:
         *_things_set_aside(link, field),
         *_models_set_aside(link, field),
         *_says_otherwise(link, field, now),
+        *_contested(link, now),
         *_gaps(link, now),
     )
 
@@ -145,6 +148,15 @@ def _asks(link: Link, one: Differs, found: Iterable[Differs]) -> bool:
     if one.thing.id != link.thing.id:
         joined -= {said for each in others for said in set(each.before) - set(each.now)}
     return bool(joined)
+
+
+def _contested(link: Link, now: tuple[OfAThing, ...]) -> Iterator[Reason]:
+    """Each part in which statements the link is compared by are contested since the person left
+    it."""
+    for thing, part, said in takes_after_contested.newly(link.said, link.contested, now):
+        if compared := tuple(each for each in said if link.compares(part, each)):
+            at = f"{link.at}/{takes_after.SAID}"
+            yield Reason(look.CONTESTED, thing, at, part, now=compared)
 
 
 def _gaps(link: Link, now: tuple[OfAThing, ...]) -> Iterator[Reason]:

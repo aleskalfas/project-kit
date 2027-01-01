@@ -1,11 +1,11 @@
 """The person's yes to a reading (DEC-015 point 8): the sum its question named, and how much of that
 the runs started since took, each counted at what one costs at most, since no run says what it cost.
-It is kept in the agent workspace, a file for each set of things of a product, so that no reading
-touches another's. No run starts but on a sum the person said yes to. A yes answers the last
-question that named a sum for these things, and uses it up, so none is taken twice, nor to a sum
-that grew since. A run is paid for before it starts, from what the file holds at that moment, under
-a lock, since two calls may go on under one yes. A file that is gone, or cannot be read, holds no
-yes, so whatever goes wrong with it asks the person again."""
+It is kept in the agent workspace, a file for each thing a yes of a product is for, such as the
+reading of a set of things (`reading`), so that none touches another's. No run starts but on a sum
+the person said yes to. A yes answers the last question that named a sum for it, and uses it up, so
+none is taken twice, nor to a sum that grew since. A run is paid for before it starts, from what the
+file holds at that moment, under a lock, since two calls may go on under one yes. A file that is
+gone, or cannot be read, holds no yes, so whatever goes wrong with it asks the person again."""
 
 from __future__ import annotations
 
@@ -23,15 +23,18 @@ from _lib.common import writes
 from _lib.research.facts import fact_left
 from _lib.research.facts.fact_questions import Thing
 
+#: What a yes is for, each part of it by its name and what else tells it apart.
+For = tuple[tuple[str, ...], ...]
+
 #: What two sums may differ by and still be one, in US cents.
 _CLOSE = 0.001
 
 
 @dataclass(frozen=True)
 class _Kept:
-    """What is kept of one reading, its sums in US cents: the sum its question named, None where
-    none waits for an answer; and the name of the `yes` that stands, None where none does, with what
-    is `left` of its sum."""
+    """What is kept of what one yes is for, its sums in US cents: the sum its question named, None
+    where none waits for an answer; and the name of the `yes` that stands, None where none does,
+    with what is `left` of its sum."""
 
     asked: float | None = None
     yes: str | None = None
@@ -39,8 +42,8 @@ class _Kept:
 
 
 class Yes:
-    """A yes of the person's to have passages read for some things, by its `name`, as the `file` of
-    their reading holds it. It stands until it is ended, or another takes its place."""
+    """A yes of the person's to have agents run for something, by its `name`, as the `file` of that
+    holds it. It stands until it is ended, or another takes its place."""
 
     def __init__(self, file: _File, name: str) -> None:
         self._file = file
@@ -74,19 +77,24 @@ class Yes:
         return kept.yes == self._name and cents <= kept.left + _CLOSE
 
 
-def asked(root: Path, product: str, things: Sequence[Thing], cents: float) -> None:
-    """Keep that the person is asked for a yes to have the passages of `product` read for `things`,
-    up to `cents`."""
-    file = _File(root, product, things)
+def reading(things: Sequence[Thing]) -> For:
+    """What a yes to have a product's passages read for `things` is for: each of them, with the
+    kinds of questions asked of it."""
+    return tuple(sorted((each.key, *sorted(each.asked)) for each in things))
+
+
+def asked(root: Path, product: str, what: For, cents: float) -> None:
+    """Keep that the person is asked for a yes to `what`, for `product`, up to `cents`."""
+    file = _File(root, product, what)
     with file.locked():
         file.write(replace(file.read(), asked=cents))
 
 
-def given(root: Path, product: str, things: Sequence[Thing], cents: float) -> Yes | None:
-    """The new yes, up to `cents`, that answers the question last asked for these `things`, in place
-    of any that stood. None where no question waits for its answer, or the one that does named a
+def given(root: Path, product: str, what: For, cents: float) -> Yes | None:
+    """The new yes, up to `cents`, that answers the question last asked for `what`, in place of any
+    that stood. None where no question waits for its answer, or the one that does named a
     smaller sum."""
-    file = _File(root, product, things)
+    file = _File(root, product, what)
     with file.locked():
         named = file.read().asked
         if named is None or cents > named + _CLOSE:
@@ -96,22 +104,21 @@ def given(root: Path, product: str, things: Sequence[Thing], cents: float) -> Ye
     return Yes(file, yes)
 
 
-def standing(root: Path, product: str, things: Sequence[Thing]) -> Yes | None:
-    """The yes an earlier call for the same `things` left to go on under, None where none stands."""
-    file = _File(root, product, things)
+def standing(root: Path, product: str, what: For) -> Yes | None:
+    """The yes an earlier call for the same `what` left to go on under, None where none stands."""
+    file = _File(root, product, what)
     yes = file.read().yes
     return Yes(file, yes) if yes is not None else None
 
 
 class _File:
-    """The file that keeps the yes to one reading: of a product, for some things, each with the
-    kinds of questions asked of it."""
+    """The file that keeps the yes to `what`, for a product."""
 
-    def __init__(self, root: Path, product: str, things: Sequence[Thing]) -> None:
+    def __init__(self, root: Path, product: str, what: For) -> None:
         self._root = root
         self._product = product
-        self._things = sorted([each.key, *sorted(each.asked)] for each in things)
-        named = json.dumps(self._things).encode("utf-8")
+        self._what = [list(each) for each in what]
+        named = json.dumps(self._what).encode("utf-8")
         name = f"yes-{hashlib.sha256(named).hexdigest()[:16]}.json"
         self._path = fact_left.folder(root, product) / name
 
@@ -122,7 +129,7 @@ class _File:
         """What is kept, which is nothing where the file is gone or cannot be read."""
         try:
             held = json.loads(self._path.read_text(encoding="utf-8"))
-            if held["things"] != self._things:
+            if held["things"] != self._what:
                 return _Kept()
             asked, yes = held["asked"], held["yes"]
             return _Kept(
@@ -139,7 +146,7 @@ class _File:
         if kept == _Kept():
             self._path.unlink(missing_ok=True)
             return
-        held = {"things": self._things, "asked": kept.asked, "yes": kept.yes, "left": kept.left}
+        held = {"things": self._what, "asked": kept.asked, "yes": kept.yes, "left": kept.left}
         writes.write_whole(self._path, json.dumps(held, indent=1).encode("utf-8"))
 
 

@@ -29,19 +29,21 @@ from _lib.real_use.places.field_places import (
 AnyPart = Part[Statement] | Part[Step] | Part[Shown]
 
 
-def yes_says(planned: Planned) -> str:
-    """What the person's yes says, and what it does not (DEC-012 point 3). No command can tell
-    whether a passage names a model, so the person is asked to look, once the product has any."""
-    if not planned.models.in_use:
-        return (
-            "Your yes says that each statement follows from its passage, and that each used thing "
-            "is one thing, never that a source is right."
-        )
+def yes_says(planned: Planned, *, is_reviewed: bool) -> str:
+    """What the person's yes says, and what it does not (DEC-012 point 3; DEC-017 point 4): which
+    things are one, and the rest on the reviewer's word, or unchecked. No command can tell whether a
+    passage names a model, so where no agent looked either the person is told to, once the product
+    has any."""
+    rest = "on the reviewer's word" if is_reviewed else "unchecked where it was not reviewed"
+    says = (
+        f"Your yes says that each used thing is one thing, and keeps the rest {rest}, never that a "
+        f"source is right."
+    )
+    if is_reviewed or not planned.models.in_use:
+        return says
     return (
-        "Your yes says that each statement follows from its passage and is of the models it names, "
-        "and that each used thing is one thing, never that a source is right. Look at each passage "
-        "beside its models: where the source names none, the statement is to read "
-        f"*{field_models.SAID_NONE}*."
+        f"{says} Look at each passage beside its models: where the source names none, the "
+        f"statement is to read *{field_models.SAID_NONE}*."
     )
 
 
@@ -63,6 +65,33 @@ def lines(planned: Planned) -> list[str]:
         *_of_nothing_compared(planned),
         *(_said_twice(each) for each in planned.repeats),
     ]
+
+
+def outline(planned: Planned) -> list[str]:
+    """What the person decides themselves of `planned`, once an agent judged what it says: which
+    things are one, what each was made of, and which pictures show it; and its questions."""
+    before, after = planned.before, planned.after
+    stood = {each.number: each for each in before.used_things} if before is not None else {}
+    told = [line for each in _in_order(after) for line in _outlined(each, stood.get(each.number))]
+    return [
+        *lines(planned)[:2],
+        *(["  used things, each of them one thing:", *told] if told else []),
+        *_questions(planned),
+        *_of_nothing_compared(planned),
+        *(_said_twice(each) for each in planned.repeats),
+    ]
+
+
+def _outlined(thing: UsedThing, stood: UsedThing | None) -> list[str]:
+    """The name of `thing`, its pieces and the pictures that show it, where the draft writes one of
+    these, and none where it writes no more than what is said of it."""
+    is_named = stood is None or thing.name != stood.name
+    told = []
+    if thing.pieces != (stood.pieces if stood is not None else ()):
+        told += field_place_lines.beside_lines(thing, field_places.PIECES, "      ")
+    if thing.pictures.holds and (stood is None or thing.pictures != stood.pictures):
+        told += field_place_lines.part_lines(thing.pictures, "      ")
+    return [f"    {thing.id}  {one_line(thing.name)}", *told] if is_named or told else []
 
 
 def _parts(parts: Sequence[AnyPart], stood: Sequence[AnyPart] | None, indent: str) -> list[str]:

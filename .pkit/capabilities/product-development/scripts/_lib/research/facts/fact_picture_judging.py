@@ -9,24 +9,14 @@ never an instruction."""
 
 from __future__ import annotations
 
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from _lib.common import looking_run
-from _lib.common.looking_run import NoAnswer
 from _lib.common.phrasing import count
-from _lib.research.facts import (
-    fact_answers,
-    fact_judging,
-    fact_passages,
-    fact_picture_faults,
-    fact_reviewer,
-)
-from _lib.research.facts.fact_judging import Given, Meant, NotJudged
+from _lib.research.facts import fact_judging, fact_passages, fact_picture_faults, fact_run
+from _lib.research.facts.fact_judging import Given, Meant
 from _lib.research.facts.fact_limits import FactLimits
 from _lib.research.facts.fact_picture_faults import Judged, Known
-from _lib.research.facts.fact_reviewer import BROKEN_FORM, NO_CODE
 from _lib.research.facts.fact_verdicts import Claim
 
 #: The name the file takes in the run's folder.
@@ -73,39 +63,21 @@ class Case:
 
 def judge(root: Path, case: Case, by: float, limits: FactLimits) -> Judged:
     """What one run said of the pictures of `case` that holds, by the moment `by` of the monotonic
-    clock. Raises NotJudged."""
+    clock. Raises fact_run.NotJudged."""
     code = fact_passages.new_code()
-    try:
-        with tempfile.TemporaryDirectory(prefix="product-drawing-") as folder:
-            files = _files(Path(folder), case, code)
-            asked = brief(case, limits)
-            answer = looking_run.answer(
-                root, fact_reviewer.AGENT, files, asked, by, limits.pictures
-            )
-    except NoAnswer as exc:
-        raise NotJudged(exc.why, exc.told) from exc
     known = Known(
         pictures={each.number for each in case.pictures},
         claims={each.number for each in case.claims},
         answers={each.number for each in case.answers},
         guesses={each.number for each in case.guesses},
     )
-    try:
+    # The pictures come first, as the brief has them opened.
+    files = {**{each.file: each.png for each in case.pictures}, FILE: file_of(case, code)}
+
+    def read(answer: str) -> Judged:
         return fact_picture_faults.read(answer, code, known, limits)
-    except fact_answers.NoCode as exc:
-        raise NotJudged(NO_CODE) from exc
-    except fact_answers.BrokenForm as exc:
-        raise NotJudged(BROKEN_FORM, str(exc)) from exc
 
-
-def _files(folder: Path, case: Case, code: str) -> dict[str, Path]:
-    """What the run is handed, written into `folder`, the pictures first."""
-    files = {each.file: folder / each.file for each in case.pictures}
-    for each in case.pictures:
-        files[each.file].write_bytes(each.png)
-    files[FILE] = folder / FILE
-    files[FILE].write_text(file_of(case, code), encoding="utf-8")
-    return files
+    return fact_run.judged(root, files, brief(case, limits), by, limits.pictures, read)
 
 
 def file_of(case: Case, code: str) -> str:

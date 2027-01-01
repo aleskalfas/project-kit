@@ -1,0 +1,17 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  The page of field places shows how sure each line is, and what was left out
+  (#4417, DEC-017 points 3 and 5). Say a cafe's page tells that the lever was
+  pulled down. Under it stands "On one site", small and grey, and a tap on it
+  opens the passage. "Sources disagree", "No source that counts" and
+  "Contested" stand in a frame, so you see them as you scroll, on a phone too.
+  Where you kept a contested line, your reason opens with its passages. What
+  you left out stands beside its part, in the guide's words, with your reason.
+  Where you compare models, a contested line no longer counts as known, so "1
+  of 3" becomes "0 of 3", and the list of what is missing says "Contested".
+  Other names of a thing now stand one under another, and the card of a picture
+  says how sure it is what a thing was for. `pkit product show` tells the same
+  of a model. Until a place is reviewed, its lines read "Not reviewed".

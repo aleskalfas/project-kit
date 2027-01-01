@@ -105,6 +105,14 @@ def words_in(text: str) -> float:
     return parted + dense / _IN_DENSE + spelt / UNSPACED_WORD
 
 
+def terms(text: str) -> tuple[str, ...]:
+    """The words of `text` in their order, in small letters and without the signs between them, so
+    that two texts can be compared by them. Each character of a script that puts no space between
+    words stands for one."""
+    unspaced = f"{_DENSE}{_SPELT}"
+    return tuple(re.findall(rf"[{unspaced}]|[^\W{unspaced}]+", composed(text).casefold()))
+
+
 def of_product(root: Path, location: str, product: str) -> dict[str, Passage]:
     """The passages of `product`, by their slugs, in the order its evidence file holds them. Raises
     Refused where that file cannot be read, or gives one an id that is no slug, which could pass for

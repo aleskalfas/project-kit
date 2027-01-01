@@ -30,10 +30,11 @@ SERVED_CHANGED = "served-changed"
 BROKEN = "broken"
 
 #: Why a used thing or a model asks for a look at what an element takes after (DEC-016 point 4):
-#: the field says otherwise of the thing; what was written of it filled a gap, and goes against what
-#: to take, or answers what a sketch request showed as not found; or it, its place or the model was
-#: set aside.
+#: the field says otherwise of the thing; what it says is contested since (DEC-017 point 3); what
+#: was written of it filled a gap, and goes against what to take, or answers what a sketch request
+#: showed as not found; or it, its place or the model was set aside.
 SAYS_OTHERWISE = "says-otherwise"
+CONTESTED = "contested"
 GOES_AGAINST = "goes-against"
 ANSWERS_REQUEST = "answers-request"
 SET_ASIDE = "set-aside"
@@ -54,6 +55,7 @@ _SAID = {
     SERVED_CHANGED: f"what `{{}}` asks, or whether it is set aside, changed {_SINCE_DRAWN}",
     BROKEN: "you marked `{}` as broken by a change",
     SAYS_OTHERWISE: "the field says otherwise of `{}` than when you last answered",
+    CONTESTED: "what the field says of `{}` is contested, and was not when you last answered",
     GOES_AGAINST: "what was newly written of `{}` goes against what to take",
     ANSWERS_REQUEST: "what was newly written of `{}` answers what a request showed as not found",
     SET_ASIDE: "`{}` was set aside",

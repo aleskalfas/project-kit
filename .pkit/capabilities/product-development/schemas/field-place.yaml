@@ -15,6 +15,11 @@
 #   that it is. It may keep the `pieces` it was made of, by their ids, in the order they worked; how
 #   those `worked-together`, step by step, in the guide's words; and `other-names` for it, each with
 #   its `sources` and the `models` that called it so, or none for the trade's word.
+# - `kept-against` — in the account and in each used thing: each statement or `mark` the person kept
+#   against the place's fact review, by its `part` and its `words` as they stood, with `why`
+#   (DEC-017 points 3 and 7).
+# - `left-out` — there too: what they left out of a `part` though that would mislead, in `words`,
+#   with `why`.
 # - `questions` — each with its `number`, the `question`, without any guess, the `guess` with `why`,
 #   what a finding `claimed` beyond its passage, by its `report`, and its `states`: `open`,
 #   `answered`, whose answer stands as statements in the parts, or `dropped`, with `why`.
@@ -76,6 +81,21 @@ used-things:
       - name: Group handle
         sources:
           - lever-manual
+    kept-against:
+      - part: purpose
+        words: It pressed the water through the coffee.
+        models: not-said
+        sources:
+          - lever-manual
+        why: The manual means the spring, which the lever wound up.
+        by: A. Person
+        at: "2026-12-28T10:20:00+01:00"
+    left-out:
+      - part: went-wrong
+        words: A worn seal let the water out at the lever's side.
+        why: It is told at the seal, which has a place of its own.
+        by: A. Person
+        at: "2026-12-28T10:20:00+01:00"
     states:
       - state: active
         by: A. Person

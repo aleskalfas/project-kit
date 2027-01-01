@@ -1,0 +1,92 @@
+"""How prose tells what a fact review says of a field place (product-development DEC-017 points 3, 5
+and 7): beside each statement, other name, explanation and mark how sure it is, with the person's
+why where they kept it against the review; beside a part what they left out of it though that would
+mislead, in the guide's words; and, for the status, what of a place is open, in one line.
+`field_place_lines` puts each where it belongs."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from _lib.common.plain_text import one_line
+from _lib.real_use.places.field_place_kept import NOTHING, Kept, KeptAgainst, LeftOut
+from _lib.real_use.places.field_place_sureness import Counts, Sure
+from _lib.real_use.places.field_places import Marked, OtherName, Statement
+
+#: What the person may keep against a review. A step of how pieces worked together, and a mark that
+#: stands for a whole part, are each their words alone.
+Said = Statement | OtherName | Marked | str
+
+
+@dataclass(frozen=True)
+class Beside:
+    """What stands beside what an account or a used thing says: how `sure` what lies at a JSON
+    Pointer is, None where nobody asks, as in a draft, and the person's whys."""
+
+    sure: Callable[[str], Sure] | None = None
+    kept: Kept = NOTHING
+
+    def told(self, at: str) -> str:
+        """How sure what lies `at` is, after two spaces and in brackets; empty where nobody asks."""
+        return f"  ({self.sure(at).told})" if self.sure is not None else ""
+
+    def against(self, part: str, said: Said) -> tuple[KeptAgainst, ...]:
+        """What the person kept in the `part` against its review that is `said`, as it stands."""
+        return tuple(each for each in self.kept.against if each.part == part and _is(each, said))
+
+    def why(self, part: str, said: Said, indent: str) -> list[str]:
+        """The line that says why `said` stands in the `part` against its review, where the person
+        kept it so."""
+        return [
+            f"{indent}kept against its review, because {one_line(each.why)} "
+            f"({each.by}, {each.moment})"
+            for each in self.against(part, said)
+        ]
+
+    def left_out(self, part: str, indent: str) -> list[str]:
+        """The line of each thing the person left out of the `part` though that would mislead."""
+        return [_left_out(each, indent) for each in self.kept.left_out if each.part == part]
+
+
+#: What stands beside a place nobody asks that of.
+ALONE = Beside()
+
+
+def open_lines(counts: Counts) -> list[str]:
+    """The one line that says what of a place's review is open, none where nothing is."""
+    if not counts.reviewed:
+        return ["not reviewed"] if counts.not_reviewed else []
+    told = [
+        f"{number} {said}"
+        for number, said in (
+            (counts.contested, "contested"),
+            (counts.left_out, "left out"),
+            (counts.not_reviewed, "not reviewed"),
+        )
+        if number
+    ]
+    return ["; ".join(told)] if told else []
+
+
+def _is(kept: KeptAgainst, said: Said) -> bool:
+    """Whether what the person kept against the review is `said`, as it stands now."""
+    if isinstance(said, str):
+        return said in (kept.words, kept.mark) and not kept.models
+    models = {each.id for each in said.of.models} if said.of is not None else set()
+    if set(kept.models) != models:
+        return False
+    if isinstance(said, Marked):
+        return kept.mark == said.mark
+    words, holds_for = (
+        (said.name, None) if isinstance(said, OtherName) else (said.words, said.holds_for)
+    )
+    sources = {each.slug for each in said.sources}
+    return (kept.words, kept.holds_for, set(kept.sources)) == (words, holds_for, sources)
+
+
+def _left_out(left: LeftOut, indent: str) -> str:
+    return (
+        f"{indent}left out, though it would mislead: {one_line(left.words)} Left out because "
+        f"{one_line(left.why)} ({left.by}, {left.moment})"
+    )

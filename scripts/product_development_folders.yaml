@@ -94,17 +94,24 @@ folders:
       - fact_judging
       - fact_left
       - fact_limits
+      - fact_no_review
       - fact_passages
       - fact_picture_faults
       - fact_picture_judging
       - fact_picture_reviews
       - fact_plan
       - fact_questions
+      - fact_quote_lines
       - fact_readings
       - fact_reviewer
       - fact_reviews
+      - fact_run
+      - fact_sites
+      - fact_things
       - fact_tries
       - fact_verdicts
+      - fact_waiting
+      - fact_whys
       - fact_yes
   pictures:
     holds: >-
@@ -162,16 +169,52 @@ folders:
       - field_place_commits
       - field_place_document
       - field_place_draft_lines
+      - field_place_drafted
       - field_place_drafts
+      - field_place_kept
+      - field_place_keys
       - field_place_lines
       - field_place_namers
       - field_place_repeats
+      - field_place_review_lines
+      - field_place_reviews
+      - field_place_sureness
+      - field_place_to_read
       - field_place_waiting
       - field_place_writes
       - field_places
       - things_at_places
       - uncommitted
       - used_thing_named
+  real_use/places/review:
+    holds: >-
+      Holding what a field place says against what research quoted, and writing it on that.
+    modules:
+      - place_brief
+      - place_case
+      - place_commands
+      - place_file
+      - place_findings
+      - place_judge_told
+      - place_judging
+      - place_kept_review
+      - place_known
+      - place_open_lines
+      - place_read_for
+      - place_ready
+      - place_review_flags
+      - place_scope
+      - place_shares
+      - place_state
+      - place_subjects
+      - place_taken
+      - place_tried
+      - place_verdicts
+      - place_waiting
+      - place_whole_review
+      - place_whys
+      - place_whys_kept
+      - place_yes
   real_use/models:
     holds: >-
       The models of a field, and what is known of each.
@@ -187,6 +230,7 @@ folders:
       - field_model_writes
       - field_models
       - picture_models
+      - written_since
   real_use/takes_after:
     holds: >-
       What a product's elements take after: links from an element to a used thing of a field place.
@@ -198,6 +242,7 @@ folders:
       - takes_after_brought
       - takes_after_checks
       - takes_after_commits
+      - takes_after_contested
       - takes_after_gaps
       - takes_after_lines
       - takes_after_look_lines
@@ -245,6 +290,7 @@ folders:
       - sketch_brings_again
       - sketch_brings_checks
       - sketch_brings_flags
+      - sketch_brings_left_out
       - sketch_brings_lines
       - sketch_brings_picking
       - sketch_brings_settling
@@ -393,10 +439,12 @@ folders:
       - picture_purposes
       - picture_strips
       - statement_markup
+      - sureness_markup
     files:
       - pages/blocks/picture_frame.css
       - pages/blocks/picture_numbers.css
       - pages/blocks/statement_markup.css
+      - pages/blocks/sureness_markup.css
   pages/pictures:
     holds: >-
       The page of a report's pictures.

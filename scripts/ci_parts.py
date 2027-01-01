@@ -45,8 +45,8 @@ tests collected the table lacks. It copies no part's failures. Where the decider
 no answer, it says that the run is full, and how the deciding step ended (ADR-067
 point 9).
 
-    python scripts/ci_parts.py run --shard 1/3
-    python scripts/ci_parts.py verdict full --slices 3
+    python scripts/ci_parts.py run --shard 1/4
+    python scripts/ci_parts.py verdict full --slices 4
 
 It needs only Python's standard library, so `checks` runs it with no project set up.
 """

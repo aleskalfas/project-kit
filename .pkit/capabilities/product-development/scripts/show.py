@@ -14,8 +14,9 @@ product choices; the intended experience, with what it answers; a quality; a pri
 argument, its support from its principle's and the product choices that act through it, worked out
 from the choices that name it; a product choice, with what it rests on and whether it is at risk; an
 exploration, with its task, its purpose, what it follows from and its reports, each waiting or not;
-a field place, with its account, its used things and its questions, each statement with the passages
-it rests on, or one used thing of it (DEC-012 points 1 and 2); the list of a field's models, or one
+a field place, with its account, its used things and its questions, each statement with how sure it
+is, worked out from the place's fact review (DEC-017 point 5), and the passages it rests on, or one
+used thing of it (DEC-012 points 1 and 2); the list of a field's models, or one
 of them, with its ties, all that is known of it, control by control, what comes across a tie and
 whose it is, and what is missing (DEC-014 points 1 to 4); what the elements of a product take after,
 each link with what it keeps of the field, an element listing its own and a used thing those that
@@ -61,7 +62,7 @@ from _lib.common.writes import Refused
 from _lib.pictures import labelled_picture, project_picture_lines
 from _lib.real_use import field_picture_lines, kept_pictures
 from _lib.real_use.models import field_comparison, field_model_lines, field_models
-from _lib.real_use.places import field_place_lines, field_places
+from _lib.real_use.places import field_place_lines, field_place_sureness, field_places
 from _lib.real_use.takes_after import takes_after, takes_after_lines, takes_after_look_lines
 from _lib.records import confirmation, fingerprint, kinds, support, uses
 from _lib.records.acting import Context
@@ -207,7 +208,9 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         _exploration(ctx, found.held, record_id, hit.record)
     elif hit.kind == ids.FIELD_PLACE_NAMESPACE:
         place = field_places.read(ctx.root, found.held, hit.record)
-        for line in field_place_lines.place_lines(place):
+        product = field_places.product_of(hit.record)
+        sureness = field_place_sureness.of_product(ctx.root, found.held, product)
+        for line in field_place_lines.place_lines(place, sureness):
             ctx.say(line)
     elif hit.kind == ids.FIELD_MODELS_NAMESPACE:
         _models(ctx, found.held, record_id)
@@ -438,7 +441,8 @@ def _used_thing(ctx: Context, found: record_lines.Seen, used: ids.UsedThing) -> 
     lines: list[str] = []
     if record is not None:
         place = field_places.read(ctx.root, found.held, record)
-        lines = field_place_lines.thing_lines(place, used.number)
+        sureness = field_place_sureness.of_product(ctx.root, found.held, used.product)
+        lines = field_place_lines.thing_lines(place, used.number, sureness)
     used_id = ids.used_thing_id(used.place, used.number)
     if record is None or not lines:
         raise Refused(f"`{found.where.path}/` holds no used thing `{used_id}`")

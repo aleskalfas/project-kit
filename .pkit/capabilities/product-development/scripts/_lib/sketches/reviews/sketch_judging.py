@@ -23,14 +23,16 @@ from _lib.research.facts import (
     fact_judging,
     fact_limits,
     fact_reviews,
+    fact_run,
     fact_verdicts,
 )
 from _lib.research.facts.fact_basis import Basis
-from _lib.research.facts.fact_judging import Case, Manner, NotJudged, Seen
+from _lib.research.facts.fact_judging import Case, Manner, Seen
 from _lib.research.facts.fact_limits import FactLimits
+from _lib.research.facts.fact_no_review import NoReview
+from _lib.research.facts.fact_run import NotJudged
 from _lib.sketches.reviews import sketch_readings
 from _lib.sketches.reviews.sketch_proposal import Proposal
-from _lib.sketches.reviews.sketch_readings import NoReview
 from _lib.sketches.reviews.sketch_reviews import Review
 
 #: How the words of a sketch are judged: by what somebody who sees only the drawing would believe,
@@ -83,9 +85,8 @@ def judged(
         return Review(fact_reviews.none_made(at, words, exc.why, str(exc)))
     except KeyboardInterrupt as exc:
         raise Refused("interrupted, so the words were not judged, and nothing was kept") from exc
-    if verdicts.dropped:
-        why = "; ".join(f"{many} {each}" for each, many in verdicts.dropped.most_common())
-        ctx.say(f"Dropped {verdicts.dropped.total()} of what the run said: {why}.")
+    for line in fact_run.dropped_lines(verdicts.dropped):
+        ctx.say(line)
     return Review(fact_reviews.made(at, words, basis, verdicts))
 
 

@@ -15,7 +15,12 @@ from _lib.common.model import Holdings, Record
 from _lib.common.reading import as_list, as_mapping
 from _lib.common.writes import Files, Refused
 from _lib.real_use import persons_yes
-from _lib.real_use.takes_after import field_said, takes_after, takes_after_look_lines
+from _lib.real_use.takes_after import (
+    field_said,
+    takes_after,
+    takes_after_contested,
+    takes_after_look_lines,
+)
 from _lib.real_use.takes_after.field_said import Field
 from _lib.real_use.takes_after.takes_after import Link
 from _lib.records.acting import Context
@@ -46,14 +51,16 @@ class Answered:
 
 def answered(entry: Mapping[str, Any], thing_id: str, field: Field) -> dict[str, Any]:
     """The link `entry` to the used thing `thing_id` as an answer of the person's leaves it: keeping
-    what the `field` now says, the models meant that are set aside with none in their stead, and no
-    gap to ask about."""
-    left = (takes_after.MODELS_SET_ASIDE, takes_after.GAPS)
+    what the `field` now says and what of that is contested, the models meant that are set aside
+    with none in their stead, and no gap to ask about."""
+    left = (takes_after_contested.CONTESTED, takes_after.MODELS_SET_ASIDE, takes_after.GAPS)
+    says = field.says(thing_id)
     models = [str(each) for each in as_list(entry.get(takes_after.MODELS))]
     gone = [each for each in models if field.models.gone(each) is not None]
     return {
         **{key: value for key, value in entry.items() if key not in left},
-        takes_after.SAID: field_said.as_data(field.says(thing_id)),
+        takes_after.SAID: field_said.as_data(says),
+        **takes_after_contested.as_data(takes_after_contested.among(says)),
         **({takes_after.MODELS_SET_ASIDE: gone} if gone else {}),
     }
 

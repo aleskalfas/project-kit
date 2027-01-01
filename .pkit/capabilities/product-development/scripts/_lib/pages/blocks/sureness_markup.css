@@ -1,0 +1,12 @@
+/* How sure something is, quiet where it stands on a site and plain to see where it does not. Each
+   state is told in words, and its look only helps to find it. */
+.sureness-markup-of{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 10px;max-width:100%;vertical-align:middle}
+.sureness-markup-state,.sureness-markup-unread{color:var(--base-soft);font-size:14px;font-weight:400}
+.sureness-markup-open{border-bottom:1px dashed}
+.sureness-markup-doubt,.sureness-markup-contested{padding:1px 8px;border:1px solid;border-radius:6px;font-weight:600}
+.sureness-markup-doubt{background:#fdf4e3;color:var(--base-doubt)}
+.sureness-markup-contested{border-width:2px;background:#fbecec;color:var(--base-warn)}
+.sureness-markup-all-left-out{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.sureness-markup-left-out{max-width:70ch;padding:8px 12px;border-left:4px double var(--base-warn)}
+.sureness-markup-entry{display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+.sureness-markup-head{color:var(--base-warn);font-size:14px}

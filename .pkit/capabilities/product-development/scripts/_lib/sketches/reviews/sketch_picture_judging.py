@@ -30,12 +30,14 @@ from _lib.research.facts import (
     fact_picture_judging,
     fact_picture_reviews,
     fact_reviews,
+    fact_run,
     fact_verdicts,
 )
 from _lib.research.facts.fact_basis import Basis
-from _lib.research.facts.fact_judging import NotJudged
 from _lib.research.facts.fact_limits import FactLimits
+from _lib.research.facts.fact_no_review import NoReview
 from _lib.research.facts.fact_picture_judging import Case, Guess, Shown
+from _lib.research.facts.fact_run import NotJudged
 from _lib.research.facts.fact_verdicts import Claim
 from _lib.sketches import sketches
 from _lib.sketches.kept_views import kept_views
@@ -50,7 +52,6 @@ from _lib.sketches.reviews import (
 from _lib.sketches.reviews.sketch_finished_pictures import Finished, NoPicture
 from _lib.sketches.reviews.sketch_picture_reviews import PictureReview
 from _lib.sketches.reviews.sketch_proposal import Proposal
-from _lib.sketches.reviews.sketch_readings import NoReview
 from _lib.sketches.reviews.sketch_reviews import Review
 from _lib.sketches.saving import sketch_folder, sketch_page, sketch_saved
 
@@ -130,9 +131,8 @@ def judged(
         return _none(at, drawing, exc.why, str(exc))
     except KeyboardInterrupt as exc:
         raise Refused("interrupted, so the pictures were not judged, and nothing was kept") from exc
-    if came.dropped:
-        why = "; ".join(f"{many} {each}" for each, many in came.dropped.most_common())
-        ctx.say(f"Dropped {came.dropped.total()} of what the run said: {why}.")
+    for line in fact_run.dropped_lines(came.dropped):
+        ctx.say(line)
     return PictureReview(
         fact_picture_reviews.made(at, drawing, basis, case, came, pictures.not_seen)
     )

@@ -15,7 +15,7 @@ from _lib.common.model import Holdings
 from _lib.common.phrasing import count
 from _lib.common.reading import as_text
 from _lib.real_use.places import field_places
-from _lib.research.facts import fact_findings, fact_reviews, fact_verdicts
+from _lib.research.facts import fact_findings, fact_quote_lines, fact_reviews, fact_verdicts
 from _lib.research.facts.fact_findings import Finding, Quote
 from _lib.sketches import sketches
 from _lib.sketches.requests import sketch_requests as requests
@@ -50,21 +50,10 @@ def summary(review: Review) -> str:
 def finding_lines(finding: Finding, indent: str) -> list[str]:
     """What `finding` says, with the words it rests on under it, and why the person went on."""
     lines = [f"{indent}{finding.name}, {finding.told}"]
-    lines += quote_lines(finding.quotes, f"{indent}  ")
+    lines += fact_quote_lines.of(finding.quotes, f"{indent}  ")
     if finding.despite is not None:
         lines.append(f"{indent}  drawn all the same: {finding.despite}")
     return lines
-
-
-def quote_lines(quotes: Iterable[Quote], indent: str) -> list[str]:
-    """The words of the sources a finding rests on, a line each."""
-    return [f"{indent}{_quoted(each)}" for each in quotes]
-
-
-def _quoted(quote: Quote) -> str:
-    of = f", of {quote.model}" if quote.model else ""
-    suspect = ", a passage that addresses an AI" if quote.addresses_an_ai else ""
-    return f"“{quote.quote}” ({quote.passage}{of}{suspect}; {quote.source})"
 
 
 def review_lines(review: Review, indent: str = "", *, listed_by: str = "") -> list[str]:

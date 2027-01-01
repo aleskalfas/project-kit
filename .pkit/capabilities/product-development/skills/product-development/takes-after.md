@@ -16,10 +16,10 @@ What a product has is often thought up from something real: an old lever, a mend
 
 **When.** The person says that something of theirs came from a real thing, as in "it should go back slowly, like that old lever", or "our class could open as that dance did". It may come up as you shape the product, look at pictures, or list what a sketch lacks. Where you only suspect it, ask once. A no holds.
 
-1. **Find the real thing** among the used things of the field places `pkit product show <product>` lists. Where none is it, offer to write it down first, as `field-places.md` says in its step 2, a dance or a repair too. Of a thing made of pieces, name the whole where what they take shows only in how the pieces work together, or where a piece beside it shows the value, and else the piece. Their own thing has to stand in the product's tree too (`sketching.md`, step 2).
+1. **Find the real thing** among the used things of the field places `pkit product show <product>` lists. Where none is it, offer to write it down first, as `field-places.md` says in its step 2, a dance or a repair too. Where nobody reviewed what is written of it, offer that first, as `fact-review.md` says at the end of its step 6: "Before your wheel rests on the old lever, I would have what we wrote of it checked." Where one website alone tells something of it, offer once to look for a second source, as `research.md` says in its step 11. Of a thing made of pieces, name the whole where what they take shows only in how the pieces work together, or where a piece beside it shows the value, and else the piece. Their own thing has to stand in the product's tree too (`sketching.md`, step 2).
 2. **Read all that is written of it,** with `pkit product show <thing>`. Where the field has models, ask which one they mean, unless they said so. None named means the thing in general.
 3. **Draft what to take, in their words:** a sentence, such as "One slow pull, then it goes back by itself". Add nothing they did not say, though it stands there.
-4. **Run the command without `--person-decided`.** It prints all that is written of the thing, and what their notes keep open there.
+4. **Run the command without `--person-decided`.** It prints all that is written of the thing, how sure each line is, and what their notes keep open there.
 5. **Show them** their words, the few things written that bear on them, whatever goes against them, each open question about it, and how many more there are. On their yes, run it again with the flag:
 
    ```
@@ -47,15 +47,16 @@ A sketch request that draws such a thing is refused until you say what its sketc
 3. **Say what was found otherwise.** Where a reading or a review of the words says otherwise than a line you show, `--otherwise <element>:<thing> <name> "<what it says>"`. The sketcher is not given that.
 4. **Show it in the proposal,** after how each thing works:
    - **What they said to take, first.**
-   - **A short line for each,** in the words that are written, with the model where it is not the one they mean, or that the source names none.
+   - **A short line for each,** in the words that are written, with the model where it is not the one they mean, or that the source names none. Say of a doubtful one that it is: that sources disagree, or that the check went against it and they kept it.
+   - **What was left out of a part though that would mislead,** beside the lines of that part. The command names it.
    - **What goes against their words, always,** given or not, and marked so. Put what was found otherwise beside its line.
    - **How many more are written,** for them to ask for, and how many were held back, since their source addresses an AI.
-   - **Once, that nobody reviewed these lines.**
+   - **Once, how sure the lines are:** how many of them no agent checked, as the command counts them, or that one checked them all, and how many stand on one site alone.
 5. **They may drop any line,** or all of it and their own words with it, `--brings-nothing-of <element>:<thing>`. The sketcher gets nothing you did not show.
 
 **Where the sketch shows a real thing too,** say what is real and what is theirs in the first lines. What the review left comes before what their own thing takes after. Say each thing once: what no source tells may stand among the answers, and need not come again with the review. The example below shows a whole one. A thing drawn as it really was is given nothing of this, though it takes after something: say so in a line.
 
-**Nothing comes of it** where what is written changed and they have not answered yet, or where the real thing was set aside. The question says so. Take their answer first (step 3), then propose the sketch.
+**Nothing comes of it** where what is written changed, or a check went against a line by now, and they have not answered yet, or where the real thing was set aside. The question says so. Take their answer first (step 3), then propose the sketch.
 
 **A sketch drawn again** proposes the same lines, as they are now written. Show them again, and what was given before and is written no longer.
 
@@ -79,6 +80,12 @@ A sketch request that draws such a thing is refused until you say what its sketc
   ```
   pkit product element change <element> --how-it-works "<words>" --answers <element>:<thing>... --why "<why>" --person-decided
   ```
+
+**Where a check went against a line** that their thing took something from, nothing was written anew, and they have to hear it all the same. Say which line, and what the source says:
+
+> Your order wheel takes after the old lever, and you said to take "one slow pull". Another agent has now checked what we wrote of the lever. It finds that the manual says so of a small machine only, not of this one. Your wheel can keep its slow pull: it is your idea. Shall it stay?
+
+A line that was doubtful already when they chose it asks for nothing, since they knew.
 
 They may do both of the last two. Until they answer, it stays listed, and no new sketch is given anything of it. Where they want to think about it, leave it, and name it again in the next briefing. Never answer in their place.
 
@@ -119,9 +126,9 @@ They say yes:
 pkit product element takes-after new bike-repair--el-007-repair-tag bike-repair--fp-001-menders-table--ut-001 --take "The mend stays in sight" --person-decided
 ```
 
-Later they ask: "Show me how she handed a coat back, and how we hand back a bicycle." The first half is how it was, and the second is theirs. You pick what the sketcher gets of the thread. The thread is a thing that is neither worked nor runs, and nothing written says how large it was. You have the passages read and your words judged, as `fact-review.md` says. Your draft had left out that she showed the mended sleeve, so you mend it and have the words judged once more. Then you write:
+Later they ask: "Show me how she handed a coat back, and how we hand back a bicycle." The first half is how it was, and the second is theirs. Somebody has to have checked what is written of the thread before the sketch rests on it. They said yes to such checks in this session, so you have the mender's table judged as it stands, and nothing goes against it. Then you pick what the sketcher gets of the thread. The thread is a thing that is neither worked nor runs, and nothing written says how large it was. You have the passages read and your words judged, as `fact-review.md` says. Your draft had left out that she showed the mended sleeve, so you mend it and have the words judged once more. Then you write:
 
-> One storyboard, four frames: how did the mender hand a coat back, and how do we hand back a bicycle? The first two show how it was: the mender, the coat and its owner are real. The last two are your idea.
+> One storyboard, four frames: how did the mender hand a coat back, and how do we hand back a bicycle? In the first two, the mender, the coat and its owner are real. The last two are your idea.
 >
 > **How she handed it back.** I asked how it ran, step by step:
 > - she turned up the mended sleeve, and the owner felt the seam (a tailor's diary)
@@ -137,7 +144,7 @@ Later they ask: "Show me how she handed a coat back, and how we hand back a bicy
 > - it showed where the coat had been mended
 > - how large it was: not written yet
 >
-> Not given, though it goes against your words: a fine coat got a thread of its own colour, so that nobody saw the mend. One more thing is written of the thread, if you ask. Nobody reviewed these lines. You may drop any.
+> Not given, though it goes against your words: a fine coat got a thread of its own colour, so that nobody saw the mend. One more thing is written of it. An agent compared these lines with their passages. You did not. Each stands on one site. You may drop any.
 >
 > 1. The mender sits at her table and wants to hand the coat back, its owner before her. The mended sleeve is turned up.
 > 2. The owner feels the seam, and pays.
@@ -152,7 +159,7 @@ On their yes, you write it, and start its sketcher as `sketching.md` says in its
 pkit product sketch request new bike-repair --slug handing-back --kind storyboard --serves bike-repair --question "How did the mender hand a coat back, and how do we hand back a bicycle?" --elements bike-repair--el-001-mender bike-repair--el-002-mended-coat bike-repair--el-003-coat-owner bike-repair--el-004-mechanic bike-repair--el-005-bicycle bike-repair--el-006-rider bike-repair--el-007-repair-tag --shows how-it-was --real bike-repair--el-001-mender "mender" --real bike-repair--el-002-mended-coat "mended coat" --real bike-repair--el-003-coat-owner "owner of the coat" --frame 1 "The mender sits at her table and wants to hand the coat back, its owner before her" bike-repair--el-002-mended-coat "its mended sleeve turned up" --frame 2 "The owner feels the seam, and pays" bike-repair--el-002-mended-coat "its mended sleeve turned up" --frame 3 "The mechanic stands by the mended bicycle, the rider before them" bike-repair--el-007-repair-tag "hanging on the wheel" --frame 4 "The rider reads the tag and rides off" bike-repair--el-007-repair-tag "still on the wheel" --brings bike-repair--el-007-repair-tag:bike-repair--fp-001-menders-table--ut-001 how-worked-7f9df8 purpose-a50b6a neither-2 --goes-against bike-repair--el-007-repair-tag:bike-repair--fp-001-menders-table--ut-001 how-worked-9fdbcb --person-decided
 ```
 
-Months later a report quotes a guild's rule: the thread went on sleeves alone, never on the front of a coat. The draft fills what was not written of the thread. It goes against "the mend stays in sight", so you say so, and on their yes write it with `--goes-against`. They answer at once: "Our tag hangs in front all the same, that is the point." You keep that as why it stays as it is:
+Months later a report quotes a guild's rule: the thread went on sleeves alone, never on the front of a coat. The draft fills what was not written of the thread, and the check finds nothing against it. It goes against "the mend stays in sight", so you say so, and on their yes write it with `--goes-against`. They answer at once: "Our tag hangs in front all the same, that is the point." You keep that as why it stays as it is:
 
 ```
 pkit product confirm bike-repair--el-007-repair-tag:bike-repair--fp-001-menders-table--ut-001 --because "Our tag hangs in front all the same, that is the point" --person-decided

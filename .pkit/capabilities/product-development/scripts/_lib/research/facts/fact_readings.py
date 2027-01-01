@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from _lib.common import layout, writes
-from _lib.common.reading import ReadError, as_mapping, read_yaml
+from _lib.common.reading import ReadError, as_mapping, as_text, read_yaml
 from _lib.common.writes import Files, Refused
 from _lib.research.facts import fact_answers, fact_questions
 from _lib.research.facts.fact_answers import Answer
@@ -50,15 +50,17 @@ _MORE = "may-say-more"
 
 @dataclass(frozen=True)
 class Reading:
-    """A reading: its product, the thing by its `name`, what it is for, and the questions `asked` of
-    it, by their kind; for each kind the passages `read` for its questions, each slug with what
-    tells whether its words changed since; the slugs of those to read `again` for it, and of those
-    that say `more` than one run gives, though each was read alone; those of them that address an
-    AI, as they were read; and the answers."""
+    """A reading: its product, the thing by its `name`, its `purpose`, what it is for, as read for a
+    sketch, and `what` it is, as read for a field place, at least one of the two; the questions
+    `asked` of it, by their kind; for each kind the passages `read` for its questions, each slug
+    with what tells whether its words changed since; the slugs of those to read `again` for it,
+    and of those that say `more` than one run gives, though each was read alone; those of them
+    that address an AI, as they were read; and the answers."""
 
     product: str
     name: str
-    purpose: str
+    purpose: str | None
+    what: str | None
     asked: Mapping[str, tuple[str, ...]]
     read: Mapping[str, Mapping[str, str]]
     again: Mapping[str, frozenset[str]] = field(default_factory=dict)
@@ -143,7 +145,8 @@ class Reading:
         return Reading(
             product=self.product,
             name=self.name,
-            purpose=self.purpose,
+            purpose=self.purpose if self.purpose is not None else later.purpose,
+            what=self.what if self.what is not None else later.what,
             asked={**self.asked, **later.asked},
             read=read,
             again=again,
@@ -302,12 +305,13 @@ def _record(reading: Reading) -> dict[str, Any]:
         key: {kind: sorted(slugs) for kind, slugs in held.items() if slugs}
         for key, held in ((_AGAIN, reading.again), (_MORE, reading.more))
     }
+    told = {"purpose": reading.purpose, "what": reading.what}
     return {
         "pkit_schema": layout.FACT_READING,
         "schema_version": _VERSION,
         "product": reading.product,
         "name": reading.name,
-        "purpose": reading.purpose,
+        **{key: words for key, words in told.items() if words is not None},
         "questions": {kind: list(asked) for kind, asked in reading.asked.items()},
         "read": {kind: dict(read) for kind, read in reading.read.items()},
         **{key: held for key, held in marked.items() if held},
@@ -317,10 +321,14 @@ def _record(reading: Reading) -> dict[str, Any]:
 
 
 def _of_record(data: Mapping[str, Any]) -> Reading:
+    purpose, what = as_text(data.get("purpose")), as_text(data.get("what"))
+    if purpose is None and what is None:
+        raise ValueError("it says neither what its thing is for nor what it is")
     return Reading(
         product=str(data["product"]),
         name=str(data["name"]),
-        purpose=str(data["purpose"]),
+        purpose=purpose,
+        what=what,
         asked={kind: tuple(asked) for kind, asked in data["questions"].items()},
         read={kind: dict(read) for kind, read in data["read"].items()},
         again={kind: frozenset(slugs) for kind, slugs in data.get(_AGAIN, {}).items()},

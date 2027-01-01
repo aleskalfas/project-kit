@@ -1,6 +1,7 @@
 """Where a draft of a field place lies between being shown and the person's yes
 (product-development DEC-012 point 3): one for each place, so a place's many statements are handed
-over once. How a draft is kept and held to what was shown is `drafts`'."""
+over once. How a draft is kept and held to what was shown is `drafts`', and what it would write over
+the files as they stand is `field_place_drafted`'s."""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from _lib.common import ids
 from _lib.common.writes import Refused
 from _lib.real_use import drafts
 from _lib.real_use.drafts import Kept
-from _lib.real_use.places import field_places
+from _lib.real_use.places import field_place_document, field_places
 
 #: The command that shows a draft of a place.
 COMMAND = "pkit product place draft"
@@ -35,6 +36,11 @@ def keep(root: Path, place_id: str, document: str, shown: Sequence[str]) -> None
     drafts.keep(root, lies_at(place_id), document, shown)
 
 
+def waits(root: Path, place_id: str) -> bool:
+    """Whether a draft of the place `place_id` waits. Raises Refused as `lies_at` does."""
+    return (root / lies_at(place_id)).is_file()
+
+
 def read(root: Path, place_id: str) -> Kept:
     """The draft kept of the place `place_id`. Raises Refused where none is, or it cannot be
     read."""
@@ -44,3 +50,20 @@ def read(root: Path, place_id: str) -> Kept:
 def remove(root: Path, place_id: str) -> None:
     """Remove the draft of the place `place_id`, where one waits."""
     drafts.remove(root, lies_at(place_id))
+
+
+def named(root: Path, product: str) -> list[tuple[str, str]]:
+    """The id of each place of `product` a draft of which waits, with the name the draft gives it.
+    One that cannot be read, or gives none, is left out: whoever asks for it is told why."""
+    found = []
+    for path in sorted((root / field_places.WORKSPACE).glob("*.json")):
+        its = ids.named(path.stem)
+        if its is None or its.kind != ids.FIELD_PLACE_NAMESPACE or its.product != product:
+            continue
+        try:
+            name = field_place_document.read(read(root, path.stem).document).name
+        except Refused:
+            continue
+        if name is not None:
+            found.append((path.stem, name))
+    return found

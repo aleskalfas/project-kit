@@ -10,7 +10,9 @@ and `pkit product place draft <place>`, the draft on standard input: show a draf
 worked, a new field place of a product or a change to one, in full, before the person says yes to it
 (product-development DEC-012 points 1 to 3). Each statement stands with the passage its sources
 quote and its page, each mark and each part not written yet in the open, and for a change what stood
-there before. `pkit product place write` then writes exactly what was shown, on the person's yes.
+there before. `pkit product place judge` then has an agent hold what it writes, or takes away,
+against what research quoted (DEC-017 point 1), and `pkit product place write` writes exactly what
+was shown, on the person's yes.
 
 Where the product has models, each statement and each mark says which it is of, *model not said* or
 *not asked yet* (DEC-014 point 2). A used thing may name the pieces it was made of, how they worked
@@ -53,6 +55,7 @@ from _lib.real_use.places import (
     field_place_drafts,
     field_place_writes,
 )
+from _lib.real_use.places.review import place_scope
 from _lib.real_use.takes_after import takes_after_lines, takes_after_writes
 from _lib.records import acting, recording
 from _lib.records.acting import Context
@@ -133,7 +136,8 @@ def parser() -> argparse.ArgumentParser:
     made = argparse.ArgumentParser(
         prog="pkit product place draft",
         description="Show a draft of a field place, how people worked at one place of a field, or "
-        "of a change to\none, each statement with its passage, before you say yes to it. The draft "
+        "of a change to\none, each statement with its passage, before it is judged and you say yes "
+        "to it. The draft "
         "is a YAML document on\nstandard input. Writes nothing of the product.",
         epilog=EXAMPLE,
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -173,6 +177,9 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         acting.without_errors(ctx, files)
         shown = field_place_draft_lines.lines(planned)
         field_place_drafts.keep(ctx.root, planned.after.id, handed, shown)
+        judged = place_scope.of_change(
+            ctx.root, held, planned.product, planned.before, planned.after
+        ).subjects
         after = held.with_record(ids.FIELD_PLACE_NAMESPACE, planned.record)
         filled = takes_after_writes.fill(files, after, planned.product)
     for line in shown:
@@ -180,10 +187,17 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     for line in takes_after_lines.fills(filled) if filled is not None else []:
         ctx.say(line)
     ctx.say()
-    ctx.say(
-        f"Nothing is written yet. {field_place_draft_lines.yes_says(planned)} Then `pkit product "
-        f"place write {planned.after.id}` writes exactly this."
-    )
+    write = f"`pkit product place write {planned.after.id}`"
+    if judged:
+        ctx.say(
+            f"Nothing is written yet. Have it judged first, `pkit product place judge "
+            f"{planned.after.id}`, once what research quoted was read for it, `pkit product "
+            f"research read-passages {planned.product} --place {planned.after.id}`. Then {write} "
+            f"writes exactly this."
+        )
+        return
+    says = field_place_draft_lines.yes_says(planned, is_reviewed=False)
+    ctx.say(f"Nothing is written yet. {says} Then {write} writes exactly this.")
 
 
 def _slug_fits(slug: str | None, *, is_place: bool) -> None:

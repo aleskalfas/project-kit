@@ -5,7 +5,7 @@ yes told it."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -24,8 +24,8 @@ from _lib.sketches.requests import sketch_requests as requests
 class Line:
     """A line a sketcher is given, in words: what it is `about`, a part of the thing, of which piece
     where it is of one, or the question nothing answers; what it `says`, that nothing does among it;
-    the question it answers, `asked`, where one was named; and what it holds for, whose model it is
-    and that it goes against what to take, `beside`."""
+    the question it answers, `asked`, where one was named; and what it holds for, whose model it is,
+    that it goes against what to take, how sure it is, and that it was left out, `beside`."""
 
     about: str
     says: str
@@ -53,18 +53,21 @@ def request_lines(held: Holdings, request: Record) -> list[str]:
             f"      to take: {_text(each, brought.TAKE)}",
             *(f"      - {_told(line)}" for line in _lines(each)),
         ]
-    return lines
+    told = _judged(given)
+    return [*lines, *([f"    {told}"] if told else [])]
 
 
 def document(held: Holdings, request: Record) -> dict[str, Any] | None:
     """What the sketch explorer shows of what the sketch request `request` brings: each link with
-    its lines, or that the file which holds them is `missing`; None where it brings nothing."""
+    its lines, and how many of these no reviewer `judged`, or that the file which holds them is
+    `missing`; None where it brings nothing."""
     if requests.takes_after(request.data) is None:
         return None
     given = _given(held, request)
     present = elements.ids_by_number(held, product_of(str(request.data["id"])))
     return {
         "missing": given is None,
+        "judged": _judged(given or ()),
         "links": [
             {
                 "element": _element(each, present),
@@ -76,6 +79,12 @@ def document(held: Holdings, request: Record) -> dict[str, Any] | None:
             for each in given or ()
         ],
     }
+
+
+def _judged(given: Iterable[Mapping[str, Any]]) -> str:
+    """How many of the lines `given` no reviewer judged."""
+    lines = (line for each in given for line in as_list(each.get(brought.LINES)))
+    return sketch_brings_lines.judged(brought.sure_of(as_mapping(each)) for each in lines)
 
 
 def _given(held: Holdings, request: Record) -> list[Mapping[str, Any]] | None:
@@ -99,19 +108,27 @@ def _lines(entry: Mapping[str, Any]) -> Iterator[Line]:
     for line in map(as_mapping, as_list(entry.get(brought.LINES))):
         question = _text(line, brought.QUESTION)
         nothing = _text(line, brought.NOTHING)
+        sure = brought.sure_of(line)
+        checked = sure.told if sure is not None else ""
         if nothing:
-            yield Line(question, brought.SAID_NOTHING.get(nothing, nothing), answered=False)
+            says = brought.SAID_NOTHING.get(nothing, nothing)
+            yield Line(question, says, beside=(checked,) if checked else (), answered=False)
             continue
         part = _text(line, brought.PART)
         piece = f", of {name}" if (name := _text(line, brought.NAME)) else ""
+        about = f"{field_places.SAID.get(part, part)}{piece}"
+        if left_out := _text(line, brought.LEFT_OUT):
+            yield Line(about, left_out, beside=(sketch_brings_lines.LEFT_OUT,))
+            continue
         holds_for = _text(line, field_places.HOLDS_FOR)
         beside = (
             f"holds for: {holds_for}" if holds_for else "",
             _text(line, brought.OF),
             "goes against what to take" if line.get(brought.GOES_AGAINST) is True else "",
+            checked,
         )
         yield Line(
-            about=f"{field_places.SAID.get(part, part)}{piece}",
+            about=about,
             says=_text(line, field_places.WORDS),
             asked=question,
             beside=tuple(filter(None, beside)),
@@ -120,9 +137,9 @@ def _lines(entry: Mapping[str, Any]) -> Iterator[Line]:
 
 def _told(line: Line) -> str:
     """The line `line` as `show` prints it."""
-    if not line.answered:
-        return f"{sketch_brings_lines.question_said(line.about)}{line.says}"
     only = f" ({'; '.join(line.beside)})" if line.beside else ""
+    if not line.answered:
+        return f"{sketch_brings_lines.question_said(line.about)}{line.says}{only}"
     question = sketch_brings_lines.question_said(line.asked)
     return f"{question}{line.about}, {quoted(line.says)}{only}"
 

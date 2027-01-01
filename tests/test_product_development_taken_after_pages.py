@@ -18,7 +18,7 @@ import pytest
 
 from tests import product_development_world as pd
 from tests.product_development_brings import LINKS_FILE, ORDER, SKETCH, brought_file, cafe
-from tests.product_development_field_place import LEVER, PLACE
+from tests.product_development_field_place import LEVER, PLACE, lay
 from tests.product_development_models import (
     FAEMA,
     GAGGIA,
@@ -27,8 +27,10 @@ from tests.product_development_models import (
     PUMP,
     SHOWED,
     said_of,
+    side,
 )
 from tests.product_development_pages import WINDOWS, amiss_in
+from tests.product_development_place_review import judgeable, reviewed
 from tests.product_development_viewer import PRODUCT
 from tests.product_development_world import DECIDED, World, ok
 from tests.test_product_development_browser import shared_browser_in
@@ -188,7 +190,7 @@ def test_each_part_the_field_says_otherwise_of_is_an_item_with_both_sides(
             "Model not asked yet",
             "It now says",
             "“It was pushed up by hand.”",
-            "Holds for: Machines of 1961 · of Gaggia Classica; Faema E61",
+            "Holds for: Machines of 1961 · of Gaggia Classica; Faema E61 · not reviewed",
             LEVER,
         ]
         assert not [each for each in said if "the field says otherwise" in each]
@@ -198,13 +200,44 @@ def test_each_part_the_field_says_otherwise_of_is_an_item_with_both_sides(
         ]
 
 
+def test_a_statement_contested_since_is_an_item_with_how_sure_it_is(
+    here: World, shared: Any
+) -> None:
+    links(here, WHEEL, LEVER)
+    flew = "Let go too early, it flew up."
+    [at] = [at for at, each in judgeable(here, PLACE).items() if each.words == flew]
+    reviewed(here, PLACE, {at: {"verdict": "contradicted"}})
+    page = explored(here, shared)
+    for at in ("looks", WHEEL_LEVER):
+        goes(page, at)
+        assert after(page.ask(MAIN), "Brewing lever, what went wrong", 4) == [
+            "A review now goes against this, and did not when you last answered.",
+            *("It says", f"“{flew}”", "Model not asked yet · contested"),
+        ]
+    assert page.messages == []
+
+
+def test_what_was_left_out_shows_beside_the_lines_of_its_part(here: World, shared: Any) -> None:
+    place = side()
+    counted = "The barista counted to four before letting go."
+    left = {"part": "how-worked", "words": counted, "why": "Nobody draws the barista"}
+    left |= {"by": pd.PERSON, "at": "2027-01-02T10:00:00+01:00"}
+    place["used-things"][0]["left-out"] = [left]
+    lay(here, place)
+    wheel_brings(here, "a spring drove it back up")
+    page = explored(here, shared)
+    goes(page, ORDER)
+    told = page.ask(PART, "What its elements take after")
+    assert after(told, counted, 1) == ["Left out, though it would mislead"]
+
+
 def test_a_piece_no_longer_one_and_a_gap_the_person_is_asked_about_say_so(
     here: World, shared: Any
 ) -> None:
     links(here, WHEEL, PRESSING)
     links(here, NOTE, LEVER)
     drafts_a_gap(here)
-    ok(here, "place_write", PLACE, "--goes-against", f"{NOTE}:{LEVER}", DECIDED)
+    ok(here, "place_write", "--unreviewed", PLACE, "--goes-against", f"{NOTE}:{LEVER}", DECIDED)
     written(here, PLACE, {"used-things": [{"number": 5, "pieces": [MOVED, SHOWED]}]})
     page = explored(here, shared)
     goes(page, "looks")
@@ -245,14 +278,16 @@ def test_a_request_and_its_sketch_show_each_line_the_sketcher_was_given(
         goes(page, at)
         said = page.ask(PART, "What its elements take after")
         assert after(said, "What its elements take after", 1) == [
-            "What the sketcher was given. No reviewer judged these lines."
+            "What the sketcher was given. No reviewer judged any of the 2 lines that can be judged."
         ]
         assert after(said, "Takes after: Brewing lever", 1) == [f"To take: “{PULL}”"]
         assert after(said, "How it was worked or ran", 2) == [
             "It was pulled down, and a spring drove it back up.",
-            "Holds for: Machines with a spring · model not asked yet",
+            "Holds for: Machines with a spring · model not asked yet · not reviewed",
         ]
-        assert after(said, "What showed the effect", 1) == ["Not found in what research kept"]
+        assert after(said, "What showed the effect", 2) == [
+            *("Not found in what research kept", "Not reviewed")
+        ]
         assert UNREAD not in said
 
 

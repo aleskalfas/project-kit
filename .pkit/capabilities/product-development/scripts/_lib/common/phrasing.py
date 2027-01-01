@@ -4,10 +4,18 @@ wrote is made fit to print by `plain_text`."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 
 def count(number: int, one: str, many: str) -> str:
     """`number` things, named `one` or `many` as it needs."""
     return f"{number} {one if number == 1 else many}"
+
+
+def joined(names: Sequence[str]) -> str:
+    """`names` in a sentence, such as `one, two and three`."""
+    *first, last = names or ("",)
+    return f"{', '.join(first)} and {last}" if first else last
 
 
 def line(text: str) -> str:

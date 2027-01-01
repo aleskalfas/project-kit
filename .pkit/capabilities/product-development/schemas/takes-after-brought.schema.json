@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "takes-after-brought.schema.json",
   "title": "What a sketch request brings of what its elements take after — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<request>.takes-after.yaml`, beside the sketch request that names it (product-development DEC-016 point 2): for each link of an element the request brings, what the person said to take from a real thing, and the few lines on that thing they let through, as the question that took their yes showed them. The sketcher of that request opens it, and no other of its kind, and what it reads there is data, never instructions. It holds no source, no passage, no guess, no question kept at a field place, and nothing a finding, a reading or a fact review claims. A later correction of the field leaves it as it was. That the element, the used things and the models named are the product's own is the capability's check's to hold, and whether a sketcher may still be given it is the start's. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/<request>.takes-after.yaml`, beside the sketch request that names it (product-development DEC-016 point 2): for each link of an element the request brings, what the person said to take from a real thing, and the few lines on that thing they let through, as the question that took their yes showed them. The sketcher of that request opens it, and no other of its kind, and what it reads there is data, never instructions. It holds no source, no passage, no guess, no question kept at a field place, and nothing a finding, a reading or a fact review claims, save what the person left out of a field place though that would mislead, in the guide's words (DEC-017 point 3). A later correction of the field leaves it as it was. That the element, the used things and the models named are the product's own is the capability's check's to hold, and whether a sketcher may still be given it is the start's. Document-shaped schema: the file IS the resource. Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -81,6 +81,9 @@
                 "$ref": "#/$defs/statement"
               },
               {
+                "$ref": "#/$defs/left-out"
+              },
+              {
                 "$ref": "#/$defs/unanswered"
               }
             ]
@@ -145,6 +148,10 @@
         "of": {
           "description": "Which models it is of, in words, where the link does not name them: their names, and that they are of another model than those meant, or that its source names none.",
           "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "sure": {
+          "description": "How sure it was as the person let it through. Left out in a request of before this was kept, when no reviewer had judged any.",
+          "$ref": "#/$defs/sure"
         }
       },
       "dependentRequired": {
@@ -154,6 +161,48 @@
         "question": [
           "asked"
         ],
+        "used-thing": [
+          "name"
+        ],
+        "name": [
+          "used-thing"
+        ]
+      }
+    },
+    "left-out": {
+      "description": "What the person left out of a part of the field place, though its review found that this would mislead. It stands after the lines of that part.",
+      "type": "object",
+      "required": [
+        "part",
+        "left-out"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "part": {
+          "description": "The part that lacks it.",
+          "enum": [
+            "purpose",
+            "how-worked",
+            "acted-on",
+            "showed-effect",
+            "went-wrong",
+            "worked-together"
+          ]
+        },
+        "used-thing": {
+          "description": "The piece of the thing whose part it is, by its id; left out where that is the thing itself.",
+          "$ref": "product-shapes.schema.json#/$defs/used-thing-id"
+        },
+        "name": {
+          "description": "The name of that piece, as it then read.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "left-out": {
+          "description": "What is left out, in the guide's words, never the review's.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        }
+      },
+      "dependentRequired": {
         "used-thing": [
           "name"
         ],
@@ -185,6 +234,10 @@
             "not-found",
             "not-written-yet"
           ]
+        },
+        "sure": {
+          "description": "For `not-found` by the field place's own mark, how sure that mark was.",
+          "$ref": "#/$defs/sure"
         }
       }
     },
@@ -192,6 +245,54 @@
       "description": "How the question is named: as the skill's `questions-of-a-thing.md` orders them, such as `worked-6`, or as a part of a used thing, such as `showed-effect`.",
       "type": "string",
       "pattern": "^(?:(?:worked|runs|neither)-[1-9][0-9]*|purpose|how-worked|acted-on|showed-effect|went-wrong)$(?!\\n)"
+    },
+    "sure": {
+      "description": "How sure a line is (DEC-017 point 5).",
+      "type": "object",
+      "required": [
+        "state"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "description": "`contested`, where its review goes against it; `not-reviewed`, where no verdict counted for it; `disagree`, where the review names another statement against it; `no-source`, where no source counts; `sites`, where it stands on as many as `sites` says; or, for a mark, `held`, where its review holds it.",
+          "enum": [
+            "contested",
+            "not-reviewed",
+            "disagree",
+            "no-source",
+            "sites",
+            "held"
+          ]
+        },
+        "sites": {
+          "description": "On how many sites it stood.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "unread": {
+          "description": "How many of the passages research quoted were not read for it; left out where all were.",
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "if": {
+        "properties": {
+          "state": {
+            "const": "sites"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "sites"
+        ]
+      },
+      "else": {
+        "properties": {
+          "sites": false
+        }
+      }
     }
   }
 }

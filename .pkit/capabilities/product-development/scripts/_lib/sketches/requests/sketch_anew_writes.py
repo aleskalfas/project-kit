@@ -16,6 +16,7 @@ from _lib.common.reading import as_list
 from _lib.common.writes import Refused
 from _lib.records import kinds
 from _lib.records.elements import element_values
+from _lib.records.words import words_of
 from _lib.sketches import sketches
 from _lib.sketches.kept_views import kept_views
 from _lib.sketches.kept_views.kept_views import View
@@ -83,7 +84,7 @@ def _changed(
         if requests.CHANGES_ONE.ids(named)[0] in requests.drawn_anew({requests.CHANGED: found}):
             raise Refused(f"`{element_id}` is given twice to `--change`")
         words, *views = more or [""]
-        words = sketch_request_writes.words_of("--change", words)
+        words = words_of("--change", words)
         showing = known.showing(element_id)
         if not showing:
             raise Refused(

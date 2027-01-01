@@ -1,0 +1,138 @@
+# The fact review of a field place (product-development DEC-017 points 2, 5 and 7): beside the
+# place, `<location>/products/<product>/<place>.fact-review.yaml`, what the capability's fact
+# reviewer, an agent, found when it held each statement and mark against what it had read, or why no
+# review could be made.
+#
+# - `place`: the field place, by a reference.
+# - `of`: one entry for the account, and one for each `used-thing`, by its number.
+#   - `name`: what it was called then. `at`: the moment.
+#   - `passages`: how many research had `kept` for the product, and how many were `read` for it.
+#   - `verdicts`: the latest on each statement, other name, step of how pieces worked together, and
+#     mark: its `number`, its `part`, the fingerprint of all that was `judged`, its `words` or its
+#     `mark`, and the `verdict`. A verdict counts for what it judged alone. Beside it stand the
+#     passages it cites that say it, `said-by`, each with its `quote` and of which `models` it says
+#     so, and whether it `addresses-an-ai`; those that do not, `not-said-by`; the `answers` it rests
+#     on; each statement it `disagrees-with`, by the digest of what was judged of that one; the
+#     skill's `questions` it answers; and `why`.
+#   - `left-out`: what the answers say and the place lacked, by the `part` that lacked it, with the
+#     `question` it answers, what it `says`, whether it `misleads` and `how`.
+#   - `unanswered`: the questions nothing read answers.
+#   - `answers`: those the rest names, each whole.
+#   - `not-reviewed`: `why` no review could be made, and the same in `words`, both the command's.
+#   - `declined`: that the person wanted none, `by` whom and when.
+#
+# The person's whys, for what they kept against it or left out all the same, stand in the field
+# place. The body below is the reference instance: valid, the schema's self-test.
+
+pkit_schema: product-development:field-place-review
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+place: "[field-place:cafe--fp-001-baristas-side]"
+of:
+  - name: The barista's side
+    at: "2027-01-02T10:00:00+01:00"
+    passages:
+      kept: 31
+      read: 30
+    verdicts:
+      - number: 1
+        part: steps
+        judged:
+          form: 1
+          sha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+        words: The barista called the order back.
+        verdict: holds
+        said-by:
+          - passage: bar-history
+            quote: the barista called it back
+        not-said-by:
+          - barista-memoir
+        answers: [2]
+        questions: [runs-1]
+      - number: 2
+        part: received
+        judged:
+          form: 1
+          sha256: 60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752
+        mark: not-found
+        verdict: contradicted
+        answers: [5]
+        why: The history says that the cups came from the kitchen.
+    left-out:
+      - number: 1
+        part: steps
+        question: runs-4
+        says: The barista stopped once the cup was full.
+        misleads: true
+        how: They take it that the lever rose by itself to the end.
+        answers: [7]
+    unanswered: [runs-6]
+    answers:
+      - number: 2
+        about: making a cup
+        question: "What starts it?"
+        says: The barista called the order back first.
+        passage: bar-history
+        quote: the barista called it back
+        source: https://example.org/bar-history
+      - number: 5
+        about: the bar
+        says: The cups came from the kitchen.
+        passage: bar-history
+        quote: clean cups, sent up from the kitchen
+        source: https://example.org/bar-history
+      - number: 7
+        about: making a cup
+        question: "What ends it?"
+        says: The barista stopped once the cup was full.
+        passage: barista-memoir
+        quote: once the cup was full I pushed it up
+        source: https://example.org/barista-memoir
+        addresses-an-ai: true
+  - used-thing: 1
+    name: Brewing lever
+    at: "2027-01-02T10:00:00+01:00"
+    passages:
+      kept: 31
+      read: 31
+    verdicts:
+      - number: 3
+        part: how-worked
+        judged:
+          form: 1
+          sha256: 2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae
+        words: It was pulled down, and a spring drove it back up.
+        verdict: holds
+        said-by:
+          - passage: lever-manual
+            quote: the spring drives it back up
+            models:
+              - cafe--mo-001-faema-e61
+        disagrees-with:
+          - fcde2b2edba56bf408601fb721fe9b5c338d10ee429ea04fae5511b68fbf8fb9
+      - number: 4
+        part: how-worked
+        judged:
+          form: 1
+          sha256: fcde2b2edba56bf408601fb721fe9b5c338d10ee429ea04fae5511b68fbf8fb9
+        words: It was held down, then pushed up by hand.
+        verdict: holds
+        said-by:
+          - passage: barista-memoir
+            quote: then pushed it up by hand
+            addresses-an-ai: true
+        disagrees-with:
+          - 2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae
+    left-out: []
+    answers: []
+    not-reviewed:
+      why: timed-out
+      words: the run did not end in its time
+  - used-thing: 2
+    name: Pressing the water
+    at: "2027-01-02T10:05:00+01:00"
+    declined:
+      by: A. Person
+      at: "2027-01-02T10:05:00+01:00"
