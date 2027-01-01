@@ -1,0 +1,161 @@
+"""The boxes and cards of a sketch's layers (product-development DEC-018 points 2, 4 and 5), each
+written whole into the page, unseen, as a template its scripts copy. So every word of a request, a
+review or a sketcher is written once, here, as text, and no script writes one. Each box and card
+says of which thing it is and, in a storyboard, in which frame."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Iterator
+from html import escape
+
+from _lib.application.sketch_layers.layer_document import Document, Frame, Rests, Thing
+from _lib.application.sketch_layers.layer_statements import Statement, least_sure_first
+from _lib.pages.base.page_text import line, text
+from _lib.pages.sketch_layers import layer_evidence, layer_signs
+from _lib.pages.sketch_layers.layer_evidence import WHOLE
+
+
+def templates(document: Document) -> str:
+    """Every box and card of `document`."""
+    evidence = document.rests is Rests.EVIDENCE
+    made: list[str] = []
+    for thing in document.things:
+        for frame in thing.frames:
+            if thing.has_a_box:
+                made.append(_template("box", thing.key, frame, _box(thing, frame)))
+                made.append(
+                    _template("card", thing.key, frame, _of_thing(thing, frame, evidence=evidence))
+                )
+    made += [
+        _template("card", each.key, each.number, _of_frame(each))
+        for each in document.frames
+        if each.said
+    ]
+    if document.signal is not None:
+        made.append(_template("card", WHOLE, None, _of_the_whole(document)))
+    return "".join(made)
+
+
+def _template(what: str, key: str, frame: int | None, held: str) -> str:
+    at = "" if frame is None else str(frame)
+    return f'<template data-{what}="{key}" data-in="{at}">{held}</template>'
+
+
+def _box(thing: Thing, frame: int | None) -> str:
+    signal = thing.signal(frame)
+    sign = (
+        layer_signs.of_extent(thing.origin)
+        if thing.origin is not None
+        else layer_signs.of_signal(signal)
+    )
+    doubtful = ' data-look=""' if signal is not None and signal.look else ""
+    signless = "" if sign else ' data-signless=""'
+    idea = "An idea. " if thing.is_an_idea else ""
+    words = f"{idea}{thing.purpose}".strip()
+    said = f'<span class="sketch-layers-words" dir="auto">{text(words)}</span>' if words else ""
+    return (
+        f'<button type="button" class="sketch-layers-box" data-to="{thing.key}"'
+        f'{doubtful}{signless} aria-expanded="false">'
+        f'<span class="sketch-layers-name">{text(thing.name)}</span>{sign}'
+        f'<i class="sketch-layers-more" aria-hidden="true">i</i>{said}</button>'
+    )
+
+
+def _of_thing(thing: Thing, frame: int | None, *, evidence: bool) -> str:
+    sign = (
+        layer_signs.of_extent(thing.origin)
+        if thing.origin is not None
+        else layer_signs.of_signal(thing.signal(frame))
+    )
+    purpose = f"<p>{text(thing.purpose)}</p>" if thing.purpose else ""
+    does = "".join([purpose, *_does(thing)])
+    rests = "".join(
+        [
+            _said(thing.said_in(frame)) or purpose,
+            layer_evidence.origin(thing),
+            _changed(thing),
+            layer_evidence.made_up(thing),
+            _to_the_section(thing.key, evidence=evidence),
+        ]
+    )
+    return _card(text(thing.name), sign, does, rests)
+
+
+def _does(thing: Thing) -> Iterator[str]:
+    """How the thing works, the person's notes on it, and a button for each state it can be shown
+    in."""
+    if thing.how:
+        yield f'<p dir="auto">{text(thing.how)}</p>'
+    yield from (f'<p dir="auto">Your note: {text(each)}</p>' for each in thing.notes)
+    if thing.states:
+        buttons = "".join(
+            f'<button type="button" class="sketch-layers-press" data-of="{thing.key}" '
+            f'data-state="{escape(each)}">{text(each.replace("-", " "))}</button>'
+            for each in thing.states
+        )
+        yield f'<div class="sketch-layers-row"><span>Show it:</span>{buttons}</div>'
+
+
+def _of_frame(frame: Frame) -> str:
+    rests = _said(frame.said) + _to_the_section(frame.key, evidence=True)
+    title = f"Picture {frame.number}: {text(frame.caption)}"
+    return _card(title, layer_signs.of_signal(frame.signal), rests, rests)
+
+
+def _of_the_whole(document: Document) -> str:
+    """What is said of the sketch as a whole, and which of its things and frames to look at."""
+    look = [
+        *((each.key, each.name) for each in document.things if _to_look_at(each)),
+        *(
+            (each.key, f"Picture {each.number}")
+            for each in document.frames
+            if each.signal is not None and each.signal.look
+        ),
+    ]
+    buttons = "".join(
+        f'<button type="button" class="sketch-layers-press" data-to="{key}">{text(name)}</button>'
+        for key, name in look
+    )
+    rests = "".join(
+        [
+            *(f"<p>{line(each)}</p>" for each in document.opens if not document.reviewed),
+            _said(document.said),
+            f'<div class="sketch-layers-row"><span>Look at:</span>{buttons}</div>' if look else "",
+            _to_the_section("all", evidence=True),
+        ]
+    )
+    sign = layer_signs.of_signal(document.signal)
+    return _card("The sketch as a whole", sign, rests, rests)
+
+
+def _to_look_at(thing: Thing) -> bool:
+    signals = (thing.signal(frame) for frame in thing.frames)
+    return thing.has_a_box and any(each is not None and each.look for each in signals)
+
+
+def _card(title: str, sign: str, does: str, rests: str) -> str:
+    """A card: what it holds while the layer of what things do is on, and else."""
+    return (
+        f'<div class="sketch-layers-card-head"><h2 class="sketch-layers-card-name" tabindex="-1" '
+        f'dir="auto">{title}</h2>{sign}<button type="button" class="sketch-layers-shut" '
+        'aria-label="Close">×</button></div>'
+        f'<div class="sketch-layers-does">{does}</div>'
+        f'<div class="sketch-layers-rests">{rests}</div>'
+    )
+
+
+def _said(said: Iterable[Statement]) -> str:
+    return "".join(layer_evidence.statement(each, quotes=False) for each in least_sure_first(said))
+
+
+def _changed(thing: Thing) -> str:
+    if not thing.changed:
+        return ""
+    return '<p class="sketch-layers-quiet">Its words changed since the sketch was drawn.</p>'
+
+
+def _to_the_section(key: str, *, evidence: bool) -> str:
+    words = "See the sources" if evidence else "See where it comes from"
+    return (
+        f'<a class="sketch-layers-way" href="#{layer_evidence.anchor(key)}" data-go="">{words}</a>'
+    )

@@ -1,0 +1,19 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A sketch is shown to you with its layers (#4443, DEC-018). `pkit product
+  sketch show <sketch>` builds a page and opens it. Say you look at an oil lamp.
+  A box at each thing gives its name and what it is for, such as "Wick: draws
+  the oil up to the flame". Beside the name, two bars say that two websites or
+  more say those words, one bar that one does, empty bars that none does, and a
+  question mark that nobody checked. An exclamation mark says that something
+  told of the wick is less sure. Tap the box, and a card tells what. From there
+  you come to the quotes and their websites, and back. Two more layers show the
+  drawing alone, and only what each thing does. A sketch of your own idea has
+  circles instead, for how much of a thing comes from something real. They read
+  "not said yet" for now. The page works on a phone and in print, loads nothing,
+  and leaves the saved sketch as it is. `pkit product pictures <sketch>
+  --layers` makes pictures of it to send. Without `--layers`, the pictures are
+  as they were.

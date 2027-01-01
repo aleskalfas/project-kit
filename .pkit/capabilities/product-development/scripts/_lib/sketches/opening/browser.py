@@ -733,13 +733,16 @@ class Page:
         quads = self._call("DOM.getContentQuads", "quads", objectId=element)
         return tuple(((q[0], q[1]), (q[2], q[3]), (q[4], q[5]), (q[6], q[7])) for q in quads)
 
-    def picture(self, clip: tuple[float, float, float, float] | None = None) -> bytes:
+    def picture(
+        self, clip: tuple[float, float, float, float] | None = None, *, sharp: int = 1
+    ) -> bytes:
         """A PNG of the window, or of `clip`: a part of the page by its left, top, width and height,
-        in px from the page's top left, past the window where it reaches past it."""
+        in px from the page's top left, past the window where it reaches past it, each of them drawn
+        by `sharp` pixels each way."""
         asked: dict[str, Any] = {"format": "png"}
         if clip is not None:
             left, top, width, height = clip
-            box = {"x": left, "y": top, "width": width, "height": height, "scale": 1}
+            box = {"x": left, "y": top, "width": width, "height": height, "scale": sharp}
             # Asked only where it is needed, since the browser lays the page out anew for it.
             beyond = left + width > self._window[0] or top + height > self._window[1]
             asked |= {"clip": box, "captureBeyondViewport": beyond}

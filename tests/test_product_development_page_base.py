@@ -183,6 +183,34 @@ def test_a_page_that_finds_runs_the_one_script_its_policy_names_and_loads_nothin
     assert shared.open(changed).ask("() => document.title") == "Bicycles"
 
 
+def test_a_page_that_works_runs_no_script_but_its_own_and_those_it_says_its_frame_holds(
+    shared: Any,
+) -> None:
+    own, framed = "document.title = 'Bells';\n", "document.title = 'Framed';"
+    pressed = "document.title = 'Pressed'"
+    scripts = page_base.FramedScripts((framed,), (pressed,))
+    body = f'<main><button onclick="{pressed}">Ring</button></main>'
+    works = page_base.works("Bicycles", body, own, "", scripts)
+    admitted = policy(works).pop("script-src", "")
+    assert "'unsafe-inline'" not in admitted and admitted.count("'sha256-") == 3
+    assert policy(works) == {
+        **policy(page_base.works("Bicycles", body, own, "")),
+        "script-src": admitted,
+    }
+    planted = "<script>document.title = 'Other';</script>"
+    named = f"<script>{framed}</script>"
+    for more, title in (("", "Bells"), (planted, "Bells"), (named, "Framed")):
+        page = shared.open(works.replace("</body>", f"{more}</body>"))
+        assert page.ask("() => document.title") == title
+        page.ask("() => document.querySelector('button').click()")
+        assert page.ask("() => document.title") == "Pressed"
+    # Without one that stands in an attribute, none may.
+    bare = page_base.works("Bicycles", body, own, "", page_base.FramedScripts((framed,), ()))
+    page = shared.open(bare)
+    page.ask("() => document.querySelector('button').click()")
+    assert page.ask("() => document.title") == "Bells"
+
+
 def test_a_page_that_works_is_held_as_the_saved_sketches_that_play_in_it_are() -> None:
     assert sketch_page.POLICY == page_base.WORKS
 

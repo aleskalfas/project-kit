@@ -69,6 +69,11 @@ class ElementWords:
         return self.by_part.get(elements.PURPOSE, "")
 
     @property
+    def how_it_works(self) -> str:
+        """How the element works, empty where that is not said."""
+        return self.by_part.get(elements.HOW_IT_WORKS, "")
+
+    @property
     def placed(self) -> tuple[tuple[str, str], ...]:
         """Everything said, each with the place it has among the words of a request."""
         number = ids.drawn_number(self.element)
