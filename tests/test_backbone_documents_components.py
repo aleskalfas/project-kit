@@ -21,7 +21,7 @@ from typing import Any
 import pytest
 
 from project_kit import agent_confinement as confinement
-from project_kit import agent_runs, run_rules
+from project_kit import agent_runs, run_rules, working_commands, working_runs
 from project_kit import capability_plans as plans
 from project_kit import connections as cx
 from project_kit import declared_rule_sets as drs
@@ -35,6 +35,7 @@ from project_kit.manifest import (
 from tests.adopter_repo import GitRepo, MakeAdopterRepo
 from tests.backbone_documents import JSON_OPTION, document_of, invoke
 from tests.document_contracts import Contract, Form, check
+from tests.test_backbone_documents_kept_clones import CLONE_CHECK_KEYS, every_clone_check
 
 PLAN_OPTION = "--plan"
 _ORIGINS = (ORIGIN_KIT_SHIPPED, ORIGIN_INCUBATED_IN_REPO, ORIGIN_EXTERNALLY_SOURCED)
@@ -551,6 +552,7 @@ AGENTS_RULES = Contract(
         "answer": Form(
             keys={
                 "schema_version": "int",
+                "form": "str",
                 "rules_of": "str",
                 "refused": "str|null",
                 **_rule_keys("allow"),
@@ -567,10 +569,11 @@ AGENTS_RULES = Contract(
             }
         )
     },
-    sets={"held[].how": frozenset(_HOW_HELD)},
+    sets={"held[].how": frozenset(_HOW_HELD), "form": frozenset({"confined", "working"})},
 )
 
 _FIX_DRIFT = "project-management:fix-drift"
+_BUILD_TASK = "project-management:build-task"
 
 
 def _every_rule() -> run_rules.RunProjection:
@@ -595,50 +598,68 @@ def test_the_run_rules_document_holds_its_contract(
     make_adopter_repo(capabilities=("project-management",))
     projected = document_of(invoke("agents", "rules", _FIX_DRIFT, JSON_OPTION))
     refused = document_of(invoke("agents", "rules", "project-management:nothing", JSON_OPTION))
+    working = document_of(invoke("agents", "rules", _BUILD_TASK, JSON_OPTION))
     assert projected["refused"] is None and refused["refused"], (projected, refused)
+    assert (projected["form"], working["form"]) == ("confined", "working")
     monkeypatch.setattr(run_rules, "view", lambda *args: _every_rule())
     every = document_of(invoke("agents", "rules", _FIX_DRIFT, JSON_OPTION))
-    check(AGENTS_RULES, {"answer": [projected, refused, every]})
+    check(AGENTS_RULES, {"answer": [projected, refused, working, every]})
 
 
 # --- `pkit agents run --json` ------------------------------------------------------------------
+
+#: The keys every form of a run prints, with the types they may take in each.
+_RUN_KEYS = {
+    "schema_version": "int",
+    "agent": "str",
+    "runner": "str|null",
+    "ending": "str",
+    "exit_code": "int|null",
+    "output": "str",
+    "diagnostics": "str",
+    "reason": "str",
+    "refused_calls": "list",
+    "refused_calls[]": "object",
+    "refused_calls[].tool": "str",
+    "refused_calls[].input": "str",
+    "confined": "bool",
+    "commit": "str|null",
+    "check": "object|null",
+    "check.verdict": "str",
+    "check.changes": "list",
+    "check.changes[]": "str",
+    "files": "str|null",
+    "excluded": "list",
+    "refusal_cause": "str|null",
+}
 
 AGENTS_RUN = Contract(
     name="pkit agents run --json",
     version=1,
     forms={
-        "run": Form(
+        "run": Form(keys={**_RUN_KEYS, "excluded[]": "list", "excluded[][]": "str"}),
+        "working run": Form(
             keys={
-                "schema_version": "int",
-                "agent": "str",
-                "runner": "str|null",
-                "ending": "str",
-                "exit_code": "int|null",
-                "output": "str",
-                "diagnostics": "str",
-                "reason": "str",
-                "refused_calls": "list",
-                "refused_calls[]": "object",
-                "refused_calls[].tool": "str",
-                "refused_calls[].input": "str",
-                "confined": "bool",
-                "commit": "str|null",
-                "check": "object|null",
-                "check.verdict": "str",
-                "check.changes": "list",
-                "check.changes[]": "str",
-                "files": "str|null",
-                "excluded": "list",
-                "excluded[]": "list",
-                "excluded[][]": "str",
-                "refusal_cause": "str|null",
+                **_RUN_KEYS,
+                "form": "str",
+                "task": "str",
+                "run_id": "str|null",
+                "clone": "str|null",
+                "session_id": "str|null",
+                "refused_calls[].build_denies": "str",
+                "refused_calls_unread": "str|null",
+                "causes": "list",
+                "causes[]": "str",
+                **{f"check.{key}": kinds for key, kinds in CLONE_CHECK_KEYS.items()},
             }
-        )
+        ),
     },
     sets={
         "ending": frozenset({"finished", "not-started", "timed-out", "refused", "no-answer"}),
         "check.verdict": frozenset({"clean", "breach", "not-run"}),
         "refusal_cause": frozenset({"run-folder"}),
+        "form": frozenset({"working"}),
+        "refused_calls[].build_denies": frozenset({"refused", "not-refused", "cannot-tell"}),
     },
 )
 
@@ -662,6 +683,38 @@ def _ended(ending: str, check: confinement.Check | None) -> agent_runs.AgentRun:
     )
 
 
+def _working_documents() -> list[dict[str, Any]]:
+    """A working run that ended, with all its parts, and one refused before it started."""
+    marks = ("refused", "not-refused", "cannot-tell")
+    ended = dataclasses.replace(
+        _ended(agent_runs.FINISHED, None),
+        confined=False,
+        commit=None,
+        files=None,
+        excluded=(),
+        refused_calls=tuple(
+            {"tool": "Bash", "input": "git push", "build_denies": mark} for mark in marks
+        ),
+    )
+    whole = working_runs.WorkingRun(
+        ended,
+        "412",
+        run_id="a-run",
+        clone="/clones/412",
+        session_id="a-session",
+        check=every_clone_check(),
+        refused_calls_unread="the report cannot be read",
+    )
+    refused = working_runs.WorkingRun(
+        agent_runs.AgentRun(
+            "critic", agent_runs.REFUSED, reason="no runner", refusal_cause=confinement.RUN_FOLDER
+        ),
+        "412",
+        causes=("no runner",),
+    )
+    return [json.loads(working_commands.render(ran)) for ran in (whole, refused)]
+
+
 def test_the_agent_run_document_holds_its_contract(
     make_adopter_repo: MakeAdopterRepo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -683,7 +736,7 @@ def test_the_agent_run_document_holds_its_contract(
     ]
     check(
         AGENTS_RUN,
-        {"run": [unconfined, confined, *built]},
+        {"run": [unconfined, confined, *built], "working run": _working_documents()},
         enumerations={
             "ending": agent_runs.ENDINGS,
             "check.verdict": (confinement.CLEAN, confinement.BREACH, confinement.NOT_RUN),
