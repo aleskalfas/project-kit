@@ -1,6 +1,7 @@
 """Where a draft of a field place lies between being shown and the person's yes
 (product-development DEC-012 point 3): one for each place, so a place's many statements are handed
-over once. How a draft is kept and held to what was shown is `drafts`'."""
+over once. How a draft is kept and held to what was shown is `drafts`', and what it would write over
+the files as they stand is `field_place_drafted`'s."""
 
 from __future__ import annotations
 

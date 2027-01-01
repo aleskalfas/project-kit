@@ -46,19 +46,15 @@ from datetime import date, datetime
 
 from _lib.application import running
 from _lib.common import ids, numbering, writes
-from _lib.common.model import Holdings
 from _lib.common.writes import Files
 from _lib.real_use import drafts
-from _lib.real_use.drafts import Kept
 from _lib.real_use.places import (
     field_place_commits,
-    field_place_document,
     field_place_draft_lines,
+    field_place_drafted,
     field_place_drafts,
     field_place_waiting,
-    field_place_writes,
 )
-from _lib.real_use.places.field_place_writes import Planned
 from _lib.real_use.takes_after import takes_after_gaps, takes_after_lines, takes_after_writes
 from _lib.records import acting, look, recording
 from _lib.records.acting import Context
@@ -101,7 +97,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         kept = field_place_drafts.read(ctx.root, place_id)
         files = Files(ctx.root, writes.for_writing(ctx.root))
         held = recording.held(files)
-        planned = _planned(ctx, files, held, place_id, kept)
+        planned = field_place_drafted.planned(ctx, files, held, place_id, kept)
         shown = field_place_draft_lines.lines(planned)
         if drafts.digest(shown) != kept.shown:
             raise drafts.shown_otherwise(place_id, field_place_drafts.COMMAND)
@@ -133,22 +129,6 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             ctx.say(takes_after_lines.took_in(filled, planned.record))
         for line in waits:
             ctx.say(line)
-
-
-def _planned(ctx: Context, files: Files, held: Holdings, place_id: str, kept: Kept) -> Planned:
-    """What the draft `kept` would write over the files as they now stand. Raises Refused where it
-    is another place's or nothing any more."""
-    document = field_place_document.read(kept.document)
-    record = held.of_kind(ids.FIELD_PLACE_NAMESPACE).get(place_id)
-    if record is not None:
-        planned = field_place_writes.changed(ctx, files, held, record, document)
-    else:
-        named, slug = ids.named(place_id), ids.slug_of(place_id)
-        assert named is not None and named.product is not None and slug is not None
-        planned = field_place_writes.new(ctx, files, held, named.product, slug, document)
-    if planned is None or planned.after.id != place_id:
-        raise drafts.shown_otherwise(place_id, field_place_drafts.COMMAND)
-    return planned
 
 
 def main() -> int:
