@@ -20,6 +20,7 @@ pkit:
         - src/project_kit/kept_clones.py
         - src/project_kit/kept_clone_check.py
         - src/project_kit/kept_runs.py
+        - src/project_kit/git_objects.py
         - src/project_kit/run_records.py
         - src/project_kit/build_checks.py
         - src/project_kit/build_denies.py
