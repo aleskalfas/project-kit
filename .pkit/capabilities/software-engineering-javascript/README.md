@@ -57,7 +57,7 @@ A function goes by a name that holds the names around it, as `Board.draw`. One w
 
 ### Types
 
-The checker runs over every program the project holds, at the head and at the base, and reports what it finds in any file. So a change answers for a caller it broke in a file it left alone, and a type error the base already had fails nothing.
+The checker runs over every program the project holds, at the head and at the base, and reports what it finds in any file. So a change answers for a caller it broke in a file it left alone, and a type error the base already had fails nothing, save in the cases below.
 
 - **A program** is each `tsconfig.json`, and each configuration one of them names among its `references`. A browser frontend and Node scripts each keep a program of their own, such as `frontend/tsconfig.json` with `"lib": ["ES2024", "DOM"]` and a `tsconfig.json` at the root with `"types": ["node"]`.
 - **A program that references others fails the check,** with a message that its types across references are not checked yet. Checking them needs the declarations the referenced programs build, which the check never builds. A program that reads no file of its own, as one that only gathers others, is checked as it is, and so is each program it gathers.
