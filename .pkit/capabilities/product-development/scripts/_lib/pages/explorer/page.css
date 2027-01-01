@@ -74,6 +74,10 @@
 .explorer-tag{display:inline-block;max-width:100%;padding:0 7px;border:1px solid;border-radius:9px;color:var(--base-soft);font-size:13px;font-weight:400;line-height:18px;vertical-align:1px}
 .explorer-tag-look{color:var(--base-accent)}
 .explorer-path{font-style:italic}
+/* How much of an element comes from something real: a full circle, a half, an empty one, or a question mark. */
+.explorer-origin{display:inline-grid;place-items:center;width:15px;height:15px;border:1.5px solid var(--base-ink);border-radius:50%;color:var(--base-ink);font-size:11px;font-weight:700;line-height:1;vertical-align:middle;print-color-adjust:exact}
+.explorer-origin-full{background:var(--base-ink)}
+.explorer-origin-partly{background:linear-gradient(90deg,var(--base-ink) 50%,transparent 50%)}
 
 /* A window onto a sketch or a view, by its shape, and never so high that its foot is out of sight. */
 .explorer-frame{position:relative;width:min(100%,var(--explorer-most,64vh)*var(--explorer-ratio));aspect-ratio:var(--explorer-ratio);background:var(--explorer-sheet);border:1px solid var(--base-line);border-radius:8px;overflow:hidden}

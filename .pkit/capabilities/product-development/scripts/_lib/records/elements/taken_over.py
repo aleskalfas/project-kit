@@ -68,14 +68,23 @@ def of(held: Holdings, element_id: str, record: Record) -> Whole:
     """The element `record`, whose present id is `element_id`, with all it takes over."""
     named = ids.named(element_id)
     product = named.product if named is not None and named.product else ""
+    return _whole(held, Tree.of(held, product), element_id, record)
+
+
+def of_product(held: Holdings, product: str) -> dict[str, Whole]:
+    """Each element of `product` with all it takes over, by its id, in id order."""
     tree = Tree.of(held, product)
+    return {each: _whole(held, tree, each, record) for each, record in tree.records.items()}
+
+
+def _whole(held: Holdings, tree: Tree, element_id: str, record: Record) -> Whole:
     return Whole(
         element=element_id,
         words=words(held, record.data),
         kind_of=tuple(str(each.data["id"]) for each in generals(held, record.data)),
         parts=tree.parts(element_id),
         leaves_out=_present(held, kind_of.LEFT.ids(record.data)),
-        kinds=tuple(kinds_of(held, element_id)),
+        kinds=tuple(each for each, general in tree.general.items() if general == element_id),
     )
 
 

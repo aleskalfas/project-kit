@@ -17,7 +17,7 @@ const framesTold = given => items(given.map(each => [item({ name: `Frame ${each.
 
 /* the elements a request calls real, each with the real thing it shows and the models meant */
 const realThings = given => items(given.map(each => thing(each.element, {}, whole(capital([each.thing, each.models].filter(Boolean).join(', '))),
-  each.used_thing && note('A field place tells of it: ', h('code', {}, `pkit product show ${each.used_thing}`)))));
+  each.used_thing && fieldTells(each.used_thing))));
 
 /* what a fact review left open, of the words or of the pictures, the worst first, each with the words of the sources it rests on */
 const leftOpen = given => items(given.map(each => [item({ name: capital(each.said) }, whole(each.words), each.why && note(each.why), each.despite && note('Drawn all the same: ', each.despite)),
@@ -63,10 +63,14 @@ function elementPage(id) {
   const it = elements[id], drawnIn = it.shown_in.length > 0;
   return [
     heading(id, { above: above(id).length > 0 && h('div', { class: 'explorer-chain' }, joined(above(id).map(each => block('way', { address: `#${each}`, words: label(each) })), ' › ')) }),
-    read(look(id), facts([['What it is for', it.purpose || 'Not written yet'], ['How it works', it.how_it_works || 'Not written yet'],
-      ['Contained by', one(it.container)], ['Contains', briefly(it.contains)],
+    read(look(id), facts([['What it is for', worded(it.purpose, it.purpose_from)], ['How it works', worded(it.how_it_works, it.how_it_works_from)],
+      ['Acts on', acting(it.acts_on)], ['Acted on by', acting(it.acted_on_by)], ['Where it comes from', cameFrom(it.origin)],
+      ['A kind of', one(it.kind_of)], ['Its kinds', briefly(it.kinds)], ['In place of', one(it.in_place_of)],
+      ['Replaced in a kind by', briefly(it.replaced_by)], ['Left out of', briefly(it.left_out_by)], ['Built by itself', it.not_built && 'No, only its kinds are'],
+      ['Contained by', one(it.container)], ['Contains', !it.parts && briefly(it.contains)],
       ['Mark', it.mark === 'scene' ? 'scene, what is shown around the product' : 'product, a piece of what the product is'],
       ['Stands for', it.stands_for_id ? one(it.stands_for_id) : it.stands_for], ['Was called', it.former_names.length > 0 && items(it.former_names.map(each => item({ name: capital(plain(each)) })))]])),
+    partsOfKind(it),
     it.takes_after.length > 0 && section('What it takes after', takenAfter(it.takes_after)),
     it.views.length ? viewsOf(it.views)
       : section('Its views', note(drawnIn ? 'No view draws it alone. The sketches below show it inside the view of another element.' : 'No sketch has drawn it yet.')),
@@ -80,6 +84,9 @@ function elementPage(id) {
 }
 
 /* ---- a sketch, its latest version or an earlier one ---- */
+/* that a sketch of how something was stands here with nothing of what it rests on, and how to see that */
+const aloneHere = id => read(note('This is the drawing alone. What the sketch rests on shows beside it on a page of its own, which this opens on the computer: ', h('code', {}, `pkit product sketch show ${id}`), '. On a phone, ask the guide for it.'));
+const isAlone = version => requests[version?.request]?.how_it_was && note('The drawing alone: its page says how to see what it rests on.');
 function sketchPage(id, at) {
   const it = sketches[id], version = it.versions[at], latest = at === it.versions.length - 1;
   if (!version) return [heading(id), note('It holds no version.'), history(id)];
@@ -90,6 +97,7 @@ function sketchPage(id, at) {
     read(facts([['Question', it.question], ['Shows', request?.shows], ['Held against research', request?.review?.said], ['Its pictures', version.pictures_review?.said], ['Asked to change', request?.again?.asks], ['Serves', serving(it.serves)],
       ['Drawn for', one(version.request)], ['Drawn by', version.sketcher], ['Drawn at', when(version.at)],
       ['Not opened by the check', !version.opened && version.not_opened_because], ['Its page', h('code', {}, version.file)]])),
+    request?.how_it_was && aloneHere(id),
     sketchFrame(version.id),
     request?.real.length > 0 && section('What in it is real', realThings(request.real)),
     request?.review?.findings.length > 0 && section('What its fact review left open', leftOpen(request.review.findings)),
@@ -153,7 +161,7 @@ function requestPage(id) {
     it.frames.length > 0 && section('What happens, frame by frame', framesTold(it.frames)),
     it.annotations.length > 0 && section('Annotations asked for', annotations(it.annotations)),
     section('Behaviour notes', notesOf(it.notes.map((given, at) => ({ request: id, at })), it.again ? 'It adds none to those the sketch has.' : 'No note was given with it.')),
-    it.made.length > 0 && section('What came of it', h('div', { class: 'explorer-cards' }, it.made.map(each => h('article', { class: 'explorer-card' }, thing(each), sketchFrame(each))))),
+    it.made.length > 0 && section('What came of it', h('div', { class: 'explorer-cards' }, it.made.map(each => h('article', { class: 'explorer-card' }, thing(each, {}, isAlone(versions.get(each))), sketchFrame(each))))),
     history(id),
   ];
 }

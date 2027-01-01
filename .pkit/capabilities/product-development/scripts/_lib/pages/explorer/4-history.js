@@ -1,5 +1,5 @@
 /* ---- the line of time ---- */
-const fields = { name: 'name', purpose: 'what it is for', 'how-it-works': 'how it works', container: 'container', mark: 'mark', 'stands-for': 'what it stands for', shows: 'what it shows' };
+const fields = { name: 'name', purpose: 'what it is for', 'how-it-works': 'how it works', container: 'container', mark: 'mark', 'stands-for': 'what it stands for', 'acts-on': 'what it acts on', 'kind-of': 'what it is a kind of', 'in-place-of': 'what it stands in place of', 'leaves-out': 'what it leaves out', 'not-built-by-itself': 'whether it is built by itself', shows: 'what it shows' };
 const isAgain = event => versions.get(event.version)?.at > 0;
 /* what happened, in words that end with the thing it happened to, and that thing */
 const happened = {
@@ -26,8 +26,11 @@ const happened = {
 };
 const sayingOf = event => (happened[event.what] || (each => [`${kindOf(each.about)} now ${plain(each.what)}`, each.about]))(event);
 
+/* what these hold names other elements by their ids, so each is a way there */
+const namesElements = new Set(['acts-on', 'kind-of', 'in-place-of', 'leaves-out']);
 function changed({ field, was, now }) {
   if (field === 'container') return beforeAndNow(was && link(was), now && link(now));
+  if (namesElements.has(field)) return beforeAndNow(was && said(was), now && said(now));
   return field === 'name' ? compared(plain(was), plain(now)) : compared(was || '', now || '');
 }
 /* each change apart, under what it changed where there are several */
