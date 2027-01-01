@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-labelledby="name">
-  <title id="name">Chrome reads the scene, one three.js file, is given the brand's colours and the title's letters, and draws one picture. On the page that picture lies behind and runs past the page's sides, with the title drawn in it. The title as real text, not painted, lies over it, and the library's parts lie in front.</title>
+  <title id="name">Chrome reads the 3D scene, one three.js file, is given the brand's colours and the title's letters, and draws one picture. On the page that picture lies behind and runs past the page's sides, with the title drawn in it. The title as real text, not painted while the picture shows, lies over it, and the library's parts lie in front.</title>
   <style>
     text { font: 15px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #4a5260; text-anchor: middle; }
     .name { font-size: 18px; font-weight: 600; fill: #16191f; }
@@ -17,7 +17,7 @@
 
   <!-- How the picture is made -->
   <rect class="box" x="20" y="16" width="200" height="74" rx="8"/>
-  <text class="name" x="120" y="48">The scene</text>
+  <text class="name" x="120" y="48">The 3D scene</text>
   <text x="120" y="71">one three.js file</text>
   <line class="line" x1="220" y1="53" x2="306" y2="53"/>
   <text x="263" y="44">read by</text>
@@ -37,12 +37,12 @@
 
   <!-- The page, from the back to the front -->
   <rect class="main" x="20" y="156" width="720" height="74" rx="8"/>
-  <text class="name" x="380" y="188">Scene's picture, title drawn in it</text>
+  <text class="name" x="380" y="188">Picture of the 3D scene, title in it</text>
   <text x="380" y="211">behind, and past the page's sides</text>
 
   <rect class="box" x="200" y="248" width="360" height="74" rx="8"/>
   <text class="name" x="380" y="280">Title as real text</text>
-  <text x="380" y="303">read and found, not painted</text>
+  <text x="380" y="303">not painted while the picture shows</text>
 
   <rect class="box" x="200" y="340" width="360" height="74" rx="8"/>
   <text class="name" x="380" y="372">Library's parts</text>
