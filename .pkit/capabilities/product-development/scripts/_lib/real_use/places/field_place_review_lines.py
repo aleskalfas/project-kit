@@ -10,9 +10,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from _lib.common.plain_text import one_line
+from _lib.real_use.places import field_place_covered
 from _lib.real_use.places.field_place_kept import NOTHING, Kept, KeptAgainst, LeftOut
-from _lib.real_use.places.field_place_sureness import Counts, Sure
+from _lib.real_use.places.field_place_sureness import Counts, Meant, Sure
 from _lib.real_use.places.field_places import Marked, OtherName, Statement
+from _lib.research.facts import fact_verdicts
 
 #: What the person may keep against a review. A step of how pieces worked together, and a mark that
 #: stands for a whole part, are each their words alone.
@@ -22,14 +24,34 @@ Said = Statement | OtherName | Marked | str
 @dataclass(frozen=True)
 class Beside:
     """What stands beside what an account or a used thing says: how `sure` what lies at a JSON
-    Pointer is, None where nobody asks, as in a draft, and the person's whys."""
+    Pointer is, None where nobody asks, as in a draft, and the person's whys; what its review says
+    of the `level` of a statement; and whether the passages `meant` a used thing it names, by where
+    the statement lies and the thing's id."""
 
     sure: Callable[[str], Sure] | None = None
     kept: Kept = NOTHING
+    level: Callable[[str], str | None] | None = None
+    meant: Callable[[str, str], Meant] | None = None
 
     def told(self, at: str) -> str:
-        """How sure what lies `at` is, after two spaces and in brackets; empty where nobody asks."""
-        return f"  ({self.sure(at).told})" if self.sure is not None else ""
+        """How sure what lies `at` is, and what is wrong with its level, after two spaces and in
+        brackets; empty where nobody asks."""
+        if self.sure is None:
+            return ""
+        level = self._level(at)
+        return f"  ({self.sure(at).told}{f'; {level}' if level else ''})"
+
+    def _level(self, at: str) -> str | None:
+        """That the statement `at` is said of the wrong level, or that nobody judged that."""
+        level = self.level(at) if self.level is not None else None
+        if level == fact_verdicts.NOT_JUDGED:
+            return field_place_covered.LEVEL_NOT_JUDGED
+        return field_place_covered.WRONG_LEVELS.get(level or "")
+
+    def named(self, at: str, thing_id: str) -> Meant | None:
+        """What its review says of the used thing `thing_id`, which the statement `at` names; None
+        where nobody asks."""
+        return self.meant(at, thing_id) if self.meant is not None else None
 
     def against(self, part: str, said: Said) -> tuple[KeptAgainst, ...]:
         """What the person kept in the `part` against its review that is `said`, as it stands."""
@@ -57,12 +79,19 @@ def open_lines(counts: Counts) -> list[str]:
     """The one line that says what of a place's review is open, none where nothing is."""
     if not counts.reviewed:
         return ["not reviewed"] if counts.not_reviewed else []
+    wrong = f", {counts.wrong_level} at the wrong level" if counts.wrong_level else ""
+    named = "thing named" if counts.not_meant == 1 else "things named"
+    of_level = "statement" if counts.level_not_judged == 1 else "statements"
+    of_things = "thing" if counts.named_not_judged == 1 else "things"
     told = [
         f"{number} {said}"
         for number, said in (
-            (counts.contested, "contested"),
+            (counts.contested, f"contested{wrong}"),
+            (counts.not_meant, f"{named} that no passage means"),
             (counts.left_out, "left out"),
             (counts.not_reviewed, "not reviewed"),
+            (counts.level_not_judged, f"{of_level} whose level is not judged"),
+            (counts.named_not_judged, f"{of_things} named and not judged"),
         )
         if number
     ]
@@ -81,8 +110,11 @@ def _is(kept: KeptAgainst, said: Said) -> bool:
     words, holds_for = (
         (said.name, None) if isinstance(said, OtherName) else (said.words, said.holds_for)
     )
-    sources = {each.slug for each in said.sources}
-    return (kept.words, kept.holds_for, set(kept.sources)) == (words, holds_for, sources)
+    named = said.used_things if isinstance(said, Statement) else ()
+    return (kept.words, kept.holds_for) == (words, holds_for) and (
+        (set(kept.sources), set(kept.used_things))
+        == ({each.slug for each in said.sources}, {each.id for each in named})
+    )
 
 
 def _left_out(left: LeftOut, indent: str) -> str:

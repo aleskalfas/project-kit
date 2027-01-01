@@ -22,8 +22,9 @@ sketch in a folder of its own there, `<id>/`, with its data file, `<id>.yaml`, i
 point 6); each kept view as `<id>.yaml` with its page beside it, `<id>.html`, both renamed with it,
 the page no record (DEC-008 point 3); each field place in its product's folder as `<id>.yaml`
 (DEC-012 point 1), its fact review beside it in `<id>.fact-review.yaml` (DEC-017 point 7), and the
-list of its field's models beside them, `<product>--field-models.yaml`
-(DEC-014 point 1); its file of links, which says what its elements take after, apart from them,
+list of its field's models beside them, `<product>--field-models.yaml` (DEC-014 point 1), with the
+fact review of its ties beside that, `<product>--field-models.fact-review.yaml` (DEC-021 point 2);
+its file of links, which says what its elements take after, apart from them,
 `<product>--takes-after.yaml` (DEC-016 point 1); what the fact reviewer read of each real thing, a
 working copy, in the product's folder `readings/`, each file named after its thing (DEC-015 point
 3); how the product's sketches look, in words, `<product>--sketch-style.md`, with a reference
@@ -76,8 +77,8 @@ FINDINGS_SUFFIX = ".findings.yaml"
 PICTURES_SUFFIX = ".pictures.yaml"
 PICTURES_YES_SUFFIX = ".pictures-yes.yaml"
 
-#: The suffix of the fact reviews of a sketch request, and of a field place's, beside it (DEC-015
-#: point 7; DEC-017 point 7).
+#: The suffix of the fact reviews of a sketch request, of a field place's, and of that of a list of
+#: field models, beside it (DEC-015 point 7; DEC-017 point 7; DEC-021 point 2).
 FACT_REVIEW_SUFFIX = ".fact-review.yaml"
 
 #: The suffix of what a sketch request brings of the real things its elements take after, beside
@@ -124,6 +125,7 @@ TAKES_AFTER = f"{CAPABILITY}:takes-after"
 FACT_READING = f"{CAPABILITY}:fact-reading"
 FACT_REVIEW = f"{CAPABILITY}:fact-review"
 FIELD_PLACE_REVIEW = f"{CAPABILITY}:field-place-review"
+FIELD_MODELS_REVIEW = f"{CAPABILITY}:field-models-review"
 TAKES_AFTER_BROUGHT = f"{CAPABILITY}:takes-after-brought"
 
 #: The schemas of a product's own records, each in the product's folder.
@@ -166,6 +168,7 @@ LOCATION_SCHEMAS = (
     PICTURES_YES,
     FACT_REVIEW,
     FIELD_PLACE_REVIEW,
+    FIELD_MODELS_REVIEW,
     TAKES_AFTER_BROUGHT,
     *PRODUCT_SCHEMAS,
 )
@@ -237,8 +240,8 @@ def pictures_yes_path(exploration_rel: str) -> str:
 
 
 def fact_review_path(record_rel: str) -> str:
-    """Where the fact reviews of the sketch request, or the one of the field place, whose file is
-    `record_rel` lie: beside it, sharing its name."""
+    """Where the fact reviews of the sketch request, or the one of the field place or of the list of
+    field models, whose file is `record_rel` lie: beside it, sharing its name."""
     return f"{record_rel.removesuffix(SUFFIX)}{FACT_REVIEW_SUFFIX}"
 
 

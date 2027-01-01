@@ -70,15 +70,19 @@ def nothing(part: Part[Any], beside: Beside) -> str:
 
 
 def words(statement: Statement) -> str:
-    """What the statement says, for which period or kind alone it holds, where it does, and which
-    models it is of, where the product has any."""
+    """What the statement says, for which period or kind alone it holds, where it does, which used
+    things it says so of, where it names any, and which models it is of, where the product has
+    any."""
     return f"{bare(statement)}{which(statement.of)}"
 
 
 def bare(statement: Statement) -> str:
     """`words`, where which models it is of stands beside them already."""
     only = _only(f"Only for: {line(statement.holds_for)}") if statement.holds_for else ""
-    return f'<p class="statement-markup-words" dir="auto">{line(statement.words)}</p>{only}'
+    named = "; ".join(line(each.name or each.id) for each in statement.used_things)
+    says_so_of = _only(f"Says so of: {named}") if named else ""
+    said = f'<p class="statement-markup-words" dir="auto">{line(statement.words)}</p>'
+    return f"{said}{only}{says_so_of}"
 
 
 def which(of: Of | None) -> str:

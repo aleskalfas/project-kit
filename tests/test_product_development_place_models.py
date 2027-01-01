@@ -386,6 +386,15 @@ def _moved(**parts: Any) -> dict[str, Any]:
     return {"name": "The bar", "used-things": [{"name": "Lever", **parts}]}
 
 
+def _ring(*names: str) -> dict[str, Any]:
+    """Used things each made of the next, and the last of the first."""
+    pieces = zip(names, (*names[1:], names[0]), strict=True)
+    return {
+        "name": "The bar",
+        "used-things": [{"name": each, "pieces": [piece]} for each, piece in pieces],
+    }
+
+
 @pytest.mark.parametrize(
     ("draft", "why"),
     [
@@ -406,7 +415,7 @@ def _moved(**parts: Any) -> dict[str, Any]:
         (_moved(pieces=["Steam tap"]), "`Steam tap`, which the place lacks"),
         (_moved(pieces=[f"{TILL}--ut-009"]), "which the place lacks"),
         (_moved(pieces=["Lever"]), "itself"),
-        (_moved(pieces=[PRESSING]), "a piece has no pieces of its own"),
+        (_ring("Lever", "Arm", "Grip"), "nothing is a piece of itself, at any depth"),
         (_moved(pieces="Lever"), "is no list"),
         (_moved(**{"worked-together": ["It moved."]}), "and names none"),
         (_moved(pieces=[PUMP], **{"worked-together": [" "]}), "is no step in words"),

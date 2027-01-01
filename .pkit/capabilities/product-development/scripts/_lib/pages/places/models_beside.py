@@ -148,7 +148,7 @@ def _figures(
     at, name = thing.pictures.at[each.id], thing.thing.name
     here = [one for one in at.through if whole_at.get(one.what.picture) == each.id]
     wholes = [(one, "") for one in at.own]
-    wholes += [(one.what, known_at_model.whose(one.whose)) for one in here]
+    wholes += [(one.what, known_at_model.whose(one)) for one in here]
     told = "".join(
         place_pictures.whole(pictures[shown.picture], shown, name, whose) for shown, whose in wholes
     )

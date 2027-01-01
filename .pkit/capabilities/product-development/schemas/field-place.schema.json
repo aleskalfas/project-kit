@@ -3,7 +3,7 @@
   "$id": "field-place.schema.json",
   "x-pkit-entry-id": "/id",
   "title": "A field place — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<product>--fp-<NNN>-<slug>.yaml` (product-development DEC-012 points 1 to 3; DEC-014 points 2 and 3; DEC-017 points 3 and 7): a place or a role in the field where people worked, with its account, what it was for, how the work ran there in ordered steps, and what it received from other places and passed on to them; the things used there, each a row with a number that is never given again; and its questions. Each part of the account and of a row holds statements, each citing its sources by their slugs in the product's evidence file, or one of two marks, `not-found` or `does-not-apply`. Where the product has models, a statement names those it is of, and a mark that names its own stands beside the statements of others. A part left out is not written yet, which is no error. Where sources disagree, each statement stands with its own source. What the person said yes to keeps who and the moment. What they kept against the place's fact review, or left out though that would mislead, stands beside the parts with their why; the review itself lies in a file beside this one, and how sure a statement is is worked out from it, never written. It backs nothing, and nothing rests on it but what an element takes after (point 4; DEC-016 point 1). That a picture, a thing in it, a source, a model, a step's used thing, a piece and what takes the place of one set aside are there, that they are the product's own, that no part holds a statement and a mark of one model, that a piece is made of no others, that no two rows and no two questions share a number, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `field-place` namespace, each field place one entry named by its `id`, which `[field-place:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/<product>--fp-<NNN>-<slug>.yaml` (product-development DEC-012 points 1 to 3; DEC-014 points 2 and 3; DEC-017 points 3 and 7; DEC-020 points 1 and 2; DEC-021 point 2): a place or a role in the field where people worked, with its account, what it was for, how the work ran there in ordered steps, and what it received from other places and passed on to them; the things used there, each a row with a number that is never given again; and its questions. Each part of the account and of a row holds statements, each citing its sources by their slugs in the product's evidence file, or one of two marks, `not-found` or `does-not-apply`. Where the product has models, a statement names those it is of, and a mark that names its own stands beside the statements of others. A part left out is not written yet, which is no error. A statement of what a used thing acted on, or of what showed its effect, may name the used things it says so of; which thing acted on another is worked out from these, at both ends, and never written. Where sources disagree, each statement stands with its own source. What the person said yes to keeps who and the moment. What they kept against the place's fact review, or left out though that would mislead, stands beside the parts with their why; the review itself lies in a file beside this one, and how sure a statement is is worked out from it, never written. It backs nothing, and nothing rests on it but what an element takes after (point 4; DEC-016 point 1). That a picture, a thing in it, a source, a model, a used thing a step or a statement names, a piece and what takes the place of one set aside are there, that they are the product's own, that no part holds a statement and a mark of one model, that no used thing is a piece of itself, at any depth, that no two rows and no two questions share a number, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `field-place` namespace, each field place one entry named by its `id`, which `[field-place:<id>]` names (COR-029 point 6). Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -243,6 +243,7 @@
     "thing-part": {
       "description": "A part of a used thing that a fact review judges, or what it keeps beside its parts.",
       "enum": [
+        "had-none",
         "purpose",
         "how-worked",
         "acted-on",
@@ -279,6 +280,15 @@
         },
         "models": {
           "$ref": "product-shapes.schema.json#/$defs/models-of"
+        },
+        "used-things": {
+          "description": "The used things it named, each by its id.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "product-shapes.schema.json#/$defs/used-thing-id"
+          }
         },
         "sources": {
           "description": "The sources it cited, each by its slug.",
@@ -377,10 +387,33 @@
       "type": "array",
       "minItems": 1,
       "items": {
-        "$ref": "#/$defs/statement"
+        "$ref": "#/$defs/plain-statement"
       }
     },
     "part": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/mark"
+        },
+        {
+          "description": "Its statements, and each mark that names its models. Where sources disagree, both statements stand.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/plain-statement"
+              },
+              {
+                "$ref": "#/$defs/marked"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "naming-part": {
+      "description": "A part whose statements may name used things: what a used thing acted on, or what showed its effect.",
       "oneOf": [
         {
           "$ref": "#/$defs/mark"
@@ -422,6 +455,15 @@
         "models": {
           "$ref": "product-shapes.schema.json#/$defs/models-of"
         },
+        "used-things": {
+          "description": "Under what a used thing acted on, or what showed its effect: the used things the statement says so of, and no others, at this place or at another of the product, each by its id (DEC-020 point 2). One that names none says so of no used thing.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "product-shapes.schema.json#/$defs/used-thing-id"
+          }
+        },
         "sources": {
           "description": "The sources it cites, each by the slug of its record in the product's evidence file, whose excerpt is the passage.",
           "type": "array",
@@ -432,6 +474,19 @@
           }
         }
       }
+    },
+    "plain-statement": {
+      "description": "A statement that names no used thing, as in any part but what a used thing acted on and what showed its effect.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/statement"
+        },
+        {
+          "properties": {
+            "used-things": false
+          }
+        }
+      ]
     },
     "step": {
       "description": "One step of how the work ran.",
@@ -457,7 +512,7 @@
       }
     },
     "used-thing": {
-      "description": "A used thing: anything people worked with or went by there, such as a control, a gauge, a tool, a paper or a spoken order; and, where it is a piece of another, something nobody touched, such as a pump (DEC-014 point 3). A part left out is not written yet.",
+      "description": "A used thing: anything people worked with or went by there, such as a control, a gauge, a tool, a paper or a spoken order. It may be a part, a whole, or something done, such as setting the light (DEC-020 point 1); and, where it is a piece of another, something nobody touched, such as a pump (DEC-014 point 3). A part left out is not written yet.",
       "type": "object",
       "required": [
         "number",
@@ -475,6 +530,28 @@
           "description": "What it was called, such as the brewing lever.",
           "$ref": "product-shapes.schema.json#/$defs/text"
         },
+        "had-none": {
+          "description": "That a model had no such thing, each a statement with its sources and the models it is of (DEC-021 point 2). It stands beside the parts and hides nothing they say. Left out, nothing is missing.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/plain-statement"
+              },
+              {
+                "required": [
+                  "models"
+                ],
+                "properties": {
+                  "models": {
+                    "$ref": "product-shapes.schema.json#/$defs/model-ids"
+                  }
+                }
+              }
+            ]
+          }
+        },
         "purpose": {
           "description": "What it was for.",
           "$ref": "#/$defs/part"
@@ -485,11 +562,11 @@
         },
         "acted-on": {
           "description": "What it acted on.",
-          "$ref": "#/$defs/part"
+          "$ref": "#/$defs/naming-part"
         },
         "showed-effect": {
           "description": "What showed the effect.",
-          "$ref": "#/$defs/part"
+          "$ref": "#/$defs/naming-part"
         },
         "went-wrong": {
           "description": "What went wrong.",
@@ -538,7 +615,7 @@
           ]
         },
         "pieces": {
-          "description": "The used things it was made of, at this place or at another of the product, each by its id, in the order they worked (DEC-014 point 3). A piece has none of its own.",
+          "description": "The used things it was made of, at this place or at another of the product, each by its id, in the order they worked (DEC-014 point 3). A piece may have pieces of its own, and may belong to several things; nothing is a piece of itself, at any depth (DEC-020 point 1).",
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
@@ -707,6 +784,7 @@
                 "items": {
                   "enum": [
                     "name",
+                    "had-none",
                     "purpose",
                     "how-worked",
                     "acted-on",

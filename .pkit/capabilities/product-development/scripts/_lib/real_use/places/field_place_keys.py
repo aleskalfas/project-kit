@@ -1,13 +1,14 @@
 """What of a field place a fact review judges, one by one, and the key of each, by which a verdict
 counts (product-development DEC-017 points 2, 3 and 5): a fingerprint of the thing's number and
-name, the part, the words, the limit, the models and each passage cited, by its slug and its words.
+name, the part, the words, the limit, the models, the used things a statement names and each passage
+cited, by its slug and its words.
 Whatever of that changes, the key does, and the verdict counts no more. The account's key holds no
 name, since a new name for the place writes no statement anew.
 
 How the pieces of a used thing worked together cites no passage. Its key covers the whole
 explanation, each piece that is not set aside, by its name and in the order they worked, and the key
-of every statement it rests on, at the thing and at its pieces, at another place too. So a statement
-changed there has it judged again.
+of every statement it rests on, at the thing, at its pieces and at theirs, at another place too. So
+a statement changed there has it judged again.
 
 Marks on pictures are not judged, and neither is a question."""
 
@@ -18,8 +19,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from _lib.real_use.cited import Cited
-from _lib.real_use.models.field_models import NOT_SAID, Of
-from _lib.real_use.places import field_places
+from _lib.real_use.models.field_models import NOT_SAID, Mention, Of
+from _lib.real_use.places import field_place_pieces, field_places
 from _lib.real_use.places.field_places import FieldPlace, Part, UsedThing
 from _lib.records import fingerprint
 from _lib.records.fingerprint import Fingerprint
@@ -39,8 +40,8 @@ class Judgeable:
     thing, None in the account; the name of that thing, or of the place; its part; its `kind`, one
     of the four above; its words, the other name, or the mark as a file writes it; its limit; its
     models, by their ids as the file gives them, none where it names none; the passages it cites;
-    its key; the statements it rests on, for how pieces worked together; and whether it is `in_use`,
-    which nothing of a used thing set aside is."""
+    the used things it `named`; its key; the statements it rests on, for how pieces worked together;
+    and whether it is `in_use`, which nothing of a used thing set aside is."""
 
     place: str
     at: str
@@ -53,8 +54,20 @@ class Judgeable:
     models: tuple[str, ...]
     sources: tuple[Cited, ...]
     key: Fingerprint
+    named: tuple[Mention, ...] = ()
     rests_on: tuple[Judgeable, ...] = ()
     in_use: bool = True
+
+    @property
+    def used_things(self) -> tuple[str, ...]:
+        """The used things it names, by their ids."""
+        return tuple(each.id for each in self.named)
+
+    @property
+    def has_level(self) -> bool:
+        """Whether it is said of a level, which its source may speak of or not: a statement that
+        names its models is (DEC-021 point 2)."""
+        return self.kind == STATEMENT and bool(self.models)
 
 
 def judgeable(
@@ -70,13 +83,15 @@ def judgeable(
         for each in standing.values()
         for thing in each.used_things
     }
+    in_use = field_place_pieces.standing(standing.values())
     account = _Told(place, None, passages)
     found = [*account.parts(place.account.parts)]
     for thing in place.used_things:
         told = things[thing.id]
-        pieces = [things[each.id] for each in thing.pieces if each.id in things]
+        beneath = [things[each.id] for each in field_place_pieces.beneath(thing, in_use)]
+        found += told.parts([thing.had_none])
         found += told.other_names(thing)
-        found += told.worked_together(thing, [each for each in pieces if each.stands])
+        found += told.worked_together(thing, beneath)
         found += told.parts(thing.parts.values())
     return tuple(found)
 
@@ -89,11 +104,6 @@ class _Told:
     place: FieldPlace
     thing: UsedThing | None
     passages: Mapping[str, Passage] = field(repr=False)
-
-    @property
-    def stands(self) -> bool:
-        """Whether neither the thing nor its place is set aside."""
-        return self.place.set_aside is None and self._in_use
 
     @property
     def _in_use(self) -> bool:
@@ -115,6 +125,7 @@ class _Told:
                 holds_for=each.holds_for,
                 of=each.of,
                 sources=each.sources,
+                named=each.used_things,
             )
 
     def other_names(self, thing: UsedThing) -> Iterator[Judgeable]:
@@ -122,16 +133,21 @@ class _Told:
             at, key = each.at, field_places.OTHER_NAMES
             yield self._one(at, key, OTHER_NAME, each.name, of=each.of, sources=each.sources)
 
-    def worked_together(self, thing: UsedThing, pieces: Sequence[_Told]) -> Iterator[Judgeable]:
-        """Each step of how the `pieces` of `thing` worked together, with every statement the
-        explanation rests on."""
+    def worked_together(self, thing: UsedThing, beneath: Sequence[_Told]) -> Iterator[Judgeable]:
+        """Each step of how the pieces of `thing` worked together, with every statement the
+        explanation rests on: at the thing, and at all `beneath` it, its pieces and theirs."""
         if not thing.worked_together:
             return
-        said = [tuple(each.all_statements()) for each in (self, *pieces)]
+        said = [tuple(each.all_statements()) for each in (self, *beneath)]
+        direct = {each.id for each in thing.pieces}
         rests_on = tuple(one for each in said for one in each)
         covers = {
             "explanation": list(thing.worked_together),
-            "pieces": [each.thing.name for each in pieces if each.thing is not None],
+            "pieces": [
+                each.thing.name
+                for each in beneath
+                if each.thing is not None and each.thing.id in direct
+            ],
             # The order of the pieces tells something, and that of a part's statements nothing.
             "rests-on": [sorted(one.key.sha256 for one in each) for each in said],
         }
@@ -141,8 +157,8 @@ class _Told:
             yield self._one(at, key, WORKED_TOGETHER, words, covers=covers, rests_on=rests_on)
 
     def all_statements(self) -> Iterator[Judgeable]:
-        """Each statement of the thing's parts."""
-        for part in self.thing.parts.values() if self.thing is not None else ():
+        """Each statement of the thing."""
+        for part in self.thing.all_said if self.thing is not None else ():
             yield from self.statements(part)
 
     def _one(
@@ -155,6 +171,7 @@ class _Told:
         holds_for: str | None = None,
         of: Of | None = None,
         sources: tuple[Cited, ...] = (),
+        named: tuple[Mention, ...] = (),
         covers: Mapping[str, Any] | None = None,
         rests_on: tuple[Judgeable, ...] = (),
     ) -> Judgeable:
@@ -170,6 +187,8 @@ class _Told:
             "holds-for": holds_for,
             "models": NOT_SAID if none_named else sorted(models),
             "passages": [self._cited(each.slug) for each in sorted(sources, key=_by_slug)],
+            # Left out where none is named, so that a verdict from before there were any counts on.
+            **({"used-things": sorted(each.id for each in named)} if named else {}),
             **(covers or {}),
         }
         return Judgeable(
@@ -184,6 +203,7 @@ class _Told:
             models=models,
             sources=sources,
             key=fingerprint.take({"of": f"field-place:{kind}", "content": content}),
+            named=named,
             rests_on=rests_on,
             in_use=self._in_use,
         )
