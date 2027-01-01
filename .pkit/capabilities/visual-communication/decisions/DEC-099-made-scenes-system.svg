@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-labelledby="name">
-  <title id="name">Chrome reads the 3D scene, one three.js file, is given the brand's colours and the title's letters, and draws one picture. On the page that picture lies behind and runs past the page's sides, with the title drawn in it. The title as real text, not painted while the picture shows, lies over it, and the library's parts lie in front.</title>
+  <title id="name">Chrome reads the 3D scene, one three.js file with its models, is given the brand's colours and the title's letters, and draws one picture. On the page that picture lies behind and runs past the page's sides, with the title drawn in it. The title as real text, not painted while the picture shows, lies over it, and the library's parts lie in front.</title>
   <style>
     text { font: 15px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #4a5260; text-anchor: middle; }
     .name { font-size: 18px; font-weight: 600; fill: #16191f; }
@@ -18,7 +18,7 @@
   <!-- How the picture is made -->
   <rect class="box" x="20" y="16" width="200" height="74" rx="8"/>
   <text class="name" x="120" y="48">The 3D scene</text>
-  <text x="120" y="71">one three.js file</text>
+  <text x="120" y="71">one file, with its models</text>
   <line class="line" x1="220" y1="53" x2="306" y2="53"/>
   <text x="263" y="44">read by</text>
 

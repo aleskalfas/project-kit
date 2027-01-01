@@ -7,9 +7,9 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 design-brief: true
 ---
 
-**In plain terms:** a page can open on a 3D scene made for it alone. Say the board game Tide and Tower wants a first page. The designer writes a lighthouse in a dark sea, with the title's letters standing in the foam, each at its own depth. Chrome draws it once, in the brand's colours, and the page shows that picture. Over it lies the library's button. The title is also there as real text, so a screen reader reads it and a search finds it. Selecting it marks its place, not the carved letters. The Czech page has its own picture, with the Czech title. A wider window shows more sea.
+**In plain terms:** a page can open on a 3D scene made for it alone. Say the board game Tide and Tower wants a first page. The designer sets a lighthouse, a 3D model other pages may show too, in a dark sea, with the title's letters standing in the foam, each at its own depth. Chrome draws it once, in the brand's colours, and the page shows that picture. Over it lies the library's button. The title is also there as real text, so a screen reader reads it and a search finds it. Selecting it marks its place, not the carved letters. The Czech page has its own picture, with the Czech title. A wider window shows more sea.
 
-![Chrome draws the 3D scene's file once, with the brand's colours and the title's letters. The picture lies behind the page and runs past its sides, the unpainted real title lies over it, and the library's parts lie in front.](DEC-099-made-scenes-system.svg)
+![Chrome draws the 3D scene's file and its models once, with the brand's colours and the title's letters. The picture lies behind the page and runs past its sides, the unpainted real title lies over it, and the library's parts lie in front.](DEC-099-made-scenes-system.svg)
 
 Blue marks what is new on the page.
 
@@ -33,7 +33,7 @@ A test copied one design in both tools, on one Mac. *Path tracing* follows light
 | 2880 by 1800 pixels | 87 to 148 s | 74 to 81 s | 7 to 13 s |
 | Equal pixels, drawn twice | 99.96% | 46% | nearly all |
 
-That test used a flag [visual-communication:DEC-024-outside-programs-sandbox] point 1 forbids. Path traced again without it, through the capability's own start, it looks the same:
+That test used a flag [visual-communication:DEC-024-outside-programs-sandbox] point 1 forbids. Without it, through the capability's own start, it looks the same:
 
 | One picture | Pixels | Time | JPEG |
 |---|---|---|---|
@@ -57,19 +57,20 @@ That test used a flag [visual-communication:DEC-024-outside-programs-sandbox] po
 ### 1. The designer writes the 3D scene, and a producer has Chrome draw it
 
 - **One file builds the 3D scene and its camera** from what it is handed. It neither draws nor reads a clock. The producer, the capability's own program, draws it, path traced.
-- **Its colours** are the brand's, by role. The component that shows it names those roles, and drawing stops on any other. Colours for what no role stands for, such as wood, stay the same in every mode.
+- **It shows models.** A *model* is one thing, such as a ship, in a file that other pages may show too ([visual-communication:DEC-101-assets] point 3). The component names each, as `shared/ship.glb`, and the producer hands it over.
+- **Its colours** are the brand's, by role. The component that shows it names those roles, and drawing stops on any other. Colours for what no role stands for, such as wood, stay the same in every mode, as do a model's own (DEC-101 point 4).
 - **One flat picture, behind every part,** since path tracing cannot cut out a layer and keep its shadows.
 - **Over Blender,** which repeats and cuts layers, but is a large second program.
 
 ### 2. The 3D scene's code reaches nothing, and the capability pins three.js
 
 - **Chrome's own sandbox stays on,** and the code never gets the command's rights.
-- **Refusing requests is not enough.** In a trial, a page still got out, by WebRTC among others, and saved a file among the person's downloads.
-- **So this start shuts Chrome's network,** by a proxy that does not exist, WebRTC included, and refuses downloads. No route tried then got out, and the picture still drew. A test plants code that tries each.
+- **Refusing requests is not enough.** In a trial, a page still got out, by WebRTC among others, and saved a file in the person's downloads.
+- **So this start shuts Chrome's network,** by a proxy that does not exist, WebRTC included, and refuses downloads. No route tried then got out. A test plants code that tries each.
 - **The producer takes back only the picture's bytes,** and keeps them only where they are a JPEG of the size asked.
 - **A pin** is the version, hash and licence of each file drawing loads: three.js, its path tracer, `three-mesh-bvh`, the denoiser and its weights.
-- **A 3D scene's file names the pin it was written for.** The capability keeps each pin it shipped, and tests that it still draws. So a new one makes no picture stale.
-- **One command fetches** each pin the project's 3D scenes name, and the newest for a new one, from npm's registry. It keeps them apart, uncommitted in the clone. Drawing fetches nothing, and stops where a file is missing or changed.
+- **A 3D scene's file names the pin it was written for.** The capability keeps each pin it shipped, and tests that it still draws.
+- **One command fetches** each pin the project's 3D scenes name, and the newest for a new one, from npm's registry. It keeps them uncommitted, in the clone. Drawing fetches nothing, and stops where a file is missing or changed.
 - **Only whoever makes the picture** needs them, and a graphics card.
 
 ### 3. The title is drawn in the 3D scene, and stays in the page
@@ -94,21 +95,20 @@ That test used a flag [visual-communication:DEC-024-outside-programs-sandbox] po
 
 ### 5. Full pictures are made last, and are stale by what they were made from
 
-- **The cost.** Two languages, two modes, and a desktop and a phone make eight pictures: about 11 minutes, and 5 MB committed each time all are made.
-- **Small first.** While the 3D scene changes, a command draws it small, in about 10 s, into the clone's local folder. The full pictures wait until the look is settled.
-- **Its record compares** the 3D scene's file, the brand's values it read, the title's letters, the frame and the overhang.
+- **The cost.** Two languages, two modes, and a desktop and a phone make eight pictures: about 11 minutes, and 5 MB committed each time.
+- **Small first.** Until the look is settled, a command draws it small, in about 10 s, into the clone's local folder.
+- **Its record compares** the 3D scene's file, its models, the brand's values it read, the title's letters, the frame and the overhang.
 
 ### 6. What is left out
 
-- **Movement,** for a later record: one that moves still has a picture, and could keep this file, though not this look.
-- **For later:** one down a whole page or in front of the parts, and 3D figures with labels ([project-kit#2575](https://github.com/aleskalfas/project-kit/issues/2575)).
+- **For later:** movement, a 3D scene down a whole page or in front of the parts, and 3D figures with labels ([project-kit#2575](https://github.com/aleskalfas/project-kit/issues/2575)).
 
 ## Rationale
 
 **The risks, and their guards:**
 - **The path tracer is young,** and failed on the newest three.js. A pin holds a set that works.
 - **The look was copied, not invented.** The first screen is judged beside the trial page before more is built.
-- **A large 3D scene** needed more of the card's memory than WebGPU gives unasked. The producer asks for what the card has, and a smaller one may refuse.
+- **A large 3D scene** needs much of the graphics card's memory. The producer asks for all of it, and a smaller card may refuse.
 
 ## Implications
 
@@ -122,7 +122,7 @@ That test used a flag [visual-communication:DEC-024-outside-programs-sandbox] po
   - **DEC-005 point 7,** "What a program run while preparing receives", adds: "For a title that a 3D scene draws, it adds each letter's outline, its place and its line" (point 3).
   - **DEC-005 point 13,** "Each render of a piece that is not final keeps a record of its piece's findings", adds: "So it does for each 3D scene, with its overhang and a hash of the title's letters" (point 5).
   - **DEC-006's plain terms, Decision, and point 2, "Values from the brand":** "save a drawing's own colours" gains "and a 3D scene's" (point 1). In the first two, "holds none of the piece's words" gains "but a page's title drawn in a 3D scene made for that page" (point 3).
-  - **DEC-006 point 1,** "Who starts it", adds: "A 3D scene's file, made for one page, is the piece's own code. It never gets the command's rights: Chrome runs it in its own sandbox, its network shut" (point 2). "What it reads is declared first" adds: "So does the component that shows a 3D scene, with the roles it reads, and drawing stops on any other role" (point 1).
+  - **DEC-006 point 1,** "Who starts it", adds: "A 3D scene's file, made for one page, is the piece's own code. It never gets the command's rights: Chrome runs it in its own sandbox, its network shut" (point 2). "What it reads is declared first" adds: "So does the component that shows a 3D scene, with the roles and the models it reads, and drawing stops on any other role" (point 1).
   - **DEC-006 point 2,** "Roles in what is written for the picture", adds: "A 3D scene made for one page is another exception, for what no role stands for" (point 1). "None of the piece's words" adds after its first sentence: "The exception is a page's title, which a 3D scene made for that page may draw from its letters' outlines, while the page keeps it as text" (point 3).
   - **DEC-006 point 3,** "Variants", adds: "A 3D scene that draws a title has a picture for each language" (point 3). "A fixed pixel size" adds after the sentence on a drawing: "A 3D scene's comes from its frame and its overhang" (point 4).
   - **DEC-006 point 5,** "What it compares", at what was read from the engine, adds: "or a title's letters" (point 5).
@@ -144,5 +144,5 @@ That test used a flag [visual-communication:DEC-024-outside-programs-sandbox] po
 - **Read, and left as they stand:** DEC-001 points 2 and 4, since a component names the file and carries no code. DEC-006 point 2's title, whose exceptions its bullets give, DEC-024 point 3, [visual-communication:DEC-022-web-site-and-parts] point 1, [visual-communication:DEC-031-html-page-backdrop], and [visual-communication:DEC-033-structure-for-readers] points 4 and 5. So are DEC-097's limits, such as "Lettered titles, for now" and "never cropped", which bind drawings. The component gives the overhang, so no renderer adds to a page. The title keeps its heading, and the content gives the 3D scene's picture empty text where it shows no more than the title says.
 - **The seam's version rises once** (DEC-005 point 8), for the overhang of an image and for a title that names its picture. The seam lets any image have either, and only a 3D scene's may for now.
 - **The producer's version** does not rise with a new pin, which the 3D scene's file names, so its record compares it. An adopter moves one to a newer pin by editing its file.
-- **The next Task builds it** on one first screen, with its glass ([visual-communication:DEC-100-glass-role]), the capability's pages and a `minor` changeset. Before it closes, a person looks once in a window wider than the page, which the viewing step does not show. It declares no new kind of software, since a 3D scene's file runs in no reader's browser.
+- **The next Task builds it** on one first screen, with its models (DEC-101) and its glass ([visual-communication:DEC-100-glass-role]), the capability's pages and a `minor` changeset. Before it closes, a person looks once in a window wider than the page, which the viewing step does not show. It declares no new kind of software, since a 3D scene's file runs in no reader's browser.
 - **Revisit this record** if the path tracer stops being kept up, a 3D scene must be made on a machine with no graphics card, or windows wider than 2816 pixels matter.
