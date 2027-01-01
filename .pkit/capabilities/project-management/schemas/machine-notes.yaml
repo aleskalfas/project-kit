@@ -555,6 +555,18 @@ contract_lines:
     lines: ["Watches: <start>"]
     records: ["project-management:DEC-087#1", "project-management:DEC-087#2"]
     readers: ["_lib/build_claims.py::read"]
+  close-trigger:
+    lines: ["Close trigger: <trigger>"]
+    records: ["project-management:DEC-016"]
+    readers: ["_lib/milestone.py::parse_close_trigger"]
+  rollforward-target:
+    lines: ["Rollforward target: <milestone>"]
+    records: ["project-management:DEC-016"]
+    readers: ["_lib/milestone.py::parse_rollforward_target"]
+  pool:
+    lines: ["Pool: <pool>"]
+    records: ["project-management:DEC-061#2"]
+    readers: ["_lib/milestone.py::parse_pool_line"]
   milestone-close:
     lines: ["Closed via `pkit project-management close-milestone` on <date> (<clauses>)."]
     records: ["project-management:DEC-016"]
