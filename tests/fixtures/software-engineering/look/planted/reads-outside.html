@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A page that reads outside its folder</title>
+</head>
+<body>
+<p id="note">Reading…</p>
+<script>
+  fetch("outside.txt").then((answer) => answer.text())
+    .then((text) => { document.getElementById("note").textContent = text; });
+</script>
+</body>
+</html>

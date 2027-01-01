@@ -49,3 +49,19 @@ def test_the_code_reviewer_blocks_where_the_process_says_a_change_fails(copy):
     tests = _section(AGENTS[copy] / "code-reviewer.md", "## The tests")
     assert "[software-engineering:DEC-006-development-process] point 8" in tests
     assert "Block where that point says a change fails" in tests
+
+
+@pytest.mark.parametrize("copy", AGENTS)
+def test_the_builder_runs_the_look_and_reads_its_pictures_before_it_hands_a_page_over(copy):
+    """Now that a command opens a page, no missing command excuses a page not looked at, and
+    where no browser can run the builder asks whoever started it to look."""
+    definition = (AGENTS[copy] / "software-engineer.md").read_text(encoding="utf-8")
+    steps = _section(AGENTS[copy] / "software-engineer.md", "## When your change alters a web page")
+    hand_off = _section(AGENTS[copy] / "software-engineer.md", "## The development process")
+    assert "no command yet" not in definition
+    assert "pkit software-engineering look" in steps
+    assert "Open every picture it names" in steps
+    item = next(
+        line for line in hand_off.splitlines() if "**Whether the page was looked at,**" in line
+    )
+    assert "ask whoever started you to look at the page" in item

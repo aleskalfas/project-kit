@@ -1,0 +1,26 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit software-engineering look <page>` opens a page file in a real browser
+  at a phone's size (360 by 740), a sideways phone's (780 by 340) and a
+  computer's (1200 by 800), and presses every visible button and every link
+  that stays on the page, once at each size on a freshly opened page (DEC-022,
+  #4243). It fails on text that runs off a side, a page a phone shrinks to fit,
+  an error a script throws, a button something covers, and a file of the page's
+  folder it cannot have. It lists each press that changed nothing or only
+  scrolled, with no picture, each button not pressed and why, the untried links
+  and fields, and each outside address the page asked for. It saves the whole
+  page in overlapping bands, each no taller than the window, and the window
+  after each press that changed more, in `.agent-workspace/software-engineering/look/`,
+  and says how long the run took. The browser is one of Chrome's engine the
+  machine has, with its own sandbox on, driven over a pipe. The page reaches no
+  network: every request but the folder's files is refused, each new tab,
+  window and worker is held until its requests are caught, and the browser's
+  own traffic goes where nothing listens. Where no browser can run, the page is
+  not looked at, exit 3, and never passes. The `software-engineer` now runs it
+  on each page its change alters and opens every picture before it hands the
+  page over; "no command yet" is no longer a reason for a page not looked at,
+  so the review's block on a description that says nothing of a look now meets
+  a builder that looks.

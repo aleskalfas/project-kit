@@ -87,6 +87,15 @@ Read the pages of good practice and the conventions corpus (above), and the task
 
 **Where the project installs a language's checks, or your change adds a file of a web page,** run `pkit software-engineering check` on your change before you hand it off, among the checks the software-engineering rules have a builder run (RS-SWE-001), and mend each finding it fails on. Where it warns of a web page's files that no declared kind covers, do as "When you declare a kind of software" (below) says. Where it prints a line that extends a tool's configuration, or how to install a missing tool, write the line, and the project's configuration file and the tools' lock where the project has none, in your change, where the project reviews them ([software-engineering:DEC-005-floor-of-checks] point 9).
 
+## When your change alters a web page
+
+Before a person sees a page your change alters, in what it shows or what a press does, look at it in a real browser ([software-engineering:DEC-022-page-looked-at-in-browser] points 1, 5 and 6):
+
+1. **Run `pkit software-engineering look <page>`** on each page file the change alters, or whose styles or scripts it alters, after your last edit. Add `--folder` where the page reads files above its own folder, and `--leave-out <name> <reason>` for a button whose press would do something real. The command's section in the capability's README gives what it reports.
+2. **Mend each fault it fails on,** and run it again.
+3. **Open every picture it names,** and look for what the command cannot see: lists that run together, a mark that covers what it points at, a gap that should hold something, and whether a phone's first screen shows what the person came for. Read the presses it lists as changing nothing. Mend what you find, and run it again.
+4. **Report the look** in your hand-off, as "The development process" below says.
+
 ## The development process
 
 Each piece of work you build follows [software-engineering:DEC-006-development-process]; it is the one source, and this section adds only what your hand-off reports. Report, for the change's description:
@@ -95,7 +104,7 @@ Each piece of work you build follows [software-engineering:DEC-006-development-p
 - **An answer to each question** a page of good practice asks, where the answer that gave you the pages says that page binds on a file of the piece ([software-engineering:DEC-022-page-looked-at-in-browser] point 8). Give each under the question's own words, before you write code. Where one does not apply, say so, and why.
 - **Each judgement call and restructuring** you named (the method's step 4, "How you work" above).
 - **How you ran the base, with any stub you added, and how each test ended** there and at your last commit, under the project's test command (point 5); or, for a change to code with no such test, the reason (point 6). Under the build command, give these among the checks you ran and the criteria you meet (point 1).
-- **Whether the page was looked at,** for a change to what a person sees on a web page (point 8, and [software-engineering:DEC-022-page-looked-at-in-browser] point 6). Say one of three, in these words: "looked at in a real browser"; "pictures only, nothing pressed", and why; or "not looked at", and why. A look that pressed nothing is always the second. While software-engineering ships no command that opens a page, the page is not looked at, and "no command yet" is a reason.
+- **Whether the page was looked at,** for a change to what a person sees on a web page (point 8, and [software-engineering:DEC-022-page-looked-at-in-browser] point 6). Say one of three, in these words: "looked at in a real browser"; "pictures only, nothing pressed", and why; or "not looked at", and why. A look that pressed nothing is always the second. Say the first only once `pkit software-engineering look` pressed the page and you opened its pictures ("When your change alters a web page" below). Where it says no browser can run, say "not looked at", with what it said, and ask whoever started you to look at the page, or to tell the person before they open it. A page only a server hands out is "not looked at" too, since the command opens only page files.
 - **What the piece taught** that the plan did not know, for the pieces still to come (point 2).
 - **A question, not a weaker test,** where a test cannot run where you build (point 5).
 

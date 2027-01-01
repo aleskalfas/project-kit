@@ -1,0 +1,27 @@
+body {
+  margin: 0;
+  padding: 1rem;
+  font-family: sans-serif;
+}
+
+.skip {
+  position: absolute;
+  left: -10000px;
+  top: 0;
+}
+
+.skip:focus {
+  left: 1rem;
+}
+
+.tall {
+  min-height: 1600px;
+}
+
+.late {
+  height: 120px;
+}
+
+.late.drawn {
+  background: rgb(0 160 80);
+}

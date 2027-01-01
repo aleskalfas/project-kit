@@ -453,7 +453,10 @@ pkit project-management land-work 12
   - the page was looked at in a real browser
   - "pictures only, nothing pressed", and why
   - the page was not looked at, and why
-- **Look at the page yourself for now.** The capability has no command that opens a page yet. So the software-engineer reports each page as not looked at, and the merge does not wait for a look.
+- **The agent looks at the page before you do.** It runs `pkit software-engineering look`, which opens the page at a phone's size, a sideways phone's and a computer's. The command presses each button, fails on plain faults and saves pictures, which the agent then opens.
+  - **Say the "Save" button now lies under a banner on a phone.** The command fails the page and names the banner, and the agent mends it.
+  - **Where no browser can run,** as in a sandbox that stops one, the page is not looked at. The agent asks whoever started it to look, or to tell you before you open the page.
+  - **The merge does not wait for a look.** A page only a server hands out is not opened yet.
 - **What the `docs-reviewer` blocks on.** It reads the answers from the change check's own list, never from the author's account ([the reference](../../../.pkit/capabilities/software-engineering/README.md#the-reviewer-of-a-changes-answers)). Among its `[block]` findings are these:
   - a reason why a document is still accurate that does not hold against the change
   - a deferral whose reason does not hold, or that names no open follow-up issue
