@@ -221,7 +221,7 @@ def test_the_question_shows_the_words_beside_what_the_field_says_and_writes_noth
     lines = said(done.out)
     assert f"{WHEEL} is to take after What the barista moved ({MOVED}), of Gaggia Classica" in lines
     assert f"what to take: {PULL}" in lines
-    assert "- A long lever was pulled down.  (of: Gaggia Classica)" in lines
+    assert "- A long lever was pulled down.  (of: Gaggia Classica)  (not reviewed)" in lines
     assert "Write this link?" in lines
     assert not (here.root / FILE).exists()
 
@@ -393,7 +393,7 @@ def test_a_changed_link_keeps_what_the_field_now_says_and_the_question_shows_bot
     at = lines.index(f"how it was worked or ran, of Brewing lever ({LEVER}):")
     assert lines[at + 1 : at + 5] == [
         "now:",
-        "- It was pushed up by hand.  (model not said)",
+        "- It was pushed up by hand.  (model not said)  (not reviewed)",
         "before:",
         "- It was pulled down, and a spring drove it back up.  (holds for: Machines with a spring)"
         "  (which model: not asked yet)",

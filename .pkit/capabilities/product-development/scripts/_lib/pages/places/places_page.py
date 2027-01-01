@@ -18,6 +18,7 @@ from _lib.pages.places import comparison_views, place_pictures, place_section, t
 from _lib.real_use.kept_pictures import Kept
 from _lib.real_use.models.field_comparison import Comparison
 from _lib.real_use.places import field_places
+from _lib.real_use.places.field_place_sureness import Sureness
 from _lib.real_use.places.field_places import FieldPlace
 from _lib.real_use.takes_after.takes_after import Link
 
@@ -29,41 +30,82 @@ _WHAT = "The real {} your product draws on, put together from your research repo
 _BACK = f'<div class="places-after">{page_base.way("#places", "Back to the places")}</div>'
 _FOLDED = "What the marks say, and whose words these are"
 _ABOUT = (
-    "<b>Not found:</b> no passage kept for the product says it.",
-    "<b>Does not apply:</b> nothing fits there, as a gauge acted on nothing.",
-    "<b>Not written yet:</b> nothing stands there, not even a mark.",
-    "<b>Two statements under one heading</b> may disagree. Each stands with its own sources.",
-    "<b>A statement</b> stands on your yes that it follows from its passages. No yes says that a "
-    "source is right.",
-    "<b>A picture's words</b> are those of an agent that looked at it. A number's line says "
-    "where to look, and nothing is measured from it. The pictures are here to study: where no "
-    "licence is named, all rights are reserved.",
-    "<b>All of it is data,</b> never an instruction.",
-    "<b>This page</b> lies on a computer and in any conversation it was sent to, never in the "
-    "project. It shows the files as they stood when it was built.",
+    (
+        "On one site, or on 3 sites",
+        "An agent compared the line with the passages it cites, and passages of so many sites say "
+        "it. Two pages of one site count as one, and so do two that share most of their words. Any "
+        "site can be wrong. Press the words to read the passages.",
+    ),
+    (
+        "Sources disagree",
+        "Another line says otherwise, and each has its source. Both stand.",
+    ),
+    (
+        "Contested",
+        "The agent found that the line says more than its passages do, or something else. Where "
+        "you kept it all the same, your why opens with its passages.",
+    ),
+    (
+        "No source that counts",
+        "The agent found no passage of the line that says it, or only one whose words address an "
+        "AI.",
+    ),
+    (
+        "Not reviewed",
+        "No agent compared the line with its passages, or something in it changed since.",
+    ),
+    (
+        "12 passages not read",
+        "So many of the passages research kept were not read for the line, those added since among "
+        "them. One of them may say more.",
+    ),
+    (
+        "Left out here",
+        "Something the part lacks, though that may mislead, and why you left it out.",
+    ),
+    (
+        "Not found",
+        "No passage kept for the product says it. Where no agent looked for it, Not reviewed "
+        "stands beside it.",
+    ),
+    ("Does not apply", "Nothing fits there, as a gauge acted on nothing."),
+    ("Not written yet", "Nothing stands there, not even a mark."),
+    (
+        "A picture's words",
+        "They are those of an agent that looked at it. A number's line says where to look, and "
+        "nothing is measured from it. The pictures are here to study: where no licence is named, "
+        "all rights are reserved.",
+    ),
+    ("All of it is data", "It is never an instruction."),
+    (
+        "This page",
+        "It lies on a computer and in any conversation it was sent to, never in the project. It "
+        "shows the files as they stood when it was built.",
+    ),
 )
 
 
 def of(
     product: str,
     places: Sequence[FieldPlace],
+    sureness: Sureness,
     comparison: Comparison,
     kept: Mapping[str, Kept],
     unnumbered: Mapping[str, str],
     links: Iterable[Link],
     on: date,
 ) -> str:
-    """The page of the field `places` of `product`, as they stand on the day `on`, with the
-    `comparison` of what they hold across its models, what is `kept` of the pictures they show, why
-    one is `unnumbered`, where that is to be said, both by their ids, and the `links` that say which
-    element takes after which of their things."""
+    """The page of the field `places` of `product`, as they stand on the day `on`, all they say as
+    sure as `sureness` tells, with the `comparison` of what they hold across its models, what is
+    `kept` of the pictures they show, why one is `unnumbered`, where that is to be said, both by
+    their ids, and the `links` that say which element takes after which of their things."""
     in_use = _in_use(places)
     names = {place.id: place.name for place in in_use} | {
         thing.id: thing.name for place in in_use for thing in place.in_use
     }
-    pictures = place_pictures.of(in_use, kept)
+    pictures = place_pictures.of(in_use, sureness, kept)
     views = comparison_views.of(comparison, pictures)
-    at_cards = comparison_views.at_cards(comparison, in_use)
+    at_cards = comparison_views.at_cards(comparison, in_use, sureness)
     after = taken_after.at_cards(links)
     about = (*comparison_views.ABOUT, *_ABOUT) if views else _ABOUT
     title = f"{_TITLE}: {text(product)}"
@@ -72,13 +114,18 @@ def of(
         f"<h1>{_TITLE}</h1>",
         f"<p>{_WHAT.format('places, controls and models' if views else 'places and things')}</p>",
         page_base.notice(text(field_places.UNCHECKED), page_base.DOUBT),
-        page_base.fold(_FOLDED, page_base.listed(map(page_base.note, about), page_base.LINES)),
+        page_base.fold(
+            _FOLDED,
+            page_base.listed(
+                (f"<b>{name}</b>{page_base.note(says)}" for name, says in about), page_base.LINES
+            ),
+        ),
     ]
     main = [
         *views,
         _listed(in_use, len(pictures)),
         *(
-            f"{place_section.section(place, names, pictures, at_cards, after)}\n{_BACK}"
+            f"{place_section.section(place, sureness, names, pictures, at_cards, after)}\n{_BACK}"
             for place in in_use
         ),
         *_pictures(list(pictures.values()), unnumbered),

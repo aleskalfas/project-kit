@@ -89,11 +89,11 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             acted.files,
             f"Changed what `{acted.id}` takes from `{planned.after.thing.id}`: "
             f"`{planned.record.rel}`.",
-            question=takes_after_lines.asks_change(planned.before, planned.after, planned.open),
+            question=takes_after_lines.asks_change(planned, planned.before),
             decided=args.person_decided,
         )
         if args.person_decided:
-            for line in takes_after_lines.since(planned.before, planned.after):
+            for line in takes_after_lines.since(planned, planned.before):
                 ctx.say(line)
         for line in waits:
             ctx.say(line)

@@ -230,6 +230,7 @@ folders:
       - field_model_writes
       - field_models
       - picture_models
+      - written_since
   real_use/takes_after:
     holds: >-
       What a product's elements take after: links from an element to a used thing of a field place.
@@ -241,6 +242,7 @@ folders:
       - takes_after_brought
       - takes_after_checks
       - takes_after_commits
+      - takes_after_contested
       - takes_after_gaps
       - takes_after_lines
       - takes_after_look_lines
@@ -288,6 +290,7 @@ folders:
       - sketch_brings_again
       - sketch_brings_checks
       - sketch_brings_flags
+      - sketch_brings_left_out
       - sketch_brings_lines
       - sketch_brings_picking
       - sketch_brings_settling
@@ -436,10 +439,12 @@ folders:
       - picture_purposes
       - picture_strips
       - statement_markup
+      - sureness_markup
     files:
       - pages/blocks/picture_frame.css
       - pages/blocks/picture_numbers.css
       - pages/blocks/statement_markup.css
+      - pages/blocks/sureness_markup.css
   pages/pictures:
     holds: >-
       The page of a report's pictures.

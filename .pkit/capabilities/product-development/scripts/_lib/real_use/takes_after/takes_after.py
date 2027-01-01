@@ -2,8 +2,9 @@
 (product-development DEC-016 point 1). A link names an element, by its number, one used thing of the
 product's field places, the models of it that are meant, or none for the thing in general, and the
 person's words for what to take. It keeps what the field said of the thing and its pieces as that
-stood when the link was written or last answered (`field_said`), and which of those statements it is
-compared by is worked out here (point 4). What then was set aside, and each gap filled since that
+stood when the link was written or last answered (`field_said`), with which of those statements were
+contested then (`takes_after_contested`), and which of them it is compared by is worked out here
+(point 4). What then was set aside, and each gap filled since that
 the person is to be asked about, it keeps too, so that whether it needs a look is worked out from
 it and the field alone (`takes_after_looks`). Of a model not meant, it is compared by what a sketch
 request brought for it (`takes_after_brought`), and by nothing else. A file edited by hand to
@@ -23,8 +24,9 @@ from _lib.real_use import persons_yes
 from _lib.real_use.models import field_models
 from _lib.real_use.models.field_models import Mention
 from _lib.real_use.persons_yes import SetAside, Yes
-from _lib.real_use.takes_after import field_said, takes_after_brought
+from _lib.real_use.takes_after import field_said, takes_after_brought, takes_after_contested
 from _lib.real_use.takes_after.field_said import Field, OfAThing, Said
+from _lib.real_use.takes_after.takes_after_contested import Kept
 from _lib.records import fingerprint, look
 from _lib.records.elements import elements
 from _lib.records.fingerprint import Fingerprint
@@ -119,12 +121,13 @@ class Gap:
 @dataclass(frozen=True)
 class Link:
     """One element that takes after one used thing. `element` is the element's number, and
-    `element_id` its present id, None where the product holds no such element. `read_as` are the
-    ids of the models meant, one set aside by the one that takes its place. `models_set_aside` are
-    those that had been set aside, none in their stead, when the person last answered, and `gaps`
-    what they are to be asked about of what was written since. `brought` are the statements that
-    sketch requests brought for it. `retired` says that the element is retired, and `set_aside` that
-    the thing, or its place, is set aside now."""
+    `element_id` its present id, None where the product holds no such element. `read_as` are the ids
+    of the models meant, one set aside by the one that takes its place. `contested` are those of the
+    statements it keeps, `said`, that were contested when the person last left it.
+    `models_set_aside` are those that had been set aside, none in their stead, when the person last
+    answered, and `gaps` what they are to be asked about of what was written since. `brought` are
+    the statements that sketch requests brought for it. `retired` says that the element is retired,
+    and `set_aside` that the thing, or its place, is set aside now."""
 
     at: str
     element: int
@@ -135,6 +138,7 @@ class Link:
     read_as: frozenset[str]
     take: str
     said: tuple[OfAThing, ...]
+    contested: frozenset[Kept]
     models_set_aside: frozenset[str]
     gaps: tuple[Gap, ...]
     brought: frozenset[Said]
@@ -278,6 +282,7 @@ def _link(
         read_as=field.read_as(models),
         take=as_text(entry.get(TAKE)) or "",
         said=field.kept(entry.get(SAID)),
+        contested=takes_after_contested.read(entry.get(takes_after_contested.CONTESTED), field),
         models_set_aside=frozenset(str(each) for each in as_list(entry.get(MODELS_SET_ASIDE))),
         gaps=tuple(
             _gap(as_mapping(each), f"{at}/{GAPS}/{index}", field)

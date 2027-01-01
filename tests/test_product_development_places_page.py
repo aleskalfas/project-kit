@@ -1,7 +1,7 @@
 """product-development's page of a product's field places (`pkit product place show`, DEC-012 point
 6): the places as a list that leads to each; each with its account, its steps in their order, its
 things and its open questions; what holds nothing, and each of two statements that disagree, in the
-open; each statement with how many sources it has, and their passages folded away; each picture with
+open; each statement opening its passages, and those no source has in the open; each picture with
 its owner, its licence and any warning, or why it is not shown; nothing on it loaded or run, in its
 markup and in a real browser, on a phone and on a wide screen; the page taken away with a picture it
 holds; and each refusal, writing nothing."""
@@ -138,7 +138,7 @@ def account(root: Any, place_id: str) -> dict[str, Any]:
 
 
 def statements(part: Any) -> list[tuple[str, str]]:
-    """Each statement of a part: its words, and what stands in the open on its sources."""
+    """Each statement of a part: its words, and the line that opens its passages."""
     return [
         (those(tag, "p")[0].words, read(those(tag, "summary")[0]))
         for tag in those(part, "li")
@@ -190,9 +190,9 @@ def test_an_account_numbers_its_steps_and_each_leads_to_the_things_used_in_it(he
     ]
     [steps] = those(told["How the work ran"], "ol")
     first, second = steps.tags
-    assert statements(first) == [("The barista called the order back.", "1 source")]
+    assert statements(first) == [("The barista called the order back.", "Not reviewed")]
     assert leads(first)["The called order"] == f"#{ORDER}"
-    assert statements(second) == [("The barista pulled the lever down.", "1 source")]
+    assert statements(second) == [("The barista pulled the lever down.", "Not reviewed")]
     assert leads(second)["Brewing lever"] == f"#{LEVER}"
 
 
@@ -210,15 +210,15 @@ def test_each_thing_in_use_is_a_card_with_its_parts_in_their_order(here: World) 
         "Pictures of the real thing",
     ]
     assert statements(lever["What it was for"]) == [
-        ("It pressed the water through the coffee.", "1 source")
+        ("It pressed the water through the coffee.", "Not reviewed")
     ]
 
 
 def test_what_holds_nothing_says_why_in_the_open(here: World) -> None:
     root = markup_of(here)
     lever, gauge, order = (parts(at(root, each)) for each in (LEVER, GAUGE, ORDER))
-    assert in_the_open(lever["What showed the effect"]) == "Not found"
-    assert in_the_open(gauge["What it acted on"]) == "Does not apply"
+    assert in_the_open(lever["What showed the effect"]) == "Not found Not reviewed"
+    assert in_the_open(gauge["What it acted on"]) == "Does not apply Not reviewed"
     assert in_the_open(order["What went wrong"]) == "Not written yet"
     till = account(root, TILL)
     assert {in_the_open(each) for each in till.values()} == {"Not written yet"}
@@ -229,8 +229,8 @@ def test_two_statements_that_disagree_both_stand_in_the_open_each_with_its_sourc
 ) -> None:
     worked = parts(at(markup_of(here), LEVER))["How it was worked or ran"]
     assert statements(worked) == [
-        ("It was pulled down, and a spring drove it back up.", "1 source"),
-        ("It was held down, then pushed up by hand.", "1 source"),
+        ("It was pulled down, and a spring drove it back up.", "Not reviewed"),
+        ("It was held down, then pushed up by hand.", "Not reviewed"),
     ]
     shown = in_the_open(worked)
     assert "Only for: Machines with a spring" in shown
@@ -242,12 +242,12 @@ def test_two_statements_that_disagree_both_stand_in_the_open_each_with_its_sourc
     assert leads(worked)["Barista memoir"] == "https://cafe.example/barista-memoir"
 
 
-def test_a_statement_counts_its_sources_and_those_with_no_passage_in_the_open(here: World) -> None:
+def test_a_statement_says_in_the_open_how_many_of_its_sources_have_no_passage(here: World) -> None:
     place = data()
     place["account"]["purpose"][0]["sources"] = ["barista-memoir", "bar-history", "lost-page"]
     lay(here, place)
     purpose = account(markup_of(here), PLACE)["What it was for"]
-    assert "3 sources 1 with no passage" in in_the_open(purpose)
+    assert "Not reviewed 1 with no passage" in in_the_open(purpose)
     assert len(those(purpose, "blockquote")) == 2 and "lost-page" in purpose.words
 
 

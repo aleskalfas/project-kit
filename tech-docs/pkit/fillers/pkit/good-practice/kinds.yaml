@@ -74,4 +74,5 @@ value:
       - .pkit/capabilities/product-development/scripts/_lib/sketches/saving/sketch_page.py
       - .pkit/capabilities/product-development/scripts/_lib/sketches/opening/sketch_planted.py
       - .pkit/capabilities/product-development/scripts/_lib/pages/blocks/statement_markup.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/blocks/sureness_markup.py
       - .pkit/capabilities/product-development/scripts/_lib/pages/places/thing_markup.py

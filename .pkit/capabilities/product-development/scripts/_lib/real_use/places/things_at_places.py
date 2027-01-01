@@ -8,16 +8,18 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from _lib.pictures import picture_things
+from _lib.real_use.places.field_place_sureness import Sureness
 from _lib.real_use.places.field_places import FieldPlace, UsedThing
 
 
 @dataclass(frozen=True)
 class AtPlace:
-    """A used thing a picture shows, with its field place, and each name the agent that looked gave
-    it there."""
+    """A used thing a picture shows, with its field place, how sure what its product's places say
+    is, and each name the agent that looked gave it there."""
 
     thing: UsedThing
     place: FieldPlace
+    sureness: Sureness
     names: tuple[str, ...]
 
     def is_named(self, name: str) -> bool:
@@ -33,9 +35,11 @@ class AtPlace:
         return f"What it was for, {known}at “{where}”"
 
 
-def by_picture(places: Iterable[FieldPlace]) -> Mapping[str, tuple[AtPlace, ...]]:
+def by_picture(
+    places: Iterable[FieldPlace], sureness: Sureness
+) -> Mapping[str, tuple[AtPlace, ...]]:
     """Each used thing a picture shows, by the picture's id, both in the order `places` name them
-    in."""
+    in, and all those places say as sure as `sureness` tells."""
     names: dict[str, dict[str, AtPlace]] = {}
     for place in places:
         if place.set_aside is not None:
@@ -45,5 +49,5 @@ def by_picture(places: Iterable[FieldPlace]) -> Mapping[str, tuple[AtPlace, ...]
                 at = names.setdefault(shown.picture, {})
                 before = at[thing.id].names if thing.id in at else ()
                 called = tuple(picture_things.called(each) for each in shown.things)
-                at[thing.id] = AtPlace(thing, place, (*before, *called))
+                at[thing.id] = AtPlace(thing, place, sureness, (*before, *called))
     return {picture: tuple(at.values()) for picture, at in names.items()}

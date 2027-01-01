@@ -31,6 +31,7 @@ from _lib.records.look import Look
 from _lib.sketches.brings import (
     sketch_brings_again,
     sketch_brings_flags,
+    sketch_brings_left_out,
     sketch_brings_lines,
     sketch_brings_picking,
 )
@@ -109,7 +110,8 @@ def _for_links(
         else:
             unsaid.append(offers)
             continue
-        found.append(sketch_brings_picking.with_what_stands_beside(picked, given))
+        whole = sketch_brings_left_out.with_what_was_left_out(picked, field)
+        found.append(sketch_brings_picking.with_what_stands_beside(whole, given))
     if unsaid:
         raise Refused(sketch_brings_lines.to_pick_from(unsaid))
     return tuple(found)
