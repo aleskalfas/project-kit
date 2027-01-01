@@ -14,6 +14,10 @@ tree. What a working run's clone has besides:
 - **The run's folder,** the agent workspace, which version control ignores by the clone's
   own list. It holds the shell's temp folder and the toolchain's caches, since the
   sandbox lets the run write nowhere else.
+- **The empty files a harness's sandbox mounts over** (`SANDBOX_MOUNTS`). Some sandboxes
+  make each where it is missing, so that no command of the run can, and leave it there.
+  Made with the clone, they are part of its baseline, and the check after the run still
+  finds any change to one.
 
 It outlives its run. Only `remove` takes it down, on the word of the caller that brought
 its commits back. No sweep of the run root's stale folders reaches it: its folder's name
@@ -40,6 +44,10 @@ DEFAULT_HEAD = "refs/pkit/default-head"
 
 #: The folder of the toolchain's caches, in the run's folder.
 CACHES = ".caches"
+
+#: The files of the clone's `.git` a harness's sandbox mounts over, read-only. Empty, git
+#: reads nothing from either.
+SANDBOX_MOUNTS = ("config.worktree", "objects/info/alternates")
 
 #: How long git may take to say who commits in the caller's clone.
 _IDENTITY_SECONDS = 30
@@ -72,6 +80,10 @@ def make(root: Path, caller_clone: Path, *, branch: str, commit: str, default_he
         information = clone / ".git" / "info"
         information.mkdir(exist_ok=True)
         (information / "exclude").write_text(f"/{confinement.WORKSPACE}/\n", encoding="utf-8")
+        for name in SANDBOX_MOUNTS:
+            mount = clone / ".git" / name
+            mount.parent.mkdir(exist_ok=True)
+            mount.touch(exist_ok=False)
     except OSError as exc:
         confinement.remove_tree(folder)
         raise Refused(f"the build's clone cannot be made: {exc.strerror or exc}") from exc

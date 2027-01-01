@@ -219,8 +219,8 @@ def _check(clone: Path, expected: Expected, scratch: Path, found: _Found) -> Non
     head = references.get(own)
     if references.get("HEAD") != f"ref: {own}":
         found.changes.append(f"HEAD is not on the branch {shown(expected.branch)}")
-    if any(os.path.lexists(git / name) for name in _ALTERNATES):
-        return  # git would follow them out of the clone, and the baseline names them gone
+    if any(_names_a_folder(git / name) for name in _ALTERNATES):
+        return  # git would follow it out of the clone, and it is a breach already
     objects = git / "objects"
     if not stat.S_ISDIR(os.lstat(objects).st_mode):
         raise OSError("the clone's objects are no folder")
@@ -234,6 +234,16 @@ def _check(clone: Path, expected: Expected, scratch: Path, found: _Found) -> Non
     if expected.head is not None and head != expected.head:
         found.changes.append(f"the branch is at {head}, and the run's check saw {expected.head}")
     _check_tree(clone, expected, reader, scratch, head, found)
+
+
+def _names_a_folder(alternates: Path) -> bool:
+    """Whether git could read a folder of objects out of `alternates`: of anything there but
+    an empty file, as the clone is made with."""
+    try:
+        held = os.lstat(alternates)
+    except FileNotFoundError:
+        return False
+    return not stat.S_ISREG(held.st_mode) or held.st_size > 0
 
 
 # --- git's own files and references ------------------------------------------------------

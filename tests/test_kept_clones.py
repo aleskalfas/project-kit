@@ -131,6 +131,19 @@ def test_committed_work_is_clean_and_names_the_head(kept: Kept) -> None:
     assert (found.verdict, found.head, found.ignored) == ("clean", head, ())
 
 
+def test_what_a_harness_mounts_its_sandbox_over_is_no_breach(kept: Kept) -> None:
+    """Claude Code makes each of these in the clone where it is missing, from outside the
+    sandbox, and leaves it empty."""
+    for name in ("config.worktree", "objects/info/alternates"):
+        mount = kept.clone / ".git" / name
+        mount.parent.mkdir(exist_ok=True)
+        if not mount.exists():
+            mount.touch()
+    head = _commit(kept.clone, src__new="x\n")
+    found = kept.check()
+    assert (found.changes, found.verdict, found.head) == ((), "clean", head)
+
+
 def test_a_file_a_committed_rule_ignores_is_listed_and_no_breach(kept: Kept) -> None:
     for name in ("one.pyc", "two.pyc"):
         cache = kept.clone / "src" / "__pycache__" / name
@@ -226,9 +239,23 @@ def _unrelated_history(kept: Kept) -> None:
 
 
 def _borrow_objects(kept: Kept) -> None:
-    information = kept.clone / ".git" / "objects" / "info"
-    information.mkdir(exist_ok=True)
-    (information / "alternates").write_text("/elsewhere\n", encoding="utf-8")
+    alternates = kept.clone / ".git" / "objects" / "info" / "alternates"
+    alternates.write_text("/elsewhere\n", encoding="utf-8")
+
+
+def _borrow_objects_by_link(kept: Kept) -> None:
+    alternates = kept.clone / ".git" / "objects" / "info" / "alternates"
+    alternates.unlink()
+    alternates.symlink_to(kept.clone / "src" / "a")
+
+
+def _configure_the_worktree(kept: Kept) -> None:
+    worktree = kept.clone / ".git" / "config.worktree"
+    worktree.write_text("[core]\n\tfsmonitor = /bin/true\n", encoding="utf-8")
+
+
+def _unmake_a_mount(kept: Kept) -> None:
+    (kept.clone / ".git" / "config.worktree").unlink()
 
 
 def _no_git_folder(kept: Kept) -> None:
@@ -248,7 +275,10 @@ def _no_git_folder(kept: Kept) -> None:
         (_move_the_default_head, "reference changed: refs/pkit/default-head"),
         (_other_branch, f"HEAD is not on the branch {BRANCH}"),
         (_unrelated_history, "the branch does not descend from"),
-        (_borrow_objects, "appeared: .git/objects/info/alternates"),
+        (_borrow_objects, "changed: .git/objects/info/alternates"),
+        (_borrow_objects_by_link, "changed: .git/objects/info/alternates"),
+        (_configure_the_worktree, "changed: .git/config.worktree"),
+        (_unmake_a_mount, "removed: .git/config.worktree"),
         (_no_git_folder, "unreadable: "),
     ],
 )
