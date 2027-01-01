@@ -16,8 +16,8 @@ from _lib.common.writes import Refused
 from _lib.pictures import project_pictures
 from _lib.real_use import kept_pictures
 from _lib.records.shaping.shaping_writes import quoted
+from _lib.records.words import words_of
 from _lib.sketches.requests import sketch_requests as requests
-from _lib.sketches.requests.sketch_request_writes import words_of
 
 #: The flag that names a field picture, with what to take from it, and the one that leaves out one a
 #: redraw would carry.

@@ -197,7 +197,7 @@ def _nothing_left(ctx: Context, product: str, wanted: Wanted) -> None:
     given_up = fact_plan.given_up(wanted)
     if given_up:
         _keep_why_nothing_was_read(ctx, product, wanted.things, NotRead(TIMED_OUT))
-    if yes := fact_yes.standing(ctx.root, product, wanted.things):
+    if yes := fact_yes.standing(ctx.root, product, fact_yes.reading(wanted.things)):
         yes.end()
     read = len(wanted.passages) - len(given_up)
     far = fact_call_lines.how_far(read, len(wanted.passages), goes_on=False)

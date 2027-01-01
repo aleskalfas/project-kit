@@ -94,18 +94,23 @@ folders:
       - fact_judging
       - fact_left
       - fact_limits
+      - fact_no_review
       - fact_passages
       - fact_picture_faults
       - fact_picture_judging
       - fact_picture_reviews
       - fact_plan
       - fact_questions
+      - fact_quote_lines
       - fact_readings
       - fact_reviewer
       - fact_reviews
+      - fact_run
       - fact_sites
       - fact_tries
       - fact_verdicts
+      - fact_waiting
+      - fact_whys
       - fact_yes
   pictures:
     holds: >-

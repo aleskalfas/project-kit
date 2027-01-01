@@ -23,6 +23,7 @@ from _lib.records.elements import elements
 from _lib.records.references import Refs
 from _lib.records.shaping import shaping, shaping_writes
 from _lib.records.shaping.shaping_writes import quoted
+from _lib.records.words import words_of
 from _lib.sketches import sketch_versions, sketches
 from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.sketch_style import Style
@@ -110,15 +111,6 @@ def in_tree(held: Holdings, product: str, refs: Refs, given: Iterable[str]) -> d
         if record is not None and elements.is_retired(record.data):
             raise Refused(f"the element `{element_id}` is retired, and no new request names one")
     return named
-
-
-def words_of(flag: str, given: str) -> str:
-    """The words `given` through `flag`, cleaned of the space around them. Raises Refused for
-    none."""
-    words = given.strip()
-    if not words:
-        raise Refused(f"`{flag}` is given with no words: write some, or leave the flag out")
-    return words
 
 
 def started(
