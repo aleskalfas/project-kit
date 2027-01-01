@@ -1354,7 +1354,7 @@
       }
     },
     "box": {
-      "description": "A box's properties, by SVG's names.",
+      "description": "A box's properties, by SVG's names, and its shadow.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -1369,6 +1369,10 @@
         },
         "rx": {
           "$ref": "#/$defs/number-value"
+        },
+        "shadow": {
+          "description": "The role of the shadow it casts, such as `stroke.shadow`, drawn where the brand gives one, just before the box and outside it alone. It takes no room, and a box with neither fill nor stroke may cast one (visual-communication DEC-098 points 3 and 4).",
+          "$ref": "defs.schema.json#/$defs/token-path"
         }
       }
     },

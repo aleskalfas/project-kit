@@ -23,6 +23,8 @@ point 7).
   its colour holds, its see-through stops in a soft mask (`pdf_gradients`). An arrowhead takes
   the gradient's colour at its end. A line the engine marks as one that can carry none draws
   plain, and is reported.
+- **A box's shadow** (DEC-098 points 4 and 5) is drawn just before its box, from the layers the
+  brand gives its role in the combination drawn, each through a soft mask (`pdf_shadows`).
 - **Fonts** are embedded from the brand's committed files, never the machine's: each
   family a run draws in once in the file, as a CID-keyed font (Type 0, `Identity-H`), its
   program subset to the glyphs the file draws in it, with a map from each glyph back to the
@@ -117,9 +119,11 @@ from _lib.canvas import (
 )
 from _lib.gradient_laying import Laid
 from _lib.pdf_gradients import Gradients, Standing
+from _lib.pdf_shadows import Shadows
 from _lib.pdf_syntax import colour_text, number, pdf_name, pdf_string, stream, xy
 from _lib.plugins import seam
 from _lib.plugins.pdf_declaration import DECLARATION
+from _lib.shadows import Layers
 
 NAME: str = DECLARATION["name"]
 VERSION: str = DECLARATION["version"]
@@ -176,14 +180,16 @@ def render(
     font_file: Callable[[str], Path],
     pictures: Mapping[str, seam.Shown],
     preview: str | None = None,
+    shadows: Mapping[str, Layers] | None = None,
 ) -> Drawn:
     """`scene` (`Scene.to_dict()`) drawn in the combination `key` as one PDF file: `colours`
     gives each colour role's value there, in canonical form; `font_file` the committed file
     of a font family; `pictures` the picture each image shows there, by the image's trace id
-    (`seam.Shown`), whatever its source. `preview`, the piece's name, marks the file in its
+    (`seam.Shown`), whatever its source; `shadows` the layers of each shadow role the brand gives
+    there, none by default. `preview`, the piece's name, marks the file in its
     own data as a preview of that piece, which a render draws and no export (DEC-087 point
     2): it changes nothing drawn, and an export passes none."""
-    document = _Document(scene, key, colours, font_file, pictures, preview)
+    document = _Document(scene, key, colours, font_file, pictures, preview, shadows)
     for trace in scene.get("pages", []):
         element = _find(scene.get("children", []), trace)
         if element is not None:
@@ -544,6 +550,7 @@ class _Document:
         font_file: Callable[[str], Path],
         shown: Mapping[str, seam.Shown],
         preview: str | None = None,
+        shadows: Mapping[str, Layers] | None = None,
     ) -> None:
         self.scene = scene
         self.key = key
@@ -562,6 +569,9 @@ class _Document:
         self._images: dict[str, tuple[str, _Image]] = {}
         # The gradients the pages draw, and where the parent of the element drawn now stands.
         self._gradients = Gradients()
+        # The layers of each shadow role, and the soft mask of each layer the pages draw.
+        self.shadows = shadows or {}
+        self._cast = Shadows()
         self._standing = Standing(SCALE, 0.0, (0.0, 0.0))
 
     def _lose(self, what: str, did: str, why: str) -> None:
@@ -698,7 +708,18 @@ class _Document:
         height = max(float(element["height"]) - 2 * inset, 0.0)
         rx = float(element.get("rx") or 0)
         drawn = width > 0 and height > 0
-        return self._shape(element, _rectangle(x, y, width, height, rx) if drawn else None)
+        shape = self._shape(element, _rectangle(x, y, width, height, rx) if drawn else None)
+        return [*self._shadow(element), *shape]
+
+    def _shadow(self, element: Mapping[str, Any]) -> list[Part]:
+        """The shadow a box casts; nothing where it names none, or the brand gives it none."""
+        layers = self.shadows.get(element.get("shadow") or "")
+        cast = self._cast.paint(element, layers, self._standing) if layers else None
+        if cast is None:
+            return []
+        cut, drawn = cast
+        around, hole = _rectangle(*cut.around, 0.0), _rectangle(*cut.hole, cut.radius)
+        return [f"q {around}{hole}W* n\n{drawn}Q\n"]
 
     def _ellipse(self, element: Mapping[str, Any]) -> list[Part]:
         rx, ry = float(element["width"]) / 2, float(element["height"]) / 2
@@ -972,7 +993,7 @@ class _Document:
             f"/{name} << /Type /ExtGState /{operand} {value} >>"
             for (operand, value), name in self._opacities.items()
         )
-        states = self._gradients.states(add)
+        states = f"{self._gradients.states(add)}{self._cast.states(add)}"
         patterns = self._gradients.patterns(add)
         # A file that draws no picture names no images, so its resources are as before.
         drawn = " ".join(f"/{name} {ref} 0 R" for name, ref in images.items())

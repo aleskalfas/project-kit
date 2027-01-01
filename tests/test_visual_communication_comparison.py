@@ -1133,8 +1133,9 @@ def test_the_foundations_being_built_only_add_to_their_release_1_0_0(
     `catalogue` and the two components its drawing places (DEC-092 point 1), the length of a
     line, `size.line`, the shapes a notation maps a concept to, the lengths of a run's sign
     and ground, an order's roles with their pairs, the type of a page's title,
-    `type.title`, and the type of running text read before the body, `type.lead`, and
-    changes nothing else. Each is an addition: a new shared axis with its default, whose name
+    `type.title`, the type of running text read before the body, `type.lead`, and the shadow
+    role `stroke.shadow`, which no brand owes a value (DEC-098 point 2), and changes nothing
+    else. Each is an addition: a new shared axis with its default, whose name
     no brand's own axis can meet (DEC-057 point 3), a new component, a new role with a default
     (DEC-003 point 1, DEC-022 point 8, DEC-036 point 3, DEC-032 point 8), a new shape
     (DEC-036 point 7) and a new pair (DEC-008 point 7)."""
@@ -1159,6 +1160,8 @@ def test_the_foundations_being_built_only_add_to_their_release_1_0_0(
         "shared role `space.ground-corner`: is new, with a default (DEC-004 point 5)",
         "shared role `space.ground-room`: is new, with a default (DEC-004 point 5)",
         "shared role `space.sign-gap`: is new, with a default (DEC-004 point 5)",
+        "shared role `stroke.shadow`: is new, a shadow role, which no brand owes a value "
+        "(DEC-004 point 5)",
         "shared role `type.lead`: is new, with a default (DEC-004 point 5)",
         "shared role `type.title`: is new, with a default (DEC-004 point 5)",
         "shared axis `device`: is new (DEC-004 point 5)",

@@ -189,8 +189,9 @@ def report(planned: Planned) -> list[str]:
 def _base_said(planned: Planned) -> str:
     if planned.base is None:
         return (
-            "it builds on no brand, as asked: give every shared role but a picture role a value "
-            "in its token files, which `pkit visual check` asks of a brand with no base"
+            "it builds on no brand, as asked: give every shared role but a picture role and a "
+            "shadow role a value in its token files, which `pkit visual check` asks of a brand "
+            "with no base"
         )
     where = "since no brand lies above it" if planned.topmost else "the nearest brand above it"
     return (

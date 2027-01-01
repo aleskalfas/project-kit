@@ -1,9 +1,11 @@
 """The SVG renderer (visual-communication DEC-005 points 4, 5, 9 and 10): what it declares,
 what it draws, and what it reports it lost.
 
-The reference outputs below are pinned to the renderer's version, 1.7.0. A change that
+The reference outputs below are pinned to the renderer's version, 1.8.0. A change that
 gives another output for the same scene and values raises the version, and changes them
-with it (DEC-005 point 9). Version 1.7.0 came to hold each picture a page shows in several
+with it (DEC-005 point 9). Version 1.8.0 came, at seam 11, to draw a box's shadow
+(DEC-098 point 5): a scene of none draws as 1.7.0 drew it, but for the renderer's version it
+names. Version 1.7.0 came to hold each picture a page shows in several
 places once (DEC-097 point 5): a page that shows each once draws as 1.6.0 drew it, but for the
 renderer's version it names. Version 1.6.0 came, at seam 10, to draw a colour's gradients
 (DEC-095 point 7): a scene of none draws as 1.5.0 drew it, but for the renderer's version it
@@ -90,7 +92,7 @@ def scene(*children: dict[str, Any], width: float = 200, height: float = 100) ->
         "lock": {"foundations": "1.0.0"},
         "language": "en",
         "size-key": "default",
-        "seam": 10,
+        "seam": 11,
         "pages": ["figure"],
         "children": [page],
     }
@@ -105,7 +107,7 @@ def draw(drawn: dict[str, Any], *, key: str = "default", pictures: Any = None) -
 HEAD = (
     '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100" '
     'data-piece="flow" data-page="figure" data-language="en" data-key="default" '
-    'data-renderer="svg 1.7.0">'
+    'data-renderer="svg 1.8.0">'
 )
 
 SHAPES = scene(
@@ -639,11 +641,11 @@ def test_it_draws_every_primitive_it_declares_and_declares_every_one_it_draws() 
 def test_it_is_shipped_through_the_seam_as_plain_data() -> None:
     assert seam.declaration("svg", seam.RENDERER) == svg_declaration.DECLARATION
     assert svg.NAME == "svg"
-    assert svg.VERSION == "1.7.0"
+    assert svg.VERSION == "1.8.0"
 
 
 #: Each plugin the capability ships, with its own version.
-SHIPPED = {"svg": "1.7.0", "pdf": "1.8.0", "html": "1.12.0", "css": "1.0.0", "json": "1.0.0"}
+SHIPPED = {"svg": "1.8.0", "pdf": "1.9.0", "html": "1.13.0", "css": "1.0.0", "json": "1.0.0"}
 
 
 def test_the_seam_rose_once_and_every_shipped_plugin_reads_it_at_its_own_version() -> None:
@@ -659,9 +661,9 @@ def test_the_seam_rose_once_and_every_shipped_plugin_reads_it_at_its_own_version
     engine mapped into its frame (DEC-036 points 1 and 7). Each renderer came to draw them, so
     its version rose; the code writers read no scene, so theirs stand. It rose to 6 for the
     physical size of the piece's top, which the scene's root holds (DEC-034 point 3)."""
-    assert seam.SEAM_VERSION == 10
+    assert seam.SEAM_VERSION == 11
     declared = {name: seam.declaration(name) for name in SHIPPED}
-    assert {name: each["seam"] for name, each in declared.items()} == dict.fromkeys(SHIPPED, 10)
+    assert {name: each["seam"] for name, each in declared.items()} == dict.fromkeys(SHIPPED, 11)
     assert {name: each["version"] for name, each in declared.items()} == SHIPPED
     assert set(SHIPPED) <= set(seam.names())
 

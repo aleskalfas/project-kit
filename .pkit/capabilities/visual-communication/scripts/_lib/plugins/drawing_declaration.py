@@ -19,7 +19,7 @@ DECLARATION = {
     "name": "drawing",
     "kind": "producer",
     "version": "1.0.0",
-    "seam": 10,
+    "seam": 11,
     "module": "drawing",
     "declared-by": "component",
     "inputs": {
