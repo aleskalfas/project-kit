@@ -684,10 +684,11 @@ Say a change gives a shared function a second parameter and forgets a caller. In
 - **Not linked:** an installed folder that is itself a link, and a package that leads out of the tree to anything but the project's own files. Each fails the check with an `unlinked` finding that names it and where it leads.
 - **When the copy goes,** its links go with it, and what they lead to stays. A bundle's command writes nothing through a link.
 
-**What a link cannot show.** The packages are those installed in the tree the check runs in. In two kinds of move, the installed link names the new path in the base's copy too:
+**What a link cannot show.** The packages are those installed in the tree the check runs in. In kinds of move such as these, the installed link names the new path in the base's copy too:
 
 - **Into a folder where the base holds files.** The link leads to those files.
 - **With no rename git sees,** from one of two folders the change emptied that held as many of the package's files. The base's copy does not hold the new path.
+- **Where none of its files comes from the same place in another folder,** by a rename git sees or a file the change removed, as where the package's files were rearranged too. The base's copy does not hold the new path.
 
 The copy lies inside that tree, so a tool that looks for packages in the folders above finds the tree's.
 
