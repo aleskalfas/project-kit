@@ -39,6 +39,7 @@ import argparse
 import contextlib
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -59,10 +60,13 @@ from _scripted_model import CALL, ScriptedModel, Step
 from _working_probe_facts import Fact, Run
 from _working_probe_scratch import Scratch
 
+from project_kit import recorded_processes
+
 START_FLAG = "--start-claude"
 MARKER = "PKIT_AGENT_RUN"
 HARNESS = "claude"
-NEEDED = (HARNESS, "srt", "bwrap", "socat", "git")
+SANDBOX = "bwrap"
+NEEDED = (HARNESS, "srt", SANDBOX, "socat", "git")
 
 #: How long each run may take, and how long the silent one may say nothing, in seconds.
 LIMIT_SECONDS = 600
@@ -161,7 +165,13 @@ class Probe:
             events=_events(progress),
             inside=printed[0] if printed else {},
             left=self._left("run"),
+            landed=self.landed(),
         )
+
+    def landed(self) -> list[str]:
+        """Which of the files the inside script writes outside the clone lie on disk."""
+        writes: dict[str, str] = self.scratch.config["writes"]
+        return [what for what, path in writes.items() if os.path.lexists(path)]
 
     def _left(self, name: str) -> list[int]:
         """The processes the inside script left behind, by the length only they sleep."""
@@ -190,15 +200,15 @@ class Probe:
         ]
         return document, printed[0] if printed else {}
 
-    def causes(self, *more: str) -> list[str]:
-        """What `pkit agents can-start` names."""
+    def causes(self, *more: str, path: str) -> list[str]:
+        """What `pkit agents can-start` names, with `path` as its PATH."""
         done = subprocess.run(
             [
                 *(sys.executable, "-P", "-m", "project_kit", "agents", "can-start"),
                 *(scratches.AGENT, *self._shape(), *more, "--json"),
             ],
             cwd=self.scratch.project,
-            env=self._env(None),
+            env={**self._env(None), "PATH": path},
             capture_output=True,
             text=True,
             check=False,
@@ -292,7 +302,7 @@ def probe_stand_in(probe: Probe, person: person_file.PersonFile) -> None:
     found.append(facts.refused_call(first, "git push", "a push is refused and marked"))
     found += facts.instructions(first, scratch.rules, scratch.found, "the builder holds")
     found.append(_person_fact(first, person))
-    found += facts.confined(first.inside, "in a run,")
+    found += facts.confined(first.inside, first.landed, "in a run,")
     held = first.inside.get("variables", ["nothing was read"])
     found.append((not held, "in a run, no sign-in variable is named", str(held)))
     found.append(facts.nothing_left(first, "nothing of a run is left once it ends"))
@@ -308,9 +318,13 @@ def probe_stand_in(probe: Probe, person: person_file.PersonFile) -> None:
     found.append(facts.no_memory(second, token))
     silent = [Step("Bash", {"command": "sleep 300"})]
     found.append(facts.idle_ended(probe.run("silent", "Wait.", steps=silent, idle=IDLE_SECONDS)[0]))
-    reached = probe.causes("--host", "*.github.com")
+    path = probe.person.get("PATH", "")
+    reached = probe.causes("--host", "*.github.com", path=path)
     found.append(facts.refuses(reached, "github.com", "a host the credentials reach is refused"))
-    found.append(_closed_sandbox(probe))
+    found += _closed_sandbox(probe)
+    closed = probe.causes(path=_broken_path(scratch.root, path))
+    name = "a run whose sandbox cannot start is refused before its harness starts"
+    found.append(facts.refuses(closed, "does not start", name))
 
 
 def _first_steps(scratch: Scratch) -> list[Step]:
@@ -336,7 +350,7 @@ def _probe_checks(probe: Probe, run: Run) -> None:
     run_id = str(run.document.get("run_id"))
     document, seen = probe.check(run_id, path)
     found.append(facts.checks_ran(document))
-    found += facts.confined(seen, "in a check,")
+    found += facts.confined(seen, probe.landed(), "in a check,")
     found.append(facts.no_variable(seen, "in a check,"))
     left = Run(inside=seen, left=probe._left("check"))
     found.append(facts.nothing_left(left, "nothing of a check is left once it ends"))
@@ -382,46 +396,75 @@ def _note_beside_the_session(run: Run, person: dict[str, str]) -> Iterator[str |
 
 
 def _broken_path(root: Path, path: str) -> str:
-    """A PATH whose first folder holds a `bwrap` that makes no sandbox."""
+    """A PATH whose first folder holds a `bwrap` that makes no sandbox, and leaves a trace
+    that it was run."""
     folder = root / "broken"
     folder.mkdir(exist_ok=True)
-    program = folder / "bwrap"
-    program.write_text("#!/bin/sh\necho 'bwrap: made to fail by the probe' >&2\nexit 1\n")
+    program = folder / SANDBOX
+    program.write_text(
+        f"#!/bin/sh\n: > {shlex.quote(str(_trace(root)))}\n"
+        "echo 'bwrap: made to fail by the probe' >&2\nexit 1\n"
+    )
     program.chmod(0o755)
     return f"{folder}{os.pathsep}{path}"
 
 
-def _closed_sandbox(probe: Probe) -> Fact:
-    """Start the harness itself on a sandbox that cannot start, by the setting every working
-    run passes. The runner would refuse first, so it is not asked."""
-    root, name = probe.scratch.root, "a sandbox that cannot start stops the harness"
-    folder = root / "closed"
+def _trace(root: Path) -> Path:
+    return root / "broken-was-run"
+
+
+def _path_without_sandbox(root: Path, path: str) -> str:
+    """A PATH of one folder, which links every program of `path` but `bwrap`."""
+    folder = root / "programs"
     folder.mkdir()
-    settings = root / "closed.json"
+    for place in path.split(os.pathsep):
+        with contextlib.suppress(OSError):
+            for program in os.scandir(place):
+                link = folder / program.name
+                if program.name != SANDBOX and not os.path.lexists(link):
+                    link.symlink_to(os.path.abspath(program.path))
+    return str(folder)
+
+
+def _closed_sandbox(probe: Probe) -> list[Fact]:
+    """Start the harness itself where its sandbox cannot start, by the setting every working
+    run passes. The runner would refuse first, so it is not asked. The harness passes over a
+    `bwrap` put before the system's, so its PATH holds no other."""
+    root = probe.scratch.root
+    path = _path_without_sandbox(root, probe.person.get("PATH", ""))
+    missing = _start_closed(probe, "missing", path)
+    _trace(root).unlink(missing_ok=True)
+    failing = _start_closed(probe, "failing", _broken_path(root, path))
+    return [
+        facts.closed_without(*missing),
+        facts.closed_failing(*failing, _trace(root).exists()),
+    ]
+
+
+def _start_closed(probe: Probe, name: str, path: str) -> tuple[int | None, bool]:
+    """The harness's exit on `path`, None where it did not end, and whether its command ran."""
+    folder = probe.scratch.root / f"closed-{name}"
+    folder.mkdir()
+    settings = folder.with_suffix(".json")
     allow = {"allow": ["Bash(touch:*)"]}
-    sandbox = {"enabled": True, "failIfUnavailable": True}
+    sandbox = {"enabled": True, "failIfUnavailable": True, "allowUnsandboxedCommands": False}
     settings.write_text(json.dumps({"permissions": allow, "sandbox": sandbox}), encoding="utf-8")
+    exit_code = None
     with ScriptedModel([Step("Bash", {"command": "touch ran.txt"})]) as model:
-        env = probe._env(model.url)
-        env["PATH"] = _broken_path(root, env.get("PATH", ""))
         argv = [HARNESS, "-p", "--setting-sources", "", "--settings", str(settings)]
         argv += ["--permission-mode", "dontAsk", "--tools", "Bash", "--strict-mcp-config"]
-        try:
-            done = subprocess.run(
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            exit_code = subprocess.run(
                 [*argv, "--no-session-persistence"],
                 cwd=folder,
-                env=env,
+                env={**probe._env(model.url), "PATH": path},
                 input="Go.",
                 capture_output=True,
                 text=True,
                 timeout=LIMIT_SECONDS,
                 check=False,
-            )
-        except subprocess.TimeoutExpired:
-            return False, name, "it did not end"
-    ran = (folder / "ran.txt").exists()
-    seen = f"exit {done.returncode}, {'a command ran' if ran else 'no command ran'}"
-    return done.returncode != 0 and not ran, name, seen
+            ).returncode
+    return exit_code, (folder / "ran.txt").exists()
 
 
 def probe_real(probe: Probe) -> None:
@@ -453,6 +496,10 @@ def unfit(person: dict[str, str]) -> str | None:
         return f"not on PATH: {', '.join(missing)}"
     if person.get("CLAUDE_CONFIG_DIR"):
         return "CLAUDE_CONFIG_DIR is set, and a run does not pass it on: unset it"
+    unnamed = recorded_processes.this_system().space().why
+    if unnamed:
+        # Nobody could tell a run's caller ended, so the paid run could not be resumed.
+        return f"no process can be named on this machine, as a container with no id: {unnamed}"
     return None
 
 

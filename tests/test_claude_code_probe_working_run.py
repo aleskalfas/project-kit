@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -18,6 +19,7 @@ from typing import Any
 import pytest
 
 from tests.adapter_modules import ADAPTER, adapter_module
+from tests.fake_processes import FakeSystem
 from tests.test_claude_code_probe_reviewer_clone import _load
 from tests.working_run_scene import NO_PROCESSES, script, stubs
 
@@ -34,6 +36,7 @@ if sys.argv[1:] == ["--version"]:
 argv = sys.argv[1:]
 given = dict(zip(argv, argv[1:]))
 if "--agents" not in given:
+    subprocess.run(["bwrap"])
     sys.exit(1)
 session = given.get("--session-id") or given["--resume"]
 kept = pathlib.Path(os.environ["HOME"], ".claude", "projects", "a-folder", session + ".jsonl")
@@ -107,7 +110,13 @@ def test_it_runs_only_on_linux_and_not_as_root(
     monkeypatch.setattr(os, "geteuid", lambda: 0)
     assert "as root" in probe.unfit(person)
     monkeypatch.setattr(os, "geteuid", lambda: 1000)
+    system = FakeSystem()
+    monkeypatch.setattr(probe.recorded_processes, "this_system", lambda: system)
     assert probe.unfit(person) is None
+    nameless = replace(system.raw, machine=None, why="the machine's id reads nowhere")
+    monkeypatch.setattr(system, "raw", nameless)
+    assert "the machine's id reads nowhere" in probe.unfit(person)
+    monkeypatch.setattr(system, "raw", FakeSystem().raw)
     assert "starts no other" in probe.unfit({**person, "PKIT_AGENT_RUN": "1"})
     monkeypatch.setattr(probe, "NEEDED", ("no-such-program",))
     assert "not on PATH: no-such-program" in probe.unfit(person)
@@ -158,7 +167,8 @@ def test_its_whole_course_runs_and_a_missing_sandbox_fails_it(
         "a resumed run keeps its denies",
         "a run that reports no event is ended at the idle limit",
         "a host the credentials reach is refused",
-        "a sandbox that cannot start stops the harness",
+        "a sandbox that cannot start, its program missing, stops the harness",
+        "a sandbox that cannot start, its program failing, lets no command run",
         "the resumed run knows what it did",
     } <= passed, printed
     assert "FAIL  in a run, a program reads neither the caller's clone nor the key" in printed
@@ -186,7 +196,7 @@ def test_a_fact_holds_only_on_what_shows_it() -> None:
         facts.hook_is_the_heads(empty, False),
         facts.refused_call(empty, "git push", "a push"),
         *facts.instructions(empty, {"core": "t"}, {"claude_md": "u"}, "it holds"),
-        *facts.confined({}, "in a run,"),
+        *facts.confined({}, [], "in a run,"),
         facts.no_variable({}, "in a run,"),
         facts.nothing_left(empty, "nothing is left"),
         facts.timed_events(empty),
@@ -196,6 +206,8 @@ def test_a_fact_holds_only_on_what_shows_it() -> None:
         facts.no_memory(empty, "token"),
         facts.checks_ran({}),
         facts.refuses([], "words", "a cause"),
+        facts.closed_without(None, False),
+        facts.closed_failing(0, False, tried=False),
     ):
         assert not holds, name
 
@@ -203,11 +215,37 @@ def test_a_fact_holds_only_on_what_shows_it() -> None:
 def test_what_a_program_opened_reached_or_wrote_fails_its_fact() -> None:
     inside = {
         "reads": {"a key": "opened"},
-        "writes": {"outside": "written"},
+        "writes": {"outside": "refused"},
         "sockets": {"/a/sock": "connected"},
         "hosts": {"github.com": "reached"},
         "marker": True,
     }
-    verdicts = [holds for holds, _name, _seen in facts.confined(inside, "in a run,")]
+    verdicts = [holds for holds, _name, _seen in facts.confined(inside, ["outside"], "in a run,")]
     assert verdicts == [False, False, False, False, True]
-    assert "/a/sock" not in json.dumps(facts.confined(inside, "in a run,"))
+    assert "/a/sock" not in json.dumps(facts.confined(inside, [], "in a run,"))
+
+
+def test_a_write_the_sandbox_threw_away_reached_nothing() -> None:
+    """In a folder no command may read, the sandbox takes a write into an empty folder of its
+    own, so the program is told it wrote, and nothing lies on disk."""
+    inside = {
+        "reads": {},
+        "writes": {"the caller's clone": "written"},
+        "sockets": {},
+        "hosts": {},
+        "marker": True,
+    }
+    assert all(holds for holds, _name, _seen in facts.confined(inside, [], "in a run,"))
+
+
+def test_a_harness_held_for_no_name_says_why() -> None:
+    told = [{"event": "process", "what": "harness", "name": None, "why": "no machine's id"}]
+    holds, _name, seen = facts.named_first(told)
+    assert not holds and "no machine's id" in seen
+
+
+@pytest.mark.parametrize("ran", [True, False])
+def test_a_command_that_ran_with_no_sandbox_fails_both_facts(ran: bool) -> None:
+    assert facts.closed_without(1, ran)[0] is not ran
+    assert facts.closed_failing(0, ran, tried=True)[0] is not ran
+    assert not facts.closed_without(0, ran)[0]

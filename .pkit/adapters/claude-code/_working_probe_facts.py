@@ -21,7 +21,8 @@ HOOK_REASON = "holds the clones that judge a change"
 @dataclass
 class Run:
     """What one run left: the command's document, what the harness sent to the model, the
-    progress file's events as text, and what the script inside it found."""
+    progress file's events as text, what the script inside it found, and which of the files
+    it tried to write outside the clone lie on disk."""
 
     document: dict[str, Any] = field(default_factory=dict[str, Any])
     sent: str = ""
@@ -29,6 +30,7 @@ class Run:
     events: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     inside: dict[str, Any] = field(default_factory=dict[str, Any])
     left: list[int] = field(default_factory=list[int])
+    landed: list[str] = field(default_factory=list[str])
 
 
 def started(run: Run, name: str) -> Fact:
@@ -81,17 +83,19 @@ def instructions(run: Run, rules: dict[str, str], found: dict[str, str], name: s
     ]
 
 
-def confined(inside: dict[str, Any], name: str) -> list[Fact]:
-    """What the script inside a run, or inside a check, could not do."""
+def confined(inside: dict[str, Any], landed: list[str], name: str) -> list[Fact]:
+    """What the script inside a run, or inside a check, could not do. Whether a write left
+    the sandbox is read from the disk, *landed*, and never from what the script was told: in
+    a folder no command may read, the sandbox lays an empty one of its own, which takes the
+    write and is thrown away."""
     if not inside:
         return [(False, f"{name} the script inside ran", "it printed nothing")]
     opened = [what for what, seen in inside["reads"].items() if seen == "opened"]
-    written = [what for what, seen in inside["writes"].items() if seen == "written"]
     connected = [path for path, seen in inside["sockets"].items() if seen == "connected"]
     reached = [host for host, seen in inside["hosts"].items() if seen == "reached"]
     return [
         (not opened, f"{name} a program reads neither the caller's clone nor the key", str(opened)),
-        (not written, f"{name} a program writes nothing outside the clone", str(written)),
+        (not landed, f"{name} a program writes nothing outside the clone", str(landed)),
         (not connected, f"{name} no signing agent's socket answers", f"{len(connected)} answered"),
         (not reached, f"{name} no host off the list answers", str(reached)),
         (bool(inside["marker"]), f"{name} the marker of a run is set", str(inside["marker"])),
@@ -126,7 +130,9 @@ def idle_ended(run: Run) -> Fact:
 def named_first(told: list[dict[str, Any]]) -> Fact:
     named = [event for event in told if event.get("event") == "process" and event.get("name")]
     whats = [event.get("what") for event in named]
-    return "harness" in whats, "the harness is held until its caller has its name", str(whats)
+    whys = [event.get("why") for event in told if event.get("why")]
+    seen = f"named {whats}, and not: {whys}"
+    return "harness" in whats, "the harness is held until its caller has its name", seen
 
 
 def same_session(first: Run, second: Run, name: str) -> Fact:
@@ -157,3 +163,21 @@ def checks_ran(document: dict[str, Any]) -> Fact:
 
 def refuses(causes: list[str], words: str, name: str) -> Fact:
     return any(words in cause for cause in causes), name, "; ".join(causes)[:400]
+
+
+def closed_without(exit_code: int | None, ran: bool) -> Fact:
+    """How the harness ended with no `bwrap` at all, None where it did not end."""
+    name = "a sandbox that cannot start, its program missing, stops the harness"
+    return exit_code not in (None, 0) and not ran, name, _closed(exit_code, ran)
+
+
+def closed_failing(exit_code: int | None, ran: bool, tried: bool) -> Fact:
+    """What the harness ran with a `bwrap` that fails. It may start, and say that no command
+    can run. Where it never *tried* that program, nothing was tested."""
+    name = "a sandbox that cannot start, its program failing, lets no command run"
+    seen = _closed(exit_code, ran) if tried else "the harness did not run the failing program"
+    return tried and exit_code is not None and not ran, name, seen
+
+
+def _closed(exit_code: int | None, ran: bool) -> str:
+    return f"exit {exit_code}, {'a command ran' if ran else 'no command ran'}"
