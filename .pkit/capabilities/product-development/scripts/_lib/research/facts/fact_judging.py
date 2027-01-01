@@ -17,12 +17,7 @@ from pathlib import Path
 
 from _lib.common.phrasing import count
 from _lib.common.plain_text import one_line
-from _lib.research.facts import (
-    fact_passages,
-    fact_questions,
-    fact_run,
-    fact_verdicts,
-)
+from _lib.research.facts import fact_passages, fact_questions, fact_run, fact_verdicts
 from _lib.research.facts.fact_answers import Answer
 from _lib.research.facts.fact_limits import FactLimits
 from _lib.research.facts.fact_verdicts import Claim, Resolve, Verdicts
