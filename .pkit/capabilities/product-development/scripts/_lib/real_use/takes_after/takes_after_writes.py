@@ -1,9 +1,10 @@
 """What the commands that say what an element takes after write (product-development DEC-016 point
 1): a link, new, changed or dropped, in the product's one file of links, with who said so and the
 moment, a change and a drop with why; each new link and each change with what the field then says of
-the thing and its pieces; and, as a field place is written, each statement that fills a gap in what
-a link keeps. What an answer leaves a link keeping is `takes_after_answers`'. It decides over the
-files read, and leaves the asking and the writing to the commands."""
+the thing and its pieces, and what of that is contested; and, as a field place is written, each
+statement that fills a gap in what a link keeps. What an answer leaves a link keeping is
+`takes_after_answers`'. It decides over the files read, and leaves the asking and the writing to the
+commands."""
 
 from __future__ import annotations
 
@@ -17,7 +18,13 @@ from _lib.common.reading import as_list, as_mapping
 from _lib.common.writes import Files, Refused
 from _lib.real_use.models import field_model_writes
 from _lib.real_use.places import used_thing_named
-from _lib.real_use.takes_after import field_open, field_said, takes_after, takes_after_answers
+from _lib.real_use.takes_after import (
+    field_open,
+    field_said,
+    takes_after,
+    takes_after_answers,
+    takes_after_contested,
+)
 from _lib.real_use.takes_after.field_open import OpenQuestion
 from _lib.real_use.takes_after.field_said import Field, OfAThing, Said
 from _lib.real_use.takes_after.takes_after import Differs, Link
@@ -46,13 +53,15 @@ _WHERE = "the link"
 @dataclass(frozen=True)
 class Planned:
     """A link as a command would leave it: the file of links as it would stand, all its links read,
-    and of the one written, how it stood before, None for a new one, how it would stand, and the
-    questions the person's notes keep `open` where its thing stood."""
+    and of the one written, how it stood before, None for a new one, how it would stand, what the
+    field `says` now of its thing and the pieces, and the questions the person's notes keep `open`
+    where that stood."""
 
     record: Record
     links: tuple[Link, ...]
     before: Link | None
     after: Link
+    says: tuple[OfAThing, ...]
     open: tuple[OpenQuestion, ...]
 
 
@@ -86,12 +95,14 @@ def new(ctx: Context, acted: Acted, thing_id: str, models: Sequence[str], take: 
             f"`pkit product element takes-after change`"
         )
     meant = _models(kept.field, models)
+    says = kept.field.says(thing.id)
     entry = {
         takes_after.ELEMENT: _number(acted),
         takes_after.USED_THING: thing.id,
         **({takes_after.MODELS: meant} if meant else {}),
         takes_after.TAKE: take,
-        takes_after.SAID: field_said.as_data(kept.field.says(thing.id)),
+        takes_after.SAID: field_said.as_data(says),
+        **takes_after_contested.as_data(takes_after_contested.among(says)),
         shaping.STATES: [shaping_writes.stamped(ctx, {shaping.STATE: takes_after.ACTIVE})],
     }
     return _planned(acted, kept, len(kept.links), entry)
@@ -161,8 +172,9 @@ def _planned(acted: Acted, kept: _Kept, index: int, entry: Mapping[str, Any]) ->
     links = takes_after.read(acted.held, data, kept.field)
     before = kept.links[index] if index < len(kept.links) else None
     after = links[index]
-    kept_open = field_open.questions(kept.field, after.thing.id)
-    return Planned(Record(rel, data), links, before, after, kept_open)
+    thing_id = after.thing.id
+    says, kept_open = kept.field.says(thing_id), field_open.questions(kept.field, thing_id)
+    return Planned(Record(rel, data), links, before, after, says, kept_open)
 
 
 def _index(links: Sequence[Link], acted: Acted, thing_id: str) -> int | None:
@@ -226,8 +238,9 @@ class Filled:
 
 def fill(files: Files, held: Holdings, product: str) -> Filled | None:
     """Put into `files` what the links of `product` keep, with each statement that fills a gap in
-    it, by the field as `held` has it, or None where none did. A link dropped takes in nothing.
-    Call as a field place is written, with that place in `held`."""
+    it, by the field as `held` has it, or None where none did. One contested as it is taken in is
+    recorded so, since the person just let it stand. A link dropped takes in nothing. Call as a
+    field place is written, with that place, and its review, in `held`."""
     record = held.of_kind(ids.TAKES_AFTER_NAMESPACE).get(ids.takes_after_id(product))
     if record is None:
         return None
@@ -238,7 +251,12 @@ def fill(files: Files, held: Holdings, product: str) -> Filled | None:
     for index, link in enumerate(links):
         said = with_gaps_filled(link, field.says(link.thing.id))
         if link.dropped is None and said != link.said:
-            entries[index] = {**entries[index], takes_after.SAID: field_said.as_data(said)}
+            contested = link.contested | takes_after_contested.taken_in(link.said, said)
+            entries[index] = {
+                **entries[index],
+                takes_after.SAID: field_said.as_data(said),
+                **takes_after_contested.as_data(contested),
+            }
             filled = (each for each in link.differing(said) if set(each.now) - set(each.before))
             took.append(Took(index, link, tuple(filled)))
     if not took:

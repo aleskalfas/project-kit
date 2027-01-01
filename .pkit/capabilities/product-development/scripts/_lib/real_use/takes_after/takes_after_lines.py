@@ -1,9 +1,10 @@
 """How `show`, and the commands that write a link, tell what a product's elements take after
 (product-development DEC-016 point 1): from the element, each link with the thing, the models meant,
 what to take and its history; from the used thing, the elements that take after it; the whole file
-of links, each link with what it keeps of the field; what a command's question puts to the person;
-and what still names a used thing or a model that is to be set aside. A name and a statement of the
-field come from what others wrote, so each stands on one line, with no sign a terminal acts on."""
+of links, each link with what it keeps of the field; what a command's question puts to the person,
+with how sure what the field says now is (DEC-017 point 5); and what still names a used thing or a
+model that is to be set aside. A name and a statement of the field come from what others wrote, so
+each stands on one line, with no sign a terminal acts on."""
 
 from __future__ import annotations
 
@@ -14,11 +15,11 @@ from _lib.common.model import Record
 from _lib.common.plain_text import one_line
 from _lib.real_use.models.field_models import Mention
 from _lib.real_use.places import field_place_lines, field_places
-from _lib.real_use.takes_after import field_said, takes_after
+from _lib.real_use.takes_after import field_said, takes_after, takes_after_contested
 from _lib.real_use.takes_after.field_open import OpenQuestion
 from _lib.real_use.takes_after.field_said import OfAThing, Said
 from _lib.real_use.takes_after.takes_after import Change, Link
-from _lib.real_use.takes_after.takes_after_writes import Filled
+from _lib.real_use.takes_after.takes_after_writes import Filled, Planned
 from _lib.records import look
 from _lib.records.look import Look
 
@@ -172,17 +173,19 @@ def _statements(said: Iterable[OfAThing]) -> int:
 
 def _statement(said: Said) -> str:
     only = f"  (holds for: {one_line(said.holds_for)})" if said.holds_for else ""
-    return f"- {one_line(said.words)}{only}{field_place_lines.of_models(said.of)}"
+    sure = f"  ({said.sure.told})" if said.sure is not None else ""
+    return f"- {one_line(said.words)}{only}{field_place_lines.of_models(said.of)}{sure}"
 
 
 # --- what a command asks --------------------------------------------------------------------------
 
 
-def asks_new(link: Link, kept_open: Collection[OpenQuestion]) -> str:
+def asks_new(planned: Planned) -> str:
     """What the person says yes to in a new link, beside what the field says of the thing, but for
-    what it says of models not meant, which is only counted, and the questions `kept_open` there."""
-    meant = [field_said.of_a_thing(each.thing, link.compared(each)) for each in link.said]
-    others = _statements(link.said) - _statements(meant)
+    what it says of models not meant, which is only counted, and the questions kept open there."""
+    link, says = planned.after, planned.says
+    meant = [field_said.of_a_thing(each.thing, link.compared(each)) for each in says]
+    others = _statements(says) - _statements(meant)
     beside = f"  and {others} more, of other models or of how the pieces worked together, kept too"
     return "\n".join(
         [
@@ -190,16 +193,18 @@ def asks_new(link: Link, kept_open: Collection[OpenQuestion]) -> str:
             f"  what to take: {one_line(link.take)}",
             *_field_lines("what the field says of it, which the link keeps", meant, "  "),
             *([beside] if others else []),
-            *_open(kept_open),
+            *_open(planned.open),
             "",
             "Write this link?",
         ]
     )
 
 
-def asks_change(before: Link, after: Link, kept_open: Collection[OpenQuestion]) -> str:
-    """What the person says yes to in a change of a link, with each part of which the field says
-    other than when they last answered, and the questions `kept_open` there."""
+def asks_change(planned: Planned, before: Link) -> str:
+    """What the person says yes to in a change of a link, as it stood `before`, with each part of
+    which the field says other than when they last answered, or something contested since, and the
+    questions kept open there."""
+    after = planned.after
     change = after.changes[-1]
     lines = [f"{element_said(after)} takes after {thing_said(after)}"]
     if takes_after.MODELS in change.changed:
@@ -210,8 +215,8 @@ def asks_change(before: Link, after: Link, kept_open: Collection[OpenQuestion]) 
         [
             *lines,
             f"  why: {one_line(change.why)}",
-            *since(before, after),
-            *_open(kept_open),
+            *since(planned, before),
+            *_open(planned.open),
             "",
             "Change this link?",
         ]
@@ -243,19 +248,36 @@ def asks_drop(after: Link) -> str:
     )
 
 
-def since(before: Link, after: Link) -> list[str]:
+def since(planned: Planned, before: Link) -> list[str]:
     """What the field says now, and said when the person last answered, in each part of which it
-    differs for the models then meant, since a changed link keeps what the field says now."""
+    differs for the models then meant, and what it says that is contested since, as a changed link
+    keeps what the field says now and which of it is contested."""
+    after = planned.after
     if after.set_aside is not None:
         return ["  the thing is set aside, so the link keeps nothing more of what the field says"]
     lines: list[str] = []
-    for each in replace(after, said=before.said).differing(after.said):
-        said = field_places.SAID[each.part]
-        lines.append(f"    {said}, of {field_place_lines.called(each.thing)} ({each.thing.id}):")
+    for each in replace(after, said=before.said).differing(planned.says):
+        lines.append(_part_of(each.thing, each.part))
         lines += _sides("now", each.now)
         lines += _sides("before", each.before)
     head = "  what the field says otherwise since you last answered, which the link then keeps:"
+    return [*([head, *lines] if lines else []), *_contested(planned, before)]
+
+
+def _contested(planned: Planned, before: Link) -> list[str]:
+    """What the field says that is contested, and was not when the person left the link as it stood
+    `before`, of what the link is then compared by."""
+    lines: list[str] = []
+    newly = takes_after_contested.newly(before.said, before.contested, planned.says)
+    for thing, part, said in newly:
+        if own := [each for each in said if planned.after.compares(part, each)]:
+            lines += [_part_of(thing, part), *(f"      {_statement(each)}" for each in own)]
+    head = "  what is contested since you last answered, which the link then keeps as contested:"
     return [head, *lines] if lines else []
+
+
+def _part_of(thing: Mention, part: str) -> str:
+    return f"    {field_places.SAID[part]}, of {field_place_lines.called(thing)} ({thing.id}):"
 
 
 def _sides(when: str, held: Collection[Said]) -> list[str]:

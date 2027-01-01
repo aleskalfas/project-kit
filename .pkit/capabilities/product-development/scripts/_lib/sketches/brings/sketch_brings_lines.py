@@ -1,18 +1,20 @@
 """The words in which a sketch request's commands tell what it brings of the real things its
 elements take after (product-development DEC-016 point 2): what the field says of a link, for the
 guide to pick from; and each line, as the question that takes the person's yes shows it, with all
-that stands beside it. The sketcher is given nothing the question did not show. A name and a
-statement come from what others wrote, so each stands on one line, with no sign a terminal acts
-on."""
+that stands beside it, how sure it is among that (DEC-017 point 5). The sketcher is given nothing
+the question did not show. A name and a statement come from what others wrote, so each stands on one
+line, with no sign a terminal acts on."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 
 from _lib.common.phrasing import count
 from _lib.common.plain_text import one_line
 from _lib.real_use.models import field_models
-from _lib.real_use.places import field_place_lines, field_places
+from _lib.real_use.models.field_models import Mention
+from _lib.real_use.places import field_place_lines, field_place_sureness, field_places
+from _lib.real_use.places.field_place_sureness import Sure
 from _lib.real_use.takes_after import field_open, takes_after_lines
 from _lib.real_use.takes_after import takes_after_brought as brought
 from _lib.real_use.takes_after.takes_after import Link
@@ -21,8 +23,8 @@ from _lib.records.shaping.shaping_writes import quoted
 from _lib.sketches.brings.sketch_brings import Brings, ForLink, Line
 from _lib.sketches.brings.sketch_brings_flags import FLAG, NOTHING_FLAG, QUESTIONS
 
-#: What the question says once of all the lines.
-UNREVIEWED = "no reviewer judged these lines"
+#: What is said of what was left out of a part, beside that part.
+LEFT_OUT = "left out, though it would mislead"
 
 #: How the models of a statement of another model than those a link means go on.
 _ANOTHER = ", another model"
@@ -80,8 +82,23 @@ def asked(brings: Brings) -> Iterator[str]:
             f"{_nothing_of(link)}, which it takes after, since the sketch shows it as the real "
             f"thing it was"
         )
-    if brings.links:
-        yield UNREVIEWED
+    if told := judged(line.sure for each in brings.links for line in each.lines):
+        yield told
+
+
+def judged(lines: Iterable[Sure | None]) -> str:
+    """How many of the `lines`, each by how sure it is, no reviewer judged, said once of them all.
+    Those a review may judge are counted, None for any other; empty where there are none."""
+    may = [each for each in lines if each is not None]
+    left = sum(each.state == field_place_sureness.NOT_REVIEWED for each in may)
+    if not may:
+        return ""
+    if len(may) == 1:
+        return f"{'no' if left else 'a'} reviewer judged the one line that can be judged"
+    if not left:
+        return f"a reviewer judged each of the {len(may)} lines that can be judged"
+    many = "any" if left == len(may) else str(left)
+    return f"no reviewer judged {many} of the {len(may)} lines that can be judged"
 
 
 def _nothing_of(link: Link) -> str:
@@ -170,9 +187,13 @@ def _held_back(offers: Offers) -> list[str]:
 
 def line_said(link: Link, line: Line) -> str:
     """The line `line` brought for `link`, as a question lists it."""
+    if (left := line.left_out) is not None:
+        about = f"{field_places.SAID[left.part]}{_of_piece(link, left.thing)}"
+        return f"{about}, {LEFT_OUT}: {quoted(left.words)}"
     if line.statement is None:
         nothing = line.nothing.nothing if line.nothing is not None else brought.NOT_WRITTEN
-        return f"{question_said(line.words or '')}{brought.SAID_NOTHING[nothing]}"
+        sure = f" ({line.sure.told})" if line.sure is not None else ""
+        return f"{question_said(line.words or '')}{brought.SAID_NOTHING[nothing]}{sure}"
     return f"{question_said(line.words or '')}{_statement(link, line.statement)}"
 
 
@@ -197,18 +218,20 @@ def of_models(link: Link, offered: Offered) -> str | None:
     return of.missing if of.asked else f"model {field_models.NOT_ASKED}"
 
 
+def _of_piece(link: Link, thing: Mention) -> str:
+    """Of which piece of the thing `link` names a line is, empty where it is of the thing itself."""
+    return f", of {field_place_lines.called(thing)}" if thing.id != link.thing.id else ""
+
+
 def _statement(link: Link, offered: Offered) -> str:
-    """A statement with the part of the thing it is said of, or of which piece, what it holds for
-    and its models."""
+    """A statement with the part of the thing it is said of, or of which piece, what it holds for,
+    its models and how sure it is."""
     said = offered.said
-    piece = (
-        f", of {field_place_lines.called(offered.thing)}"
-        if offered.thing.id != link.thing.id
-        else ""
-    )
     beside = [
         *([f"holds for: {said.holds_for}"] if said.holds_for else []),
         *([of] if (of := of_models(link, offered)) else []),
+        *([said.sure.told] if said.sure is not None else []),
     ]
     only = f" ({'; '.join(beside)})" if beside else ""
+    piece = _of_piece(link, offered.thing)
     return f"{field_places.SAID[offered.part]}{piece}, {quoted(said.words)}{only}"

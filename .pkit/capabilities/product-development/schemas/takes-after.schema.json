@@ -71,6 +71,67 @@
             "$ref": "#/$defs/of-a-thing"
           }
         },
+        "contested": {
+          "description": "Which of the statements under `said` were contested, their field place's review going against them, as the link was written or last answered, or as a later write had it keep them (DEC-017 point 3). It needs a look once another one is. Left out where none was, and in a link of before this was kept.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "description": "A statement, told as `said` holds it; how the pieces worked together is told by its part alone.",
+            "type": "object",
+            "required": [
+              "used-thing",
+              "part"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "used-thing": {
+                "description": "The used thing it is said of, by its id: the one taken after, or a piece of it.",
+                "$ref": "product-shapes.schema.json#/$defs/used-thing-id"
+              },
+              "part": {
+                "description": "The part that holds it.",
+                "enum": [
+                  "purpose",
+                  "how-worked",
+                  "acted-on",
+                  "showed-effect",
+                  "went-wrong",
+                  "worked-together"
+                ]
+              },
+              "words": {
+                "description": "What it says; left out for how the pieces worked together.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "holds-for": {
+                "description": "Where it held only for some, for which period or kind.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "models": {
+                "$ref": "product-shapes.schema.json#/$defs/models-of"
+              }
+            },
+            "if": {
+              "properties": {
+                "part": {
+                  "const": "worked-together"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "words": false,
+                "holds-for": false,
+                "models": false
+              }
+            },
+            "else": {
+              "required": [
+                "words"
+              ]
+            }
+          }
+        },
         "models-set-aside": {
           "description": "Of the models meant, those that were set aside with none in their stead when the person last answered, so that they are not asked about them again. Left out where none was.",
           "$ref": "product-shapes.schema.json#/$defs/model-ids"

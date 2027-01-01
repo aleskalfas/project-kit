@@ -171,7 +171,7 @@ SAYS_OTHERWISE: dict[str, tuple[Callable[[World], None], str, str]] = {
     "another joined": (
         _joined,
         'on what went wrong, of Brewing lever: it said "Let go too early, it flew up."',
-        'it flew up." (which model: not asked yet) and "It stuck when cold." (model not said)',
+        'yet) (not reviewed) and "It stuck when cold." (model not said) (not reviewed)',
     ),
     "its models": (
         _now_of_models,
@@ -225,7 +225,8 @@ def test_a_control_asks_for_its_pieces_and_for_how_they_worked_together(here: Wo
     why = why_listed(here, WHEEL_PRESSING)
     assert "on how its pieces worked together, of Pressing the water: it said " in why
     assert why.endswith(
-        'and now says "The water was pressed through the coffee." and "The barista let go."'
+        'and now says "The water was pressed through the coffee." (not reviewed) and "The barista '
+        'let go." (not reviewed)'
     )
 
 
@@ -582,7 +583,7 @@ def test_a_gap_filled_asks_where_the_guide_says_so_until_the_person_answers(
     found = why_listed(here, WHEEL_LEVER)
     assert found == (
         f"what was newly written of `{LEVER}` {why}, on what showed the effect, of Brewing lever: "
-        f'it said nothing, and now says "{CLICK["words"]}" (model not said)'
+        f'it said nothing, and now says "{CLICK["words"]}" (model not said) (not reviewed)'
     )
     [gap] = kept(here)[0]["gaps"]
     assert (gap["used-thing"], gap["part"], gap["by"]) == (LEVER, "showed-effect", pd.PERSON)

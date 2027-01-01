@@ -13,6 +13,10 @@
 #   `showed-effect` and `went-wrong`, each statement with its `words`, what it `holds-for` and the
 #   `models` it is of, and `worked-together`, step by step. What was set aside then is left out.
 #   Where a part held nothing the link is compared by, `place write` adds what is later written there.
+# - `contested` — of a link: which of the statements under `said` were contested then, the review of
+#   their field place going against them, each by its `used-thing`, its `part` and what it says; how
+#   the pieces worked together by its part alone. Once another one is, the link needs a look. Left out
+#   where none was.
 # - `models-set-aside` — of a link: which of its models were set aside, none in their stead, when
 #   the person last answered, so that they are not asked about those again.
 # - `gaps` — of a link: each `part` of a `used-thing` of which it kept nothing until a statement was
@@ -55,6 +59,15 @@ links:
         went-wrong:
           - words: Let go too early, it flew up.
             models: not-said
+        worked-together:
+          - The barista pulled it down, and the spring took it back.
+    contested:
+      - used-thing: cafe--fp-001-baristas-side--ut-001
+        part: went-wrong
+        words: Let go too early, it flew up.
+        models: not-said
+      - used-thing: cafe--fp-001-baristas-side--ut-001
+        part: worked-together
     gaps:
       - used-thing: cafe--fp-001-baristas-side--ut-001
         part: went-wrong
