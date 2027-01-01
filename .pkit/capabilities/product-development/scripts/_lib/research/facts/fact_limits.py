@@ -33,6 +33,27 @@ class JudgingLimits:
 
 
 @dataclass(frozen=True)
+class PlaceJudgingLimits:
+    """What `limits.yaml` holds for the runs that judge a field place: their times, as for the
+    `judging`, and how many go at once; what one costs at most, in US cents, and how large a part of
+    what all cost a yes adds for a second look; how many bytes one is given, and how many statements
+    and marks it judges, though one thing is never split; and how much it says is left out, at the
+    most."""
+
+    call: float
+    seconds: int
+    least_seconds: int
+    ending: int
+    late: int
+    at_once: int
+    cents: float
+    share_again: float
+    file_bytes: int
+    statements: int
+    left_out: int
+
+
+@dataclass(frozen=True)
 class PictureLimits:
     """What `limits.yaml` holds for the one run that judges the pictures of a finished drawing: its
     times, as for the `judging`; what it costs at most, in US cents, and how much each picture adds;
@@ -62,7 +83,8 @@ class FactLimits:
     that, and for how many files its sum is worked out; how many real things one call takes, and the
     most characters of a name, of a purpose and of what a thing is; the most characters
     of what an answer says, the fewest words of a quote and the most answers of a run; and what
-    holds for the `judging` and for the judging of `pictures`."""
+    holds for the `judging`, for that of a field place, `place_judging`, and for the judging of
+    `pictures`."""
 
     call: float
     seconds: int
@@ -87,6 +109,7 @@ class FactLimits:
     quote_words: int
     answers: int
     judging: JudgingLimits
+    place_judging: PlaceJudgingLimits
     pictures: PictureLimits
 
     @property
@@ -105,14 +128,18 @@ class FactLimits:
         return min(self.file_bytes_again, size // self.split_again)
 
 
-def minutes(limits: JudgingLimits | PictureLimits) -> int:
-    """How many minutes a command that judges in one run may take, the stop of a run that is slow to
-    end among them, so that whoever runs it gives it as long."""
+#: The limits of a command that judges in one call.
+OneCall = JudgingLimits | PlaceJudgingLimits | PictureLimits
+
+
+def minutes(limits: OneCall) -> int:
+    """How many minutes a command that judges in one call may take, the stop of a run that is slow
+    to end among them, so that whoever runs it gives it as long."""
     return math.ceil((limits.call + limits.late + backbone.STOPPING) / 60)
 
 
-def time_told(limits: JudgingLimits | PictureLimits) -> str:
-    """How the help of a command that judges in one run says how long it may take."""
+def time_told(limits: OneCall) -> str:
+    """How the help of a command that judges in one call says how long it may take."""
     return (
         f"It may take up to {minutes(limits)} minutes, longer than a harness may give a command "
         f"nobody watches: give it that long, or a run that was paid for is lost."
@@ -125,6 +152,7 @@ def read() -> FactLimits:
     run, answer = as_mapping(data["run"]), as_mapping(data["answer"])
     cents = as_mapping(run["cents"])
     judging, pictures = as_mapping(data["judging"]), as_mapping(data["pictures"])
+    place = as_mapping(data["place-judging"])
     return FactLimits(
         call=float(data["call-seconds"]),
         seconds=int(run["seconds"]),
@@ -158,6 +186,19 @@ def read() -> FactLimits:
             answers_bytes=int(judging["answers-bytes"]),
             verdicts_a_claim=int(judging["verdicts-a-claim"]),
             left_out=int(judging["left-out"]),
+        ),
+        place_judging=PlaceJudgingLimits(
+            call=float(place["call-seconds"]),
+            seconds=int(place["seconds"]),
+            least_seconds=int(place["least-seconds"]),
+            ending=int(place["ending-seconds"]),
+            late=int(place["late-seconds"]),
+            at_once=int(place["at-once"]),
+            cents=float(place["cents"]),
+            share_again=float(place["share-again"]),
+            file_bytes=int(place["file-bytes"]),
+            statements=int(place["statements"]),
+            left_out=int(place["left-out"]),
         ),
         pictures=PictureLimits(
             call=float(pictures["call-seconds"]),

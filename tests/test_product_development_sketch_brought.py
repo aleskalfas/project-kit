@@ -391,7 +391,7 @@ def test_the_check_finds_a_file_of_another_name_or_of_no_request(here: World) ->
 
 def test_an_element_retired_and_a_thing_set_aside_since_are_no_error(here: World) -> None:
     wheel_brings(here, PULLED)
-    ok(here, "place_set_aside", LEVER, *WHY, DECIDED)
+    ok(here, "place_set_aside", "--unreviewed", LEVER, *WHY, DECIDED)
     ok(here, "element_retire", WHEEL, *WHY, DECIDED)
     assert errors(here) == []
 

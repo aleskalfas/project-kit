@@ -25,14 +25,17 @@ class NoReview(Exception):
         self.words = words
 
 
+def no_passages(product: str) -> NoReview:
+    """That research kept no passage for `product`."""
+    return NoReview(NO_SOURCE_KEPT, f"no source was kept: research quoted nothing for `{product}`")
+
+
 def passages(root: Path, location: str, product: str) -> dict[str, Passage]:
     """The passages research kept for `product`, by their slugs, one at least. Raises NoReview where
     it kept none."""
     found = fact_passages.of_product(root, location, product)
     if not found:
-        raise NoReview(
-            NO_SOURCE_KEPT, f"no source was kept: research quoted nothing for `{product}`"
-        )
+        raise no_passages(product)
     return found
 
 
@@ -42,14 +45,24 @@ def refuse_unread(root: Path, product: str, unread: Mapping[str, str], on: str, 
     Refused, with `how` to have them read, the command."""
     if not unread:
         return
-    failed = fact_readings.failed(root, product, on)
-    named = ", ".join(f"`{each}`" for each in unread.values())
-    if all(key in failed for key in unread):
-        first = failed[next(iter(unread))]
-        raise NoReview(
-            first.why, f"what research quoted could not be read for {named}: {first.words}"
-        )
+    if (why := tried(root, product, unread, on)) is not None:
+        raise why
     raise Refused(
-        f"what research quoted was not read yet for {named}, so there is nothing to judge the "
-        f"words by: `{how}`"
+        f"what research quoted was not read yet for {_named(unread)}, so there is nothing to judge "
+        f"the words by: `{how}`"
     )
+
+
+def tried(root: Path, product: str, unread: Mapping[str, str], on: str) -> NoReview | None:
+    """That reading for each of `unread` was tried on the day `on` and gave nothing, with why; None
+    where nobody tried for one of them."""
+    failed = fact_readings.failed(root, product, on)
+    if not unread or any(key not in failed for key in unread):
+        return None
+    first = failed[next(iter(unread))]
+    words = f"what research quoted could not be read for {_named(unread)}: {first.words}"
+    return NoReview(first.why, words)
+
+
+def _named(unread: Mapping[str, str]) -> str:
+    return ", ".join(f"`{each}`" for each in unread.values())

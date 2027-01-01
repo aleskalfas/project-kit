@@ -114,7 +114,7 @@ def why_listed(here: World, name: str) -> str:
 
 
 def aside(here: World, thing: str, *more: str) -> str:
-    return ok(here, "place_set_aside", thing, *WHY, *more, DECIDED)
+    return ok(here, "place_set_aside", "--unreviewed", thing, *WHY, *more, DECIDED)
 
 
 def listing(here: World, *drafts: dict[str, Any]) -> str:
@@ -573,12 +573,12 @@ def test_a_gap_filled_asks_where_the_guide_says_so_until_the_person_answers(
     out = drafts_a_gap(here)
     named = f'{WHEEL_LEVER}, to take "{PULL}": what showed the effect, of Brewing lever'
     assert named in [line.strip() for line in out.splitlines()]
-    asked = here.run("place_write", PLACE, flag, WHEEL_LEVER)
+    asked = here.run("place_write", "--unreviewed", PLACE, flag, WHEEL_LEVER)
     assert asked.code == 3
     assert f"`{WHEEL_LEVER}` then needs a look: this {why.replace('a req', 'a sketch req')}." in (
         asked.out
     )
-    ok(here, "place_write", PLACE, flag, WHEEL_LEVER, DECIDED)
+    ok(here, "place_write", "--unreviewed", PLACE, flag, WHEEL_LEVER, DECIDED)
     found = why_listed(here, WHEEL_LEVER)
     assert found == (
         f"what was newly written of `{LEVER}` {why}, on what showed the effect, of Brewing lever: "
@@ -594,7 +594,7 @@ def test_a_gap_filled_asks_where_the_guide_says_so_until_the_person_answers(
 def test_a_gap_asked_about_stays_listed_whatever_becomes_of_what_filled_it(here: World) -> None:
     links(here, WHEEL, LEVER)
     drafts_a_gap(here)
-    ok(here, "place_write", PLACE, "--goes-against", WHEEL_LEVER, DECIDED)
+    ok(here, "place_write", "--unreviewed", PLACE, "--goes-against", WHEEL_LEVER, DECIDED)
     in_part(here, "showed-effect", marked("not-found", GAGGIA))
     why = why_listed(here, WHEEL_LEVER)
     assert "goes against what to take, on what showed the effect" in why
@@ -607,7 +607,7 @@ def test_a_link_in_which_nothing_is_filled_is_not_asked_about(here: World, name:
     links(here, WHEEL, LEVER)
     drafts_a_gap(here)
     stood = pd.snapshot(here.root)
-    done = here.run("place_write", PLACE, "--goes-against", name, DECIDED)
+    done = here.run("place_write", "--unreviewed", PLACE, "--goes-against", name, DECIDED)
     assert done.code == 1
     assert f"fills no gap of `{name}`" in done.err
     assert pd.snapshot(here.root) == stood

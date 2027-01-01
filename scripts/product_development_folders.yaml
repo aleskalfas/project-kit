@@ -107,6 +107,7 @@ folders:
       - fact_reviews
       - fact_run
       - fact_sites
+      - fact_things
       - fact_tries
       - fact_verdicts
       - fact_waiting
@@ -168,6 +169,7 @@ folders:
       - field_place_commits
       - field_place_document
       - field_place_draft_lines
+      - field_place_drafted
       - field_place_drafts
       - field_place_kept
       - field_place_keys
@@ -177,12 +179,42 @@ folders:
       - field_place_review_lines
       - field_place_reviews
       - field_place_sureness
+      - field_place_to_read
       - field_place_waiting
       - field_place_writes
       - field_places
       - things_at_places
       - uncommitted
       - used_thing_named
+  real_use/places/review:
+    holds: >-
+      Holding what a field place says against what research quoted, and writing it on that.
+    modules:
+      - place_brief
+      - place_case
+      - place_commands
+      - place_file
+      - place_findings
+      - place_judge_told
+      - place_judging
+      - place_kept_review
+      - place_known
+      - place_open_lines
+      - place_read_for
+      - place_ready
+      - place_review_flags
+      - place_scope
+      - place_shares
+      - place_state
+      - place_subjects
+      - place_taken
+      - place_tried
+      - place_verdicts
+      - place_waiting
+      - place_whole_review
+      - place_whys
+      - place_whys_kept
+      - place_yes
   real_use/models:
     holds: >-
       The models of a field, and what is known of each.

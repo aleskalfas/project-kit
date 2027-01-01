@@ -162,7 +162,7 @@ def of(held: Holdings, place_id: str) -> PlaceReview | None:
     if record is None:
         return None
     entries = map(as_mapping, as_list(record.data.get(OF)))
-    return PlaceReview(place_id, tuple(map(_reviewed, entries)))
+    return PlaceReview(place_id, tuple(map(of_entry, entries)))
 
 
 def put(files: Files, place_rel: str, review: PlaceReview) -> str:
@@ -175,7 +175,7 @@ def put(files: Files, place_rel: str, review: PlaceReview) -> str:
             "pkit_schema": layout.FIELD_PLACE_REVIEW,
             "schema_version": _VERSION,
             PLACE: ids.reference(ids.FIELD_PLACE_NAMESPACE, review.place),
-            OF: [_reviewed_data(each) for each in review.of],
+            OF: [entry_of(each) for each in review.of],
         },
     )
     return rel
@@ -184,7 +184,8 @@ def put(files: Files, place_rel: str, review: PlaceReview) -> str:
 # --- read ----------------------------------------------------------------------------------------
 
 
-def _reviewed(entry: Mapping[str, Any]) -> Reviewed:
+def of_entry(entry: Mapping[str, Any]) -> Reviewed:
+    """What the file holds of one used thing, or of the account, as `entry`."""
     return Reviewed(
         thing=_number(entry.get(USED_THING)),
         name=_text(entry, NAME),
@@ -271,7 +272,8 @@ def _number(value: object) -> int | None:
 # --- written -------------------------------------------------------------------------------------
 
 
-def _reviewed_data(each: Reviewed) -> dict[str, Any]:
+def entry_of(each: Reviewed) -> dict[str, Any]:
+    """`each` as the file holds it."""
     return {
         **({USED_THING: each.thing} if each.thing is not None else {}),
         NAME: each.name,

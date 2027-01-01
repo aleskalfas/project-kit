@@ -109,11 +109,22 @@ class Thing:
     @property
     def questions(self) -> dict[str, str]:
         """Each question asked of it, by how an answer names it, such as `worked-2`."""
-        return {
-            f"{kind}-{number}": words
-            for kind, questions in self.asked.items()
-            for number, words in enumerate(questions, start=1)
-        }
+        return _by_name(self.asked)
+
+
+def by_name() -> dict[str, str]:
+    """Every question there is to ask, of a thing and of a field place's account, by how an answer
+    names it. Raises Refused as `by_kind` does."""
+    of_place = {own: tuple(asked.values()) for own, asked in OF_PLACE.items()}
+    return _by_name({**by_kind(), **of_place})
+
+
+def _by_name(asked: Mapping[str, Iterable[str]]) -> dict[str, str]:
+    return {
+        f"{kind}-{number}": words
+        for kind, questions in asked.items()
+        for number, words in enumerate(questions, start=1)
+    }
 
 
 def told(purpose: str | None, what: str | None) -> str:

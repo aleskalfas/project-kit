@@ -64,16 +64,22 @@ def refuse_others(to_read: ToRead, names: Iterable[str]) -> None:
 def left(to_read: ToRead, readings: Mapping[str, Reading]) -> list[str]:
     """Which of what is to be read for no reading was made for yet, in a line, none where each
     was."""
-
-    def was_read(name: str, own: str) -> bool:
-        reading = readings.get(fact_questions.key_of(name))
-        questions = tuple(fact_questions.OF_PLACE[own].values())
-        return reading is not None and reading.asked.get(own) == questions
-
-    names = [f"`{each}`" for each in to_read.things if not was_read(each, fact_questions.PART)]
-    if to_read.account and not was_read(to_read.name, fact_questions.ACCOUNT):
+    names = [
+        f"`{each}`"
+        for each in to_read.things
+        if not was_read(readings.get(fact_questions.key_of(each)), fact_questions.PART)
+    ]
+    account = readings.get(fact_questions.key_of(to_read.name))
+    if to_read.account and not was_read(account, fact_questions.ACCOUNT):
         names.append("its account, `--account`")
     return [f"Of `{to_read.place}`, not read for yet: {', '.join(names)}."] if names else []
+
+
+def was_read(reading: Reading | None, own: str) -> bool:
+    """Whether `reading` was made for a field place, of a used thing or of an account as `own` says,
+    the set of questions a place adds, as that set now stands."""
+    questions = tuple(fact_questions.OF_PLACE[own].values())
+    return reading is not None and reading.asked.get(own) == questions
 
 
 def _drafted(ctx: Context, place_id: str) -> ToRead:

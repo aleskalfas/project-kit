@@ -204,7 +204,7 @@ def test_a_piece_no_longer_one_and_a_gap_the_person_is_asked_about_say_so(
     links(here, WHEEL, PRESSING)
     links(here, NOTE, LEVER)
     drafts_a_gap(here)
-    ok(here, "place_write", PLACE, "--goes-against", f"{NOTE}:{LEVER}", DECIDED)
+    ok(here, "place_write", "--unreviewed", PLACE, "--goes-against", f"{NOTE}:{LEVER}", DECIDED)
     written(here, PLACE, {"used-things": [{"number": 5, "pieces": [MOVED, SHOWED]}]})
     page = explored(here, shared)
     goes(page, "looks")

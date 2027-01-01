@@ -179,7 +179,7 @@ def test_a_draft_shows_a_control_then_its_pieces_in_the_order_they_worked(here: 
 
 def test_the_yes_writes_models_marks_pieces_and_names_as_they_were_shown(here: World) -> None:
     shown(here, control())
-    ok(here, "place_write", BAR, DECIDED)
+    ok(here, "place_write", "--unreviewed", BAR, DECIDED)
     written = read(here.root, BAR_FILE)
     [step, mark] = written["account"]["steps"]
     assert step == {"statements": [SWITCH_TURNED], "used-things": [PUMP, CONTROL]}
@@ -196,12 +196,12 @@ def test_the_yes_writes_models_marks_pieces_and_names_as_they_were_shown(here: W
     assert "Gaggia Classica: 1 of 2" in said(ok(here, "show", CONTROL))
 
 
-def test_the_yes_says_that_each_statement_is_of_the_models_it_names(here: World) -> None:
-    says = "follows from its passage and is of the models it names"
-    out = shown(here, control())
-    assert says in out
+def test_where_nobody_judged_it_the_person_is_told_to_look_at_the_models(here: World) -> None:
+    shown(here, control())
+    out = here.run("place_write", "--unreviewed", BAR).out
+    assert "keeps the rest unchecked where it was not reviewed" in out
+    assert "Look at each passage beside its models" in out
     assert "where the source names none, the statement is to read *model not said*" in out
-    assert says in here.run("place_write", BAR).out
 
 
 def test_a_model_replaced_is_told_as_what_takes_its_place_and_one_gone_is_pointed_out(
@@ -257,7 +257,7 @@ def test_the_drafts_the_skill_gives_for_models_are_taken_whole_one_after_the_oth
     then = bare.run("place_draft", PLACE, given=of_control)
     assert then.code == 0, then.err
     assert "perhaps said twice" not in then.out
-    ok(bare, "place_write", PLACE, DECIDED)
+    ok(bare, "place_write", "--unreviewed", PLACE, DECIDED)
     assert errors(bare) == []
 
 
@@ -290,7 +290,7 @@ def test_a_change_of_pieces_and_names_shows_what_stood_and_nothing_that_stays(he
         "- Group  (the trade's word)",
     ]
     assert "what it was for:" not in said(out)
-    ok(here, "place_write", PLACE, DECIDED)
+    ok(here, "place_write", "--unreviewed", PLACE, DECIDED)
     pressing = read(here.root, PLACE_FILE)["used-things"][4]
     assert pressing["pieces"] == [MOVED, PUMP]
     assert "other-names" not in pressing
@@ -303,7 +303,7 @@ def test_pieces_are_taken_away_only_with_their_explanation(here: World) -> None:
     assert refused.code == 1
     assert "says how its pieces worked together, and names none" in refused.err
     changed(here, used_things=[{"number": 5, "pieces": [], "worked-together": []}])
-    ok(here, "place_write", PLACE, DECIDED)
+    ok(here, "place_write", "--unreviewed", PLACE, DECIDED)
     assert not {"pieces", "worked-together"} & read(here.root, PLACE_FILE)["used-things"][4].keys()
 
 
@@ -336,7 +336,7 @@ def test_a_name_changed_since_is_drafted_again_and_another_statement_is_not(
 ) -> None:
     shown(here, control())
     change(here)
-    done = here.run("place_write", BAR, DECIDED)
+    done = here.run("place_write", "--unreviewed", BAR, DECIDED)
     assert done.code == code, done.err
     assert ("something else than was shown" in done.err) == bool(code)
 
@@ -446,7 +446,7 @@ def _naming_the_pump(here: World) -> None:
 
 def test_setting_a_piece_aside_names_each_control_and_step_at_any_place(here: World) -> None:
     _naming_the_pump(here)
-    asked = here.run("place_set_aside", PUMP, "--why", "It is the switch")
+    asked = here.run("place_set_aside", "--unreviewed", PUMP, "--why", "It is the switch")
     assert asked.code == 3
     named = (
         f"Steps 1, 2 of how the work ran at The barista's side (`{PLACE}`) still name it, until "
@@ -454,16 +454,18 @@ def test_setting_a_piece_aside_names_each_control_and_step_at_any_place(here: Wo
         f"you write its pieces anew."
     )
     assert named in asked.out
-    assert named in ok(here, "place_set_aside", PUMP, "--why", "It is the switch", DECIDED)
+    assert named in ok(
+        here, "place_set_aside", "--unreviewed", PUMP, "--why", "It is the switch", DECIDED
+    )
     assert errors(here) == []
 
 
 def test_setting_a_place_aside_names_what_still_names_its_things(here: World) -> None:
     _naming_the_pump(here)
-    out = here.run("place_set_aside", TILL, "--why", "It was one place").out
+    out = here.run("place_set_aside", "--unreviewed", TILL, "--why", "It was one place").out
     assert "Steps 1, 2 of how the work ran at The barista's side" in out
     assert f"Pressing the water (`{PRESSING}`) is still made of The pump" in out
-    own = here.run("place_set_aside", PLACE, "--why", "It was one place").out
+    own = here.run("place_set_aside", "--unreviewed", PLACE, "--why", "It was one place").out
     assert "still" not in own, "what is set aside with it is written no more"
 
 
@@ -472,7 +474,7 @@ def test_setting_a_place_aside_names_what_still_names_its_things(here: World) ->
 
 def _written(here: World) -> list[str]:
     shown(here, control())
-    return said(ok(here, "place_write", BAR, DECIDED))
+    return said(ok(here, "place_write", "--unreviewed", BAR, DECIDED))
 
 
 def test_a_place_that_names_a_model_or_a_thing_not_committed_says_that_it_waits(
@@ -500,13 +502,13 @@ def test_a_place_waits_for_no_file_that_is_committed_and_for_none_without_a_repo
     changed_bar = {"name": "The long bar"}
     done = drafted(here, changed_bar, BAR)
     assert done.code == 0, done.err
-    assert "no commit holds yet" not in ok(here, "place_write", BAR, DECIDED)
+    assert "no commit holds yet" not in ok(here, "place_write", "--unreviewed", BAR, DECIDED)
 
 
 def test_a_thing_set_aside_for_one_not_committed_says_that_its_place_waits(here: World) -> None:
     GitRepo.init(here.root)
     words = ("--why", "It is the pump", "--replaced-by", PUMP)
-    out = ok(here, "place_set_aside", LEVER, *words, DECIDED)
+    out = ok(here, "place_set_aside", "--unreviewed", LEVER, *words, DECIDED)
     [told] = [line for line in said(out) if "in one commit" in line]
     listed, _, names = told.partition(f", since `{PLACE_FILE}` names what no commit holds yet: ")
     assert f"`{PLACE_FILE}`" in listed and f"`{TILL_FILE}`" in listed
@@ -519,8 +521,8 @@ def test_a_thing_set_aside_for_one_not_committed_says_that_its_place_waits(here:
 def test_in_a_product_without_models_a_draft_asks_and_says_nothing_of_them(bare: World) -> None:
     with_a_report(bare)
     out = drafted(bare, whole()).out
-    asked = bare.run("place_write", PLACE).out
-    written = ok(bare, "place_write", PLACE, DECIDED)
+    asked = bare.run("place_write", "--unreviewed", PLACE).out
+    written = ok(bare, "place_write", "--unreviewed", PLACE, DECIDED)
     for told in (out, asked, written):
         assert "model" not in told.casefold()
         assert "piece" not in told.casefold()

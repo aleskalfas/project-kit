@@ -36,6 +36,11 @@ def keep(root: Path, place_id: str, document: str, shown: Sequence[str]) -> None
     drafts.keep(root, lies_at(place_id), document, shown)
 
 
+def waits(root: Path, place_id: str) -> bool:
+    """Whether a draft of the place `place_id` waits. Raises Refused as `lies_at` does."""
+    return (root / lies_at(place_id)).is_file()
+
+
 def read(root: Path, place_id: str) -> Kept:
     """The draft kept of the place `place_id`. Raises Refused where none is, or it cannot be
     read."""

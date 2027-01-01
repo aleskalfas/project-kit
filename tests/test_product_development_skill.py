@@ -486,7 +486,7 @@ def test_the_example_of_something_that_runs_runs_as_it_stands(here: World) -> No
     things = [{"name": name, "purpose": "not-found"} for name in ("Till", "Keys")]
     draft = json.dumps({"name": "The counter, at closing", "used-things": things})
     ok(here, "place_draft", "cafe", "--slug", "counter-at-closing", given=draft)
-    ok(here, "place_write", place, DECIDED)
+    ok(here, "place_write", "--unreviewed", place, DECIDED)
 
     held = _requested(here, given)
     assert held["shows"] == "how-it-was"
@@ -547,7 +547,7 @@ def mending(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     draft = {"name": "The mender's table", "used-things": [{"name": "Red thread", **parts}]}
     slug = ("--slug", "menders-table")
     ok(world, "place_draft", "bike-repair", *slug, given=json.dumps(draft))
-    ok(world, "place_write", MENDERS_TABLE, DECIDED)
+    ok(world, "place_write", "--unreviewed", MENDERS_TABLE, DECIDED)
     return world
 
 
@@ -604,7 +604,7 @@ def test_the_example_of_what_an_idea_takes_after_runs_as_it_stands(mending: Worl
     gap = {"used-things": [{"number": 1, "acted-on": [sleeves]}]}
     link = confirm[1]
     assert link in ok(here, "place_draft", MENDERS_TABLE, given=json.dumps(gap))
-    ok(here, "place_write", MENDERS_TABLE, "--goes-against", link, DECIDED)
+    ok(here, "place_write", "--unreviewed", MENDERS_TABLE, "--goes-against", link, DECIDED)
     assert link in ok(here, "status")
     ok(here, "confirm", *confirm[1:])
     assert "needs a look" not in ok(here, "status")

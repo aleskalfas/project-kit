@@ -67,7 +67,7 @@ def change(here: World, *argv: str) -> str:
 
 def the_turn_told_otherwise(here: World) -> None:
     hall = TURN.rpartition("--ut-")[0]
-    ok(here, "place_set_aside", hall, *WHY, DECIDED)
+    ok(here, "place_set_aside", "--unreviewed", hall, *WHY, DECIDED)
     assert listed(here) == [WHEEL_LEVER, WHEEL_TURN, NOTE_LEVER]
 
 
