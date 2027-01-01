@@ -1,0 +1,8 @@
+component: product-development
+kind: none
+body: >
+  Internal. product-development's record DEC-018 decides that a sketch of how a
+  real thing was says on the drawing what is in doubt, and what one site alone
+  tells where it answers the sketch's question. It refines DEC-001, DEC-002,
+  DEC-007, DEC-015 and DEC-017. The build Tasks that follow ship what it
+  decides. Nothing you run changes.
