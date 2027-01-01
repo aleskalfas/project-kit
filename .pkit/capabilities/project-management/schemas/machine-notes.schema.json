@@ -1,0 +1,315 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "machine-notes.schema.json",
+  "title": "The registry of machine-read notes",
+  "description": "Formal shape of machine-notes.yaml — every kind of note the capability writes into the tracker and a command reads back (DEC-101), each with its spellings, its readers by category, its owning seam and, for a kind that grants, the hidden lines its released writers wrote after it; with the marker of each comment kind that is no audit event, the bare markers the comment commands let through, and the visible contract lines a program parses (ADR-119 point 3). `scripts/_lib/machine_notes/` parses and writes each form. Companion per COR-018 / the .pkit/schemas/ area conventions.",
+  "x-pkit-id-collection": "/kinds",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "kinds",
+    "comment_kinds",
+    "let_through",
+    "contract_lines"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "source": {
+      "$ref": "refs.schema.json#/$defs/source"
+    },
+    "kinds": {
+      "type": "object",
+      "patternProperties": {
+        "^[a-z][a-z0-9-]*$": {
+          "$ref": "#/$defs/entry"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Kinds of note. Keys are the names the parser gives as a note's kind; a kind keeps its name for good (DEC-101 point 2)."
+    },
+    "comment_kinds": {
+      "type": "object",
+      "patternProperties": {
+        "^[a-z][a-z0-9-]*$": {
+          "$ref": "#/$defs/comment_kind"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Each comment kind that is no event type of the audit stamp, with its marker."
+    },
+    "let_through": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/let_through"
+      },
+      "description": "The bare markers the free-form comment commands let through (DEC-101 point 7)."
+    },
+    "contract_lines": {
+      "type": "object",
+      "patternProperties": {
+        "^[a-z][a-z0-9-]*$": {
+          "$ref": "#/$defs/contract_line"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Each visible line a program parses, by a name of its own."
+    }
+  },
+  "$defs": {
+    "at": {
+      "type": "string",
+      "pattern": "^(?:(?:_lib/)?[a-z][a-z0-9_-]*\\.py::[A-Za-z_][A-Za-z0-9_]*|[a-z][a-z0-9-]*:agents/[a-z][a-z0-9-]*\\.md)$",
+      "description": "Where a reader is: a module's path under `scripts/`, then the function, or the constant for a prompt, it names; or `<capability>:agents/<name>.md` for an agent's definition that names the marker."
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "summary",
+        "stands_in",
+        "forms"
+      ],
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What a note of the kind says, for a person."
+        },
+        "stands_in": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "comment",
+              "review",
+              "body",
+              "label"
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Where a note of the kind stands in the tracker."
+        },
+        "forms": {
+          "type": "object",
+          "patternProperties": {
+            "^[a-z][a-z0-9-]*$": {
+              "$ref": "#/$defs/form"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Each spelling of the kind, by the name the parser gives it.",
+          "minProperties": 1
+        },
+        "seams": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/seam"
+          },
+          "minItems": 1,
+          "description": "The module that alone composes the kind. Absent for a kind no seam holds."
+        },
+        "readers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reader"
+          },
+          "minItems": 1,
+          "description": "Each reader that matches the kind. Absent for a kind no command reads yet."
+        },
+        "released_tails": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "uniqueItems": true,
+          "description": "For a kind a reader grants by: the hidden lines each released writer wrote after the note, one list for each tail, an empty one where nothing followed. `<x>` stands for a value. Generated from the corpus of released notes."
+        }
+      },
+      "description": "One kind of note."
+    },
+    "form": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "spelling"
+      ],
+      "properties": {
+        "spelling": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The form as it is written, `<x>` standing for a value."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The version the form carries. Absent for a form that carries none."
+        },
+        "writer": {
+          "type": "string",
+          "pattern": "^[a-z][a-z_]*$",
+          "description": "The function of the library's `writers` that writes the form. Absent for a form no longer written."
+        },
+        "earlier": {
+          "type": "boolean",
+          "const": true,
+          "description": "Only earlier releases wrote the form, which is still read."
+        }
+      },
+      "description": "One spelling of a kind."
+    },
+    "seam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "module"
+      ],
+      "properties": {
+        "module": {
+          "type": "string",
+          "pattern": "^_lib/[a-z][a-z0-9_]*\\.py$",
+          "description": "The seam's path under `scripts/`."
+        },
+        "events": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The family of audit events the seam holds, as the audit-log schema names it."
+        }
+      },
+      "description": "A seam that owns a kind."
+    },
+    "reader": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "at",
+        "category"
+      ],
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/at"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "grants",
+            "excludes",
+            "restricts",
+            "hints"
+          ],
+          "description": "What the reader does with the note, which decides how it reads one it cannot read (DEC-101 point 6)."
+        },
+        "events": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The audit events the reader counts: a family, or one event type."
+        }
+      },
+      "description": "One reader of a kind."
+    },
+    "comment_kind": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "marker",
+        "kind"
+      ],
+      "properties": {
+        "marker": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The marker that tags a comment of the kind."
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The kind of note that holds the marker.",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        }
+      },
+      "description": "One comment kind and its marker."
+    },
+    "let_through": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "marker"
+      ],
+      "properties": {
+        "marker": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The bare marker a free-form comment may hold."
+        },
+        "reader": {
+          "$ref": "#/$defs/at"
+        },
+        "ends": {
+          "type": "string",
+          "minLength": 1,
+          "description": "When the reader ends, after which the marker is refused."
+        }
+      },
+      "description": "One bare marker let through."
+    },
+    "contract_line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lines",
+        "records",
+        "readers"
+      ],
+      "properties": {
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Each shape the line takes."
+        },
+        "earlier": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Each shape only earlier releases wrote, which is still read."
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*:DEC-[0-9]{3}(?:#[0-9]+)?$"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "The records that own the line's wording."
+        },
+        "readers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/at"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "What parses the line."
+        }
+      },
+      "description": "One contract line."
+    }
+  }
+}
