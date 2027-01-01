@@ -51,7 +51,7 @@ This says how well a fact is backed, never that it is true. A wrong source still
 
 ### 4. Then it judges
 
-- **One run** gets the readings, the proposal with its claims numbered by the command, and the descriptions of the field pictures it names. The proposal is every word the sketcher will be given that concerns a real element: of elements, frames, states, notes, annotations, pictures, and what a redraw changes or brings along.
+- **One run** gets the readings, the proposal with its claims numbered by the command, and the descriptions of the field pictures it names. The proposal is every word the sketcher will be given that concerns a real element: of elements, frames, states, notes, annotations, pictures, and what a redraw changes or brings along. Only the doubt marks, made from the review, are no part of it (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch]).
 - **One verdict for each claim:** *holds*, *says more* than its source, *contradicted*, *of another model*, or *no source*. For what the proposal lacks, *left out*. Each but *no source* names an answer.
 - **Where answers disagree,** the worst verdict stands, and both quotes are shown.
 - **A claim with no verdict,** or one that names no answer, is shown as *not judged*, never as holding.
@@ -59,14 +59,14 @@ This says how well a fact is backed, never that it is true. A wrong source still
 ### 5. Before the person's yes
 
 - **The guide mends its draft,** opening each passage a finding quotes. Then only the judging runs again, given the first findings. The guide mends once. What the person changes is judged again each time.
-- **The person sees** what was changed because of the review, and what is left, worst first: five lines at most, then how many smaller ones. What has *no source* is one line, by subject. What holds is a number.
+- **The person sees** what was changed because of the review, and what is left, worst first: five lines at most, then how many smaller ones. What has *no source* is one line, by subject. What holds is a number. They see, too, the doubt marks the drawing will have, without which no request is written (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch]).
 - **Where something stays *contradicted*,** or *left out* so that it would mislead, the guide recommends not to draw yet. The command writes the request only with the person's why for each.
-- **The words drawn are the words judged.** The review keeps a fingerprint of them ([product-development:DEC-002-product-data-model] point 7), each element held by its number. A start is refused where they differ. They are then judged again, and the new review joins the same request.
+- **The words drawn are the words judged.** The review keeps a fingerprint of them ([product-development:DEC-002-product-data-model] point 7), each element held by its number. A start is refused where they differ. They are then judged again, and the new review joins the same request; the next start takes its doubt marks (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch]).
 - **Where no review could be made,** the request says *not reviewed*. Only the command writes why, from a run it tried itself.
 
 ### 6. After it is drawn
 
-- **One run judges the finished pictures.** It gets them with the proposal, the answers, the findings, and what the sketcher says nobody described. It says of each picture what it shows before it compares.
+- **One run judges the finished pictures.** It gets them with the proposal, the answers, the findings, what the sketcher says nobody described, and the doubt marks. A mark is no fault, and a guess that has one is not drawn as known (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch]). It says of each picture what it shows before it compares.
 - **It looks for** a picture that shows something else than the words, a control that seems to have fewer values than it had, and a guess drawn as if it were known.
 - **The guide sends the findings with the pictures,** and proposes a redraw where one matters. Without pictures or answers, the sketch says *pictures not reviewed*, and why.
 
@@ -105,7 +105,6 @@ Planned next, each with a decision of its own:
 
 - each passage compared with its page when research saves it
 - a second search where one source alone stands behind something that matters
-- marks on the drawing itself for what is not known
 
 ## Implications
 

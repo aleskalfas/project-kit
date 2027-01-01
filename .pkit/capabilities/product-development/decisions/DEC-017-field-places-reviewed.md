@@ -116,7 +116,6 @@ What this does not secure: that a line is true. A source can be wrong, and two t
 ### Not decided here
 
 - A second search where one source alone stands behind something that matters, by itself or on a yes.
-- Marks on a drawing for what is not known.
 - Each passage compared with its page, and whether two sites copied one another.
 - A review of the list of models and their ties. The person sees each beside its passage.
 

@@ -83,7 +83,7 @@ Until then a project runs its route by its own means, and this capability holds 
   - **a sketch:** a page that draws elements of the tree, made of named parts, each showing an element, and annotations, which show none, with the person's behaviour notes (refinement per [product-development:DEC-007-sketching-elements]);
   - **a view:** one drawing of one element, with nothing around it, that a sketch places (refinement per [product-development:DEC-008-element-views]);
   - **an element's collection:** its views the person kept and has not retired (refinement per [product-development:DEC-008-element-views]);
-  - **an annotation:** a mark on a sketch that helps it read and shows no element, such as an arrow or a stamp of time (refinement per [product-development:DEC-007-sketching-elements]);
+  - **an annotation:** a mark on a sketch that helps it read and shows no element, such as an arrow or a stamp of time (refinement per [product-development:DEC-007-sketching-elements]), or a *doubt mark*, which says what is in doubt in a sketch of how a real thing was (refinement per [product-development:DEC-018-doubts-marked-on-a-sketch]);
   - **a storyboard:** a sketch of numbered frames (refinement per [product-development:DEC-007-sketching-elements]);
   - **a behaviour note:** how something in a sketch should work, in the person's words, naming the elements it involves (refinement per [product-development:DEC-007-sketching-elements]);
   - **a sketch request:** the person's yes to a sketch, written down (refinement per [product-development:DEC-007-sketching-elements]);
