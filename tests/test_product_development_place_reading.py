@@ -100,7 +100,7 @@ def drafted(here: World, document: dict[str, Any], *target: str) -> None:
 
 
 def written(here: World) -> None:
-    ok(here, "place_write", PLACE, DECIDED)
+    ok(here, "place_write", "--unreviewed", PLACE, DECIDED)
 
 
 def readings(here: World) -> dict[str, dict[str, Any]]:
@@ -311,6 +311,6 @@ def test_what_is_no_question_of_the_place_is_refused_before_any_run(
 
 def test_nothing_is_read_for_a_place_set_aside(here: World, reviewer: Viewer) -> None:
     written(here)
-    ok(here, "place_set_aside", PLACE, "--why", "It was a shop.", DECIDED)
+    ok(here, "place_set_aside", "--unreviewed", PLACE, "--why", "It was a shop.", DECIDED)
     done = decided(here, *AT, *COAT)
     assert done.code == 1 and "is set aside" in done.err and reviewer.handed == []

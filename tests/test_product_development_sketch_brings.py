@@ -466,7 +466,7 @@ def test_a_link_that_needs_a_look_brings_nothing_until_it_is_answered(here: Worl
 
 def test_a_thing_set_aside_brings_nothing_though_its_link_still_holds(here: World) -> None:
     links(here, WHEEL, LEVER)
-    ok(here, "place_set_aside", LEVER, *WHY, DECIDED)
+    ok(here, "place_set_aside", "--unreviewed", LEVER, *WHY, DECIDED)
     ok(here, "confirm", WHEEL_LEVER, "--because", "It still goes back", DECIDED)
     assert "since that is set aside" in asked(here)
     assert "set aside" in refused(here, "sketch_request_new", *asking("--brings", WHEEL_LEVER))
@@ -584,7 +584,7 @@ def _answered_since(here: World) -> None:
 def _a_not_found_answered(here: World) -> None:
     draft = {"number": 1, "showed-effect": [said_of("A drop fell.", "lever-manual")]}
     ok(here, "place_draft", PLACE, given=json.dumps({"used-things": [draft]}))
-    ok(here, "place_write", PLACE, "--answers-request", WHEEL_LEVER, DECIDED)
+    ok(here, "place_write", "--unreviewed", PLACE, "--answers-request", WHEEL_LEVER, DECIDED)
 
 
 def _named_since_as_addressing(here: World) -> None:

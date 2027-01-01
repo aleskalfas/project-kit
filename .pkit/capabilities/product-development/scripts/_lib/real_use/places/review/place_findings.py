@@ -1,0 +1,280 @@
+"""What the review of a field place left open of the subjects judged, the worst first
+(product-development DEC-017 points 3 to 5), and how much of them holds. How sure a statement is, is
+worked out by `field_place_sureness`, here as everywhere. What the review goes against, and what is
+left out and would mislead, takes the person's why, unless they gave one already and the words
+stand."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass
+
+from _lib.common.plain_text import one_line
+from _lib.real_use.places import field_place_keys, field_place_sureness
+from _lib.real_use.places.field_place_kept import Kept, KeptAgainst
+from _lib.real_use.places.field_place_keys import Judgeable
+from _lib.real_use.places.field_place_reviews import Found, FoundLeftOut, PlaceReview, Verdict
+from _lib.real_use.places.field_place_sureness import Sureness
+from _lib.real_use.places.field_places import MARKS, SAID
+from _lib.real_use.places.review.place_subjects import Scope, Subject
+from _lib.real_use.places.review.place_whole_review import Whole
+from _lib.research.facts import fact_findings, fact_reviews, fact_verdicts
+from _lib.research.facts.fact_findings import Finding, Quote
+
+#: What stands before the number of a statement and of a mark in a finding's name. What is left out
+#: is named as in every fact review.
+STATEMENT = "statement"
+MARK = "mark"
+LEFT_OUT = fact_findings.LEFT_OUT
+
+#: The findings in the order the person reads them, each kind by how bad it is: what goes against
+#: the place, what is left out, then sources that disagree, and what nobody can rest on.
+_ORDER = (
+    fact_verdicts.CONTRADICTED,
+    fact_verdicts.SAYS_MORE,
+    fact_verdicts.ANOTHER_MODEL,
+    fact_findings.MISLEADING,
+    fact_findings.DISPUTED,
+    fact_verdicts.NO_SOURCE,
+    fact_verdicts.NOT_JUDGED,
+    fact_findings.HARMLESS,
+)
+
+#: Why a finding stands whose review gave none.
+_NO_SOURCE = "No passage it cites says it."
+_NOT_OF_EACH = "No passage says it of each model it names."
+_RESTS_ON = {
+    field_place_sureness.CONTESTED: "It rests on something that is contested.",
+    field_place_sureness.NOT_REVIEWED: "It rests on something that is not reviewed.",
+    field_place_sureness.DISAGREE: "It rests on something that sources disagree on.",
+    field_place_sureness.NO_SOURCE: "It rests on something with no source that counts.",
+}
+
+
+@dataclass(frozen=True)
+class Open:
+    """Something the review left open: the `finding`, as it is told; the subject it is of; and what
+    it is on, the statement or the mark `said`, or what is `left_out`, the other of the two
+    None."""
+
+    finding: Finding
+    subject: Subject
+    said: Judgeable | None = None
+    left_out: FoundLeftOut | None = None
+
+
+@dataclass(frozen=True)
+class Findings:
+    """What is `open`, the worst first; the questions nothing read answers, in words, by the name of
+    their subject; how many statements and marks hold, and how many of those statements stand on one
+    site alone; how many passages were not read for some of them; and whether the run judged all it
+    was to."""
+
+    open: tuple[Open, ...]
+    not_found: Mapping[str, tuple[str, ...]]
+    hold: int
+    on_one_site: int
+    unread: int
+    all_judged: bool
+
+    @property
+    def asking(self) -> tuple[Open, ...]:
+        """Those that take the person's why and have none."""
+        return tuple(
+            each for each in self.open if each.finding.needs_a_why and each.finding.despite is None
+        )
+
+
+def of(
+    scope: Scope, whole: Whole, reviews: Mapping[str, PlaceReview], questions: Mapping[str, str]
+) -> Findings:
+    """What `whole`, a review of the place of `scope`, left open of the subjects judged. `reviews`
+    are the kept ones of the product's other places, and `questions` the words of each question by
+    its name."""
+    sureness = field_place_sureness.of(
+        scope.places, {**reviews, scope.place.id: whole.review}, scope.passages
+    )
+    found = {each.thing: each.found for each in whole.review.of}
+    opened: list[Open] = []
+    not_found: dict[str, tuple[str, ...]] = {}
+    hold = on_one_site = 0
+    for subject in whole.judged:
+        held = found[subject.number]
+        assert held is not None
+        one = _Subject(scope, subject, held, sureness, whole)
+        opened += one.open()
+        hold += one.holding
+        on_one_site += one.on_one_site
+        if held.unanswered:
+            not_found[one_line(subject.name)] = tuple(
+                questions.get(each, each) for each in held.unanswered
+            )
+    judged = [each for one in whole.judged if (each := found[one.number]) is not None]
+    return Findings(
+        open=tuple(sorted(opened, key=_rank)),
+        not_found=not_found,
+        hold=hold,
+        on_one_site=on_one_site,
+        unread=max((each.kept - each.read for each in judged), default=0),
+        all_judged=all(
+            each.verdict != fact_verdicts.NOT_JUDGED for one in judged for each in one.verdicts
+        ),
+    )
+
+
+def _rank(each: Open) -> tuple[bool, int]:
+    """Where a finding stands among the others: what takes a why it has none of goes first."""
+    asks = each.finding.needs_a_why and each.finding.despite is None
+    return not asks, _ORDER.index(each.finding.kind)
+
+
+class _Subject:
+    """One subject judged, with what its review found."""
+
+    def __init__(
+        self, scope: Scope, subject: Subject, found: Found, sureness: Sureness, whole: Whole
+    ) -> None:
+        self._scope = scope
+        self._subject = subject
+        self._found = found
+        self._whole = whole
+        self._answers = fact_findings.answers_of({fact_reviews.ANSWERS: list(found.answers)})
+        self._verdicts = {each.judged: each for each in found.verdicts}
+        self._by_digest = {each.judged.sha256: each for each in found.verdicts if each.judged}
+        thing = subject.thing
+        self._kept: Kept = thing.kept if thing is not None else scope.place.account.kept
+        self._sure = {each.at: sureness.at(scope.place.id, each.at) for each in subject.said}
+        states = [each.state for each in self._sure.values()]
+        self.holding = sum(
+            each in (field_place_sureness.SITES, field_place_sureness.HELD) for each in states
+        )
+        self.on_one_site = sum(each.sites == 1 for each in self._sure.values())
+
+    def open(self) -> Iterator[Open]:
+        told: set[frozenset[str]] = set()
+        for said in self._subject.said:
+            verdict = self._verdicts.get(said.key)
+            if verdict is None:
+                continue
+            finding = self._of(said, verdict, told)
+            if finding is not None:
+                yield Open(finding, self._subject, said=said)
+        for each in self._found.left_out:
+            yield Open(self._left_out(each), self._subject, left_out=each)
+
+    # --- a statement or a mark --------------------------------------------------------------------
+
+    def _of(self, said: Judgeable, verdict: Verdict, told: set[frozenset[str]]) -> Finding | None:
+        """What is open of `said`, None where it holds, or where the other side of a disagreement
+        was `told` already."""
+        state = self._sure[said.at].state
+        if state == field_place_sureness.CONTESTED and verdict.verdict != fact_verdicts.HOLDS:
+            return self._finding(said, verdict, verdict.verdict, verdict.why, self._cited(said))
+        if verdict.verdict == fact_verdicts.NOT_JUDGED:
+            return self._finding(said, verdict, verdict.verdict, verdict.why, self._cited(said))
+        if verdict.disagrees_with and state == field_place_sureness.DISAGREE:
+            return self._disputed(said, verdict, told)
+        if said.kind == field_place_keys.WORKED_TOGETHER and state in _RESTS_ON:
+            kind = _KIND_OF[state]
+            return self._finding(said, verdict, kind, verdict.why or _RESTS_ON[state], ())
+        if state == field_place_sureness.NO_SOURCE:
+            kind = fact_verdicts.NO_SOURCE
+            why = _NOT_OF_EACH if verdict.said_by and said.models else _NO_SOURCE
+            return self._finding(said, verdict, kind, verdict.why or why, self._cited(said))
+        return None
+
+    def _disputed(
+        self, said: Judgeable, verdict: Verdict, told: set[frozenset[str]]
+    ) -> Finding | None:
+        others = [
+            self._by_digest[each] for each in verdict.disagrees_with if each in self._by_digest
+        ]
+        pair = frozenset((said.key.sha256, *verdict.disagrees_with))
+        if pair in told:
+            return None
+        told.add(pair)
+        against = "; ".join(f"“{one_line(each.words or '')}”" for each in others)
+        why = f"Against it stands: {against}" if against else "Another statement goes against it."
+        quotes = [*self._quoted(said, verdict), *(q for each in others for q in self._said(each))]
+        return self._finding(said, verdict, fact_findings.DISPUTED, why, tuple(quotes))
+
+    def _finding(
+        self, said: Judgeable, verdict: Verdict, kind: str, why: str, quotes: Sequence[Quote]
+    ) -> Finding:
+        is_mark = said.kind == field_place_keys.MARK
+        takes = kind in field_place_sureness.GOES_AGAINST and verdict.verdict == kind
+        words = MARKS.get(said.words, said.words) if is_mark else said.words
+        return Finding(
+            name=f"{MARK if is_mark else STATEMENT}-{verdict.number}",
+            kind=kind,
+            needs_a_why=takes,
+            where=self._where(said.part),
+            words=one_line(words),
+            why=one_line(why),
+            quotes=(*fact_findings.quotes(verdict.answers, self._answers), *quotes),
+            despite=self._despite(said) if takes else None,
+        )
+
+    def _where(self, part: str) -> str:
+        said = SAID[part]
+        return f"{one_line(self._subject.name)}, {said}" if self._subject.thing else said
+
+    def _despite(self, said: Judgeable) -> str | None:
+        """Why the person kept `said` against its review before, None where they did not."""
+        why = next((each.why for each in self._kept.against if is_of(each, said)), None)
+        return one_line(why) if why is not None else None
+
+    def _cited(self, said: Judgeable) -> tuple[Quote, ...]:
+        """The passages `said` cites, whole, so that the person sees what it was held against."""
+        return tuple(
+            Quote("", one_line(each.passage or ""), each.slug, each.address, None, False)
+            for each in said.sources
+        )
+
+    def _quoted(self, said: Judgeable, verdict: Verdict) -> list[Quote]:
+        address = {each.slug: each.address for each in said.sources}
+        return [
+            Quote("", q.quote, q.passage, address.get(q.passage, ""), None, q.addresses_an_ai)
+            for q in verdict.said_by
+        ]
+
+    def _said(self, other: Verdict) -> list[Quote]:
+        """The quotes of the statement the verdict `other` is on."""
+        said = next((each for each in self._subject.said if each.key == other.judged), None)
+        return self._quoted(said, other) if said is not None else []
+
+    # --- what is left out -------------------------------------------------------------------------
+
+    def _left_out(self, each: FoundLeftOut) -> Finding:
+        knowingly = self._whole.still.get(each.number)
+        return Finding(
+            name=f"{LEFT_OUT}-{each.number}",
+            kind=fact_findings.MISLEADING if each.misleads else fact_findings.HARMLESS,
+            needs_a_why=each.misleads,
+            where=self._where(each.part),
+            words=one_line(each.says),
+            why=one_line(each.how),
+            quotes=fact_findings.quotes(each.answers, self._answers),
+            despite=one_line(knowingly.why) if knowingly is not None else None,
+        )
+
+
+#: The kind of a finding on how pieces worked together that says no more than what it rests on.
+_KIND_OF = {
+    field_place_sureness.CONTESTED: fact_verdicts.NO_SOURCE,
+    field_place_sureness.NOT_REVIEWED: fact_verdicts.NOT_JUDGED,
+    field_place_sureness.DISAGREE: fact_findings.DISPUTED,
+    field_place_sureness.NO_SOURCE: fact_verdicts.NO_SOURCE,
+}
+
+
+def is_of(kept: KeptAgainst, said: Judgeable) -> bool:
+    """Whether what the person kept against a review is `said`, as it stands now."""
+    words = kept.mark if said.kind == field_place_keys.MARK else kept.words
+    return (kept.part, words, kept.holds_for, set(kept.models), set(kept.sources)) == (
+        said.part,
+        said.words,
+        said.holds_for,
+        set(said.models),
+        {each.slug for each in said.sources},
+    )

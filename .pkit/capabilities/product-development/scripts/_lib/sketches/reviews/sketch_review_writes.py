@@ -21,8 +21,7 @@ from _lib.real_use.places import field_places
 from _lib.records import acting
 from _lib.records.acting import Context
 from _lib.records.shaping import shaping_writes
-from _lib.research.facts import fact_limits, fact_reviews
-from _lib.sketches.requests.sketch_request_writes import words_of
+from _lib.research.facts import fact_limits, fact_reviews, fact_whys
 from _lib.sketches.reviews import (
     sketch_judging,
     sketch_proposal,
@@ -305,15 +304,10 @@ def _answered(ctx: Context, review: Review, despite: Sequence[Sequence[str]]) ->
     words, or against a finding that asks for none or that it does not hold, and where one that asks
     is left without."""
     asking = {each.name for each in review.findings if each.needs_a_why}
-    whys: dict[str, Mapping[str, Any]] = {}
-    for name, given in despite:
-        if name in whys:
-            raise Refused(f"`{name}` is given twice to `{DESPITE}`: say in one why")
-        if name not in asking:
-            listed = ", ".join(f"`{each}`" for each in sorted(asking)) or "none"
-            raise Refused(f"the review asks for no why against `{name}`: it does for {listed}")
-        why = words_of(DESPITE, given)
-        whys[name] = shaping_writes.stamped(ctx, {fact_reviews.WHY: why})
+    whys = {
+        name: shaping_writes.stamped(ctx, {fact_reviews.WHY: why})
+        for name, why in fact_whys.given(DESPITE, despite, asking).items()
+    }
     answered = review.with_whys(whys) if whys else review
     if left := answered.unanswered:
         found = "; ".join(f"{each.name}, {each.said}: “{each.words}”" for each in left)

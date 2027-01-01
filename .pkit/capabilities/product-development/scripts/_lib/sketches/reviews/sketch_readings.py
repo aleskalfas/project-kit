@@ -11,26 +11,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from _lib.common.model import Holdings
-from _lib.common.writes import Refused
-from _lib.research.facts import fact_basis, fact_passages, fact_questions, fact_readings
+from _lib.research.facts import fact_basis, fact_no_review, fact_questions, fact_readings
 from _lib.research.facts.fact_basis import Basis
 from _lib.research.facts.fact_judging import Meant
 from _lib.research.facts.fact_readings import Reading
 from _lib.sketches.requests.sketch_real_things import RealThing
 from _lib.sketches.reviews import sketch_proposal
 from _lib.sketches.reviews.sketch_proposal import Proposal
-
-#: Why no review could be made where research kept no passage.
-NO_SOURCE_KEPT = "no-source-kept"
-
-
-class NoReview(Exception):
-    """That no review can be made: why, by its name, and in the command's own words."""
-
-    def __init__(self, why: str, words: str) -> None:
-        super().__init__(words)
-        self.why = why
-        self.words = words
 
 
 @dataclass
@@ -47,12 +34,8 @@ def of(
 ) -> Basis:
     """What was read of the things of `proposal`, a request's of `product`, on the day `on`, with
     `answers_bytes` of answers at the most. Raises Refused where one was never read for, and
-    NoReview where none can be."""
-    passages = fact_passages.of_product(root, held.location, product)
-    if not passages:
-        raise NoReview(
-            NO_SOURCE_KEPT, f"no source was kept: research quoted nothing for `{product}`"
-        )
+    fact_no_review.NoReview where none can be."""
+    passages = fact_no_review.passages(root, held.location, product)
     readings = fact_readings.of_product(root, held.location, product)
     shown = _shown(held, proposal.things)
     _refuse_unread(root, product, shown, readings, on)
@@ -87,23 +70,11 @@ def _refuse_unread(
     readings: Mapping[str, Reading],
     on: str,
 ) -> None:
-    """Refuse where a thing of `shown` has no reading: with why no review can be made, where one
-    was tried for each today and gave nothing, or else with how to have them read."""
-    unread = [key for key in shown if key not in readings]
-    if not unread:
-        return
-    failed = fact_readings.failed(root, product, on)
-    named = ", ".join(f"`{shown[key].name}`" for key in unread)
-    if all(key in failed for key in unread):
-        first = failed[unread[0]]
-        raise NoReview(
-            first.why, f"what research quoted could not be read for {named}: {first.words}"
-        )
+    """Stop where a thing of `shown` has no reading, as `fact_no_review.refuse_unread` does."""
+    unread = {key: each.name for key, each in shown.items() if key not in readings}
     things = " ".join(
-        f'--thing {shlex.quote(shown[key].name)} "<what it is for>" worked|runs|neither'
-        for key in unread
+        f'--thing {shlex.quote(name)} "<what it is for>" worked|runs|neither'
+        for name in unread.values()
     )
-    raise Refused(
-        f"what research quoted was not read yet for {named}, so there is nothing to judge the "
-        f"words by: `pkit product research read-passages {product} {things}`"
-    )
+    how = f"pkit product research read-passages {product} {things}"
+    fact_no_review.refuse_unread(root, product, unread, on, how)

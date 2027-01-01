@@ -94,18 +94,24 @@ folders:
       - fact_judging
       - fact_left
       - fact_limits
+      - fact_no_review
       - fact_passages
       - fact_picture_faults
       - fact_picture_judging
       - fact_picture_reviews
       - fact_plan
       - fact_questions
+      - fact_quote_lines
       - fact_readings
       - fact_reviewer
       - fact_reviews
+      - fact_run
       - fact_sites
+      - fact_things
       - fact_tries
       - fact_verdicts
+      - fact_waiting
+      - fact_whys
       - fact_yes
   pictures:
     holds: >-
@@ -163,6 +169,7 @@ folders:
       - field_place_commits
       - field_place_document
       - field_place_draft_lines
+      - field_place_drafted
       - field_place_drafts
       - field_place_kept
       - field_place_keys
@@ -172,12 +179,42 @@ folders:
       - field_place_review_lines
       - field_place_reviews
       - field_place_sureness
+      - field_place_to_read
       - field_place_waiting
       - field_place_writes
       - field_places
       - things_at_places
       - uncommitted
       - used_thing_named
+  real_use/places/review:
+    holds: >-
+      Holding what a field place says against what research quoted, and writing it on that.
+    modules:
+      - place_brief
+      - place_case
+      - place_commands
+      - place_file
+      - place_findings
+      - place_judge_told
+      - place_judging
+      - place_kept_review
+      - place_known
+      - place_open_lines
+      - place_read_for
+      - place_ready
+      - place_review_flags
+      - place_scope
+      - place_shares
+      - place_state
+      - place_subjects
+      - place_taken
+      - place_tried
+      - place_verdicts
+      - place_waiting
+      - place_whole_review
+      - place_whys
+      - place_whys_kept
+      - place_yes
   real_use/models:
     holds: >-
       The models of a field, and what is known of each.

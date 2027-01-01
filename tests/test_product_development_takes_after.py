@@ -143,7 +143,7 @@ def written(here: World, place: str, draft: dict[str, Any], *, who: str = pd.PER
     """Draft a change to the field place `place` and say yes to it; what the write printed."""
     done = here.run("place_draft", place, given=json.dumps(draft))
     assert done.code == 0, done.err
-    done = here.run("place_write", place, DECIDED, who=who)
+    done = here.run("place_write", "--unreviewed", place, DECIDED, who=who)
     assert done.code == 0, done.err
     return done.out
 
@@ -278,7 +278,7 @@ def test_an_element_takes_after_several_things_and_several_after_one(linked: Wor
 
 
 def _the_till_aside(here: World) -> None:
-    ok(here, "place_set_aside", TILL, *WHY, DECIDED)
+    ok(here, "place_set_aside", "--unreviewed", TILL, *WHY, DECIDED)
 
 
 def _a_link_already(here: World) -> None:
@@ -450,7 +450,7 @@ def test_what_no_link_is_compared_by_is_told_as_no_change(
 def test_a_link_whose_thing_was_set_aside_may_still_be_changed_and_keeps_nothing_more(
     linked: World,
 ) -> None:
-    ok(linked, "place_set_aside", LEVER, *WHY, DECIDED)
+    ok(linked, "place_set_aside", "--unreviewed", LEVER, *WHY, DECIDED)
     assert errors(linked) == []
     assert "the thing is set aside" in changes(linked, "--take", "One pull")
     [link] = kept(linked)
@@ -691,7 +691,7 @@ def test_a_dropped_link_takes_nothing_in(linked: World) -> None:
     assert links_file(linked).read_bytes() == stood
 
 
-def test_the_place_and_the_file_of_links_are_written_together_or_not_at_all(
+def test_the_place_its_review_and_the_links_are_written_together_or_not_at_all(
     linked: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     draft = {"number": 1, "showed-effect": [said_of("It clicked.", "lever-manual")]}
@@ -699,17 +699,19 @@ def test_the_place_and_the_file_of_links_are_written_together_or_not_at_all(
     links_file(linked)
     stood = {rel: (linked.root / rel).read_bytes() for rel in (FILE, PLACE_FILE)}
     writes = pd.LIB["writes"]
+    review = PLACE_FILE.replace(".yaml", ".fact-review.yaml")
     whole, wrote = writes.write_whole, []
 
     def failing(path: Path, data: bytes) -> None:
         wrote.append(path.name)
-        if len(wrote) == 2:
+        if len(wrote) == 3:
             raise OSError("the disk is full")
         whole(path, data)
 
     monkeypatch.setattr(writes, "write_whole", failing)
-    assert linked.run("place_write", PLACE, DECIDED).code == 1
-    assert sorted(wrote[:2]) == sorted(Path(rel).name for rel in stood)
+    assert linked.run("place_write", "--unreviewed", PLACE, DECIDED).code == 1
+    assert sorted(wrote[:3]) == sorted(Path(rel).name for rel in (*stood, review))
+    assert not (linked.root / review).exists()
     assert {rel: (linked.root / rel).read_bytes() for rel in stood} == stood
 
 
@@ -719,8 +721,8 @@ def test_the_place_and_the_file_of_links_are_written_together_or_not_at_all(
 def test_what_is_set_aside_names_the_elements_that_still_take_after_it(here: World) -> None:
     links(here, WHEEL, PUMP, "--models", FAEMA)
     still = f"{WHEEL} still takes after The pump (`{PUMP}`), until you drop that link."
-    assert still in here.run("place_set_aside", PUMP, *WHY).out
-    assert still in here.run("place_set_aside", TILL, *WHY).out
+    assert still in here.run("place_set_aside", "--unreviewed", PUMP, *WHY).out
+    assert still in here.run("place_set_aside", "--unreviewed", TILL, *WHY).out
     aside = {"models": [{"id": FAEMA, "set-aside": {"why": "It was one machine alone"}}]}
     out = ok(here, "models_draft", PRODUCT, given=json.dumps(aside))
     assert f"{WHEEL}, which takes after The pump ({PUMP}), of Faema E61" in said(out)

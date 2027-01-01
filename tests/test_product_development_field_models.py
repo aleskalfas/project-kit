@@ -497,7 +497,7 @@ def test_a_draft_names_a_used_thing_at_another_place_by_its_id(here: World) -> N
         "used-things": [PUMP, "Brewing lever", LEVER],
     }
     ok(here, "place_draft", PLACE, given=pd.LIB["emitting"].text({"account": {"steps": [step]}}))
-    ok(here, "place_write", PLACE, DECIDED)
+    ok(here, "place_write", "--unreviewed", PLACE, DECIDED)
     assert read(here.root, PLACE_FILE)["account"]["steps"][0]["used-things"] == [PUMP, LEVER]
 
 

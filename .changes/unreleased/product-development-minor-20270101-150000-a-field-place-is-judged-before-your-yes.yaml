@@ -1,0 +1,27 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  What is written of how a field worked is held against its sources before you
+  say yes to it (#4416, DEC-017 points 1 to 4). Say the guide drafts a village
+  feast, and writes that every couple danced until the music stopped. The letter
+  it cites says "most couples". `pkit product place judge` has an agent compare
+  the draft with what research quoted, on your yes to what that may cost. It
+  names that line, with the letter's words, and it names what the draft leaves
+  out, such as that the eldest couple opened the dance. The guide mends both,
+  and only what changed is judged again. Then you read what is still open, the
+  worst first: what takes your why, always; of the rest five lines, and how many
+  more; and how much holds, as a number. A whole place is shared over several
+  runs where it is large, no thing split, and a judging that was cut short goes
+  on from where it was. `place write` now writes a draft that says something new
+  of the field, or takes something away, only with such a review, or with why
+  none could be made. What the review goes against, you keep only with your why,
+  `--despite statement-4 "<why>"`, and the place shows it as contested. What is
+  left out and would mislead takes your why too, and the guide's words for it,
+  `--left-out`. You want no review this once? `--unreviewed` writes the draft as
+  before, and what was not judged says "not reviewed". `place set-aside` of one
+  used thing asks for the same, with `--judge` first, since what it said may now
+  be missing. And `place judge <place> --as-it-stands` judges a place you keep
+  already, and keeps the review beside it. The next `pkit sync` deploys the
+  agent.

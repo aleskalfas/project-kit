@@ -35,8 +35,8 @@ def new(ctx: Context, product: str, wanted: Wanted, limits: FactLimits, *, decid
         if not ctx.terminal:
             raise _asked(ctx, product, wanted, limits)
         acting.consent(ctx, question, decided)
-        fact_yes.asked(ctx.root, product, wanted.things, cents)
-    yes = fact_yes.given(ctx.root, product, wanted.things, cents)
+        fact_yes.asked(ctx.root, product, fact_yes.reading(wanted.things), cents)
+    yes = fact_yes.given(ctx.root, product, fact_yes.reading(wanted.things), cents)
     if yes is None:
         raise _asked(ctx, product, wanted, limits, _NO_QUESTION)
     wanted.tries.try_again(wanted.things, wanted.passages.values())
@@ -46,7 +46,7 @@ def new(ctx: Context, product: str, wanted: Wanted, limits: FactLimits, *, decid
 def going_on(ctx: Context, product: str, wanted: Wanted, limits: FactLimits) -> Yes:
     """The yes an earlier call left to go on under. Raises acting.Asked, with the question for a new
     one, where none stands for these things, or the one that does covers no run any more."""
-    yes = fact_yes.standing(ctx.root, product, wanted.things)
+    yes = fact_yes.standing(ctx.root, product, fact_yes.reading(wanted.things))
     if yes is None:
         raise _asked(ctx, product, wanted, limits, _NO_YES)
     if not yes.covers(fact_plan.planned(wanted, limits, anew=False).runs[0].cents(limits)):
@@ -60,7 +60,7 @@ def _asked(
 ) -> acting.Asked:
     """That the person's word is needed, with the question, which then waits for its answer."""
     question, cents = _question(product, wanted, limits)
-    fact_yes.asked(ctx.root, product, wanted.things, cents)
+    fact_yes.asked(ctx.root, product, fact_yes.reading(wanted.things), cents)
     return acting.Asked(f"{why}{question}")
 
 

@@ -871,7 +871,7 @@ def test_the_forms_of_a_review_are_the_schemas_own() -> None:
     shared = json.loads(SHARED.read_text(encoding="utf-8"))["$defs"]
     assert set(shared["said"]["properties"]["verdict"]["enum"]) == set(verdicts.GIVEN)
     not_reviewed = shared["not-reviewed"]["properties"]["why"]["enum"]
-    whys = {*pd.LIB["fact_judging"].NotJudged.WORDS, pd.LIB["sketch_readings"].NO_SOURCE_KEPT}
+    whys = {*pd.LIB["fact_run"].NotJudged.WORDS, pd.LIB["fact_no_review"].NO_SOURCE_KEPT}
     assert set(not_reviewed) == whys
 
 
