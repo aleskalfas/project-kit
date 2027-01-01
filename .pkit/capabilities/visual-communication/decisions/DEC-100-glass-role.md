@@ -33,7 +33,7 @@ The starter's button paints its box with its colour family's fill, `:colour.fill
 - **A component** names it as a box's fill. Any other use, such as an edge or a text, takes the plain colour.
 - **An alias carries the glass,** as it carries a gradient. So where a brand gives a library's role, a component token or a family's fill as an alias of this role, what that paints is glass too.
 - **The starter's button** gains an option, `fill: [family, glass]`. With `glass`, its box takes the role, and its sign and its label take `text-primary`. Without it the button stays as it is.
-- **A disabled button** keeps its family's fill, its sign and label in the family's text, since the neutral fill is what shows it cannot be pressed. For that, a state may also set the word of an option, which holds over the word the content gives.
+- **A disabled button** is given no glass by the content that disables it, since its family's neutral fill is what shows it cannot be pressed.
 - **The starter's card** gains the word `glass` in its option `fill`. Its box takes the role, and the rest is as on a plain card.
 
 ### 3. Only the HTML page draws it
@@ -68,7 +68,6 @@ The check's reach says so ([visual-communication:DEC-063-where-a-check-measures]
   - **DEC-005 point 9,** "Losses are known before a plugin runs", adds: "So is glass" (point 3).
   - **[visual-communication:DEC-020-html-page-drawing] point 1,** "Boxes, ellipses, lines and pictures lie in layers", adds: "A box of glass is a layer of its own" (point 3).
   - **DEC-020 point 3,** "The renderer walks the page's tree in order": "Each run of shapes between two texts is one layer" gains "split where a box of glass lies in it, which is a layer of its own" (point 3).
-  - **[visual-communication:DEC-022-web-site-and-parts] point 6,** "States as colours", adds: "A state may also set the word of one of its component's options" (point 2). Its Rationale, "Why colours that say what a part is": "nothing a component chooses with reads a state" gains "though a state may set an option's word" (point 2).
   - **[visual-communication:DEC-023-html-page-modes] point 3,** "One custom property for each colour role the file paints", adds: "So do the blur and the tint of glass" (point 3).
   - **DEC-023 point 7,** "Under forced colours", adds: "Glass counts as its plain colour" (point 3).
   - **[visual-communication:DEC-026-html-page-print] point 5,** "The rest is as on screen", adds: "Glass is not, and prints as its plain colour" (point 3).
