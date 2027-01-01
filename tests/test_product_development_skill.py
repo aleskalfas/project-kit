@@ -291,6 +291,7 @@ def test_the_most_a_review_costs_is_what_the_commands_say() -> None:
         [],
         [limits.judging.cents],
         [limits.pictures.cents, limits.pictures.cents_a_picture],
+        [limits.place_judging.cents],
     ]
 
 
@@ -307,6 +308,49 @@ def test_the_most_the_example_of_the_question_names_is_the_sum_of_its_parts() ->
     drawn = limits.pictures.cents + pictures * limits.pictures.cents_a_picture
     most = 100 * dollars + cents + 2 * limits.judging.cents + drawn
     assert 100 * most_dollars + most_cents == most
+
+
+def test_the_most_the_question_for_a_place_names_is_the_sum_of_its_parts() -> None:
+    """The reading it is given, and the one run that judges the place, twice."""
+    [asked] = re.findall(
+        r"With (\d+) cents at the most for the reading, and one run that judges, say:.*?It can "
+        r"cost (\d+) dollar and (\d+) cents at the most",
+        _text(REVIEWING),
+        re.DOTALL,
+    )
+    reading, dollars, cents = map(int, asked)
+    judging = pd.LIB["fact_limits"].read().place_judging
+    assert 100 * dollars + cents == reading + 2 * judging.cents
+
+
+# --- what is said of a field place ------------------------------------------------------------
+
+
+def test_the_person_is_told_who_compared_the_rest_in_the_commands_words() -> None:
+    """The message of the skill, its step and the guide's definition say it as `place write` does
+    beside its question (DEC-017 point 4)."""
+    words = pd.LIB["place_open_lines"].NOT_BY_THE_PERSON
+    step = _text("field-places.md").partition("## 4. ")[2].partition("## 5. ")[0]
+    [message] = [each for each in _said_to_them(step) if "Still open" in each]
+    assert words in message
+    assert step.count(words) == 2
+    guide = (pd.CAPABILITY / "agents" / "product-guide.md").read_text(encoding="utf-8")
+    assert words in guide
+
+
+def test_each_part_an_answer_goes_into_is_one_a_field_place_has() -> None:
+    """The table names them by the keys a draft takes, the thing's beside the account's (DEC-017
+    point 6), and leaves no part of a thing out."""
+    places = pd.LIB["field_places"]
+    section = _section(_text(QUESTIONS), "Where each answer goes")
+    rows = [line.strip("|").split("|") for line in section.splitlines() if line.startswith("| ")]
+    of_thing, of_account = (
+        set(SPAN.findall(" ".join(row[at] for row in rows[1:]))) - {places.HOLDS_FOR}
+        for at in (1, 2)
+    )
+    others = set(SPAN.findall(section.rpartition("|")[2]))
+    assert of_thing | others == set(places.THING_PARTS)
+    assert of_account == {places.PURPOSE, places.STEPS, places.RECEIVED}
 
 
 # --- the pages it sends -----------------------------------------------------------------------

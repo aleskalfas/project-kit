@@ -271,12 +271,22 @@ def _how_sure(sure: Sure) -> tuple[int, int]:
 
 def _sites(each: Judgeable, verdict: Verdict, passages: Mapping[str, Passage]) -> int:
     """On how many sites `each` stands, by those of the passages it cites that say it."""
-    cited = {one.slug: one for one in each.sources}
     return fact_sites.counted(
+        (backing for _, backing in backings(each, verdict, passages)), each.models
+    )
+
+
+def backings(
+    each: Judgeable, verdict: Verdict, passages: Mapping[str, Passage]
+) -> tuple[tuple[str, Backing], ...]:
+    """What `each` stands on by its `verdict`: each passage it cites that says it, by its slug, none
+    that addresses an AI."""
+    cited = {one.slug: one for one in each.sources}
+    return tuple(
         (
-            Backing(cited[one.passage].address, passages[one.passage].words, frozenset(one.models))
-            for one in verdict.said_by
-            if not one.addresses_an_ai and one.passage in cited and one.passage in passages
-        ),
-        each.models,
+            one.passage,
+            Backing(cited[one.passage].address, passages[one.passage].words, frozenset(one.models)),
+        )
+        for one in verdict.said_by
+        if not one.addresses_an_ai and one.passage in cited and one.passage in passages
     )

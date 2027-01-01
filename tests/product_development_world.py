@@ -118,6 +118,7 @@ COMMANDS = (
     "research_look_again",
     "research_read_passages",
     "research_remove_pictures",
+    "research_second_sources",
     "research_set_aside",
     "research_show_pictures",
     "research_state_models",
