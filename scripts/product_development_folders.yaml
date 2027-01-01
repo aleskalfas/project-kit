@@ -193,6 +193,7 @@ folders:
       - field_model_writes
       - field_models
       - picture_models
+      - written_since
   real_use/takes_after:
     holds: >-
       What a product's elements take after: links from an element to a used thing of a field place.
@@ -401,10 +402,12 @@ folders:
       - picture_purposes
       - picture_strips
       - statement_markup
+      - sureness_markup
     files:
       - pages/blocks/picture_frame.css
       - pages/blocks/picture_numbers.css
       - pages/blocks/statement_markup.css
+      - pages/blocks/sureness_markup.css
   pages/pictures:
     holds: >-
       The page of a report's pictures.

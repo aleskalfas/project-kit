@@ -19,7 +19,8 @@ from _lib.pages.places import (
 )
 from _lib.pages.places.place_pictures import Placed
 from _lib.real_use.models.field_comparison import Comparison, Control
-from _lib.real_use.places import field_places
+from _lib.real_use.places import field_place_lines, field_places
+from _lib.real_use.places.field_place_sureness import Sureness
 from _lib.real_use.places.field_places import FieldPlace
 
 _BACK = f'<div class="places-after">{page_base.way("#known", "Back to the table")}</div>'
@@ -29,17 +30,29 @@ _VIEWS = {"by-control": "By control", "by-model": "By model", "by-place": "By pl
 
 #: What the words of the views say, for the lines the page folds away on top.
 ABOUT = (
-    "<b>A model</b> is one type of real thing, such as one make of machine, a group of types, one "
-    "single thing, or a device built into others. You chose which are compared.",
-    "<b>3 of 5</b> counts what is known of a control in one model: one for each of its pieces, and "
-    "one for what went wrong with the whole. For a control of no pieces, it counts one for each of "
-    "its parts but what it was for. One that does not apply to the model is left out, and pictures "
-    "do not count.",
-    "<b>And 1 through a tie:</b> of one more, something is known only of a related model, as of "
-    'one machine in a museum that is one of its type. There the page says "Known of" that one. It '
-    "is never counted as the model's own.",
-    "<b>Model not said:</b> the source names no model, so nobody knows that it is true of all.",
-    "<b>Not asked yet:</b> nobody asked you so far which model it is of.",
+    (
+        "A model",
+        "It is one type of real thing, such as one make of machine, a group of types, one single "
+        "thing, or a device built into others. You chose which are compared.",
+    ),
+    (
+        "3 of 5",
+        "It counts what is known of a control in one model: one for each of its pieces, and one "
+        "for what went wrong with the whole. For a control of no pieces, it counts one for each of "
+        "its parts but what it was for. One that does not apply to the model is left out, and "
+        "pictures and contested lines do not count.",
+    ),
+    (
+        "And 1 through a tie",
+        "Of one more, something is known only of a related model, as of one machine in a museum "
+        'that is one of its type. There the page says "Known of" that one. It is never counted as '
+        "the model's own.",
+    ),
+    (
+        "Model not said",
+        "The source names no model, so nobody knows that it holds for all.",
+    ),
+    ("Not asked yet", "Nobody asked you so far which model it is of."),
 )
 
 
@@ -83,18 +96,21 @@ def style(comparison: Comparison) -> str:
     return compared_models.style(compared_models.of(comparison.models))
 
 
-def at_cards(comparison: Comparison, places: Sequence[FieldPlace]) -> dict[str, str]:
+def at_cards(
+    comparison: Comparison, places: Sequence[FieldPlace], sureness: Sureness
+) -> dict[str, str]:
     """What the card of a used thing at its place says, by the thing's id: where each control it is,
     or is a piece of, is compared; or, where none is, how its own pieces worked together."""
     by_id = {each.whole.thing.id: each for each in comparison.controls}
     if not comparison.models.compared:
         return {
-            thing.id: _explained(thing_markup.together(thing, since))
+            thing.id: _explained(thing_markup.together(thing, since, beside))
             for place in places
             for thing in place.in_use
             if thing.pieces
             for control in [by_id.get(thing.id)]
             for since in [control.written_since if control is not None else ()]
+            for beside in [field_place_lines.beside_of(place, thing.kept, sureness)]
         }
     ways: dict[str, str] = {}
     for control in comparison.controls:

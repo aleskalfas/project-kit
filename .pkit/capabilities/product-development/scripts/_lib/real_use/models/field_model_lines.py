@@ -1,7 +1,8 @@
 """How `show` and `status` tell of the models of a product's field (product-development DEC-014;
 DEC-002 point 11): the list, each model with its kind and its ties; one model with the passages its
 ties rest on, all that is known of it, control by control, and what is still missing; how much is
-known of a control in each compared model; and, for the status, what waits for the person to say
+known of a control in each compared model; each statement with how sure it is, and what was left out
+of a part beside it (DEC-017 point 5); and, for the status, what waits for the person to say
 which model it is of. What comes across a tie is always told with whose it is. A product with no
 models has no line here."""
 
@@ -22,7 +23,8 @@ from _lib.real_use.models.field_comparison import (
 from _lib.real_use.models.field_models import FieldModels, Model, Related, Tie
 from _lib.real_use.places import field_place_lines, field_places
 from _lib.real_use.places.field_place_lines import aside, called, cited_line, given
-from _lib.real_use.places.field_places import FieldPlace
+from _lib.real_use.places.field_place_review_lines import Beside
+from _lib.real_use.places.field_places import FieldPlace, Statement
 
 
 def product_lines(models: FieldModels, indent: str) -> list[str]:
@@ -175,8 +177,9 @@ def _named(compared: ThingCompared) -> str:
 def _thing(compared: ThingCompared, each: Model, indent: str) -> list[str]:
     """What is said of the model `each` at a used thing, part by part, then its pictures."""
     lines: list[str] = []
+    beside = field_place_lines.beside_of(compared.place, compared.thing.kept, compared.sureness)
     for part in compared.parts_at(each.id, field_places.THING_PARTS):
-        said = _said(part, f"{indent}  ")
+        said = _said(part, f"{indent}  ", beside)
         lines += [f"{indent}{field_places.SAID[part.key]}:", *said] if said else []
     pictures = compared.pictures.at[each.id]
     shown = [(picture.picture, "") for picture in pictures.own]
@@ -187,13 +190,25 @@ def _thing(compared: ThingCompared, each: Model, indent: str) -> list[str]:
     return lines
 
 
-def _said(part: PartAt, indent: str) -> list[str]:
+def _said(part: PartAt, indent: str, beside: Beside) -> list[str]:
+    """What the part says of the model, and what was left out of it; none where it says nothing."""
     own = [(statement, "") for statement in part.said.own]
     through = [(one.what, _whose(one.whose)) for one in part.said.through]
-    return [
-        f"{indent}- {one_line(statement.words)}"
-        f"{f'  (holds for: {one_line(statement.holds_for)})' if statement.holds_for else ''}{whose}"
+    said = [
+        line
         for statement, whose in (*own, *through)
+        for line in _statement(statement, whose, part.key, indent, beside)
+    ]
+    return [*said, *beside.left_out(part.key, indent)] if said else []
+
+
+def _statement(
+    statement: Statement, whose: str, part: str, indent: str, beside: Beside
+) -> list[str]:
+    only = f"  (holds for: {one_line(statement.holds_for)})" if statement.holds_for else ""
+    return [
+        f"{indent}- {one_line(statement.words)}{only}{whose}{beside.told(statement.at)}",
+        *beside.why(part, statement, f"{indent}    "),
     ]
 
 

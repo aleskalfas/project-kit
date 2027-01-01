@@ -1,7 +1,7 @@
 """What a part of a field place holds, as each page that shows one writes it (DEC-012 points 2 and
-6): a statement with those it holds for, which models it is of and how many sources it has, their
-passages folded away; and the mark of a part that holds nothing. Their look is
-`statement_markup.css`."""
+6): a statement with those it holds for, which models it is of and how sure it is, which opens its
+passages; and the mark of a part that holds nothing, with how sure that is. Their look is
+`statement_markup.css`, and that of how sure they are is `sureness_markup`'s."""
 
 from __future__ import annotations
 
@@ -11,11 +11,14 @@ from typing import Any
 from _lib.common.phrasing import count
 from _lib.pages.base import page_base
 from _lib.pages.base.page_text import line, link, text
+from _lib.pages.blocks import sureness_markup
 from _lib.real_use.cited import Cited
 from _lib.real_use.models import field_models
 from _lib.real_use.models.field_models import Of
-from _lib.real_use.places import field_places
-from _lib.real_use.places.field_places import Marked, Part, Statement
+from _lib.real_use.places import field_place_sureness, field_places
+from _lib.real_use.places.field_place_review_lines import Beside
+from _lib.real_use.places.field_place_sureness import Sure
+from _lib.real_use.places.field_places import Marked, OtherName, Part, Statement
 from _lib.research import note_document
 
 #: What each word that stands in place of what a part holds looks like in the style. Any other says
@@ -25,24 +28,45 @@ _LOOKS = {
     field_places.MARKS[field_places.DOES_NOT_APPLY]: "does-not-apply",
 }
 
+#: What only a contested statement says is missing by that word, which looks as it does beside one.
+_CONTESTED = Sure(field_place_sureness.CONTESTED)
+
 
 def mark(missing: str, tag: str = "p") -> str:
     """The word `missing`, which says why a part holds nothing, as a line of its own or, by the
     `tag` `span`, in one."""
+    if missing == _CONTESTED.said:
+        return sureness_markup.state(_CONTESTED)
     look = _LOOKS.get(missing, "not-written")
     return f'<{tag} class="statement-markup-mark statement-markup-{look}">{line(missing)}</{tag}>'
 
 
-def marked(marks: Sequence[Marked]) -> str:
-    """Each mark that names its models, which stands beside what the part holds of others."""
-    return "".join(f"{mark(field_places.MARKS[each.mark])}{which(each.of)}" for each in marks)
+def marked(marks: Sequence[Marked], part: str, beside: Beside) -> str:
+    """Each mark of the `part` that names its models, which stands beside what the part holds of
+    others, with what stands `beside` it."""
+    return "".join(
+        f"<div><p>{mark(field_places.MARKS[each.mark], 'span')} "
+        f"{sureness_markup.of(beside, each.at)}</p>{which(each.of)}"
+        f"{sureness_markup.whys_folded(beside, part, each)}</div>"
+        for each in marks
+    )
 
 
-def held(part: Part[Any], told: str) -> str:
-    """What `part` holds, which `told` writes, with each mark beside it, or why it holds nothing."""
-    if part.missing is None:
-        return f"{told}{marked(part.marked)}"
-    return mark(part.missing)
+def held(part: Part[Any], told: str, beside: Beside) -> str:
+    """What `part` holds, which `told` writes, with each mark beside it, or why it holds nothing;
+    and what was left out of it."""
+    said = f"{told}{marked(part.marked, part.key, beside)}" if part.missing is None else ""
+    held = [said or nothing(part, beside), sureness_markup.left_out(beside, part.key)]
+    return f'<div class="statement-markup-held">{"".join(held)}</div>'
+
+
+def nothing(part: Part[Any], beside: Beside) -> str:
+    """Why `part` holds nothing and, where that is a mark its review judged, how sure it is."""
+    why = mark(part.missing or "", "span")
+    if part.mark is None or part.key == field_places.FIELD_PICTURES:
+        return why
+    kept = sureness_markup.whys_folded(beside, part.key, part.mark)
+    return f"<p>{why} {sureness_markup.of(beside, part.at)}</p>{kept}"
 
 
 def words(statement: Statement) -> str:
@@ -72,20 +96,30 @@ def _only(said: str) -> str:
     return f'<p class="statement-markup-only" dir="auto">{said}</p>'
 
 
-def statements(of: Iterable[Statement]) -> str:
-    """The list of the statements `of` a part, each with its models and its sources."""
-    return listed(entry(words(each), each.sources) for each in of)
+def statements(of: Iterable[Statement], part: str, beside: Beside) -> str:
+    """The list of the statements `of` a `part`, each with its models and what stands `beside`
+    it."""
+    return listed(judged_entry(words(each), each, part, beside) for each in of)
+
+
+def judged_entry(said: str, what: Statement | OtherName, part: str, beside: Beside) -> str:
+    """What is `said` of the statement, or the other name, `what` of a `part`, as one of a list,
+    with how sure it is, which opens the passages it cites."""
+    sure = f"{sureness_markup.of(beside, what.at)}{_lacking(what.sources)}"
+    opened = f"{sureness_markup.whys(beside.against(part, what))}{passages(what.sources)}"
+    return _entry(f"{said}{page_base.fold(sure, opened, quiet=True)}")
 
 
 def entry(said: str, cited: Sequence[Cited]) -> str:
-    """What is `said` as one of a list, with the sources `cited` for it."""
+    """What is `said` as one of a list, with the sources `cited` for it, where no review judges
+    it."""
     return _entry(f"{said}{sources(cited)}")
 
 
-def counted_entry(statement: Statement) -> str:
-    """The statement as one of a list on a page that opens no passage, with how many sources it
-    has."""
-    return _entry(f"{words(statement)}{page_base.note(counted(statement.sources))}")
+def closed_entry(statement: Statement, beside: Beside) -> str:
+    """The statement as one of a list on a page that opens no passage, with how sure it is."""
+    sure = f"{sureness_markup.of(beside, statement.at)}{_lacking(statement.sources)}"
+    return _entry(f"{words(statement)}<p>{sure}</p>")
 
 
 def _entry(held: str) -> str:
@@ -105,13 +139,17 @@ def sources(cited: Sequence[Cited]) -> str:
 
 
 def counted(cited: Sequence[Cited]) -> str:
-    """How many sources a statement has. One with no passage is counted apart, since nothing then
-    stands behind it."""
+    """How many sources something has, those with no passage counted apart."""
+    return f"{count(len(cited), 'source', 'sources') if cited else ''}{_lacking(cited)}"
+
+
+def _lacking(cited: Sequence[Cited]) -> str:
+    """That nothing is cited, or how many of those `cited` have no passage, since nothing then
+    stands behind them; empty where each has one."""
     if not cited:
-        return page_base.warning("No source", "span")
+        return f" {page_base.warning('No source', 'span')}"
     without = sum(not each.passage for each in cited)
-    warned = f" {page_base.warning(f'{without} with no passage', 'span')}" if without else ""
-    return f"{count(len(cited), 'source', 'sources')}{warned}"
+    return f" {page_base.warning(f'{without} with no passage', 'span')}" if without else ""
 
 
 def passages(cited: Iterable[Cited]) -> str:

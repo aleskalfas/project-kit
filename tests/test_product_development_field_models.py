@@ -327,7 +327,7 @@ def test_show_tells_what_is_known_of_a_model_what_comes_through_a_tie_and_what_i
     here: World,
 ) -> None:
     out = ok(here, "show", FAEMA)
-    lines = _lines(out)
+    lines = _reviewless(out)
     assert f"{PRESSING} Pressing the water: 2 of 4, and 1 through a tie" in lines
     assert "- A switch was turned." in lines
     assert "- Its seal leaked.  (known of The E61 in the museum, one of these)" in lines
@@ -524,7 +524,7 @@ def test_the_page_never_shows_a_statement_or_a_mark_of_one_model_as_every_ones(
 ) -> None:
     words = pd.LIB["markup"].read(_page(here)).root.words
     assert "A switch was turned.Which model: Faema E61" in words
-    assert "Not foundWhich model: Gaggia Classica" in words
+    assert "Not found Not reviewedWhich model: Gaggia Classica" in words
     assert "It pressed the water through the coffee.Model not said" in words
 
 

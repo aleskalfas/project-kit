@@ -22,6 +22,7 @@ from _lib.pictures.picture_things import Thing
 from _lib.real_use import kept_pictures
 from _lib.real_use.kept_pictures import Kept
 from _lib.real_use.places import things_at_places
+from _lib.real_use.places.field_place_sureness import Sureness
 from _lib.real_use.places.field_places import FieldPlace, Shown
 from _lib.real_use.places.things_at_places import AtPlace
 
@@ -47,11 +48,15 @@ class Placed:
         return self.kept.title if self.kept is not None and self.kept.title else self.code
 
 
-def of(places: Iterable[FieldPlace], kept: Mapping[str, Kept]) -> dict[str, Placed]:
-    """Each picture the used things of `places` name, by its id, with what `kept` holds of it."""
+def of(
+    places: Iterable[FieldPlace], sureness: Sureness, kept: Mapping[str, Kept]
+) -> dict[str, Placed]:
+    """Each picture the used things of `places` name, by its id, with what `kept` holds of it. All
+    the places say is as sure as `sureness` tells."""
+    shown = things_at_places.by_picture(places, sureness)
     return {
         picture: Placed(picture, number, kept.get(picture), shows)
-        for number, (picture, shows) in enumerate(things_at_places.by_picture(places).items(), 1)
+        for number, (picture, shows) in enumerate(shown.items(), 1)
     }
 
 

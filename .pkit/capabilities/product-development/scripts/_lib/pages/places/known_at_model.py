@@ -10,21 +10,30 @@ from collections.abc import Iterable, Mapping, Sequence
 from _lib.common.plain_text import capital
 from _lib.pages.base import page_base
 from _lib.pages.base.page_text import line, text
-from _lib.pages.blocks import statement_markup
-from _lib.pages.blocks.statement_markup import bare, entry
-from _lib.pages.places import place_pictures
+from _lib.pages.blocks import statement_markup, sureness_markup
+from _lib.pages.blocks.statement_markup import bare, judged_entry
+from _lib.pages.places import place_pictures, thing_markup
 from _lib.pages.places.place_pictures import Placed
 from _lib.real_use.models import field_models
 from _lib.real_use.models.field_comparison import Missing, PartAt, ThingCompared, Through
 from _lib.real_use.models.field_models import Related
 from _lib.real_use.places import field_places
+from _lib.real_use.places.field_place_review_lines import Beside
 from _lib.real_use.places.field_places import Shown
 
 
 def said(thing: ThingCompared, model_id: str, keys: Iterable[str]) -> str:
     """What the parts `keys` of the thing say of the model; empty where they say nothing."""
-    parts = [_part(each) for each in thing.parts_at(model_id, keys) if _is_said(each)]
+    beside = thing_markup.beside(thing)
+    parts = [_part(each, beside) for each in thing.parts_at(model_id, keys) if _is_said(each)]
     return page_base.facts(parts) if parts else ""
+
+
+def left_out(thing: ThingCompared, keys: Iterable[str]) -> str:
+    """What was left out of each of the parts `keys` of the thing, each named; the same whatever the
+    model."""
+    heads = {key: f"Left out of {field_places.SAID[key]}" for key in keys}
+    return sureness_markup.left_out_of(thing_markup.beside(thing), heads)
 
 
 def whose(related: Sequence[Related]) -> str:
@@ -81,10 +90,10 @@ def _is_said(part: PartAt) -> bool:
     return bool(part.said.own or part.said.through)
 
 
-def _part(part: PartAt) -> str:
-    entries = [entry(bare(each), each.sources) for each in part.said.own]
+def _part(part: PartAt, beside: Beside) -> str:
+    entries = [judged_entry(bare(each), each, part.key, beside) for each in part.said.own]
     entries += [
-        entry(f"{bare(each.what)}{whose(each.whose)}", each.what.sources)
+        judged_entry(f"{bare(each.what)}{whose(each.whose)}", each.what, part.key, beside)
         for each in part.said.through
     ]
     return page_base.fact(line(field_places.SAID[part.key]), statement_markup.listed(entries))

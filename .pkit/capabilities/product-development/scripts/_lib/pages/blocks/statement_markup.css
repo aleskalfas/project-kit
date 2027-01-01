@@ -1,8 +1,9 @@
-/* What a part of a field place holds: its statements with their sources, or the mark of why none. */
+/* What a part of a field place holds: its statements with their passages, or the mark of why none. */
 .statement-markup-list{list-style:none}
 .statement-markup-entry+.statement-markup-entry{margin-top:10px;padding-top:10px;border-top:1px solid var(--base-faint)}
 .statement-markup-words{max-width:70ch}
 .statement-markup-only{max-width:70ch;color:var(--base-doubt);font-size:15px}
+.statement-markup-held{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .statement-markup-passages,.statement-markup-passage{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .statement-markup-passage{gap:4px}
 .statement-markup-quote{max-width:70ch;padding:2px 0;padding-inline-start:12px;border-inline-start:3px solid var(--base-line)}
