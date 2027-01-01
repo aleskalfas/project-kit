@@ -6,9 +6,9 @@ date: 2027-01-01
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
-**In plain terms:** a sketch of how a real thing was says, on the drawing itself, what research leaves in doubt. A short label at the thing names what about it is unsure. A list under the drawing says more.
+**In plain terms:** a sketch of how a real thing was says, on the drawing itself, what research leaves in doubt. A short label at the thing names what about it is unsure. What answers the sketch's question gets one too where a single site tells it. A list under the drawing says more.
 
-Say a sketch shows how a coat was mended. No source says how the lining was sewn, yet some stitch has to be drawn. So a label there reads "lining stitches: no source found". The sketcher had to make up two details, so another reads "collar, buttons: made up here". The list gives the words nothing backs: "No source found for: The lining was sewn with small, slanting stitches." It adds that three more facts stand on one site alone.
+Say a sketch shows how a coat was mended. No source says how the lining was sewn, yet some stitch has to be drawn. So a label there reads "lining stitches: no source found". The sketcher had to make up two details, so another reads "collar, buttons: made up here". The list gives the words nothing backs: "No source found for: The lining was sewn with small, slanting stitches." The sketch asks how the coat was mended, so the patch is part of the answer. One site alone tells of it, and a third label reads "patch: one site". The buttons are on one site too, and are background here. The list alone names them.
 
 What this does not secure: that whatever has no label is true. A source can be wrong, and the check behind the labels, or the sketcher, can miss a doubt.
 
@@ -32,16 +32,17 @@ What this does not secure: that whatever has no label is true. A source can be w
   - *not checked:* the review gave no verdict
   - *no source found*
   - *made up here*
+  - *one site:* it holds, answers the sketch's question, and one site alone tells it
 - **It stands at a thing, a frame or the whole sketch.** Order and movement have their place at the last two.
-- **What stands on one site alone gets none.** The list says how many such facts there are.
+- **Background on one site gets none.** The list names it. What is background for one question may be the answer to another: asked how the coat was closed, the buttons get the label, and the patch does not.
 - **Any other doubt about something not drawn** stands in the list alone. The person sees which.
 - **A sketch that was not reviewed** has one stamp, "not checked against any source", inside the drawing and in each frame.
 - **A sketch of the person's own idea has none.** What is invented among real things is named in the list, and marked *made up here* where it could be taken for real.
 
 ### 2. Where the marks come from
 
-- **A command works them out** from the review. The guide adds the word or two and, where the judged words do not tell it, the place.
-- **The person sees them before their yes,** and no request is written without them.
+- **A command works them out** from the review. The guide adds the word or two and, where the judged words do not tell it, the place. It proposes which of the sketch's real things answer the question.
+- **The person sees the marks before their yes,** with what answers the question and what is background, and can change which is which. No request is written without them.
 - **They are annotations,** the marks that explain a drawing ([product-development:DEC-007-sketching-elements] point 2), and follow the same rules, with two exceptions:
   - The review does not judge them, since they are made from it.
   - A redraw does not carry them along. It has them worked out anew.
@@ -64,11 +65,11 @@ What this does not secure: that whatever has no label is true. A source can be w
 ## Rationale
 
 - **Why on the drawing.** A drawing is looked at, printed and sent without its review.
-- **Why only what is in doubt.** In DEC-017's example, nine of fourteen lines stand on one site. Marks nearly everywhere would hide the one that matters.
+- **Why one site is marked only where it answers the question.** In DEC-017's example, nine of fourteen lines stand on one site. Marks nearly everywhere would hide the one that matters. Yet what the sketch is asked to show is what the person takes from it.
 
 ### Alternatives considered
 
-- **A mark for one site alone too.** In the coat's sketch, three more.
+- **A mark for everything on one site,** or for none of it. The first crowds the drawing. The second lets the answer itself look surer than it is.
 - **A kind of its own beside annotations.** It would repeat their rules, and change what every sketcher must keep.
 
 ### Not decided here
@@ -102,8 +103,8 @@ Each is a refinement per this record, made once it is accepted.
 ### What follows in the build
 
 - **The sketcher point keeps its version.** Neither its promise nor its markup changes: a mark is an annotation the request asks for, under its number, and its words in the request say what to write and where. What a sketcher misses, the check names.
-- **Schemas** only gain: what an annotation of a request marks, from which finding, and where. No file has to move. A request still open from before gets its marks before its sketcher starts.
-- **Commands:** the writing, the redrawing, the judging and the start of a request; the check and the save. The list counts sites as [product-development:DEC-017-field-places-reviewed] point 5 does.
+- **Schemas** only gain: what an annotation of a request marks, from which finding, and where; and which real things answer its question. No file has to move. A request still open from before gets its marks before its sketcher starts.
+- **Commands:** the writing, the redrawing, the judging and the start of a request; the check and the save. Sites are counted as [product-development:DEC-017-field-places-reviewed] point 5 does, over the answers a claim's verdict names.
 - **The number** for lettering on a phone stands with the check's other limits.
 - **The definitions of the sketcher, the fact reviewer and the guide, the default style with its reference drawing, the skill and the README.**
 - **Tried before it ships,** on a lamp, a coat and a dance, each with every kind of doubt planted, on a phone and printed in grey. Tried, too, are a drawing used again, a redraw, a sketch without a review, and a sketcher whose definition says nothing of marks. Somebody who sees only the drawing says what is in doubt. The marks in each picture are counted. It does not ship as it is where:
@@ -121,7 +122,8 @@ Each is a refinement per this record, made once it is accepted.
   - a mark too small for a phone found in the browser
   - a stamp in each frame of a sketch without a review
   - the worst mark at a thing, with the number of the others, in each frame that shows it
-  - a list with every doubt and no word of a source's quote, and a fact on one site counted and not marked
+  - a list with every doubt and no word of a source's quote
+  - a fact on one site marked where its thing answers the question, and only listed where it is background
   - a redraw that carries the person's annotations and no doubt mark
   - no mark asked for in a sketch of an idea, whose page is checked as before
   - a sketch saved before this record raising no error
