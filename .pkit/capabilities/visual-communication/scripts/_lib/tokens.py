@@ -27,9 +27,9 @@ that cannot be read is left out.
 
 **A component token** (`read_component_tokens`) is declared in its component's own file,
 under `tokens`, by its name alone, as `{type, default}`: its path is
-`component.<library>.<component>.<name>`. Its type is any a role takes but a picture and a shadow, and
-its default, always given, aliases what a library's own role's default may alias, never a
-component token (DEC-035 points 1, 2 and 4). It is resolved as a library's own role is, so
+`component.<library>.<component>.<name>`. Its type is any a role takes but a picture and a
+shadow, and its default, always given, aliases what a library's own role's default may
+alias, never a component token (DEC-035 points 1, 2 and 4). It is resolved as a library's own role is, so
 the scope holds it among its library's roles, and tells it apart (`Scope.tokens`). A token
 that cannot be read is left out, its finding in its component's file. No pair names one
 (DEC-035 point 8). Only its component reads it, which the engine judges where it reads the
