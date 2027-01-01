@@ -50,6 +50,7 @@ from _lib.agent_verdicts import (
 from _lib.audit import audit_key
 from _lib.author_delta import author_delta, base_kept
 from _lib.gh import gh_get_issue, gh_run
+from _lib.instants import instant
 from _lib.pr_review import REVIEW_VIEW_FIELDS, remote_baseline, resolve_pr_review
 from _lib.review_contributions import collect_contributions
 from _lib.review_mode import resolve_mode
@@ -368,18 +369,6 @@ def return_to_draft(
 
 
 # ---- helpers -----------------------------------------------------------------------
-
-
-def instant(value: object) -> datetime | None:
-    """The moment the host's read gives as ``value``, in UTC where it names no zone;
-    None where it gives none."""
-    if not isinstance(value, str) or not value:
-        return None
-    try:
-        moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return moment if moment.tzinfo is not None else moment.replace(tzinfo=timezone.utc)
 
 
 def dig(value: object, *keys: str) -> object:
