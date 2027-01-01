@@ -46,7 +46,7 @@
 
   <rect class="box" x="200" y="340" width="360" height="74" rx="8"/>
   <text class="name" x="380" y="372">Library's parts</text>
-  <text x="380" y="395">in front, such as a glass button</text>
+  <text x="380" y="395">in front, such as a button</text>
 
   <!-- The page's two sides -->
   <line class="side" x1="190" y1="146" x2="190" y2="428"/>
