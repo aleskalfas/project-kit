@@ -85,13 +85,12 @@ class Folder:
             self._miss(request.url, f"asked with {request.method}, which a file cannot answer")
             return _NOT_SERVED
         relative = unquote(urlsplit(request.url).path).lstrip("/")
-        asked = self.root / relative
-        real = Path(os.path.realpath(asked))
+        real = Path(os.path.realpath(self.root / relative))
+        if real.is_dir():
+            real = Path(os.path.realpath(real / "index.html"))
         if not _within(real, self.root):
             self._miss(request.url, "leads out of the folder the page is handed from")
             return _NOT_SERVED
-        if real.is_dir():
-            real = real / "index.html"
         if not real.is_file():
             self._miss(request.url, "is not in the folder")
             return _NOT_SERVED
