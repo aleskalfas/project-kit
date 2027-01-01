@@ -13,6 +13,7 @@ import ast
 import itertools
 import re
 import sys
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -116,6 +117,17 @@ def test_a_note_it_cannot_read_comes_back_as_unreadable(
 def test_an_unreadable_note_still_gives_what_could_be_made_out() -> None:
     note = _only("<!-- pkit:state-issue v=2 kind=seat key=a%20b -->")
     assert (note.version, note.get("kind"), note.get("key")) == (2, "seat", "a b")
+
+
+def test_a_refused_note_of_one_long_run_of_letters_is_read_once() -> None:
+    def seconds(letters: int) -> float:
+        text = f"<!-- pkit:audit {'a' * letters} -->"
+        started = time.perf_counter()
+        audit_log.parse(text)
+        return time.perf_counter() - started
+
+    # Read again from each letter, this length took about half a minute.
+    assert seconds(65_000) < 2
 
 
 def test_each_kind_keeps_its_own_rule_on_a_field_given_twice() -> None:

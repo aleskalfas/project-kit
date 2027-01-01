@@ -17,7 +17,9 @@ from .notes import Fields
 # A version is ASCII digits of bounded length, so no text a comment carries can
 # make a reader fail on it.
 _VERSION = re.compile(r"[0-9]{1,6}")
-_PAIR = re.compile(r"([a-z][a-z0-9_]*)=([^\s>]*)")
+# A name starts only where no character of a name stands before it, so a long run
+# of letters that a comment carries is read once, and not again from each letter.
+_PAIR = re.compile(r"(?<![a-z0-9_])([a-z][a-z0-9_]*)=([^\s>]*)")
 
 
 @dataclass(frozen=True)
