@@ -8,7 +8,7 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 **In plain terms:** a sketch of how a real thing was says, on the drawing itself, what research leaves in doubt. A short label at the thing names what about it is unsure. What answers the sketch's question gets one too where a single site tells it. A list under the drawing says more.
 
-Say a sketch shows how a coat was mended. No source says how the lining was sewn, yet some stitch has to be drawn. So a label there reads "lining stitches: no source found". The sketcher had to make up two details, so another reads "collar, buttons: made up here". The list gives the words nothing backs: "No source found for: The lining was sewn with small, slanting stitches." The sketch asks how the coat was mended, so the patch is part of the answer. One site alone tells of it, and a third label reads "patch: one site". The buttons are on one site too, and are background here. The list alone names them.
+Say a sketch shows how a coat was mended. No source says how the lining was sewn, yet some stitch has to be drawn. So a label there reads "lining stitches: no source found". The sketcher had to make up two details, so another reads "collar, cuffs: made up here". The list gives the words nothing backs: "No source found for: The lining was sewn with small, slanting stitches." The sketch asks how the coat was mended, so the patch is part of the answer. One site alone tells of it, and a third label reads "patch: one site". The buttons are on one site too, and are background here. The list alone names them.
 
 What this does not secure: that whatever has no label is true. A source can be wrong, and the check behind the labels, or the sketcher, can miss a doubt.
 
@@ -19,7 +19,7 @@ What this does not secure: that whatever has no label is true. A source can be w
 
 ## Decision
 
-**In a sketch of how a real thing was, each doubt about what is drawn gets a label on the drawing, a *doubt mark*. A command asks for the marks, as the person may ask for an arrow. The sketcher draws them, and the check refuses a page that lacks one.**
+**In a sketch of how a real thing was, each doubt about what is drawn gets a label on the drawing, a *doubt mark*. So does an answer to the sketch's question that one site alone tells. A command asks for the marks, as the person may ask for an arrow. The sketcher draws them, and the check refuses a page that lacks one.**
 
 ### 1. What gets a mark
 
