@@ -1,7 +1,7 @@
 ---
 id: ADR-134
 title: The run command says whether a build can start, runs its checks and tells its refused calls apart
-status: proposed
+status: accepted
 date: 2027-01-01
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
