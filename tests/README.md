@@ -479,13 +479,16 @@ change what they test, not just how the tree is built.
 
 ## The tools of the JavaScript bundle
 
-The tests of software-engineering-javascript run the real Biome, at the version
-the lock in `tests/javascript_tools/` pins. Install it once in each checkout,
-with `npm ci --ignore-scripts` in that folder. Where it is not installed, the
-tests that need it are skipped, and say so. In CI, whose workflow installs it,
-they fail instead. A new version goes into `package.json` and the lock there,
-and into `scripts/_lib/installed.py` of the capability: a test holds the two to
-one version.
+The tests of software-engineering-javascript run the real Biome and TypeScript,
+with Node's types, at the versions the lock in `tests/javascript_tools/` pins.
+Install them once in each checkout, with `npm ci --ignore-scripts` in that
+folder. Where they are not installed, the tests that need them are skipped, and
+say so. In CI, whose workflow installs them, they fail instead. A new version of
+Biome or TypeScript goes into `package.json` and the lock there, and into
+`scripts/_lib/installed.py` of the capability: a test holds the two to one
+version. A test that runs the floor's check installs them in the adopter's own
+`node_modules`, each file a hard link to the tests' own, since the check fails a
+folder of packages that is itself a link.
 
 ## A repository a test commits in
 

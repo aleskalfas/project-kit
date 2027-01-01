@@ -54,10 +54,12 @@ check confirms: every check of a seat folds its state issue's log.
 
 Who may write is the caller's to pass (:class:`Writers`): the members, where the
 membership gate is closed, or anyone GitHub records as having write access or
-more, where it is open. A :class:`StateRun` asks GitHub once for each author in
-a run and keeps the answer. A definite answer of less access, or an author
-GitHub no longer has, counts as one who may not write. A call that fails makes
-the read incomplete, since dropping a claim could free a held state.
+more, where it is open. A :class:`StateRun` asks through the write check of the
+library of machine-read notes (``_lib/machine_notes/write_check``), which asks
+GitHub once for each author in a run and keeps the answer. A definite answer of
+less access, or an author GitHub no longer has, counts as one who may not write.
+A call that fails makes the read incomplete, since dropping a claim could free a
+held state.
 
 Writes
 ------
@@ -112,6 +114,7 @@ from urllib.parse import unquote
 try:
     from _lib import account_kind, audit_log, comment_log, pace, provenance
     from _lib.body_rules import lines_outside_fences
+    from _lib.machine_notes.write_check import Gh, WriteCheck, Writers
 except ImportError:  # pragma: no cover - a test that puts `_lib` itself on the path
     import account_kind  # type: ignore[no-redef]
     import audit_log  # type: ignore[no-redef]
@@ -119,6 +122,11 @@ except ImportError:  # pragma: no cover - a test that puts `_lib` itself on the 
     import pace  # type: ignore[no-redef]
     import provenance  # type: ignore[no-redef]
     from body_rules import lines_outside_fences  # type: ignore[no-redef]
+    from machine_notes.write_check import (  # type: ignore[no-redef]
+        Gh,
+        WriteCheck,
+        Writers,
+    )
 
 #: The marker's signature and its version.
 MARKER_PREFIX = "pkit:state-issue"
@@ -141,9 +149,6 @@ SESSION = "state-session"
 PACE = "state-pace"
 PACE_CLEAR = "state-pace-clear"
 EVENTS = (CLAIM, RELEASE, FORCE_RELEASE, SESSION, PACE, PACE_CLEAR)
-
-#: Access levels GitHub records that count as write access or more.
-WRITE_LEVELS = frozenset({"admin", "maintain", "write"})
 
 # Outcomes of a read.
 READ = "read"
@@ -176,9 +181,6 @@ _ISSUE_URL = re.compile(r"/issues/([0-9]{1,9})\s*$")
 # A version is ASCII digits of bounded length, so no marker a hand writes can
 # make the reader fail on it.
 _NUMBER = re.compile(r"[0-9]{1,6}")
-
-#: A ``gh`` runner: takes the argv, returns what ``subprocess.run`` returns.
-Gh = Callable[[list[str]], Any]
 
 
 # ---- the marker (ADR-071 point 6) ---------------------------------------------
@@ -242,73 +244,25 @@ def is_state_issue(text: str) -> bool:
 # ---- who may write, and one run ------------------------------------------------
 
 
-@dataclass(frozen=True)
-class Writers:
-    """Who may write on a state issue, as the caller passes it (ADR-071 point 3).
-
-    Where the membership gate is closed, the members' logins; where it is open,
-    anyone GitHub records as having write access or more. The caller says which,
-    so the seam never infers the gate's mode.
-    """
-
-    gate_open: bool
-    logins: frozenset[str] = frozenset()
-
-    @classmethod
-    def closed(cls, logins: Iterable[str]) -> Writers:
-        return cls(gate_open=False, logins=frozenset(str(x) for x in logins if x))
-
-    @classmethod
-    def open(cls) -> Writers:
-        return cls(gate_open=True)
-
-
 class StateRun:
     """One run of one command, from its start to its exit (ADR-071 point 8).
 
     It holds the ``gh`` runner, who may write, and the versions the provenance
-    footer names. It keeps each author's judged access for the run, and nothing
-    outlives it.
+    footer names. Its write check keeps each author's judged access for the run,
+    and nothing outlives it.
     """
 
     def __init__(self, gh: Gh, writers: Writers, versions: Any) -> None:
         self.gh = gh
         self.writers = writers
         self.versions = versions
-        self._judged: dict[str, bool] = {}
+        self._access = WriteCheck(gh, writers)
 
     def may_write(self, login: str | None) -> tuple[bool | None, str | None]:
-        """Whether ``login`` may write: ``(answer, None)``, or ``(None, cause)``
-        when the call that would tell failed."""
-        if not login:
-            return False, None
-        if not self.writers.gate_open:
-            return login in self.writers.logins, None
-        if login in self._judged:
-            return self._judged[login], None
-        try:
-            proc = self.gh(permission_args(login))
-        except FileNotFoundError:
-            return None, "`gh` is not on PATH"
-        if getattr(proc, "returncode", 1) != 0:
-            if "HTTP 404" in str(getattr(proc, "stderr", "") or ""):
-                self._judged[login] = False
-                return False, None
-            return None, f"the access of {login} could not be read: {comment_log.said(proc)}"
-        try:
-            data = json.loads(getattr(proc, "stdout", "") or "")
-        except (TypeError, ValueError):
-            data = None
-        if not isinstance(data, dict) or not (data.get("permission") or data.get("role_name")):
-            return None, f"GitHub gave no access level for {login}"
-        answer = data.get("permission") in WRITE_LEVELS or data.get("role_name") in WRITE_LEVELS
-        self._judged[login] = answer
-        return answer, None
-
-
-def permission_args(login: str) -> list[str]:
-    """The ``gh api`` call that reads ``login``'s access to the repository."""
-    return ["gh", "api", f"repos/{{owner}}/{{repo}}/collaborators/{login}/permission"]
+        """Whether ``login`` may write, as the library's write check answers:
+        ``(answer, None)``, or ``(None, cause)`` when the call that would tell
+        failed."""
+        return self._access.may_write(login)
 
 
 # ---- the fold (ADR-071 point 4) -------------------------------------------------

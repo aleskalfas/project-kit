@@ -380,7 +380,7 @@ A walking skeleton is the one thin slice a foundation builds end to end, before 
 The floor is the set of checks that tools hold on every change to your code. Today it holds a formatter, a linter, a type checker, limits on the size and complexity of code, and a finder of copies. Each language's checks come in a capability of their own, installed beside software-engineering:
 
 - **For Python** it is `software-engineering-python`: ruff, pyright, and a counter and a finder of copies of its own ([its page, "What a project needs"](../../../.pkit/capabilities/software-engineering-python/README.md#what-a-project-needs)).
-- **For JavaScript, TypeScript and style sheets** it is `software-engineering-javascript`: Biome, with limits and patterns of its own. It has no type checker or finder of copies yet ([its page, "What it checks"](../../../.pkit/capabilities/software-engineering-javascript/README.md#what-it-checks)).
+- **For JavaScript, TypeScript and style sheets** it is `software-engineering-javascript`: Biome, with limits and patterns of its own, and TypeScript's own checker over each whole program. It has no finder of copies yet ([its page, "What it checks"](../../../.pkit/capabilities/software-engineering-javascript/README.md#what-it-checks)).
 
 What the floor does on a change:
 

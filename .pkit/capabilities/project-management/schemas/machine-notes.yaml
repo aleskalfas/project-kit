@@ -36,7 +36,9 @@ schema_version: 1
 #   released_tails: for a kind a reader grants by, the hidden lines each released
 #                   writer wrote after the note, one list for each tail. Generated from
 #                   the corpus of released notes by
-#                   `scripts/note_corpus/gather.py tails`; never edited by hand.
+#                   `scripts/note_corpus/gather.py tails`; never edited by hand. The
+#                   library's frame check reads them, and which kinds have readers,
+#                   when it runs.
 kinds:
   audit:
     summary: >-

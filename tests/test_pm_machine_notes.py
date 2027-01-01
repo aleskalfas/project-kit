@@ -136,10 +136,44 @@ def test_a_note_says_where_it_stands() -> None:
 
 @pytest.mark.parametrize(
     "text",
-    ["", "no note at all", "<!-- a comment -->", "<!-- pkit:contents -->", "the pkit-verdict rule"],
+    [
+        "",
+        "no note at all",
+        "<!-- a comment -->",
+        "<!-- pkit:contents -->",
+        "the pkit-verdict rule",
+        # A name that only starts as a kind's does is another name.
+        "<!-- pkit:auditx v=1 event=claim -->",
+        "<!-- pkit:audit:x v=1 event=claim -->",
+        "<!-- pkit:audit-x v=1 event=claim -->",
+        "<!-- pkit:audit_x v=1 event=claim -->",
+        "<!-- pkit-verdict:x -->",
+    ],
 )
 def test_a_line_of_no_kind_here_is_no_note(text: str) -> None:
     assert parse(text) == ()
+
+
+def test_a_hidden_line_of_a_comments_marker_is_one_whatever_it_names() -> None:
+    note = _only("<!-- pkit-made-up -->")
+    assert (note.kind, note.get("comment")) == ("comment-marker", "made-up")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        writers.clash_ahead(30, HEAD),
+        writers.clash_go_on(HEAD),
+        writers.idle_bypass("2026-11-02T09:30:00Z", [31]),
+        writers.audit_key("clash-go-ahead", "0123"),
+        writers.audit_marker(),
+    ],
+)
+def test_a_second_note_on_a_line_comes_back_as_its_own(line: str) -> None:
+    """Whatever the first's rules take of the line, as a released reader does."""
+    found = parse(f"{line} {writers.verdict(HEAD)}")
+    assert [note.kind for note in found] == [_only(line).kind, "verdict"]
+    assert (found[-1].get("sha"), found[-1].place.alone) == (HEAD, False)
 
 
 def test_the_reader_of_lines_knows_fenced_code() -> None:
@@ -344,22 +378,42 @@ def _imports(path: Path) -> set[str]:
     return named
 
 
+#: The modules that read GitHub, or reach what does (ADR-119 point 2).
+READS_GITHUB = {"trust", "write_check"}
+
+
 def test_the_library_reads_no_github_and_imports_nothing_that_does() -> None:
-    """Every module it reaches is its own, the fence's reader or one of the standard
-    library that starts no process and opens no connection."""
+    """Every module but the trust primitives' reaches only its own, the fence's reader,
+    the reader of a moment, the YAML parser the registry is read with, or one of the
+    standard library that starts no process and opens no connection."""
     package = SCRIPTS / "_lib/machine_notes"
-    reached = {name for path in package.glob("*.py") for name in _imports(path)}
+    modules = {path.stem for path in package.glob("*.py")}
+    assert modules >= READS_GITHUB
+    reached = {
+        name for module in modules - READS_GITHUB for name in _imports(package / f"{module}.py")
+    }
     own = {name for name in reached if name.startswith(".")}
-    beyond = reached - own
-    assert beyond - {"_lib.body_rules", "body_rules"} <= {
+    assert own - {"."} <= {f".{module}" for module in modules - READS_GITHUB}
+    assert reached - own - {
+        "_lib.body_rules",
+        "body_rules",
+        "_lib.instants",
+        "instants",
+        "ruamel.yaml",
+    } <= {
         "__future__",
         "collections.abc",
         "dataclasses",
+        "datetime",
         "enum",
+        "functools",
+        "pathlib",
         "re",
         "string",
+        "typing",
         "urllib.parse",
     }
+    assert _imports(SCRIPTS / "_lib/instants.py") <= {"__future__", "datetime"}
     assert _imports(SCRIPTS / "_lib/body_rules.py") <= {
         "__future__",
         "collections.abc",

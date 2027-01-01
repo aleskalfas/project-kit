@@ -59,7 +59,7 @@
           "items": { "$ref": "#/$defs/pattern" }
         },
         "packages-folder": {
-          "description": "The name of the folder the packages of the bundle's language are installed in, such as `node_modules`, where its tools need them in a copy of a commit. The floor's check then links the packages installed in each folder of that name into each copy it writes, at the same place, a package of the project's own leading to the same path in the copy. An installed folder that is itself a link, and a package that leads out of the tree, it does not link, and fails (software-engineering:DEC-023 point 2). Absent, no copy holds an installed package.",
+          "description": "The name of the folder the packages of the bundle's language are installed in, such as `node_modules`, where its tools need them in a copy of a commit. The floor's check then links the packages installed in each folder of that name into each copy it writes, at the same place, a package of the project's own leading to the same path in the copy, and one the change moved leading, in the copies of the base, to where the base holds it. An installed folder that is itself a link, and a package that leads out of the tree, it does not link, and fails (software-engineering:DEC-023 point 2). Absent, no copy holds an installed package.",
           "type": "string",
           "pattern": "^(?!\\.{1,2}$)(?!\\.git$)[^/\\\\]+$"
         },
