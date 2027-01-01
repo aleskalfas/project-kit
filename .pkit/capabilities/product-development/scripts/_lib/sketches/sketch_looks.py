@@ -37,10 +37,9 @@ from _lib.sketches import drawn_on, sketch_versions, sketches
 from _lib.sketches.drawn_on import Known
 from _lib.sketches.kept_views import kept_views
 from _lib.sketches.kept_views.kept_views import View
+from _lib.sketches.requests import sketch_element_words
 from _lib.sketches.requests import sketch_requests as requests
-
-#: What each of the two fingerprints a drawing keeps of an element is taken of, by its key.
-_TAKEN_OF = {requests.WORDS: elements.WORDS_OF, requests.PLACE: elements.PLACE_OF}
+from _lib.sketches.requests.sketch_element_words import ElementWords
 
 #: Takes a fingerprint of something as it now stands, under the form it is given.
 _Taker = Callable[..., Fingerprint]
@@ -168,6 +167,7 @@ def _of_elements(held: Holdings, data: Mapping[str, Any], worded: set[int]) -> I
     """Each element the drawing shows whose place changed, or, of those numbered in `worded`, whose
     words did."""
     tree = elements.by_number(held, drawn_on.product_of(data))
+    request = _drawn_for(held, data)
     shown = as_list(as_mapping(data.get(fingerprint.RESTS_ON)).get(sketches.ELEMENTS))
     for index, entry in enumerate(map(as_mapping, shown)):
         number = entry.get(requests.NUMBER)
@@ -179,19 +179,32 @@ def _of_elements(held: Holdings, data: Mapping[str, Any], worded: set[int]) -> I
             gone = Look(ids.drawn_number(number), look.GONE, at)
             yield Reason(requests.PLACE, number, gone)
             continue
-        yield from _of_element(record, number, entry, at, worded)
+        words = sketch_element_words.of(held, request, record.data) if number in worded else None
+        yield from _of_element(record, number, entry, at, words)
+
+
+def _drawn_for(held: Holdings, data: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """The request the latest version of the sketch `data` was drawn for; None for a kept view, and
+    where the location does not hold it."""
+    if sketches.VERSIONS not in data:
+        return None
+    request = sketches.request_of(held, sketches.latest(data))
+    return request.data if request is not None else None
 
 
 def _of_element(
-    record: Record, number: int, entry: Mapping[str, Any], at: str, worded: set[int]
+    record: Record, number: int, entry: Mapping[str, Any], at: str, words: ElementWords | None
 ) -> Iterator[Reason]:
+    """Why the element `record` asks for a look; `words` are those it has in the request the drawing
+    was made for, None where the drawing is not asked about them."""
     kept, element = as_mapping(entry.get(requests.FINGERPRINTS)), record.data
     moved = look.RETIRED if elements.is_retired(element) else look.MOVED
-    asked = ((requests.WORDS, look.WORDS_CHANGED), (requests.PLACE, moved))
-    for of, changed in asked:
-        if of == requests.WORDS and number not in worded:
-            continue
-        now = functools.partial(fingerprint.of_record, _TAKEN_OF[of], element)
+    place = functools.partial(fingerprint.of_record, elements.PLACE_OF, element)
+    asked: list[tuple[str, str, _Taker]] = []
+    if words is not None and words.rested_on:
+        asked.append((requests.WORDS, look.WORDS_CHANGED, words.fingerprint))
+    asked.append((requests.PLACE, moved, place))
+    for of, changed, now in asked:
         why = _why(kept.get(of), now, changed)
         if why is not None:
             asks = Look(str(element["id"]), why, f"{at}/{requests.FINGERPRINTS}/{of}")

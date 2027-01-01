@@ -45,7 +45,7 @@ from _lib.records.elements import elements
 from _lib.records.shaping import shaping
 from _lib.sketches import sketch_versions
 from _lib.sketches.brings import sketch_brings_shown
-from _lib.sketches.requests import sketch_real_things
+from _lib.sketches.requests import sketch_element_words, sketch_real_things
 from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.reviews import sketch_review_lines
 from _lib.sketches.saving import sketch_page
@@ -259,6 +259,10 @@ def _request(held: Holdings, product: str, record: Record, read_by: Around) -> d
         "state": requests.state(data),
         "elements": asked,
         "brings": [each for each in brought if each not in asked],
+        "words": {
+            element_id: sketch_element_words.of(held, data, each.data).purpose
+            for element_id, each in brought.items()
+        },
         "field_pictures": [
             {
                 "id": as_text(each.get(requests.PICTURE)),

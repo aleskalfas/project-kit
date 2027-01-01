@@ -23,7 +23,7 @@ from _lib.records import kinds
 from _lib.records.elements import element_lines
 from _lib.records.shaping import shaping
 from _lib.sketches import sketch_versions, sketches
-from _lib.sketches.requests import sketch_real_things
+from _lib.sketches.requests import sketch_element_words, sketch_real_things
 from _lib.sketches.requests import sketch_requests as requests
 
 
@@ -68,12 +68,12 @@ def request_lines(held: Holdings, request_id: str, record: Record, read_by: Arou
         "  elements to draw:",
     ]
     asked = kinds.DRAWS.ids(data)
-    lines += [f"    {element_lines.listed_by_id(held, each)}" for each in asked]
+    lines += [f"    {_drawn(held, data, each)}" for each in asked]
     contained = [
         element for element in requests.brought(held, product, data) if element not in asked
     ]
     lines.append("  which bring with them:" if contained else "  which bring no other element")
-    lines += [f"    {element_lines.listed_by_id(held, each)}" for each in contained]
+    lines += [f"    {_drawn(held, data, each)}" for each in contained]
     if pictures := requests.field_pictures(data):
         lines.append("  field pictures the sketcher sees:")
         lines += [f"    {_picture(each)}" for each in pictures]
@@ -146,6 +146,19 @@ def frame_lines(data: Mapping[str, Any]) -> list[str]:
             named = ", ".join(requests.STANDS_IN.ids(each))
             lines.append(f"      {named}: {_line(as_text(each.get(requests.WORDS)) or '')}")
     return lines
+
+
+def listed(held: Holdings, request: Mapping[str, Any] | None, element: Record) -> str:
+    """The line the element `element` takes in a list of what `request` has drawn, or of what a
+    sketch drawn for it shows, with what it is for there."""
+    return element_lines.listed(
+        element, sketch_element_words.of(held, request, element.data).purpose
+    )
+
+
+def _drawn(held: Holdings, request: Mapping[str, Any], element_id: str) -> str:
+    record = held.element(element_id)
+    return listed(held, request, record) if record is not None else f"{element_id}  (not held)"
 
 
 def _set_aside(held: Holdings, request: Record) -> Collection[int]:

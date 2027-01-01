@@ -145,7 +145,7 @@ function requestPage(id) {
     read(it.state === 'open' && block('box', { held: 'Nothing has been drawn for it yet.' }),
       facts([['Asks for', `a ${it.kind}`], ['Shows', it.shows], ['Held against research', it.review?.said], ['Draws again', one(it.again?.version)], ['Asked to change', it.again?.asks], ['Question', it.question], ['Serves', serving(it.serves)], ['What was drawn', briefly(it.made)]])),
     it.again && again(it.again),
-    section('What to draw', items(it.elements.map(each => thing(each, {}, about(each)))), it.brings.length > 0 && group('Which brings with it', items(it.brings.map(each => thing(each, {}, about(each)))))),
+    section('What to draw', items(it.elements.map(each => thing(each, {}, cut(it.words[each])))), it.brings.length > 0 && group('Which brings with it', items(it.brings.map(each => thing(each, {}, cut(it.words[each])))))),
     it.real.length > 0 && section('What in it is real', realThings(it.real)),
     it.review?.findings.length > 0 && section('What its fact review left open', leftOpen(it.review.findings)),
     brought(it.takes_after),

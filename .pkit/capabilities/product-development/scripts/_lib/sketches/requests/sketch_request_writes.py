@@ -25,6 +25,7 @@ from _lib.records.shaping import shaping, shaping_writes
 from _lib.records.shaping.shaping_writes import quoted
 from _lib.records.words import words_of
 from _lib.sketches import sketch_versions, sketches
+from _lib.sketches.requests import sketch_element_words
 from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.sketch_style import Style
 
@@ -135,7 +136,7 @@ def started(
             requests.SKETCHER: sketcher,
             **_served_as_it_stands(held, data),
             requests.STYLE: _style(held, data) or style.fingerprint(),
-            requests.BROUGHT: [_as_it_stands(record.data) for record in brought.values()],
+            requests.BROUGHT: [_as_it_stands(held, data, each.data) for each in brought.values()],
             **({requests.OFFERED: list(offered)} if offered else {}),
         },
     )
@@ -160,16 +161,16 @@ def _served_as_it_stands(held: Holdings, data: Mapping[str, Any]) -> dict[str, A
     return {requests.SERVED: taken.as_data()}
 
 
-def _as_it_stands(data: Mapping[str, Any]) -> dict[str, Any]:
-    """The element `data` as a start keeps it: its number, its purpose and how it works, which the
-    page's outline shows (DEC-007 point 2), and its two fingerprints."""
-    numbered = ids.read_numbered(data.get("id"))
-    assert numbered is not None
+def _as_it_stands(
+    held: Holdings, request: Mapping[str, Any], element: Mapping[str, Any]
+) -> dict[str, Any]:
+    """The element `element` as a start on `request` keeps it: its number and the words it has
+    there, which the page's outline shows (DEC-007 point 2), and its two fingerprints."""
+    words = sketch_element_words.of(held, request, element)
     return {
-        requests.NUMBER: numbered.number,
-        **{key: words for key in kinds.ELEMENT.fields if (words := data.get(key))},
+        **words.as_brought(),
         requests.FINGERPRINTS: {
-            requests.WORDS: fingerprint.of_record(elements.WORDS_OF, data).as_data(),
-            requests.PLACE: fingerprint.of_record(elements.PLACE_OF, data).as_data(),
+            requests.WORDS: words.fingerprint().as_data(),
+            requests.PLACE: fingerprint.of_record(elements.PLACE_OF, element).as_data(),
         },
     }
