@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A page that fills every key of the look's document</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; }
+  main { height: 40000px; }
+</style>
+</head>
+<body>
+<main>
+  <button type="button" onclick="this.textContent = 'Changed'">Change me</button>
+  <button type="button" onclick="alert('a dialog the look accepts')">Open a dialog</button>
+  <button type="button" hidden>Shown by nothing</button>
+  <button type="button">Leave me out</button>
+  <a href="https://example.invalid/">Away</a>
+  <input aria-label="A field">
+  <img src="https://example.invalid/picture.png" alt="">
+</main>
+<script>
+  throw new Error("planted, so the document holds a fault");
+</script>
+</body>
+</html>

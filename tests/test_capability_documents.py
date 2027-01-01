@@ -52,6 +52,7 @@ from tests import test_pm_documents as project_management
 from tests import test_software_analysis_documents as software_analysis
 from tests import test_software_engineering_floor as software_engineering
 from tests import test_software_engineering_libraries as software_engineering_libraries
+from tests import test_software_engineering_look_documents as software_engineering_look
 from tests import test_software_engineering_practice_documents as software_engineering_practice
 from tests import test_visual_communication_documents as visual_communication
 from tests.document_contracts import Contract
@@ -77,6 +78,7 @@ CONTRACTS: Mapping[str, tuple[Contract, ...]] = {
     **software_analysis.CONTRACTS,
     **software_engineering.CONTRACTS,
     **software_engineering_libraries.CONTRACTS,
+    **software_engineering_look.CONTRACTS,
     **software_engineering_practice.CONTRACTS,
     **visual_communication.CONTRACTS,
 }
