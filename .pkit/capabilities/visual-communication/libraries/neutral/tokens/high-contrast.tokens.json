@@ -1,5 +1,5 @@
 {
-  "$description": "High contrast, in either colour scheme: the background, text, lines and accent at the scheme's strongest, the line and the text of each colour family's hue too.",
+  "$description": "High contrast, in either colour scheme: the background, text, lines and accent at the scheme's strongest, the line and the text of each colour family's hue too. No light and no depth: every fill is plain, and the shadow's colours are see-through.",
   "background": {
     "$description": "The page at the scheme's strongest: pure white, or pure black in dark.",
     "$type": "color",
@@ -26,9 +26,13 @@
     "$value": "{scheme.strong-ink}"
   },
   "family": {
-    "$description": "Each hue's line and text at their strongest steps, so a family's marks hold against its fill.",
+    "$description": "Each part's fill plain, and each hue's line and text at their strongest steps, so a family's marks hold against its fill.",
     "$type": "color",
     "blue": {
+      "fill": {
+        "$description": "The hue's plain fill.",
+        "$value": "{scheme.blue.strong-fill}"
+      },
       "line": {
         "$value": "{scheme.blue.strong-line}"
       },
@@ -37,6 +41,10 @@
       }
     },
     "green": {
+      "fill": {
+        "$description": "The hue's plain fill.",
+        "$value": "{scheme.green.strong-fill}"
+      },
       "line": {
         "$value": "{scheme.green.strong-line}"
       },
@@ -45,6 +53,10 @@
       }
     },
     "orange": {
+      "fill": {
+        "$description": "The hue's plain fill.",
+        "$value": "{scheme.orange.strong-fill}"
+      },
       "line": {
         "$value": "{scheme.orange.strong-line}"
       },
@@ -53,6 +65,10 @@
       }
     },
     "purple": {
+      "fill": {
+        "$description": "The hue's plain fill.",
+        "$value": "{scheme.purple.strong-fill}"
+      },
       "line": {
         "$value": "{scheme.purple.strong-line}"
       },
@@ -61,12 +77,55 @@
       }
     },
     "red": {
+      "fill": {
+        "$description": "The hue's plain fill.",
+        "$value": "{scheme.red.strong-fill}"
+      },
       "line": {
         "$value": "{scheme.red.strong-line}"
       },
       "text": {
         "$value": "{scheme.red.strong-text}"
       }
+    },
+    "neutral": {
+      "fill": {
+        "$description": "The tray's plain fill, the surface's: its edge, as strong as the text, sets it apart.",
+        "$value": "{scheme.strong-raised}"
+      },
+      "line": {
+        "$description": "The edge of a part that holds others, as strong as every line here.",
+        "$value": "{line}"
+      }
+    },
+    "order": {
+      "first": {
+        "$description": "An order's first end, plain.",
+        "$value": "{scheme.strong-order.first}"
+      },
+      "last": {
+        "$description": "An order's last end, plain.",
+        "$value": "{scheme.strong-order.last}"
+      }
     }
+  },
+  "scheme": {
+    "$description": "The shadow, see-through: high contrast redefines its colours alone, as dark does.",
+    "$type": "color",
+    "shade": {
+      "contact": {
+        "$description": "See-through, so no box casts a shadow here: every line is as strong as the text, and sets a part apart alone.",
+        "$value": "{palette.shade.none}"
+      },
+      "cast": {
+        "$description": "See-through, so no box casts a shadow here: every line is as strong as the text, and sets a part apart alone.",
+        "$value": "{palette.shade.none}"
+      }
+    }
+  },
+  "surface": {
+    "$description": "The surface, plain.",
+    "$type": "color",
+    "$value": "{scheme.strong-raised}"
   }
 }
