@@ -6,15 +6,22 @@ stands. Beside that stands how many passages were not read for it, those added s
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from _lib.common.model import Holdings
-from _lib.real_use.places.field_place_kept import LeftOut
-from _lib.real_use.places.field_place_reviews import PlaceReview
+from _lib.common.phrasing import count
+from _lib.common.writes import Refused
+from _lib.real_use.places import field_place_keys, field_place_reviews, field_places
+from _lib.real_use.places.field_place_kept import Kept, LeftOut
+from _lib.real_use.places.field_place_keys import Judgeable
+from _lib.real_use.places.field_place_reviews import Found, PlaceReview, Verdict
 from _lib.real_use.places.field_places import FieldPlace
+from _lib.research.facts import fact_passages, fact_sites, fact_verdicts
 from _lib.research.facts.fact_passages import Passage
+from _lib.research.facts.fact_sites import Backing
 
 #: The states, the least sure first. A mark that holds stands on no site: it is `HELD`.
 CONTESTED = "contested"
@@ -23,6 +30,15 @@ DISAGREE = "disagree"
 NO_SOURCE = "no-source"
 SITES = "sites"
 HELD = "held"
+_LEAST_FIRST = (CONTESTED, NOT_REVIEWED, DISAGREE, NO_SOURCE, SITES)
+
+#: The verdicts by which a review goes against what it judged. One that finds no source says nothing
+#: against it, and it reads *no source that counts*.
+GOES_AGAINST = (
+    fact_verdicts.CONTRADICTED,
+    fact_verdicts.SAYS_MORE,
+    fact_verdicts.ANOTHER_MODEL,
+)
 
 #: How prose says each, but for the sites, whose number it says.
 _SAID = {
@@ -55,8 +71,7 @@ class Sure:
         """Its state, and how many passages were not read, where there are any."""
         if not self.unread:
             return self.said
-        passages = "passage" if self.unread == 1 else "passages"
-        return f"{self.said}; {self.unread} {passages} not read"
+        return f"{self.said}; {count(self.unread, 'passage', 'passages')} not read"
 
 
 @dataclass(frozen=True)
@@ -72,29 +87,57 @@ class Counts:
 
 
 @dataclass(frozen=True)
+class _AtPlace:
+    """What is worked out of one field place: how sure what lies at each JSON Pointer is, what the
+    person left out of it, by the used thing's number, None for the account, and its counts."""
+
+    sure: Mapping[str, Sure]
+    left_out: Mapping[int | None, tuple[LeftOut, ...]]
+    counts: Counts
+
+
+@dataclass(frozen=True)
 class Sureness:
-    """How sure all that a product's field places say is."""
+    """How sure all that a product's field places say is, by each place's id."""
+
+    _places: Mapping[str, _AtPlace] = field(default_factory=dict)
 
     def at(self, place_id: str, at: str) -> Sure:
         """How sure what lies `at` in the field place `place_id` is, by the JSON Pointer a
         statement, another name or a mark carries; a mark that stands for a whole part lies where
         the part does, and a step of how pieces worked together at its thing's
         `/worked-together/<index>`. *Not reviewed* for anything no review judges."""
-        return Sure(NOT_REVIEWED)
+        found = self._places.get(place_id)
+        return found.sure.get(at, _UNKNOWN) if found is not None else _UNKNOWN
 
     def left_out(self, place_id: str, thing: int | None, part: str) -> tuple[LeftOut, ...]:
         """What the person left out of the `part` of the used thing numbered `thing`, or of the
         account, None, though that would mislead: in the guide's words, to show beside the part."""
-        return ()
+        found = self._places.get(place_id)
+        every = found.left_out.get(thing, ()) if found is not None else ()
+        return tuple(each for each in every if each.part == part)
 
     def counts(self, place_id: str) -> Counts:
         """What of the field place `place_id` asks to be looked at."""
-        return Counts(0, 0, 0, reviewed=False)
+        found = self._places.get(place_id)
+        return found.counts if found is not None else Counts(0, 0, 0, reviewed=False)
+
+
+_UNKNOWN = Sure(NOT_REVIEWED)
 
 
 def of_product(root: Path, held: Holdings, product: str) -> Sureness:
     """How sure all that the field places of `product` say is."""
-    return Sureness()
+    places = field_places.of_product(root, held, product)
+    found = {each.id: field_place_reviews.of(held, each.id) for each in places}
+    try:
+        passages = fact_passages.of_product(root, held.location, product)
+    except Refused:
+        # No passage can be compared with the one that was judged, so nothing that cites one reads
+        # as reviewed. What is wrong with the file, the backbone's data validation says.
+        passages = {}
+    reviews = {place_id: review for place_id, review in found.items() if review is not None}
+    return of(places, reviews, passages)
 
 
 def of(
@@ -105,4 +148,135 @@ def of(
     """How sure all that `places` say is, a product's, by their `reviews`, each by its place's id,
     and by the `passages` research keeps for it now. A draft may stand among `places` in place of
     the one it changes."""
-    return Sureness()
+    every = {each.id: each for each in places}
+    found = {each: _Review(review, passages) for each, review in reviews.items()}
+    return Sureness(
+        {
+            place_id: _at_place(place, every.values(), found, passages)
+            for place_id, place in every.items()
+        }
+    )
+
+
+def _at_place(
+    place: FieldPlace,
+    places: Iterable[FieldPlace],
+    reviews: Mapping[str, _Review],
+    passages: Mapping[str, Passage],
+) -> _AtPlace:
+    said = field_place_keys.judgeable(place, places, passages)
+    sure = {each.at: _sure(each, reviews) for each in said}
+    states = Counter(sure[each.at].state for each in said if each.in_use)
+    kept = {None: place.account.kept, **{each.number: each.kept for each in place.used_things}}
+    review = reviews.get(place.id)
+    in_use = {None: place.account.kept, **{each.number: each.kept for each in place.in_use}}
+    return _AtPlace(
+        sure=sure,
+        left_out={thing: each.left_out for thing, each in kept.items()},
+        counts=Counts(
+            contested=states[CONTESTED],
+            left_out=_left_out(in_use, review),
+            not_reviewed=states[NOT_REVIEWED],
+            reviewed=review is not None,
+        ),
+    )
+
+
+def _left_out(kept: Mapping[int | None, Kept], review: _Review | None) -> int:
+    """How much that would mislead is left out: what the person left out of each part, as `kept` of
+    it tells, or what the review found there, whichever is more, since the two may be one."""
+    by_person = Counter((thing, each.part) for thing, one in kept.items() for each in one.left_out)
+    by_review = Counter(
+        (thing, each.part)
+        for thing, found in (review.found.items() if review is not None else ())
+        for each in found.found.left_out
+        if each.misleads and thing in kept
+    )
+    return (by_person | by_review).total()
+
+
+# --- one statement, other name, explanation or mark -----------------------------------------------
+
+
+@dataclass(frozen=True)
+class _FoundOf:
+    """What a review found of a thing, or of the account, under the name it had then."""
+
+    name: str
+    found: Found
+
+
+class _Review:
+    """A review as a statement is looked up in it: by its key."""
+
+    def __init__(self, review: PlaceReview, passages: Mapping[str, Passage]) -> None:
+        self.passages = passages
+        self.found = {
+            each.thing: _FoundOf(each.name, each.found)
+            for each in review.of
+            if each.found is not None
+        }
+        verdicts = [each for one in self.found.values() for each in one.found.verdicts]
+        self._verdicts = {each.judged: each for each in verdicts if each.judged is not None}
+        # Two that disagree each read so, whichever of them the review names the other at.
+        named = {digest for each in verdicts for digest in each.disagrees_with}
+        naming = {each.judged.sha256 for each in verdicts if each.disagrees_with and each.judged}
+        self._disagree = named | naming
+
+    def verdict(self, each: Judgeable) -> Verdict | None:
+        """The verdict that counts for `each` as it stands, None where none does."""
+        found = self._verdicts.get(each.key)
+        return found if found is not None and found.verdict != fact_verdicts.NOT_JUDGED else None
+
+    def disagrees(self, each: Judgeable) -> bool:
+        return each.key.sha256 in self._disagree
+
+    def unread(self, each: Judgeable) -> int:
+        """How many passages were not read for what `each` is said of, those added since among them;
+        none where nothing was read for it under its present name."""
+        one = self.found.get(each.thing)
+        if one is None or (each.thing is not None and one.name != each.name):
+            return 0
+        kept, read = one.found.kept, one.found.read
+        return max(0, kept - read) + max(0, len(self.passages) - kept)
+
+
+def _sure(each: Judgeable, reviews: Mapping[str, _Review]) -> Sure:
+    """How sure `each` is, by the reviews of its place and of those it rests on."""
+    review = reviews.get(each.place)
+    if review is None:
+        return _UNKNOWN
+    unread, verdict = review.unread(each), review.verdict(each)
+    if verdict is None:
+        return Sure(NOT_REVIEWED, unread=unread)
+    if verdict.verdict in GOES_AGAINST:
+        return Sure(CONTESTED, unread=unread)
+    if review.disagrees(each):
+        return Sure(DISAGREE, unread=unread)
+    if verdict.verdict != fact_verdicts.HOLDS:
+        return Sure(NO_SOURCE, unread=unread)
+    if each.kind == field_place_keys.MARK:
+        return Sure(HELD, unread=unread)
+    if each.kind == field_place_keys.WORKED_TOGETHER:
+        under = [_sure(one, reviews) for one in each.rests_on]
+        least = min(under, key=_how_sure, default=Sure(NO_SOURCE))
+        return replace(least, unread=max([unread, *(one.unread for one in under)]))
+    sites = _sites(each, verdict, review.passages)
+    return Sure(SITES, sites, unread) if sites else Sure(NO_SOURCE, unread=unread)
+
+
+def _how_sure(sure: Sure) -> tuple[int, int]:
+    return _LEAST_FIRST.index(sure.state), sure.sites
+
+
+def _sites(each: Judgeable, verdict: Verdict, passages: Mapping[str, Passage]) -> int:
+    """On how many sites `each` stands, by those of the passages it cites that say it."""
+    cited = {one.slug: one for one in each.sources}
+    return fact_sites.counted(
+        (
+            Backing(cited[one.passage].address, passages[one.passage].words, frozenset(one.models))
+            for one in verdict.said_by
+            if not one.addresses_an_ai and one.passage in cited and one.passage in passages
+        ),
+        each.models,
+    )

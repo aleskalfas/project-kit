@@ -169,6 +169,7 @@ folders:
       - field_place_lines
       - field_place_namers
       - field_place_repeats
+      - field_place_review_lines
       - field_place_reviews
       - field_place_sureness
       - field_place_waiting
