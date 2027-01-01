@@ -16,8 +16,8 @@ last edit, then opens every picture before a person sees the page.
   `.agent-workspace/software-engineering/look/`, in a folder of the page's own that each run
   replaces. The browser's throwaway profile lies beside, in the command's own folder of runs,
   removed when it ends (`_lib.workspace`).
-- **Where no browser can run,** it says why, and the page counts as not looked at, never as
-  passed.
+- **Where no browser can run,** or the look cannot go on in one that ran, it says why, and
+  the page counts as not looked at, never as passed.
 
 Usage:
   pkit software-engineering look <page> [--folder <folder>] [--browser <program>]
@@ -37,7 +37,7 @@ Exit codes:
   0  passed: no fault
   1  failed: a fault the report names
   2  usage error
-  3  not looked at: no browser could run, and the report says why
+  3  not looked at: no browser could run, or the look could not go on, and the report says why
 """
 
 from __future__ import annotations
@@ -118,7 +118,8 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
             " computer's; press every button and every link that stays on the page; report"
             " text that runs off a side, a page a phone shrinks, errors in scripts, what"
             " covers a button and files the page cannot have; and save pictures to look at."
-            " Exits 0 passed, 1 failed, 2 on a usage error, 3 where no browser could run."
+            " Exits 0 passed, 1 failed, 2 on a usage error, 3 where no browser could run or"
+            " the look could not go on."
         ),
         epilog=(
             'Example: pkit software-engineering look site/index.html --leave-out "Delete all"'

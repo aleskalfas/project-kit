@@ -59,6 +59,7 @@ LOOK = Contract(
                 "untried[].size": "str",
                 "untried[].links": "int",
                 "untried[].fields": "int",
+                "untried[].frames": "int",
                 "elsewhere": "list",
                 "elsewhere[]": "str",
                 "dialogs": "list",
@@ -82,6 +83,7 @@ LOOK = Contract(
             {
                 "hidden",
                 "outside-window",
+                "clipped",
                 "disabled",
                 "left-out",
                 "same-address",
@@ -106,6 +108,7 @@ ENUMERATIONS: Mapping[str, tuple[str, ...]] = {
     "not_pressed[].reason": (
         look_report.HIDDEN,
         look_report.OUTSIDE_WINDOW,
+        look_report.CLIPPED,
         look_report.DISABLED,
         look_report.LEFT_OUT,
         look_report.SAME_ADDRESS,

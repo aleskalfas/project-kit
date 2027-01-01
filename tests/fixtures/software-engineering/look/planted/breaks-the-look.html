@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A page whose script breaks what the look asks of it</title>
+</head>
+<body>
+<p>Its script replaces what every element answers about where it is drawn.</p>
+<button type="button" onclick="this.textContent = 'Pressed'">Press me</button>
+<script>
+  Element.prototype.getClientRects = () => { throw new Error("no boxes here"); };
+</script>
+</body>
+</html>

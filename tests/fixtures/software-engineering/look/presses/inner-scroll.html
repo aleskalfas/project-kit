@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A page that scrolls in its main part</title>
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; font: 16px sans-serif; }
+  header { height: 48px; }
+  main { height: calc(100% - 48px); overflow: auto; }
+  .log { height: 300px; overflow: auto; }
+  .log p { height: 1000px; margin: 0; }
+  .tall { height: 3000px; }
+  .end { height: 80px; background: rgb(0 160 80); }
+</style>
+</head>
+<body>
+<header>Repairs</header>
+<main>
+  <div class="log" id="log"><p>The shop's log.</p></div>
+  <div class="tall">The list of repairs.</div>
+  <div class="end"></div>
+</main>
+</body>
+</html>

@@ -56,6 +56,9 @@ WEAKENING = (
 #: The colour the sound page draws a part in, only once that part is scrolled to.
 DRAWN_WHEN_SEEN = (0, 160, 80)
 
+#: The sizes a page is looked at in, as the report names each.
+SIZES = ("phone, 360 by 740", "phone held sideways, 780 by 340", "computer, 1200 by 800")
+
 #: The ways out the network page starts, each by a press.
 WAYS = (
     "new window",
@@ -100,6 +103,19 @@ def look(page: Path, cwd: Path, *args: str) -> tuple[int, dict[str, Any]]:
     if stopped is not None and (stopped["sandboxed"] or stopped["as_root"]):
         pytest.skip(f"a sandbox stopped the browser: {stopped['text']}")
     return code, document
+
+
+def look_in_words(page: Path, cwd: Path) -> tuple[int, str]:
+    """Run the command on `page`, from `cwd`, and read the report it prints for a person."""
+    printed = io.StringIO()
+    with (
+        pytest.MonkeyPatch.context() as patch,
+        contextlib.redirect_stdout(printed),
+        contextlib.redirect_stderr(io.StringIO()),
+    ):
+        patch.chdir(cwd)
+        code = look_command.main([str(page)])
+    return code, printed.getvalue()
 
 
 def copy_of(folder: str, into: Path) -> Path:
@@ -170,6 +186,12 @@ def test_a_link_kept_outside_the_window_until_focused_is_listed_and_never_covere
     assert all(fault["kind"] != "covered" for fault in document["faults"])
 
 
+def test_a_link_clipped_to_a_pixel_until_focused_is_listed_and_never_covered(sound):
+    _code, document, _pictures = sound
+    skip = [item for item in document["not_pressed"] if item["name"] == "Skip to the list"]
+    assert [item["reason"] for item in skip] == ["clipped"] * 3
+
+
 def test_a_button_only_another_press_shows_and_a_further_link_are_listed(sound):
     _code, document, _pictures = sound
     reasons = {(item["name"], item["reason"]) for item in document["not_pressed"]}
@@ -214,6 +236,174 @@ def test_a_file_the_page_reaches_through_a_link_out_of_its_folder_is_refused(tmp
     code, document = look(folder / "reads-outside.html", tmp_path)
     assert (code, kinds(document)) == (1, {"missing-file"})
     assert "leads out of the folder" in document["faults"][0]["text"]
+
+
+@real_browser
+def test_a_folder_whose_index_page_links_out_of_the_folder_is_refused(tmp_path: Path):
+    """The folder lies inside, but the page it hands out by its name does not."""
+    outside = tmp_path / "outside.txt"
+    outside.write_text("what the page must not read", encoding="utf-8")
+    folder = copy_of("planted", tmp_path / "project")
+    (folder / "sub").mkdir()
+    (folder / "sub" / "index.html").symlink_to(outside)
+    code, document = look(folder / "reads-folder.html", tmp_path)
+    assert (code, kinds(document)) == (1, {"missing-file"})
+    assert "leads out of the folder" in document["faults"][0]["text"]
+
+
+def test_the_folder_refuses_an_index_page_that_links_out_of_it(tmp_path: Path):
+    outside = tmp_path / "outside.txt"
+    outside.write_text("what the page must not read", encoding="utf-8")
+    root = tmp_path / "site"
+    (root / "sub").mkdir(parents=True)
+    (root / "sub" / "index.html").symlink_to(outside)
+    folder = look_files.Folder(root)
+    served = folder.answer(browser.Request(f"{look_files.ORIGIN}/sub/", "GET", "Fetch"))
+    assert served is not None and (served.status, served.body) == (404, b"")
+    assert [missed.why for missed in folder.missing] == [
+        "leads out of the folder the page is handed from"
+    ]
+
+
+@real_browser
+def test_an_error_on_loading_is_heard_on_loading_alone_under_each_plain_size(tmp_path: Path):
+    """The page has two sound buttons, and each press opens the page again."""
+    code, document = look(copy_of("planted", tmp_path) / "throws.html", tmp_path)
+    assert code == 1
+    assert [fault["size"] for fault in document["faults"]] == list(SIZES)
+    assert all(fault["text"].startswith("on loading, ") for fault in document["faults"])
+
+
+@real_browser
+def test_an_error_a_press_throws_is_heard_after_that_press_under_each_plain_size(tmp_path: Path):
+    code, document = look(copy_of("planted", tmp_path) / "throws-on-press.html", tmp_path)
+    assert code == 1
+    assert [fault["size"] for fault in document["faults"]] == list(SIZES)
+    assert all(
+        fault["text"].startswith("after pressing 'Remove the absent', ")
+        for fault in document["faults"]
+    )
+
+
+@real_browser
+def test_a_button_inside_a_web_component_is_pressed_and_a_frame_is_counted_untried(
+    tmp_path: Path,
+):
+    code, document = look(copy_of("planted", tmp_path) / "shadow.html", tmp_path)
+    assert (code, kinds(document)) == (1, {"script-error"})
+    assert [press["name"] for press in document["presses"]] == ["Order the part"] * 3
+    assert all("after pressing 'Order the part'" in f["text"] for f in document["faults"])
+    assert [item["frames"] for item in document["untried"]] == [1, 1, 1]
+
+
+@real_browser
+def test_text_placed_wholly_off_the_right_side_fails_where_the_page_scrolls_to_it(
+    tmp_path: Path,
+):
+    """A closed side menu, which no scroll reaches, passes: the page of presses holds one."""
+    code, document = look(copy_of("planted", tmp_path) / "off-right.html", tmp_path)
+    assert code == 1
+    assert kinds(document) <= {"text-off-side", "shrunk-to-fit"}
+    assert any(
+        fault["size"] == SIZES[2] and "Total 340" in fault["text"]
+        for fault in document["faults"]
+        if fault["kind"] == "text-off-side"
+    )
+
+
+@real_browser
+def test_text_drawn_once_its_place_is_scrolled_to_is_checked_for_running_off(tmp_path: Path):
+    code, document = look(copy_of("planted", tmp_path) / "late-wide.html", tmp_path)
+    assert code == 1
+    assert kinds(document) <= {"text-off-side", "shrunk-to-fit"}
+    assert any(
+        "A line drawn once scrolled to" in fault["text"]
+        for fault in document["faults"]
+        if fault["kind"] == "text-off-side"
+    )
+
+
+@real_browser
+def test_text_a_press_reveals_is_checked_for_running_off(tmp_path: Path):
+    code, document = look(copy_of("planted", tmp_path) / "wide-on-press.html", tmp_path)
+    assert (code, kinds(document)) == (1, {"text-off-side"})
+    assert [fault["size"] for fault in document["faults"]] == list(SIZES)
+    assert all(
+        fault["text"].startswith("after pressing 'Show the details', text runs ")
+        for fault in document["faults"]
+    )
+
+
+@real_browser
+def test_a_page_that_breaks_what_the_look_asks_is_not_looked_at_in_a_browser_that_ran(
+    tmp_path: Path,
+):
+    page = copy_of("planted", tmp_path) / "breaks-the-look.html"
+    code, document = look(page, tmp_path)
+    assert (code, document["outcome"]) == (3, "not-looked-at")
+    assert document["stopped"]["text"].startswith("the browser ran, but the look could not")
+    _code, words = look_in_words(page, tmp_path)
+    assert "no browser could run" not in words
+
+
+# Each press is its own: on a fresh page, of the candidate named, and seen for what it changed.
+
+
+@real_browser
+def test_a_button_left_out_is_never_pressed_though_another_is_added_above_it(tmp_path: Path):
+    """The button named "Lazy" is added only once its place is scrolled to, so on a freshly
+    opened page the button left out, which throws, stands where "Lazy" stood when the buttons
+    were found, and scrolling to it does not reach the place of "Lazy"."""
+    page = copy_of("presses", tmp_path) / "left-out.html"
+    code, document = look(page, tmp_path, "--leave-out", "Delete all", "it erases")
+    assert (code, document["faults"]) == (0, [])
+    assert [press["name"] for press in document["presses"]].count("Lazy") == 3
+    assert {(item["name"], item["reason"]) for item in document["not_pressed"]} == {
+        ("Delete all", "left-out")
+    }
+
+
+@real_browser
+def test_what_one_press_stores_reaches_no_later_press_nor_another_size(tmp_path: Path):
+    """Pressing "Dismiss" stores that the banner was dismissed, and the page then leaves the
+    banner out."""
+    code, document = look(copy_of("presses", tmp_path) / "stored.html", tmp_path)
+    assert (code, document["not_pressed"]) == (0, [])
+    assert sorted(press["name"] for press in document["presses"]) == sorted(
+        ["Dismiss", "Other"] * 3
+    )
+
+
+@real_browser
+def test_a_press_that_changes_only_what_the_window_shows_is_pictured(tmp_path: Path):
+    """A native popover, a part shown by the `#` and a drawing on a canvas."""
+    code, document = look(copy_of("presses", tmp_path) / "seen.html", tmp_path)
+    assert (code, document["faults"]) == (0, [])
+    outcomes = {
+        (press["name"], press["outcome"], press["picture"] is not None)
+        for press in document["presses"]
+    }
+    pressed = ("Open the menu", "Show one", "Show two", "Draw the chart")
+    assert outcomes == {(name, "changed", True) for name in pressed}
+
+
+@real_browser
+def test_a_link_inside_a_drawing_is_pressed_and_the_page_passes(tmp_path: Path):
+    code, document = look(copy_of("presses", tmp_path) / "svg-link.html", tmp_path)
+    assert (code, document["outcome"]) == (0, "passed")
+    assert {press["name"] for press in document["presses"]} == {"Up to the notes"}
+
+
+@real_browser
+def test_a_page_that_scrolls_in_its_main_part_is_taken_to_its_end(tmp_path: Path):
+    """The box that scrolls inside the main part is named in a note at each size."""
+    code, document = look(copy_of("presses", tmp_path) / "inner-scroll.html", tmp_path)
+    assert code == 0
+    pictures = tmp_path / document["pictures_folder"]
+    bands = sorted(name for name in document["pictures"] if name.startswith("360x740-page-"))
+    assert len(bands) >= 2
+    assert _holds_colour(pictures / bands[-1], DRAWN_WHEN_SEEN)
+    assert len([note for note in document["notes"] if "#log" in note]) == 3
 
 
 @real_browser

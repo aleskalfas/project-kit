@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wide text drawn late</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; }
+  .tall { height: 2000px; }
+  #late { min-height: 20px; }
+  .wide { width: 900px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="tall"></div>
+<div id="late"></div>
+<script>
+  const late = document.getElementById("late");
+  const seen = new IntersectionObserver((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    seen.disconnect();
+    const line = document.createElement("p");
+    line.className = "wide";
+    line.textContent = "A line drawn once scrolled to, so long that it runs off a narrow phone";
+    late.append(line);
+  });
+  seen.observe(late);
+</script>
+</body>
+</html>

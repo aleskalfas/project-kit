@@ -416,31 +416,32 @@ The software grows in pieces of work, each working end to end when it lands, as 
 - **The page** is an HTML file of the project, one a program wrote among them. The browser is handed only what lies in the page's folder, or in the wider folder `--folder` names. It gets them under an invented address, `https://look.invalid/`, so a script in parts, and a file a script reads, load as from a server. A link that leads out of the folder is refused.
 - **Three sizes:** a phone 360 by 740 pixels, a phone held sideways 780 by 340, and a computer 1200 by 800. A finger presses on the first two, and a mouse on the third.
 - **What it presses:**
-  - every visible button, as a screen reader calls one or as a part that folds open
+  - every visible button, as a screen reader calls one or as a part that folds open, inside a web component's open shadow root too
   - every link whose address differs from the page's own only after the `#`
-  - each once at each size, on a freshly opened page, scrolled into the window's middle and checked for cover first
+  - each once at each size, on a freshly opened page whose storage starts empty, scrolled into the window's middle and checked for cover first
+  - each found again on that page by its name, never by its place alone, scrolling down the page where a part is added only once scrolled to
   - of several links to one address, only the first, the others only checked for cover
   - none that `--leave-out` names, with a reason the report shows
 - **It fails on:**
-  - text that runs off the left or right side, save in a box that scrolls sideways
+  - text that runs off the left or right side, save in a box that scrolls sideways, or placed wholly where no scroll reaches it, as a closed side menu's is. Text is read as the page loads, once the whole page was taken, and after each press that changed the page.
   - a page a phone shrinks to fit, as one that names no viewport
   - an error a script throws, on loading or after a press
   - a button or such a link that something covers
   - a file of the folder the page asks for and cannot have. The `/favicon.ico` a browser asks for on its own counts only where the page names it.
 - **It lists, without failing:**
-  - each press that only scrolled, or changed nothing, by comparing the page after the scroll into view with the page after the press
+  - each press that only scrolled, or changed nothing, by comparing the page after the scroll into view with the page after the press, by what it holds and by what the window shows
   - each button or such a link not pressed, and why
-  - how many other links and fields each size shows, all untried
+  - how many other links, fields and frames each size shows, all untried. Nothing inside a frame is looked at.
   - each outside address the page asked for, refused, without which it was seen
-- **Why one is not pressed:** hidden until another press shows it, or kept outside the window until it has the focus, as a "Skip to the page" link is. Or it is disabled, left out by name, or a further link to an address already pressed.
-- **Pictures.** At each size, the whole page, taken while scrolling down it, in bands that overlap by an eighth of the window. Each band is the window's height, so under 1,568 pixels. Then the window after each press that changed more than the scroll. They lie in `.agent-workspace/software-engineering/look/<the page's path>/`, which each run replaces, and the report names each.
+- **Why one is not pressed:** hidden until another press shows it. Or it lies outside the window, or is drawn no more than a pixel across, as a "Skip to the page" link is until it has the focus. Or it is disabled, left out by name, or a further link to an address already pressed.
+- **Pictures.** At each size, the whole page, taken while scrolling down it, in bands that overlap by an eighth of the window. What scrolls is the document, or where it does not scroll, the largest box inside it that does and lies in no other that does. Each other box that scrolls and fills a quarter of the window gets a note, since only what it shows is taken. Each band is the window's height, so under 1,568 pixels. Then the window after each press that changed more than the scroll. They lie in a folder under `.agent-workspace/software-engineering/look/`, which each run replaces, and the report names each. The folder is named after the page's path from the repository's root, with each `/` written as `--`, such as `site--index.html`, or after the page's file name alone for a page outside the repository.
 - **How long it took** heads the report.
 - **The browser** is one of Chrome's engine the machine already has, or the one `--browser` names. The command installs none, and gives the browser an empty throwaway profile, removed at the end. The browser's own sandbox stays on, and the browser is driven over a pipe, never a port. The command names no exclusion from the session's sandbox ([visual-communication:DEC-024-outside-programs-sandbox]).
 - **The page reaches no network,** by two safeguards:
   - Each request is refused and named, in every tab, window and worker, save the folder's files. Each new one is held at its start until its requests are caught, so none runs a line first.
   - The browser itself has no way out. Its traffic goes to a proxy where nothing listens, the machine's own addresses included, and it makes no direct connection, as a video call does.
 - **One file drives the browser,** software-engineering's own. visual-communication keeps its own (the record's point 7).
-- **Where no browser can run,** the command says why, such as a sandbox that stopped the browser. The page then counts as not looked at, never as passed. The builder asks whoever started the builder to look, or to tell the person before they open the page.
+- **Where no browser can run,** the command says why, such as a sandbox that stopped the browser. It says so too where the browser ran but the look could not go on, such as a page that would not load. The page then counts as not looked at, never as passed. The builder asks whoever started the builder to look, or to tell the person before they open the page.
 - **The document.** `--json` prints one document, version `1` in `schema_version`, with these keys:
   - `page`: the page's path, from the repository's root, or whole where it lies outside it
   - `pictures_folder`: the folder of the pictures, given the same way
@@ -448,19 +449,19 @@ The software grows in pieces of work, each working end to end when it lands, as 
   - `seconds`: how long the run took
   - `browser`: the program started, or empty where none was found
   - `pictures`: each picture's name in `pictures_folder`
-  - `faults`: each with its `kind`, its `size`, or `null` for the page as a whole, and its `text`. The kinds are `text-off-side`, `shrunk-to-fit`, `script-error`, `covered` and `missing-file`.
+  - `faults`: each with its `kind`, its `size`, or `null` for the page as a whole, and its `text`. A script error's `text` says when it was thrown, on loading or after which press. The kinds are `text-off-side`, `shrunk-to-fit`, `script-error`, `covered` and `missing-file`.
   - `presses`: each with its `size`, the `name` pressed, its `outcome` and its `picture`. The outcomes are `changed`, `scrolled` and `nothing`, and `picture` is `null` for the last two.
-  - `not_pressed`: each with its `size`, `name`, `reason` and `text`. The reasons are `hidden`, `outside-window`, `disabled`, `left-out`, `same-address`, `gone` and `unreadable`.
+  - `not_pressed`: each with its `size`, `name`, `reason` and `text`. The reasons are `hidden`, `outside-window`, `clipped`, `disabled`, `left-out`, `same-address`, `gone` and `unreadable`.
   - `left_out`: each `name` and `reason` given with `--leave-out`
-  - `untried`: for each `size`, the other `links` and the `fields`
+  - `untried`: for each `size`, the other `links`, the `fields` and the `frames`
   - `elsewhere`: each outside address asked for
-  - `dialogs`: each dialog a press opened, which the command accepted
-  - `notes`: what else the run could not do, such as the end of a page longer than 40 bands
-  - `stopped`: `null`, or why no browser could run. It holds the `text`, whether a sandbox stopped it, `sandboxed`, and whether it ran as root and so refused its own sandbox, `as_root`.
+  - `dialogs`: each dialog the page opened, on loading or after a press, which the command accepted
+  - `notes`: what else the run could not do, such as the end of a page longer than 40 bands, or a box that scrolls whose content was not all taken
+  - `stopped`: `null`, or why the page was not looked at: no browser could run, or the look could not go on in one that ran. It holds the `text`, whether a sandbox stopped it, `sandboxed`, and whether it ran as root and so refused its own sandbox, `as_root`.
 
   A caller reads a value of a set it does not know as could not tell. Each text is for a person, and its words may change.
 - **Exit codes:** 0 passed, 1 failed, 2 on a usage error, 3 not looked at.
-- **Not yet:** a page a project's server hands out, and things too small to press. Each comes in a later change.
+- **Not yet:** a page a project's server hands out. It comes in a later change.
 
 ## The design brief
 

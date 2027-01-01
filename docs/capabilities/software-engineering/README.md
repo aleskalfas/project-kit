@@ -13,6 +13,7 @@ pkit:
         - .pkit/capabilities/software-engineering/package.yaml
         - .pkit/capabilities/software-engineering/scripts/_lib/look_run.py
         - .pkit/capabilities/software-engineering/scripts/_lib/look_page.py
+        - .pkit/capabilities/software-engineering/scripts/_lib/look_press.py
       record:
         - "software-engineering:DEC-001"
         - "software-engineering:DEC-002"

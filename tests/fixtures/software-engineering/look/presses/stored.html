@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A banner whose dismissal is stored</title>
+<style>body { margin: 0; font: 16px sans-serif; }</style>
+</head>
+<body>
+<div id="banner">
+  <p>We have moved the shop.</p>
+  <button type="button" id="dismiss">Dismiss</button>
+</div>
+<button type="button" onclick="this.textContent = 'Other, pressed'">Other</button>
+<script>
+  const banner = document.getElementById("banner");
+  if (localStorage.getItem("dismissed")) banner.remove();
+  document.getElementById("dismiss").addEventListener("click", () => {
+    localStorage.setItem("dismissed", "yes");
+    banner.remove();
+  });
+</script>
+</body>
+</html>

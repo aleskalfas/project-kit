@@ -3,9 +3,9 @@
 
 A report holds the faults the page fails on, what it lists without failing, the pictures it
 saved and how long the run took. Its outcome is one of `OUTCOMES`: `passed` with no fault,
-`failed` with one, and `not-looked-at` where no browser could run, which never counts as
-passed. `document` gives it in the form the capability's README states, version
-`SCHEMA_VERSION`.
+`failed` with one, and `not-looked-at` where no browser could run, or the look could not go
+on, which never counts as passed. `document` gives it in the form the capability's README
+states, version `SCHEMA_VERSION`.
 """
 
 from __future__ import annotations
@@ -36,6 +36,7 @@ NOTHING = "nothing"
 #: Why a button or a link was not pressed.
 HIDDEN = "hidden"
 OUTSIDE_WINDOW = "outside-window"
+CLIPPED = "clipped"
 DISABLED = "disabled"
 LEFT_OUT = "left-out"
 SAME_ADDRESS = "same-address"
@@ -97,11 +98,13 @@ class Untried:
     size: str
     links: int
     fields: int
+    frames: int
 
 
 @dataclass(frozen=True)
 class Stop:
-    """Why no browser could run: what stopped it and what it said."""
+    """Why the page was not looked at: what stopped the browser and what it said, or what
+    stopped the look in a browser that ran."""
 
     text: str
     sandboxed: bool
@@ -171,13 +174,17 @@ class Report:
         )
         lines += _section(
             "Untried",
-            [f"{u.size}: {u.links} other links, {u.fields} fields" for u in self.untried],
+            [
+                f"{u.size}: {u.links} other links and {u.fields} fields, untried;"
+                f" {u.frames} frames, whose content was not looked at"
+                for u in self.untried
+            ],
         )
         lines += _section(
             "Outside addresses asked for, refused, without which the page was seen",
             self.elsewhere,
         )
-        lines += _section("Dialogs a press opened, each accepted", self.dialogs)
+        lines += _section("Dialogs the page opened, each accepted", self.dialogs)
         lines += _section("Notes", self.notes)
         lines += _section(
             f"Pictures, in {self.pictures_folder}, to open and look at", self.pictures
@@ -195,7 +202,7 @@ def duration(seconds: float) -> str:
 _OUTCOME_WORDS = {
     PASSED: "passed",
     FAILED: "failed",
-    NOT_LOOKED_AT: "not looked at, since no browser could run",
+    NOT_LOOKED_AT: "not looked at",
 }
 
 _PRESS_WORDS = {SCROLLED: "only scrolled the page", NOTHING: "changed nothing"}

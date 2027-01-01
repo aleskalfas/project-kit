@@ -18,6 +18,9 @@ the other (point 7 there), so a fault found in one is looked for in the other.
 - **Every request held, from the first line.** Each new tab, window, frame and worker is held
   at its start until its requests are caught, then let run. Each request goes to the caller's
   answer: served from what it gives, or refused.
+- **Each tab in a context of its own,** so nothing one page stores, such as its local storage,
+  its cookies or a service worker, reaches a page opened after it. Closing the tab ends its
+  context, and every window a press opened in it.
 - **A throwaway profile,** in a folder under the one the caller names, removed at the end. It
   ends only the process group its own start made.
 
@@ -69,12 +72,16 @@ OPTIONS = (
     "--mute-audio",
 )
 
-#: The way out, closed: a proxy at port 0, where nothing listens; the machine's own addresses
-#: sent to it too, which Chrome otherwise sends around a proxy; and no direct connection that
-#: does not go through it, as a video call makes.
+#: The proxy all traffic goes to, at port 0, where nothing listens, and the rule that sends the
+#: machine's own addresses to it too, which Chrome otherwise sends around a proxy.
+PROXY = "http://127.0.0.1:0"
+PROXY_BYPASS = "<-loopback>"
+
+#: The way out, closed: the proxy, for the browser and each context that names none of its
+#: own; and no direct connection that does not go through it, as a video call makes.
 WAY_OUT = (
-    "--proxy-server=http://127.0.0.1:0",
-    "--proxy-bypass-list=<-loopback>",
+    f"--proxy-server={PROXY}",
+    f"--proxy-bypass-list={PROXY_BYPASS}",
     "--webrtc-ip-handling-policy=disable_non_proxied_udp",
 )
 
@@ -236,24 +243,31 @@ class Browser:
         self._end()
 
     def open_tab(self, width: int, height: int, *, mobile: bool) -> Tab:
-        """A new tab, `width` by `height` pixels, taking touch where `mobile`. It is held at
-        its start until its requests are caught, and shows nothing yet."""
-        target = self.call("Target.createTarget", url="about:blank")["targetId"]
-        if not self.holds:
-            session = self.call("Target.attachToTarget", targetId=target, flatten=True)
-            self._attached(session["sessionId"], target, "page", waiting=False)
-        session_id = self._wait_for_session(target)
-        tab = Tab(self, session_id, target)
-        tab.size(width, height, mobile=mobile)
+        """A new tab, `width` by `height` pixels, taking touch where `mobile`, in a context of
+        its own that starts empty. It is held at its start until its requests are caught, and
+        shows nothing yet. `Tab.close` ends it."""
+        way_out = {"proxyServer": PROXY, "proxyBypassList": PROXY_BYPASS} if self.holds else {}
+        context = self.call("Target.createBrowserContext", **way_out)["browserContextId"]
+        try:
+            self.call("Browser.setDownloadBehavior", behavior="deny", browserContextId=context)
+            target = self.call("Target.createTarget", url="about:blank", browserContextId=context)[
+                "targetId"
+            ]
+            if not self.holds:
+                session = self.call("Target.attachToTarget", targetId=target, flatten=True)
+                self._attached(session["sessionId"], target, "page", waiting=False)
+            tab = Tab(self, self._wait_for_session(target), target, context)
+            tab.size(width, height, mobile=mobile)
+        except Refused:
+            self.end_context(context)
+            raise
         return tab
 
-    def close_others(self, keep: str) -> None:
-        """Close every page target but `keep`, such as a window a press opened."""
-        for target in self.call("Target.getTargets")["targetInfos"]:
-            if target["type"] == "page" and target["targetId"] != keep:
-                # A window may close itself between the list and the call.
-                with contextlib.suppress(Refused):
-                    self.call("Target.closeTarget", targetId=target["targetId"])
+    def end_context(self, context: str) -> None:
+        """End a context, and every tab and window in it."""
+        # A context the browser already ended is no fault of the caller's.
+        with contextlib.suppress(Refused):
+            self.call("Target.disposeBrowserContext", browserContextId=context)
 
     def call(
         self,
@@ -540,6 +554,11 @@ class Tab:
     browser: Browser
     session: str
     target: str
+    context: str
+
+    def close(self) -> None:
+        """Close the tab, and end its context with every window a press opened in it."""
+        self.browser.end_context(self.context)
 
     def size(self, width: int, height: int, *, mobile: bool) -> None:
         self.call(
@@ -593,8 +612,11 @@ class Tab:
         self.call("Input.dispatchTouchEvent", type="touchStart", touchPoints=point)
         self.call("Input.dispatchTouchEvent", type="touchEnd", touchPoints=[])
 
-    def click(self, x: float, y: float) -> None:
+    def hover(self, x: float, y: float) -> None:
         self.call("Input.dispatchMouseEvent", type="mouseMoved", x=x, y=y)
+
+    def click(self, x: float, y: float) -> None:
+        self.hover(x, y)
         for kind in ("mousePressed", "mouseReleased"):
             self.call("Input.dispatchMouseEvent", type=kind, x=x, y=y, button="left", clickCount=1)
 

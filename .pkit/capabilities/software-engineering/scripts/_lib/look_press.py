@@ -1,0 +1,192 @@
+"""One press of one candidate at one size, on a page opened afresh for it
+([software-engineering:DEC-022-page-looked-at-in-browser] point 2).
+
+1. **A fresh page.** The page opens in a tab of its own, whose browser context starts empty, so
+   nothing an earlier press stored, such as local storage or a service worker, reaches it.
+2. **The same candidate.** It is found again by its name, its link and its place among those
+   that share both, never by its place in the page alone. Where it is not there at once, the
+   page is scrolled down, a window at a time, as a page that adds a part once it is scrolled to
+   needs. Where it is still not there, it is listed as gone.
+3. **Checked first.** Scrolled into the window's middle, it is pressed only where it is inside
+   the window, drawn more than a pixel across and covered by nothing. A further link to an
+   address a press already took is only checked for cover.
+4. **Pressed,** by a finger on a phone and a mouse on a computer, which first rests on it, so
+   what its hover shows is in the picture before the press too.
+5. **Compared.** The page after the scroll is compared with the page after the press, by what
+   it holds and by the window's picture. A press that changed what it holds, or that changed
+   the picture without scrolling, changed the page. A press that scrolled changed it too where
+   putting the scroll back leaves the picture changed, as a link that shows a part by the `#`
+   does. One that changed the page gets a picture of the window, and the layout is read again
+   for text the press revealed.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from _lib import look_page as page
+from _lib import look_report as rep
+from _lib.browser import Browser, Tab
+
+#: Seconds a press, or a scroll, is given to take effect before the page is read again.
+AFTER_PRESS = 0.3
+AFTER_SCROLL = 0.15
+
+#: The most windows a page is scrolled down to find a candidate again.
+WINDOWS_AT_MOST = 40
+
+#: What a script error or a dialog is heard as: the size, then what was happening.
+ON_LOADING = "on loading"
+
+
+@dataclass
+class Presser:
+    """What each press at one size shares: the browser, the page's address, where pictures go,
+    the report they go in, the links already pressed and each span of text found running off a
+    side, by its text and side. `hear` is told the size and what is happening, for each script
+    error and dialog the browser reports meanwhile."""
+
+    browser: Browser
+    size: rep.Size
+    address: str
+    pictures: Path
+    report: rep.Report
+    hear: Callable[[str, str], None]
+    off_found: set[tuple[str, str]] = field(default_factory=lambda: set())
+    pressed_links: set[str] = field(default_factory=lambda: set())
+
+    def press(self, candidate: page.Candidate) -> None:
+        """Press `candidate` once, on a page opened for it alone, and report what it did."""
+        size = self.size
+        tab = self.browser.open_tab(size.width, size.height, mobile=size.phone)
+        try:
+            self.hear(size.label, ON_LOADING)
+            tab.open(self.address)
+            self._press_in(tab, candidate)
+        finally:
+            tab.close()
+
+    def _press_in(self, tab: Tab, candidate: page.Candidate) -> None:
+        where = self._checked_place(tab, candidate)
+        if where is None:
+            return
+        if not self.size.phone:
+            tab.hover(where.x, where.y)
+            tab.settle(AFTER_SCROLL)
+        tab.ask(page.KEEP_SCROLL)
+        before = page.read_state(tab.ask(page.STATE))
+        before_picture = tab.picture()
+        self.hear(self.size.label, f"after pressing {candidate.name!r}")
+        if self.size.phone:
+            tab.touch(where.x, where.y)
+        else:
+            tab.click(where.x, where.y)
+        tab.settle(AFTER_PRESS)
+        after = page.read_state(tab.ask(page.STATE))
+        after_picture = tab.picture()
+        outcome = _outcome(before, after, before_picture != after_picture)
+        if outcome == rep.SCROLLED:
+            tab.ask(page.RESTORE_SCROLL)
+            tab.settle(AFTER_SCROLL)
+            if tab.picture() != before_picture:
+                outcome = rep.CHANGED
+        picture = None
+        if outcome == rep.CHANGED:
+            picture = self._save(after_picture)
+            self._revealed(tab, candidate)
+        self.report.presses.append(rep.Press(self.size.label, candidate.name, outcome, picture))
+
+    def _checked_place(self, tab: Tab, candidate: page.Candidate) -> page.Place | None:
+        """Where to press `candidate`, or None where it is listed as not pressed, or fails as
+        covered."""
+        if not _found_again(tab, candidate):
+            return self._unpressed(candidate, rep.GONE, "was not on a freshly opened page")
+        tab.settle(AFTER_SCROLL)
+        where = page.read_place(tab.ask(page.place(candidate)))
+        if not where.found:
+            return self._unpressed(candidate, rep.GONE, "was not on a freshly opened page")
+        if where.clipped:
+            return self._unpressed(
+                candidate,
+                rep.CLIPPED,
+                "is drawn no more than a pixel across, as a link kept out of sight until it"
+                " has the focus is",
+            )
+        if not where.inside:
+            return self._unpressed(
+                candidate,
+                rep.OUTSIDE_WINDOW,
+                "lies outside the window, as a link kept there until it has the focus does",
+            )
+        if where.covered is not None:
+            covered = f"{candidate.name!r} is covered by {where.covered}"
+            self.report.faults.append(rep.Fault(rep.COVERED, self.size.label, covered))
+            return None
+        if candidate.link in self.pressed_links:
+            return self._unpressed(
+                candidate,
+                rep.SAME_ADDRESS,
+                "leads where an earlier link leads, so it was only checked for cover",
+            )
+        if candidate.link is not None:
+            self.pressed_links.add(candidate.link)
+        return where
+
+    def _unpressed(self, candidate: page.Candidate, reason: str, text: str) -> None:
+        self.report.unpressed.append(rep.Unpressed(self.size.label, candidate.name, reason, text))
+
+    def _revealed(self, tab: Tab, candidate: page.Candidate) -> None:
+        """Each span of text the press revealed that runs off a side, not found before."""
+        tab.ask(page.ANIMATIONS_DONE)
+        layout = page.read_layout(tab.ask(page.layout(self.size.width, self.size.phone)))
+        for off in layout.off:
+            if (off.text, off.side) in self.off_found:
+                continue
+            self.off_found.add((off.text, off.side))
+            self.report.faults.append(
+                rep.Fault(
+                    rep.TEXT_OFF_SIDE,
+                    self.size.label,
+                    f"after pressing {candidate.name!r}, {off_side_text(off)}",
+                )
+            )
+
+    def _save(self, picture: bytes) -> str:
+        prefix = f"{self.size.slug}-press-"
+        taken = sum(1 for name in self.report.pictures if name.startswith(prefix))
+        name = f"{prefix}{taken + 1:02d}.png"
+        (self.pictures / name).write_bytes(picture)
+        self.report.pictures.append(name)
+        return name
+
+
+def off_side_text(off: page.OffSide) -> str:
+    return f"text runs {off.by} pixels off the {off.side} side: {off.text!r}"
+
+
+def _found_again(tab: Tab, candidate: page.Candidate) -> bool:
+    """Whether `candidate` is on the page, scrolled into the window's middle, scrolling down
+    to find it where the page adds it only once its place is scrolled to."""
+    if tab.ask(page.bring_into_view(candidate)):
+        return True
+    top = 0.0
+    for _window in range(WINDOWS_AT_MOST):
+        heights = tab.ask(page.HEIGHTS)
+        if top + float(heights["window"]) >= float(heights["page"]) - 1:
+            return False
+        top += float(heights["window"])
+        tab.ask(page.scroll_to(top))
+        tab.settle(AFTER_SCROLL)
+        if tab.ask(page.bring_into_view(candidate)):
+            return True
+    return False
+
+
+def _outcome(before: page.State, after: page.State, picture_changed: bool) -> str:
+    if before.content != after.content:
+        return rep.CHANGED
+    if before.scroll != after.scroll:
+        return rep.SCROLLED
+    return rep.CHANGED if picture_changed else rep.NOTHING
