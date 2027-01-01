@@ -28,13 +28,13 @@ Say the barista pressed water through the coffee with a lever on the Gaggia Clas
   - one single thing, such as the E61 in a museum;
   - a device built into others, such as a brewing group.
 - **Two ties join them, each with its source:** *is one of*, as the museum's machine is one of the Faema E61, and *was built into*, as the brewing group was built into a machine.
-- **A fact is shown across one tie, never two:** between a model and the one it is one of, either way, and from a device to what it was built into, never back. It always says whose it is, and is not counted as the model's own.
-- **The person chooses which are compared.** The list is one file. Of the list, an element's link rests on the entries of the models it names, and only on whether each is set aside (refinement per [product-development:DEC-016-elements-take-after]). A later link of a shaping point or a choice that flags would rest on that model's entry alone.
+- **A fact goes down *is one of*, through any number of ties,** and is shown under the model's own, by the name of the model it is of (refinement per [product-development:DEC-021-levels-of-both-models]). Up, it is shown across one tie, as an example. So it is from a device to what it was built into, never back. What came up, or from a device, goes no further. It always says whose it is, and is not counted as the model's own.
+- **The person chooses which are compared.** The list is one file. Of the list, an element's link rests on the entries of the models it names, and only on whether each is set aside (refinement per [product-development:DEC-016-elements-take-after]), and, through *is one of*, on what comes down to it (refinement per [product-development:DEC-021-levels-of-both-models]). A later link of a shaping point or a choice that flags would rest on that model's entry alone.
 - **One set aside** is read as the one that takes its place. Where none does, what names it stands with *of models not compared*.
 
 ### 2. Which model it is of
 
-- **A statement names its models,** or reads *model not said* where its source names none. It never reads as true of all. That a model had no such thing takes a statement too.
+- **A statement names its models,** or reads *model not said* where its source names none. It never reads as true of all. That a model had no such thing takes a statement too, kept at the thing itself, as *had none* (refinement per [product-development:DEC-021-levels-of-both-models]).
 - **A mark names its models.** *Does not apply* that names none holds for every model, those added later too.
 - **A field picture names the models it shows,** on the person's word. The guide proposes them from the caption, the page, or a maker's plate the picture viewer read, never from what it only recognised.
 - ***Not asked yet*** is what a picture, a statement or a *not found* reads until the person was asked, as one from before the first model. A compared model a part says nothing of reads *not written yet*.
@@ -42,7 +42,7 @@ Say the barista pressed water through the coffee with a lever on the Gaggia Clas
 
 ### 3. A control, by its pieces and what each did
 
-- **A used thing may name the used things it was made of,** its *pieces*, in the order they worked, one level deep. Pressing the water is made of what the barista moved, what pushed the water and what showed the pressure. A piece may be something nobody touched, such as a pump, may belong to several controls, and may stand at another place.
+- **A used thing may name the used things it was made of,** its *pieces*, in the order they worked. A piece may have pieces of its own (refinement per [product-development:DEC-020-two-linked-models]). Pressing the water is made of what the barista moved, what pushed the water and what showed the pressure. A piece may be something nobody touched, such as a pump, may belong to several controls, and may stand at another place.
 - **What did the same job in the same control is one,** a lever in one model and a switch in another. Where one model had two for one purpose, as a button and the hand wheel for when its motor failed, they stay two.
 - **Named for what it did,** in words anyone knows. The trade's word, and what each model called it, stand beside the name, each with its source.
 - **What is said at a piece is not said again at the control.** A picture stands at the piece it shows. Where none shows what people worked, the page says so.
@@ -54,9 +54,9 @@ Say the barista pressed water through the coffee with a lever on the Gaggia Clas
 
 The page of field places gains two views once the product's list holds a model, and each leads to the other. Any used thing can be compared, a called order too.
 
-- **A table on top:** a line for each used thing that is no piece of another, against each compared model.
-  - It counts one row for each piece and one for what went wrong with the whole or, for a thing of no pieces, one for each of its parts but what it was for.
-  - A row is known once it holds a statement of the model's own that is not contested (refinement per [product-development:DEC-017-field-places-reviewed]). One that holds only what comes through a tie is counted apart: "3 of 5, and 1 through a tie".
+- **A table on top:** a line for each used thing that has pieces or is no piece of another (refinement per [product-development:DEC-020-two-linked-models]), against each compared model.
+  - It counts one row for each piece directly its own (refinement per [product-development:DEC-020-two-linked-models]) and one for what went wrong with the whole or, for a thing of no pieces, one for each of its parts but what it was for.
+  - A row is known once it holds a statement of the model's own that is not contested (refinement per [product-development:DEC-017-field-places-reviewed]). One that holds only what comes down, or only what comes from a device, is counted apart, each by its name: "3 of 5, 1 in general, 1 from a device built in". What came up is not counted (refinement per [product-development:DEC-021-levels-of-both-models]).
   - A row that does not apply to the model is left out, and pictures do not count.
 - **By control:** its purpose, how its pieces worked together, then piece by piece the compared models beside one another, with their pictures. It ends with *said of no named model* and *of models not compared*.
 - **By model:** all that is known of it, control by control, and at the end what is still missing to build it, down to each part of each piece.
@@ -64,7 +64,7 @@ The page of field places gains two views once the product's list holds a model, 
 
 ### 5. Written as a place is
 
-- **The guide drafts, the person's yes writes** (DEC-012 point 3), from what the reports already say first. So it is with models and ties, each shown beside its passage, since no fact review judges them (refinement per [product-development:DEC-017-field-places-reviewed]).
+- **The guide drafts, the person's yes writes** (DEC-012 point 3), from what the reports already say first. So it is with models and ties, each shown beside its passage, since no fact review judges them (refinement per [product-development:DEC-017-field-places-reviewed]), save *is one of*, which the fact reviewer judges (refinement per [product-development:DEC-021-levels-of-both-models]).
 - **The researcher names the exact model** of each finding, as its source does, and what each piece of a thing did.
 - **What waits, waits together.** A list of models with a tie from a report that waits, waits with it, and so does a place that names a model or a used thing not yet committed.
 - **Without a model in the list,** nothing here is asked.
@@ -73,7 +73,7 @@ The page of field places gains two views once the product's list holds a model, 
 ## Rationale
 
 - **Why ties.** Without them, a fact of one museum's machine is either lost to its type or passed off as the whole type's.
-- **Why one, never two.** A brewing group fitted later into the museum's machine would otherwise become a fact of every E61.
+- **Why one, never two.** A brewing group fitted later into the museum's machine would otherwise become a fact of every E61. So what came up goes no further (refinement per [product-development:DEC-021-levels-of-both-models]).
 
 ### Alternatives considered
 
@@ -122,7 +122,7 @@ It lands no earlier than DEC-012 and DEC-013, whose words it changes.
 ### Not decided here
 
 - Links from a product's shaping points or choices to a model or a used thing; an element's are decided (refinement per [product-development:DEC-016-elements-take-after]).
-- Pieces that are made of pieces, and which model each thing is of in a picture that shows several: such a picture stands under each model it names.
+- Which model each thing is of in a picture that shows several: such a picture stands under each model it names.
 - From which year, or in which machines, a device was built in.
 
 ### What follows in the build

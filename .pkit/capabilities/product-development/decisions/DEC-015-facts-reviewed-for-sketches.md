@@ -27,7 +27,7 @@ This says how well a fact is backed, never that it is true. A wrong source still
 ### 1. Which sketches are reviewed
 
 - **Each request says which it is:** *how it was*, or *an idea*. The command writes none that does not, and the proposal shows it in a line. Where an idea names a model or a field picture, the proposal warns that it is not reviewed.
-- **How it was** says which elements are real, and of each the real thing it shows, by a plain name such as "steam knob", with the models meant, where the field has any ([product-development:DEC-014-models-of-a-field]). Once a field place holds that thing, the request names it there instead. Only claims on real elements are judged.
+- **How it was** says which elements are real, and of each the used thing of a field place it shows, with the models meant, where the field has any ([product-development:DEC-014-models-of-a-field]). One that no field place holds is written there first (refinement per [product-development:DEC-020-two-linked-models]). Only claims on real elements are judged.
 - **A sketch of the person's own idea** is not reviewed. The product may differ freely from any real thing.
 - **A redraw** keeps what the sketch is, and is reviewed again.
 
@@ -51,8 +51,8 @@ This says how well a fact is backed, never that it is true. A wrong source still
 
 ### 4. Then it judges
 
-- **One run** gets the readings, the proposal with its claims numbered by the command, and the descriptions of the field pictures it names. The proposal is every word the sketcher will be given that concerns a real element: of elements, frames, states, notes, annotations, pictures, and what a redraw changes or brings along.
-- **One verdict for each claim:** *holds*, *says more* than its source, *contradicted*, *of another model*, or *no source*. For what the proposal lacks, *left out*. Each but *no source* names an answer.
+- **One run** gets the readings, the proposal with its claims numbered by the command, and the descriptions of the field pictures it names. The proposal is every word the sketcher will be given that concerns a real element: of elements, for a real one the research model's words its request brings (refinement per [product-development:DEC-020-two-linked-models]), of frames, states, notes, annotations, pictures, and what a redraw changes or brings along.
+- **One verdict for each claim:** *holds*, *says more* than its source, *contradicted*, *of another model*, or *no source*. For what the proposal lacks, *left out*. Each but *no source* names an answer. A claim on one model that only a source on a more general one tells *says more*, unless its words say whose it is (refinement per [product-development:DEC-021-levels-of-both-models]).
 - **Where answers disagree,** the worst verdict stands, and both quotes are shown.
 - **A claim with no verdict,** or one that names no answer, is shown as *not judged*, never as holding.
 
@@ -67,13 +67,13 @@ This says how well a fact is backed, never that it is true. A wrong source still
 ### 6. After it is drawn
 
 - **One run judges the finished pictures.** It gets them with the proposal, the answers, the findings, and what the sketcher says nobody described. It says of each picture what it shows before it compares.
-- **It looks for** a picture that shows something else than the words, a control that seems to have fewer values than it had, and a guess drawn as if it were known.
+- **It looks for** a picture that shows something else than the words, a control that seems to have fewer values than it had, a guess drawn as if it were known, and a thing shown acting on another where the proposal does not say so (refinement per [product-development:DEC-020-two-linked-models]).
 - **The guide sends the findings with the pictures,** and proposes a redraw where one matters. Without pictures or answers, the sketch says *pictures not reviewed*, and why.
 
 ### 7. What is kept
 
 - **Each review in a file beside its request,** with the answers it rests on, each with its quote, its source and its model, and the person's whys. It never points into a reading. Until the request is written, it waits in the agent workspace.
-- **Shown with the sketch,** wherever the capability shows it: how many claims held, what stayed open, whether it was reviewed, and how many passages are newer. A request written before this record says *not asked*.
+- **Shown with the sketch,** wherever the capability shows it: how many claims held, what stayed open, whether it was reviewed, and how many passages are newer. The page a person is shown has the evidence itself (refinement per [product-development:DEC-018-layers-of-a-sketch]). A request written before this record says *not asked*.
 - **The sketcher reads neither a review nor a reading,** since both quote the web ([product-development:DEC-007-sketching-elements] point 10).
 
 ### 8. What it costs
@@ -105,7 +105,6 @@ Planned next, each with a decision of its own:
 
 - each passage compared with its page when research saves it
 - a second search where one source alone stands behind something that matters
-- marks on the drawing itself for what is not known
 
 ## Implications
 

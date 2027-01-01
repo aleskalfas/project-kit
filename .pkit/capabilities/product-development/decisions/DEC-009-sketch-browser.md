@@ -44,7 +44,7 @@ Say a sketcher saves a panel whose dial is too small to read. The check opens th
 
 ### 3. What a page may reach
 
-- **Nothing but itself, held three ways.** The page opened is a copy of what the save would write, the policy first. The browser is started so that it resolves no name and reaches no address, the machine's own included. And the module refuses, and names as a finding, each request but the first load of the page's own file and `data:` addresses.
+- **Nothing but itself, held three ways.** The page opened is a copy of what the save would write, the policy first, or, for a picture with the evidence or the origin, the page a command built, its own policy first (refinement per [product-development:DEC-018-layers-of-a-sketch]). The browser is started so that it resolves no name and reaches no address, the machine's own included. And the module refuses, and names as a finding, each request but the first load of the page's own file and `data:` addresses.
 - **Every window, frame and worker is held before it runs.** A new window is closed and is a finding. So are a download, a reload, and any move of the page, `about:blank` included.
 - **Shown by a test, not assumed:** a planted page tries a fetch, a socket, a peer connection, a name lookup, a new window and a reload, against a listener on the machine, which must hear nothing.
 - **A page's messages are data.** What it writes to the console or shows in a dialog is reported as text, never followed. A dialog is closed unanswered.
