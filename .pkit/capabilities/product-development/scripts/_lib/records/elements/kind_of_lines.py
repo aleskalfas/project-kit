@@ -8,8 +8,9 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from _lib.common.model import Holdings, Record
+from _lib.common.phrasing import count
 from _lib.records.elements import elements, kind_of, taken_over
-from _lib.records.elements.taken_over import Part, Whole
+from _lib.records.elements.taken_over import Part, Tree, Whole
 
 
 def of_element(held: Holdings, element_id: str, record: Record) -> list[str]:
@@ -20,7 +21,7 @@ def of_element(held: Holdings, element_id: str, record: Record) -> list[str]:
     lines = [f"  a kind of: {general or 'nothing'}"]
     if whole.kind_of:
         lines.append("  its parts, with those it takes over:" if whole.parts else "  no parts")
-        lines += _parts(whole.parts, "    ")
+        lines += _parts(whole.parts, "    ", set())
         lines += [f"  leaves out: {each}" for each in whole.leaves_out]
     lines += [f"  in place of: {each}" for each in kind_of.REPLACED.ids(record.data)]
     if kind_of.is_not_built(record.data):
@@ -38,9 +39,10 @@ def of_product(held: Holdings, product: str, indent: str) -> list[str]:
         if kind_of.GENERAL.ids(record.data) and not elements.is_retired(record.data)
     ]
     lines = [f"{indent}which elements are a kind of another:"] if found else []
+    tree = Tree.of(held, product)
     for whole in found:
         lines.append(f"{indent}  {whole.element} is a kind of {', '.join(whole.kind_of[:1])}")
-        lines += [f"{indent}    {each}" for each in _differing(whole)]
+        lines += [f"{indent}    {each}" for each in _differing(tree, whole)]
     return lines
 
 
@@ -49,7 +51,7 @@ def told_from(said_from: str | None) -> str:
     return f", taken over from {said_from}" if said_from else ""
 
 
-def _differing(whole: Whole) -> Iterable[str]:
+def _differing(tree: Tree, whole: Whole) -> Iterable[str]:
     """What the element `whole` says itself that its general one does not."""
     for part in whole.parts:
         if part.taken_from is None and not elements.is_retired(part.record.data):
@@ -58,16 +60,34 @@ def _differing(whole: Whole) -> Iterable[str]:
                 if part.in_place_of
                 else f"{part.element} added"
             )
+        yield from _replacing(tree, whole.element, part)
     for each in whole.leaves_out:
         yield f"without {each}"
 
 
-def _parts(parts: Iterable[Part], indent: str) -> Iterable[str]:
+def _replacing(tree: Tree, kind: str, part: Part) -> Iterable[str]:
+    """Each part deeper within `part`, one of the element `kind`'s own, that stands in place of one
+    `kind` would take over. One that does so for another kind, which lies in `kind`, is told at
+    that."""
+    for each in part.parts if part.taken_from is None else ():
+        retired = elements.is_retired(each.record.data)
+        if each.taken_from is None and not retired and tree.replaces_in(each.element) == kind:
+            yield f"{each.element} in place of {each.in_place_of}"
+        yield from _replacing(tree, kind, each)
+
+
+def _parts(parts: Iterable[Part], indent: str, told: set[int]) -> Iterable[str]:
+    """A line for each of `parts` and of theirs, at any depth. The parts of one told before, by what
+    was `told`, are only counted."""
     for part in parts:
         instead = f", in place of {part.in_place_of}" if part.in_place_of else ""
         retired = _retired(part.record)
-        yield f"{indent}{part.element}{retired}{instead}{told_from(part.taken_from)}"
-        yield from _parts(part.parts, f"{indent}  ")
+        named = f"{indent}{part.element}{retired}{instead}{told_from(part.taken_from)}"
+        if taken_over.told_before(part.parts, told):
+            yield f"{named}, its {count(len(part.parts), 'part', 'parts')} listed above"
+        else:
+            yield named
+            yield from _parts(part.parts, f"{indent}  ", told)
 
 
 def _retired(record: Record | None) -> str:

@@ -10,13 +10,15 @@ from collections.abc import Collection, Iterable, Mapping
 
 from _lib.common import ids
 from _lib.common.model import Holdings, Record
-from _lib.common.phrasing import count
+from _lib.common.phrasing import count, line
 from _lib.common.plain_text import one_line
 from _lib.real_use.origins import left_out, origins
 from _lib.real_use.origins.left_out import LeftOut
-from _lib.real_use.origins.on_word import OnWord
+from _lib.real_use.origins.on_word import OnWord, Reworded
 from _lib.real_use.origins.origins import Extent, Kept, Origin
+from _lib.real_use.persons_yes import Yes
 from _lib.real_use.places import field_place_lines
+from _lib.real_use.takes_after.takes_after import Dropped
 from _lib.records.elements import elements
 
 #: How each extent reads.
@@ -141,6 +143,20 @@ def _what(origin: Origin) -> str:
 # --- what the commands ask and say ----------------------------------------------------------------
 
 
+def then(before: Mapping[str, Origin], after: Mapping[str, Origin]) -> str:
+    """Where each element that `after` has come from elsewhere than `before` has it then comes from:
+    a sentence for each, as a question says them; nothing where none does. One that only takes after
+    fewer or other real things comes from as much of them as it did."""
+    return " ".join(
+        f"Where `{element_id}` comes from then reads: "
+        f"{line(f'{TOLD[each.extent]}{_whose(each)}{_what(each)}').rstrip(',')}."
+        for element_id, each in after.items()
+        if element_id not in before
+        or (before[element_id].extent, before[element_id].taken_from)
+        != (each.extent, each.taken_from)
+    )
+
+
 def invented_said(element_id: str, new: str | None) -> str:
     """That an element is invented, or what is new in it, as a question puts it."""
     return f"`{element_id}`, {_new(new)}"
@@ -185,14 +201,19 @@ def _dropped(word: OnWord) -> str:
     gone = word.dropped
     if gone is None:
         return ""
-    return f", dropped because {one_line(gone.why)} ({gone.by}, {gone.moment})"
+    return f", dropped because {one_line(gone.why)} ({_signed(gone)})"
+
+
+def _signed(yes: Yes | Dropped | Reworded) -> str:
+    """Who gave a yes, and the moment."""
+    return f"{one_line(yes.by)}, {one_line(yes.moment)}"
 
 
 def _told(word: OnWord, indent: str) -> Iterable[str]:
     """On whose word an entry was written and since when, and each change of its words, the latest
     last."""
     if word.given is not None:
-        yield f"{indent}written on the word of: {word.given.by}, {word.given.moment}"
+        yield f"{indent}written on the word of: {_signed(word.given)}"
     for each in word.changes:
-        yield f"{indent}changed, because {one_line(each.why)} ({each.by}, {each.moment})"
+        yield f"{indent}changed, because {one_line(each.why)} ({_signed(each)})"
         yield f"{indent}  before: {one_line(each.before) if each.before else 'nothing named'}"

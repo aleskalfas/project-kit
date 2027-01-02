@@ -24,9 +24,10 @@ const comesBriefly = origin => origin && note(origin.extent === 'not-said' ? [si
 const leftOut = given => items(given.map(each => item({ name: capital(each.thing), marks: each.set_aside && [' ', tag('set aside')] },
   whole(each.because ? `Why: ${each.because}` : 'No reason was given.'), fieldTells(each.used_thing))));
 
-/* the parts of a kind, each with how it stands there, over its own */
+/* the parts of a kind, each with how it stands there, over its own; where those stand in the list already, how many they are */
 const standsAs = part => part.from ? note('As it is in ', link(part.from)) : part.in_place_of ? note('In place of ', link(part.in_place_of)) : part.added && note('Added here');
-const kindParts = parts => items(parts.map(part => [thing(part.id, {}, standsAs(part)), part.parts.length > 0 && inside(kindParts(part.parts))]));
+const listedAbove = many => many > 0 && note(many === 1 ? 'Its one part is listed above, where it first stands' : `Its ${many} parts are listed above, where it first stands`);
+const kindParts = parts => items(parts.map(part => [thing(part.id, {}, standsAs(part), listedAbove(part.not_repeated)), part.parts.length > 0 && inside(kindParts(part.parts))]));
 const partsOfKind = it => it.parts && section('Its parts',
   it.parts.length ? kindParts(it.parts) : note('It has none.'),
   it.leaves_out.length > 0 && group('Left out here', briefly(it.leaves_out)));
