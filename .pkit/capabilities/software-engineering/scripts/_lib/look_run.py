@@ -7,11 +7,12 @@ At each of `look_report.SIZES`, in a tab whose browser context starts empty:
    whether a phone shrinks it to fit. Each error its scripts throw on loading is a fault.
 2. **The whole page is taken** while scrolling down it, a window at a time, in bands that
    overlap by `OVERLAP` of the window. What scrolls is the document or, where it does not,
-   the largest box inside it that does and lies in no other that does; each other box that
-   scrolls and fills much of the window gets a note. Each band is the window's height, under
-   `BAND_LIMIT` pixels, since a harness may shrink a longer picture past reading, and the
-   scroll lets a page draw a part only when it is scrolled to. The layout is then read again,
-   for what the scroll drew.
+   the largest box inside it that does and lies in no other that does, asked again at each
+   band while it is the document or a box no longer on the page; once the page is taken, each
+   other box that scrolls and fills much of the window gets a note. Each band is the window's
+   height, under `BAND_LIMIT` pixels, since a harness may shrink a longer picture past
+   reading, and the scroll lets a page draw a part only when it is scrolled to. The layout is
+   then read again, for what the scroll drew.
 3. **Each button, and each link that stays on the page, is pressed once,** each on a page
    opened afresh for it (`look_press`).
 
@@ -120,10 +121,12 @@ def _one_size(presser: Presser, icons: set[str]) -> None:
     try:
         presser.hear(size.label, ON_LOADING)
         tab.open(presser.address)
+        opened = time.monotonic()
         loaded = _read_layout(tab, size)
         _whole_page(tab, size, presser.pictures, report)
         drawn = _read_layout(tab, size)
         found = page.read_candidates(tab.ask(page.CANDIDATES))
+        presser.found_within = time.monotonic() - opened
     finally:
         tab.close()
     icons.update(loaded.icons | drawn.icons)
@@ -160,13 +163,24 @@ def _not_to_press(candidate: page.Candidate, left_out: Mapping[str, str]) -> tup
 
 
 def _whole_page(tab: Tab, size: rep.Size, pictures: Path, report: rep.Report) -> None:
-    """Take the whole page in overlapping bands, scrolling down what scrolls it."""
+    """Take the whole page in overlapping bands, scrolling down what scrolls it, then note
+    each other box that scrolls, as the page stands once taken."""
     assert size.height <= BAND_LIMIT
+    ended = _bands(tab, size, pictures, report)
     scroller = page.read_scroller(tab.ask(page.SCROLLER))
     report.notes += [
         f"{size.label}: the content of {other} scrolls inside it, and only what it showed was taken"
         for other in scroller.others
     ]
+    if not ended:
+        report.notes.append(
+            f"{size.label}: the page is longer than {BANDS_AT_MOST} bands, so its end was not taken"
+        )
+
+
+def _bands(tab: Tab, size: rep.Size, pictures: Path, report: rep.Report) -> bool:
+    """Take the bands, and say whether they reached the page's end. What scrolls the page is
+    asked again at each band, so content that arrives after loading is reached."""
     top = 0.0
     for band in range(1, BANDS_AT_MOST + 1):
         tab.ask(page.scroll_to(top))
@@ -177,11 +191,9 @@ def _whole_page(tab: Tab, size: rep.Size, pictures: Path, report: rep.Report) ->
         heights = tab.ask(page.HEIGHTS)
         window = float(heights["window"])
         if top + window >= float(heights["page"]) - 1:
-            return
+            return True
         top += window * (1 - OVERLAP)
-    report.notes.append(
-        f"{size.label}: the page is longer than {BANDS_AT_MOST} bands, so its end was not taken"
-    )
+    return False
 
 
 def _layout_faults(

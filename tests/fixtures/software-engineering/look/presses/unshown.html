@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buttons that do not show until a press or a scroll</title>
+<style>
+  body { margin: 0; padding: 1rem; font: 16px sans-serif; }
+  .menu { opacity: 0; pointer-events: none; }
+  .menu.open { opacity: 1; pointer-events: auto; }
+  .panel { max-height: 0; overflow: hidden; }
+  .panel.open { max-height: 200px; }
+  .tall { height: 2400px; }
+  #top { position: fixed; right: 1rem; bottom: 1rem; visibility: hidden; }
+  #top.shown { visibility: visible; }
+</style>
+</head>
+<body>
+<button type="button" id="menu-toggle" aria-expanded="false">Menu</button>
+<nav class="menu" id="menu"><button type="button">Log out</button></nav>
+<button type="button" id="panel-toggle" aria-expanded="false">Contact</button>
+<div class="panel" id="panel"><button type="button">Call the shop</button></div>
+<div class="tall">The list of repairs.</div>
+<button type="button" id="top" aria-label="Back to top">Top</button>
+<script>
+  const toggle = (button, part) => button.addEventListener("click", () => {
+    const open = part.classList.toggle("open");
+    button.setAttribute("aria-expanded", String(open));
+  });
+  toggle(document.getElementById("menu-toggle"), document.getElementById("menu"));
+  toggle(document.getElementById("panel-toggle"), document.getElementById("panel"));
+  const backToTop = document.getElementById("top");
+  const show = () => backToTop.classList.toggle("shown", scrollY > 200);
+  addEventListener("scroll", show);
+  backToTop.addEventListener("click", () => scrollTo({ top: 0, behavior: "instant" }));
+</script>
+</body>
+</html>

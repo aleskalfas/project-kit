@@ -407,6 +407,68 @@ def test_a_page_that_scrolls_in_its_main_part_is_taken_to_its_end(tmp_path: Path
 
 
 @real_browser
+@pytest.mark.parametrize("page", ["late-inner-scroll.html", "redrawn-inner-scroll.html"])
+def test_a_main_part_filled_or_drawn_again_after_loading_is_taken_to_its_end(
+    tmp_path: Path, page: str
+):
+    """Neither main part is what scrolls the page, as it stands when the page has loaded: the
+    first has nothing to scroll yet, and the second is replaced by one drawn afresh."""
+    code, document = look(copy_of("presses", tmp_path) / page, tmp_path)
+    assert (code, document["notes"]) == (0, [])
+    pictures = tmp_path / document["pictures_folder"]
+    bands = sorted(name for name in document["pictures"] if name.startswith("360x740-page-"))
+    assert len(bands) >= 2
+    assert _holds_colour(pictures / bands[-1], DRAWN_WHEN_SEEN)
+
+
+@real_browser
+def test_a_button_drawn_by_or_inside_a_web_component_is_pressed_and_never_covered(
+    tmp_path: Path,
+):
+    """An icon drawn in its own shadow root inside a button, a custom element that is itself
+    the button, and a button whose text a slot shows. Each press changes the page."""
+    code, document = look(copy_of("presses", tmp_path) / "components.html", tmp_path)
+    assert (code, document["faults"], document["not_pressed"]) == (0, [], [])
+    assert len(document["presses"]) == 9
+    pressed = [press["name"] for press in document["presses"]]
+    assert (pressed.count("Save"), pressed.count("Send")) == (3, 3)
+    assert {press["outcome"] for press in document["presses"]} == {"changed"}
+
+
+@real_browser
+def test_a_button_that_does_not_show_is_listed_as_hidden_and_never_covered(tmp_path: Path):
+    """A closed menu that is transparent and takes no press, and a closed panel that clips its
+    content away, each hold a button. A fixed button shows only once the page is scrolled,
+    so it is pressed after a scroll down to it."""
+    code, document = look(copy_of("presses", tmp_path) / "unshown.html", tmp_path)
+    assert (code, document["faults"]) == (0, [])
+    reasons = sorted((item["name"], item["reason"]) for item in document["not_pressed"])
+    assert reasons == sorted([("Log out", "hidden"), ("Call the shop", "hidden")] * 3)
+    pressed = [press["name"] for press in document["presses"]]
+    assert pressed.count("Back to top") == 3
+
+
+@real_browser
+def test_a_button_drawn_just_after_loading_is_pressed_on_each_fresh_page(tmp_path: Path):
+    code, document = look(copy_of("planted", tmp_path) / "late-throws-on-press.html", tmp_path)
+    assert (code, kinds(document), document["not_pressed"]) == (1, {"script-error"}, [])
+    assert [fault["size"] for fault in document["faults"]] == list(SIZES)
+    assert all(fault["text"].startswith("after pressing 'Show', ") for fault in document["faults"])
+
+
+@real_browser
+def test_a_press_that_changes_only_what_a_web_component_holds_changed_the_page(
+    tmp_path: Path,
+):
+    """The row it adds lies below the window, so neither the window nor the scroll shows it."""
+    code, document = look(copy_of("presses", tmp_path) / "shadow-change.html", tmp_path)
+    assert (code, document["faults"]) == (0, [])
+    outcomes = [(press["name"], press["outcome"]) for press in document["presses"]]
+    assert outcomes == [("Add", "changed")] * 3
+    assert all(press["picture"] is not None for press in document["presses"])
+
+
+@real_browser
 @pytest.mark.parametrize("page", ["wide.html", "wide-unshrunk.html"])
 def test_a_page_wider_than_the_phone_fails_for_its_width_and_its_presses_land(
     tmp_path: Path, page: str

@@ -416,10 +416,10 @@ The software grows in pieces of work, each working end to end when it lands, as 
 - **The page** is an HTML file of the project, one a program wrote among them. The browser is handed only what lies in the page's folder, or in the wider folder `--folder` names. It gets them under an invented address, `https://look.invalid/`, so a script in parts, and a file a script reads, load as from a server. A link that leads out of the folder is refused.
 - **Three sizes:** a phone 360 by 740 pixels, a phone held sideways 780 by 340, and a computer 1200 by 800. A finger presses on the first two, and a mouse on the third.
 - **What it presses:**
-  - every visible button, as a screen reader calls one or as a part that folds open, inside a web component's open shadow root too
+  - every visible button, as a screen reader calls one or as a part that folds open, inside a web component's open shadow root too. What a web component or a slot draws inside a button counts as part of it, never as what covers it.
   - every link whose address differs from the page's own only after the `#`
   - each once at each size, on a freshly opened page whose storage starts empty, scrolled into the window's middle and checked for cover first
-  - each found again on that page by its name, never by its place alone. Where a part is added only once scrolled to, the command scrolls down the page to find it.
+  - each found again on that page by its name, never by its place alone. Where it does not show at once, the command waits as long as the first look at that size took to find it. Then it scrolls down the page, for a part added or shown only once scrolled to.
   - of several links to one address, only the first, the others only checked for cover
   - none that `--leave-out` names, with a reason the report shows
 - **It fails on:**
@@ -429,13 +429,18 @@ The software grows in pieces of work, each working end to end when it lands, as 
   - a button or such a link that something covers
   - a file of the folder the page asks for and cannot have. The `/favicon.ico` a browser asks for on its own counts only where the page names it.
 - **It lists, without failing:**
-  - each press that only scrolled, or changed nothing. It compares the page after the scroll into view with the page after the press. It compares them by what the page holds and by what the window shows.
+  - each press that only scrolled, or changed nothing. It compares the page after the scroll into view with the page after the press. It compares them by what the page holds, inside web components too, and by what the window shows.
   - each button or such a link not pressed, and why
   - how many other links, fields and frames each size shows, all untried. Nothing inside a frame is looked at.
   - each outside address the page asked for, refused, without which it was seen
-- **Why one is not pressed:** hidden until another press shows it. Or it lies outside the window. Or it is drawn no more than a pixel across, as a "Skip to the page" link is until it has the focus. Or it is disabled, left out by name, or a further link to an address already pressed.
+- **Why one is not pressed:**
+  - hidden until another press shows it, such as one that is transparent and takes no press, or that a box around it clips away. Or it still does not show on a freshly opened page, scrolled down it.
+  - it lies outside the window, or is drawn a pixel across, as a "Skip to the page" link is until it has the focus
+  - it is disabled, left out by name, or a further link to an address already pressed
 - **Pictures:**
-  - at each size, the whole page, taken while scrolling down it, in bands that overlap by an eighth of the window. What scrolls is the document, or where it does not scroll, the largest box inside it that does and lies in no other that does. Each other box that scrolls and fills a quarter of the window gets a note, since only what it shows is taken. Each band is the window's height, so under 1,568 pixels.
+  - at each size, the whole page, taken while scrolling down it, in bands that overlap by an eighth of the window. Each band is the window's height, so under 1,568 pixels.
+  - what scrolls, the document, or where it does not scroll, the largest box inside it that does and lies in no other that does. At each band it is chosen again while it is the document or a box gone from the page. So content that arrives after loading is taken.
+  - once the page is taken, a note for each other box that scrolls and fills a quarter of the window. Only what it shows is taken.
   - then the window after each press that changed more than the scroll
   - all in a folder under `.agent-workspace/software-engineering/look/`, which each run replaces, and the report names each
   - the folder named after the page's path from the repository's root, with each `/` written as `--`, such as `site--index.html`. For a page outside the repository, it is named after the page's file name alone.

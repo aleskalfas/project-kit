@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A web component whose press adds a row out of the window</title>
+<style>
+  body { margin: 0; padding: 1rem; font: 16px sans-serif; min-height: 3000px; }
+</style>
+</head>
+<body>
+<repair-list></repair-list>
+<script>
+  customElements.define("repair-list", class extends HTMLElement {
+    constructor() {
+      super();
+      const root = this.attachShadow({ mode: "open" });
+      root.innerHTML = '<button type="button">Add</button>'
+        + '<div style="height: 900px"></div><ul></ul>';
+      root.querySelector("button").addEventListener("click", () => {
+        const row = document.createElement("li");
+        row.textContent = "A new repair";
+        root.querySelector("ul").append(row);
+      });
+    }
+  });
+</script>
+</body>
+</html>
