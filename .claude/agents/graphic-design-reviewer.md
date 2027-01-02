@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:visual-communication
-# pkit-digest: sha256:5767f9c92f6e9781edb512a555026c3cdfb302043a05a64bf51040da6109c8e9
+# pkit-digest: sha256:e29e6c5eaafad35fdfa616f60cb4aa681f72b42b72cbd1baa38f5277a91ac01c
 # pkit-tool-access: tools: ["Read", "Glob", "Grep"]
 # pkit-overlay: {}
 name: graphic-design-reviewer
@@ -158,7 +158,7 @@ You own **no** paths. You write nothing in the repository.
 The step writes in a folder of `.pkit/capabilities/visual-communication/project/local/look/` for each renderer, unless your dispatcher names another folder:
 
 - **`<piece>/`** holds the SVG renderer's pages, which resvg drew.
-- **`<piece>.html/`** holds the HTML renderer's pages, which a browser drew, and each page file they were drawn from. A page file may hold several sizes, such as a desktop's and a phone's, each in every mode, and is named by the first key it serves. So an image's key need not be its page file's. You read the images, not the page file.
+- **`<piece>.html/`** holds the HTML renderer's pages, which a browser drew, and each page file they were drawn from. A page file may hold several sizes, such as a desktop's and a phone's, each in the modes the file holds (`.pkit/capabilities/visual-communication/outputs.md`, "Sizes" and "Modes"), and is named by the first key it serves. So an image's key need not be its page file's. You read the images, not the page file.
 
 Read all of these, and judge a page by its image above all:
 
