@@ -864,7 +864,7 @@ class _Emitter:
         and what its picture is made for (DEC-099 points 3 and 4). A picture that draws other
         words than the title says now is none of this title's, so the image shows none, and the
         title is painted."""
-        name, props = node.part.name, node.part.props
+        name = node.part.name
         element, overhang = parts[name], self._overhang(instance, node)
         if overhang:
             element.set(made_scenes.OVERHANG, overhang, f"default:{instance.component.use}")
@@ -891,7 +891,8 @@ class _Emitter:
                 instance, name, f"its picture cannot be made: {at.problem[0]}", at.problem[1]
             )
         roles, models = (
-            tuple(props.get(key, ())) for key in (made_scenes.ROLES, made_scenes.MODELS)
+            made_scene_parts.listed(node.part, key)
+            for key in (made_scenes.ROLES, made_scenes.MODELS)
         )
         self.made_scenes.append(made_scenes.Shown(node.output, node.file, roles, models, at))
 

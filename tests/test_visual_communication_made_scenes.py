@@ -484,6 +484,23 @@ def test_a_component_that_names_what_no_scene_may_have_is_refused_naming_it(
     assert said in done_or_not.stdout + done_or_not.stderr + checked.stdout + checked.stderr
 
 
+@pytest.mark.parametrize("key", ["roles", "models"])
+@pytest.mark.parametrize("value", [None, MODEL], ids=["empty", "a-text"])
+def test_roles_or_models_that_are_no_list_are_refused_in_words_alone(
+    tmp_path: Path, key: str, value: str | None
+) -> None:
+    image = {**scene_image(), key: value}
+    root = made_project(tmp_path, view(image))
+
+    shown = run_main(render, PIECE, cwd=root)
+
+    assert "Traceback" not in shown.stderr
+    said = json.loads(run_main(check, "--json", cwd=root).stdout)["findings"]
+    failed = [each["message"] for each in said if each["severity"] == "error"]
+    assert any(f"`{key}` is a list of names" in each for each in failed)
+    assert found(root, "unexpected-error", "asset-name", "unknown-role") == []
+
+
 def test_a_scene_that_names_no_pin_fails_with_the_line_to_write(
     tmp_path: Path, stand_in: StandIn
 ) -> None:
