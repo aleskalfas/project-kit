@@ -103,7 +103,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from _lib import catalogue, gradient_laying, made_scenes, names, signs
+from _lib import catalogue, gradient_laying, made_scene_parts, made_scenes, names, signs
 from _lib import formula as fm
 from _lib.env import Env, PictureInfo
 from _lib.findings import ATTENTION, FACT, FAILS, Finding
@@ -126,7 +126,6 @@ from _lib.layout import (
     Sizes,
     SmallestText,
     TextRun,
-    drawn_by,
     page_heights,
     place_top,
     smallest_text,
@@ -871,7 +870,7 @@ class _Emitter:
             element.set(made_scenes.OVERHANG, overhang, f"default:{instance.component.use}")
         held = element.properties
         title: Title | None = None
-        text = parts.get(drawn_by(instance.component.parts, name) or "")
+        text = parts.get(made_scene_parts.drawn_by(instance.component.parts, name) or "")
         if text is not None and text.properties.get("lines"):
             title = self._title(instance, text, element)
             text.set(made_scenes.DRAWN_BY, element.id, f"default:{instance.component.use}")

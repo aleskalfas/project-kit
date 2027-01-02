@@ -52,6 +52,7 @@ pkit:
         - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue-entry.yaml
         - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue-case.yaml
         - .pkit/capabilities/visual-communication/scripts/_lib/made_scenes.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scene_parts.py
       record:
         - visual-communication:DEC-001#4
         - visual-communication:DEC-001#6
