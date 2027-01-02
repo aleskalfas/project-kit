@@ -29,7 +29,7 @@ IMPORTS: Mapping[str, str] = {
 }
 
 #: The capability's own modules, beside this one.
-_OWN = ("page.js", "draw.js", "save.js")
+_OWN = ("page.js", "draw.js", "save.js", "objects.js", "materials.js", "settings.js")
 
 #: The names the page knows the caller's code and its models by.
 CODE = "code.js"

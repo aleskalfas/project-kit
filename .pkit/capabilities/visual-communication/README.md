@@ -533,7 +533,8 @@ Saves a 3D model made in three.js as one file any 3D scene of the project shows 
 
 - **Runs** the source in Chrome, shut off as a 3D scene is, and saves what its default function returns.
 - **Writes** only in the asset folder named `shared` ([Asset folders](files.md#asset-folders)), and never over a file unless `--replace` says so.
-- **Names** each material the file does not hold whole, and what it loses: a part made in code, by a node, such as `colorNode`, a setting, such as `flatShading`, or its kind, such as `MeshToonMaterial`.
+- **Names** each object and each material the file does not hold whole, and what it loses: a part made in code, by a node, such as `colorNode`, a setting, such as `flatShading`, or a material's kind, such as `MeshToonMaterial`.
+- **Refuses** a model that holds anything but groups and meshes, such as a line or a light, or a mesh a file would not hold, such as a hidden one, and names each.
 - **Exits** 0 when it saved the model; 1 when it refused or the browser stopped, with nothing written.
 
 ### `pkit visual export <piece>`

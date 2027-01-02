@@ -18,10 +18,11 @@ command runs it in Chrome, shut off from the network as a 3D scene is, and write
 
 It writes only in the asset folder named `shared`, which the configuration names under `assets:`,
 or `assets/` in the location where it names none. It writes over no file unless `--replace` says so.
-Such a file holds three.js's standard, physical and unlit materials, and not all they can set. What
-a material makes in code, by a node, has no place in it. The command names each material that lost
-something, with what it lost. So you give it a plain value or a picture, or let the 3D scene give it
-a brand's role.
+Such a file holds groups and meshes, with three.js's standard, physical and unlit materials, and not
+all they can set. What a material makes in code, by a node, has no place in it. The command names
+each object and each material that lost something, with what it lost. So you give it a plain value
+or a picture, or let the 3D scene give it a brand's role. It refuses a model that holds any other
+object, such as a line, a sprite or a light, naming each.
 
 Usage:
   pkit visual save-model <source.js> shared/<path>.glb [--replace] [--location <path>]
@@ -29,7 +30,7 @@ Usage:
 Exit codes:
   0  saved
   1  refused, with nothing written: the name, a file already there, or a model the code does not
-     give or drawing could not read. Or the browser stopped
+     give, a file would not hold or drawing could not read. Or the browser stopped
 """
 
 from __future__ import annotations
@@ -88,7 +89,7 @@ def main() -> int:
         print(said)
     print(f"saved {target.relative_to(root).as_posix()}, {len(model.data)} bytes")
     for each in model.lost:
-        print(f"lost: {each.material}: the file does not hold {', '.join(each.parts)}")
+        print(f"lost: {each.thing}: the file does not hold {', '.join(each.parts)}")
     return 0
 
 

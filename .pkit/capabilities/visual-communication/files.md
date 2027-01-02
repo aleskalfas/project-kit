@@ -140,6 +140,8 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/shut_browser.py
         - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/draw.js
         - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/save.js
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/objects.js
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/materials.js
         - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/runtime.py
         - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/pins/three-187.json
         - .pkit/capabilities/visual-communication/scripts/_lib/plugins/made_scene.py
@@ -1071,7 +1073,7 @@ Beside `scene` and `camera`, the function may return how the picture is finished
 
 A *3D model* is one thing, such as a ship, in one glTF file, as `.glb`, in an asset folder ([Asset folders](#asset-folders); DEC-101 point 3). It holds shapes, named materials and pictures. The 3D scene adds the light, the camera and the arrangement.
 
-- **Made in three.js.** Write a file that names its pin, as a 3D scene's does, and whose default function returns the model. `pkit visual save-model <source.js> shared/<path>.glb` saves it. Give each material a name, so a 3D scene can paint it in a role. The file holds three.js's standard, physical and unlit materials, with what most of their settings say. What a material makes in code, by a node, such as its colour, is lost, and so is a setting glTF has no place for, such as `flatShading`. The command names each material that lost something, and what. A material of another kind, such as `MeshToonMaterial`, is saved as a standard one, and named too.
+- **Made in three.js.** Write a file that names its pin, as a 3D scene's does, and whose default function returns the model. `pkit visual save-model <source.js> shared/<path>.glb` saves it. Give each material a name, so a 3D scene can paint it in a role. The model is built of groups and meshes alone. The command refuses one that holds any other object, such as a line, a sprite, an instanced mesh, a light or a camera, and a mesh that is hidden or has morph targets, and names each. Make a rope of a thin tube, not of a line. The file holds three.js's standard, physical and unlit materials, with what most of their settings say. What a material makes in code, by a node, such as its colour, is lost, and so is a setting glTF has no place for, such as a material's `flatShading`, a picture's `anisotropy` or a mesh's `castShadow`. The command names each object and each material that lost something, and what. A material of another kind, such as `MeshToonMaterial`, is saved as a standard one, and named too.
 - **Made elsewhere,** such as in Blender: export it as one `.glb`, with its pictures inside, and put it in an asset folder. Note its maker, its licence and its source beside it.
 - **What drawing reads.** A binary glTF 2 with every buffer and picture inside, its pictures PNG or JPEG, compressed by meshopt or not at all. It may unpack to 1 GB and draw 20 million triangles. Any other compression, such as Draco, is refused: save a copy without it in `shared`, and name the copy.
 - **Its light and its cameras** are not read.

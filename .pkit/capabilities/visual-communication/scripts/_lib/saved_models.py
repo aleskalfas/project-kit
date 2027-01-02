@@ -30,16 +30,16 @@ class Refused(Exception):
 
 @dataclass(frozen=True)
 class Lost:
-    """A material the file does not hold whole, by its name, and each part of it that is lost: its
-    kind, a node, or a setting, as three.js names it."""
+    """An object or a material the file does not hold whole, in words, and each part of it that is
+    lost: a material's kind, a node, or a setting, as three.js names it."""
 
-    material: str
+    thing: str
     parts: tuple[str, ...]
 
 
 @dataclass(frozen=True)
 class Saved:
-    """A model as its file holds it, and each material that lost a part of its look."""
+    """A model as its file holds it, and each thing that lost a part."""
 
     data: bytes
     lost: tuple[Lost, ...]
@@ -91,10 +91,13 @@ def made(root: Path, browser: Path, source: Path) -> Saved:
         if started.refused:
             refused = ", ".join(dict.fromkeys(started.refused))
             raise Refused(f"{source} asked for {refused}, which was refused")
+    if "refused" in given:
+        why = "; ".join(dict.fromkeys(given["refused"]))
+        raise Refused(f"the model {source} makes cannot be saved as it is: {why}")
     data = base64.b64decode(given["data"])
     try:
         models.check(data)
     except models.Unreadable as exc:
         raise Refused(f"drawing could not read the model {source} makes: {exc.why}") from exc
-    lost = tuple(Lost(each["material"], tuple(each["parts"])) for each in given["lost"])
-    return Saved(data, lost)
+    lost = [Lost(each["thing"], tuple(each["parts"])) for each in given["lost"]]
+    return Saved(data, tuple(dict.fromkeys(lost)))

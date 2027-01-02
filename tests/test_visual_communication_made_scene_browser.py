@@ -9,9 +9,9 @@
   beside its model. It needs a graphics card and the pin's files in the clone, which
   `pkit visual fetch-three` fetches, and skips without either, saying which: no test fetches. A
   machine without a card shows the rest alone.
-- **A saved model names what it loses.** Materials of each kind three.js has, and what each sets,
-  are saved by the page and read back from the file. It needs the pin's files too, and no graphics
-  card.
+- **A saved model names what it loses.** Objects, shapes, pictures, and materials of each kind
+  three.js has, and what each sets, are saved by the page and read back from the file, or refused.
+  It needs the pin's files too, and no graphics card.
 - **The pin's files are fetched whole or not at all,** read from archives the tests make, where the
   registry would be.
 """
@@ -289,33 +289,42 @@ LIT = """async (data) => {
 
 # --- saving a model ------------------------------------------------------------------------------
 
-#: A model of one ball for each material written in it, each named by its key, for the pin it names.
-BALLS = """import * as THREE from "three";
+#: A model whose function's body is written in it, for the pin it names. `mesh` makes a named ball
+#: or box of a material, with more set on it, and `picture` a picture of one grey point.
+MODEL_OF = """import * as THREE from "three";
 import { color, float, vec3 } from "three/tsl";
 export const pin = "%s";
-const materials = {%s};
+const grey = (more = {}) => new THREE.MeshStandardMaterial(more);
+const ball = () => new THREE.SphereGeometry(1, 8, 6);
+const box = () => new THREE.BoxGeometry(1, 1, 1);
+const mesh = (name, shape, material = grey(), more = {}) =>
+  Object.assign(new THREE.Mesh(shape, material), { name }, more);
+const picture = (more = {}) => {
+  const canvas = Object.assign(document.createElement("canvas"), { width: 1, height: 1 });
+  canvas.getContext("2d").fillRect(0, 0, 1, 1);
+  return Object.assign(new THREE.CanvasTexture(canvas), more);
+};
+const coloured = (shape) => shape.setAttribute("color", shape.attributes.normal.clone());
 export default function build() {
   const model = new THREE.Group();
-  for (const [name, material] of Object.entries(materials)) {
-    material.name = name;
-    model.add(new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), material));
-  }
+  %s
   return model;
 }
 """
 
+Saving = Callable[[str], tuple[dict[str, Any], dict[str, Any]]]
+
 
 @pytest.fixture
-def saving(tmp_path: Path) -> Callable[[dict[str, str]], tuple[dict[str, Any], dict[str, Any]]]:
-    """Saves a model of the materials given, each as three.js's code, and gives each material as the
-    file holds it, and what each is said to lose, both by its name."""
+def saving(tmp_path: Path) -> Saving:
+    """Saves the model a function's body makes, and gives what the file says of itself, and what
+    each thing is said to lose, by the words that name it."""
     if three_pins.wanting(REPO, three_pins.pin(three_pins.NEWEST)):
         pytest.skip(f"this clone lacks the pin's files: run `{three_pins.FETCH}`")
 
-    def save(made: dict[str, str]) -> tuple[dict[str, Any], dict[str, Any]]:
-        source = tmp_path / "balls.js"
-        written = ", ".join(f'"{name}": {code}' for name, code in made.items())
-        source.write_text(BALLS % (three_pins.NEWEST, written), "utf-8")
+    def save(body: str) -> tuple[dict[str, Any], dict[str, Any]]:
+        source = tmp_path / "model.js"
+        source.write_text(MODEL_OF % (three_pins.NEWEST, body), "utf-8")
         try:
             saved = saved_models.made(REPO, browser(), source)
         except chromium.Stopped as stop:
@@ -323,27 +332,41 @@ def saving(tmp_path: Path) -> Callable[[dict[str, str]], tuple[dict[str, Any], d
                 pytest.skip(f"a sandbox stopped the browser: {stop}")
             raise
         size = struct.unpack_from("<I", saved.data, 12)[0]
-        held = {each["name"]: each for each in json.loads(saved.data[20 : 20 + size])["materials"]}
-        return held, {each.material: each.parts for each in saved.lost}
+        return json.loads(saved.data[20 : 20 + size]), {
+            each.thing: each.parts for each in saved.lost
+        }
 
     return save
 
 
+def balls(made: dict[str, str]) -> str:
+    """A model's body: one ball for each material, as three.js's code, named by its key."""
+    return "\n".join(
+        f'model.add(mesh("", ball(), Object.assign({code}, {{ name: "{name}" }})));'
+        for name, code in made.items()
+    )
+
+
+def materials(gltf: dict[str, Any]) -> dict[str, Any]:
+    return {each["name"]: each for each in gltf["materials"]}
+
+
 @real_browser
 def test_a_material_made_with_nodes_saves_its_plain_settings_as_the_plain_one_does(
-    saving: Callable[[dict[str, str]], tuple[dict[str, Any], dict[str, Any]]],
+    saving: Saving,
 ) -> None:
     physical = """{ color: "#aa3322", roughness: 0.3, clearcoat: 0.4, sheen: 1,
       sheenColor: "#3366ff", iridescence: 0.7, specularIntensity: 0.2, transmission: 0.5,
       thickness: 2, attenuationColor: "#00ff00", attenuationDistance: 3, alphaTest: 0.4 }"""
-    held, lost = saving(
-        {
-            "physical": f"new THREE.MeshPhysicalMaterial({physical})",
-            "physical-node": f"new THREE.MeshPhysicalNodeMaterial({physical})",
-            "standard-node": "new THREE.MeshStandardNodeMaterial({ metalness: 1, roughness: 0.2 })",
-            "unlit-node": 'new THREE.MeshBasicNodeMaterial({ color: "#00ff00" })',
-        }
-    )
+    made = {
+        "physical": f"new THREE.MeshPhysicalMaterial({physical})",
+        "physical-node": f"new THREE.MeshPhysicalNodeMaterial({physical})",
+        "standard-node": "new THREE.MeshStandardNodeMaterial({ metalness: 1, roughness: 0.2 })",
+        "unlit-node": 'new THREE.MeshBasicNodeMaterial({ color: "#00ff00" })',
+    }
+
+    gltf, lost = saving(balls(made))
+    held = materials(gltf)
 
     assert lost == {}
     assert {**held["physical-node"], "name": "physical"} == held["physical"]
@@ -354,7 +377,7 @@ def test_a_material_made_with_nodes_saves_its_plain_settings_as_the_plain_one_do
 
 @real_browser
 def test_a_saved_model_names_every_part_of_a_material_the_file_does_not_hold(
-    saving: Callable[[dict[str, str]], tuple[dict[str, Any], dict[str, Any]]],
+    saving: Saving,
 ) -> None:
     node = "Object.assign(new THREE.MeshPhysicalNodeMaterial(), {%s})"
     cases = {
@@ -368,13 +391,116 @@ def test_a_saved_model_names_every_part_of_a_material_the_file_does_not_hold(
         "toon": ("new THREE.MeshToonMaterial()", ("its kind `MeshToonMaterial`",)),
         "toon-node": ("new THREE.MeshToonNodeMaterial()", ("its kind `MeshToonNodeMaterial`",)),
         "normals": ("new THREE.MeshNormalMaterial()", ("its kind `MeshNormalMaterial`",)),
+        "hooked": ("Object.assign(grey(), { onBeforeCompile() {} })", ("`onBeforeCompile`",)),
+        "noted": ("grey({ userData: { made: () => 1 } })", ("`userData`",)),
+        "centred": (
+            """grey({ map: picture({ colorSpace: "srgb", rotation: 1,
+              center: new THREE.Vector2(1, 1) }) })""",
+            ("`map.center`",),
+        ),
+        "plain-map": ("grey({ map: picture() })", ("`map.colorSpace`",)),
+        "sharp": (
+            "grey({ bumpMap: picture({ anisotropy: 8, matrixAutoUpdate: false }) })",
+            ("`bumpMap.anisotropy`", "`bumpMap.matrixAutoUpdate`"),
+        ),
+        "apart": (
+            "grey({ metalnessMap: picture(), roughnessMap: picture({ channel: 1 }) })",
+            ("`roughnessMap`",),
+        ),
+        "whole-map": (
+            """grey({ userData: { by: ["us", 1] }, map: picture({ colorSpace: "srgb", rotation: 1,
+              wrapS: THREE.RepeatWrapping, minFilter: THREE.NearestFilter }) })""",
+            (),
+        ),
         "whole": ("new THREE.MeshStandardMaterial({ side: THREE.DoubleSide })", ()),
     }
 
-    held, lost = saving({name: code for name, (code, _) in cases.items()})
+    gltf, lost = saving(balls({name: code for name, (code, _) in cases.items()}))
 
-    assert lost == {name: parts for name, (_, parts) in cases.items() if parts}
-    assert set(held) == set(cases)
+    assert lost == {f"the material `{name}`": parts for name, (_, parts) in cases.items() if parts}
+    assert set(materials(gltf)) == set(cases)
+
+
+@real_browser
+def test_a_saved_model_names_every_part_of_an_object_the_file_does_not_hold(saving: Saving) -> None:
+    sheared = "matrix: new THREE.Matrix4().makeShear(1, 0, 0, 0, 0, 0), matrixAutoUpdate: false"
+    placed = "matrix: new THREE.Matrix4().makeTranslation(1, 2, 3), matrixAutoUpdate: false"
+    cases = {
+        "shadow": ("ball(), grey(), { castShadow: true }", ("`castShadow`",)),
+        "later": (
+            "ball(), grey(), { renderOrder: 2, onBeforeRender() {} }",
+            ("`renderOrder`", "`onBeforeRender`"),
+        ),
+        "moving": (
+            "ball(), grey(), { animations: [new THREE.AnimationClip('turn')] }",
+            ("`animations`",),
+        ),
+        "many": ("ball(), grey(), { count: 3 }", ("`count`",)),
+        "noted": ("ball(), grey(), { userData: { at: new Date(0) } }", ("`userData`",)),
+        "sheared": (f"ball(), grey(), {{ {sheared} }}", ("`matrixAutoUpdate`",)),
+        "part": (
+            "Object.assign(ball(), { drawRange: { start: 0, count: 3 } })",
+            ("`geometry.drawRange`",),
+        ),
+        "unpainted": ("coloured(ball())", ("`vertexColors: false`",)),
+        "painted": ("coloured(ball()), grey({ vertexColors: true })", ()),
+        "placed": (f"ball(), grey(), {{ userData: {{ by: 'us' }}, {placed} }}", ()),
+        "turned": ("ball(), grey(), { pivot: new THREE.Vector3(1, 0, 0) }", ()),
+        "sides": ("box(), [0, 1, 2, 3, 4, 5].map(() => grey())", ()),
+    }
+
+    gltf, lost = saving(
+        "\n".join(f'model.add(mesh("{name}", {code}));' for name, (code, _) in cases.items())
+    )
+
+    assert lost == {
+        f"the `Mesh` named `{name}`": parts for name, (_, parts) in cases.items() if parts
+    }
+    assert set(cases) <= {each.get("name") for each in gltf["nodes"]}
+
+
+@real_browser
+def test_a_model_that_holds_what_no_file_holds_whole_is_refused_naming_each(saving: Saving) -> None:
+    other = "is no group and no mesh, and a model holds nothing else"
+    cases = {
+        "new THREE.Points(ball())": ("Points", other),
+        "new THREE.Line(ball())": ("Line", other),
+        "new THREE.LineSegments(ball())": ("LineSegments", other),
+        "new THREE.Sprite()": ("Sprite", other),
+        "new THREE.InstancedMesh(ball(), grey(), 2)": ("InstancedMesh", other),
+        "new THREE.BatchedMesh(1, 99, 99, grey())": ("BatchedMesh", other),
+        "new THREE.SkinnedMesh(ball(), grey())": ("SkinnedMesh", other),
+        "new THREE.Bone()": ("Bone", other),
+        "new THREE.LOD()": ("LOD", other),
+        "new THREE.PointLight()": ("PointLight", other),
+        "new THREE.PerspectiveCamera()": ("PerspectiveCamera", other),
+        "new THREE.Scene()": ("Scene", other),
+        "Object.assign(new THREE.Group(), { visible: false })": ("Group", "is hidden"),
+        "mesh('', new THREE.InstancedBufferGeometry().copy(ball()))": (
+            "Mesh",
+            "has an instanced shape",
+        ),
+        """(() => { const shape = ball();
+          shape.morphAttributes.position = [shape.attributes.position.clone()];
+          return mesh("", shape); })()""": ("Mesh", "has morph targets"),
+        "mesh('', ball().setAttribute('uv', new THREE.Float16BufferAttribute(126, 2)))": (
+            "Mesh",
+            "has a shape in half floats",
+        ),
+        "mesh('', new THREE.BufferGeometry())": ("Mesh", "has an empty shape"),
+        "mesh('', ball(), null)": ("Mesh", "has no material"),
+        "mesh('', ball(), [grey()])": ("Mesh", "has several materials"),
+        "mesh('', box(), [grey()])": ("Mesh", "has several materials"),
+    }
+    each = [f"Object.assign({code}, {{ name: 'n{at}' }})" for at, code in enumerate(cases)]
+
+    with pytest.raises(saved_models.Refused) as refused:
+        saving("\n".join(f"model.add({code});" for code in each))
+
+    said = str(refused.value)
+    for at, (kind, why) in enumerate(cases.values()):
+        assert f"the `{kind}` named `n{at}` {why}" in said
+    assert said.count("named `n") == len(cases)
 
 
 # --- fetching a pin ------------------------------------------------------------------------------
