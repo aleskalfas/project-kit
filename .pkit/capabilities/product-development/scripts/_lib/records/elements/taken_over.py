@@ -149,6 +149,20 @@ def parts_taken(held: Holdings, product: str, element_ids: Iterable[str]) -> dic
     return found
 
 
+def takers(held: Holdings, product: str, among: Iterable[str]) -> dict[str, list[tuple[str, str]]]:
+    """Each part that an element of `among`, elements of `product`, takes over itself, by the part's
+    id, with each element that does and the general one it is taken over from, in which it stays
+    contained. What lies inside such a part is left out, since its own container holds it there
+    too."""
+    tree = Tree.of(held, product)
+    found: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    for each in among:
+        for part in tree.parts(each):
+            if part.taken_from is not None:
+                found[part.element].append((each, part.taken_from))
+    return dict(found)
+
+
 def words(held: Holdings, data: Mapping[str, Any]) -> dict[str, Said]:
     """Each of the words of the element `data`, by its key, its own or those of the nearest general
     element that says any; a key nobody says anything under left out."""

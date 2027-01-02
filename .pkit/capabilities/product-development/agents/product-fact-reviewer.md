@@ -201,7 +201,7 @@ Each statement has a number, and says what it is of. Give one verdict to each, b
 | `holds` | A passage it cites says all that it says. Other words for the same thing hold too. Where none does, but an answer does, it holds, with an empty `said-by` and that answer named. |
 | `says-more` | They say a part of it, and it goes further: "always" where a passage says "mostly", a number none gives, a cause none names, a purpose drawn from a name. |
 | `contradicted` | A passage it cites, or an answer, says what cannot be true together with it, and no passage it cites says it. |
-| `another-model` | What says it says it of another make, another place or another time than the statement names. |
+| `another-model` | What says it says it of another make, another place or another time than the statement names. Where the two are joined by a tie, as one of another, the words hold, and `level` says what is wrong. |
 | `no-source` | Neither the passages it cites nor any answer says anything of it. |
 
 - **Read a limit as part of it.** "Holds only for" narrows a statement: a passage on all looms does not go against one on hand looms.

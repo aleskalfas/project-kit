@@ -36,7 +36,7 @@ The person may be reading on a phone. They run no command, and hear of none.
 
 Go through the reports, and draft what the thing was made of as a tree, by name alone. Something done, such as setting the light, is a thing of the tree too, and holds what it was done with. So is a dance, or a repair. A piece may have pieces of its own, and may belong to several things.
 
-Show the tree, and ask one thing:
+Show the tree, recommend the part to begin with, and ask for one yes, to the names. Propose the place's name with it, and choose the slug yourself. The sum to name is the one for a part, in `fact-review.md`, "What it costs":
 
 > This is what my sources tell of in the old lamp:
 >
@@ -44,9 +44,11 @@ Show the tree, and ask one thing:
 >   - **Setting the light:** the knob, the wick, the flame
 >   - **The foot**
 >
-> Which of these matter for your lamp? I would begin with setting the light, since your idea is about that. The rest keeps its name, and we come back to it when you want. Having what I write checked costs about as much for each part as I told you, 65 cents for a run at the most.
+> I would write down these names, as "On the table", and nothing else yet. Then I begin with setting the light, since your idea is about that. Say so if another part matters more to you. The rest keeps its name, and we come back to it when you want.
+>
+> Later, another agent checks what I write of a part. That can cost up to <the sum>, and I ask you before it starts. Shall I write down the names?
 
-Say of the cost what `fact-review.md` says in its step 1, once in a session. Agree the place, as `field-places.md` says in its step 1. On their yes, write names and pieces, and nothing else. That claims nothing, so nobody has to check it, and a thing with no line yet reads *not written yet*:
+Hand the draft to the command before you ask, which writes nothing. On their yes, write names and pieces, and nothing else. That claims nothing, so nobody has to check it, and a thing with no line yet reads *not written yet*. Ask for the yes to a check only once a part is drafted, in a turn of its own (`fact-review.md`, step 1):
 
 ```
 pkit product place draft lamp --slug on-the-table <<'DRAFT'
@@ -64,15 +66,14 @@ DRAFT
 pkit product place write lamp--fp-001-on-the-table --person-decided
 ```
 
-**Where the sources speak of more than one sort,** such as all lamps with a wick and one maker's tall lamp, write the list of them next, as `field-models.md` says in its step 1, and have its ties judged. Each line of the next step then says which of them it is of.
+**Where the sources speak of more than one sort,** such as all lamps with a wick and one maker's tall lamp, write the list of them next, and have its ties judged, as `field-models.md` says in its step 1. Each line of the next step then says which of them it is of.
 
 ## 2. Then one part at a time
 
 Take the part they care for most, about twelve things at most. Draft it from the passages, as `field-places.md` says in its step 2, and:
 
-- **What acted on what** stands on a line, never alone. Where a passage says that turning the knob raised the wick, write that under `acted-on` at the knob, and name the wick under `used-things`. Name what the passage says it of, and no other: "it moved the wick, never the flame" names the wick.
+- **What acted on what** stands on a line, never alone, and **that one had none** is a line with a source. `field-places.md` says how to write both, in its step 2.
 - **At the level its source speaks of.** What a book says of all lamps with a wick is written once, of those. The tall lamp then shows it under its own lines, by that name. Write it at the tall lamp only where a source speaks of the tall lamp.
-- **That one had none** is a line with a source, under `had-none`, as "the small lamp had no knob". A source that says nothing of a knob tells nothing.
 - **A thing already in the tree** goes by its `number`.
 
 ```
@@ -107,6 +108,7 @@ Go through the part you wrote with them, and propose their own version of it. Th
 
 > Your lamp, from setting the light:
 >
+> - **The lamp itself:** lights what you work on, and holds the rest. It is to feel like the old one.
 > - **Knob:** keep it.
 > - **Flame:** becomes the light.
 > - **Wick:** leave it out, since nothing burns.
@@ -114,7 +116,13 @@ Go through the part you wrote with them, and propose their own version of it. Th
 >
 > What would you change?
 
-**Then, what is new,** asked of each thing they kept, in one list: "Is anything in your knob different from the old one? And in your light?" Where they say nothing is, nothing is: it is as the old one.
+**Then, what is new,** asked of each thing they kept, in one list:
+
+> What is new in each of these? Say "nothing" where it is as the old one.
+>
+> - **The lamp itself**
+> - **Knob**
+> - **Light**
 
 - **Never guess where a thing comes from.** Where they did not say, it stays *not said yet*. Ask, or leave it so.
 - **Left out on purpose** is their word, with why where they give one. What they never spoke of is not left out: say that it is still open.
@@ -123,7 +131,7 @@ Go through the part you wrote with them, and propose their own version of it. Th
 **Then all of it in one list,** each thing with what it is for, what it acts on in a word or two, such as "brightens", and where it comes from. One yes writes the whole part, or nothing. Run the command without its last word first, as "Asking a judgement" in `product-development.md` says:
 
 ```
-pkit product element new-together lamp --element table-lamp product "Lights the table" --element light-knob product "Sets how bright the lamp is" --element lamp-light product "Shines on the page" --element charging-plug product "Fills the battery" --container light-knob table-lamp --container lamp-light table-lamp --container charging-plug table-lamp --acts-on light-knob lamp-light "brightens" --takes-after light-knob lamp--fp-001-on-the-table--ut-003 "A slow turn sets it" --takes-after lamp-light lamp--fp-001-on-the-table--ut-005 "It gives a warm light" --invented light-knob "It dims to nothing" --invented lamp-light "Nothing burns" --invented charging-plug --left-out lamp--fp-001-on-the-table--ut-004 "Nothing burns in ours" --person-decided
+pkit product element new-together lamp --element table-lamp product "Lights what you work on" --element light-knob product "Sets how bright the lamp is" --element lamp-light product "Shines on the page" --element charging-plug product "Fills the battery" --container light-knob table-lamp --container lamp-light table-lamp --container charging-plug table-lamp --acts-on light-knob lamp-light "brightens" --takes-after table-lamp lamp--fp-001-on-the-table--ut-001 "It feels like the old one" --takes-after light-knob lamp--fp-001-on-the-table--ut-003 "A slow turn sets it" --takes-after lamp-light lamp--fp-001-on-the-table--ut-005 "It gives a warm light" --invented light-knob "It dims to nothing" --invented lamp-light "Nothing burns" --invented charging-plug --left-out lamp--fp-001-on-the-table--ut-004 "Nothing burns in ours" --person-decided
 ```
 
 - **How one acts on another** is a word or two. How it does so belongs to how the thing works, `--how-it-works`.
@@ -139,23 +147,23 @@ Say the person wants a lamp for the table and one that clips to a shelf. Ask one
 > Will both exist in the finished product?
 
 - **Yes: they are kinds.** One is *a kind of* the general one, and holds only what differs ([product-development:DEC-021-levels-of-both-models] point 3). Go on here.
-- **No, only one will:** they are two ways of carrying out the idea, so *variations*. Go by `shaping.md`, its step 3.
+- **No, only one will:** they are two ways of carrying out the idea, either *variations* or, where only one answer differs, the options of one shaping point. Go by `shaping.md`, its step 3.
 
-**Propose what differs, in three short lists:** what stands in place of a part of the general one, what is left out, and what is added. All else is taken over, and read at the general one. Its purpose may be taken over too, which `''` says. One yes writes it:
+**Propose what differs, in three short lists:** what stands in place of a part of the general one, what is left out, and what is added. All else is taken over, and read at the general one. Its purpose may be taken over too, which `''` says. Ask of what is added where it comes from. One yes writes it:
 
 ```
-pkit product element new-together lamp --element clip-lamp product '' --element shelf-clip product "Holds it to the shelf" --container shelf-clip clip-lamp --kind-of clip-lamp lamp--el-001-table-lamp --leaves-out clip-lamp lamp--el-004-charging-plug --person-decided
+pkit product element new-together lamp --element clip-lamp product '' --element shelf-clip product "Holds it to the shelf" --container shelf-clip clip-lamp --kind-of clip-lamp lamp--el-001-table-lamp --leaves-out clip-lamp lamp--el-004-charging-plug --invented shelf-clip --person-decided
 ```
 
 - **In place of:** `--in-place-of <its part> <the general part>`. A part with no such word is added, though it may do the same job.
 - **Two that stand in the tree already** become kinds by `pkit product element kind-of new`.
 - **A general one nobody builds,** there only for its kinds, is said to be so: `--not-built-by-itself <element>`.
-- **Say what follows.** Once the general one changes, each sketch of a kind that took those words over needs a look.
-- **Where a kind comes from** is asked as of any other. Where it says nothing of its own and nobody said, it shows what the general one takes after, by its name.
+- **Say what follows.** Once the general one changes, each sketch and each kept drawing of a kind that took those words over, or that shows a part it no longer takes over, needs a look.
+- **Where a kind comes from** is asked as of any other. Where it says nothing of its own and nobody said, it shows what the general one takes after, by its name. Once it says something of its own, it reads *not said yet* until they say.
 
 ## Change any of it
 
-Each on the person's word, with why, after you showed what stands now and what would:
+Each on the person's word, after you showed what stands now and what would. `change` and `drop` take `--why`, and so do `acts-on new` and `kind-of new`:
 
 | They say | Command |
 |---|---|
@@ -165,7 +173,7 @@ Each on the person's word, with why, after you showed what stands now and what w
 | We leave that out, for another reason, or not any more | `left-out new`, `change`, `drop` |
 | It is a kind of this one, of another, or of none | `element kind-of new`, `change`, `drop` |
 
-- **An invented thing that turns out to come from an old one:** say what is new in it first, then write what it takes after.
+- **An invented thing that turns out to come from an old one:** say what is new in it first, then write what it takes after. Where nothing in it is new, take back that it is invented, `element invented drop`, and then write what it takes after.
 - **A thing left out that they want after all:** take it off that list, `left-out drop`, before anything takes after it. The other way round, drop what takes after it first.
 - **Gone back to the general one's words:** `element change <kind> --clear purpose`.
 

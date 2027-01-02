@@ -52,7 +52,7 @@ Go through each report's findings, one after another. For each record a finding 
 **What to look for, and where it goes.** Ask of the work and of each thing what fits it, as `questions-of-a-thing.md` says:
 
 - **Each answer has its place,** in the table there under "Where each answer goes". A skirt's cloth goes under `how-worked`, and so does what a knob does once it is let go.
-- **What ran goes into the account.** Where an idea of theirs takes after it, such as a round dance or how a wheel was trued, it is a used thing instead, since only one can be named (`takes-after.md`, step 1). The account then names it in one step, and tells none of it again.
+- **What ran goes into the account.** It is a used thing instead where an idea of theirs takes after it, or a sketch is to show it as one thing, such as a round dance or how a wheel was trued: only a used thing can be named, and only its lines reach a sketcher. The account then names it in one step, and tells none of it again. Else the frames of a sketch may follow the account.
 
 Keep what no passage answers as one question for each thing, or for the run, so that a later sketch fills none of it in.
 

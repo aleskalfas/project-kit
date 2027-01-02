@@ -67,7 +67,7 @@ A sketch draws only things the product's element tree holds (point 3). `pkit pro
 
 Where a thing the tree holds already lacks such an answer, or says otherwise, propose its new words in the same list. On the yes, write them with `pkit product element change <element> --how-it-works "<words>" --why "<why>" --person-decided`.
 
-A thing that looks different in each of two ways is two things, such as `order-buttons` and `order-wheel` ([product-development:DEC-008-element-views] point 3). Ask whether both will exist in the finished product: then they are kinds of a general one, and else two ways of trying the idea out (`two-models.md`, "Two alike: kinds, or variations"). The person may change or drop any. Run the command without `--person-decided` first, so that it refuses what cannot hold. One yes to the list as it then stands writes all of it, or none:
+A thing that looks different in each of two ways is two things, such as `order-buttons` and `order-wheel` ([product-development:DEC-008-element-views] point 3). Ask whether both will exist in the finished product: then they are kinds of a general one, and else two ways of carrying the idea out: variations, or the options of one shaping point (`two-models.md`, "Two alike: kinds, or variations"). The person may change or drop any. Run the command without `--person-decided` first, so that it refuses what cannot hold. One yes to the list as it then stands writes all of it, or none:
 
 ```
 pkit product element new-together <product> --element <name> product|scene "<what it is for>" [--element ...]... [--how-it-works <name> "<words>"]... [--container <name> <container>]... --person-decided
@@ -104,7 +104,7 @@ Then tell the storyboard frame by frame:
 
 ## 4. Propose the requests, all together
 
-**First, what a real thing brings.** In a sketch of how something was, each thing that was real goes by its id at its field place, `--real <element> <used thing>`, with the models meant after it. People who are only there are scene, and not real in this sense. By itself, the sketcher then gets what the thing was for, how it was worked, that there was none, and what it acted on where that is drawn as real too. Run the command below to see each line, by a name of its own, and what else is written:
+**First, what a real thing brings.** In a sketch of how something was, each thing that was real goes by its id at its field place, `--real <element> <used thing>`, with the models meant after it. People who are only there are scene, and not real in this sense. By itself, the sketcher then gets what the thing was for, how it was worked, that there was none, and what it acted on where that is drawn as real too. Run the command below with `--judge`, and without its last word, to see each line by a name of its own, and what else is written. It starts nothing. Where it then ends by saying that passages were not read, that is the review's first step:
 
 - **Add what answers the sketch's question,** `--real-also <element> <line>...`, and drop what does not, `--real-without <element> <line>...`. The person may drop any.
 - **Say each in short words of yours,** never by its name.
@@ -116,10 +116,10 @@ Then tell the storyboard frame by frame:
 
 **Then the review, for a sketch of how something was,** before you show it. Go by `fact-review.md`, from its step 1: take their yes to what it costs, have the passages read, have your words judged, and mend them once. Say what that changed and what is left right after how each thing works. A sketch of their own idea asks for none of it.
 
-Run the command below for each sketch without `--person-decided` before you show anything. It refuses what cannot hold, so mend that first. Its question holds every word their yes will cover:
+Run the command below for each sketch without `--person-decided` before you show anything, one of how something was once its words were judged. It refuses what cannot hold, so mend that first. Its question holds every word their yes will cover:
 
 ```
-pkit product sketch request new <product> --slug <slug> --kind sketch|storyboard --serves <id> --question "<question>" --elements <id>... --shows how-it-was|an-idea [--real <element> <used thing> [<model>...]]... [--real-also <element> <line>...]... [--real-without <element> <line>...]... [--change <element> "<what changes>" <code>...]... [--afresh <id>...] [--frame <number> "<what happens>" [<element> "<state>"]...]... [--note "<words>" <element>...]... [--annotation "<words>"]... [--field-picture <picture> "<what to take from it>"]... [--brings <element>:<thing> <name>...]... [--goes-against <element>:<thing> <name>...]... --person-decided
+pkit product sketch request new <product> --slug <slug> --kind sketch|storyboard --serves <id> --question "<question>" --elements <id>... --shows how-it-was|an-idea [--real <element> <used thing> [<model>...]]... [--real-also <element> <line>...]... [--real-without <element> <line>...]... [--change <element> "<what changes>" <code>...]... [--afresh <id>...] [--frame <number> "<what happens>" [<element> "<state>"]...]... [--note "<words>" <element>...]... [--annotation "<words>"]... [--field-picture <picture> "<what to take from it>"]... [--brings <element>:<thing> <name>...]... [--brings-nothing-of <element>:<thing>...] [--goes-against <element>:<thing> <name>...]... --person-decided
 ```
 
 `--serves` takes the shaping point or the variation the sketch is about, or the product itself. Show the person all of it, for each sketch, in this order:
@@ -127,7 +127,7 @@ pkit product sketch request new <product> --slug <slug> --kind sketch|storyboard
 1. **Its question,** the one thing it answers, in their words, and what it is about. For a single drawing, the question says the situation too.
 2. **How it was, or an idea:** `--shows how-it-was` for a sketch of how something real was, with `--real` for each thing in it that was real, or `--shows an-idea` for one of the person's own.
 3. **What is drawn,** as a list, with what those things contain. Say where a kept drawing is used, and where that one needs a look. Where every kept drawing of a thing was retired, ask whether it is drawn from one of them, with a change, or afresh: `--change` or `--afresh`.
-4. **How each thing works, runs or is,** a line for each of its answers, with where it comes from. Of a real thing, those are the lines it brings. Say which questions you asked. What is known of another model or of a wider sort alone says so, and *not found* stands there in plain sight, as the last two examples below show. What the person decided may share a line, "as you said". Name too what nothing describes and will not be drawn, such as what joins a knob to its valve, or who locks up.
+4. **How each thing works, runs or is,** a line for each of its answers, with where it comes from. Of a real thing, those are the lines it brings. Say which questions you asked. What is known of another model or of a wider sort alone says so, and *not found* stands there in plain sight, as the last two examples below show. What the person decided may share a line, "as you said". Name too what nothing describes and will not be drawn, such as what joins a knob to its valve, or who locks up. Say what acts on what, where both are drawn, and of a kind, which words and parts are the general one's.
 5. **What a thing of theirs takes after,** as `takes-after.md` says in its step 2.
 6. **For a storyboard, each frame in a line:** what happens, with the state of each thing that matters there. The first says who is there, where, and what they want.
 7. **Notes** on how something should work, and **marks beside the drawing,** the arrow for each movement among them, or that there are none. No sketcher adds one. Propose no name labels: the page they get names each thing.
@@ -184,6 +184,8 @@ Report once the last sketcher has ended, at the next pause, never in the middle 
 3. **Look at each before you send it.** No check judges what it shows. Have those of how something was judged too, as `fact-review.md` says in its step 5, and send what that found with the pictures.
    - **Against the request:** say where a frame lacks something its words name.
    - **Against the sources of the answers:** open the field places and the passages again, since the request's words may lack what they say. For a thing of the person's own product, go by what they decided. Say where the drawing shows it otherwise, and propose to have it drawn again.
+   - **In an idea, whether one thing acts on another** where nobody said so. No agent looks for that there. Say it, and propose to have it drawn again.
+   - **Whether the drawing holds something like a sign or a box of the page,** such as bars, a circle or a question mark. Say that it is part of the drawing and proves nothing.
 4. **Send each page with its pictures,** in the order of the frames, as "Sending the person a page" in `product-development.md` says. The person gets the page with layers, and pictures with the same signs:
 
    ```
@@ -287,17 +289,21 @@ Tell the person why, in plain words, from the reason the statement gives. `pkit 
 
 A person shapes how guests order at a café's tables, and asks from a phone: "Can I see it with buttons, and with a wheel?" The statement names `product-sketcher`.
 
-The tree holds none of what is needed, so you show one list. It names the buttons, the wheel, and a lamp that says the counter took the order. For the scene, it names the guest, the table they sit at, and their thumb. Both controls are the café's own, so you ask in the same list how they work, with what you recommend. They say yes, and you run:
+The tree holds none of what is needed, so you show one list. It names the buttons, the wheel, and a lamp that says the counter took the order. For the scene, it names the guest, the table they sit at, and their thumb. Both controls are the café's own, so you ask in the same list how they work, with what you recommend, and whether each is invented or comes from something real. They say that all of it is invented, and that only one of the two will be built, so they are two ways of trying it. They say yes, and you run:
 
 ```
-pkit product element new-together cafe --element order-buttons product "Picks the drink, one button for each" --element order-wheel product "Picks the drink by turning" --element ready-lamp product "Says that the counter took the order" --element guest-thumb scene "Works the buttons or the wheel" --element table-guest scene "Orders from the table" --element cafe-table scene "Holds what the guest orders with" --how-it-works order-buttons "Pressed once, comes back up when let go, and orders" --how-it-works order-wheel "Clicks from drink to drink, stays where it is let go, and orders then" --how-it-works ready-lamp "Lights half a second after the choice" --person-decided
+pkit product element new-together cafe --element order-buttons product "Picks the drink, one button for each" --element order-wheel product "Picks the drink by turning" --element ready-lamp product "Says that the counter took the order" --element guest-thumb scene "Works the buttons or the wheel" --element table-guest scene "Orders from the table" --element cafe-table scene "Holds what the guest orders with" --how-it-works order-buttons "Pressed once, comes back up when let go, and orders" --how-it-works order-wheel "Clicks from drink to drink, stays where it is let go, and orders then" --how-it-works ready-lamp "Lights half a second after the choice" --invented order-buttons --invented order-wheel --invented ready-lamp --person-decided
 ```
 
 You try both requests without the flag, and see that you hold a tool that sends a file. Then you write to them:
 
 > I would have two storyboards drawn, three frames each. Both show an idea of yours.
 >
-> **How they work,** as you said: a button is pressed once and comes back up. The wheel clicks from drink to drink and stays where it is let go. Letting go orders, and the lamp lights half a second later. A wrong drink is told to the counter.
+> **How they work,** as you said:
+> - **A button** is pressed once, and comes back up.
+> - **The wheel** clicks from drink to drink, and stays where it is let go.
+> - **Letting go** orders, and the lamp lights half a second later.
+> - **A wrong drink** is told to the counter.
 >
 > **With buttons:** how does a guest order with buttons?
 > 1. A guest sits at a café table and wants a mocha, the order buttons before them. The lamp is dark.
@@ -379,7 +385,11 @@ The place is judged, and nothing goes against it. They keep it, and say yes to t
 
 > One storyboard, three frames: how did the barista set the steam? It shows how it was: the machine, its knob and its gauge are real.
 >
-> **The steam knob,** as we wrote it down:
+> **What we wrote down of each:**
+> - **The machine:** it made the coffee and the steam (the maker's manual)
+> - **The gauge:** it showed how strong the steam was (a restorer's page)
+>
+> **The steam knob:**
 > - it let steam into the milk (the maker's manual)
 > - turned to the left it opened, and turned back it shut (the manual)
 > - let go, it stayed at any opening (the manual)
@@ -415,10 +425,14 @@ The person asks: "And how did the evening shift go home there?" Two reports tell
 
 > One storyboard, three frames: how did the evening shift hand over? It shows how it was: the till and the keys are real.
 >
-> **The handover.** I asked how it ran, step by step, and all of it stands in what we wrote down:
-> - the evening barista counted the till, then the night barista counted it again (a waiter's memoir)
+> **What we wrote down of each:**
+> - **The till:** it held the money of the day (a waiter's memoir)
+> - **The keys:** they locked the café (the house rules of one café)
+>
+> **How it ran,** which the pictures below follow:
+> - the evening barista counted the till, then the night barista counted it again (the memoir)
 > - it started when the night barista came in (the memoir)
-> - two counts that agreed let them go on, and the keys that changed hands ended it (the house rules of one café)
+> - two counts that agreed let them go on, and the keys that changed hands ended it (the house rules)
 > - on feast days the owner counted too (the memoir)
 > - how long it took: not found
 >
@@ -428,7 +442,7 @@ The person asks: "And how did the evening shift go home there?" Two reports tell
 > 2. The night barista counts the till, the evening barista beside them. The keys hang where they were.
 > 3. The two counts agree. The evening barista puts the keys into the night barista's hand.
 >
-> No arrow, no other marks and no notes. Nothing says who locks the door, so that is not drawn. Shall I have it drawn?
+> No arrow, no other marks and no notes. Nothing says who locks up, so that is not drawn. Shall I have it drawn?
 
 On their yes, you write it, and start its sketcher as above. The till and the keys go by their ids in what you wrote down:
 

@@ -22,6 +22,8 @@ The one place that holds the numbers you say:
 | Its finished pictures are judged | 12 cents and 20 seconds | 70 cents, and 6 more for each picture |
 | A place you wrote down is judged, mostly twice; or which model is one of which (`field-models.md`, step 1) | not measured yet: say so, and name the most | 65 cents for each run, and the command says how many runs |
 
+**A part of about a dozen things** takes two or three runs, each twice, since you mend once: 3 dollars and 90 cents at the most, and the reading beside it.
+
 **Give each command its time.** Its question names how many minutes it may take, and the reading's names those of all its calls. Give it as many, since a harness may end a command nobody watches sooner, or have it go on by itself:
 
 - **It still runs:** wait until it ends. Never start it a second time beside that, which costs twice.
@@ -39,7 +41,7 @@ Ask once the missing things are written, before the first review of the session:
 
    With 60 quotes, that sentence says about 50 cents, and two or three minutes.
 
-**For a place you wrote down,** ask the same way. Add up the most for the reading, and for the runs that judge it, each twice, since you mend once. A small place takes one run, and a dozen things take two or three. With 45 cents at the most for the reading, and one run that judges, say:
+**For a place you wrote down,** ask the same way. Add up the most for the reading, and for the runs that judge it, each twice, since you mend once. A small place takes one run. With 45 cents at the most for the reading, and one run that judges, say:
 
 > Before you keep this, I would have another agent hold it against the 60 quotes your research kept. It can cost 1 dollar and 75 cents at the most, and takes a few minutes. The quotes and my words go to the model's provider again. Your yes holds for this whole session, for sketches too, but for reading more later, or for a place that costs more. Shall I?
 

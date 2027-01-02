@@ -63,7 +63,7 @@ Each is the person's judgement, asked one at a time, with your recommendation, a
 
 A *variation* is one way of carrying the product's idea out, in a sentence or two (point 4). It shares every skeleton point, adds shaping points of its own, and may replace a skeleton point by one of its own. Propose a variation where the person weighs two ways of doing the product that differ in more than one answer; one differing answer is a shaping point's options.
 
-**Ask first: "Will both exist in the finished product?"** Where they say yes, such as a lamp for the table and one for the shelf, the two are kinds of one thing, and no variations (`two-models.md`, "Two alike: kinds, or variations").
+**Ask first whether both will exist in the finished product,** as `two-models.md` says under "Two alike: kinds, or variations". Where they will, they are kinds of one thing, and no variations.
 
 ```
 pkit product shaping variation new <product> --slug <slug> --idea "<idea>" --person-decided

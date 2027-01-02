@@ -333,6 +333,16 @@ def test_the_most_the_question_for_a_place_names_is_the_sum_of_its_parts() -> No
     assert 100 * dollars + cents == reading + 2 * judging.cents
 
 
+def test_the_most_a_part_costs_is_that_of_its_runs_each_twice() -> None:
+    """The one place the sum stands at that the guide names with an outline."""
+    [asked] = re.findall(
+        r"takes two or three runs, each twice.*?: (\d+) dollars and (\d+) cents at the most",
+        _section(_text(REVIEWING), COSTS),
+    )
+    dollars, cents = map(int, asked)
+    assert 100 * dollars + cents == 3 * 2 * pd.LIB["fact_limits"].read().place_judging.cents
+
+
 # --- what is said of a field place ------------------------------------------------------------
 
 
@@ -554,12 +564,17 @@ def test_the_example_of_a_control_that_stops_in_between_runs_as_it_stands(quoted
     for shown in (knob, gauge):
         assert len({frame[shown] for frame in stands}) == len(stands) == 3
 
-    # The person is shown each line the sketcher is given of the knob.
-    brought = kept(here, f"{home}/{held['takes-after']}")["real"]
-    [of_knob] = [each for each in brought if each["element"] == 2]
-    [proposal, _] = _said_to_them(_section(_text(SKETCHING), STOPS_IN_BETWEEN))
-    given_of_it = [_alike(each["words"]) for each in of_knob["lines"]]
-    assert given_of_it and [each for each in given_of_it if each not in _alike(proposal)] == []
+    _shown_all_that_is_given(here, held, STOPS_IN_BETWEEN)
+
+
+def _shown_all_that_is_given(here: World, held: Mapping[str, Any], heading: str) -> None:
+    """Each real thing of the request `held` brings a line, and the proposal under `heading` shows
+    the person each (DEC-020 point 5)."""
+    brought = kept(here, f"{pd.LOCATION}/products/cafe/{held['takes-after']}")["real"]
+    proposal = _said_to_them(_section(_text(SKETCHING), heading))[0]
+    given = [[_alike(line["words"]) for line in each["lines"]] for each in brought]
+    assert len(given) == len(held["real"]) and all(given)
+    assert [each for lines in given for each in lines if each not in _alike(proposal)] == []
 
 
 def test_the_example_of_something_that_runs_runs_as_it_stands(quoted: World) -> None:
@@ -569,8 +584,11 @@ def test_the_example_of_something_that_runs_runs_as_it_stands(quoted: World) -> 
     ok(here, "place_write", "--unreviewed", _written_first(here), DECIDED)
     given, named = _asked_in(RUNS)
     _in_the_tree(here, [*_asked_in(STOPS_IN_BETWEEN)[1], *named])
-    counted = [{"words": "It was counted twice.", "sources": ["makers-manual"]}]
-    things = [{"name": name, "how-worked": counted} for name in ("Till", "Keys")]
+    was_for = {"Till": "It held the money of the day.", "Keys": "They locked the café."}
+    things = [
+        {"name": name, "purpose": [{"words": words, "sources": ["makers-manual"]}]}
+        for name, words in was_for.items()
+    ]
     draft = json.dumps({"name": "The counter, at closing", "used-things": things})
     ok(here, "place_draft", "cafe", "--slug", "counter-at-closing", given=draft)
     place = "cafe--fp-002-counter-at-closing"
@@ -584,6 +602,7 @@ def test_the_example_of_something_that_runs_runs_as_it_stands(quoted: World) -> 
         {"element": keys, "used-thing": f"{place}--ut-002"},
     ]
     assert [each["number"] for each in held["frames"]] == [1, 2, 3]
+    _shown_all_that_is_given(here, held, RUNS)
 
 
 # --- the examples of both models --------------------------------------------------------------
@@ -624,7 +643,7 @@ def test_the_examples_of_both_models_run_as_they_stand(here: World) -> None:
     assert kind["kind-of"] == f"[element:{lamp.stem}]"
     assert kind["leaves-out"] == [f"[element:{plug.stem}]"]
     came_from = kept(here, f"{home}/lamp--takes-after.yaml")
-    assert [len(came_from[key]) for key in ("links", "invented", "left-out")] == [2, 3, 1]
+    assert [len(came_from[key]) for key in ("links", "invented", "left-out")] == [3, 4, 1]
 
 
 # --- the example of what an idea takes after ------------------------------------------------------

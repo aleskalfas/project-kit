@@ -46,6 +46,7 @@ A sketch request that draws such a thing is refused until you say what its sketc
    - **A question nothing answers is worth a line,** by its name there, such as `worked-6` or `runs-4`, or by the part of the thing, such as `showed-effect`. Check first that no line you give answers it, nor the piece the command names. The command says whether it is *not found* or *not written yet*. Say "open in your notes" where a question it lists as open asks the same. Where an agent read an answer, offer to write that down first.
    - **Two that disagree** come both.
    - **Of another model** one comes only for a question left open, after that question: `worked-2=<name>`. Say whose it is.
+   - **Of a wider sort** a line comes by its name alone, with no question before it: what the thing was for, or another that matters. It does not come where the model they mean says its own there, has a piece of its own, or had none. Say whose it is: "known of lamps with a wick, nobody knows of this one".
 2. **Name what goes against what they said to take,** or against how their own thing works: `--goes-against <element>:<thing> <name>...`. No command can tell, so hold each line of the list against their words. The sketcher is told so too, of a line it gets.
 3. **Say what was found otherwise.** Where a reading or a review of the words says otherwise than a line you show, `--otherwise <element>:<thing> <name> "<what it says>"`. The sketcher is not given that.
 4. **Show it in the proposal,** after how each thing works:

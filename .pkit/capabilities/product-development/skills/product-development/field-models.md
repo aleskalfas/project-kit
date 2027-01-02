@@ -87,7 +87,7 @@ A control is made of pieces, and each piece stands at a place. Any other thing w
 
 - **A statement names the models its source names,** by their ids, under `models`. No more, and no fewer: what a page says of lever machines is of the group, and what a museum says of its own machine is of that one machine. Never lift what is said of one to all of its sort, nor bring what is said of a sort down to one of them. The check holds each against the level its source speaks of.
 - **`models: not-said`** where the source names none. A finding that names one is no ground, nor is your guess: keep a question. A statement with no `models` at all reads as if nobody had asked.
-- **A mark names its models too,** as `mark: not-found` with the models you looked for, beside the statements of others. *Does not apply* is for a part that makes no sense there. That a model had no such thing at all is a statement with a source, under `had-none`, and its other parts need no mark then.
+- **A mark names its models too,** as `mark: not-found` with the models you looked for, beside the statements of others. *Does not apply* is for a part that makes no sense there. That a model had no such thing at all goes under `had-none` (`field-places.md`, step 2), and its other parts need no mark then.
 - **`holds-for`** is then for a period or a circumstance, never for a model.
 - **The check looks at this too.** Say you wrote that the Gaggia switched itself off, and the page says so of the Faema. That is the slip a person cannot see, and the agent that read the passages can. Name the right model, and mend it with the rest (`fact-review.md`, step 6).
 

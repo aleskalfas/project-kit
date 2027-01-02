@@ -38,7 +38,7 @@ Offer both, with your recommendation, as the dispatcher's "Asking a judgement" s
 
 **A sketch and a kept view** are not edited. `show` on one names each reason it needs a look, such as `el-007:words`. Look at the pictures of all of them before you ask about any, as `keeping-drawings.md` says from its step 2. For a sketch, then offer to confirm it, as above, to have it drawn again, or to set it aside with why, through `pkit product sketch set-aside`. Propose a redraw as `sketching.md` says under "Draw a sketch again". It takes the person's answer to each reason.
 
-**A sketch of a kind** needs a look too once the general one it takes words or parts from changes: say so as you propose the change. **Where sources disagree by now** on something a sketch was drawn from, tell both sides, and offer a redraw.
+**A sketch of a kind** needs a look too once the general one it takes words or parts from changes: say so as you propose the change. Where what is written of a real thing it shows changed since, a sketch needs no look for that: go by `sketching.md`, "Draw a sketch again".
 
 **What one of their things takes after** is listed too, by the two it joins, once something else is written of the real one. Go by `takes-after.md`, its step 3.
 

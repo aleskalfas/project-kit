@@ -412,6 +412,36 @@ def test_an_idea_has_the_product_models_words_a_kind_with_whose_they_are_and_wha
     assert errors(here) == []
 
 
+def test_a_start_tells_in_which_kind_a_part_taken_over_is_drawn_and_from_which_it_comes(
+    here: World,
+) -> None:
+    """The part's own file names the general element, which the request need not bring."""
+    ok(
+        here,
+        *("element_new_together", PRODUCT, "--element", "light-bulb", "product", "Shines"),
+        *("--container", "light-bulb", LIGHT, DECIDED),
+    )
+    ok(
+        here,
+        *("element_new_together", PRODUCT, "--element", "shelf-light", "product", ""),
+        *("--element", "shelf-clip", "product", "Holds it to the shelf"),
+        *("--container", "shelf-clip", "shelf-light", "--kind-of", "shelf-light", LIGHT, DECIDED),
+    )
+    argv = [
+        each for each in asking(elements=(f"{PRODUCT}--el-006-shelf-light",)) if each not in real()
+    ]
+    argv[argv.index("how-it-was")] = "an-idea"
+    ok(here, NEW, *argv, DECIDED)
+
+    ok(here, *start(here))
+
+    [started] = kept(here, f"{FOLDER}/{REQUEST}.yaml")["starts"]
+    told = {each["number"]: each.get("taken-over-by") for each in started["brought"]}
+    light = int(LIGHT.split("--el-")[1][:3])
+    assert told == {5: [{"number": 6, "from": light}], 6: None, 7: None}
+    assert errors(here) == []
+
+
 # --- the page with its layers ---------------------------------------------------------------------
 
 

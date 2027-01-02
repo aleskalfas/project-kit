@@ -63,7 +63,9 @@
 #   point 7). Where the words are not all its own, `said` has each by itself: its `part`, its
 #   `words` and its `source`, `own`, `taken-over`, with `whose`, the other element's number, or
 #   `research`, with the `level` it is of and what that leaves `known`. Words of the research model
-#   have no fingerprint, since nothing is asked once they change (DEC-020 point 5). And under
+#   have no fingerprint, since nothing is asked once they change (DEC-020 point 5). A part that a
+#   brought kind takes over has `taken-over-by`: each such kind, by its `number`, with the general
+#   element it is taken over `from`, so that it is drawn inside the kind (DEC-021 point 4). And under
 #   `views`, each kept `view` the sketcher was offered, by its code, with its `use`: to `place`
 #   unchanged where it fits, or only to `draw-from`.
 #
