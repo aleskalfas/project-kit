@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buttons kept out of sight, with nothing painted over them</title>
+<style>
+  body { margin: 0; padding: 1rem; font: 16px sans-serif; }
+  .wrapper { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+  .visually-hidden-focusable:not(:focus-within) {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+  }
+  .bar { height: 120px; background: rgb(255 255 255); }
+  .sunk { position: absolute; top: 80px; left: 1rem; opacity: 0; z-index: -1; }
+  .cut { clip-path: inset(0 0 100% 0); }
+  .card { position: relative; margin-top: 1rem; }
+  .glass { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<div class="wrapper"><a href="#main">Skip to the page</a></div>
+<div class="visually-hidden-focusable"><a href="#main" style="padding: 8px 16px">Skip to the list</a></div>
+<div class="bar">
+  <nav class="sunk"><button type="button">Sign in</button></nav>
+</div>
+<nav class="cut"><button type="button">Order</button></nav>
+<div class="card">
+  <button type="button">Pay</button>
+  <div class="glass"></div>
+</div>
+<main id="main"><p>The repairs.</p></main>
+</body>
+</html>

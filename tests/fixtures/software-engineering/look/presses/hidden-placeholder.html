@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>An app whose placeholder list is hidden once its main part is filled</title>
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; font: 16px sans-serif; }
+  .scrolls { height: 100%; overflow: auto; }
+  .scrolls p { height: 40px; margin: 0; }
+  main .end { height: 80px; background: rgb(0 160 80); }
+</style>
+</head>
+<body>
+<div class="scrolls" id="placeholder">
+  <p>Loading 1</p><p>Loading 2</p><p>Loading 3</p><p>Loading 4</p><p>Loading 5</p>
+  <p>Loading 6</p><p>Loading 7</p><p>Loading 8</p><p>Loading 9</p><p>Loading 10</p>
+  <p>Loading 11</p><p>Loading 12</p><p>Loading 13</p><p>Loading 14</p><p>Loading 15</p>
+  <p>Loading 16</p><p>Loading 17</p><p>Loading 18</p><p>Loading 19</p><p>Loading 20</p>
+  <p>Loading 21</p><p>Loading 22</p><p>Loading 23</p><p>Loading 24</p><p>Loading 25</p>
+</div>
+<main class="scrolls" id="main" hidden></main>
+<script>
+  setTimeout(() => {
+    const main = document.getElementById("main");
+    for (let row = 1; row <= 80; row += 1) {
+      const line = document.createElement("p");
+      line.textContent = `Repair ${row}`;
+      main.append(line);
+    }
+    const end = document.createElement("div");
+    end.className = "end";
+    main.append(end);
+    main.hidden = false;
+    document.getElementById("placeholder").hidden = true;
+  }, 100);
+</script>
+</body>
+</html>

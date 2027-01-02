@@ -1,0 +1,37 @@
+body {
+  margin: 0;
+  padding: 1rem;
+  font-family: sans-serif;
+}
+
+.skip {
+  position: absolute;
+  left: -10000px;
+  top: 0;
+}
+
+.skip:focus {
+  left: 1rem;
+}
+
+.visually-hidden:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tall {
+  min-height: 1600px;
+}
+
+.late {
+  height: 120px;
+}
+
+.late.drawn {
+  background: rgb(0 160 80);
+}

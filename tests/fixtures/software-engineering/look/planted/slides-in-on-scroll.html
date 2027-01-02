@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A bar that slides across the window once the page is scrolled, whose button throws</title>
+<style>
+  body { margin: 0; padding: 1rem; font: 16px sans-serif; }
+  .tall { height: 3000px; }
+  .bar { position: fixed; left: 0; right: 0; top: 0; background: #fff; transform: translateX(100%); transition: transform .8s ease; }
+  .bar.open { transform: none; }
+</style>
+</head>
+<body>
+<div class="tall">The story.</div>
+<div class="bar" id="bar"><button type="button" id="top">Back to top</button></div>
+<script>
+  const bar = document.getElementById("bar");
+  addEventListener("scroll", () => bar.classList.toggle("open", scrollY > 200));
+  document.getElementById("top").addEventListener("click", () => {
+    throw new Error("back to top broke");
+  });
+</script>
+</body>
+</html>

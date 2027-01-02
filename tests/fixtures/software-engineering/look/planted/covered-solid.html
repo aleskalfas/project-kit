@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buttons under covers that paint, in colours whose blue part is none, or in a box around what is hit</title>
+<style>
+  body { margin: 0; padding: 1rem; font: 16px sans-serif; }
+  .card { position: relative; margin-bottom: 1rem; padding: 1rem; }
+  .pane { position: absolute; inset: 0; }
+  .black { background: #000; }
+  .red { background: #f00; }
+  .orange { background: orange; }
+  .banner { position: absolute; inset: 0; background: #fff; }
+  .inner { height: 100%; padding: 0 1rem; box-sizing: border-box; }
+  .veiled::before { content: ""; position: absolute; inset: 0; background: #fff; }
+  .shade::before { content: ""; position: absolute; inset: 0; background: #fff; }
+</style>
+</head>
+<body>
+<div class="card"><button type="button">Under black</button><div class="pane black"></div></div>
+<div class="card"><button type="button">Under red</button><div class="pane red"></div></div>
+<div class="card"><button type="button">Under orange</button><div class="pane orange"></div></div>
+<div class="card">
+  <button type="button">Under a banner</button>
+  <div class="banner"><div class="inner"><p>We use cookies.</p></div></div>
+</div>
+<div class="card veiled"><button type="button">Under the veil of its card</button></div>
+<div class="card"><button type="button">Under a veil</button><div class="pane shade"></div></div>
+</body>
+</html>

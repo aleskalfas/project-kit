@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A button whose words change while the mouse rests on it, whose press throws</title>
+<style>
+  body { margin: 0; padding: 1rem; font: 16px sans-serif; }
+</style>
+</head>
+<body>
+<p>The author.</p>
+<button type="button" id="follow">Following</button>
+<script>
+  const follow = document.getElementById("follow");
+  follow.addEventListener("mouseenter", () => { follow.textContent = "Unfollow"; });
+  follow.addEventListener("mouseleave", () => { follow.textContent = "Following"; });
+  follow.addEventListener("click", () => {
+    throw new Error("follow broke");
+  });
+</script>
+</body>
+</html>

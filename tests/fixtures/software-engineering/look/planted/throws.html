@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A page whose script throws</title>
+</head>
+<body>
+<p>Its script throws as the page loads.</p>
+<button type="button" onclick="this.textContent = 'Saved'">Save</button>
+<button type="button" onclick="this.textContent = 'Sent'">Send</button>
+<script>
+  document.getElementById("absent").textContent = "never";
+</script>
+</body>
+</html>

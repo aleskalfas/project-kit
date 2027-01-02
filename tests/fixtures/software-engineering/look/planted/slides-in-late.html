@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A consent sheet that slides up once its data is read, whose button throws</title>
+<style>
+  body { margin: 0; padding: 1rem; font: 16px sans-serif; }
+  .tall { height: 3000px; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 0.5rem; background: #fff; transform: translateY(100%); transition: transform .8s; }
+  .bar.open { transform: none; }
+</style>
+</head>
+<body>
+<div class="tall">The orders.</div>
+<div class="bar" id="bar">
+  <button type="button" id="accept">Accept</button>
+  <p>We keep what you chose for a year.</p>
+  <p>You can change it at any time.</p>
+  <p>Nothing else is stored.</p>
+</div>
+<script>
+  document.getElementById("accept").addEventListener("click", () => {
+    throw new Error("accept broke");
+  });
+  setTimeout(() => document.getElementById("bar").classList.add("open"), 400);
+</script>
+</body>
+</html>

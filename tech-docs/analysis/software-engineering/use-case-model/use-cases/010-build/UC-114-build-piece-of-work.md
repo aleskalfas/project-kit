@@ -14,9 +14,16 @@ pkit:
         - .pkit/capabilities/software-engineering/agents/software-engineer.md
         - .pkit/capabilities/software-engineering/agents/code-reviewer.md
         - .pkit/capabilities/software-engineering/rule-sets/swe.md
+        - .pkit/capabilities/software-engineering/scripts/look.py
+        - .pkit/capabilities/software-engineering/scripts/_lib/browser.py
+        - .pkit/capabilities/software-engineering/scripts/_lib/look_files.py
+        - .pkit/capabilities/software-engineering/scripts/_lib/look_page.py
+        - .pkit/capabilities/software-engineering/scripts/_lib/look_report.py
+        - .pkit/capabilities/software-engineering/scripts/_lib/look_run.py
       record:
         - software-engineering:DEC-006
         - software-engineering:DEC-022#8
+        - software-engineering:DEC-022#5
         - software-engineering:DEC-001
         - software-engineering:DEC-002#1
         - software-engineering:DEC-002#3
@@ -84,6 +91,7 @@ pkit:
 - **3b.** The change touches no code, such as a change to documents alone. It gives no reason ([DEC-006 point 6](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#6-a-change-to-code-with-no-such-test-says-why)), and the path goes on at step 6.
 - **4a.** A test the change adds pins a behaviour the base already has, or the change only restructures tests. The test passes at the base by design, the description says so, and the path goes on at step 5 ([DEC-006 point 6](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#6-a-change-to-code-with-no-such-test-says-why)).
 - **4b.** A test cannot run where the agent builds. The agent asks, and never weakens the test to fit ([DEC-006 point 5](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#5-tests-one-for-each-promised-behaviour-of-its-real-path-seen-failing-at-the-base)). Once answered, the path rejoins at step 4.
+- **5a.** The change alters what a person sees on a web page. The agent also runs `pkit software-engineering look` on the page, mends each fault it names and opens each picture it saves ([software-engineering DEC-022 point 5](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-022-page-looked-at-in-browser.md#5-what-is-left-to-eyes)). The path goes on at step 6.
 - **6a.** The change alters what a person sees on a web page. The description also says one of these of the page ([DEC-006 point 8](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#8-land-passing-at-the-head-and-reviewed)), and the path goes on at step 7:
   - It was looked at in a real browser.
   - Only pictures were taken, with nothing pressed, and why.

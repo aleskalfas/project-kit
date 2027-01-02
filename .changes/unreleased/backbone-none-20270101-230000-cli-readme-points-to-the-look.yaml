@@ -1,0 +1,7 @@
+component: backbone
+kind: none
+body: >
+  Internal. The CLI reference points to software-engineering's new
+  `pkit software-engineering look`, whose options, document and exit codes its
+  capability's README states, and anchors on the record that decides it
+  (#4243). No backbone command changes.

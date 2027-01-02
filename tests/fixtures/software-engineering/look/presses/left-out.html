@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A button added once scrolled to, above a button left out, and an icon button left out</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; }
+  .tall { height: 2000px; }
+  #lazy { min-height: 10px; }
+</style>
+</head>
+<body>
+<button type="button" onclick="this.textContent = 'First, pressed'">First</button>
+<button type="button" title="Delete all" onclick="throw new Error('The icon Delete all was pressed')">
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M5 4v9h6V4" stroke="currentColor" fill="none"/></svg>
+</button>
+<div class="tall"></div>
+<div id="lazy"></div>
+<div class="tall"></div>
+<button type="button" onclick="throw new Error('Delete all was pressed')">Delete all</button>
+<script>
+  const place = document.getElementById("lazy");
+  const seen = new IntersectionObserver((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    seen.disconnect();
+    const lazy = document.createElement("button");
+    lazy.type = "button";
+    lazy.textContent = "Lazy";
+    lazy.addEventListener("click", () => { lazy.textContent = "Lazy, pressed"; });
+    place.append(lazy);
+  });
+  seen.observe(place);
+</script>
+</body>
+</html>

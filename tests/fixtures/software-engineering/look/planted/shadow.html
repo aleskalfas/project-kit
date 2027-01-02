@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A button inside a web component, and one inside a frame</title>
+<style>body { margin: 0; padding: 1rem; font: 16px sans-serif; }</style>
+</head>
+<body>
+<parts-panel></parts-panel>
+<iframe title="A frame" srcdoc="<button type='button'>Inside a frame</button>"></iframe>
+<script>
+  customElements.define("parts-panel", class extends HTMLElement {
+    constructor() {
+      super();
+      const root = this.attachShadow({ mode: "open" });
+      root.innerHTML = '<button type="button">Order the part</button>';
+      root.querySelector("button").addEventListener("click", () => {
+        throw new Error("the order failed");
+      });
+    }
+  });
+</script>
+</body>
+</html>

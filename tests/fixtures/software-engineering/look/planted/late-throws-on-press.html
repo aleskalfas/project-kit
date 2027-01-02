@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A button drawn just after loading, whose press throws</title>
+</head>
+<body>
+<p id="status">Reading the repairs…</p>
+<script>
+  setTimeout(() => {
+    const show = document.createElement("button");
+    show.type = "button";
+    show.textContent = "Show";
+    show.addEventListener("click", () => document.getElementById("absent").remove());
+    document.body.append(show);
+    document.getElementById("status").textContent = "The repairs are read.";
+  }, 100);
+</script>
+</body>
+</html>

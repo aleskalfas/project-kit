@@ -1,8 +1,9 @@
 """Shared internals of software-engineering's scripts: the floor's check and its validator
 ([software-engineering:DEC-005-floor-of-checks]), the check of libraries
 ([software-engineering:DEC-016-technology-choices] point 3), the answer that gives the agents
-their pages of good practice (ADR-116), and the check of a design brief's form
-([software-engineering:DEC-020-design-brief]).
+their pages of good practice (ADR-116), the check of a design brief's form
+([software-engineering:DEC-020-design-brief]), and the look at a page in a real browser
+([software-engineering:DEC-022-page-looked-at-in-browser]).
 
 Each script puts its own folder on `sys.path` and imports this package. Every module but
 those below is standard library only and runs on Python 3.9, since the floor's check and the

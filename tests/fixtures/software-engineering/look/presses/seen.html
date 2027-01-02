@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presses that change only what the window shows</title>
+<style>
+  body { margin: 0; padding: 1rem; font: 16px sans-serif; }
+  section { display: none; }
+  section:target { display: block; }
+  #side { position: fixed; top: 0; right: 0; width: 240px; transform: translateX(100%); }
+</style>
+</head>
+<body>
+<button type="button" popovertarget="menu">Open the menu</button>
+<div id="menu" popover><p>The menu, opened</p></div>
+<p><a href="#one">Show one</a> <a href="#two">Show two</a></p>
+<section id="one"><p>Section one, shown by its link</p></section>
+<section id="two"><p>Section two, shown by its link</p></section>
+<canvas id="chart" width="200" height="80"></canvas>
+<p><button type="button" id="draw">Draw the chart</button></p>
+<nav id="side"><p>A closed side menu's text</p></nav>
+<script>
+  document.getElementById("draw").addEventListener("click", () => {
+    const chart = document.getElementById("chart").getContext("2d");
+    chart.fillStyle = "rgb(200 40 40)";
+    chart.fillRect(0, 0, 200, 80);
+  });
+</script>
+</body>
+</html>

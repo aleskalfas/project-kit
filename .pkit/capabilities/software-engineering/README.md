@@ -405,9 +405,95 @@ The software grows in pieces of work, each working end to end when it lands, as 
   - pictures only, nothing pressed, and why
   - not looked at, and why
 - **What the review holds of that look.** `code-reviewer` blocks a description that says none of the three. It only advises where the diff touches no page's HTML, styles or drawing script, nor what a program writes into one. No merge waits for the look, since the second or the third is enough.
-- **No command opens a page yet.** Until the capability ships one, the software-engineer reports a page as not looked at, and "no command yet" is a reason.
+- **The command that opens a page.** `pkit software-engineering look` opens a page file in a real browser ("`pkit software-engineering look`" below). The software-engineer runs it on each change to what a person sees or does on a page. The software-engineer opens every picture before it hands the page over. A page a server hands out is not opened yet, so it is reported as not looked at.
 - **What the software-engineer reports.** Its definition says what its hand-off reports of the process.
 - **project-management's roles.** The record names project-management as the holder of its roles only in its point 1. That point maps a piece of work to a Task, and maps its change to a pull request. New work also starts from project-management's foundation (the record's point 9). No check of the base run exists yet, so the builder's report and the reviewer's own run carry it.
+
+### `pkit software-engineering look`
+
+`pkit software-engineering look <page> [--folder <folder>] [--browser <program>] [--leave-out <name> <reason>]... [--json]` opens a page file in a real browser. It presses what a person can press, reports the page's plain faults and saves pictures to look at ([software-engineering:DEC-022-page-looked-at-in-browser] points 1 to 3).
+
+- **The page** is an HTML file of the project, one a program wrote among them. The browser is handed only what lies in the page's folder, or in the wider folder `--folder` names. It gets them under an invented address, `https://look.invalid/`, so a script in parts, and a file a script reads, load as from a server. A link that leads out of the folder is refused.
+- **Three sizes:** a phone 360 by 740 pixels, a phone held sideways 780 by 340, and a computer 1200 by 800. A finger presses on the first two, and a mouse on the third.
+- **What it presses:**
+  - every visible button, as a screen reader calls one or as a part that folds open, inside a web component's open shadow root too. What a web component or a slot draws inside a button counts as part of it, never as what covers it.
+  - every link whose address differs from the page's own only after the `#`
+  - each that shows as the page loads, or once the whole page was taken. So a button a scroll hides, or one a scroll shows, is pressed.
+  - each once at each size, on a freshly opened page whose storage starts empty, scrolled into the window's middle and checked for cover first
+  - each found again on that page by its name, never by its place alone:
+    - That button is then kept while it stays on the page. So one whose words change under the mouse is still pressed, as a tip inside it or a "Following" that reads "Unfollow".
+    - Where it does not show at once, is clipped or lies outside the window, the command waits. It waits as long as the first look at that size took. Then it scrolls down the page, for a part added, shown or unfolded only once scrolled to.
+  - each pressed once it has come to rest, as a bar that slides in or a card that fades up moves at first:
+    - The command waits for the page's animations to end, then for the button to stay put, at most 2 seconds for each. An animation that repeats without end is not waited for.
+    - The command then scrolls the button into the window's middle again, as a card that slides up by its own height needs. Where that scroll moved the button, the command waits once more.
+    - A button still moving after those waits, as one that sways without end, is aimed at where it then stands.
+    - Just before the press, the command checks that the press still lands on the button. Where it does not, the command waits, scrolls to the button and finds it again.
+  - of several links to one address, only the first, the others only checked for cover
+  - none that `--leave-out` names, with a reason the report shows
+- **It fails on:**
+  - text that runs off the left or right side, save in a box that scrolls sideways. Text is read as the page loads, once the whole page was taken, and after each press that changed the page.
+    - Text in a box placed `absolute` or `fixed`, or inside one, is left out where it lies wholly off the left. So is such text wholly off the right where no scroll reaches it, as a closed side menu's.
+    - Text moved off in another way, such as by a `transform` or a `text-indent`, fails, even where no scroll reaches it.
+    - What a box inside the page's body cuts away by its `overflow` never counts.
+  - a page a phone shrinks to fit, as one that names no viewport
+  - an error a script throws, on loading or after a press
+  - a button or such a link that something covers, at the middle of what the boxes around it leave of it. Something that lies over the button there and paints covers it, as a background, a border or text does. So does a box around what is hit, or a `::before` or `::after` part. A box that holds the button covers it only by those parts.
+  - a file of the folder the page asks for and cannot have. The `/favicon.ico` a browser asks for on its own counts only where the page names it.
+- **It lists, without failing:**
+  - each press that only scrolled, or changed nothing. It compares the page after the scroll into view with the page after the press. It compares them by what the page holds, inside web components too, and by what the window shows.
+  - each button or such a link not pressed, and why
+  - how many other links, fields and frames each size shows, all untried. Nothing inside a frame is looked at.
+  - each outside address the page asked for, refused, without which it was seen
+- **Why one is not pressed:**
+  - hidden until another press shows it, such as one that does not show, or is transparent and takes no press. Where something else is hit over it, it is hidden too if it is transparent, takes no press or is cut away by a clip-path. Or it still does not show on a freshly opened page, scrolled down it.
+  - it still lies outside the window once the command waited and scrolled, as a "Skip to the page" link may until it has the focus
+  - clipped: what the boxes around it leave of it is a pixel across or less, or nothing. A closed panel's content is clipped, and so is a "Skip to the page" link kept out of sight until it has the focus.
+  - the command could not tell whether it shows. Something that paints nothing there, such as a clear pane, is hit over it. Or the page gives it no press there, for a reason the command does not read.
+  - it kept moving: found again, it moved away before the press a second time, so no press could land on it
+  - it is disabled, left out by name, or a further link to an address already pressed
+- **Pictures:**
+  - at each size, the whole page, taken while scrolling down it, in bands that overlap by an eighth of the window. Each band is the window's height, so under 1,568 pixels.
+  - what scrolls: the largest box that scrolls, by how much of the window it fills, the document included. A box inside another that scrolls is not chosen.
+  - what scrolls is chosen again after each band, the last among them. Where the choice changes, the bands start again from the top of the box now chosen. So content that arrives after loading is taken, where it arrives before the bands end.
+  - once the page is taken, a note for each other box that scrolls and fills a quarter of the window. Only what it shows is taken.
+  - then the window after each press that changed more than the scroll
+  - all in a folder under `.agent-workspace/software-engineering/look/`, which each run replaces, and the report names each
+  - the folder named after the page's path from the repository's root, with each `/` written as `--`, such as `site--index.html`. For a page outside the repository, it is named after the page's file name alone.
+- **How long it took** heads the report.
+- **The browser** is one of Chrome's engine the machine already has, or the one `--browser` names. The command installs none, and gives the browser an empty throwaway profile, removed at the end. The browser's own sandbox stays on, and the browser is driven over a pipe, never a port. The command names no exclusion from the session's sandbox ([visual-communication:DEC-024-outside-programs-sandbox]).
+- **The page reaches no network,** by two safeguards:
+  - Each request is refused and named, in every tab, window and worker, save the folder's files. Each new one is held at its start until its requests are caught, so none runs a line first.
+  - The browser itself has no way out. Its traffic goes to a proxy where nothing listens, the machine's own addresses included, and it makes no direct connection, as a video call does.
+- **One file drives the browser,** software-engineering's own. visual-communication keeps its own (the record's point 7).
+- **Where no browser can run,** the command says why, such as a sandbox that stopped the browser. It says so too where the browser ran but the look could not go on, such as a page that would not load. The page then counts as not looked at, never as passed. The builder asks whoever started the builder to look, or to tell the person before they open the page.
+- **The document.** `--json` prints one document, version `1` in `schema_version`, with these keys:
+  - `page`: the page's path, from the repository's root, or whole where it lies outside it
+  - `pictures_folder`: the folder of the pictures, given the same way
+  - `outcome`: `passed`, `failed` or `not-looked-at`
+  - `seconds`: how long the run took
+  - `browser`: the program started, or empty where none was found
+  - `pictures`: each picture's name in `pictures_folder`
+  - `faults`: each with its `kind`, its `size`, or `null` for the page as a whole, and its `text`. A script error's `text` says when it was thrown, on loading or after which press. The kinds are `text-off-side`, `shrunk-to-fit`, `script-error`, `covered` and `missing-file`.
+  - `presses`: each with its `size`, the `name` pressed, its `outcome` and its `picture`. The outcomes are `changed`, `scrolled` and `nothing`, and `picture` is `null` for the last two.
+  - `not_pressed`: each with its `size`, `name`, `reason` and `text`. The reasons are `hidden`, `outside-window`, `clipped`, `disabled`, `left-out`, `same-address`, `gone`, `unreadable`, `unsure` and `moving`. `unsure` is where the command could not tell whether it shows, and `moving` where the button kept moving away from the press.
+  - `left_out`: each `name` and `reason` given with `--leave-out`
+  - `untried`: for each `size`, the other `links`, the `fields` and the `frames`
+  - `elsewhere`: each outside address asked for
+  - `dialogs`: each dialog the page opened, on loading or after a press, which the command accepted
+  - `notes`: what else the run could not do. Examples are the end of a page longer than 40 bands, and a box that scrolls whose content was not all taken.
+  - `stopped`: `null`, or why the page was not looked at: no browser could run, or the look could not go on in one that ran. It holds the `text`, whether a sandbox stopped it, `sandboxed`, and whether it ran as root and so refused its own sandbox, `as_root`.
+
+  A caller reads a value of a set it does not know as could not tell. Each text is for a person, and its words may change.
+- **Exit codes:** 0 passed, 1 failed, 2 on a usage error, 3 not looked at.
+- **Not yet:** a page a project's server hands out. It comes in a later change.
+- **Limits the command keeps:**
+  - A button that shows only while the page is scrolled part way is listed as hidden and never pressed. It shows neither as the page loads nor at its end.
+  - Content that arrives once the bands have ended is not in the pictures.
+  - A button under a clear pane that takes its press never fails, though a person cannot press it. It is listed as one the command could not tell shows.
+  - Cover is tested at one point, the middle of what shows of the button:
+    - A button covered only there fails.
+    - A button covered everywhere else passes.
+    - A button a clip-path cuts only there is listed as hidden.
 
 ## The design brief
 

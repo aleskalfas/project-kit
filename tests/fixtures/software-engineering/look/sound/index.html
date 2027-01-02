@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repairs</title>
+<link rel="stylesheet" href="styles/page.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#repairs">Skip to the page</a>
+<a class="visually-hidden" href="#list">Skip to the list</a>
+<header>
+  <h1>Your repairs</h1>
+  <button type="button" id="menu-toggle" aria-expanded="false">Menu</button>
+  <nav id="menu" hidden>
+    <button type="button" id="call-us">Call the shop</button>
+  </nav>
+</header>
+<main id="repairs">
+  <p id="status">Loading the repairs…</p>
+  <ul id="list"></ul>
+  <details>
+    <summary>Opening hours</summary>
+    <p>Monday to Friday, nine to six.</p>
+  </details>
+  <section class="tall">
+    <p>Each repair is checked twice before it leaves the shop.</p>
+  </section>
+  <button type="button" id="quiet">Nothing happens here</button>
+  <div id="late" class="late"></div>
+  <p id="end">The end of the page. <a href="#repairs">Back to the repairs</a></p>
+  <p><a href="#repairs">Up to the repairs</a></p>
+</main>
+</body>
+</html>

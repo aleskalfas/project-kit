@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buttons drawn by web components</title>
+<style>
+  body { margin: 0; padding: 1rem; font: 16px sans-serif; }
+  p { margin: 0 0 1rem; }
+  my-button { display: inline-block; cursor: pointer; }
+</style>
+</head>
+<body>
+<p><button type="button" aria-label="Save" id="save"><my-icon></my-icon></button></p>
+<p><my-button role="button" aria-label="Send" id="send"></my-button></p>
+<p><slotted-button id="print"><span>Print</span></slotted-button></p>
+<p id="said">Nothing pressed yet.</p>
+<script>
+  const say = (what) => { document.getElementById("said").textContent = what; };
+  customElements.define("my-icon", class extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: "open" }).innerHTML =
+        '<svg width="32" height="32" viewBox="0 0 32 32" style="display: block">'
+        + '<rect width="32" height="32" fill="rgb(40 80 200)"></rect></svg>';
+    }
+  });
+  customElements.define("my-button", class extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: "open" }).innerHTML =
+        '<span style="display: inline-block; padding: 12px 24px; background: rgb(220 220 220)">'
+        + "Send</span>";
+      this.addEventListener("click", () => say("Sent"));
+    }
+  });
+  customElements.define("slotted-button", class extends HTMLElement {
+    constructor() {
+      super();
+      const root = this.attachShadow({ mode: "open" });
+      root.innerHTML = '<button type="button" style="padding: 12px 24px"><slot></slot></button>';
+      root.querySelector("button").addEventListener("click", () => say("Printed"));
+    }
+  });
+  document.getElementById("save").addEventListener("click", () => say("Saved"));
+</script>
+</body>
+</html>
