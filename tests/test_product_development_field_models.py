@@ -324,8 +324,9 @@ def test_show_lists_the_models_of_a_product_with_their_ties(here: World) -> None
 
 def test_show_gives_a_models_tie_with_its_passage_and_whose_word_it_is(here: World) -> None:
     out = ok(here, "show", MUSEUM)
-    [passage, word] = _after(out, f"1. is one of Faema E61 ({FAEMA})", 2)
+    [passage, review, word] = _after(out, f"1. is one of Faema E61 ({FAEMA})", 3)
     assert passage.startswith('museum-page: "Our E61, a Faema of 1961, still leaks at its seal."')
+    assert review == "its review: not judged"
     assert word.startswith(f"written, on the word of: {pd.PERSON}, 2026-12-12")
     assert "nobody checked it against its page" in out
 
@@ -416,7 +417,8 @@ def test_show_says_which_models_each_picture_shows_and_where_that_came_from(here
 
 def test_the_status_tells_the_models_what_is_known_and_what_waits_to_be_asked(here: World) -> None:
     out = ok(here, "status")
-    assert _after(out, "5 models of its field, 3 compared, with 3 ties", 5) == [
+    assert _after(out, "5 models of its field, 3 compared, with 3 ties", 6) == [
+        "of the ties that say what is one of what: 2 not judged",
         "known of Gaggia Classica, over all used things: 1 of 12",
         "known of Faema E61, over all used things: 2 of 13",
         "known of The E61 in the museum, over all used things: 1 of 13, 2 in general",

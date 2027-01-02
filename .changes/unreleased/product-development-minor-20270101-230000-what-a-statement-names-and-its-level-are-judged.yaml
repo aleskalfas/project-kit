@@ -1,0 +1,21 @@
+component: product-development
+kind: minor
+body: >
+  The review of a field place, `pkit product place judge`, now looks at two
+  more things. Where a statement names the things it says so of, the fact
+  reviewer says of each whether a passage the statement cites means that one.
+  A thing that none means is a finding: take its name off, and the statement
+  stays. And where a statement is said of a model, it says whether the source
+  speaks of just that, of more or of less. A statement said of all oil lamps,
+  where its source speaks of one, is contested, though its words are true.
+  `show` and `status` tell both, and among what acted on a thing, nothing
+  contested stands above what holds. A new command, `pkit product models
+  judge <product>`, has each tie that says one model is one of another held
+  against the passages it cites, for what a run costs, once you say yes. It
+  keeps what it found beside your list of models, and the tie is told as
+  contested where no passage tells it. A verdict you have already goes on
+  counting for the words it judged, and says "not judged" of what it never
+  looked at, so `place judge <place> --as-it-stands` judges just those
+  statements once more. Your files stay valid as they are.
+custom:
+  category: Added

@@ -27,6 +27,13 @@ def text(case: Case, limits: FactLimits) -> str:
         if any(each.ready.found_before for each in case.of)
         else ""
     )
+    lists = any(each.said.named for each in judged)
+    leveled = any(each.said.has_level for each in judged)
+    beside = [
+        *(["whether it is said of just what its source speaks of, its `level`"] if leveled else []),
+        *(["whether its passages mean each thing under `Names`, its `names`"] if lists else []),
+    ]
+    besides = f"\n3. Say too of each statement {' and '.join(beside)}." if beside else ""
     return (
         f'Judge a part of a field place, as your definition says under "Judging a field place". '
         f"`{place_file.FILE}` holds {things} of the place, with {what}, "
@@ -39,7 +46,7 @@ def text(case: Case, limits: FactLimits) -> str:
         f"lacks.\n"
         f"2. Then give each statement and each mark its verdict, a statement by the passages it "
         f"cites first. Judge nothing that is marked as judged before, and use nothing you know "
-        f"yourself.{earlier}\n\n"
+        f"yourself.{besides}{earlier}\n\n"
         f"Answer with the one JSON object your definition gives for this. The most characters of "
         f"`why`, `says` and `how`: {limits.says} each. The fewest words of a `quote`: "
         f"{limits.quote_words}. The most under `left-out`: {limits.place_judging.left_out}, what "

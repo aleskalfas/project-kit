@@ -93,12 +93,14 @@ def _entries(
 def _still_against(
     against: Sequence[KeptAgainst], subject: Subject, whole: Whole
 ) -> Iterator[KeptAgainst]:
-    """Those of `against` whose words stand, but for what the review now finds good."""
+    """Those of `against` whose words stand, but for what the review now finds good, each used thing
+    they name among it."""
     found = next((each.found for each in whole.review.of if each.thing == subject.number), None)
+    still = {*field_place_sureness.GOES_AGAINST, fact_verdicts.NOT_JUDGED}
     not_against = {
         each.judged
         for each in (found.verdicts if found is not None else ())
-        if each.verdict not in (*field_place_sureness.GOES_AGAINST, fact_verdicts.NOT_JUDGED)
+        if not {each.verdict, *(one.verdict for one in each.named)} & still
     }
     stand = [each for each in subject.said if each.key not in not_against]
     for each in against:

@@ -2,15 +2,17 @@
 (product-development DEC-017 points 3 to 5), and how much of them holds. How sure a statement is, is
 worked out by `field_place_sureness`, here as everywhere. What the review goes against, and what is
 left out and would mislead, takes the person's why, unless they gave one already and the words
-stand."""
+stand. So does a statement that names a used thing none of its passages means: mended by taking that
+name off, the statement stays (DEC-020 point 2)."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
-from _lib.common.plain_text import one_line
-from _lib.real_use.places import field_place_keys, field_place_sureness
+from _lib.common.plain_text import capital, one_line
+from _lib.real_use.models.field_models import Mention
+from _lib.real_use.places import field_place_covered, field_place_keys, field_place_sureness
 from _lib.real_use.places.field_place_kept import Kept, KeptAgainst
 from _lib.real_use.places.field_place_keys import Judgeable
 from _lib.real_use.places.field_place_reviews import Found, FoundLeftOut, PlaceReview, Verdict
@@ -39,6 +41,9 @@ _ORDER = (
     fact_verdicts.NOT_JUDGED,
     fact_findings.HARMLESS,
 )
+
+#: How sure what holds is.
+_HOLDING = (field_place_sureness.SITES, field_place_sureness.HELD)
 
 #: Why a finding stands whose review gave none.
 _NO_SOURCE = "No passage it cites says it."
@@ -98,6 +103,7 @@ def of(
     opened: list[Open] = []
     not_found: dict[str, tuple[str, ...]] = {}
     hold = on_one_site = 0
+    all_judged = True
     for subject in whole.judged:
         held = found[subject.number]
         assert held is not None
@@ -105,6 +111,7 @@ def of(
         opened += one.open()
         hold += one.holding
         on_one_site += one.on_one_site
+        all_judged = all_judged and one.all_judged
         if held.unanswered:
             not_found[one_line(subject.name)] = tuple(
                 questions.get(each, each) for each in held.unanswered
@@ -116,9 +123,7 @@ def of(
         hold=hold,
         on_one_site=on_one_site,
         unread=max((each.kept - each.read for each in judged), default=0),
-        all_judged=all(
-            each.verdict != fact_verdicts.NOT_JUDGED for one in judged for each in one.verdicts
-        ),
+        all_judged=all_judged,
     )
 
 
@@ -145,10 +150,23 @@ class _Subject:
         self._kept: Kept = thing.kept if thing is not None else scope.place.account.kept
         self._sure = {each.at: sureness.at(scope.place.id, each.at) for each in subject.said}
         states = [each.state for each in self._sure.values()]
-        self.holding = sum(
-            each in (field_place_sureness.SITES, field_place_sureness.HELD) for each in states
+        against = sum(
+            bool(self._not_meant(each)) and self._sure[each.at].state in _HOLDING
+            for each in subject.said
         )
+        self.holding = sum(each in _HOLDING for each in states) - against
         self.on_one_site = sum(each.sites == 1 for each in self._sure.values())
+
+    @property
+    def all_judged(self) -> bool:
+        """Whether every statement and mark was judged, with its level and each thing it names."""
+        return all(
+            each.verdict != fact_verdicts.NOT_JUDGED for each in self._found.verdicts
+        ) and all(
+            field_place_covered.whole(each, self._verdicts[each.key])
+            for each in self._subject.said
+            if each.key in self._verdicts
+        )
 
     def open(self) -> Iterator[Open]:
         told: set[frozenset[str]] = set()
@@ -159,6 +177,9 @@ class _Subject:
             finding = self._of(said, verdict, told)
             if finding is not None:
                 yield Open(finding, self._subject, said=said)
+            if finding is None or not finding.needs_a_why:
+                for each in self._beside(said, verdict):
+                    yield Open(each, self._subject, said=said)
         for each in self._found.left_out:
             yield Open(self._left_out(each), self._subject, left_out=each)
 
@@ -169,7 +190,11 @@ class _Subject:
         was `told` already."""
         state = self._sure[said.at].state
         if state == field_place_sureness.CONTESTED and verdict.verdict != fact_verdicts.HOLDS:
-            return self._finding(said, verdict, verdict.verdict, verdict.why, self._cited(said))
+            wrong = field_place_covered.WRONG_LEVELS.get(verdict.level or "")
+            level = f"It is {wrong}." if wrong else ""
+            named = self._named_wrongly(said, verdict)
+            why = " ".join(filter(None, (level, verdict.why, named)))
+            return self._finding(said, verdict, verdict.verdict, why, self._cited(said))
         if verdict.verdict == fact_verdicts.NOT_JUDGED:
             return self._finding(said, verdict, verdict.verdict, verdict.why, self._cited(said))
         if verdict.disagrees_with and state == field_place_sureness.DISAGREE:
@@ -182,6 +207,36 @@ class _Subject:
             why = _NOT_OF_EACH if verdict.said_by and said.models else _NO_SOURCE
             return self._finding(said, verdict, kind, verdict.why or why, self._cited(said))
         return None
+
+    def _not_meant(self, said: Judgeable) -> list[Mention]:
+        """The used things `said` names that none of its passages means."""
+        verdict = self._verdicts.get(said.key)
+        against = field_place_sureness.GOES_AGAINST
+        return [each for each in said.named if field_place_covered.named(verdict, each) in against]
+
+    def _named_wrongly(self, said: Judgeable, verdict: Verdict) -> str:
+        """That `said` names used things none of its passages means, and why; empty for none."""
+        whys = {each.used_thing: each.why for each in verdict.named}
+        return " ".join(
+            f"It names {one_line(each.name or each.id)}, which no passage it cites means."
+            + (f" {capital(one_line(why))}" if (why := whys[each.id]) else "")
+            for each in self._not_meant(said)
+        )
+
+    def _beside(self, said: Judgeable, verdict: Verdict) -> Iterator[Finding]:
+        """What is open of `said` beside its words: the things it names that no passage means, and
+        what of its level and of those things nobody judged."""
+        if why := self._named_wrongly(said, verdict):
+            kind, quotes = fact_verdicts.SAYS_MORE, tuple(self._quoted(said, verdict))
+            yield self._finding(said, verdict, kind, why, quotes)
+        unjudged = field_place_covered.unjudged(said, verdict)
+        names = " and ".join(one_line(each.name or each.id) for each in unjudged)
+        missing = [f"whether a passage it cites means {names}"] if names else []
+        if field_place_covered.level(said, verdict) == fact_verdicts.NOT_JUDGED:
+            missing.append("whether its source speaks of just what it is said of")
+        if missing:
+            why = f"Nobody judged {', nor '.join(missing)}."
+            yield self._finding(said, verdict, fact_verdicts.NOT_JUDGED, why, ())
 
     def _disputed(
         self, said: Judgeable, verdict: Verdict, told: set[frozenset[str]]
@@ -202,22 +257,30 @@ class _Subject:
         self, said: Judgeable, verdict: Verdict, kind: str, why: str, quotes: Sequence[Quote]
     ) -> Finding:
         is_mark = said.kind == field_place_keys.MARK
-        takes = kind in field_place_sureness.GOES_AGAINST and verdict.verdict == kind
+        takes = kind in field_place_sureness.GOES_AGAINST and (
+            verdict.verdict == kind or bool(self._not_meant(said))
+        )
         words = MARKS.get(said.words, said.words) if is_mark else said.words
         return Finding(
             name=f"{MARK if is_mark else STATEMENT}-{verdict.number}",
             kind=kind,
             needs_a_why=takes,
-            where=self._where(said.part),
+            where=self._where(said.part, said),
             words=one_line(words),
             why=one_line(why),
             quotes=(*fact_findings.quotes(verdict.answers, self._answers), *quotes),
             despite=self._despite(said) if takes else None,
         )
 
-    def _where(self, part: str) -> str:
-        said = SAID[part]
-        return f"{one_line(self._subject.name)}, {said}" if self._subject.thing else said
+    def _where(self, part: str, said: Judgeable | None = None) -> str:
+        """The part, of which thing, and, of something `said` that has a level, of which models."""
+        where = [one_line(self._subject.name)] if self._subject.thing else []
+        where.append(SAID[part])
+        if said is not None and said.has_level:
+            models = (self._scope.models.mention(each) for each in said.models)
+            names = dict.fromkeys(one_line(each.name or each.id) for each in models)
+            where.append(f"said of {' and '.join(names)}")
+        return ", ".join(where)
 
     def _despite(self, said: Judgeable) -> str | None:
         """Why the person kept `said` against its review before, None where they did not."""

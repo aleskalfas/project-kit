@@ -2,7 +2,8 @@
 (product-development DEC-017 point 5): the first that fits of *contested*, where its review goes
 against it; *not reviewed*, where no verdict counts for it as it stands; *sources disagree*, where
 the review names another statement against it; *no source that counts*; and on how many sites it
-stands. Beside that stands how many passages were not read for it, those added since among them."""
+stands. Beside that stands how many passages were not read for it, those added since among them.
+A used thing a statement names is as sure as the passages found to mean it (DEC-020 point 2)."""
 
 from __future__ import annotations
 
@@ -14,7 +15,13 @@ from pathlib import Path
 from _lib.common.model import Holdings
 from _lib.common.phrasing import count
 from _lib.common.writes import Refused
-from _lib.real_use.places import field_place_keys, field_place_reviews, field_places
+from _lib.real_use.models.field_models import Mention
+from _lib.real_use.places import (
+    field_place_covered,
+    field_place_keys,
+    field_place_reviews,
+    field_places,
+)
 from _lib.real_use.places.field_place_kept import Kept, LeftOut
 from _lib.real_use.places.field_place_keys import Judgeable
 from _lib.real_use.places.field_place_reviews import Found, PlaceReview, Verdict
@@ -78,22 +85,41 @@ class Sure:
 class Counts:
     """What of a field place asks to be looked at, what was set aside left out: how many of its
     statements and marks are contested, how much that would mislead is left out, and how many of
-    them are not reviewed; and whether it has a review at all."""
+    them are not reviewed; whether it has a review at all; how many of those contested are said of
+    the wrong level; how many of the used things its statements name no passage of theirs means; and
+    of how many reviewed statements the level, and how many things they name, nobody judged."""
 
     contested: int
     left_out: int
     not_reviewed: int
     reviewed: bool
+    wrong_level: int = 0
+    not_meant: int = 0
+    level_not_judged: int = 0
+    named_not_judged: int = 0
+
+
+@dataclass(frozen=True)
+class Meant:
+    """What the review says of one used thing a statement names: the verdict on whether its passages
+    mean that one, *not judged* where none counts, and how sure it is that they do."""
+
+    judged: str
+    sure: Sure
 
 
 @dataclass(frozen=True)
 class _AtPlace:
     """What is worked out of one field place: how sure what lies at each JSON Pointer is, what the
-    person left out of it, by the used thing's number, None for the account, and its counts."""
+    person left out of it, by the used thing's number, None for the account; its counts; what the
+    review says of the level of each statement it judged that has one, by where that lies; and of
+    each used thing a statement names, by where the statement lies and the thing's id."""
 
     sure: Mapping[str, Sure]
     left_out: Mapping[int | None, tuple[LeftOut, ...]]
     counts: Counts
+    level: Mapping[str, str]
+    named: Mapping[tuple[str, str], Meant]
 
 
 @dataclass(frozen=True)
@@ -110,6 +136,19 @@ class Sureness:
         found = self._places.get(place_id)
         return found.sure.get(at, _UNKNOWN) if found is not None else _UNKNOWN
 
+    def level(self, place_id: str, at: str) -> str | None:
+        """What the review says of the level of the statement `at` in the field place `place_id`:
+        one of its `LEVELS`, or *not judged* where its verdict says nothing of that; None where
+        nothing reviewed has a level there."""
+        found = self._places.get(place_id)
+        return found.level.get(at) if found is not None else None
+
+    def named(self, place_id: str, at: str, thing_id: str) -> Meant:
+        """What the review says of the used thing `thing_id`, which the statement `at` in the field
+        place `place_id` names."""
+        found = self._places.get(place_id)
+        return found.named.get((at, thing_id), _NOT_JUDGED) if found is not None else _NOT_JUDGED
+
     def left_out(self, place_id: str, thing: int | None, part: str) -> tuple[LeftOut, ...]:
         """What the person left out of the `part` of the used thing numbered `thing`, or of the
         account, None, though that would mislead: in the guide's words, to show beside the part."""
@@ -124,6 +163,7 @@ class Sureness:
 
 
 _UNKNOWN = Sure(NOT_REVIEWED)
+_NOT_JUDGED = Meant(fact_verdicts.NOT_JUDGED, _UNKNOWN)
 
 
 def of_product(root: Path, held: Holdings, product: str) -> Sureness:
@@ -170,6 +210,21 @@ def _at_place(
     kept = {None: place.account.kept, **{each.number: each.kept for each in place.used_things}}
     review = reviews.get(place.id)
     in_use = {None: place.account.kept, **{each.number: each.kept for each in place.in_use}}
+    verdicts = {each.at: review.verdict(each) if review is not None else None for each in said}
+    level = {
+        each.at: word
+        for each in said
+        if (word := field_place_covered.level(each, verdicts[each.at])) is not None
+    }
+    named = {
+        (each.at, one.id): _meant(each, one, verdicts[each.at], sure[each.at], passages)
+        for each in said
+        for one in each.named
+    }
+    levels = Counter(level[each.at] for each in said if each.in_use and each.at in level)
+    things = Counter(
+        named[each.at, one.id].judged for each in said if each.in_use for one in each.named
+    )
     return _AtPlace(
         sure=sure,
         left_out={thing: each.left_out for thing, each in kept.items()},
@@ -178,7 +233,17 @@ def _at_place(
             left_out=_left_out(in_use, review),
             not_reviewed=states[NOT_REVIEWED],
             reviewed=review is not None,
+            wrong_level=sum(levels[each] for each in field_place_covered.WRONG_LEVELS),
+            not_meant=sum(things[each] for each in GOES_AGAINST),
+            level_not_judged=levels[fact_verdicts.NOT_JUDGED],
+            named_not_judged=sum(
+                len(field_place_covered.unjudged(each, verdicts[each.at]))
+                for each in said
+                if each.in_use
+            ),
         ),
+        level=level,
+        named=named,
     )
 
 
@@ -267,6 +332,29 @@ def _sure(each: Judgeable, reviews: Mapping[str, _Review]) -> Sure:
 
 def _how_sure(sure: Sure) -> tuple[int, int]:
     return _LEAST_FIRST.index(sure.state), sure.sites
+
+
+def _meant(
+    each: Judgeable,
+    thing: Mention,
+    verdict: Verdict | None,
+    sure: Sure,
+    passages: Mapping[str, Passage],
+) -> Meant:
+    """What the `verdict` on `each`, which is as `sure` as that, says of the used `thing` it names:
+    never surer than the statement, and standing on those of its passages alone that mean the
+    thing."""
+    judged = field_place_covered.named(verdict, thing)
+    if verdict is None or judged == fact_verdicts.NOT_JUDGED:
+        left = sure if sure.state == CONTESTED else Sure(NOT_REVIEWED, unread=sure.unread)
+        return Meant(fact_verdicts.NOT_JUDGED, left)
+    if judged in GOES_AGAINST:
+        return Meant(judged, Sure(CONTESTED, unread=sure.unread))
+    if sure.state != SITES:
+        return Meant(judged, sure)
+    meaning = tuple(one for one in verdict.said_by if thing.id in one.used_things)
+    sites = _sites(each, replace(verdict, said_by=meaning), passages)
+    return Meant(judged, replace(sure, sites=sites) if sites else Sure(NO_SOURCE, 0, sure.unread))
 
 
 def _sites(each: Judgeable, verdict: Verdict, passages: Mapping[str, Passage]) -> int:

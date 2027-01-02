@@ -16,6 +16,8 @@ A quote counts only where it stands in a passage that its statement cites, and a
 the statement names it. A statement holds where a passage it cites says it, or, where none does,
 where an answer does, and it then has no source that counts. One that a passage it cites says is
 never contradicted by another passage: the two disagree, and a side the place lacks is left out.
+One that is said of more, or of less, than its source speaks of says more than it. What else a
+verdict says of the level of a statement, and of the used things it names, `place_beside` reads.
 Nothing holds, and nothing misleads, on a passage alone that addresses an AI. What a run said
 nothing of that stands is *not judged*, never good. The words are an agent's, so why something was
 dropped is said here in words of the command's own."""
@@ -24,15 +26,15 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from _lib.common.reading import as_list, as_mapping, as_text
-from _lib.real_use.places import field_place_keys, field_places
-from _lib.real_use.places.field_place_reviews import SaidBy
-from _lib.real_use.places.review import place_file
+from _lib.real_use.places import field_place_covered, field_place_keys, field_places
+from _lib.real_use.places.field_place_reviews import NamedJudged, SaidBy
+from _lib.real_use.places.review import place_beside, place_file
 from _lib.real_use.places.review.place_case import Case, Line, Of
-from _lib.research.facts import fact_answers, fact_passages, fact_questions, fact_verdicts
+from _lib.research.facts import fact_answers, fact_questions, fact_verdicts
 from _lib.research.facts.fact_limits import FactLimits
 from _lib.research.facts.fact_verdicts import (
     ANOTHER_MODEL,
@@ -81,7 +83,8 @@ THING_PARTS = (
 class Judged:
     """What stands of a statement or a mark: its verdict; the passages it cites that say it; the
     numbers of the answers it rests on, and of what it disagrees with; the questions it answers, by
-    their names; and why."""
+    their names; why; whether it is said of the right `level`, None where the run did not say; and
+    the verdict on each used thing it `named`."""
 
     verdict: str
     said_by: tuple[SaidBy, ...] = ()
@@ -89,6 +92,8 @@ class Judged:
     disagrees_with: tuple[int, ...] = ()
     questions: tuple[str, ...] = ()
     why: str = ""
+    level: str | None = None
+    named: tuple[NamedJudged, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -169,18 +174,25 @@ class _Reading:
                 return None, ONLY_TO_AN_AI if answers else NO_ANSWER
             return Judged(verdict, answers=answers, why=why), ""
         said_by, misquoted = self._said_by(line, entry)
+        beside = place_beside.read(line.said, entry, said_by, self._limits)
+        self._came.dropped += beside.dropped
         judged = Judged(
             verdict=verdict,
-            said_by=said_by,
+            said_by=beside.said_by,
             answers=answers,
             disagrees_with=self._disagrees_with(line, entry),
             questions=self._questions(line, entry),
             why=why,
+            level=beside.level,
+            named=beside.named,
         )
         if verdict == HOLDS:
+            at_its_level = _at_its_level(judged)
+            if at_its_level.verdict != HOLDS:
+                return at_its_level, ""
             return self._holding(line, judged, misquoted)
         if verdict == CONTRADICTED and said_by:
-            return self._disagreeing(line, judged), ""
+            return _at_its_level(self._disagreeing(line, judged)), ""
         if verdict == NO_SOURCE and said_by:
             return None, NO_VERDICT
         return judged, ""
@@ -219,9 +231,7 @@ class _Reading:
                     answers=judged.answers,
                 )
             )
-        return Judged(
-            HOLDS, judged.said_by, judged.answers, judged.disagrees_with, judged.questions
-        )
+        return replace(judged, verdict=HOLDS, why="")
 
     def _said_by(self, line: Line, entry: Mapping[str, Any]) -> tuple[tuple[SaidBy, ...], bool]:
         """The passages `line` cites that `entry` quotes as saying it, and whether a quote of one
@@ -236,8 +246,8 @@ class _Reading:
         for each in map(as_mapping, as_list(entry.get("said-by"))):
             slug = as_text(each.get("passage")) or ""
             passage = self._case.scope.passages.get(slug) if slug in cited else None
-            words = passage.quoted(as_text(each.get("quote")) or "") if passage else None
-            if words is None or fact_passages.words_in(words) < self._limits.quote_words:
+            words = fact_verdicts.quoted(passage, each, self._limits)
+            if words is None:
                 self._came.dropped[MISQUOTED] += 1
                 misquoted = True
                 continue
@@ -304,6 +314,13 @@ class _Reading:
         )
 
 
+def _at_its_level(judged: Judged) -> Judged:
+    """`judged`, which says that a statement holds, as one that says more than its source where it
+    is said of another level than that speaks of."""
+    is_wrong = judged.level in field_place_covered.WRONG_LEVELS
+    return replace(judged, verdict=SAYS_MORE) if is_wrong else judged
+
+
 def _one_of(several: Sequence[Judged], lost: str | None) -> Judged:
     """The worst of `several` verdicts on one thing said, and *not judged* where there is none, or
     where the worst is good and another was dropped, for `lost`, which may have been worse."""
@@ -313,7 +330,9 @@ def _one_of(several: Sequence[Judged], lost: str | None) -> Judged:
         default=None,
     )
     if worst is not None and (lost is None or worst.verdict != HOLDS):
-        return worst
+        level = next((each.level for each in several if each.level is not None), None)
+        named = place_beside.together(each.named for each in several)
+        return replace(worst, level=worst.level or level, named=named)
     because = f"the run gave a verdict {lost}" if lost is not None else fact_verdicts.SILENT
     return Judged(NOT_JUDGED, why=f"{because[0].upper()}{because[1:]}.")
 

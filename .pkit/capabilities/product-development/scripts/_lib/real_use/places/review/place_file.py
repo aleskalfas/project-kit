@@ -1,14 +1,16 @@
 """The file one run that judges a part of a field place opens (product-development DEC-017 point 2).
-It tells the place by the names of all its things and its account; then each subject the run judges,
-with all that is said of it, and what is said at its pieces and theirs, and at all it is a piece of,
-at other places too, so that nothing said there counts as left out; then the answers, and each
-passage cited, whole. Every word of it is somebody's, and stands indented under a line of the
-command's own."""
+It tells the place by the names of all its things and its account, and the field's models, each with
+those it is one of, so that the run can tell which level a passage speaks of (DEC-021 point 2); then
+each subject the run judges, with all that is said of it, and what is said at its pieces and theirs,
+and at all it is a piece of, at other places too, so that nothing said there counts as left out;
+then the answers, and each passage cited, whole. Every word of it is somebody's, and stands indented
+under a line of the command's own."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
 
+from _lib.real_use.models import field_level_words
 from _lib.real_use.places import field_place_keys, field_place_pieces
 from _lib.real_use.places.field_place_keys import Judgeable
 from _lib.real_use.places.field_places import MARKS, SAID, UsedThing
@@ -56,6 +58,9 @@ def _place(case: Case) -> list[str]:
     parts.append(block("all its things", *(each.name for each in place.in_use)))
     if asked := [each.words for each in place.open_questions]:
         parts.append(block("questions it keeps open, which say nothing", *asked))
+    if models := case.scope.models.in_use:
+        said = [field_level_words.placed(case.scope.models, each) for each in models]
+        parts.append(block("the models there are, from a whole kind down to one thing", *said))
     if all(each.ready.subject.number is not None for each in case.of):
         said = next((each.said for each in case.scope.of_all() if each.number is None), ())
         parts.append("ITS ACCOUNT, judged elsewhere")
@@ -105,11 +110,25 @@ def _words(said: Judgeable) -> tuple[str, ...]:
 
 
 def _beside(case: Case, said: Judgeable) -> Iterator[str]:
-    """Which models it is said of, and which passages it cites."""
+    """Which models it is said of, which used things it names, numbered, and which passages it
+    cites."""
     if said.models:
         yield f"Said of: {'; '.join(names_of(case, said))}"
+    if said.named:
+        yield f"Names: {'; '.join(_named(case, said))}"
     if said.sources:
         yield f"Cites: {', '.join(each.slug for each in said.sources)}"
+
+
+def _named(case: Case, said: Judgeable) -> Iterator[str]:
+    """Each used thing `said` names, by its number there and its name, and by its place where it
+    stands at another."""
+    at = {thing.id: place for place, thing in _in_use(case)}
+    names = {each.id: each.name for each in case.scope.places}
+    for number, each in enumerate(said.named, start=1):
+        place = at.get(each.id, said.place)
+        where = f", at {names[place]}" if place != said.place else ""
+        yield f"({number}) {each.name or each.id}{where}"
 
 
 def names_of(case: Case, said: Judgeable) -> list[str]:

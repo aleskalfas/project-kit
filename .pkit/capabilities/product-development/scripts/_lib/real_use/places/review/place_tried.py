@@ -128,6 +128,8 @@ def _new(line: Line, judged: Judged, answers: _Answers, digests: Mapping[int, st
         disagrees_with=tuple(dict.fromkeys(digests[each] for each in judged.disagrees_with)),
         questions=judged.questions,
         why=judged.why,
+        level=judged.level,
+        named=judged.named,
     )
 
 
@@ -142,6 +144,8 @@ def _stood(line: Line, stood: Verdict, answers: _Answers) -> Verdict:
         disagrees_with=stood.disagrees_with,
         questions=stood.questions,
         why=stood.why,
+        level=stood.level,
+        named=stood.named,
     )
 
 

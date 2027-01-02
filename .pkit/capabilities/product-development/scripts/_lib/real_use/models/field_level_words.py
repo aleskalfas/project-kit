@@ -1,7 +1,8 @@
 """How prose says whose something is that is shown at a model and is not its own
 (product-development DEC-014 point 1; DEC-021 points 1 and 2): which level it is of, and what that
 is to this one; that nobody knows whether this one had it, or whether it is among those a limit
-means; and that the tie between the two was not judged, or that its review goes against it."""
+means; that the tie between the two was not judged, or that its review goes against it; and which
+level a model is itself."""
 
 from __future__ import annotations
 
@@ -9,6 +10,8 @@ from collections.abc import Callable
 
 from _lib.common import levels
 from _lib.common.levels import Related, Stands
+from _lib.real_use.models import field_models
+from _lib.real_use.models.field_models import FieldModels, Model
 from _lib.research.facts import fact_verdicts
 
 NOT_KNOWN = "not known whether this one had it"
@@ -42,6 +45,17 @@ def each_said(
         *([_LIMITED] if limited and stands.relation == levels.GENERAL else []),
         *_ties(stands),
     ]
+
+
+def placed(models: FieldModels, each: Model) -> str:
+    """Which level the model `each` of `models` is: its name, what it is, and which it is one of, or
+    was built into, as `Tall lamp: a type; is one of Lamps with a wick`."""
+    ties = [
+        f"{field_models.SAID_TIES.get(tie.tie, tie.tie)} {there.name}"
+        for here, tie, there in models.standing_ties
+        if here.id == each.id
+    ]
+    return f"{each.name}: {'; '.join([field_models.KINDS.get(each.kind, each.kind), *ties])}"
 
 
 def _known(stands: Stands[object]) -> list[Related]:

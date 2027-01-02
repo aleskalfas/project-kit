@@ -1,0 +1,45 @@
+# The fact review of a product's field models (product-development DEC-021 point 2): beside the
+# list, `<location>/products/<product>/<product>--field-models.fact-review.yaml`, what the
+# capability's fact reviewer, an agent, found when it held each *is one of* tie against the passages
+# it cites, or why no review could be made.
+#
+# - `field-models`: the list, by a reference.
+# - `ties`: one entry for each tie, by the `model` that holds it and its number there, `tie`.
+#   - `at`: the moment. `judged`: the fingerprint of all that was judged. A verdict counts for that
+#     alone. `words`: what the tie said then.
+#   - `verdict`, with `said-by`, the passages it cites that tell it, each with its `quote` and
+#     whether it `addresses-an-ai`, and `why`.
+#   - `not-reviewed`: `why` no review could be made, and the same in `words`, both the command's.
+#
+# The body below is the reference instance: valid, the schema's self-test.
+
+pkit_schema: product-development:field-models-review
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+field-models: "[field-models:cafe--field-models]"
+ties:
+  - model: cafe--mo-001-faema-e61
+    tie: 1
+    at: "2027-01-02T10:00:00+01:00"
+    judged:
+      form: 1
+      sha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+    words: Faema E61 is one of Pump machines
+    verdict: no-source
+    why: The history names both, and says of neither that it is one of the other.
+  - model: cafe--mo-002-museum-e61
+    tie: 1
+    at: "2027-01-02T10:00:00+01:00"
+    judged:
+      form: 1
+      sha256: 60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752
+    words: The E61 in the museum is one of Faema E61
+    verdict: holds
+    said-by:
+      - passage: museum-page
+        quote: this Faema E61 stood in a bar in Turin
+    not-reviewed:
+      why: timed-out
+      words: the run did not end in its time

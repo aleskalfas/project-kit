@@ -391,7 +391,7 @@ def test_what_was_kept_against_the_review_and_left_out_is_told_with_its_why(here
     assert left.startswith("left out, though it would mislead: A worn seal let the water out. Left")
     status = [each.strip() for each in ok(here, "status").splitlines()]
     assert status[next(i for i, each in enumerate(status) if each.startswith(PLACE)) + 1] == (
-        "1 contested; 2 left out"
+        "1 contested; 2 left out; 7 statements whose level is not judged"
     )
     assert "not reviewed" not in status, "a place with nothing open has no line"
     # A why is of the words it was given for alone.

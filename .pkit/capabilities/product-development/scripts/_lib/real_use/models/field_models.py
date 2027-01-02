@@ -3,14 +3,15 @@ tells of one or names one (product-development DEC-014 points 1 and 2): each wit
 to others, each tie with its sources, whether it is compared, and whether it is set aside; which
 model an id is read as, since one set aside is read as the one that takes its place; and at which
 models what is known of one is shown: down *is one of* through any number of ties, and up, or from a
-device, across one (DEC-021 point 1). A model that something names is
+device, across one (DEC-021 point 1). Each *is one of* tie has what the fact
+review beside the list says of it, while it stands as it was judged. A model that something names is
 told by its name here, for all that names one. A file edited by hand to another shape reads as
 holding nothing there, and the backbone's data validation says so."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,8 @@ from _lib.common.model import Holdings
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.real_use import cited, persons_yes
 from _lib.real_use.cited import Cited, Evidence
+from _lib.real_use.models import tie_reviews
+from _lib.real_use.models.tie_reviews import Claim, End, TieReviewed
 from _lib.real_use.persons_yes import SetAside, Yes
 from _lib.research.facts import fact_verdicts
 
@@ -94,8 +97,8 @@ class Of:
 class Tie:
     """A tie of a model to another: its number among the model's ties, which of the two it is, the
     other's id, its sources, each yes to it, and whether it is set aside, for which other of the
-    model's ties, by its number. `judged` is the verdict on it, which only *is one of* takes: *not
-    judged* until the fact reviewer judges ties (DEC-021 point 2)."""
+    model's ties, by its number. `review` is what the fact reviewer found of it, which only *is one
+    of* takes, None where that says nothing of it as it stands (DEC-021 point 2)."""
 
     at: str
     number: int
@@ -104,7 +107,13 @@ class Tie:
     sources: tuple[Cited, ...]
     given: tuple[Yes, ...]
     set_aside: SetAside | None
-    judged: str = fact_verdicts.NOT_JUDGED
+    review: TieReviewed | None = None
+
+    @property
+    def judged(self) -> str:
+        """The verdict on it, *not judged* where none counts."""
+        found = self.review.found if self.review is not None else None
+        return found.verdict if found is not None else fact_verdicts.NOT_JUDGED
 
 
 @dataclass(frozen=True)
@@ -189,11 +198,12 @@ class FieldModels:
     @cached_property
     def more_general(self) -> Mapping[str, Mapping[str, str]]:
         """For each model in use, by its id, those it is itself one of, by theirs, each with the
-        verdict on that tie."""
+        verdict on that tie, the best where several say the same of two models."""
         found: dict[str, dict[str, str]] = {each.id: {} for each in self.in_use}
         for here, tie, there in self.standing_ties:
             if tie.tie == IS_ONE_OF:
-                found[here.id].setdefault(there.id, tie.judged)
+                verdicts = (tie.judged, found[here.id].get(there.id, tie.judged))
+                found[here.id][there.id] = max(verdicts, key=fact_verdicts.WORST_FIRST.index)
         return found
 
     @cached_property
@@ -205,7 +215,7 @@ class FieldModels:
         for here, tie, there in self.standing_ties:
             one_of = tie.tie == IS_ONE_OF
             relation = levels.EXAMPLE if one_of else levels.DEVICE
-            judged = tie.judged if one_of else None
+            judged = self.more_general[here.id][there.id] if one_of else None
             shown[there.id].setdefault(here.id, Related(here.id, here.name, relation, 1, judged))
         return shown
 
@@ -222,6 +232,47 @@ class FieldModels:
             name = self.by_id[each].name
             found[each] = Related(each, name, levels.GENERAL, len(way), judged)
         return found
+
+    @cached_property
+    def claims(self) -> tuple[Claim, ...]:
+        """What each *is one of* tie not set aside claims, in the list's order, its ends as they are
+        read. One that ties nothing claims nothing."""
+        read = (
+            (each, tie, self.read_as(each.id), self.read_as(tie.to))
+            for each in self.models
+            for tie in each.ties
+            if tie.set_aside is None and tie.tie == IS_ONE_OF
+        )
+        return tuple(
+            Claim(
+                model=each.id,
+                number=tie.number,
+                one=End(one.id, one.name, one.kind),
+                other=End(other.id, other.name, other.kind),
+                passages=tuple((source.slug, source.passage) for source in tie.sources),
+            )
+            for each, tie, one, other in read
+            if one is not None and other is not None and one.id != other.id
+        )
+
+    def reviewed(self, review: Iterable[TieReviewed]) -> FieldModels:
+        """This list, each tie with what `review` holds of it as it stands."""
+        keys = {(each.model, each.number): each.key for each in self.claims}
+        found = {
+            (each.model, each.number): each
+            for each in review
+            if each.judged is not None and each.judged == keys.get((each.model, each.number))
+        }
+        models = (
+            replace(
+                each,
+                ties=tuple(
+                    replace(tie, review=found.get((each.id, tie.number))) for tie in each.ties
+                ),
+            )
+            for each in self.models
+        )
+        return replace(self, models=tuple(models))
 
     def read(self, of_models: Of | None) -> dict[str, Model]:
         """The models something is of, as they are read, by their ids, once each: one set aside as
@@ -251,12 +302,13 @@ NONE = FieldModels(None, ())
 
 def of_product(root: Path, held: Holdings, product: str) -> FieldModels:
     """The list of the field's models that `product` keeps, each tie with the passages its sources
-    quote."""
+    quote and with what its review found."""
     record = held.of_kind(ids.FIELD_MODELS_NAMESPACE).get(ids.field_models_id(product))
     if record is None:
         return NONE
     evidence = model.evidence_records(root, layout.evidence_of(held.location, product)) or {}
-    return of_data(record.rel, record.data, evidence)
+    review = tie_reviews.of(held, ids.field_models_id(product))
+    return of_data(record.rel, record.data, evidence).reviewed(review)
 
 
 def of_data(rel: str, data: Mapping[str, Any], evidence: Evidence) -> FieldModels:
