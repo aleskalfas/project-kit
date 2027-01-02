@@ -12,7 +12,7 @@ from typing import Any
 
 from _lib.common import ids
 from _lib.common.model import Holdings, Record
-from _lib.common.phrasing import line
+from _lib.common.plain_text import one_line
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.records.references import Reference, Refs, under
 
@@ -88,7 +88,7 @@ def said(value: object) -> str:
 def _named(value: object) -> list[tuple[str, str]]:
     """Each element `value` names, by the id it gives, with how; one that names none left out."""
     return [
-        (named, line(as_text(entry.get(HOW)) or ""))
+        (named, one_line(as_text(entry.get(HOW)) or ""))
         for entry in map(as_mapping, as_list(value))
         for named in OTHER.ids(entry)
     ]

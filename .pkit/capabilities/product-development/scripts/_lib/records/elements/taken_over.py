@@ -176,6 +176,10 @@ class Tree:
         """The ids of all the parts of `element_id`, at any depth."""
         return _every(self.parts(element_id))
 
+    def takes_over(self, element_id: str) -> set[str]:
+        """The ids of the parts `element_id` takes over, with all theirs; none it contains."""
+        return _every(each for each in self.parts(element_id) if each.taken_from is not None)
+
     def could_take_over(self, element_id: str) -> set[str]:
         """The ids of the parts `element_id` would take over did it leave none out and stand
         nothing in place of any; none where it is a kind of nothing."""
@@ -273,17 +277,27 @@ def present(held: Holdings, named: Iterable[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(str(each.data["id"]) for each in found if each is not None))
 
 
+def told_before(parts: tuple[Part, ...], told: set[int]) -> bool:
+    """Whether `parts`, all those of one element, were gone through before, by what was `told`,
+    which then holds them. Several ways may share one run of parts, layer under layer, so to go
+    through it anew for each would double the work at each layer. Call while what holds the parts is
+    kept."""
+    if not parts:
+        return False
+    before = id(parts) in told
+    told.add(id(parts))
+    return before
+
+
 def _every(parts: Iterable[Part]) -> set[str]:
-    """The ids of `parts` and of all theirs. Each run of parts, which several may share, is gone
-    through once."""
+    """The ids of `parts` and of all theirs."""
     found: set[str] = set()
     seen: set[int] = set()
     left = [tuple(parts)]
     while left:
         run = left.pop()
-        if id(run) in seen:
+        if told_before(run, seen):
             continue
-        seen.add(id(run))
         found |= {each.element for each in run}
         left += [each.parts for each in run]
     return found

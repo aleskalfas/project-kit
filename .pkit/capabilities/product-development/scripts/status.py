@@ -20,7 +20,8 @@ project, each field place with one line for what in it is contested, left out or
 (DEC-017 point 7) and its open questions under it, the models of its field, how much is
 known of each compared one, and the statements, marks and field pictures nobody was asked about,
 which model they are of, its element tree, each element with its mark and what it is for, what acts
-on what in it, where each element of the product comes from, and what the product leaves out on
+on what in it, which elements are a kind of another and what differs in each (DEC-021 point 3),
+where each element of the product comes from, and what the product leaves out on
 purpose (DEC-020 point 3), its open
 sketch requests, each with its question, what it serves and the latest start of a sketcher on it,
 its sketches, those set aside marked, and apart those saved unopened, each with why, and those of

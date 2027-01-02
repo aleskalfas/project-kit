@@ -238,10 +238,67 @@ def test_a_part_deep_within_the_kind_stands_in_place_of_one_deep_within_the_gene
 
 
 def test_a_retired_part_stands_in_place_of_nothing(both: World) -> None:
-    asked = both.run("element_retire", PEDAL_BRAKE, *WHY)
-    assert f"`{HAND_BRAKE}`, in whose place it stands, is then taken over again" in asked.out
-    ok(both, "element_retire", PEDAL_BRAKE, *WHY, DECIDED)
+    told = f"`{CHILDRENS}` then takes over `{HAND_BRAKE}`."
+    assert told in both.run("element_retire", PEDAL_BRAKE, *WHY).out
+    assert told in ok(both, "element_retire", PEDAL_BRAKE, *WHY, DECIDED)
     assert parts(whole(both, CHILDRENS).parts)[HAND_BRAKE][0] == BIKE
+
+
+def _a_second_pedal(here: World) -> None:
+    given = ("--container", "pedal-two", CHILDRENS, "--in-place-of", "pedal-two", HAND_BRAKE)
+    ok(here, *TOGETHER, *("--element", "pedal-two", "product", "Slows it too"), *given)
+
+
+def _left_out_too(here: World) -> None:
+    ok(here, NEW, BIKES, "--leaves-out", CHILDRENS, HAND_BRAKE, *WHY, DECIDED)
+
+
+def _moved_out(here: World) -> None:
+    ok(here, "element_move", PEDAL_BRAKE, "--no-container", *WHY, DECIDED)
+
+
+@pytest.mark.parametrize("kept_away", [_a_second_pedal, _left_out_too, _moved_out])
+def test_retiring_a_part_says_nothing_of_a_general_one_that_does_not_come_back(
+    both: World, kept_away: Callable[[World], None]
+) -> None:
+    kept_away(both)
+    before = HAND_BRAKE in parts(whole(both, CHILDRENS).parts)
+    retire = ("element_retire", PEDAL_BRAKE, *WHY)
+    for told in (both.run(*retire).out, ok(both, *retire, DECIDED)):
+        assert "takes over" not in told and "taken over" not in told
+    assert (HAND_BRAKE in parts(whole(both, CHILDRENS).parts)) is before
+
+
+def _with_a_mast(here: World) -> str:
+    """On the flag, in place of the wheel."""
+    given = ("--container", "mast", FLAG, "--in-place-of", "mast", WHEEL)
+    ok(here, *TOGETHER, *("--element", "mast", "product", "Holds it"), *given)
+    return f"{BIKES}--el-009-mast"
+
+
+def test_moving_what_stands_in_place_of_a_general_part_says_what_comes_back(both: World) -> None:
+    _with_a_mast(both)
+    out = ("element_move", FLAG, "--no-container", *WHY)
+    told = f"`{CHILDRENS}` then takes over `{WHEEL}`."
+    assert told in both.run(*out).out, "the mast inside the flag stood in place of it"
+    assert told in ok(both, *out, DECIDED)
+    assert WHEEL in parts(whole(both, CHILDRENS).parts)
+
+    back = ("element_move", FLAG, "--container", CHILDRENS, *WHY)
+    told = f"`{CHILDRENS}` then no longer takes over `{WHEEL}`."
+    assert told in both.run(*back).out
+    assert told in ok(both, *back, DECIDED)
+    within = ok(both, "element_move", PEDAL_BRAKE, "--container", FLAG, *WHY, DECIDED)
+    assert "takes over" not in within, "it stands in the same kind still"
+
+
+def test_a_kind_of_the_kind_has_the_general_part_back_too(both: World) -> None:
+    given = ("--element", "balance-bike", "product", "", "--kind-of", "balance-bike", CHILDRENS)
+    ok(both, *TOGETHER, *given)
+    balance = f"{BIKES}--el-009-balance-bike"
+    done = ok(both, "element_retire", PEDAL_BRAKE, *WHY, DECIDED)
+    for kind in (CHILDRENS, balance):
+        assert f"`{kind}` then takes over `{HAND_BRAKE}`." in done
 
 
 # --- written later, changed and dropped -----------------------------------------------------------
@@ -463,6 +520,62 @@ def test_status_lists_each_kind_with_what_differs(both: World) -> None:
             f"{FLAG} added",
             f"without {BELL}",
         ]
+
+
+def test_a_part_in_place_of_a_general_one_is_listed_however_deep_it_lies(both: World) -> None:
+    mast = _with_a_mast(both)
+    for told in (ok(both, "status"), ok(both, "show", BIKES)):
+        assert f"{FLAG} added\n" in told
+        assert f"    {mast} in place of {WHEEL}\n" in told
+
+
+def test_a_part_in_place_of_one_of_another_kind_inside_is_told_at_that_kind(both: World) -> None:
+    """The flag is a kind of the hand brake here, and a grip stands for the lever in the flag."""
+    ok(both, NEW, BIKES, "--kind-of", FLAG, HAND_BRAKE, *WHY, DECIDED)
+    given = ("--container", "grip", FLAG, "--in-place-of", "grip", LEVER)
+    ok(both, *TOGETHER, *("--element", "grip", "product", "Is held"), *given)
+    told = ok(both, "status").partition("which elements are a kind of another:\n")[2]
+    said = f"{BIKES}--el-009-grip in place of {LEVER}"
+    of_the_flag = told.index(f"{FLAG} is a kind of {HAND_BRAKE}")
+    assert told.count(said) == 1 and told.index(said) > of_the_flag
+
+
+#: How many layers the parts below go down: opened anew for each way, they would be told a million
+#: times over.
+LAYERS = 20
+
+
+def with_shared_parts(here: World) -> tuple[str, str]:
+    """A kind whose parts are shared, layer under layer: each layer holds two parts, both a kind of
+    the next. The kind, and the layer below the first."""
+    names = [name for at in range(LAYERS) for name in (f"{_word(at)}", f"{_word(at)}-l")]
+    names += [f"{_word(at)}-r" for at in range(LAYERS)]
+    given: list[str] = []
+    for name in (*names, "top"):
+        given += ["--element", name, "product", "Holds the next"]
+    for at in range(LAYERS):
+        for side in ("-l", "-r"):
+            given += ["--container", f"{_word(at)}{side}", _word(at)]
+            if at + 1 < LAYERS:
+                given += ["--kind-of", f"{_word(at)}{side}", _word(at + 1)]
+    ok(here, *TOGETHER, *given, "--kind-of", "top", _word(0))
+    held = pd.LIB["model"].read(here.root, pd.LOCATION)
+    of = pd.LIB["taken_over"].elements.of_product(held, BIKES)
+    [top] = [each for each in of if each.endswith("-top")]
+    [left] = [each for each in of if each.endswith(f"-{_word(1)}-l")]
+    return top, left
+
+
+def _word(at: int) -> str:
+    return f"layer-{chr(ord('a') + at)}"
+
+
+def test_parts_that_several_ways_share_are_listed_once_and_then_counted(bikes: World) -> None:
+    top, left = with_shared_parts(bikes)
+    lines = [line for line in ok(bikes, "show", top).splitlines() if f" {left}" in line]
+    assert len(lines) == 2, "one under each of the two parts of the first layer"
+    assert "listed above" not in lines[0]
+    assert lines[1].endswith(", its 2 parts listed above")
 
 
 def test_a_product_with_no_kinds_says_nothing_of_them(bikes: World) -> None:

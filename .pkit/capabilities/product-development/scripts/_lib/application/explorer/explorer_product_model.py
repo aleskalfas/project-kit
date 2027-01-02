@@ -48,9 +48,7 @@ def by_element(held: Holdings, product: str, keeps: Kept) -> dict[str, dict[str,
             "origin": _origin(come_from.get(element_id)),
             "kind_of": next(iter(whole.kind_of), None),
             "kinds": list(whole.kinds),
-            "parts": [_part(each, own=True, top=True) for each in whole.parts]
-            if whole.kind_of
-            else None,
+            "parts": _parts(whole.parts, set(), own=True, top=True) if whole.kind_of else None,
             "leaves_out": list(whole.leaves_out),
             "in_place_of": instead_of[element_id],
             "replaced_by": replaced_by[element_id],
@@ -125,20 +123,27 @@ def _origin(origin: Origin | None) -> dict[str, Any] | None:
 # --- what is a kind of what -----------------------------------------------------------------------
 
 
-def _part(part: Part, *, own: bool, top: bool) -> dict[str, Any]:
+def _parts(parts: Iterable[Part], told: set[int], *, own: bool, top: bool) -> list[dict[str, Any]]:
+    return [_part(each, told, own=own, top=top) for each in parts]
+
+
+def _part(part: Part, told: set[int], *, own: bool, top: bool) -> dict[str, Any]:
     """A part of a kind, with how it stands there: taken over `from` a general element,
     `in_place_of` a general part, or `added`; none of these for a retired one, and for one that
     stands as what holds it does. `own` says that the kind takes over nothing that holds it, and
-    `top` that no other part does hold it."""
+    `top` that no other part does hold it. The parts of one told before, by what was `told`, are
+    only counted, as `not_repeated`."""
     own = own and part.taken_from is None
     differs = own and not elements.is_retired(part.record.data)
     replaced = part.in_place_of if differs else None
+    repeated = taken_over.told_before(part.parts, told)
     return {
         "id": part.element,
         "from": part.taken_from,
         "in_place_of": replaced,
         "added": differs and top and replaced is None,
-        "parts": [_part(each, own=own, top=False) for each in part.parts],
+        "parts": [] if repeated else _parts(part.parts, told, own=own, top=False),
+        "not_repeated": len(part.parts) if repeated else 0,
     }
 
 

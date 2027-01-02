@@ -51,7 +51,7 @@ _SAID = {
     NEW: "`{}` was written after this was last written or confirmed",
     UNKNOWN_FORM: "the fingerprint kept of `{}` is of a form this version does not know",
     UNREADABLE: "no fingerprint of `{}` can be read",
-    WORDS_CHANGED: f"what `{{}}` is for, or how it works, changed {_SINCE_DRAWN}",
+    WORDS_CHANGED: f"what `{{}}` is for, how it works or what it acts on changed {_SINCE_DRAWN}",
     RETIRED: f"`{{}}` was retired {_SINCE_DRAWN}",
     MOVED: f"`{{}}` moved to another place in the element tree {_SINCE_DRAWN}",
     TAKEN_OVER: f"whether what `{{}}` is drawn as a part of takes it over changed {_SINCE_DRAWN}",

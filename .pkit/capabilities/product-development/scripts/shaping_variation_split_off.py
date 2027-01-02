@@ -15,12 +15,13 @@ that skeleton, renumbered as its own, each shaping point naming the one it came 
 original's intended experience, qualities, factors, elements and kept views as they stand, the
 factors with no research file, each element with its number and each kept view with its page; a copy
 of how its sketches look, where the product has it, with the reference drawing; of where its
-elements come from, which are invented, and the name of each real thing one takes after, as text;
-and the record of where it came from, `<new>--split-from`, all in its own folder with an evidence
-file of its own. The variation is marked split off, naming the new product, a final state, and both
-products' shaping copies are written. Refused for a variation the location does not hold, one folded
-in or split off, a new product's id of another form, and one the location holds or whose folder
-exists. The person's judgement: asked at a terminal, needed off one."""
+elements come from, which are invented, and the name of each real thing one takes after, as text,
+while what was left out on purpose stays with the original (DEC-020 point 3); and the record of
+where it came from, `<new>--split-from`, all in its own folder with an evidence file of its own. The
+variation is marked split off, naming the new product, a final state, and both products' shaping
+copies are written. Refused for a variation the location does not hold, one folded in or split off,
+a new product's id of another form, and one the location holds or whose folder exists. The person's
+judgement: asked at a terminal, needed off one."""
 
 from __future__ import annotations
 

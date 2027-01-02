@@ -36,6 +36,7 @@ from tests.test_product_development_kinds import (
     PEDAL_BRAKE,
     with_a_bike,
     with_a_childrens_bike,
+    with_shared_parts,
 )
 from tests.test_product_development_kinds import (
     LEVER as BRAKE_LEVER,
@@ -257,7 +258,7 @@ def test_a_part_inside_one_taken_over_stands_as_that_does(both: World) -> None:
     lever."""
     ok(both, "element_retire", PEDAL_BRAKE, *WHY, DECIDED)
     held = elements_of(both, BIKES)
-    as_there = {"in_place_of": None, "added": False, "parts": []}
+    as_there = {"in_place_of": None, "added": False, "parts": [], "not_repeated": 0}
     lever = {"id": BRAKE_LEVER, "from": None, **as_there}
     assert held[CHILDRENS]["parts"] == [
         {"id": PEDAL_BRAKE, "from": None, **as_there},
@@ -267,6 +268,20 @@ def test_a_part_inside_one_taken_over_stands_as_that_does(both: World) -> None:
     ]
     assert held[HAND_BRAKE]["replaced_by"] == []
     assert held[BIKE]["parts"] is None
+
+
+def test_parts_that_several_ways_share_are_listed_once_and_then_counted(
+    both: World, shared: Any
+) -> None:
+    top, _ = with_shared_parts(both)
+    page = opened(both, shared, BIKES, top)
+    listed = page.ask(PART, "Its parts")
+    named = [at for at, each in enumerate(listed) if each == "Layer b l"]
+    assert len(named) == 2
+    told = "Its 2 parts are listed above, where it first stands"
+    assert told not in listed[named[0] : named[0] + 3]
+    assert told in listed[named[1] : named[1] + 3]
+    assert page.messages == []
 
 
 def test_a_kind_with_nothing_of_its_own_shows_the_general_ones_origin_by_its_name(

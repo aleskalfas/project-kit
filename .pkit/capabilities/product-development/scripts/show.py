@@ -16,12 +16,13 @@ from the choices that name it; a product choice, with what it rests on and wheth
 exploration, with its task, its purpose, what it follows from and its reports, each waiting or not;
 a field place, with its account, its used things and its questions, each statement with how sure it
 is, worked out from the place's fact review (DEC-017 point 5), and the passages it rests on, or one
-used thing of it (DEC-012 points 1 and 2), with what it is a piece of and what acted on it (DEC-020
-points 1 and 2); the list of a field's models, or one of them, with its ties, all that is known of
-it, control by control, what is known of other models and whose it is, and what is missing (DEC-014
-points 1 to 4; DEC-021 points 1 and 2); what the elements of a product take after,
-each link with what it keeps of the field, an element listing its own and a used thing those that
-take after it (DEC-016 point 1); or a research note or a report, with
+used thing of it (DEC-012 points 1 and 2), with what it is a piece of, what acted on it and whether
+the product leaves it out on purpose (DEC-020 points 1 to 3); the list of a field's models, or one
+of them, with its ties, all that is known of it, control by control, what is known of other models
+and whose it is, and what is missing (DEC-014 points 1 to 4; DEC-021 points 1 and 2); what the
+elements of a product take after, each link with what it keeps of the field, an element listing its
+own and a used thing those that take after it (DEC-016 point 1), and what is invented, left out on
+purpose, or kept by name since a split (DEC-020 point 3); or a research note or a report, with
 its findings, and a report's leads and pictures, each it keeps with all that is said of it, whose
 word that is, its file, whether opening it waits for the person's word, and whether it is in the
 project (DEC-005 points 1 to 3; DEC-010 points 6 and 8); a shaping point, with its question,
@@ -29,10 +30,13 @@ options, states and what informs it; a variation, with its states and its whole 
 shaping point marked shared, replaced or its own; the record of where a product split off from a
 variation came from (DEC-006 points 2 to 6); an element, with its former names, its mark and what it
 stands for, its purpose, how it works, what it acts on and what acts on it, where it comes from
-(DEC-020 point 3), its container and what it contains, its history, the shaping points and product
+(DEC-020 point 3), its container and what it contains, what it is a kind of, whose each of its words
+and parts is, and its own kinds (DEC-021 point 3), its history, the shaping points and product
 choices that name it, and the sketch requests that do, each with its behaviour
 notes naming it, found by its number whatever name the id gives, and each sketch and part that shows
-it (DEC-007 points 3 and 4), a product showing its element tree; a sketch request, with what it asks
+it (DEC-007 points 3 and 4), a product showing its element tree, what
+acts on what, each kind with what differs, where each element comes from and what it leaves out on
+purpose; a sketch request, with what it asks
 for, the version it redraws among it, whether it shows how it was, with each real thing, or an
 idea (DEC-015 point 1), what it brings of the real things its elements take after (DEC-016 point
 2), its states and each start of a sketcher on it (DEC-007 point 5), a product showing its open
