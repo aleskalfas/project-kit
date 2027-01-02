@@ -159,6 +159,31 @@ def test_a_text_and_its_box_shrink_together_at_every_width(tmp_path: Path) -> No
             assert label["width"] == pytest.approx(whole["width"] * scale, rel=0.005), width
 
 
+@pytest.mark.parametrize("device", [0.625, 1.089, 1.858, 3.217])
+def test_a_page_that_gets_its_own_width_is_not_scaled_at_any_device_scale(
+    tmp_path: Path, device: float
+) -> None:
+    """A browser rounds the page's width down to a part of a device pixel, here at all of these
+    scales but the first. Scaled by the hair it takes off, a page lost the screen's smoothing of
+    its text on Linux, where the viewing step's first read then stopped."""
+    asked = "(mark) => getComputedStyle(document.querySelector(`[${mark}]`)).scale"
+    file = tmp_path / "page.html"
+    file.write_bytes(draw_one_size(PIECE["default"]).document)
+    browser = found_browser()
+    assert browser is not None
+    try:
+        with chromium.running(browser, tmp_path / "local", 1504, device) as started:
+            started.call("Browser.getVersion", within=chromium.START_SECONDS)
+            started.open_tab()
+            started.open(file.resolve().as_uri())
+            scale = started.ask(asked, viewing_browser.MARKS["scaled"])
+    except viewing_browser.Stopped as stop:
+        if stop.sandbox:
+            pytest.skip(f"a sandbox stopped the browser: {stop}")
+        raise
+    assert scale == "1"
+
+
 def test_the_floor_takes_a_text_out_of_its_box_where_no_page_is_scaled_whole(
     tmp_path: Path,
 ) -> None:

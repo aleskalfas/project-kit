@@ -20,9 +20,15 @@ from _lib.plugins.html_declaration import MARKS
 WIDTH = "--_width"
 HEIGHT = "--_height"
 
-#: How much of its own width a page gets. The quotient of two lengths is a number only through
-#: their angle, until every browser the capability supports divides them.
-_SCALE = f"tan(atan2(100cqw,var({WIDTH})))"
+#: The most a browser's layout takes off a page's width, in px. Chrome lays lengths out in 64ths
+#: of a device pixel, and the page's width and its container's are each rounded down.
+_ROUNDED_OFF = "0.1px"
+
+#: How much of its own width a page gets, and 1 where it gets all of it but what the browser
+#: rounded off. Under a scale a hair below 1, Chrome on Linux smooths text in greys alone, not in
+#: the screen's colours, and so draws small text fainter. The quotient of two lengths is a number
+#: only through their angle, until every browser the capability supports divides them.
+_SCALE = f"min(1,tan(atan2(100cqw + {_ROUNDED_OFF},var({WIDTH}))))"
 
 #: The rules of the scaled element, and the one that asks a phone's browser to enlarge no text.
 SCALED_SHEET = "".join(

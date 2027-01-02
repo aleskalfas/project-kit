@@ -1335,7 +1335,7 @@ PINNED = (
     "@media screen{@supports (scale:tan(atan2(1px,1px))){[data-scaled]{display:block;"
     "position:absolute;left:0;top:0;width:var(--_width);height:var(--_height);"
     "container-type:inline-size;transform-origin:0 0;"
-    "scale:tan(atan2(100cqw,var(--_width)))}}}"
+    "scale:min(1,tan(atan2(100cqw + 0.1px,var(--_width))))}}}"
     "@media print{[data-page]{break-inside:avoid;background:Canvas;"
     "-webkit-print-color-adjust:exact;print-color-adjust:exact}}"
     "@media (forced-colors:active){[data-layer] [stroke]{stroke:CanvasText}"
