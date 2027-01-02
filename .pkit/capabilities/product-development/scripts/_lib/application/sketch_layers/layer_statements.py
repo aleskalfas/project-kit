@@ -42,7 +42,6 @@ _ASKS = re.compile(r"the question$|what to change(?: of el-\d+)?$")
 
 #: What is said where the review did not judge the words.
 NOT_CHECKED = "Not checked: the review did not judge these words"
-_HOLDS = "Its sources say so"
 _CONTESTED = "The review of its field place goes against it"
 _OF_NOTHING_REAL = "It says nothing of a real thing, so there was nothing to check"
 
@@ -54,6 +53,19 @@ class Backed(Enum):
     ONE = "one"
     NONE = "none"
     NOT_CHECKED = "not-checked"
+
+
+def bars(sites: int) -> Backed:
+    """How what `sites` websites say is backed."""
+    return Backed.TWO if sites > 1 else Backed.ONE if sites else Backed.NONE
+
+
+def say_so(sites: int) -> str:
+    """That `sites` websites say something that holds, as its bars count them. Where it rests on
+    passages that address an AI alone, none does."""
+    if not sites:
+        return "No website that counts says so"
+    return "One website says so" if sites == 1 else f"{sites} websites say so"
 
 
 #: The one that counts of several sentences, first.
@@ -264,11 +276,12 @@ class _Judged:
             each.get(fact_reviews.VERDICT) == verdicts.HOLDS for each in said
         )
         kind = fact_findings.DISPUTED if disputed else str(verdict)
+        sites = self._sites(says_so)
         return Statement(
             words=words,
-            backed=self._backed(says_so),
+            backed=bars(sites),
             doubtful=not holds,
-            found=_HOLDS if holds else capital(fact_findings.SAID_OF.get(kind, kind)),
+            found=say_so(sites) if holds else capital(fact_findings.SAID_OF.get(kind, kind)),
             reason=" ".join(capital(why) for why in dict.fromkeys(shown)),
             despite=_despite(entry),
             quotes=quotes,
@@ -305,13 +318,12 @@ class _Judged:
             found.append((Stands(of), statement))
         return found
 
-    def _backed(self, numbers: Iterable[Any]) -> Backed:
+    def _sites(self, numbers: Iterable[Any]) -> int:
         """On how many websites the answers `numbers` stand, but for one that addresses an AI."""
         named = (self._answers[n] for n in dict.fromkeys(numbers) if n in self._answers)
-        sites = fact_sites.counted(
+        return fact_sites.counted(
             Backing(each.source, self._words_of(each)) for each in named if not each.addresses_an_ai
         )
-        return Backed.TWO if sites > 1 else Backed.ONE if sites else Backed.NONE
 
     def _words_of(self, quote: Quote) -> str:
         """The passage `quote` is from, as research keeps it, or the quote where it no longer

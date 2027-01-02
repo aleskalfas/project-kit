@@ -74,6 +74,8 @@ Say each time which of the two named it, as the form asks.
 
 A program looks for each quote in its passage, and drops an answer whose quote it does not find. So copy the words as they stand, one unbroken run of them, whole words only, in the passage's own language. Leave nothing out in the middle, mend no spelling, and add no dots. Take the few words that carry the point, no fewer than your brief says.
 
+**Quote the very thing you claim.** The person sees your quote marked in its passage, and takes it for the proof. So take the run of words that says just that, and where the claim rests on the end of the sentence, go to the end. Say you answer that a pin holds the pedal, and the passage reads "The pedal is let down by the foot and stays there, held by a wooden pin." Quote "stays there, held by a wooden pin", never "The pedal is let down by the foot", which says nothing of a pin.
+
 ### 5. Answer in one form
 
 Your final message is one JSON object, and nothing before or after it. It holds these keys and no other:
@@ -272,7 +274,7 @@ Your final message is one JSON object, and nothing before or after it. It holds 
   - **`question`:** the question it answers, by its name in that list, or `null`.
   - **`answers`:** the numbers of the answers that say it, one at least.
 
-A program looks for each quote in its passage, as "Quote exactly" above says, and one it does not find backs nothing. Copy the words as they stand.
+A program looks for each quote in its passage, as "Quote exactly" above says, and one it does not find backs nothing. Copy the words as they stand, those that say the very thing the statement claims, to the sentence's end where it rests on that.
 
 ## Judging finished pictures
 

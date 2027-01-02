@@ -128,3 +128,35 @@ def _sentences(words: str) -> Iterator[tuple[int, int]]:
         after = start + len(each)
         starts.append(start)
     yield from pairwise([0, *starts[1:], len(words)])
+
+
+def quoted_sentences(whole: Sequence[Piece]) -> tuple[tuple[Piece, ...], ...]:
+    """The sentences of the passage whose words are `whole` that hold a quote, in pieces, those
+    that follow each other as one run: a quote may end before the words that carry the line."""
+    words = "".join(each.words for each in whole)
+    marked = _spans(whole)
+    runs = _joined(
+        (start, end)
+        for start, end in _sentences(words)
+        if any(start < last and first < end for first, last in marked)
+    )
+    return tuple(
+        tuple(
+            Piece(words[max(start, first) : min(end, last)], each.quoted)
+            for each, (first, last) in _placed(whole)
+            if start < last and first < end
+        )
+        for start, end in runs
+    )
+
+
+def _spans(whole: Sequence[Piece]) -> list[tuple[int, int]]:
+    return [span for each, span in _placed(whole) if each.quoted]
+
+
+def _placed(whole: Sequence[Piece]) -> Iterator[tuple[Piece, tuple[int, int]]]:
+    """Each piece with where it stands in the passage."""
+    at = 0
+    for each in whole:
+        yield each, (at, at + len(each.words))
+        at += len(each.words)

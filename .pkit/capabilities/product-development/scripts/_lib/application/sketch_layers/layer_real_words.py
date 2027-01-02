@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cached_property
 
+from _lib.application.sketch_layers import layer_statements
 from _lib.application.sketch_layers.layer_passages import Passages
 from _lib.application.sketch_layers.layer_statements import Backed, Statement
 from _lib.common.model import Holdings
@@ -38,9 +39,9 @@ from _lib.research.facts import fact_findings, fact_sites
 from _lib.research.facts.fact_findings import Quote
 from _lib.research.facts.fact_quoted import Quoted
 
-#: What was found of a statement, by how sure it is; one that is contested has its verdict told too.
+#: What was found of a statement, by how sure it is, but for how many websites one that holds stands
+#: on; one that is contested has its verdict told too.
 _FOUND = {
-    field_place_sureness.SITES: "Its sources say so",
     field_place_sureness.DISAGREE: "Sources disagree",
     field_place_sureness.NO_SOURCE: "No source that counts says it",
     field_place_sureness.CONTESTED: "Contested",
@@ -200,7 +201,7 @@ class _Told:
         sites = sure.sites
         if sure.state == field_place_sureness.DISAGREE and judged is not None:
             sites = self.every.sites(judged)
-        return Backed.TWO if sites > 1 else Backed.ONE if sites else Backed.NONE
+        return layer_statements.bars(sites)
 
     def _quotes(self, judged: Judgeable, verdict: Verdict) -> tuple[Quoted, ...]:
         """The passages that say it, with what was quoted of each."""
@@ -247,8 +248,9 @@ def _level(of: Of | None) -> str:
 
 
 def _found(sure: Sure, verdict: Verdict | None, part: str) -> str:
-    if part == field_said.WORKED_TOGETHER and sure.state == field_place_sureness.SITES:
-        return _SUMMED_UP
+    if sure.state == field_place_sureness.SITES:
+        summed_up = part == field_said.WORKED_TOGETHER
+        return _SUMMED_UP if summed_up else layer_statements.say_so(sure.sites)
     found = capital(sure.model_unsaid) or _FOUND[sure.state]
     if sure.state != field_place_sureness.CONTESTED or verdict is None:
         return found

@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from html import escape
 
+from _lib.research.facts import fact_quoted
 from _lib.research.facts.fact_quoted import Piece
 
 
@@ -22,6 +23,13 @@ def of(pieces: Sequence[Piece]) -> str:
         'passage</span><span class="passage-markup-less">Show less of it</span></summary>'
         "</details></div>"
     )
+
+
+def quoted_alone(pieces: Sequence[Piece]) -> str:
+    """The sentences that were quoted of the passage whose words are `pieces`, without the rest."""
+    runs = fact_quoted.quoted_sentences(pieces)
+    words = " … ".join("".join(map(_near, run)).strip() for run in runs)
+    return f'<blockquote class="passage-markup-words" dir="auto">{words}</blockquote>'
 
 
 def _run(pieces: Sequence[Piece]) -> str:

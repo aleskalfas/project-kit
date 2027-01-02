@@ -92,6 +92,29 @@ def test_bars_count_the_websites_that_say_the_words_and_the_mark_says_to_look(
     assert thing(shown(here), "Table bell").signal(1) == Signal(TWO, False)
 
 
+@pytest.mark.parametrize(
+    ("answers", "told"),
+    [
+        ((3,), "One website says so."),
+        ((1, 2), "One website says so."),
+        ((1, 3, 4), "3 websites say so."),
+        ((TO_AN_AI,), "No website that counts says so."),
+    ],
+)
+def test_words_that_hold_say_on_how_many_websites_as_their_bars_do(
+    here: World, answers: tuple[int, ...], told: str
+) -> None:
+    judged(here, {PICKS: [holds(*answers)]})
+    page = page_of(here)
+    assert told in sections(page)["el-001"]
+    cards = [
+        each.words
+        for each in markup.read(page).root.all()
+        if each.name == "template" and each.get("data-card") == "el-001"
+    ]
+    assert cards and all(told in each for each in cards)
+
+
 def test_of_two_sentences_the_one_fewest_websites_say_counts() -> None:
     def each(backed: Any, *, doubtful: bool = False, beside: bool = True) -> Any:
         return statements.Statement("Words", backed, doubtful, "Found", beside=beside)

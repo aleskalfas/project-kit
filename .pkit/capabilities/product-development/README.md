@@ -1336,7 +1336,8 @@ The drawing stands clean. Over it lie three layers, and you choose one at a time
 
 - **Tap a box,** and a card opens: what the thing is for, where each of its words comes from, and what it acts on and is acted on by. For an idea, it has the real thing's own words, what is new, and what was left out on purpose. A thing it acts on that is drawn too is lit with a dashed line, and is a tap away.
 - **Under the drawing** stands all of it, each line with the passages it rests on. Say the knob's line rests on a maker's manual: you see the title of the manual's page, its website as a link, and the passage, with what was quoted underlined in it.
-  - Each passage stands once at a line, however often it was quoted. Of a long one you see the sentences around the quote, and *Show the whole passage* opens the rest.
+  - Beside it stands what the bars show, in words: "One website says so", or "3 websites say so".
+  - Each passage stands once at a line, however often it was quoted. Where a later line of the same thing rests on it too, you see its title, its website and the sentences it quotes, and *The same passage as above* leads up to the whole. Of a long one you see the sentences around the quote, and *Show the whole passage* opens the rest.
   - Where only the title of its page names the model, it says "by its page's title".
   - Where research no longer keeps the quoted words in that passage, the quote stands alone, and says so.
   - A passage that addresses an AI, its title, and a reason that rests on one are held back, and it says how many.

@@ -100,6 +100,8 @@ def test_each_of_its_words_has_bars_of_its_own_and_what_its_review_found(here: W
         "It broke off.": (Backed.ONE, False),
         "It held the knob.": (Backed.ONE, False),
     }
+    assert found["It set how bright the lamp burned."].found.startswith("2 websites say so")
+    assert found["It broke off."].found.startswith("One website says so")
     contested = found["It raised the wick."]
     assert contested.found.startswith("Contested: says more than its source")
     assert contested.reason == "It tells of another lamp"

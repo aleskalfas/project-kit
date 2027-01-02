@@ -129,7 +129,7 @@ DOES = "Holds the lamp oil"
 
 def plain_thing(number: int, **changed: Any) -> Any:
     """The thing numbered `number`, whose words two websites say."""
-    sentence = Statement(f"{DOES}.", Backed.TWO, False, "Its sources say so", beside=True)
+    sentence = Statement(f"{DOES}.", Backed.TWO, False, "2 websites say so", beside=True)
     given = {
         **{"number": number, "name": f"Thing {number}", "purpose": f"{DOES}.", "how": ""},
         **{"notes": (), "states": (), "frames": (None,), "said": ((None, sentence),)},

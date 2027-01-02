@@ -125,6 +125,47 @@ def test_two_passages_of_one_page_with_the_same_words_are_one(here: World) -> No
     assert classed(passage, "passage-markup-quoted") == ["raised by turning the knob"]
 
 
+def test_a_passage_several_lines_of_a_thing_rest_on_stands_whole_at_the_first_alone(
+    here: World,
+) -> None:
+    """A later line has what it quotes of it, and a way up to the whole, in whatever box."""
+    last = "It is held by a spring and a pin."
+    words = f"The wick is raised by turning the knob. The glass is blown in one piece. {last}"
+    quotes = {1: "turning the knob", 2: "raised by turning", 3: "held by a spring"}
+    misleads = [{"says": "It is held by a spring.", "answers": [2, 3]}]
+    judged(here, {PICKS: [holds(1)]}, misleads, quotes=quotes)
+    keep(here, {1: words})
+    review = kept(here, storyboard.REVIEW)
+    for each in review["reviews"][-1]["answers"][:3]:
+        each.update(passage="passage-1", source=SOURCES[1])
+    write(here.root, storyboard.REVIEW, review)
+    first, later = of_the_wheel(here)
+    assert classed(first, "passage-markup-words") == [words]
+    assert classed(later, "passage-markup-words") == [
+        f"The wick is raised by turning the knob. … {last}"
+    ], "the pin, which the quote ends before, is told"
+    assert classed(later, "passage-markup-quoted") == ["raised by turning", "held by a spring"]
+    assert TITLE in later.words
+    site, way = [each for each in later.all() if each.name == "a"]
+    assert (site.words, site.get("href")) == ("wheels.example", SOURCES[1])
+    assert (way.words, way.get("href")) == ("The same passage as above", f"#{first.get('id')}")
+
+
+def test_two_passages_of_one_page_stand_whole_at_two_lines(here: World) -> None:
+    judged(
+        here,
+        {PICKS: [holds(1)]},
+        [{"says": "It is held by a spring.", "answers": [3]}],
+        quotes={1: "turning the knob", 3: "held by a spring"},
+    )
+    keep(here, {1: "The wick is raised by turning the knob.", 3: STOPPED})
+    same_source(here, 1, 3)
+    assert [classed(each, "passage-markup-words") for each in of_the_wheel(here)] == [
+        ["The wick is raised by turning the knob."],
+        [STOPPED],
+    ]
+
+
 def test_a_quote_its_passage_no_longer_holds_stands_alone_and_says_so(here: World) -> None:
     judged(here, {PICKS: [holds(1)]}, quotes={1: "turned to the right"})
     keep(here, {1: "The knob was pressed."})
@@ -239,3 +280,19 @@ def test_the_rest_of_a_long_passage_opens_without_a_script_and_is_all_there_in_p
     shown.ask(f"() => document.querySelector('{at} .passage-markup-says').scrollIntoView()")
     shown.press(f"{at} .passage-markup-says")
     assert shown.ask(words) == LONG
+
+
+def test_a_later_line_says_on_paper_too_that_its_passage_stands_above(
+    here: World, browser: Any
+) -> None:
+    misleads = [{"says": "It is held by a spring.", "answers": [3]}]
+    quotes = {1: "turning the knob", 3: "held by a spring"}
+    judged(here, {PICKS: [holds(1)]}, misleads, quotes=quotes)
+    keep(here, {1: LONG, 3: LONG})
+    same_source(here, 1, 3)
+    shown = Explorer(browser.open(page_of(here), (390, 844)), Window(390, 844, True, 1))
+    shown.wait(1)
+    shown._tell("Emulation.setEmulatedMedia", media="print")
+    box = shown.ask("() => document.querySelector('#sketch-layers-e-el-001').innerText")
+    assert box.count("The same passage as above") == 1
+    assert box.count("cast brass") == 1 and box.count("held by a spring") == 3
