@@ -322,17 +322,18 @@ A *plugin* is code that meets the engine at one *seam*: what the engine hands it
 
 Every plugin is the capability's, and a project adds none (DEC-005 point 12): no file, setting or environment variable adds one. The capability ships:
 
-- the `svg` renderer, at version 1.8.0, which draws the formats `svg` and `svg-modes`
-- the `pdf` renderer, at version 1.9.0
-- the `html` renderer, at version 1.13.0
+- the `svg` renderer, at version 1.9.0, which draws the formats `svg` and `svg-modes`
+- the `pdf` renderer, at version 1.10.0
+- the `html` renderer, at version 1.14.0
 - the `drawing` producer, at version 1.0.0, which has Chrome make the pictures of the drawings a component shows ([A drawing's output](#a-drawings-output))
+- the `made-scene` producer, at version 1.0.0, which has Chrome draw the pictures of the 3D scenes a piece's component shows ([A 3D scene's output](#a-3d-scenes-output))
 - the `css` code writer, at version 1.0.0
 - the `json` code writer, at version 1.0.0
 - the `dtcg` code writer, at version 1.0.0
 
 Each plugin declares what it can take, so the capability knows it without running the plugin. A renderer declares each primitive it draws, and each drawn property of it. No renderer declares that it draws a property no element draws, such as which component drew a group, and none reports a loss of one ([What a scene holds](components.md#what-a-scene-holds), DEC-078 point 2). A renderer may still write such a property into its file as a *handle*, for a tool to read: writing it draws nothing. Under `physical-size` it also declares whether its format has a physical page, `page`, and whether it maps a top's physical size onto it, `maps` (DEC-034 point 3). Under `gradients` it declares whether its medium draws a colour's gradients (DEC-095 point 7), and under `glass`, whether it blurs what lies behind a box of glass (DEC-100 point 3). A producer declares its inputs, each a role of one *value type* (a token's DTCG type, such as `color`), and the value types it uses. A code writer declares the value types its language has a form for, the forms of its spelling, the kinds of axis it spells, and whether it takes a `prefix`. One that writes a brand's layers says so, `layers`, and names the ending of its file's name, `folder`, where it writes a folder beside its file; it names too each value type whose files it leaves out while it writes its value, `files-left-out`.
 
-Each plugin also declares what it needs beyond the project's files: the outside programs it calls (`programs`) and the services it reaches (`services`), each a list of names (DEC-005 point 9). The SVG, PDF and HTML renderers and the CSS, JSON and DTCG code writers call no outside program and reach no service. The `drawing` producer calls Chrome, and reaches no service. A producer that names a service is refused before it runs, since a plugin that reaches a service runs only where the project's configuration turns it on, and format 1's configuration turns none on (DEC-002 point 8). So is a producer that names a program the machine lacks.
+Each plugin also declares what it needs beyond the project's files: the outside programs it calls (`programs`) and the services it reaches (`services`), each a list of names (DEC-005 point 9). The SVG, PDF and HTML renderers and the CSS, JSON and DTCG code writers call no outside program and reach no service. The `drawing` and `made-scene` producers call Chrome, and reach no service. A producer that names a service is refused before it runs, since a plugin that reaches a service runs only where the project's configuration turns it on, and format 1's configuration turns none on (DEC-002 point 8). So is a producer that names a program the machine lacks.
 
 ### Versions
 
