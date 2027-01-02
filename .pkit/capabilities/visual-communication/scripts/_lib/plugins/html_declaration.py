@@ -1,6 +1,6 @@
 """What the HTML renderer draws: its declaration, plain data (visual-communication DEC-005
 points 9 and 10, DEC-020 points 1 to 4, DEC-023 points 2, 5 and 7, DEC-031 points 3 and 5,
-DEC-026 point 6, DEC-039 points 1 to 4, DEC-078 points 1 and 2).
+DEC-026 point 6, DEC-039 points 1 to 4, DEC-078 points 1 and 2, DEC-100 point 3).
 
 The HTML renderer writes one page file for each language and each key over the size axes,
 its pages in order, holding the modes a reader's signal names. So it draws, and only draws:
@@ -49,6 +49,9 @@ browser.
   the browser.
 - `gradients`: whether its medium draws a colour's gradients (DEC-095 point 7). One that says
   no draws each in its plain colour, a loss the capability knows before it runs.
+- `glass`: whether its medium blurs what lies behind a box of glass (DEC-100 point 3). A
+  declaration that does not say so draws each in its plain colour, a loss the capability knows
+  before it runs (`glass_losses`).
 - `physical-size`: its format has no physical page of its own. A page file is read in a
   window, and prints on the sheets its reader picks, since it holds no page rule (DEC-026
   point 4), so it loses nothing of a top's physical size (DEC-034 point 3).
@@ -59,7 +62,7 @@ browser.
   named here, apart from what the renderer draws (DEC-078 point 2). A page and a text hold
   their trace id. A shape keeps the canvas's `data-id`, so a text takes a mark of its own. A
   run's sign is marked within its span (DEC-036 point 3). A line's ground holds its text's
-  trace id (DEC-039 point 1).
+  trace id (DEC-039 point 1), and a pane of glass its box's (DEC-100 point 3).
 
 Standard library only: the check and the viewing step read it without importing the
 renderer.
@@ -88,6 +91,7 @@ MARKS = {
     "span": "data-span",
     "sign": "data-sign",
     "ground": "data-ground",
+    "glass": "data-glass",
 }
 
 #: The format of the renderer that holds several modes in one file, and its signal pairs.
@@ -107,7 +111,7 @@ HOLDS_MODES = {
 DECLARATION = {
     "name": "html",
     "kind": "renderer",
-    "version": "1.13.0",
+    "version": "1.14.0",
     "seam": 11,
     "module": "html",
     "about": (
@@ -145,6 +149,7 @@ DECLARATION = {
     },
     "physical-size": {"page": False, "maps": False},
     "gradients": True,
+    "glass": True,
     "not-carried": ["alternative text", "reading order", "structure"],
     "marks": MARKS,
     "draws": {

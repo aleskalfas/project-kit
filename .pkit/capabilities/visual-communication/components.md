@@ -202,6 +202,8 @@ pkit:
         - visual-communication:DEC-098#3
         - visual-communication:DEC-098#4
         - visual-communication:DEC-098#5
+        - visual-communication:DEC-100#2
+        - visual-communication:DEC-100#3
       artefact:
         - .pkit/capabilities/visual-communication/files.md#what-the-location-holds
         - .pkit/capabilities/visual-communication/files.md#the-library-folder
@@ -863,6 +865,7 @@ A primitive's properties lie in its own mapping, under SVG's names.
   - **A line or a connector** takes the colour's `line-gradient`, straight from its start to its end, whatever way it bends. Its arrowhead takes the gradient's colour at its end of the line.
   - **Some lines cannot carry one:** a line of a group drawn on a shared trunk ([Ties and connectors](#ties-and-connectors)), one with a stretch that runs back against the gradient, and one whose two ends meet. Each draws plain, which is reported as a loss, `approximated` (*outputs*).
   - **All else is plain:** a text, a sign, the ground behind a run, and a fill or a line whose colour lacks the key for it.
+- **What takes the brand's glass** (DEC-100 points 2 and 3). The fill of a box alone is drawn as glass, where its role holds one in the combination drawn ([Glass](files.md#glass)). Its edge, an ellipse, a text, a sign and the ground behind a run take the plain colour. Glass shows everything drawn before its box, a part of the same component among them: the starter's card with a left bar shows that bar, blurred, at its left.
 - **A box's shadow** (DEC-098 points 3 and 4). `shadow` names the shadow role a box casts, such as `stroke.shadow`, with no switch. The brand gives its layers ([Shadows](files.md#shadows)), and where it gives none, nothing is drawn.
   - **It lies just before its box** in the drawing order, so it may fall on what is drawn earlier. It shows outside the box alone, so none shows through a see-through fill.
   - **It takes no room.** No frame, formula or layout reads it.
@@ -1131,6 +1134,8 @@ A `box`, an `ellipse` and a `line` add their paints and lengths, and a line its 
 - **Its ends' sources:** the end fields that name them, such as `content:body.links[plan-build].from`.
 
 A box that casts a shadow adds `shadow`, the token path of its role, which stays a role as a colour does. For each combination it draws, a renderer is handed the layers the brand gives that role (DEC-098 point 5).
+
+A box of glass adds nothing: its `fill` names a role as any box's does. For each combination it draws, a renderer is handed the glass beside the role's plain colour, `glass`: its `blur`, in px, and its `tint` (DEC-100 points 2 and 3).
 
 A line that can carry no gradient, by its geometry alone, adds `no-gradient`, why: `shares-trunk`, `runs-back` or `ends-meet` ([Primitives](#primitives), DEC-095 point 3). It is the same in every mode, so no renderer works it out again.
 

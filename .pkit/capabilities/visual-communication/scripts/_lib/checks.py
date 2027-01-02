@@ -209,6 +209,7 @@ from _lib import (
     exports,
     fingerprint,
     framing,
+    glass_losses,
     gradient_losses,
     gradients,
     grant,
@@ -3999,7 +4000,8 @@ def losses(
     size the scene's root holds onto it draws each page at its own unit, an approximation
     it names at the top; one whose format has none loses nothing (DEC-034 point 3). Given
     `colours`, each colour's value in each combination the scene serves, by its name, then by
-    the key, it also finds the gradients drawn plain (`gradient_losses`)."""
+    the key, it also finds the gradients and the glass drawn plain (`gradient_losses`,
+    `glass_losses`)."""
     plugin = str(declaration["name"])
     draws: Mapping[str, Mapping[str, Any]] = declaration.get("draws", {})
     found: list[seam.Loss] = []
@@ -4036,7 +4038,13 @@ def losses(
                         f"the {plugin} renderer draws no `{prop}` of a {kind}",
                     )
                 )
-    return found if colours is None else [*found, *gradient_losses.of(scene, declaration, colours)]
+    if colours is None:
+        return found
+    return [
+        *found,
+        *gradient_losses.of(scene, declaration, colours),
+        *glass_losses.of(scene, declaration, colours),
+    ]
 
 
 def loss_finding(loss: seam.Loss) -> Finding:

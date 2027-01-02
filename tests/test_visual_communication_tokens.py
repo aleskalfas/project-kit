@@ -744,6 +744,7 @@ ADDED = {
     "type.title": TITLE,
     "type.lead": LEAD,
     "stroke.shadow": tokens.Role("stroke.shadow", "shadow"),
+    "family.glass": tokens.Role("family.glass", "color", "surface"),
 }
 
 #: The pairs of an order's text with each of its ends, which the foundations being built add
@@ -776,8 +777,9 @@ def test_the_foundations_being_built_add_the_size_axis_device_and_their_roles_al
     and ground, each of whose defaults is `space.1` (DEC-036 point 3), an order's roles
     with their pairs (DEC-032 points 1 and 2), the type of a page's title, whose default is
     `type.heading` (DEC-008 point 2), the type of running text read before the body, whose
-    default is `type.body` (DEC-072 point 1), and the shadow a box casts, with none, since no
-    brand owes it a value (DEC-098 point 2). Every other declaration is their release
+    default is `type.body` (DEC-072 point 1), the shadow a box casts, with none, since no
+    brand owes it a value (DEC-098 point 2), and the brand's one glass, whose default is
+    `surface` (DEC-100 point 1). Every other declaration is their release
     1.0.0's."""
     assert foundations.findings == ()
     assert foundations.axes["device"] == DEVICE
@@ -849,13 +851,14 @@ def test_a_brand_that_gives_no_size_reads_on_the_foundations_being_built_as_on_t
 ) -> None:
     """The test brand 1.0.0 and the neutral brand's release 1.0.0 give no size, so on the
     foundations being built each keeps the axes, the keys and every value it has on their
-    release 1.0.0, and a piece cannot name `device` in either (DEC-021 point 2). It gains
-    the roles the foundations add, each at the value of the role its default aliases: the
-    site at its slide's width, a line at its figure's (DEC-022 points 3 and 5, DEC-004
-    point 7), a run's sign's and ground's lengths at its smallest space (DEC-036 point 3),
-    an order's ends and text at its neutral family's fill and text (DEC-032 point 1), a
-    page's title in its heading's type (DEC-008 point 2), and the lead in its body's
-    (DEC-072 point 1). It gives the shadow none, and owes none (DEC-098 point 2)."""
+    release 1.0.0, and a piece cannot name `device` in either (DEC-021 point 2). It gains the
+    roles the foundations add, each at the value of the role its default aliases: the site at
+    its slide's width, a line at its figure's (DEC-022 points 3 and 5, DEC-004 point 7), a run's
+    sign's and ground's lengths at its smallest space (DEC-036 point 3), an order's ends and
+    text at its neutral family's fill and text (DEC-032 point 1), a page's title in its
+    heading's type (DEC-008 point 2), the lead in its body's (DEC-072 point 1), and the glass in
+    its surface, with no glass (DEC-100 point 1). It gives the shadow none, and owes none
+    (DEC-098 point 2)."""
     before = tokens.read_brand(folder, released)
     read = tokens.read_brand(folder, foundations)
     assert read.findings == before.findings

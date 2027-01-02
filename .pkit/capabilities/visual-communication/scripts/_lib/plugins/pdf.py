@@ -25,6 +25,7 @@ point 7).
   plain, and is reported.
 - **A box's shadow** (DEC-098 points 4 and 5) is drawn just before its box, from the layers the
   brand gives its role in the combination drawn, each through a soft mask (`pdf_shadows`).
+- **A box of glass** (DEC-100 point 3) is drawn in its plain colour, and reported.
 - **Fonts** are embedded from the brand's committed files, never the machine's: each
   family a run draws in once in the file, as a CID-keyed font (Type 0, `Identity-H`), its
   program subset to the glyphs the file draws in it, with a map from each glyph back to the
@@ -101,7 +102,7 @@ import uharfbuzz as hb
 from fontTools import subset
 from fontTools.ttLib import TTFont
 
-from _lib import gradient_laying, pictures, png
+from _lib import glass_losses, gradient_laying, pictures, png
 from _lib.canvas import (
     HEAD,
     Course,
@@ -708,6 +709,9 @@ class _Document:
         height = max(float(element["height"]) - 2 * inset, 0.0)
         rx = float(element.get("rx") or 0)
         drawn = width > 0 and height > 0
+        said = glass_losses.why(element, (self.colours,), DECLARATION)
+        if said is not None:
+            self._lose(element["id"], seam.APPROXIMATED, said)
         shape = self._shape(element, _rectangle(x, y, width, height, rx) if drawn else None)
         return [*self._shadow(element), *shape]
 

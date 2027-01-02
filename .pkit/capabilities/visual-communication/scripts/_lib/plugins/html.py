@@ -1,7 +1,7 @@
 """The HTML renderer: a scene drawn as one page file for each language and each key over the
 size axes, holding the modes a reader's signal names, each page real HTML text over SVG
 shapes (visual-communication DEC-020 points 1 to 4, DEC-023, DEC-031 points 1 to 4, DEC-026
-points 1 to 6, DEC-039 points 1 to 4, DEC-005 points 4, 5, 9 and 10).
+points 1 to 6, DEC-039 points 1 to 4, DEC-100 point 3, DEC-005 points 4, 5, 9 and 10).
 
 - **What it draws** is its declaration (`html_declaration.py`): every primitive the SVG
   renderer draws. It draws only what it declares, so the losses the capability reads from
@@ -37,6 +37,14 @@ points 1 to 6, DEC-039 points 1 to 4, DEC-005 points 4, 5, 9 and 10).
 - **A box's shadow** (DEC-098 point 5) is drawn once, before its box. The stops of its gradients
   read the colour of their layer from a custom property of its own, so a mode swaps that alone.
   Under forced colours it is not drawn.
+- **A box of glass** (DEC-100 point 3) is a layer of its own: a *pane*, an element laid over the
+  box as the box is laid on the page, and over it the box itself. On a screen that can blur, and
+  outside forced colours, the pane blurs what lies behind it and lays the tint over that, and the
+  box gives up its fill, keeping its edge. Anywhere else the pane is not shown, so the box stands
+  in its plain colour and is read as any opaque fill. The blur, a share of the page's width, the
+  tint and the fill each lie in a custom property of their own, so a mode swaps them, and a key
+  that gives the box no glass draws its plain fill under a clear pane. The blur is asked for
+  without a browser's prefix, so an older Safari, which knows only its own, shows the plain colour.
 - **Under forced colours** one rule gives each line, stroke and arrowhead the reader's text
   colour, and each fill opaque in every key the reader's background colour, with an edge
   where it has no stroke of its own, as the declaration names (DEC-023 point 7). A fill with a
@@ -70,9 +78,10 @@ points 1 to 6, DEC-039 points 1 to 4, DEC-005 points 4, 5, 9 and 10).
   holds each picture once, however many places show it (`_lib/held_pictures.py`). A key handed
   no picture there reports the loss, which names that key where the file holds several.
 - **The tree's order is the file's.** The renderer walks a page's tree in order. Each text
-  is written where it comes, and each run of shapes between two texts is one layer: an
-  `svg` the size of the page, which takes no pointer. A group is no element of the page. A
-  shape keeps its groups' moves in a `g`, and a text's left and top sum them.
+  is written where it comes, and each run of shapes between two texts is one layer, split where
+  a box of glass lies in it: an `svg` the size of the page, which takes no pointer. A group is
+  no element of the page. A shape keeps its groups' moves in a `g`, and a text's left and top
+  sum them.
 - **A text** is one element at its frame: its left, top and width. Each of its lines is a
   child placed alone, which never wraps, and takes its alignment from the text's anchor. A
   strut opens each line. It is an empty inline block a whole number of page px high, whose
@@ -151,7 +160,7 @@ from typing import Any
 
 from fontTools.ttLib import TTFont
 
-from _lib import colour_steps, gradient_laying, gradients
+from _lib import colour_steps, glass, gradient_laying, gradients
 from _lib.canvas import (
     ANCHORED,
     ENDS,
@@ -217,6 +226,21 @@ RUN_GROUND = "--_ground"
 #: The ids of a clipped shape's geometry and of its clip, each ended by the clip's number.
 SHAPE_ID = "pkit-shape-"
 CLIP_ID = "pkit-clip-"
+
+#: The mark of a box of glass, and the custom property its element holds its fill in while the
+#: pane under it shows (DEC-100 point 3).
+CLEARED = "data-cleared"
+CLEAR_FILL = "--_clear"
+
+#: The rules a file that draws glass holds (DEC-100 point 3): the pane of each box, shown in
+#: place of the box's fill on a screen that can blur and forces no colours.
+GLASS_SHEET = "".join(
+    (
+        f"[{MARKS['glass']}]{{position:absolute;top:0;display:none;pointer-events:none}}",
+        "@media screen and (forced-colors:none){@supports (backdrop-filter:blur(1px)){",
+        f"[{MARKS['glass']}]{{display:block}}[{CLEARED}]{{fill:var({CLEAR_FILL})}}}}}}",
+    )
+)
 
 #: The rules every page file holds, after its faces. None sets a colour or clips anything: a
 #: line's ground and the inset shape draw nothing outside forced colours (DEC-039). A text's
@@ -473,6 +497,8 @@ class PageFile(ModeCanvas):
         # How many shapes the file clips under forced colours, each numbered in the order the
         # file writes it (DEC-039 point 4).
         self._clips = 0
+        # Whether the file draws a box of glass.
+        self._glazed = False
 
     # -- paint
 
@@ -634,7 +660,8 @@ class PageFile(ModeCanvas):
             '<meta charset="utf-8"/>\n'
             f'<meta name="viewport" content="{VIEWPORT}"/>\n'
             f"<title>{title}</title>\n"
-            f"<style>{self._font_faces()}{self._modes()}{SHEET}{PRINT_SHEET}{fixed}"
+            f"<style>{self._font_faces()}{self._modes()}{SHEET}"
+            f"{GLASS_SHEET if self._glazed else ''}{PRINT_SHEET}{fixed}"
             f"{self._forced()}</style>\n"
             "</head>\n"
             f"<body>{self._arrowheads(pictures)}{pages}</body>\n"
@@ -671,7 +698,8 @@ class PageFile(ModeCanvas):
 
     def _values(self, key: str, roles: list[str], first: list[str] | None = None) -> str:
         """A rule of the root holding `first`, then each of `roles` at its value in `key`, then
-        each paint with a gradient in some key as `key` writes it."""
+        each paint of a custom property of its own, such as one with a gradient in some key, as
+        `key` writes it."""
         colours = self.colours_of[key]
         place = list(self.keys).index(key)
         held = [
@@ -805,7 +833,8 @@ class PageFile(ModeCanvas):
         """A page: as wide as its frame, or as the window where that is narrower, and in the
         frame's proportions, its texts and layers in the tree's order. The grounds of each run
         of texts, texts with no layer between them, lie before the run's first text (DEC-039
-        point 1)."""
+        point 1). A box of glass ends the run of shapes before it, its own shadow the last of
+        them, and is a layer of its own (DEC-100 point 3)."""
         self._page_width = float(element["width"])
         width, height = number(element["width"]), number(element["height"])
         size = f"width:min(100%,{width}px);aspect-ratio:{width}/{height}"
@@ -822,11 +851,62 @@ class PageFile(ModeCanvas):
                 shapes = []
                 grounds.append(self._grounds(leaf, x, y))
                 texts.append(self._text(leaf, x, y))
+            elif self._is_glass(leaf):
+                shapes.append(_moved(self._shadow(leaf), x, y))
+                written += [*grounds, *texts, self._layer(element, shapes)]
+                shapes, grounds, texts = [], [], []
+                written += [
+                    self._pane(leaf, x, y),
+                    self._layer(element, [self._glazing(leaf, x, y)]),
+                ]
             else:
                 shapes.append(_moved(self._element(leaf), x, y))
         written += [*grounds, *texts, self._layer(element, shapes)]
         head = attribute_text([(MARKS["page"], element["id"]), ("style", size)])
         return f"<div {head}>{''.join(written)}</div>"
+
+    # -- a box of glass (DEC-100 point 3)
+
+    def _is_glass(self, element: Mapping[str, Any]) -> bool:
+        """Whether some key gives the fill of `element`, a box, as glass."""
+        fill = element.get("fill")
+        return element.get("type") == "box" and any(
+            glass.of(colours.get(fill)) is not None for colours in self.every_colours
+        )
+
+    def _pane(self, element: Mapping[str, Any], x: float, y: float) -> str:
+        """The pane of a box of glass, which the groups around it move by (`x`, `y`): over what the
+        box's fill covers, its corners rounded as that is, blurring what lies behind it and
+        tinting it in each key as that key's glass says."""
+        self._glazed = True
+        left, top, width, height = box_frame(element)
+        corner = float(element.get("rx") or 0)
+        rounded = [
+            _percent(min(corner, side / 2), side) for side in (width, height) if corner and side
+        ]
+        panes = [glass.of(colours.get(element["fill"])) for colours in self.every_colours]
+        tint = self._held(NOTHING if pane is None else _value(pane["tint"]) for pane in panes)
+        blur = self._held("0px" if pane is None else self._share(pane["blur"]) for pane in panes)
+        style = _style(
+            [
+                *self._laid(x + left, y + top, width, height),
+                ("border-radius", "/".join(rounded) or None),
+                ("background", f"var({tint})"),
+                ("backdrop-filter", f"blur(var({blur}))"),
+            ]
+        )
+        return f"<div {attribute_text([(MARKS['glass'], element['id']), ('style', style)])}></div>"
+
+    def _glazing(self, element: Mapping[str, Any], x: float, y: float) -> str:
+        """A box of glass as it is drawn over its pane, moved by (`x`, `y`): as any box, and
+        marked with the fill it keeps where the pane shows, none in a key that gives it glass."""
+        plain = dict(self._fill(element))["fill"]
+        kept = self._held(
+            plain if glass.of(colours.get(element["fill"])) is None else NOTHING
+            for colours in self.every_colours
+        )
+        marks = [(CLEARED, ""), ("style", f"{CLEAR_FILL}:var({kept})")]
+        return _moved(self._edged_rect(element, self._rect(element, *marks)), x, y)
 
     def _layer(self, page: Mapping[str, Any], shapes: list[str]) -> str:
         """A run of shapes as one layer, on the page's own coordinates. Nothing where the
@@ -1025,7 +1105,10 @@ class PageFile(ModeCanvas):
         """A box, and over it, where it takes an edge, the same box inset by the edge's width,
         its corners' radius less that width. A box no thicker than twice the edge's width
         takes none, so it is drawn solid."""
-        drawn = super()._box(element)
+        return self._edged_rect(element, super()._box(element))
+
+    def _edged_rect(self, element: Mapping[str, Any], drawn: str) -> str:
+        """The box `element`, written as `drawn`, and the inset box over it where it takes one."""
         edge = self._edge_width()
         x, y, width, height = box_frame(element)
         if not self._edged(element) or min(width, height) <= 2 * edge:

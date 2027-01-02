@@ -971,8 +971,8 @@ class _Made:
                 "elements": frames(page, width, height, region),
             }
         )
-        lit = self.project.colour_gradients()
-        ground = draws_ground(page, pl.colours_at(self.document, key, scene, lit))
+        beside = self.project.beside_colours()
+        ground = draws_ground(page, pl.colours_at(self.document, key, scene, beside))
         (self.first_screens if first else self.images).append(
             {
                 **at,

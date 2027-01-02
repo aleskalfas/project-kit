@@ -726,6 +726,23 @@ def _contrast_on_a_shadow() -> None:
         assert contrast(PAPER, cast, word) == contrast(PAPER, word)
 
 
+def _contrast_through_glass() -> None:
+    """A word on a box of glass is measured on the glass's plain colour, `paper`, whatever lies
+    behind it: a pale word falls short, and a dark one passes, over `ink` as over nothing."""
+    glass = {"blur": 24, "tint": colour(1, 0.1)}
+    plain_paper = COLOURED["paper"]
+    glazed = {
+        **COLOURED,
+        "paper": {key: {**each, "glass": glass} for key, each in plain_paper.items()},
+    }
+    behind = filled("figure/behind", "ink")
+    for ink in ("pale", "ink"):
+        plain = contrast(PAPER, painted("figure/t", ink))
+        shown = page(behind, PAPER, painted("figure/t", ink))
+        found = checks.drawn_contrast(shown, glazed, BOTH, FACES)
+        assert [tuple(f.extra.get("combinations", ())) for f in found] == plain
+
+
 def _letters_across_lines() -> None:
     [said] = touching(drawn("a\ng\nÁ"))
     assert "lines 2 and 3, `g` over `Á`" in said
@@ -821,6 +838,7 @@ PLANTED: dict[tuple[str, str, int], Callable[[], None]] = {
     ("contrast-as-drawn", "leaves-out", 6): _contrast_partly_over_a_picture_or_nothing,
     ("contrast-as-drawn", "leaves-out", 7): _contrast_draws_nothing,
     ("contrast-as-drawn", "leaves-out", 8): _contrast_on_a_shadow,
+    ("contrast-as-drawn", "leaves-out", 9): _contrast_through_glass,
     ("contrast-as-drawn", "states", 0): _contrast_unmeasured,
     ("letters-across-lines", "measures", 0): _letters_across_lines,
     ("letters-across-lines", "leaves-out", 0): _letters_of_two_texts,

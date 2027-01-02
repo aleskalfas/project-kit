@@ -120,6 +120,8 @@ CONTRAST = SceneCheck(
             "anything (DEC-063 point 1)",
             "a box's shadow under a span or a sign, which is measured as if there were none, so a "
             "reviewer judges a text close under a card (DEC-098 point 6)",
+            "what shows through glass under a span or a sign, which is measured on the glass's "
+            "plain colour, so a reviewer judges a text on the glass itself (DEC-100 point 4)",
         ),
         states=(
             f"`{CONTRAST_UNMEASURED}`, at a text or a sign, in a combination in which nothing "

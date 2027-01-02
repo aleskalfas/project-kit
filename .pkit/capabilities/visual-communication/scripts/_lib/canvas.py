@@ -47,6 +47,8 @@ says what it draws.
   brand gives its role in the combination drawn (`svg_shadows`). A box that names one and has
   neither fill nor stroke draws its shadow alone. Under a reader's forced colours a rule hides
   it.
+- **A box of glass** (DEC-100 point 3) is drawn in its plain colour, and reported, by a renderer
+  whose declaration does not say its medium draws glass.
 - **Fonts** are embedded as `@font-face` from the brand's committed files, never the
   machine's: each family's file subset to the characters the page draws in it. A family's
   name is written as a CSS string (`css_string`), so no name a brand gives can end the
@@ -104,7 +106,7 @@ from typing import Any
 from fontTools import subset
 from fontTools.ttLib import TTFont
 
-from _lib import gradient_laying, shadow_laying
+from _lib import glass_losses, gradient_laying, shadow_laying
 from _lib.env import UnreadableFont
 from _lib.gradient_laying import Laid
 from _lib.held_pictures import Pictures
@@ -735,8 +737,13 @@ class Canvas:
 
     def _box(self, element: Mapping[str, Any]) -> str:
         shadow = self._shadow(element)
-        if shadow_laying.alone(element):
-            return shadow
+        return shadow if shadow_laying.alone(element) else f"{shadow}{self._rect(element)}"
+
+    def _rect(self, element: Mapping[str, Any], *marks: tuple[str, Any]) -> str:
+        """A box without its shadow, its element carrying `marks` beside its own attributes."""
+        said = glass_losses.why(element, self.every_colours, self.declaration)
+        if said is not None:
+            self._lose(element["id"], seam.APPROXIMATED, said)
         x, y, width, height = box_frame(element)
         rx = element.get("rx")
         attributes = attribute_text(
@@ -749,9 +756,10 @@ class Canvas:
                 ("rx", number(rx) if rx else None),
                 *self._fill(element),
                 *self._stroke(element, gradient_laying.edge_of),
+                *marks,
             ]
         )
-        return f"{shadow}<rect {attributes}/>"
+        return f"<rect {attributes}/>"
 
     def _ellipse(self, element: Mapping[str, Any]) -> str:
         width, height = float(element["width"]), float(element["height"])

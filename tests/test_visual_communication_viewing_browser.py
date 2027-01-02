@@ -1204,11 +1204,13 @@ def test_the_span_under_another_text_is_covered_by_that_texts_run_ground() -> No
 
 
 def test_the_planted_page_is_in_the_renderers_form() -> None:
+    """It holds every mark but a pane of glass, which holds no text to read: a box of glass is
+    drawn by its own tests."""
     (html,) = load("visual-communication", "plugins.html")
     assert viewing_browser.PLANTED_SHEET == html.SHEET
     planted_html = viewing_browser._planted_html(b"a face")
-    for mark in viewing_browser.MARKS.values():
-        assert f" {mark}" in planted_html
+    for thing, mark in viewing_browser.MARKS.items():
+        assert (f" {mark}" in planted_html) == (thing != "glass"), thing
     assert viewing_browser.LACKED in planted_html
     assert "swal<lowed" in planted_html
 
