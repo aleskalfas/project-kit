@@ -6,7 +6,7 @@ from then on the link is compared by it (point 4)."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -29,15 +29,20 @@ from _lib.real_use.takes_after.takes_after import Link
 from _lib.records.shaping import shaping_writes
 from _lib.sketches.brings import sketch_brings_lines
 from _lib.sketches.brings.sketch_brings import Brings, ForLink, Line
+from _lib.sketches.real_words import real_word_file
+from _lib.sketches.real_words.real_word import OfElement
 from _lib.sketches.requests import sketch_requests as requests
 
 _VERSION = 1
 
 
-def put(files: Files, held: Holdings, request: Record, brings: Brings) -> Record:
-    """Put into `files` what the new request `request` `brings`, in the file beside it, and return
-    the request, naming that file; the request as it is where it brings nothing."""
-    if not brings.links:
+def put(
+    files: Files, held: Holdings, request: Record, brings: Brings, real: Sequence[OfElement] = ()
+) -> Record:
+    """Put into `files` what the new request `request` `brings`, and the lines of the research model
+    it brings of each `real` thing (DEC-020 point 5), in the file beside it, and return the request,
+    naming that file; the request as it is where it brings nothing."""
+    if not (brings.links or real):
         return request
     request_id = str(request.data["id"])
     rel = layout.brought_path(request.rel)
@@ -47,12 +52,18 @@ def put(files: Files, held: Holdings, request: Record, brings: Brings) -> Record
             "pkit_schema": layout.TAKES_AFTER_BROUGHT,
             "schema_version": _VERSION,
             brought.REQUEST: ids.reference(ids.SKETCH_REQUEST_NAMESPACE, request_id),
-            brought.TAKES_AFTER: [_link(each) for each in brings.links],
+            **(
+                {brought.TAKES_AFTER: [_link(each) for each in brings.links]}
+                if brings.links
+                else {}
+            ),
+            **({real_word_file.REAL: list(map(real_word_file.data, real))} if real else {}),
         },
     )
     named = Record(request.rel, {**request.data, requests.TAKES_AFTER: PurePosixPath(rel).name})
     files.put(named.rel, named.data)
-    _keep_what_was_brought(files, held, shaping_writes.product_of(request_id), brings)
+    if brings.links:
+        _keep_what_was_brought(files, held, shaping_writes.product_of(request_id), brings)
     return named
 
 
@@ -62,7 +73,7 @@ def beside(request: Record) -> str:
     if requests.takes_after(request.data) is None:
         return ""
     return (
-        f" What its sketcher is given of what its elements take after lies beside it, in "
+        f" What its sketcher is given of real things lies beside it, in "
         f"`{layout.brought_path(request.rel)}`."
     )
 

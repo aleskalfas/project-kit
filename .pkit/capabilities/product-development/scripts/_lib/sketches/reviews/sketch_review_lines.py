@@ -104,8 +104,8 @@ def request_lines(root: Path, held: Holdings, product: str, data: Mapping[str, A
         return [f"  what the fact review found: not reviewed: {NONE_KEPT}"]
     lines = [f"  what the fact review found, {review.data.get(fact_reviews.AT, '')}:"]
     lines += review_lines(review, "    ")
-    if newer := _newer(root, held, product, review):
-        passages = count(newer, "passage", "passages")
+    if many_newer := newer(root, held, product, review):
+        passages = count(many_newer, "passage", "passages")
         lines.append(f"    quoted by research since: {passages}")
     if requests.state(data) == requests.OPEN and _changed_since(root, held, product, data, review):
         lines.append(
@@ -115,7 +115,7 @@ def request_lines(root: Path, held: Holdings, product: str, data: Mapping[str, A
     return lines
 
 
-def _newer(root: Path, held: Holdings, product: str, review: Review) -> int:
+def newer(root: Path, held: Holdings, product: str, review: Review) -> int:
     """How many passages more research keeps for `product` now than when `review` was made."""
     if review.not_reviewed is not None:
         return 0

@@ -1,6 +1,7 @@
 """Which lines a sketch request brings for one link that says what an element takes after, as the
 guide names them (product-development DEC-016 point 2). A statement comes as it is where the link
-means its models, or it names none. One of another model comes only for a question the models meant
+means its models, it names none, or it is of a more general level that may be brought
+(`sketch_brings_levels`). Any other of another model comes only for a question the models meant
 leave open: where they say nothing in its part, or the guide names the question. Nothing else can
 be named. Whether a question that nothing answers was not found or is not written yet is worked out
 (`takes_after_searched`), and never the guide's word. What goes against what to take, and what was
@@ -69,7 +70,8 @@ def _line(offers: Offers, given: str, searched: Searched, field: Field) -> Line:
 def _alone(offers: Offers, name: str) -> Line:
     """The statement named `name`, given with no question."""
     statement = _statement(offers, name, "a line")
-    if not statement.meant and not offers.leaves_open(statement.part):
+    may = statement.meant or statement.known
+    if not may and not offers.leaves_open(statement.part):
         raise Refused(
             f"`{name}` is of another model than those `{offers.link.name}` means, and of those "
             f"something is said there too: name the question they leave open before it, such as "

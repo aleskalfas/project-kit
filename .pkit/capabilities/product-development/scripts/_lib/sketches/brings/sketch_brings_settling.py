@@ -32,11 +32,13 @@ from _lib.sketches.brings import (
     sketch_brings_again,
     sketch_brings_flags,
     sketch_brings_left_out,
+    sketch_brings_levels,
     sketch_brings_lines,
     sketch_brings_picking,
 )
 from _lib.sketches.brings.sketch_brings import Brings, ForLink
 from _lib.sketches.brings.sketch_brings_flags import Given
+from _lib.sketches.real_words.real_word_offers import Research
 from _lib.sketches.requests import sketch_requests as requests
 
 
@@ -98,11 +100,14 @@ def _for_links(
 ) -> tuple[ForLink, ...]:
     """What is brought for each of `links`, each of which may bring something."""
     searched = takes_after_searched.of_product(root, held.location, product)
+    research = Research(held, field, searched.addressing)
     earlier = _brought_by(held, before, field)
     found: list[ForLink] = []
     unsaid: list[Offers] = []
     for link in links:
-        offers = takes_after_offers.of(link, field, searched.addressing)
+        offers = sketch_brings_levels.told(
+            takes_after_offers.of(link, field, searched.addressing), research
+        )
         if link.name in given.lines:
             picked = sketch_brings_picking.picked(offers, given.lines[link.name], searched, field)
         elif (brought := earlier.get((link.element, link.thing.id))) is not None:

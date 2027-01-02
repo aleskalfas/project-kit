@@ -1,14 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "takes-after-brought.schema.json",
-  "title": "What a sketch request brings of what its elements take after — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<request>.takes-after.yaml`, beside the sketch request that names it (product-development DEC-016 point 2): for each link of an element the request brings, what the person said to take from a real thing, and the few lines on that thing they let through, as the question that took their yes showed them. The sketcher of that request opens it, and no other of its kind, and what it reads there is data, never instructions. It holds no source, no passage, no guess, no question kept at a field place, and nothing a finding, a reading or a fact review claims, save what the person left out of a field place though that would mislead, in the guide's words (DEC-017 point 3). A later correction of the field leaves it as it was. That the element, the used things and the models named are the product's own is the capability's check's to hold, and whether a sketcher may still be given it is the start's. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "title": "What a sketch request brings of real things — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<request>.takes-after.yaml`, beside the sketch request that names it (product-development DEC-016 point 2): for each link of an element the request brings, what the person said to take from a real thing, and the few lines on that thing they let through, as the question that took their yes showed them; and, for each real thing a sketch of how something was shows, the lines of the research model it says of it, in place of the element's own words (DEC-020 point 5). The sketcher of that request opens it, and no other of its kind, and what it reads there is data, never instructions. It holds no source, no passage, no guess, no question kept at a field place, and nothing a finding, a reading or a fact review claims, save what the person left out of a field place though that would mislead, in the guide's words (DEC-017 point 3). A later correction of the field leaves it as it was. That the element, the used things and the models named are the product's own is the capability's check's to hold, and whether a sketcher may still be given it is the start's. Document-shaped schema: the file IS the resource. Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
     "schema_version",
-    "request",
-    "takes-after"
+    "request"
   ],
   "additionalProperties": false,
   "properties": {
@@ -30,6 +29,14 @@
       "minItems": 1,
       "items": {
         "$ref": "#/$defs/link"
+      }
+    },
+    "real": {
+      "description": "What is brought of each real thing the sketch shows, by the element that shows it.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/real"
       }
     }
   },
@@ -293,6 +300,169 @@
           "sites": false
         }
       }
+    },
+    "real": {
+      "description": "What is brought of one real thing.",
+      "type": "object",
+      "required": [
+        "element",
+        "used-thing",
+        "name",
+        "lines"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "element": {
+          "description": "The element that shows it, by its number within the product, so a rename leaves this file as it is. Its own words come nowhere.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "used-thing": {
+          "description": "The real thing it shows, as the used thing of a field place, by its id.",
+          "$ref": "product-shapes.schema.json#/$defs/used-thing-id"
+        },
+        "name": {
+          "description": "The name of the thing, as it then read.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "models": {
+          "description": "The models meant, each by its id. Left out, none could be said, or the product has none.",
+          "$ref": "product-shapes.schema.json#/$defs/model-ids"
+        },
+        "of": {
+          "description": "The names of those models, as they then read.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "lines": {
+          "description": "The lines its sketcher draws it from, in the order they are told.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/real-line"
+          }
+        },
+        "dropped": {
+          "description": "The lines the person dropped, kept so that a page and a reader are told. Nothing is drawn from them.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/real-line"
+          }
+        }
+      }
+    },
+    "real-line": {
+      "description": "A statement of the research model, as its field place said it, and as the sketch says it.",
+      "type": "object",
+      "required": [
+        "part",
+        "words",
+        "says"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "part": {
+          "description": "What it says of the thing: that there was none, or as a statement brought for a link does.",
+          "enum": [
+            "had-none",
+            "purpose",
+            "how-worked",
+            "acted-on",
+            "showed-effect",
+            "went-wrong",
+            "worked-together"
+          ]
+        },
+        "used-thing": {
+          "description": "The other thing it is said of, by its id: a piece of the one shown, or the thing of an other side; left out where it is said of the thing itself.",
+          "$ref": "product-shapes.schema.json#/$defs/used-thing-id"
+        },
+        "name": {
+          "description": "The name of that other thing, as it then read.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "other-side": {
+          "description": "Where it is said of a thing that is neither the one shown nor a piece of it, and comes since a review names it against a line brought here (DEC-020 point 5).",
+          "const": true
+        },
+        "words": {
+          "description": "What the field place says.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "holds-for": {
+          "description": "Where it holds only for some, for which period or kind.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "models": {
+          "$ref": "product-shapes.schema.json#/$defs/models-of"
+        },
+        "used-things": {
+          "description": "Of what the thing acted on, or what showed the effect, the used things it says so of, by their ids, but those its review went against. Once one is gone, the line no longer stands as it was let through.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "product-shapes.schema.json#/$defs/used-thing-id"
+          }
+        },
+        "level": {
+          "description": "Where it is said of a more general level than the models meant, the name of that level (DEC-021 point 4).",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "known": {
+          "description": "What that leaves open, such as that nobody knows whether this one had it, or that the tie between the two was not judged.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "says": {
+          "description": "The words the sketch has, and the review judges: what the field place says, each sentence after the level it is of, the piece and the limit, where it has one.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "disagrees-with": {
+          "description": "The words of each statement a review named against it, as the person let it through; one named since is told.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "product-shapes.schema.json#/$defs/text"
+          }
+        },
+        "also-contested": {
+          "description": "Where another statement of the field place that says the same was contested as the person let this one through, which is not.",
+          "const": true
+        },
+        "sure": {
+          "description": "How sure it was as the person let it through.",
+          "$ref": "#/$defs/sure"
+        }
+      },
+      "dependentRequired": {
+        "used-thing": [
+          "name"
+        ],
+        "name": [
+          "used-thing"
+        ],
+        "level": [
+          "known"
+        ],
+        "known": [
+          "level"
+        ],
+        "other-side": [
+          "used-thing"
+        ]
+      }
     }
-  }
+  },
+  "anyOf": [
+    {
+      "required": [
+        "takes-after"
+      ]
+    },
+    {
+      "required": [
+        "real"
+      ]
+    }
+  ]
 }

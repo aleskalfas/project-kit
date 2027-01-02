@@ -19,7 +19,7 @@ from _lib.common import ids
 from _lib.common.model import Holdings, Record
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.records import kinds
-from _lib.records.elements import elements
+from _lib.records.elements import elements, taken_over
 from _lib.records.references import Reference, Refs, under
 from _lib.records.shaping import shaping
 
@@ -40,6 +40,8 @@ STARTS = "starts"
 SKETCHER = "sketcher"
 SERVED = "served"
 BROUGHT = "brought"
+TAKEN_OVER_BY = "taken-over-by"
+TAKEN_FROM = "from"
 STYLE = "style"
 FINGERPRINTS = "fingerprints"
 PLACE = "place"
@@ -154,8 +156,9 @@ def served(data: Mapping[str, Any]) -> str | None:
 
 def brought(held: Holdings, product: str, data: Mapping[str, Any]) -> dict[str, Record]:
     """The elements the request `data` of `product` brings: those it names to draw, each with every
-    element it contains, as the tree now stands."""
-    return elements.branches(held, product, kinds.DRAWS.ids(data))
+    element it contains, and every part it takes over from a more general one, as the tree now
+    stands (DEC-021 point 4)."""
+    return taken_over.branches(held, product, kinds.DRAWS.ids(data))
 
 
 def annotations(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:

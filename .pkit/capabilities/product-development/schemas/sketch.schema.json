@@ -245,10 +245,9 @@
                 "minimum": 1
               },
               "fingerprints": {
-                "description": "The element's two fingerprints.",
+                "description": "The element's two fingerprints; of a real one in a sketch of how something was, drawn from the research model's words, that of its place alone (DEC-007 point 6).",
                 "type": "object",
                 "required": [
-                  "words",
                   "place"
                 ],
                 "additionalProperties": false,

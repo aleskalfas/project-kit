@@ -37,7 +37,7 @@ def still_given(root: Path, held: Holdings, product: str, request: Record) -> No
     again = sketch_drawable.withdraw_and_ask_again(request_id, request.data, product)
     if record is None:
         raise Refused(
-            f"the sketch request `{request_id}` brings what its elements take after in `{named}`, "
+            f"the sketch request `{request_id}` brings what is said of real things in `{named}`, "
             f"which is missing: restore it from version control. Or else: {again}"
         )
     field = field_said.of_product(root, held, product)

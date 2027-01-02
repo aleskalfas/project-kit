@@ -22,6 +22,7 @@ from tests import product_development_agents as agents
 from tests import product_development_storyboard as board
 from tests import product_development_world as pd
 from tests.in_process import route_pkit
+from tests.product_development_real import real, with_real_things
 from tests.product_development_review import (
     all_hold,
     is_judging,
@@ -60,13 +61,19 @@ PASSAGES = {
     "manual": "The wheel rests wherever the thumb leaves it, between two drinks too.",
     "letter": "One stroke on the bell called the guest, and never a second one.",
 }
+#: What research says of the two real things.
+AS_IT_WAS = {
+    "order wheel": {"purpose": ["Picks the drink"]},
+    "table bell": {"purpose": ["Says that the drink stands ready"]},
+}
 #: The answers the stand-in reads, numbered as every judging gets them: the wheel's, the bell's.
 RESTS, ONE_STROKE = 1, 2
 
 WORDS = (
     *(PRODUCT, "--slug", "order-wheel", "--kind", "storyboard", "--serves", PRODUCT),
     *("--question", "How was a drink ordered?", "--elements", WHEEL, LAMP, BELL, THUMB),
-    *("--shows", "how-it-was", "--real", WHEEL, "order wheel", "--real", BELL, "table bell"),
+    *("--shows", "how-it-was", "--real", WHEEL, real(PRODUCT, 1)),
+    *("--real", BELL, real(PRODUCT, 2)),
     *("--frame", "1", "The wheel waits", "--frame", "2", "The thumb rests on the wheel"),
 )
 START = ("--sketcher", "product-sketcher", DECIDED)
@@ -160,14 +167,15 @@ def cafe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reviewer: Viewer) -> W
     world = World(
         pd.project(tmp_path / "repo"), route_pkit(monkeypatch, pd.LIB["backbone"], reviewer)
     )
-    _read(world)
+    with_passages_read(world)
     return world
 
 
 @set_up_once
-def _read(here: World) -> None:
+def with_passages_read(here: World) -> None:
     board.with_the_cafe(here)
     keep(here, PASSAGES)
+    with_real_things(here, PRODUCT, "manual", AS_IT_WAS)
     reading = (
         *("research_read_passages", PRODUCT, "--thing", "order wheel", "picks a drink", "worked"),
         *("--thing", "table bell", "calls the guest", "worked"),
@@ -473,7 +481,8 @@ def test_without_an_answer_the_sketch_says_so_and_why_and_nothing_runs(
     keep(here, {})
     assert "pictures not reviewed: no source was kept" in here.run(*JUDGE, DECIDED).out
     assert latest(here)["not-reviewed"]["why"] == "no-source-kept"
-    assert reviewer.handed == [] and errors(here) == []
+    # The field place still cites the passage that is gone.
+    assert reviewer.handed == [] and {label for label, _ in errors(here)} == {"study"}
 
 
 @pytest.mark.parametrize(

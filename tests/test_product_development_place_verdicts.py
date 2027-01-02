@@ -278,6 +278,11 @@ def test_the_answer_its_definition_shows_for_a_place_is_in_the_form() -> None:
         is_mark = "said-by" not in each
         assert each["verdict"] in (form.ON_A_MARK if is_mark else form.ON_A_STATEMENT)
         assert each["verdict"] == "holds" or each["why"]
+    [judged] = [each for each in shown["verdicts"] if "level" in each]
+    assert judged["level"] in pd.LIB["field_place_reviews"].LEVELS
+    [named] = judged["names"]
+    assert set(named) == {"name", "meant", "passages", "why"} and named["meant"] is True
+    assert set(named["passages"]) <= {each["passage"] for each in judged["said-by"]}
     for each in shown["left-out"]:
         assert each["part"] in form.THING_PARTS and each["answers"] and each["misleads"] is True
 
@@ -286,5 +291,7 @@ def test_the_definition_names_each_verdict_and_each_part_there_is() -> None:
     form = pd.LIB["place_verdicts"]
     definition = agents.definition("product-fact-reviewer")
     section = definition.split("## Judging a field place")[1].split("## Judging finished")[0]
-    named = (*form.ON_A_STATEMENT, *form.ACCOUNT_PARTS, *pd.LIB["field_places"].THING_PARTS)
+    places, levels = pd.LIB["field_places"], pd.LIB["field_place_reviews"].LEVELS
+    parts = (*form.ACCOUNT_PARTS, *places.THING_PARTS, places.HAD_NONE)
+    named = (*form.ON_A_STATEMENT, *parts, *levels)
     assert [each for each in named if f"`{each}`" not in section] == []

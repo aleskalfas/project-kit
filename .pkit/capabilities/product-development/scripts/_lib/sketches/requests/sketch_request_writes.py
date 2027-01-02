@@ -19,12 +19,13 @@ from _lib.common.reading import as_mapping
 from _lib.common.writes import Files, Refused
 from _lib.records import fingerprint, kinds, recording
 from _lib.records.acting import Context
-from _lib.records.elements import element_fingerprints, elements, taken_over
+from _lib.records.elements import element_fingerprints, element_values, elements, taken_over
 from _lib.records.references import Refs
 from _lib.records.shaping import shaping, shaping_writes
 from _lib.records.shaping.shaping_writes import quoted
 from _lib.records.words import words_of
 from _lib.sketches import sketch_versions, sketches
+from _lib.sketches.requests import sketch_element_words
 from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.sketch_style import Style
 
@@ -129,13 +130,17 @@ def started(
     and the kept views it is `offered`, each with its use. Raises Refused where the location no
     longer holds what it serves."""
     brought = requests.brought(held, product, data)
+    takers = taken_over.takers(held, product, brought)
     return shaping_writes.stamped(
         ctx,
         {
             requests.SKETCHER: sketcher,
             **_served_as_it_stands(held, data),
             requests.STYLE: _style(held, data) or style.fingerprint(),
-            requests.BROUGHT: [_as_it_stands(held, record.data) for record in brought.values()],
+            requests.BROUGHT: [
+                {**_as_it_stands(held, data, each.data), **_taken_over_by(takers.get(element_id))}
+                for element_id, each in brought.items()
+            ],
             **({requests.OFFERED: list(offered)} if offered else {}),
         },
     )
@@ -160,17 +165,33 @@ def _served_as_it_stands(held: Holdings, data: Mapping[str, Any]) -> dict[str, A
     return {requests.SERVED: taken.as_data()}
 
 
-def _as_it_stands(held: Holdings, data: Mapping[str, Any]) -> dict[str, Any]:
-    """The element `data` as a start keeps it: its number, its purpose and how it works, its own or
-    taken over, which the page's outline shows (DEC-007 point 2), and its two fingerprints."""
-    numbered = ids.read_numbered(data.get("id"))
-    assert numbered is not None
-    read = taken_over.as_read(held, data)
+def _taken_over_by(takers: Iterable[tuple[str, str]] | None) -> dict[str, Any]:
+    """The elements that take over a part the start brings, each with the general one it is taken
+    over from, by their numbers; nothing where there are none. The sketcher draws the part inside
+    each (DEC-021 point 4)."""
+    named = [
+        {
+            requests.NUMBER: element_values.number(kind),
+            requests.TAKEN_FROM: element_values.number(general),
+        }
+        for kind, general in takers or ()
+    ]
+    return {requests.TAKEN_OVER_BY: named} if named else {}
+
+
+def _as_it_stands(
+    held: Holdings, request: Mapping[str, Any], element: Mapping[str, Any]
+) -> dict[str, Any]:
+    """The element `element` as a start on `request` keeps it: its number and the words it has
+    there, its own, taken over or of the research model, which the page's outline shows (DEC-007
+    point 2), and its fingerprints: of its place, and, where a drawing rests on them, of its
+    words."""
+    words = sketch_element_words.of(held, request, element)
+    taken = {requests.WORDS: words.fingerprint().as_data()} if words.rested_on else {}
     return {
-        requests.NUMBER: numbered.number,
-        **{key: words for key in kinds.ELEMENT.fields if (words := read.get(key))},
+        **words.as_brought(),
         requests.FINGERPRINTS: {
-            requests.WORDS: element_fingerprints.of_words(held, data).as_data(),
-            requests.PLACE: element_fingerprints.of_place(data).as_data(),
+            **taken,
+            requests.PLACE: element_fingerprints.of_place(element).as_data(),
         },
     }

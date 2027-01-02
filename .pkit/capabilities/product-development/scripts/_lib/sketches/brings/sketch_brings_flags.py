@@ -62,6 +62,7 @@ def flags(parser: argparse.ArgumentParser, *, again: bool = False) -> None:
     )
     parser.add_argument(
         NOTHING_FLAG,
+        action="extend",
         nargs="+",
         default=[],
         metavar="LINK",

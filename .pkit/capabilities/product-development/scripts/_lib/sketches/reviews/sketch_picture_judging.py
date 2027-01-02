@@ -10,19 +10,18 @@ from __future__ import annotations
 
 import time
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any
 
-from _lib.common import ids
 from _lib.common.model import Holdings, Record
 from _lib.common.phrasing import count
 from _lib.common.plain_text import one_line
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.common.writes import Refused
 from _lib.real_use.places import field_places
-from _lib.records import acting, kinds
+from _lib.records import acting
 from _lib.records.acting import Context
-from _lib.records.elements import element_values, elements
+from _lib.records.elements import element_values
 from _lib.records.shaping import shaping
 from _lib.research.facts import (
     fact_findings,
@@ -41,6 +40,7 @@ from _lib.research.facts.fact_run import NotJudged
 from _lib.research.facts.fact_verdicts import Claim
 from _lib.sketches import sketches
 from _lib.sketches.kept_views import kept_views
+from _lib.sketches.requests import sketch_element_words
 from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.reviews import (
     sketch_finished_pictures,
@@ -153,9 +153,9 @@ def _given(
     """What the run is given, the answers it goes by and the pictures. Raises Refused, NoReview and
     NoPicture. The browser is started last, since it takes the longest."""
     start = _start(finished)
-    as_drawn = _as_brought(held, product, start)
     read_by = field_places.around(ctx.root, held, product)
-    proposal = sketch_proposal.of(as_drawn, product, finished.request.data, read_by)
+    drawn_from = sketch_element_words.brought(start)
+    proposal = sketch_proposal.of(held, product, finished.request.data, read_by, drawn_from)
     assert proposal is not None, "`drawn` refuses a request that shows no real thing"
     most, on = limits.pictures.answers_bytes, ctx.on.isoformat()
     basis = sketch_readings.of(ctx.root, held, product, proposal, most, on)
@@ -200,18 +200,6 @@ def _drawn_from(held: Holdings, finished: Drawn, start: Mapping[str, Any]) -> Re
         if begun is not None and (at := shaping.moment(each.data.get(shaping.AT))) and at <= begun
     ]
     return (by_then or every)[-1]
-
-
-def _as_brought(held: Holdings, product: str, start: Mapping[str, Any]) -> Holdings:
-    """`held` with the words each element had at `start`, which its sketcher was given."""
-    tree = elements.by_number(held, product)
-    for each in map(as_mapping, as_list(start.get(requests.BROUGHT))):
-        record = tree.get(each.get(requests.NUMBER) or 0)
-        if record is not None:
-            words = {key: each.get(key) for key in kinds.ELEMENT.fields}
-            stood = replace(record, data={**record.data, **words})
-            held = held.with_record(ids.ELEMENT_NAMESPACE, stood)
-    return held
 
 
 def _claims(before: Review, proposal: Proposal) -> tuple[Claim, ...]:

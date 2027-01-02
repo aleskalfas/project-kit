@@ -15,9 +15,11 @@ const annotations = given => items(given.map(each => item({ name: `Annotation ${
 const framesTold = given => items(given.map(each => [item({ name: `Frame ${each.number}` }, whole(each.words)),
   each.states.length > 0 && inside(items(each.states.map(({ element, words }) => thing(element, {}, whole(words)))))]));
 
-/* the elements a request calls real, each with the real thing it shows and the models meant */
-const realThings = given => items(given.map(each => thing(each.element, {}, whole(capital([each.thing, each.models].filter(Boolean).join(', '))),
-  each.used_thing && fieldTells(each.used_thing))));
+/* the elements a request calls real, each with the real thing it shows and the models meant, what the sketcher was given of the research model, and what that says otherwise since */
+const realThings = given => items(given.map(each => [thing(each.element, {}, whole(capital([each.thing, each.models].filter(Boolean).join(', '))),
+  each.used_thing && fieldTells(each.used_thing), each.since && note(`Research says otherwise since: ${each.since}`)),
+  each.lines.length > 0 && inside(items(each.lines.map(givenLine))),
+  each.dropped.length > 0 && inside(items(each.dropped.map(line => item({ name: 'Dropped by you' }, whole(capital(line.says))))))]));
 
 /* what a fact review left open, of the words or of the pictures, the worst first, each with the words of the sources it rests on */
 const leftOpen = given => items(given.map(each => [item({ name: capital(each.said) }, whole(each.words), each.why && note(each.why), each.despite && note('Drawn all the same: ', each.despite)),
@@ -153,7 +155,7 @@ function requestPage(id) {
     read(it.state === 'open' && block('box', { held: 'Nothing has been drawn for it yet.' }),
       facts([['Asks for', `a ${it.kind}`], ['Shows', it.shows], ['Held against research', it.review?.said], ['Draws again', one(it.again?.version)], ['Asked to change', it.again?.asks], ['Question', it.question], ['Serves', serving(it.serves)], ['What was drawn', briefly(it.made)]])),
     it.again && again(it.again),
-    section('What to draw', items(it.elements.map(each => thing(each, {}, about(each)))), it.brings.length > 0 && group('Which brings with it', items(it.brings.map(each => thing(each, {}, about(each)))))),
+    section('What to draw', items(it.elements.map(each => thing(each, {}, inWordsOf(it.words[each], it.words_from[each])))), it.brings.length > 0 && group('Which brings with it', items(it.brings.map(each => thing(each, {}, inWordsOf(it.words[each], it.words_from[each])))))),
     it.real.length > 0 && section('What in it is real', realThings(it.real)),
     it.review?.findings.length > 0 && section('What its fact review left open', leftOpen(it.review.findings)),
     brought(it.takes_after),

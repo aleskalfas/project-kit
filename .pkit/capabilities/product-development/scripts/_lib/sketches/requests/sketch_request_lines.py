@@ -20,10 +20,10 @@ from _lib.common.phrasing import line as _line
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.real_use.places.field_places import Around
 from _lib.records import kinds
-from _lib.records.elements import element_lines
+from _lib.records.elements import element_lines, elements, taken_over
 from _lib.records.shaping import shaping
 from _lib.sketches import sketch_versions, sketches
-from _lib.sketches.requests import sketch_real_things
+from _lib.sketches.requests import sketch_element_words, sketch_real_things
 from _lib.sketches.requests import sketch_requests as requests
 
 
@@ -68,12 +68,18 @@ def request_lines(held: Holdings, request_id: str, record: Record, read_by: Arou
         "  elements to draw:",
     ]
     asked = kinds.DRAWS.ids(data)
-    lines += [f"    {element_lines.listed_by_id(held, each)}" for each in asked]
+    lines += [f"    {_drawn(held, data, each)}" for each in asked]
     contained = [
         element for element in requests.brought(held, product, data) if element not in asked
     ]
     lines.append("  which bring with them:" if contained else "  which bring no other element")
-    lines += [f"    {element_lines.listed_by_id(held, each)}" for each in contained]
+    taken = taken_over.parts_taken(held, product, asked)
+    lines += [
+        f"    {_drawn(held, data, each)}"
+        + (f"  (taken over from {taken[each]})" if each in taken else "")
+        for each in contained
+    ]
+    lines += _in_others_words(held, product, data)
     if pictures := requests.field_pictures(data):
         lines.append("  field pictures the sketcher sees:")
         lines += [f"    {_picture(each)}" for each in pictures]
@@ -146,6 +152,33 @@ def frame_lines(data: Mapping[str, Any]) -> list[str]:
             named = ", ".join(requests.STANDS_IN.ids(each))
             lines.append(f"      {named}: {_line(as_text(each.get(requests.WORDS)) or '')}")
     return lines
+
+
+def listed(held: Holdings, request: Mapping[str, Any] | None, element: Record) -> str:
+    """The line the element `element` takes in a list of what `request` has drawn, or of what a
+    sketch drawn for it shows, with what it is for there."""
+    return element_lines.listed(
+        element, sketch_element_words.of(held, request, element.data).purpose
+    )
+
+
+def _drawn(held: Holdings, request: Mapping[str, Any], element_id: str) -> str:
+    record = held.element(element_id)
+    return listed(held, request, record) if record is not None else f"{element_id}  (not held)"
+
+
+def _in_others_words(held: Holdings, product: str, data: Mapping[str, Any]) -> list[str]:
+    """The lines that say of each element the request `data` brings which of its words are those of
+    the element it is a kind of, and what it acts on that is brought too."""
+    present = elements.ids_by_number(held, product)
+    found = [
+        f"    {element_id}{f', in the words of {present.get(each.whose)}' if each.whose else ''}: "
+        f"{_line(each.words)}"
+        for element_id, record in requests.brought(held, product, data).items()
+        for each in sketch_element_words.of(held, data, record.data).said
+        if each.whose or each.part == sketch_element_words.ACTS
+    ]
+    return ["  what they have from others, and act on:", *found] if found else []
 
 
 def _set_aside(held: Holdings, request: Record) -> Collection[int]:

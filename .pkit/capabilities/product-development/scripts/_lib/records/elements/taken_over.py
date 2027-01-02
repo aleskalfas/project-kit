@@ -114,6 +114,55 @@ def kinds_of(held: Holdings, element_id: str) -> list[str]:
     ]
 
 
+def branches(held: Holdings, product: str, element_ids: Iterable[str]) -> dict[str, Record]:
+    """The branches of the elements `element_ids` of `product`, as `elements.branches` gives them,
+    with all the parts they take over, at any depth: each once, in the tree's order."""
+    asked = list(element_ids)
+    found = elements.branches(held, product, asked)
+    taken = set(parts_taken(held, product, asked))
+    if not taken - found.keys():
+        return found
+    return {
+        each.element: each.record
+        for each in elements.tree(held, product)
+        if each.element in found or each.element in taken
+    }
+
+
+def parts_taken(held: Holdings, product: str, element_ids: Iterable[str]) -> dict[str, str]:
+    """Each part that the elements `element_ids` of `product`, or a part of theirs, take over, at
+    any depth, by its id, with the general element it is taken over from; what lies inside such a
+    part with that same element."""
+    wanted = {ids.read_numbered(each) for each in element_ids}
+    records = elements.of_product(held, product)
+    asked = [each for each in records if ids.read_numbered(each) in wanted]
+    if not any(_general(held, record.data) for record in records.values()):
+        return {}
+    tree = Tree.of(held, product)
+    found: dict[str, str] = {}
+    left = [(part, part.taken_from) for each in asked for part in tree.parts(each)]
+    while left:
+        part, whose = left.pop()
+        if whose is not None and part.element not in found:
+            found[part.element] = whose
+        left += [(each, each.taken_from or whose) for each in part.parts]
+    return found
+
+
+def takers(held: Holdings, product: str, among: Iterable[str]) -> dict[str, list[tuple[str, str]]]:
+    """Each part that an element of `among`, elements of `product`, takes over itself, by the part's
+    id, with each element that does and the general one it is taken over from, in which it stays
+    contained. What lies inside such a part is left out, since its own container holds it there
+    too."""
+    tree = Tree.of(held, product)
+    found: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    for each in among:
+        for part in tree.parts(each):
+            if part.taken_from is not None:
+                found[part.element].append((each, part.taken_from))
+    return dict(found)
+
+
 def words(held: Holdings, data: Mapping[str, Any]) -> dict[str, Said]:
     """Each of the words of the element `data`, by its key, its own or those of the nearest general
     element that says any; a key nobody says anything under left out."""

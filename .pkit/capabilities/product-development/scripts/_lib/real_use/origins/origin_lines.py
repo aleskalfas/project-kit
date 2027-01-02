@@ -130,7 +130,7 @@ def _by_extent(found: Mapping[str, Origin], indent: str) -> list[str]:
 
 def _whose(origin: Origin) -> str:
     """Whose origin it is, where it is that of the element's general one."""
-    return f", as {origin.taken_from}, which it is a kind of," if origin.taken_from else ""
+    return f", as {origin.taken_from}, which it is a kind of" if origin.taken_from else ""
 
 
 def _what(origin: Origin) -> str:
@@ -149,7 +149,7 @@ def then(before: Mapping[str, Origin], after: Mapping[str, Origin]) -> str:
     fewer or other real things comes from as much of them as it did."""
     return " ".join(
         f"Where `{element_id}` comes from then reads: "
-        f"{line(f'{TOLD[each.extent]}{_whose(each)}{_what(each)}').rstrip(',')}."
+        f"{line(f'{TOLD[each.extent]}{_whose(each)}{_what(each)}')}."
         for element_id, each in after.items()
         if element_id not in before
         or (before[element_id].extent, before[element_id].taken_from)

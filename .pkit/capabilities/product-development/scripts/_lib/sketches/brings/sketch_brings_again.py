@@ -48,7 +48,7 @@ def _again(before: Before, offers: Offers, searched: Searched, field: Field) -> 
     if not same and not held_back:
         same = [each for each in in_part if _of_the_same_models(each, before.said, offers)]
     for each in same:
-        if each.meant or asked or offers.leaves_open(each.part):
+        if each.meant or each.known or asked or offers.leaves_open(each.part):
             yield Line(each, asked, words)
         else:
             yield from (Line(own) for own in in_part if own.meant)

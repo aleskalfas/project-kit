@@ -24,7 +24,7 @@ const givenOf = ({ element, thing: name, meant, take, lines: told }) => [
   thing(element, {}, whole(`Takes after: ${name}${meant === 'in general' ? '' : `, ${meant}`}`), toTake(take)),
   told.length > 0 && inside(items(told.map(givenLine)))];
 /* that the sketcher of a sketch's version did not say that it read what it was given of that */
-const unread = version => version?.takes_after_unread && h('p', {}, block('warning-in-line', { words: 'Its sketcher did not say that it read what the elements take after.' }));
+const unread = version => version?.takes_after_unread && h('p', {}, block('warning-in-line', { words: 'Its sketcher did not say that it read what its request brings of real things.' }));
 /* what a request brought of what its elements take after, and, for the version drawn for it, that */
 const brought = (given, version) => (given || unread(version)) && section('What its elements take after',
   unread(version),

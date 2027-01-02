@@ -191,6 +191,19 @@ def of(held: Holdings, place_id: str) -> PlaceReview | None:
     return PlaceReview(place_id, tuple(map(of_entry, entries)))
 
 
+def verdicts(held: Holdings, place_id: str) -> dict[Fingerprint, Verdict]:
+    """Each verdict of the review of the field place `place_id`, by the key of what it judged,
+    whether or not it counts; none where the place has no review."""
+    review = of(held, place_id)
+    found = [each.found for each in review.of if each.found is not None] if review else []
+    return {
+        verdict.judged: verdict
+        for each in found
+        for verdict in each.verdicts
+        if verdict.judged is not None
+    }
+
+
 def put(files: Files, place_rel: str, review: PlaceReview) -> str:
     """Put `review` into `files`, in the file beside that of its place, `place_rel`, in the place of
     an earlier one, and return where it lies."""

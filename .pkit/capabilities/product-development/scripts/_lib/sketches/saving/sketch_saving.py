@@ -34,7 +34,7 @@ FIRST = 1
 @dataclass(frozen=True)
 class Made:
     """A version put into a write: its sketch's id, its number, where its page goes, and whether its
-    sketcher left unsaid that it read what the elements take after."""
+    sketcher left unsaid that it read what the request brings of real things."""
 
     sketch: str
     number: int

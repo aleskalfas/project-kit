@@ -1,7 +1,7 @@
 """What `show` and the sketch explorer tell of what a sketch request brought of the real things its
 elements take after (product-development DEC-016 point 2), from the file beside it: for each link,
 what the person said to take and each line the sketcher is given, as the question that took their
-yes told it."""
+yes told it. `show` tells first what it brought of each real thing it shows (DEC-020 point 5)."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from _lib.real_use.takes_after import takes_after_brought as brought
 from _lib.records.elements import elements
 from _lib.records.shaping.shaping_writes import product_of, quoted
 from _lib.sketches.brings import sketch_brings_lines
+from _lib.sketches.real_words import real_word_file, real_word_lines
 from _lib.sketches.requests import sketch_requests as requests
 
 
@@ -42,9 +43,10 @@ def request_lines(held: Holdings, request: Record) -> list[str]:
         return []
     given = _given(held, request)
     if given is None:
-        return [f"  what its elements take after: the file that holds it, {named}, is missing"]
+        return [f"  what it brings of real things: the file that holds it, {named}, is missing"]
     present = elements.ids_by_number(held, product_of(str(request.data["id"])))
-    lines = [f"  what the sketcher is given of what its elements take after, {named}:"]
+    lines = [f"  what the sketcher is given of real things, {named}:"]
+    lines += real_word_lines.shown(real_word_file.of_request(held, request.data).values(), present)
     for each in given:
         element = _element(each, present) or f"the element {each.get(brought.ELEMENT)}, not held"
         lines += [
@@ -60,10 +62,12 @@ def request_lines(held: Holdings, request: Record) -> list[str]:
 def document(held: Holdings, request: Record) -> dict[str, Any] | None:
     """What the sketch explorer shows of what the sketch request `request` brings: each link with
     its lines, and how many of these no reviewer `judged`, or that the file which holds them is
-    `missing`; None where it brings nothing."""
+    `missing`; None where it brings nothing for a link."""
     if requests.takes_after(request.data) is None:
         return None
     given = _given(held, request)
+    if given == []:
+        return None
     present = elements.ids_by_number(held, product_of(str(request.data["id"])))
     return {
         "missing": given is None,

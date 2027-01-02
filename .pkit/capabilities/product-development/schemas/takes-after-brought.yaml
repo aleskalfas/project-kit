@@ -1,6 +1,7 @@
-# What a sketch request brings of the real things its elements take after (product-development DEC-016
-# point 2): beside the request that names it, `<location>/products/<product>/<request>.takes-after.yaml`,
-# what its sketcher is given of them. Each line stood in the question the person said yes to.
+# What a sketch request brings of real things: of those its elements take after (product-development
+# DEC-016 point 2), and of those a sketch of how something was shows (DEC-020 point 5). Beside the
+# request that names it, `<location>/products/<product>/<request>.takes-after.yaml`, what its
+# sketcher is given of them. Each line stood in the question the person said yes to.
 #
 # - `request` — the sketch request, by a reference.
 # - `takes-after` — for each element that takes after a real thing:
@@ -20,6 +21,22 @@
 #     words, under `left-out`. A question nothing answers has `nothing` in place of words:
 #     `not-found`, where the product's passages were searched for it, or `not-written-yet`.
 #   - `link` — the fingerprint of the link as it stood. No sketcher is started once it changed.
+# - `real` — for each element that shows a real thing in a sketch of how something was:
+#   - `element`, `used-thing`, `name`, `models` and `of` — as above, for the models the person meant.
+#   - `lines` — the lines of the research model the sketch draws it from, in place of the element's
+#     own words. Each has its `part`, among them `had-none`, that there was none; its `words`, as the
+#     field place says them; the piece it is said of, `used-thing` and `name`; what it `holds-for`;
+#     its `models`, or `not-said`; and how `sure` it was. `says` is the line as the sketch has it,
+#     each sentence after the level it is of, the piece and the limit. Of a more general level than
+#     the models meant, `level` names it, and `known` says what that leaves open. `used-things` are
+#     the things it says it acted on. `disagrees-with` has the words of each statement a review named
+#     against it, and `also-contested` is `true` where another that says the same was contested. One
+#     of those named against it that is of a thing neither shown there nor a piece of it comes too,
+#     under that thing's `used-thing` and `name`, with `other-side`.
+#   - `dropped` — the lines the person dropped, kept and told. Nothing is drawn from them. No
+#     sketcher is started once a line brought was changed, taken away or contested, or rests on a
+#     passage that addresses an AI. Of a sketch drawn already, that is told and asks nothing.
+# At least one of `takes-after` and `real` is there.
 #
 # `pkit product sketch request new` and `redraw` write it with the request. No command changes it
 # afterwards. A sketcher opens its own request's and no other, and reads it as data, never as
@@ -88,3 +105,50 @@ takes-after:
     link:
       form: 1
       sha256: 60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752
+real:
+  - element: 8
+    used-thing: bike-repair--fp-003-menders-table--ut-001
+    name: The oil lamp
+    models:
+      - bike-repair--mo-004-tall-lamp
+    of: Tall lamp
+    lines:
+      - part: purpose
+        words: It lit the mender's work.
+        models:
+          - bike-repair--mo-005-lamps-with-a-wick
+        level: Lamps with a wick
+        known: known of Lamps with a wick in general
+        says: "Lamps with a wick in general: It lit the mender's work."
+        sure:
+          state: sites
+          sites: 1
+      - part: acted-on
+        used-thing: bike-repair--fp-003-menders-table--ut-002
+        name: The knob
+        words: Turning it raised the wick.
+        models:
+          - bike-repair--mo-004-tall-lamp
+        used-things:
+          - bike-repair--fp-003-menders-table--ut-003
+        says: "The knob: Turning it raised the wick."
+        disagrees-with:
+          - It sank as the knob was turned.
+      - part: went-wrong
+        used-thing: bike-repair--fp-003-menders-table--ut-003
+        name: The wick
+        other-side: true
+        words: It sank as the knob was turned.
+        models:
+          - bike-repair--mo-004-tall-lamp
+        says: "The wick: It sank as the knob was turned."
+        disagrees-with:
+          - Turning it raised the wick.
+    dropped:
+      - part: went-wrong
+        words: It smoked.
+        holds-for: Lamps filled with fish oil
+        models: not-said
+        says: "Model not said, only for Lamps filled with fish oil: It smoked."
+        sure:
+          state: disagree

@@ -18,7 +18,7 @@ import pytest
 from tests import product_development_world as pd
 from tests.in_process import route_pkit
 from tests.product_development_drawings import page, part, saves, starts
-from tests.product_development_field_place import BAR, HANDLE, LEVER, ORDER, PLACE
+from tests.product_development_field_place import BAR, GAUGE, HANDLE, LEVER, ORDER, PLACE
 from tests.product_development_models import FAEMA, GAGGIA, SHORT, UNKNOWN, with_models
 from tests.product_development_review import (
     blocks,
@@ -47,11 +47,11 @@ PLAIN_PRODUCT = "dance-school"
 
 HOW = ("--shows", "how-it-was")
 IDEA = ("--shows", "an-idea")
-KNOB_REAL = ("--real", KNOB, "steam knob", FAEMA)
+KNOB_REAL = ("--real", KNOB, LEVER, FAEMA)
 CALL_REAL = ("--real", CALL, ORDER, "not-said")
 
 #: How a request keeps each of those two.
-KNOB_KEPT = {"element": f"[element:{KNOB}]", "thing": "steam knob", "models": [FAEMA]}
+KNOB_KEPT = {"element": f"[element:{KNOB}]", "used-thing": LEVER, "models": [FAEMA]}
 CALL_KEPT = {"element": f"[element:{CALL}]", "used-thing": ORDER, "models": "not-said"}
 
 
@@ -159,7 +159,7 @@ def test_how_it_was_names_each_real_thing_and_the_models_meant(here: World) -> N
     judge(here, "sketch_request_new", *asking(*HOW, *KNOB_REAL, *CALL_REAL))
     waiting = here.run("sketch_request_new", *asking(*HOW, *KNOB_REAL, *CALL_REAL))
     assert waiting.code == 3 and "showing how it was" in waiting.out
-    assert f"`{KNOB}` real: steam knob, of Faema E61" in waiting.out
+    assert f"`{KNOB}` real: Brewing lever (`{LEVER}`), of Faema E61" in waiting.out
     assert f"`{CALL}` real: The called order (`{ORDER}`), model not said" in waiting.out
 
     data = requested(here, *HOW, *KNOB_REAL, *CALL_REAL)
@@ -170,7 +170,7 @@ def test_how_it_was_names_each_real_thing_and_the_models_meant(here: World) -> N
 
 
 def test_a_model_is_given_by_its_name_too(here: World) -> None:
-    real = ("--real", KNOB, "steam knob", "Gaggia Classica", FAEMA, "Faema E61")
+    real = ("--real", KNOB, LEVER, "Gaggia Classica", FAEMA, "Faema E61")
     assert requested(here, *HOW, *real)["real"][0]["models"] == [GAGGIA, FAEMA]
 
 
@@ -182,7 +182,7 @@ def test_an_idea_names_nothing_real(here: World) -> None:
     assert errors(here) == []
 
 
-def test_a_product_with_nothing_kept_of_its_field_names_a_real_thing_in_words(
+def test_a_product_with_nothing_kept_of_its_field_is_told_to_write_it_there_first(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     here = pd.world(tmp_path, monkeypatch)
@@ -193,13 +193,9 @@ def test_a_product_with_nothing_kept_of_its_field_names_a_real_thing_in_words(
     real = ("--real", turn, "first turn of the village waltz")
     asked = asking(*HOW, *real, elements=(turn,), product=PLAIN_PRODUCT)
 
-    reviewed(here, "sketch_request_new", *asked)
+    said = refused(here, "sketch_request_new", *asked, "--judge")
 
-    request = f"{PLAIN_PRODUCT}--rq-001-steam"
-    data = kept(here, f"{pd.LOCATION}/products/{PLAIN_PRODUCT}/{request}.yaml")
-    assert data["real"] == [{"element": f"[element:{turn}]", "thing": real[2]}]
-    assert f"{turn} real: {real[2]}\n" in ok(here, "show", request)
-    assert errors(here) == []
+    assert f"no field place holds the `{real[2]}`" in said and "`pkit product place draft`" in said
 
 
 @pytest.mark.parametrize(
@@ -207,18 +203,19 @@ def test_a_product_with_nothing_kept_of_its_field_names_a_real_thing_in_words(
     [
         (HOW, "what in it is real"),
         ((*IDEA, *KNOB_REAL), "an idea has no real element"),
-        ((*HOW, "--real", KNOB), "no real thing"),
+        ((*HOW, "--real", KNOB), "takes after nothing"),
+        ((*HOW, "--real", KNOB, "steam knob", FAEMA), "`pkit product place draft`"),
         ((*HOW, *KNOB_REAL, *KNOB_REAL), "twice"),
         ((*HOW, "--real", BARISTA, "barista", "not-said"), "among the elements the request brings"),
-        ((*HOW, "--real", KNOB, "steam knob"), "the field has models"),
-        ((*HOW, "--real", KNOB, "steam knob", f"{PRODUCT}--mo-009-lost"), "list lacks"),
-        ((*HOW, "--real", KNOB, "steam knob", SHORT), f"name `{FAEMA}`"),
-        ((*HOW, "--real", KNOB, "steam knob", UNKNOWN), "is set aside"),
+        ((*HOW, "--real", KNOB, LEVER), "the field has models"),
+        ((*HOW, "--real", KNOB, LEVER, f"{PRODUCT}--mo-009-lost"), "list lacks"),
+        ((*HOW, "--real", KNOB, LEVER, SHORT), f"name `{FAEMA}`"),
+        ((*HOW, "--real", KNOB, LEVER, UNKNOWN), "is set aside"),
         ((*HOW, "--real", KNOB, "Brewing LEVER", FAEMA), LEVER),
         ((*HOW, "--real", KNOB, "the lever group", GAGGIA), f"{PLACE}--ut-005"),
         ((*HOW, "--real", KNOB, HANDLE, FAEMA), f"`{LEVER}` takes its place"),
         ((*HOW, "--real", KNOB, f"{PLACE}--ut-009", FAEMA), "no field place"),
-        ((*HOW, "--real", KNOB, f"{PLACE}--ut-1", FAEMA), "no plain name"),
+        ((*HOW, "--real", KNOB, f"{PLACE}--ut-1", FAEMA), "no used thing's id"),
         (
             (*HOW, "--real", KNOB, LEVER.replace(PRODUCT, "teahouse", 1), FAEMA),
             "of the product `teahouse`",
@@ -228,6 +225,7 @@ def test_a_product_with_nothing_kept_of_its_field_names_a_real_thing_in_words(
         "nothing-real",
         "real-in-an-idea",
         "no-thing",
+        "held-at-no-place",
         "given-twice",
         "not-brought",
         "no-model",
@@ -269,7 +267,7 @@ def test_how_it_was_is_not_warned_of(here: World) -> None:
     told = ("--annotation", "An arrow as on the Faema E61", "--field-picture", BAR, "The lever")
     judge(here, "sketch_request_new", *asking(*HOW, *KNOB_REAL, *told))
     waiting = here.run("sketch_request_new", *asking(*HOW, *KNOB_REAL, *told))
-    assert waiting.code == 3 and "not reviewed" not in waiting.out
+    assert waiting.code == 3 and "is not reviewed against" not in waiting.out
 
 
 # --- drawn again ----------------------------------------------------------------------------------
@@ -279,7 +277,7 @@ def test_a_redraw_keeps_what_the_sketch_shows(here: World) -> None:
     sketched(here, *HOW, *KNOB_REAL, *CALL_REAL)
     judge(here, "sketch_request_redraw", *redrawing())
     waiting = here.run("sketch_request_redraw", *redrawing())
-    assert "showing how it was" in waiting.out and f"`{KNOB}` real: steam knob" in waiting.out
+    assert "showing how it was" in waiting.out and f"`{KNOB}` real: Brewing lever" in waiting.out
     assert "stays so" in refused(here, "sketch_request_redraw", *redrawing(*IDEA), DECIDED)
 
     ok(here, "sketch_request_redraw", *redrawing(), DECIDED)
@@ -293,8 +291,8 @@ def test_a_redraw_gives_one_anew_drops_one_and_leaves_out_what_it_no_longer_brin
     here: World,
 ) -> None:
     sketched(here, *HOW, *KNOB_REAL, *CALL_REAL)
-    machine = ("--real", MACHINE, "old espresso machine", FAEMA)
-    knob = ("--real", KNOB, "steam tap", GAGGIA)
+    machine = ("--real", MACHINE, LEVER, FAEMA)
+    knob = ("--real", KNOB, GAUGE, GAGGIA)
     narrower = redrawing("--elements", MACHINE, *machine, *knob)
 
     judge(here, "sketch_request_redraw", *narrower)
@@ -302,10 +300,10 @@ def test_a_redraw_gives_one_anew_drops_one_and_leaves_out_what_it_no_longer_brin
     assert f"`{CALL}` no longer called real, since the sketch no longer draws it" in asked
     assert f"`{KNOB}` no longer" not in asked
     ok(here, "sketch_request_redraw", *narrower, DECIDED)
-    told = {each["element"]: each["thing"] for each in data_of(here, AGAIN)["real"]}
+    told = {each["element"]: each["used-thing"] for each in data_of(here, AGAIN)["real"]}
     assert told == {
-        f"[element:{KNOB}]": "steam tap",
-        f"[element:{MACHINE}]": "old espresso machine",
+        f"[element:{KNOB}]": GAUGE,
+        f"[element:{MACHINE}]": LEVER,
     }
 
     dropping = redrawing("--drop-real", CALL)
@@ -498,17 +496,20 @@ def test_show_tells_what_a_request_and_its_sketch_show(here: World) -> None:
     for told in (REQUEST, SKETCH):
         said = ok(here, "show", told)
         assert "  shows: how it was\n" in said
-        assert f"    {KNOB} real: steam knob, of Faema E61\n" in said
+        assert f"    {KNOB} real: Brewing lever (`{LEVER}`), of Faema E61\n" in said
         assert f"    {CALL} real: The called order (`{ORDER}`), model not said\n" in said
-    assert "      real there: steam knob\n" in ok(here, "show", KNOB)
+    assert f"      real there: {LEVER}\n" in ok(here, "show", KNOB)
 
 
 def test_the_explorer_holds_what_a_request_shows(here: World) -> None:
     requested(here, *HOW, *KNOB_REAL, *CALL_REAL)
     held = document(here)["requests"][REQUEST]
     assert held["shows"] == "how it was"
-    assert held["real"] == [
-        {"element": KNOB, "thing": "steam knob", "used_thing": None, "models": "of Faema E61"},
+    brought = ("lines", "dropped", "since")
+    given = [each["lines"] for each in held["real"]]
+    assert ["pressed the water" in lines[0]["says"] for lines in given] == [True, False]
+    assert [{k: v for k, v in each.items() if k not in brought} for each in held["real"]] == [
+        {"element": KNOB, "thing": "Brewing lever", "used_thing": LEVER, "models": "of Faema E61"},
         {
             "element": CALL,
             "thing": "The called order",
@@ -542,7 +543,8 @@ def test_a_browser_tells_it_on_the_requests_page_and_on_the_sketchs(
         until(opened, f"() => location.hash === '#{at}'")
         told = opened.ask(WORDS)
         for said in (
-            *("how it was", "What in it is real", "Steam knob, of Faema E61", ORDER),
+            *("how it was", "What in it is real", "Brewing lever, of Faema E61", ORDER),
+            "It pressed the water through the coffee",
             *("Held against research", "claims held; 1 left out, and it would mislead"),
             *("What its fact review left open", "It stops at any opening"),
             *("They take it for a <b>switch</b>.", "Drawn all the same: The next one shows it."),

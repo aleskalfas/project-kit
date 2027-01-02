@@ -23,13 +23,14 @@ from _lib.common.reading import as_text
 from _lib.real_use.models import field_models
 from _lib.real_use.places.field_places import Around
 from _lib.records import fingerprint, kinds
-from _lib.records.elements import element_values, elements, taken_over
+from _lib.records.elements import element_values, elements
 from _lib.records.fingerprint import Fingerprint
 from _lib.research import sentences
 from _lib.research.facts.fact_verdicts import Claim
 from _lib.sketches import sketch_versions
-from _lib.sketches.requests import sketch_real_things
+from _lib.sketches.requests import sketch_element_words, sketch_real_things
 from _lib.sketches.requests import sketch_requests as requests
+from _lib.sketches.requests.sketch_element_words import ElementWords
 from _lib.sketches.requests.sketch_real_things import RealThing
 from _lib.sketches.reviews import sketch_names
 from _lib.sketches.reviews.sketch_names import Name
@@ -89,19 +90,37 @@ class Proposal:
         return fingerprint.compare(kept, self.fingerprint) == fingerprint.MATCHES
 
 
-def of(held: Holdings, product: str, data: Mapping[str, Any], read_by: Around) -> Proposal | None:
+def of(
+    held: Holdings,
+    product: str,
+    data: Mapping[str, Any],
+    read_by: Around,
+    drawn_from: Mapping[int, ElementWords] | None = None,
+) -> Proposal | None:
     """The proposal of the request `data` of `product`, as the files now stand, by what the product
-    keeps of its field, `read_by`. None for a request that does not show how it was."""
+    keeps of its field, `read_by`. Where a sketch was drawn for it already, `drawn_from` gives the
+    words each element had then, by its number, which stand in place of those it has now, and of one
+    it no longer brings; so do those a request not written yet would bring. None for a request that
+    does not show how it was."""
     if requests.shows(data) != requests.HOW_IT_WAS:
         return None
     tree = {
-        element_values.number(element_id): taken_over.as_read(held, record.data)
+        element_values.number(element_id): record.data
         for element_id, record in requests.brought(held, product, data).items()
         if not elements.is_retired(record.data)
     }
     named = tuple(map(_named, requests.real(data)))
     real = {each[requests.NUMBER] for each in named}
-    told = (replace(each, text=one_line(each.text)) for each in _words(held, data, tree, real))
+    given = drawn_from or {}
+    # What was drawn stands, though its element was retired or moved out of the branch since.
+    of_the_real = {
+        number: given.get(number) or sketch_element_words.of(held, data, tree[number])
+        for number in dict.fromkeys((*tree, *given))
+        if number in real
+    }
+    told = (
+        replace(each, text=one_line(each.text)) for each in _words(held, data, of_the_real, real)
+    )
     things = sketch_real_things.of_request(data, read_by)
     names = {number: elements.name_of(each) for number, each in tree.items()}
     return Proposal(
@@ -143,17 +162,15 @@ def shown_by(held: Holdings, thing: RealThing) -> str:
 def _words(
     held: Holdings,
     data: Mapping[str, Any],
-    tree: Mapping[int, Mapping[str, Any]],
+    of_the_real: Mapping[int, ElementWords],
     real: Collection[int],
 ) -> Iterator[Words]:
     purpose = sketch_versions.purpose(held, data)
     yield Words("the question", _text(purpose, requests.QUESTION), False)
     yield Words("what to change", _text(data, requests.ASKS), False, an_order=True)
-    for number in tree:
-        if number in real:
-            element = ids.drawn_number(number)
-            yield Words(f"what {element} is for", _text(tree[number], elements.PURPOSE), True)
-            yield Words(f"how {element} works", _text(tree[number], elements.HOW_IT_WORKS), True)
+    for each in of_the_real.values():
+        for place, words in each.placed:
+            yield Words(place, words, True)
     for one in requests.changed(data):
         if (number := _number(requests.CHANGES_ONE.ids(one))) in real:
             place = f"what to change of {ids.drawn_number(number)}"

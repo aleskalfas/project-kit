@@ -146,8 +146,8 @@ def _save(ctx: Context, files: Files, held: Holdings, handed: Handed) -> None:
         else f"version {made.number} of the sketch `{made.sketch}`"
     )
     unread = (
-        " Its hand-back does not say that the sketcher read what the elements take after, and the "
-        "sketch says so wherever it is shown."
+        " Its hand-back does not say that the sketcher read what the request brings of real "
+        "things, and the sketch says so wherever it is shown."
         if made.takes_after_unread
         else ""
     )

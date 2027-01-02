@@ -1,0 +1,30 @@
+component: product-development
+kind: minor
+body: >
+  A sketch of how something was is now drawn from what research says of it, and
+  no longer from your own words on the new product (#4448). Say your product has
+  a dial that takes after the knob of an old oil lamp. Call it real, `pkit
+  product sketch request new ... --shows how-it-was --real <dial>`, and the
+  sketcher is given what the knob was for, how it was worked, and that it raised
+  the wick, where the wick is drawn too. You see each line before your yes, with
+  how sure it is. `--real-also <element> <line>` adds one that answers the
+  sketch's question, and `--real-without <element> <line>` drops one, which the
+  sketch keeps and tells. Words known only of lamps in general say so, in the
+  sketch and with an exclamation mark on its page. Where sources disagree, both
+  sides come.
+
+
+  Each real thing must now stand at a field place. A plain name, such as `--real
+  <dial> "lamp knob"`, is refused with what to do: write the thing there first,
+  `pkit product place draft`. So is a thing of which too little is written, with
+  what is missing. A request written earlier stays valid and reads as before, but
+  no sketcher is started on one that is still open: withdraw it and ask again.
+
+
+  Once research says otherwise, `pkit product status`, the sketch explorer and
+  `pkit product sketch show` say so of the sketch, and ask you nothing. A change
+  to the element's own words no longer asks for a look at such a sketch. In a
+  sketch of an idea, a thing that is a kind of another brings that one's words
+  and parts, and the question says whose they are, and what acts on what.
+custom:
+  category: Changed

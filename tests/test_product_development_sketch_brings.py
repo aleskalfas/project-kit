@@ -497,6 +497,14 @@ def test_an_element_shown_as_the_real_thing_brings_no_link_and_an_idea_beside_it
     assert [each["element"] for each in brought(here)] == [2]
 
 
+def test_each_link_left_out_counts_however_often_the_flag_is_given(here: World) -> None:
+    links(here, WHEEL, LEVER)
+    links(here, NOTE, MEND)
+    left = ("--brings-nothing-of", WHEEL_LEVER, "--brings-nothing-of", f"{NOTE}:{MEND}")
+    argv = asking(*left, elements=[WHEEL, NOTE])
+    assert here.run("sketch_request_new", *argv).code == 3
+
+
 def test_a_judging_that_costs_is_not_begun_where_a_link_is_still_unspoken_of(here: World) -> None:
     links(here, NOTE, MEND)
     real = ("--real", WHEEL, LEVER, "not-said", "--judge")

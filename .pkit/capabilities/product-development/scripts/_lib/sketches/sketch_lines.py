@@ -10,10 +10,12 @@ command to print."""
 from __future__ import annotations
 
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 from _lib.common import ids, layout
 from _lib.common.model import Holdings, Record
+from _lib.common.phrasing import count
 from _lib.common.phrasing import line as _line
 from _lib.common.plain_text import plain
 from _lib.common.reading import as_list, as_mapping, as_text
@@ -23,12 +25,13 @@ from _lib.records.elements import element_lines, elements
 from _lib.records.shaping import shaping
 from _lib.sketches import sketch_looks, sketch_versions, sketches
 from _lib.sketches.kept_views import kept_views
+from _lib.sketches.real_words import real_word_file, real_word_offers, real_word_since
 from _lib.sketches.requests import sketch_request_lines
 from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.saving import sketch_folder
 
 #: What is said of a sketch whose hand-back does not say so (DEC-016 point 3).
-_UNREAD = "its sketcher did not say that it read what the elements take after"
+_UNREAD = "its sketcher did not say that it read what its request brings of real things"
 
 
 def product_lines(held: Holdings, product: str, indent: str) -> list[str]:
@@ -52,6 +55,34 @@ def unopened_lines(held: Holdings, product: str, indent: str) -> list[str]:
     return [
         f"{indent}sketches saved unopened, so nothing only an open page shows was looked for:",
         *(f"{indent}  {sketch_id}  {_why_not(version)}" for sketch_id, version in found.items()),
+    ]
+
+
+def older_lines(root: Path, held: Holdings, product: str, indent: str) -> list[str]:
+    """The lines that count and list the sketches of `product`, none set aside, of whose real things
+    the research model says something else since their request brought its words: told, and asked
+    about by nothing (DEC-020 point 5). None where there are none."""
+    found = {
+        sketch_id: request
+        for sketch_id, record in sketches.of_product(held, product).items()
+        if not sketches.is_set_aside(record.data)
+        and (request := sketches.request_of(held, sketches.latest(record.data))) is not None
+        and real_word_file.of_request(held, request.data)
+    }
+    if not found:
+        return []
+    research = real_word_offers.of_product(root, held, product)
+    since = {
+        sketch_id: real_word_since.named(held, request.data, changed)
+        for sketch_id, request in found.items()
+        if (changed := real_word_since.of_request(research, held, request.data))
+    }
+    if not since:
+        return []
+    many = count(len(since), "sketch", "sketches")
+    return [
+        f"{indent}{many} drawn from words the research model has changed since:",
+        *(f"{indent}  {sketch_id}  {', '.join(names)}" for sketch_id, names in since.items()),
     ]
 
 
@@ -193,10 +224,16 @@ def _parts(held: Holdings, sketch_id: str, version: Mapping[str, Any]) -> list[s
     """Each part of `version`, as it is cited, those a view holds under the part that holds it, with
     the element it shows as that now stands."""
     tree = elements.by_number(held, _product_of(sketch_id))
+    made_for = sketches.request_of(held, version)
+    request = made_for.data if made_for is not None else None
     lines = ["  parts, each with the element it shows:"]
     for part in sketches.parts(version):
         element = tree.get(part.element or 0)
-        shown = element_lines.listed(held, element) if element is not None else "(not held)"
+        shown = (
+            sketch_request_lines.listed(held, request, element)
+            if element is not None
+            else "(not held)"
+        )
         lines.append(f"    {'  ' * len(part.within)}{sketch_id}--{part.cited}  {shown}")
     return lines
 

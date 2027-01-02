@@ -98,7 +98,8 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     each kept picture nobody looked at and each report whose pictures wait for the person's yes,
     each field place with what of its review is open and its open questions, the models of its
     field, its element tree, its open sketch requests, its sketches, those saved unopened again
-    apart, its shaping, and each record that needs a look."""
+    apart, and those drawn from words the research model has changed since, its shaping, and each
+    record that needs a look."""
     stated = ids.experience_id(product) in held.of_kind(ids.EXPERIENCE_NAMESPACE)
     qualities = held.of_product(product, ids.QUALITY_NAMESPACE)
     factors = held.of_product(product, ids.FACTOR_NAMESPACE)
@@ -152,6 +153,8 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     for line in sketch_lines.product_lines(held, product, "    "):
         ctx.say(line)
     for line in sketch_lines.unopened_lines(held, product, "    "):
+        ctx.say(line)
+    for line in sketch_lines.older_lines(ctx.root, held, product, "    "):
         ctx.say(line)
     for line in sketch_review_lines.unreviewed_lines(held, product, "    "):
         ctx.say(line)

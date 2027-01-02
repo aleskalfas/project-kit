@@ -22,9 +22,10 @@ agent's word, and going on against one is the person's, `sketch request record-s
 
 Prints what the review came to, then each finding, the worst first, with the quotes it rests on.
 What is left out and misleads nobody is only counted: `pkit product show` lists it. Refused for a
-request the location does not hold, one that does not show how it was, and one with a real thing
-nothing was read for. The person's word to what the run may cost and how long it may take: asked at
-a terminal, needed off one.
+request the location does not hold, one that does not show how it was, one with a real thing nothing
+was read for, and an open one that no sketcher could be started on, since what it brings of the
+research model changed, or it brings nothing of it (DEC-020 point 5). The person's word to what the
+run may cost and how long it may take: asked at a terminal, needed off one.
 
 Exit codes:
   0  judged, whatever was found
@@ -45,6 +46,8 @@ from _lib.records import acting, recording
 from _lib.records.acting import Context
 from _lib.records.shaping import shaping_writes
 from _lib.research.facts import fact_limits
+from _lib.sketches.real_words import real_word_since
+from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.reviews import (
     sketch_judging,
     sketch_review_files,
@@ -82,6 +85,8 @@ def run(args: argparse.Namespace, ctx: Context) -> int:
             f"the sketch request `{request_id}` does not show how something real was, so there is "
             f"nothing to hold it against"
         )
+    if requests.state(request.data) == requests.OPEN:  # No run is paid for what no start takes.
+        real_word_since.still_given(ctx.root, held, product, request)
     listed_by = f"`pkit product show {request_id}` lists them"
     before = sketch_reviews.latest(held, request_id)
     stood = before is not None and sketch_review_writes.stands(before, proposal)

@@ -15,9 +15,9 @@ from _lib.common.model import Holdings
 from _lib.common.reading import as_list
 from _lib.common.writes import Refused
 from _lib.records import kinds
-from _lib.records.elements import elements
+from _lib.records.elements import elements, taken_over
 from _lib.records.shaping.shaping_writes import quoted
-from _lib.sketches.requests import sketch_field_pictures
+from _lib.sketches.requests import sketch_element_words, sketch_field_pictures
 from _lib.sketches.requests import sketch_requests as requests
 
 
@@ -100,13 +100,28 @@ def about(data: Mapping[str, Any]) -> str:
 def drawing(held: Holdings, product: str, data: Mapping[str, Any]) -> str:
     """The elements the request `data` draws, and those they bring, as a question lists them."""
     drawn = kinds.DRAWS.ids(data)
+    taken = taken_over.parts_taken(held, product, drawn)
     contained = [
         f"`{element_id}`{' (retired)' if elements.is_retired(record.data) else ''}"
         for element_id, record in requests.brought(held, product, data).items()
-        if element_id not in drawn
+        if element_id not in drawn and element_id not in taken
     ]
     bringing = f", and what they contain, {', '.join(contained)}" if contained else ""
     return f"drawing {kinds.DRAWS.said(data)}{bringing}"
+
+
+def in_others_words(held: Holdings, product: str, data: Mapping[str, Any]) -> Iterator[str]:
+    """What the elements the request `data` brings have from others, as a question lists it: each
+    part a kind takes over from the element it is a kind of, each of its words that are that one's,
+    and what acts on what, where both are brought (DEC-020 point 5; DEC-021 point 4)."""
+    for part, whose in taken_over.parts_taken(held, product, kinds.DRAWS.ids(data)).items():
+        yield f"`{part}` too, taken over from `{whose}`"
+    present = elements.ids_by_number(held, product)
+    for element_id, record in requests.brought(held, product, data).items():
+        for each in sketch_element_words.of(held, data, record.data).said:
+            whose = f", in the words of `{present.get(each.whose)}`" if each.whose else ""
+            if whose or each.part == sketch_element_words.ACTS:
+                yield f"`{element_id}`{whose}: {quoted(each.words)}"
 
 
 def drawn_anew(data: Mapping[str, Any]) -> Iterator[str]:

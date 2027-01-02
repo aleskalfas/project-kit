@@ -29,13 +29,15 @@ _TOLD = 6
 class Offered:
     """A statement a request may bring: its name; the `part` of the used thing `thing`, the one
     taken after or a piece of it, that holds it; what it said, as a person is shown it; and whether
-    the link `meant` it, and not another model."""
+    the link `meant` it, and not another model. Of one of a more general level that may be brought
+    with no question, `known` says what that leaves open; it is empty for any other."""
 
     name: str
     thing: Mention
     part: str
     said: Said
     meant: bool
+    known: str = ""
 
 
 @dataclass(frozen=True)
@@ -56,8 +58,13 @@ class Offers:
 
     @property
     def of_others(self) -> tuple[Offered, ...]:
-        """Those of other models."""
-        return tuple(each for each in self.statements if not each.meant)
+        """Those of other models, but those of a more general level that may be brought."""
+        return tuple(each for each in self.statements if not each.meant and not each.known)
+
+    @property
+    def in_general(self) -> tuple[Offered, ...]:
+        """Those of a more general level that may be brought with no question."""
+        return tuple(each for each in self.statements if each.known)
 
     def named(self, name: str) -> Offered | None:
         return next((each for each in self.statements if each.name == name), None)
@@ -87,7 +94,7 @@ def _statements(link: Link, field: Field) -> Iterator[Offered]:
                 if _set_aside(said, field) or (part == field_said.WORKED_TOGETHER and not meant):
                     continue
                 shown = field_said.shown(said)
-                name = _name(of_a_thing.thing, part, shown)
+                name = name_of(of_a_thing.thing, part, shown)
                 yield Offered(name, of_a_thing.thing, part, shown, meant)
 
 
@@ -96,6 +103,8 @@ def _set_aside(said: Said, field: Field) -> bool:
     return bool(said.models) and all(field.models.gone(each) for each in said.models)
 
 
-def _name(thing: Mention, part: str, said: Said) -> str:
+def name_of(thing: Mention, part: str, said: Said) -> str:
+    """The name of what is `said` in the `part` of `thing`, taken from all a person is shown of
+    it."""
     whole = json.dumps([thing.id, part, said.words, said.holds_for, sorted(said.models)])
     return f"{part}-{hashlib.sha256(whole.encode('utf-8')).hexdigest()[:_TOLD]}"
