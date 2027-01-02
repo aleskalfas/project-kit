@@ -39,10 +39,12 @@ class State:
     @property
     def not_reviewed(self) -> list[str]:
         """Which subjects no review could be made of, and why, a line each."""
+        missing = {each.number for each in self.whole.missing}
+        tried = {each.number for each in self.whole.without} - missing
         return [
-            f"Not reviewed: {one_line(each.reviewed.name)}, since {each.reviewed.instead.words}."
-            for each in self.whole.tried.values()
-            if isinstance(each.reviewed.instead, NotReviewed)
+            f"Not reviewed: {one_line(each.name)}, since {each.instead.words}."
+            for each in self.whole.review.of
+            if each.thing in tried and isinstance(each.instead, NotReviewed)
         ]
 
     def digest(self, draft: str, listed_by: str) -> str:

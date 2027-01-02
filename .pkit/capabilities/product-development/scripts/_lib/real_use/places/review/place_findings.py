@@ -71,7 +71,7 @@ class Open:
 @dataclass(frozen=True)
 class Findings:
     """What is `open`, the worst first; the questions nothing read answers, in words, by the name of
-    their subject; how many statements and marks hold, and how many of those statements stand on one
+    their subject; how many statements and marks hold, and how many of those that hold stand on one
     site alone; how many passages were not read for some of them; and whether the run judged all it
     was to."""
 
@@ -149,13 +149,13 @@ class _Subject:
         thing = subject.thing
         self._kept: Kept = thing.kept if thing is not None else scope.place.account.kept
         self._sure = {each.at: sureness.at(scope.place.id, each.at) for each in subject.said}
-        states = [each.state for each in self._sure.values()]
-        against = sum(
-            bool(self._not_meant(each)) and self._sure[each.at].state in _HOLDING
+        holding = [
+            sure
             for each in subject.said
-        )
-        self.holding = sum(each in _HOLDING for each in states) - against
-        self.on_one_site = sum(each.sites == 1 for each in self._sure.values())
+            if (sure := self._sure[each.at]).state in _HOLDING and not self._not_meant(each)
+        ]
+        self.holding = len(holding)
+        self.on_one_site = sum(each.sites == 1 for each in holding)
 
     @property
     def all_judged(self) -> bool:
