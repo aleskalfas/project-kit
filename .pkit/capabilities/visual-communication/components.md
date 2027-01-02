@@ -51,6 +51,7 @@ pkit:
         - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue.yaml
         - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue-entry.yaml
         - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue-case.yaml
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scenes.py
       record:
         - visual-communication:DEC-001#4
         - visual-communication:DEC-001#6
@@ -202,6 +203,10 @@ pkit:
         - visual-communication:DEC-098#3
         - visual-communication:DEC-098#4
         - visual-communication:DEC-098#5
+        - visual-communication:DEC-099#1
+        - visual-communication:DEC-099#3
+        - visual-communication:DEC-099#4
+        - visual-communication:DEC-101#2
       artefact:
         - .pkit/capabilities/visual-communication/files.md#what-the-location-holds
         - .pkit/capabilities/visual-communication/files.md#the-library-folder
@@ -221,6 +226,8 @@ pkit:
         - .pkit/capabilities/visual-communication/files.md#keys-of-combinations
         - .pkit/capabilities/visual-communication/files.md#signs
         - .pkit/capabilities/visual-communication/files.md#drawings
+        - .pkit/capabilities/visual-communication/files.md#3d-scenes
+        - .pkit/capabilities/visual-communication/files.md#3d-models
 ---
 
 # Components
@@ -851,9 +858,9 @@ A primitive's properties lie in its own mapping, under SVG's names.
 |---|---|---|
 | `box` | `fill`, `stroke`, `stroke-width`, `rx`, `shadow` | a rectangle in its frame, and the shadow it casts |
 | `ellipse` | `fill`, `stroke`, `stroke-width` | an ellipse in its frame |
-| `text` | `content` or `fact` (one of the two required), `style` (required), `fill`, `sign`, `ground`, `text-anchor` | the text of a field or of a fact of its export, in lines, each run in its own role and paint, with its sign and its ground |
+| `text` | `content` or `fact` (one of the two required), `style` (required), `fill`, `sign`, `ground`, `text-anchor`, `drawn-by` | the text of a field or of a fact of its export, in lines, each run in its own role and paint, with its sign and its ground |
 | `line` | `stroke` (required), `stroke-width`, `rx`, `marker-start`, `marker-end` | a straight line from `x1 y1` to `x2 y2`, or a connector between its component's ends, its turns round at `rx` |
-| `image` | `produced`, `content`, `file` or `role` (exactly one required) | the picture of a produced output of the piece, a picture file, a drawing, or the file the brand gives a picture role |
+| `image` | `produced`, `content`, `file` or `role` (exactly one required); with a 3D scene's file, `roles`, `models` and `overhang` | the picture of a produced output of the piece, a picture file, a drawing, a 3D scene, or the file the brand gives a picture role |
 | `sign` | `fill`, `stroke`, `stroke-width` | the sign of the concept whose colour family its instance takes |
 
 - **A paint,** `fill` or `stroke`, is a colour role's token path, `:colour.<member>`, or a switch. `stroke-width` and `rx` are formulas that give a length.
@@ -874,10 +881,33 @@ A primitive's properties lie in its own mapping, under SVG's names.
 - **An image** names exactly one of four properties, each a source of its picture (DEC-025 point 1):
   - **`produced`** names a field whose value is a produced output of the piece (*outputs*).
   - **`content`** names a field whose value is the bare name of a picture file of the piece ([Content files](files.md#content-files)). A field the content leaves empty draws nothing, and the part has zero size at its place.
-  - **`file`** gives the bare name of a picture file of the component's own library ([Picture files](files.md#picture-files)), or of a drawing there, an SVG file such as `cover.svg` ([Drawings](files.md#drawings)). A local component's name finds a file of the piece.
+  - **`file`** gives the bare name of a picture file of the component's own library ([Picture files](files.md#picture-files)), or of a drawing there, an SVG file such as `cover.svg` ([Drawings](files.md#drawings)). A local component's name finds a file of the piece, which may also be a 3D scene, such as `harbour.js` (below).
   - **`role`** names a picture role, such as `picture.logo`. The image shows the file the brand gives that role, in each mode and at each size ([Picture roles](files.md#picture-roles)).
 - **An image's frame.** It needs a `width`. Where it gives no `height`, its height keeps the picture's proportions. A picture role's files share one proportion at each size, so its height is the same in every value mode. The picture is drawn whole, centred, as large as its frame allows, at every size (DEC-025 point 6). A produced output's points are mapped into the frame the same way. The variants of one picture share one pixel size and the same points, and the engine reads the first variant key in order.
 - **A drawing** is shown by the picture `pkit visual produce` makes of it, in the colours the brand gives. The component writes no more than the file's name, and a piece that shows it writes nothing. Its height keeps the drawing's proportions. It keeps its place before its picture is made, so a render measures the frame the picture is made for (*A drawing's output* in *What is made from a piece*). It exposes no points.
+- **A 3D scene** ([3D scenes](files.md#3d-scenes), DEC-099) is shown by the picture `pkit visual produce` makes of it. Only a component of the piece's own shows one. Its image gives a `height` too, since a 3D scene has no proportions of its own, and up to three properties more:
+  - **`roles`** lists the colour roles of the brand the 3D scene reads. Drawing stops on any other.
+  - **`models`** lists the 3D models it shows, each by its asset's name ([3D models](files.md#3d-models)).
+  - **`overhang`,** a length, is how far the picture runs past each side of its frame. A reader whose window is wider than the page sees more of the scene, and the page neither grows nor scrolls sideways. Frame and overhang together are at most 2816 px wide. A slide takes none.
+- **A title a 3D scene draws.** `drawn-by`, on a text of the same component that shows a field of the content, names the image whose picture draws it. Where the picture is shown, the text is there to be read, found and selected, and its letters are not painted. Where the picture is not shown, such as before it is made, or under forced colours, the text is painted as any other. One text may name one image, and it takes no `sign` and no `ground`.
+
+  ```yaml
+  parts:
+    view:
+      image:
+        file: harbour.js
+        roles: [accent]
+        models: [shared/beacon/beacon.glb]
+        overhang: "=100 * @space.1"
+      width: "=:width"
+      height: "=:height"
+    title:
+      text: {content: title, style: type.title, fill: text-primary, drawn-by: view}
+      x: "=4 * @space.1"
+      y: "=8 * @space.1"
+      width: "=:width - 8 * @space.1"
+      lies-over: [view]
+  ```
 - **An image not drawn.** An output the piece lacks is not drawn, and is reported. So is a picture file that is missing or cannot be read ([Picture files](files.md#picture-files)).
 - **A picture role the brand gives no file** is not drawn, and the part has zero size at its place. No piece takes a finding for it, since no brand owes one.
 - **A `role` that names no picture role** is refused in the component, whether it names no role or a role of another type.
@@ -1151,6 +1181,7 @@ An `image` adds `preserveAspectRatio` (`xMidYMid meet`), and what it shows (DEC-
 
 - **A produced output:** `output`, `variants` by key with each file and pixel size, and `points` mapped into its frame.
 - **A drawing:** as a produced output, under the name of the output its picture is kept as, with no `variants` until the picture is made, and no `points`.
+- **A 3D scene:** as a drawing, with `overhang`, how far its picture runs past each side of its frame, in px, where it does. A text its picture draws names the image by its trace id, `drawn-by`. The `variants` hold only a picture that draws the title's present words.
 - **A picture file:** `file`, its bare name, and `library`, where it lies: `piece`, or the library's version as `<library>@<version>`. It holds no variants and no points.
 - **A picture role:** `role`, its token path. It holds no file, no variants and no points, so one scene serves every value mode.
 

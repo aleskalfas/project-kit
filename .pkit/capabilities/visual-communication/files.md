@@ -130,6 +130,15 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/svg_drawings.py
         - .pkit/capabilities/visual-communication/scripts/_lib/drawing_styles.py
         - .pkit/capabilities/visual-communication/scripts/_lib/component_drawings.py
+        - .pkit/capabilities/visual-communication/scripts/fetch-three.py
+        - .pkit/capabilities/visual-communication/scripts/save-model.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/assets.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/models.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/saved_models.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/three_pins.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/shut_browser.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/draw.js
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/save.js
       record:
         - visual-communication:DEC-001#3
         - visual-communication:DEC-001#5
@@ -308,6 +317,16 @@ pkit:
         - visual-communication:DEC-098#3
         - visual-communication:DEC-098#4
         - visual-communication:DEC-098#5
+        - visual-communication:DEC-099#1
+        - visual-communication:DEC-099#2
+        - visual-communication:DEC-099#3
+        - visual-communication:DEC-099#5
+        - visual-communication:DEC-101#1
+        - visual-communication:DEC-101#2
+        - visual-communication:DEC-101#3
+        - visual-communication:DEC-101#4
+        - visual-communication:DEC-101#5
+        - visual-communication:DEC-101#6
       artefact:
         - .pkit/cli/README.md#validate
         - .pkit/permissions/README.md#the-agent-workspace
@@ -339,7 +358,7 @@ The *location* is the one folder of the repository that holds the project's visu
 
 ### Where it is recorded
 
-The capability's configuration, `.pkit/capabilities/visual-communication/project/config.yaml`, records the location under the key `location`, as a path relative to the repository's top. Beside it, the configuration may name a browser ([The browser](#the-browser)), and holds nothing else. A command records the location the first time it writes there, so a later change of the default moves no recorded location (DEC-002 point 1). A configuration as a command creates it:
+The capability's configuration, `.pkit/capabilities/visual-communication/project/config.yaml`, records the location under the key `location`, as a path relative to the repository's top. Beside it, the configuration may name a browser ([The browser](#the-browser)) and folders of assets ([Asset folders](#asset-folders)), and holds nothing else. A command records the location the first time it writes there, so a later change of the default moves no recorded location (DEC-002 point 1). A configuration as a command creates it:
 
 ```yaml
 pkit_schema: visual-communication:config
@@ -367,7 +386,7 @@ The commands list the location's files as git sees them: tracked files, and untr
 
 ### The browser
 
-The configuration may name the browser of the viewing step and of a drawing's picture, under the key `browser`, in place of the first browser it finds (DEC-020 point 7). Name a pinned build this way, for one:
+The configuration may name the browser of the viewing step and of the pictures of drawings and 3D scenes, under the key `browser`, in place of the first browser it finds (DEC-020 point 7). Name a pinned build this way, for one:
 
 ```yaml
 browser: ~/browsers/chromium/chrome
@@ -377,9 +396,25 @@ browser: ~/browsers/chromium/chrome
 - **Only here.** No flag and no environment variable names a browser. A command starts that program with no prompt, so the choice lies in a file the project reviews.
 - **No command writes it.** Write the line by hand, and remove it to go back to the first browser found.
 
+### Asset folders
+
+An *asset* is a plain file that visual work and the product may both use, such as a 3D model of a ship. It lies in a folder the configuration names under `assets`, each line a name and a folder from the repository's top (DEC-101 point 1):
+
+```yaml
+assets:
+  product: src/assets
+```
+
+- **An asset is named** by its folder's name, then its path there, as its owner named it: `product/ships/tug.glb` is the file `src/assets/ships/tug.glb`. So moving the folder changes one line here, and no piece.
+- **`shared` is always there.** Where no line gives it a folder, it is `assets/` in the location. The designer, and the command that saves a model, write only in this folder. Every other folder is only read.
+- **Where a folder may lie.** Anywhere a location may, or in a folder of its own in the location. It may not hold the location, lie inside another asset folder, or lie in `libraries/`, `pieces/`, `series/`, `code/` or `fonts/` there. Two names may give one folder.
+- **`shared` outside the location** needs a line in the designer's grant. Until it has one, the check names the line to add, and fails nothing.
+- **How you arrange a folder is yours.** No rule says how to name or sort its files, nor which of two densities a piece shows: a piece shows the file it names.
+- **Only 3D models for now.** A later release shows a picture or a drawing from an asset folder too ([project-kit#4459](https://github.com/aleskalfas/project-kit/issues/4459)).
+
 ## What the location holds
 
-The location holds five folders: `libraries/`, the library folder; `pieces/`, one folder for each piece; `series/`, one file for each series ([A series](#a-series)); `code/`, one file for each declaration of code; and `fonts/`, the fonts a brand names by their hash. What people write lies apart from what commands rewrite (DEC-002 point 5). No command changes a content file, what a brief, a brand's brief or a house style says, or a declaration, save the places a piece writes that `pkit visual move` rewrites, as a diff the person reviews (DEC-084 point 6). Two commands write a new piece's files, each into a folder of its own and never over a file: `pkit visual new` stamps a piece's first files from a person's choices ([A piece](#a-piece)), and `pkit visual take-up` copies a final piece ([The lock](#the-lock)). Seven commands change the library folder, and no other does:
+The location holds six folders: `libraries/`, the library folder; `pieces/`, one folder for each piece; `series/`, one file for each series ([A series](#a-series)); `code/`, one file for each declaration of code; `fonts/`, the fonts a brand names by their hash; and `assets/`, the files several pieces share, unless the configuration puts them elsewhere ([Asset folders](#asset-folders)). What people write lies apart from what commands rewrite (DEC-002 point 5). No command changes a content file, what a brief, a brand's brief or a house style says, or a declaration, save the places a piece writes that `pkit visual move` rewrites, as a diff the person reviews (DEC-084 point 6). Two commands write a new piece's files, each into a folder of its own and never over a file: `pkit visual new` stamps a piece's first files from a person's choices ([A piece](#a-piece)), and `pkit visual take-up` copies a final piece ([The lock](#the-lock)). Seven commands change the library folder, and no other does:
 
 - **`pkit visual add`** changes the copies of a library the capability ships (DEC-013 point 5). It copies a version the capability ships, whole, into a folder of its own. It writes over a version the library folder holds only to bring a copy not yet released up to what the capability ships under its number, or to restore a released copy to its hash. No install, sync or upgrade of the capability writes in the location, so a shipped library reaches it only through this command (DEC-003 point 5).
 - **`pkit visual start`** starts a library of the project's own at a place: it writes the library's first version, not released, into a folder of its own, making each owner on the way that is new (DEC-084 point 6). Where the brand it starts gives a brand that stays another base by the folders, it rewrites the base each version of that brand not released names, or, for a brand switched on purpose, writes its next major version on the new base ([The library folder](#the-library-folder)).
@@ -409,6 +444,7 @@ The table names the schema each file binds to (see [The binding](#the-binding)),
 | `pieces/<piece>/brief.yaml` | `brief` | a person ([The brief](#the-brief)); `pkit visual new` stamps it holding its binding alone |
 | `pieces/<piece>/components/<component>.yaml` | `component` | a person, or a script of the project's own (DEC-001 point 8) |
 | `pieces/<piece>/pictures/<file>`, a picture file or a drawing | none: a PNG or a JPEG ([Picture files](#picture-files)), or a drawing's SVG ([Drawings](#drawings)) | a person |
+| `pieces/<piece>/pictures/<scene>.js`, a 3D scene | none: three.js code ([3D scenes](#3d-scenes)) | a person |
 | `pieces/<piece>/produced/<output>/record.yaml`, and a PNG or a JPEG for each variant | `produced-record` | `pkit visual produce` |
 | `pieces/<piece>/findings.yaml` | `findings` | `pkit visual render`, of a piece that is not final; `pkit visual upgrade` |
 | `pieces/<piece>/exports.yaml` | `exports` | `pkit visual export` and `pkit visual upgrade`; `pkit visual mark-final` adds the version handed out |
@@ -418,6 +454,7 @@ The table names the schema each file binds to (see [The binding](#the-binding)),
 | `series/<name>.yaml` | `series` | a person; `pkit visual series` makes it, puts a piece into it, moves one within it, takes one out, follows a piece's rename and writes its pins back from the records of exports, rewriting `pieces` alone; `pkit visual mark-final`, which writes a final piece's pin ([A series](#a-series)) |
 | `code/<name>.yaml` | `code` | a person |
 | `fonts/<file>` | none | a person, who commits the font |
+| `assets/<path>` | none: a 3D model's is glTF, as `.glb` ([3D models](#3d-models)) | a person; `pkit visual save-model` writes a model made in three.js |
 
 The code that `pkit visual write-code` writes lies where its declaration names, with its record beside it, and never in the library folder, `pieces/`, `series/` or `code/`: a declaration whose `out` lies in one of them is refused ([The declaration](outputs.md#the-declaration) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). A writer that writes a folder of its other files writes it beside that code. A component's file is described in *Components*; produced pictures, exports, a current copy, declarations of code and the code itself in *What is made from a piece*; `findings.yaml` in *What the check reports*.
 
@@ -458,6 +495,8 @@ It removes each folder whole, then takes each entry out of the list as text ([Th
 - `exports/<series>/`: those files of the pieces of a series, which share one folder named by the series ([A series](#a-series));
 - `before-after/<piece>/`: a piece's scenes drawn around a change to its lock's versions, in `before/` without the change and in `after/` with it;
 - `drawings/<name>/`: a drawing shown alone, by `pkit visual produce --drawing`;
+- `small/<piece>/`: the small previews of a piece's 3D scenes, by `pkit visual produce --small`;
+- `three/<pin>/`: the files of three.js that draw 3D scenes, which `pkit visual fetch-three` keeps;
 - `handover/<piece>/`: what `pkit visual produce` hands a producer, and what the producer writes, until the command keeps it in the piece's folder;
 - `look/<piece>/`: the images, the frames and the report `pkit visual look` writes;
 - `reviews/<piece>/`: the reviewer's report of each reading, kept whole in `reading-<n>.md` by a person or a session that dispatched the reviewer ([Where the review's reports are kept](outputs.md#where-the-reviews-reports-are-kept) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
@@ -499,7 +538,8 @@ Where a choice of design is open, the designer draws two or three *variants* of 
 | concept | `<notation>/<concept>` | a concept of a notation, read with the notation; never a version |
 | version | `X.Y.Z`, X at least 1 | a library version |
 | release | `X.Y.Z` | a release of the capability |
-| bare name | `^[a-z][a-z0-9-]*`, then `.png`, `.jpg` or `.jpeg` | a picture file, by its file name alone ([Picture files](#picture-files)); with `.svg`, a drawing, which only a component's image part names ([Drawings](#drawings)) |
+| bare name | `^[a-z][a-z0-9-]*`, then `.png`, `.jpg` or `.jpeg` | a picture file, by its file name alone ([Picture files](#picture-files)); with `.svg`, a drawing, which only a component's image part names ([Drawings](#drawings)); with `.js`, a 3D scene, which only an image part of a piece's own component names ([3D scenes](#3d-scenes)) |
+| asset | an asset folder's name, `/`, then the file's path there, with no `\`, `*`, `?`, `[` or control character, no empty name, and no `.` or `..` | a file in an asset folder ([Asset folders](#asset-folders)) |
 
 So a name holds no `.`, `/` or `#`, and starts with a letter, so YAML never reads it as a number. Nor is a name or an id a word that a YAML reader takes for a yes or a no, or for nothing, such as `no`, `on` or `null`, so either keeps its meaning wherever it is written unquoted, as a key or as a value. The schemas and the commands refuse the same words. The names that enter a token path or a key take the name shape, so a code writer can spell them in code (DEC-004 point 4). A state's name, an option's name and its words take it too, so none holds `_`, and a case's id splits one way ([A catalogue's cases](#a-catalogues-cases)).
 
@@ -949,6 +989,86 @@ Each colour a library's drawing names is a component token of the component that
 - **Drawings of one component** that name one colour share its token, so they give it one value. A name the component declares under `tokens` too is refused.
 - **A piece's own drawing** keeps its file's colours, since no brand reaches a piece's own component. One that needs a palette for a brand or a mode moves into a library.
 - **Each name goes into the code** written from a brand, at the brand's value or the file's. So a stable component keeps its drawings' names through its library's major, as it keeps its own tokens.
+
+## 3D scenes
+
+A *3D scene* is one file of three.js code in the `pictures/` folder of a piece, such as `harbour.js`, which builds a scene and its camera for one page (DEC-099). Chrome draws a picture of it beforehand, by path tracing, which follows light as it bounces. The page shows that picture, and no reader's browser runs the code. A component of the piece shows it, in an image part (*Primitives* in *Components*).
+
+To make one:
+
+1. **Fetch three.js** once in the clone: `pkit visual fetch-three`.
+2. **Make or choose its models** ([3D models](#3d-models)).
+3. **Write the file** in the piece's `pictures/`, and name it in a component of the piece, with the brand's roles and the models it reads.
+4. **Render, and look at it small:** `pkit visual render <piece>` measures its frame, and `pkit visual produce <piece> --small` draws it in some ten seconds. Change the file and draw it small again until it is right.
+5. **Make the full pictures** with `pkit visual produce <piece>`, a minute or more for each size, language and set of colours, and render again. Commit them with the piece.
+
+### What a 3D scene's file holds
+
+It names its *pin*, the set of three.js files it is drawn with, and exports one function. The function is handed what the page gives, and returns the scene and the camera:
+
+```js
+import * as THREE from "three";
+
+export const pin = "three-187";
+
+export default async function build({ frame, overhang, title, colour, model }) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#a9c6d8");
+
+  const sea = new THREE.Mesh(
+    new THREE.PlaneGeometry(200, 200),
+    new THREE.MeshStandardMaterial({ color: colour("accent"), roughness: 0.25 }),
+  );
+  sea.rotation.x = -Math.PI / 2;
+  scene.add(sea, await model("shared/beacon/beacon.glb", { roof: "accent" }));
+
+  const sun = new THREE.DirectionalLight("#fff1dc", 3);
+  sun.position.set(-4, 6, 8);
+  scene.add(sun);
+
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 400);
+  camera.position.set(0, 2.2, 13);
+  return { scene, camera };
+}
+```
+
+| It is handed | What it is |
+|---|---|
+| `frame` | the image's `width` and `height` on the page, in px |
+| `overhang` | how far the picture runs past each side of the frame, in px |
+| `colour(role)` | the brand's colour of a role the component names; any other role stops the drawing |
+| `model(name, roles)` | a model the component names, loaded, with no light and no camera of its own. `roles`, if given, paints a material, by its name, in the brand's colour of a role |
+| `title` | the title the picture draws, or `null`: its `text`, how many `lines` it takes, and its `letters` |
+
+Each of the title's `letters` holds the characters it draws, `said`, its `line`, from 0, its place, `x` and `y`, and its shape. The place is the letter's origin on its line's baseline, in px from the top left of the frame, with `y` going down. `outline` is its shape as steps, in px, and `shapes()` gives the same as shapes of three.js, ready to extrude, with y going up. To set a title where the page lays it, put each letter at its place on a plane before the camera. To carve it, move and turn the letters as you like.
+
+Beside `scene` and `camera`, the function may return how the picture is finished:
+
+| It returns | What it does |
+|---|---|
+| `exposure` | how bright the picture is, 1 unless given |
+| `contrast`, `saturation` | how strong its differences and its colours are, each 1 unless given |
+| `finish(colour)` | a last change to each pixel's colour, written in three.js's shading language, such as a grade |
+
+- **The camera is set for you** to the frame's proportions, and to draw the overhang at each side too. Place and turn it, and give its angle.
+- **It neither draws nor reads a clock.** `Math.random` gives the same numbers each time, so things scattered by it stay where they were.
+- **It may import** `three`, `three/webgpu`, `three/tsl`, and three.js's add-ons under `three/addons/` in `geometries/`, `utils/`, `math/`, `curves/` and `modifiers/`. Nothing else is there.
+- **It reaches nothing else.** Chrome runs it in its sandbox, with no network, no file of the machine and no download. An address it asks for stops the drawing, which names it.
+- **A colour no role stands for,** such as wood, is written in the file, and is the same in every mode.
+- **Its pin stays.** A new release of the capability may ship a newer pin and keeps the old ones, so a 3D scene draws as it did. To move to a newer one, change the line, and make its pictures again.
+
+### 3D models
+
+A *3D model* is one thing, such as a ship, in one glTF file, as `.glb`, in an asset folder ([Asset folders](#asset-folders); DEC-101 point 3). It holds shapes, named materials and pictures. The 3D scene adds the light, the camera and the arrangement.
+
+- **Made in three.js.** Write a file that names its pin, as a 3D scene's does, and whose default function returns the model. `pkit visual save-model <source.js> shared/<path>.glb` saves it. Give each material a name, so a 3D scene can paint it in a role. A colour made in code, by a node, is lost, and the command names each material that lost one.
+- **Made elsewhere,** such as in Blender: export it as one `.glb`, with its pictures inside, and put it in an asset folder. Note its maker, its licence and its source beside it.
+- **What drawing reads.** A binary glTF 2 with every buffer and picture inside, its pictures PNG or JPEG, compressed by meshopt or not at all. It may unpack to 1 GB and draw 20 million triangles. Any other compression, such as Draco, is refused: save a copy without it in `shared`, and name the copy.
+- **Its light and its cameras** are not read.
+- **In a large-file store,** such as Git LFS, the check compares a model by its pointer and needs no download. Drawing needs the file itself: run `git lfs pull`.
+- **Always by its folder.** A model is named as `shared/beacon/beacon.glb`, never by a bare name, even where it lies in `shared`. And a name with no `/`, such as `harbour.js`, finds a file of the piece's own `pictures/`, never one of `shared`.
+
+A model that changed makes each picture it stands in stale, which asks for attention and fails nothing ([What makes an output stale](checks.md#what-makes-an-output-stale) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
 
 ## The library folder
 

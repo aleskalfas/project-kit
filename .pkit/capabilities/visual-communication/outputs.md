@@ -88,6 +88,11 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/plugins/drawing.py
         - .pkit/capabilities/visual-communication/scripts/_lib/plugins/drawing_declaration.py
         - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue.yaml
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scene_outputs.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/plugins/made_scene.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/plugins/made_scene_declaration.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/drawn_titles.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/title_letters.py
       record:
         - visual-communication:DEC-001#2
         - visual-communication:DEC-002#1
@@ -250,6 +255,10 @@ pkit:
         - visual-communication:DEC-098#2
         - visual-communication:DEC-098#4
         - visual-communication:DEC-098#5
+        - visual-communication:DEC-099#1
+        - visual-communication:DEC-099#3
+        - visual-communication:DEC-099#4
+        - visual-communication:DEC-099#5
       artefact:
         - .pkit/capabilities/visual-communication/components.md#exposes
         - .pkit/capabilities/visual-communication/components.md#options
@@ -277,6 +286,7 @@ pkit:
         - .pkit/capabilities/visual-communication/files.md#drawings
         - .pkit/cli/README.md#validate
         - .pkit/cli/README.md#machine-readable-output
+        - .pkit/capabilities/visual-communication/files.md#3d-scenes
       source:
         - html-page-print-runs
         - html-page-firefox-print-runs
@@ -342,6 +352,7 @@ Each plugin also declares what it needs beyond the project's files: the outside 
 - **What came with Firefox's print.** The HTML renderer's version 1.10.0, the one a run's ground beneath its lines raised it to, also came with the change for Firefox's print (*Firefox and a page at another width* in [Printing](#printing)). Each length comes to the same on the page as before. It reads nothing new from the scene, so the seam stayed at 9, and no other plugin's version rose.
 - **What rose with gradients.** A brand came to give a colour a gradient ([Gradients](files.md#gradients)). A renderer that did not read it would draw the part flat with no error, so the seam rose to 10, and every plugin's declaration names it (DEC-095 point 7). The SVG renderer rose to 1.6.0, the PDF renderer to 1.7.0 and the HTML renderer to 1.11.0, since each draws gradients. The HTML renderer's version also came with what a see-through box and a see-through sign take under forced colours ([Modes](#modes)). A scene with no gradient draws as before, but for those two there. The code writers read no scene, and the document of values holds the plain colour alone, so their versions and the document's stay.
 - **What rose with shadows.** A box came to cast a shadow ([Shadows](files.md#shadows)). A renderer that did not read it would leave it out with no error, so the seam rose to 11 (DEC-098 point 5). The SVG renderer rose to 1.8.0, the PDF renderer to 1.9.0 and the HTML renderer to 1.13.0. A scene of no shadow draws as before. The document of values leaves a shadow out, so its version and the code writers' stay.
+- **What rose with 3D scenes.** An image came to hold an `overhang`, how far its picture runs past its frame, and a text `drawn-by`, the image whose picture draws it. A renderer that did not read them would draw a title twice, with no error, so the seam rose to 12 (DEC-099). The SVG renderer rose to 1.9.0, the PDF renderer to 1.10.0 and the HTML renderer to 1.14.0. A scene with neither draws as before. The code writers read no scene, so their versions stay.
 - **The document of values** that producers and code writers read has its own version, 2 ([The hand-over](#the-hand-over)). Version 2 holds the file a brand gives each picture role, and version 1 held none.
 - **What rose with drawings.** The SVG renderer rose to 1.7.0 and the HTML renderer to 1.12.0, since each holds a picture several places show once, and the HTML renderer switches pictures with the reader's mode. The PDF renderer rose to 1.8.0, since it compresses the pixels it decodes of a picture. A file that shows each picture once, alike in every mode, and a PDF of no see-through picture, are as before but for the version they name. The seam stays at 10, since no plugin that existed reads anything differently (DEC-097).
 - **What rose with picture roles.** The document rose to 2, and the seam stayed at 5. A brand with no picture role gets the same code, so the code writers' versions stay. Each renderer draws a picture role's file as it draws any picture it is handed, so the renderers' versions stay too.
@@ -388,6 +399,7 @@ The `svg` renderer draws a scene as SVG files: one for each page, each language 
 - **Shapes and text.** A box's stroke lies inside its frame, and a path's on its outline. An arrowhead is a `<marker>` that the page's `<defs>` holds once for each colour it is drawn in. It is a triangle five strokes long, in the line's stroke, placed by its base where the line stops ([Primitives](components.md#primitives)). Each line of a text is drawn as the engine broke it, at its own baseline, anchored at the start, the middle or the end of the text's width. The `<text>` takes the font and the paint of the text's first run. Each run that looks otherwise, in its family, size, weight or paint, is drawn in a `<tspan>` of its own that names all four. So a text of one run is drawn as it was before runs. A run's ground and sign are each a `<path>` before the `<text>`, marked `data-ground` and `data-sign` with the text's trace id. The ground is a box behind its span, its corners rounded where it starts and ends, in its role. The sign is its outline, moved into place, in the run's paint. On a line that holds either, each `<tspan>` stands at the place the engine gave it, and the line at its start, so the room lies where the engine left it.
 - **Pictures.** Each picture is embedded whole, as the data of its kind: a PNG as PNG data, a JPEG as JPEG data. One the page shows in several places lies in the file once, in a `<symbol>` named by a hash of its bytes, and each place is a `<use>` of it with the place's frame. One shown once is an `<image>` in its place (DEC-097 point 5). A colour profile it carries stays with it (DEC-025 point 5). A produced picture draws the variant that serves the combination drawn ([Variants](#variants)), and a picture role the file the brand gives it there ([Primitives](components.md#primitives)). A picture file draws itself.
 - **Fonts.** Each font the page draws in, for each family and weight a run is drawn in, is embedded as an `@font-face` rule, from the brand's font file in the checkout, never from the machine's fonts, cut down to the characters drawn in it. The renderer draws in the brand's default font profile. A family's name is written as a CSS string in double quotes, in its `@font-face` rule and in each text's `font-family`. A `"` or a `\` takes a `\` before it. Each `<`, `>` and `&`, each control character and each character XML 1.0 does not allow is written as the escape of its code point: a `\`, the code point in hexadecimal, and a space. So no name a brand gives can end the drawing's `<style>` element, or leave the file malformed XML.
+- **A 3D scene's picture** covers its frame and its overhang, and a `clip-path` ends it at the page's edge. A title the picture draws is a `<text>` with `fill="none"`, marked `data-drawn-by` with the image's trace id. In a switching file, a title is so only where every combination of the file shows its picture (DEC-099 points 3 and 4).
 - **A physical size.** An SVG file is a picture, drawn at the size whatever shows it gives, so its format has no physical page. Its declaration says so under `physical-size`, and it draws a top with a physical size as any other, losing nothing (DEC-034 point 3).
 - **The same bytes.** Lengths are written to 1/100 px, and attributes in one order, so the same scene and values give the same file.
 
@@ -521,6 +533,8 @@ A page file holds each mode a reader's signal names, such as `prefers-color-sche
 - **A line's ground under forced colours.** Each line of a text lies on a ground the file draws in `Canvas`, and the lines take no backplate of the browser's: the browser colours their letters from the reader's palette. The grounds of a run of texts, the texts with no shape between them, lie before the run's first text, so beneath all of its lines and over each part before it. A ground spans its line from start to end, at the width the engine measured and the text's anchor, and from the highest ascent to the lowest descent of its runs' faces, as the faces the file embeds give them, with the square of each sign on the line. It is widened by a margin of 1 px at each end, for the browser's own widths. It takes no pointer, so a text under it can still be selected, and outside forced colours it draws nothing. A run's ground lies in its line's, and its span draws none of its own (DEC-039 points 1 to 3).
 - **A fill's edge under forced colours.** A fill opaque in every key, with no stroke of its own, takes its edge inside it, so it covers what it covers in its own colours. A box, a rounded box or an ellipse takes its fill in `CanvasText`, under the same shape inset by the edge's width in `Canvas`, which one rule hides outside forced colours. One no thicker than twice the edge, such as a hairline, takes no inset shape, and is drawn solid in `CanvasText`. A path, or a sign, is clipped to its own shape by its fill rule, its geometry defined once in the file, and its edge is drawn twice as wide, so only its inner half shows. Outside forced colours no clip applies. The pixel of a clipped shape's outline may hide a device row of a text that rests on it: the look's report names that text as covered, and the piece mends it in its draw order (DEC-039 point 4).
 - **Pictures.** The page switches its pictures as it switches its colours, a brand's logo among them. A picture every key shows alike is drawn once. Any other is drawn once for each picture the keys show there, each marked `data-shown-in` with its keys, and a rule shows the reader's. The file holds each picture once, however many places and keys show it (DEC-097 point 5).
+- **A 3D scene's picture** runs past the page's sides by its overhang, on a screen alone. The window clips it, and the page's own width and its sideways scroll stay as they were. In print it ends at the page's edge (DEC-099 point 4).
+- **A title a 3D scene draws** lies in the page as any text does, its letters transparent, so a search finds it and a reader can select it. It is marked `data-drawn-by`. Under forced colours the picture is not shown, and the title is painted in the reader's colours. Where a key of the file has no such picture, the title is painted in every key (DEC-099 point 3).
 
 ### Fixed pages
 
@@ -734,9 +748,9 @@ Each of these is found before the first write, so a refused run records no locat
 
 ## Produced pictures
 
-A *produced picture* is a picture a producer makes for one piece while it is prepared, such as a drawing in the brand's colours, or a 3D render (DEC-006 point 1). It takes every value from the brand, save a drawing's own colours (DEC-097 point 2), and holds none of the piece's words: the piece places each label as its own text (DEC-006 point 2).
+A *produced picture* is a picture a producer makes for one piece while it is prepared, such as a drawing in the brand's colours, or a 3D scene (DEC-006 point 1). It takes every value from the brand, save a drawing's own colours (DEC-097 point 2) and a 3D scene's. It holds none of the piece's words, but a page's title drawn in a 3D scene made for that page: the piece places each label as its own text (DEC-006 point 2).
 
-One producer ships, `drawing`, whose outputs a component declares ([A drawing's output](#a-drawings-output)). None ships for an output a piece declares ([Plugins](#plugins)), so `pkit visual produce` refuses every producer a piece names. What follows is the contract every producer meets. The capability's tests run a producer kept for them alone.
+Two producers ship, `drawing` and `made-scene`, whose outputs a component declares ([A drawing's output](#a-drawings-output), [A 3D scene's output](#a-3d-scenes-output)). None ships for an output a piece declares ([Plugins](#plugins)), so `pkit visual produce` refuses every producer a piece names. What follows is the contract every producer meets. The capability's tests run a producer kept for them alone.
 
 `pkit visual produce` refuses a final piece before it reads anything else of it, and writes nothing. Making a final piece's pictures again would change it (DEC-017 point 3).
 
@@ -765,6 +779,19 @@ A component that shows a [drawing](files.md#drawings) declares its picture as an
 - **Its width** is twice the widest frame the piece shows the drawing in, over every size, language and component that shows it, rounded up to a multiple of 256 pixels, so a small move of the layout leaves it fresh. Where the piece exports a PDF and its top has a physical size, it is 300 pixels for each inch it prints at, if that is more. No side passes 5632 pixels. The height follows from the drawing's proportions.
 - **Its file** is a JPEG where the whole picture is solid, and otherwise a PNG on a clear ground.
 - **How it is made.** `pkit visual render <piece>` measures the frames and names each picture to make. `pkit visual produce <piece>` makes them, and a second render shows them. Commit them as any produced output. Chrome draws each without the graphics card. Another machine's Chrome may draw other bytes, which nothing compares.
+
+### A 3D scene's output
+
+A component of a piece that shows a [3D scene](files.md#3d-scenes) declares its picture as an output too, which counts as a drawing's does (DEC-099).
+
+- **Its name** is a drawing's, `piece.<component>.<part>`, such as `piece.home.view`. Where the picture draws the title, each language has an output of its own, and the language follows an `@`: `piece.home.view@en`.
+- **Its values** are the roles the component names. So dark mode takes a picture of its own only where one of those roles changes.
+- **Its size** is two pixels for each px of its frame and its overhang together, at each size the piece draws. No side passes 5632 pixels. So a phone has a picture of its own, with the title's own line breaks.
+- **Its file** is a JPEG.
+- **What it is handed** beside the values: for each variant, the frame, the overhang, and each letter of the title with its outline, its place and its line.
+- **How it is made.** As a drawing's picture is, but on the graphics card, in a start of Chrome whose network is shut and whose downloads are refused. It needs the files of the 3D scene's pin in the clone, which `pkit visual fetch-three` fetches, and every model itself, not a large-file store's pointer. Where there is no graphics card, no picture is made, and the command says so. Two drawings of one 3D scene differ in grain, which nothing compares.
+- **Seen small first.** `pkit visual produce <piece> --small` draws it at most 720 pixels wide, with more grain, into the clone's local folder `small/<piece>/`. No page shows that picture.
+- **A title that changed.** A picture that draws other words than the title says now is stale, and the page does not show it: it paints the title as text until the picture is made again.
 
 ### Variants
 
@@ -1154,6 +1181,7 @@ The schema [`look-report.schema.json`](schemas/look-report.schema.json) fixes th
   - **`too-wide`:** true on each image of a page too wide for its smallest text to read. Another image holds no such key.
 - **`first-screens`:** each image of a page's [first screen](#the-viewing-step), in the form of an entry of `images`, apart from them, so a band in `images` is always a page's. Its `band`, where it gives one, is a band of that first screen, numbered among the first screen's bands. Through the HTML renderer its `forced` is `null` (DEC-080 point 4).
 - **`screens`:** each page drawn that has a screen, at each key drawn, with its `number`, its screen's `height` in the page's px, and `holds-whole`, whether that screen holds the page whole. Where it does not, `first-screens` holds the images of the page's first screen. Empty where no page drawn has a screen (DEC-080 points 1 and 4).
+- **`drawn-by-picture`:** each title a 3D scene's picture draws on the page, with its `element`, its `text` and the `image` that draws it. Its own letters are not painted, so no read asks for their ink, and no entry of `dropped` names it. Look at the picture to see that it says the same. Under forced colours the title is painted, and read as any text.
 - **`dropped`:** each text or run the page does not show, with its element and its characters. Each page is read whole, once, so a text in two bands is listed once.
   - **Through the SVG renderer,** each text or run the tool drew nothing of, and each span it drew in part, in one entry for each cause, which its `why` names (DEC-045 point 2). `no ink` and `off the page` are for a text or run the tool drew nothing of, and the entry also holds `whole`, true for a whole text and false for a run lost from a line. A span whose ink lies wholly past an edge, its strong ink where it holds any and else its counted ink (below), is `off the page` and never `cut`, and so is a text whose line lies wholly past a side, further than the room the tool draws past it. A text whose runs left for two causes gives an entry for each run. `cut` and `covered` are for a span drawn in part, with `share` and `island` (below). A span both cut and covered gives two entries. The tool draws the span alone in its counting draw (below), on a swath of image pixels with room past the page, and the page whole twice, the span's letters black and then white. Counted ink past the page's edge is cut, and counted ink on the page that the two whole draws show alike is covered. resvg draws nothing past the page, so a cut text is gone from the image for every reader, and only this read finds it. A page whose group does more than move what it holds fails the look, naming the group: the reads follow a move alone (DEC-045 point 1).
   - **Through the HTML renderer,** each span the page does not show in full, in one entry for each cause, which its `why` names: `no ink`, `off the page`, `cut` or `covered`. A span's ink is its letters alone, in its own paint: the read hides its sign and its ground. A span wholly off its page is named off the page alone. A span is `cut` where part of its counted ink (below) lies past its page's edge, and `covered` where the page drawn whole hides part of its counted ink on the page, under a part drawn after it: a shape, a line, a text, or under forced colours a text's ground. A span both cut and covered gives two entries (DEC-037 points 1 and 2, DEC-054 point 1).
