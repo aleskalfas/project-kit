@@ -38,7 +38,7 @@ from tests.product_development_lamp import (
 from tests.product_development_pages import LONG, UNBROKEN, WINDOWS, amiss
 from tests.product_development_place_review import reviewed
 from tests.product_development_viewer import Viewer
-from tests.product_development_world import World, write
+from tests.product_development_world import World, ok, write
 from tests.test_product_development_browser import shared_browser_in
 from tests.test_product_development_comparison_page import classed, control
 from tests.test_product_development_places_page import (
@@ -127,6 +127,22 @@ def test_a_piece_of_several_things_leads_to_each(here: World) -> None:
     assert PIECE_OF not in parts(at(root, LAMP))
 
 
+def test_pieces_that_many_things_share_are_opened_once_and_lead_on_after(here: World) -> None:
+    # Two things to a layer, each made of both of the next: opened along each way, 4096.
+    layers = [(number, number + 1) for number in range(10, 34, 2)]
+    shared = [
+        thing(number, f"Part {number}", pieces=[f"{TABLE}--ut-{each:03}" for each in beneath])
+        for layer, beneath in zip(layers, [*layers[1:], ()], strict=True)
+        for number in layer
+    ]
+    for each in shared[-2:]:
+        del each["pieces"]
+    lay(here, table(thing(1, "The oil lamp", pieces=[f"{TABLE}--ut-010"]), *shared))
+    made_of = parts(at(markup_of(here), LAMP))[MADE_OF]
+    assert len(leads(made_of)) == 23
+    assert len(those(made_of, "li")) < 2 * 24
+
+
 def test_a_piece_set_aside_or_not_held_is_named_so_and_leads_nowhere(here: World) -> None:
     place = table(thing(1, "The oil lamp", pieces=[SETTING, FLAME, f"{TABLE}--ut-009"]))
     place["used-things"][4]["states"].append(ASIDE)
@@ -146,6 +162,22 @@ def test_a_circle_a_hand_edit_made_ends_and_keeps_every_thing_on_the_page(here: 
         assert control(root, each).name == "section"
 
 
+# --- what is contested ----------------------------------------------------------------------------
+
+
+def test_a_contested_line_never_stands_above_one_that_holds_on_the_card_or_in_show(
+    here: World,
+) -> None:
+    pulled, turned = said("It was pulled.", TALL), said("It was turned.", TALL)
+    lay(here, table(thing(3, "The knob", how_worked=[pulled, turned])))
+    against = {"verdict": "contradicted", "why": "It did not."}
+    reviewed(here, TABLE, {"/used-things/2/how-worked/0": against})
+    card = in_the_open(parts(at(markup_of(here), KNOB))["How it was worked or ran"])
+    shown = ok(here, "show", KNOB)
+    for told in (card, shown):
+        assert told.index("It was turned.") < told.index("It was pulled.")
+
+
 # --- what acted on what ---------------------------------------------------------------------------
 
 
@@ -158,7 +190,7 @@ def test_what_a_thing_acted_on_and_what_acted_on_it_lead_to_each_other(here: Wor
     wick, flame = parts(at(root, WICK)), parts(at(root, FLAME))
     assert leads(wick[ACTED_ON_BY]) == {"The knob": f"#{KNOB}"}
     assert in_the_open(wick[ACTED_ON_BY]) == (
-        "The knob Turning it raised the wick, never the flame. Which model: Tall lamp On one site "
+        "The knob Turning it raised the wick, never the flame. Which model: Tall lamp Not reviewed "
         "Whether this very thing is meant: Not judged"
     )
     assert leads(flame[SHOWED_EFFECT_OF]) == {"The knob": f"#{KNOB}"}
@@ -338,3 +370,54 @@ def test_the_page_explains_no_word_on_levels_it_does_not_use(bare: World) -> Non
     shown = read(markup_of(bare))
     assert "Whether this very thing is meant" not in shown
     assert "The tie between them" not in shown
+
+
+# --- what the review says of the things named, and of the level -----------------------------------
+
+ACTED = "/used-things/2/acted-on/0"
+
+
+@pytest.mark.parametrize(
+    ("verdict", "said_so"),
+    [
+        ("holds", None),
+        ("says-more", "Whether this very thing is meant: Contested, no passage it cites means it"),
+        ("no-source", "Whether this very thing is meant: No passage of its own says it"),
+        (None, "Whether this very thing is meant: Not judged"),
+    ],
+)
+def test_both_ends_say_whether_the_passages_mean_the_thing_named(
+    here: World, verdict: str | None, said_so: str | None
+) -> None:
+    reviews = pd.LIB["field_place_reviews"]
+    named = (reviews.NamedJudged(WICK, "The wick", verdict),) if verdict else ()
+    reviewed(here, TABLE, {ACTED: {"named": named, "level": "right"}})
+    root = markup_of(here)
+    for of, part in ((KNOB, "What it acted on"), (WICK, ACTED_ON_BY)):
+        told = in_the_open(parts(at(root, of))[part])
+        assert ("Whether this very thing is meant" in told) == (said_so is not None)
+        assert said_so is None or said_so in told
+
+
+@pytest.mark.parametrize(
+    ("level", "said_so"),
+    [
+        ("right", None),
+        ("too-general", "Said of more than its source speaks of"),
+        ("too-narrow", "Said of less than its source speaks of"),
+        (None, "Its level not judged"),
+    ],
+)
+def test_a_statement_says_what_is_wrong_with_its_level_or_that_nobody_judged_it(
+    here: World, level: str | None, said_so: str | None
+) -> None:
+    wrong = {"verdict": "says-more"} if level in ("too-general", "too-narrow") else {}
+    every = {each: {"level": "right"} for each in (ACTED, "/used-things/2/showed-effect/0")}
+    reviewed(here, TABLE, every | {ACTED: {"level": level, **wrong}})
+    root = markup_of(here)
+    told = in_the_open(parts(at(root, KNOB))["What it acted on"])
+    for words in ("Said of more", "Said of less", "Its level"):
+        assert (words in told) == (said_so is not None and said_so.startswith(words))
+    assert said_so is None or said_so in told
+    explained = "Its level not judged No agent compared whether" in read(root)
+    assert explained == (said_so is not None)

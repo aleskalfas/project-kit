@@ -64,7 +64,7 @@ models:
 DRAFT
 ```
 
-Run `pkit product models write <product>` without the flag, and show what it prints: each model with what it is, and, for each tie, the passage beside it. No agent checks this list, so the person's own look at those passages is all there is. Say so in a line: "The museum's page says 'our E61, a Faema'. Nobody else checked that, so look whether it says so." Take the yes as "Asking a judgement" in `product-development.md` says, from its step 4, and run it again with `--person-decided`.
+Run `pkit product models write <product>` without the flag, and show what it prints: each model with what it is, and, for each tie, the passage beside it. Nobody has checked the list then, so the person's own look at those passages is all there is before their yes. Say so in a line: "The museum's page says 'our E61, a Faema'. Nobody else checked that, so look whether it says so." Take the yes as "Asking a judgement" in `product-development.md` says, from its step 4, and run it again with `--person-decided`. Once the list is written, `pkit product models judge <product>` has the fact reviewer hold each *is one of* tie against its passages, on the person's yes to what that may cost. Nobody checks a *was built into* tie.
 
 **What waits is told in a line.** Where a command says that a file waits, or is to be committed only together with another, say so in one sentence, such as "this list goes into a commit only once you have looked through the report's pictures". Commit such files together.
 
@@ -82,7 +82,7 @@ A control is made of pieces, and each piece stands at a place. Where the place i
 
 **Choose one with the person,** from what the passages speak of, such as pressing the water, making steam or calling an order. Recommend the one the reports say most of.
 
-**Cut it into what did each job.** Ask of the passages: what did somebody move, what did that set going, and what showed that it worked? For pressing the water that gives what the barista moved, what pushed the water, and what showed the pressure. A piece may be something nobody touched, such as a pump. It may stand at another place, and belong to several controls. A piece has no pieces of its own.
+**Cut it into what did each job.** Ask of the passages: what did somebody move, what did that set going, and what showed that it worked? For pressing the water that gives what the barista moved, what pushed the water, and what showed the pressure. A piece may be something nobody touched, such as a pump. It may stand at another place, and belong to several controls. A piece may have pieces of its own, at any depth, and nothing is a piece of itself.
 
 - **One job, one piece.** A lever on one model and a switch on another are one piece, *what the barista moved*. Two things that did one job in the same model, as a button and the hand wheel for when its motor failed, are two.
 - **Named for what it did,** in words anyone knows. The field's own word, and what a model's own page calls it, stand under `other-names`, each with its source. A name you made proves nothing: that the piece did what you called it still needs a passage.

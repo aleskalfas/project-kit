@@ -102,7 +102,7 @@ def _is_said(part: PartAt) -> bool:
 
 def _part(part: PartAt, beside: Beside) -> str:
     entries = [
-        judged_entry(f"{whose(each)}{bare(each.what)}", each.what, part.key, beside)
+        judged_entry(f"{whose(each)}{bare(each.what, beside)}", each.what, part.key, beside)
         for each in part.said.stands
     ]
     return page_base.fact(line(field_places.SAID[part.key]), statement_markup.listed(entries))

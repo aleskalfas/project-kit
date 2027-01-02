@@ -6,11 +6,11 @@ mislead, in the guide's words; and, for the status, what of a place is open, in 
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from _lib.common.plain_text import one_line
-from _lib.real_use.places import field_place_covered
+from _lib.real_use.places import field_place_covered, field_place_sureness
 from _lib.real_use.places.field_place_kept import NOTHING, Kept, KeptAgainst, LeftOut
 from _lib.real_use.places.field_place_sureness import Counts, Meant, Sure
 from _lib.real_use.places.field_places import Marked, OtherName, Statement
@@ -38,11 +38,21 @@ class Beside:
         brackets; empty where nobody asks."""
         if self.sure is None:
             return ""
-        level = self._level(at)
+        level = self.level_said(at)
         return f"  ({self.sure(at).told}{f'; {level}' if level else ''})"
 
-    def _level(self, at: str) -> str | None:
-        """That the statement `at` is said of the wrong level, or that nobody judged that."""
+    def contested_last(self, statements: Iterable[Statement]) -> tuple[Statement, ...]:
+        """`statements`, none that is contested above one that is not (DEC-021 point 2), and as they
+        stand where nobody asks."""
+        sure = self.sure
+        if sure is None:
+            return tuple(statements)
+        contested = field_place_sureness.CONTESTED
+        return tuple(sorted(statements, key=lambda each: sure(each.at).state == contested))
+
+    def level_said(self, at: str) -> str | None:
+        """That the statement `at` is said of the wrong level, or that nobody judged that; None
+        where neither is so."""
         level = self.level(at) if self.level is not None else None
         if level == fact_verdicts.NOT_JUDGED:
             return field_place_covered.LEVEL_NOT_JUDGED

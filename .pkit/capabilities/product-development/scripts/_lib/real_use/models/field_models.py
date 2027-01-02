@@ -221,16 +221,23 @@ class FieldModels:
 
     def _more_general_than(self, model_id: str) -> dict[str, Related]:
         """Each model that `model_id` is one of, over any number of ties, the nearest first, each
-        with the worst verdict on the ties of the shortest way there."""
+        with the worst verdict on the ties of the shortest way there, the best of these where
+        several ways are as short."""
+        badness = fact_verdicts.WORST_FIRST.index
         found: dict[str, Related] = {}
+        # How far each model passed is, and the verdict on the way there; none on no way at all.
+        passed = {model_id: (0, fact_verdicts.HOLDS)}
         for each, way in walks.ways(model_id, lambda one: self.more_general[one]).items():
-            ties = zip((model_id, *way), way, strict=False)
-            judged = min(
-                (self.more_general[one][other] for one, other in ties),
-                key=fact_verdicts.WORST_FIRST.index,
+            judged = max(
+                (
+                    min(verdict, self.more_general[one][each], key=badness)
+                    for one, (away, verdict) in passed.items()
+                    if away == len(way) - 1 and each in self.more_general[one]
+                ),
+                key=badness,
             )
-            name = self.by_id[each].name
-            found[each] = Related(each, name, levels.GENERAL, len(way), judged)
+            passed[each] = (len(way), judged)
+            found[each] = Related(each, self.by_id[each].name, levels.GENERAL, len(way), judged)
         return found
 
     @cached_property

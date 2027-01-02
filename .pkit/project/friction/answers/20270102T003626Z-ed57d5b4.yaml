@@ -151,3 +151,7 @@ answers:
             kind: path
             value: .pkit/capabilities/product-development/scripts/_lib/**
           reason: "Deferred until #4449 describes parts at any depth, what acted on what, levels and how they are judged as built (DEC-020 points 1 and 2, DEC-021 points 1, 2 and 5)."
+        - anchor:
+            kind: path
+            value: .pkit/capabilities/product-development/skills/product-development/*.md
+          reason: "Deferred until #4449 describes parts at any depth, what acted on what, levels and how they are judged as built (DEC-020 points 1 and 2, DEC-021 points 1, 2 and 5)."

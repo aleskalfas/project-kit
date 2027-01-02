@@ -18,7 +18,8 @@ from _lib.real_use.places.field_places import FieldPlace, UsedThing
 @dataclass(frozen=True)
 class Nested:
     """A piece as what it is a piece of names it; whether it stands, neither set aside nor missing
-    from the product; and, where it does, its own pieces, in the order they worked."""
+    from the product; and, where it does, its own pieces, in the order they worked, but for one that
+    is among the pieces of the same thing twice, which has them only the first time."""
 
     named: Mention
     stands: bool
@@ -52,7 +53,7 @@ def of_places(places: Iterable[FieldPlace], sureness: Sureness) -> dict[str, Rel
         done.setdefault((act.on.id, act.part), []).append(act)
     return {
         thing_id: Relations(
-            pieces=_pieces(thing, things, (thing_id,)),
+            pieces=_pieces(thing, things, {thing_id}),
             piece_of=tuple(Mention(each.id, each.name) for each in wholes.get(thing_id, ())),
             acted_on_by=tuple(done.get((thing_id, field_places.ACTED_ON), ())),
             showed_effect_of=tuple(done.get((thing_id, field_places.SHOWED_EFFECT), ())),
@@ -62,17 +63,16 @@ def of_places(places: Iterable[FieldPlace], sureness: Sureness) -> dict[str, Rel
 
 
 def _pieces(
-    thing: UsedThing, things: Mapping[str, UsedThing], passed: tuple[str, ...]
+    thing: UsedThing, things: Mapping[str, UsedThing], opened: set[str]
 ) -> tuple[Nested, ...]:
-    """The pieces of `thing`, at any depth. One of those `passed` on the way down, which only a hand
-    edit puts there, is told without its pieces, so that a circle ends."""
-    return tuple(
-        Nested(
-            named=each,
-            stands=each.id in things,
-            pieces=_pieces(things[each.id], things, (*passed, each.id))
-            if each.id in things and each.id not in passed
-            else (),
-        )
-        for each in thing.pieces
-    )
+    """The pieces of `thing`, at any depth, each added to those `opened`. One opened before is told
+    without its pieces: several wholes that share pieces, layer under layer, would else double what
+    is told at each layer, and a circle, which only a hand edit makes, would never end."""
+    found: list[Nested] = []
+    for each in thing.pieces:
+        own: tuple[Nested, ...] = ()
+        if each.id in things and each.id not in opened:
+            opened.add(each.id)
+            own = _pieces(things[each.id], things, opened)
+        found.append(Nested(each, each.id in things, own))
+    return tuple(found)

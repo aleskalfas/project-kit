@@ -20,6 +20,19 @@ WRONG_LEVELS = {
 #: How prose says that nobody judged the level.
 LEVEL_NOT_JUDGED = "its level not judged"
 
+#: How prose says whether the passages of a statement mean a used thing it names. Any other verdict
+#: goes against that.
+_MEANT = {
+    fact_verdicts.HOLDS: "yes",
+    fact_verdicts.NO_SOURCE: "no passage of its own says it",
+    fact_verdicts.NOT_JUDGED: "not judged",
+}
+
+
+def meant_said(judged: str) -> str:
+    """How prose says the verdict, `judged`, on whether a used thing a statement names is meant."""
+    return _MEANT.get(judged, "contested, no passage it cites means it")
+
 
 def level(each: Judgeable, verdict: Verdict | None) -> str | None:
     """What `verdict`, the one that counts for `each`, says of its level, or *not judged*; None

@@ -97,7 +97,19 @@ _ABOUT_NAMED = (
     (
         "Whether this very thing is meant",
         "A line may name the things it says so of. Not judged: no agent compared with the passages "
-        "that it is this one.",
+        "that it is this one. Contested: the agent found that none of them means it.",
+    ),
+)
+#: What it says of the level of a statement, only where a review leaves one open.
+_ABOUT_LEVELS = (
+    (
+        "Said of more, or of less, than its source speaks of",
+        "As where a passage tells of one lamp, and the line says it of all lamps with a wick. The "
+        "line counts as contested, though its words may be right.",
+    ),
+    (
+        "Its level not judged",
+        "No agent compared whether the passages speak of just the models the line is said of.",
     ),
 )
 
@@ -135,6 +147,7 @@ def of(
     about = (
         *(comparison_views.ABOUT if views or any(levels.values()) else ()),
         *(_ABOUT_NAMED if any(each.acts for each in relations.values()) else ()),
+        *(_ABOUT_LEVELS if any(_level_open(sureness, each) for each in in_use) else ()),
         *_ABOUT,
     )
     title = f"{_TITLE}: {text(product)}"
@@ -163,6 +176,11 @@ def of(
     looks = _STYLE.read_text(encoding="utf-8") + comparison_views.style(comparison)
     style = looks + place_pictures.style(pictures.values())
     return page_base.shows(title, header, main, style)
+
+
+def _level_open(sureness: Sureness, place: FieldPlace) -> bool:
+    counts = sureness.counts(place.id)
+    return bool(counts.wrong_level or counts.level_not_judged)
 
 
 def _in_use(places: Sequence[FieldPlace]) -> list[FieldPlace]:

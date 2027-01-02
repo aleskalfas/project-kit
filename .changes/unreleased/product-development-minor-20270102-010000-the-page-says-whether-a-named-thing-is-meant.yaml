@@ -1,0 +1,11 @@
+component: product-development
+kind: minor
+body: >
+  The page of field places, `pkit product place show`, now says what the review
+  found of the things a statement names, and of its level. Say the knob of an
+  oil lamp is said to have raised the wick. Where no passage means that wick, a
+  warning says so, at the knob and at the wick alike. Where the statement is
+  said of all lamps and its source speaks of one, the page says that too. What
+  nobody judged yet reads as not judged.
+custom:
+  category: Added

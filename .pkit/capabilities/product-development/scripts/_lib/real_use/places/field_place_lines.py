@@ -19,7 +19,7 @@ from _lib.real_use.cited import Cited
 from _lib.real_use.models import field_models
 from _lib.real_use.models.field_models import Mention, Of
 from _lib.real_use.persons_yes import SetAside, Yes
-from _lib.real_use.places import field_place_review_lines, field_places
+from _lib.real_use.places import field_place_covered, field_place_review_lines, field_places
 from _lib.real_use.places.field_place_kept import NOTHING, Kept
 from _lib.real_use.places.field_place_review_lines import ALONE, Beside
 from _lib.real_use.places.field_place_sureness import Meant, Sureness
@@ -163,22 +163,23 @@ def nothing(part: Part[Statement] | Part[Step] | Part[Shown]) -> str:
 def held_lines(
     part: Part[Statement] | Part[Step] | Part[Shown], indent: str, beside: Beside = ALONE
 ) -> list[str]:
-    """The lines of what a part holds, then of each mark that names its models, none where it holds
-    nothing."""
+    """The lines of what a part holds, a contested statement under those that are not, then of each
+    mark that names its models, none where it holds nothing."""
     lines: list[str] = []
     for number, each in enumerate(part.holds, 1):
         if isinstance(each, Step):
             lines.append(f"{indent}step {number}{_used(each)}:")
             lines += [
                 line
-                for said in each.statements
+                for said in beside.contested_last(each.statements)
                 for line in _statement(part.key, said, f"{indent}  ", beside)
             ]
         elif isinstance(each, Shown):
             things = ", ".join(one_line(thing) for thing in each.things)
             lines.append(f"{indent}{each.picture}: {things}")
-        else:
-            lines += _statement(part.key, each, indent, beside)
+    said_so = [each for each in part.holds if isinstance(each, Statement)]
+    for each in beside.contested_last(said_so):
+        lines += _statement(part.key, each, indent, beside)
     judged = part.key != field_places.FIELD_PICTURES
     for each in part.marked:
         sure = beside.told(each.at) if judged else ""
@@ -306,20 +307,11 @@ def _statement(part: str, statement: Statement, indent: str, beside: Beside) -> 
     ]
 
 
-#: How prose says whether the passages of a statement mean the used thing it names. Any other
-#: verdict goes against that.
-_MEANT = {
-    fact_verdicts.HOLDS: "yes",
-    fact_verdicts.NO_SOURCE: "no passage of its own says it",
-    fact_verdicts.NOT_JUDGED: "not judged",
-}
-
-
 def named_line(named: Mention, meant: Meant | None) -> str:
     """That a statement says so of the used thing `named`, and whether its passages `meant` that
     one, *not judged* too where None says that no review was asked."""
     judged = meant.judged if meant is not None else fact_verdicts.NOT_JUDGED
-    said = _MEANT.get(judged, "contested, no passage it cites means it")
+    said = field_place_covered.meant_said(judged)
     sure = f", {meant.sure.said}" if meant is not None and judged == fact_verdicts.HOLDS else ""
     return f"says so of: {with_id(named)}  (that one meant: {said}{sure})"
 

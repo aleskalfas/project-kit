@@ -19,8 +19,9 @@ _RELATIONS = (GENERAL, DEVICE, EXAMPLE)
 
 #: How something stands at a level: it is the level's own; it comes down by itself from a more
 #: general one; it is said of a more general one, and nobody knows whether it holds here; it is said
-#: of a more general one, where this level, or one nearer to it, says its own in its place, or that
-#: there was none; it is of a device built in; or it was seen in one of those that are one of it.
+#: of a more general one, where this level, or one nearer to it, says its own in its place, or where
+#: this level had none, though never because a nearer one had none; it is of a device built in; or
+#: it was seen in one of those that are one of it.
 OWN = "own"
 COMES_DOWN = "comes-down"
 IN_GENERAL = "in-general"

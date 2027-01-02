@@ -25,6 +25,7 @@ from tests.product_development_lamp import (
     TABLE,
     TABLE_FILE,
     TALL,
+    WICK,
     WICKED,
     knob,
     levels,
@@ -246,6 +247,43 @@ def test_had_none_makes_its_row_known_and_leaves_nothing_missing(here: World) ->
     assert KNOB in {each.piece.id for each in control.missing(TALL) if each.piece}
 
 
+def test_of_a_thing_it_had_none_of_no_piece_is_missing(here: World) -> None:
+    none = said("The museum's lamp could not be set.", OWN)
+    lay(here, table(thing(2, "Setting the light", pieces=[KNOB, WICK], had_none=[none])))
+    assert counted(here, OWN) == "1 of 1"
+    assert _setting(here).missing(OWN) == ()
+    assert {each.piece.id for each in _setting(here).missing(TALL) if each.piece} == {KNOB, WICK}
+
+
+def test_what_is_contested_at_a_piece_is_missing_though_it_had_none_of_the_whole(
+    here: World,
+) -> None:
+    none = said("The museum's lamp could not be set.", OWN)
+    setting = thing(2, "Setting the light", pieces=[KNOB, WICK], had_none=[none])
+    lay(here, table(setting, thing(3, "The knob", how_worked=[said("It was pulled.", OWN)])))
+    against = {"verdict": "contradicted", "why": "It did not."}
+    reviewed(here, TABLE, {"/used-things/2/how-worked/0": against})
+    [left] = _setting(here).missing(OWN)
+    assert (left.piece.id, left.part, left.why) == (KNOB, "how-worked", "contested")
+
+
+def test_that_one_of_them_had_none_adds_no_row_to_the_count(here: World) -> None:
+    parts = pd.LIB["field_places"].THING_PARTS
+    not_here = {each: [{"mark": "does-not-apply", "models": [TALL]}] for each in parts}
+    lay(here, table({**thing(3, "The knob"), **not_here}))
+    before = counted(here, TALL)
+    lay(here, table({**thing(3, "The knob", had_none=[NONE]), **not_here}))
+    assert counted(here, TALL) == before == "0 of 2"
+
+
+def _setting(here: World) -> Any:
+    """Setting the light, compared."""
+    held = pd.LIB["model"].read(here.root, pd.LOCATION)
+    found = pd.LIB["field_comparison"].of_product(here.root, held, PRODUCT)
+    [control] = [each for each in found.controls if each.whole.thing.id == SETTING]
+    return control
+
+
 def test_where_nobody_says_that_it_had_none_nothing_is_missing(here: World) -> None:
     assert "there was none" not in ok(here, "show", KNOB)
     assert knob_at(here, TALL).parts["had-none"].missing is None
@@ -305,6 +343,52 @@ def test_a_circle_of_ties_is_one_error_that_says_how_to_mend_it(here: World) -> 
 def test_a_model_tied_to_itself_is_an_error(here: World) -> None:
     write(here.root, LIST_FILE, levels(model(LAMPS, "Oil lamps", "group", tie(LAMPS))))
     assert ("one-of", f"{LIST_FILE}#/models/0/ties/0/model") in errors(here)
+
+
+def test_a_circle_through_a_model_set_aside_names_the_tie_that_closes_it(here: World) -> None:
+    old = f"{PRODUCT}--mo-007-old-lamps"
+    aside = _aside(model(old, "Old lamps", "group", tie(WICKED)), LAMPS)
+    write(here.root, LIST_FILE, levels(aside))
+    assert errors(here) == [("one-of", f"{LIST_FILE}#/models/6/ties/0/model")]
+    message = (
+        "has Old lamps (set aside, read as Oil lamps) be one of Lamps with a wick, which is one of "
+        "Oil lamps, so each would be more general than itself"
+    )
+    assert message in told(here)
+    # A draft writes nothing of a model set aside, so the tie it may set aside is the one named.
+    assert f"such as the tie 1 of `{WICKED}`" in told(here)
+    mend = {"id": WICKED, "ties": [{"number": 1, "set-aside": {"why": "The other way round."}}]}
+    done = here.run("models_draft", PRODUCT, given=json.dumps({"models": [mend]}))
+    assert done.code == 0, done.err
+
+
+def test_a_circle_only_models_set_aside_hold_is_mended_in_the_file(here: World) -> None:
+    old, worn = f"{PRODUCT}--mo-007-old-lamps", f"{PRODUCT}--mo-008-worn-wicks"
+    of_lamps = _aside(model(old, "Old lamps", "group", tie(WICKED)), LAMPS)
+    of_wicked = _aside(model(worn, "Worn wicks", "group", tie(LAMPS)), WICKED)
+    untied = model(WICKED, "Lamps with a wick", "group")
+    write(here.root, LIST_FILE, levels(untied, of_lamps, of_wicked))
+    assert [label for label, _ in errors(here)] == ["one-of"]
+    assert f"take one out of the file, such as the tie 1 of `{old}`" in told(here)
+
+
+def test_a_model_tied_to_its_own_double_is_told_by_the_double_its_tie_names(here: World) -> None:
+    double = f"{PRODUCT}--mo-007-high-lamp"
+    aside = _aside(model(double, "High lamp", "type"), TALL)
+    tied = model(TALL, "Tall lamp", "type", tie(WICKED), tie(double, number=2))
+    write(here.root, LIST_FILE, levels(tied, aside))
+    assert errors(here) == [("one-of", f"{LIST_FILE}#/models/2/ties/1/model")]
+    assert (
+        "has Tall lamp be one of High lamp (set aside, read as Tall lamp), so each would be more "
+        "general than itself" in told(here)
+    )
+
+
+def _aside(entry: dict[str, Any], instead: str) -> dict[str, Any]:
+    """The model `entry`, set aside for the model `instead`."""
+    by = {"by": pd.PERSON, "at": "2026-12-13T10:00:00+01:00"}
+    last = {"state": "set-aside", "why": "double", "replaced-by": instead, **by}
+    return {**entry, "compared": False, "states": [*entry["states"], last]}
 
 
 def test_a_draft_that_sets_one_tie_aside_mends_the_circle(here: World) -> None:
