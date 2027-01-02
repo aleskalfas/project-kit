@@ -58,11 +58,11 @@ The test ran in Chrome 157, on one Mac set to dark. It read the showcase deck's 
 - **A forced palette sets the signals a browser sets with it.** These are the scheme of its darkness, as the emulation pairs them, and `prefers-contrast: more`, as the flag reported (Context).
 - **The browser's module names each forced palette's signals,** since they are facts of the browser. The step reads from the declaration's signal pairs which key the file holds for them, so the module still knows no axis (DEC-023 point 6).
 - **That key names the image.** In a file of a light and a dark mode, the light forced palette shows the light mode, and the dark one the dark mode. A file of one scheme shows its key in both.
-- **So the caller's keys pick no forced palette.** They pick the page files, each at its size, and each file takes both. The `html` format reads only the signals a forced palette sets (DEC-023 point 5).
+- **So the caller's keys pick no forced palette.** They pick the sizes of each page file, and each size takes both (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 5). The `html` format reads only the signals a forced palette sets (DEC-023 point 5).
 
 ### 3. A start of its own, after the file's first
 
-- **A second start of each page file draws its forced images,** after the start that draws its keys. Under the flag, a page drawn without forced colours is no page a reader gets (Context). So no start mixes the two.
+- **A second start of each size of a page file draws its forced images,** after the start that draws its keys (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 5). Under the flag, a page drawn without forced colours is no page a reader gets (Context). So no start mixes the two.
 - **By the flag, and by emulation.** The start passes the browser its flag that forces its colours. Every emulation in it sets `forced-colors: active` with the forced palette's signals.
 - **The emulation never stands in for the flag,** since alone it forces the text in some browsers and not in others: Chrome 157 leaves the text in the file's colours (Context). Only the flag forces the colours the same way in every browser the step reached.
 - **As the first start in all else:** one open of the file with no reload, at the same device scale and bounds (DEC-020 points 5 and 8). Its sandbox is any start's (DEC-024).

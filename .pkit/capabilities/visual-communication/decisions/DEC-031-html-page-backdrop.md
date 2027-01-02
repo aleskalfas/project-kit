@@ -63,11 +63,11 @@ The rules it added:
 
 - **What decides it.** Whether a page is a fixed page: a page of a top whose layouts are its pages' forms, which gets the height that top asks for (DEC-022 point 3). The piece declares that through its top. The top's name decides nothing, since the engine knows no kind of work by name ([visual-communication:DEC-001-visual-communication-discipline] point 4).
 - **A deck's slides are fixed pages.** The deck asks for a height, and each slide gets it, a slide drawn by its own component too. So is each page of a project's own top whose layouts are its pages' forms, where it asks for a height, such as a handout's.
-- **A site's pages are none.** The site asks for no height, so each page takes its own. How a site's page meets the window is left to the record of a page that switches sizes by the window's width.
+- **A site's pages are none.** The site asks for no height, so each page takes its own. How a site's page meets the window is settled by the window's width, which picks its size (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 2).
 - **A page alone is none,** the figure among them. Its top is the page, and asks for its own height. It is a picture that stands alone, with no gap after it.
 - **Pages a top's slot declares are none.** The parts that place them give their size, and their top hands them no height of its own.
 - **The scene's root says it.** The root says whether the scene's pages are fixed pages. So the renderer reads it there, and names no component.
-- **All or none in a file.** One scene is one language at one size, as one file is. So a file's pages are all fixed pages or none is, and a file never mixes the two.
+- **All or none in a file.** One scene is one language at one size, and a file holds several only where none has fixed pages (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 1). So a file's pages are all fixed pages or none is, and a file never mixes the two.
 - **The seam's version does not rise** ([visual-communication:DEC-005-engine-and-plugins] point 8). A renderer that does not read the fact still draws every page as the scene sets it. So none draws wrong with no error, which the version guards against ([visual-communication:DEC-025-picture-files]'s Rationale). The fact lies on the root, where no renderer declares what it draws (DEC-005 point 9). So no renderer's declaration of what it draws changes.
 
 ### 3. The keyline and the backdrop mix the browser's colours
@@ -85,7 +85,7 @@ The rules it added:
 
 - **No element changes.** The keyline and the backdrop add no element, and move no place, size or value of one. The scene's root gains only the fact point 2 names. Since no element is added, the check for dropped text still paints its ground over all the file holds.
 - **The keyline takes no room on screen.** It lies outside the page, as CSS's outline does, so the page keeps its size and its proportions. So the step's check that a page measures its size, and its cut of each image, stay as they are. In print the keyline is the page's own border, and the sheet's area less the keyline on each side is the page's window (refinement per [visual-communication:DEC-026-html-page-print] point 3).
-- **The backdrop shows on every side,** at the gutter, in px of the window. In a narrow window the gutter narrows to a share of the window's width, as a page shrinks with it. No rule switches the layout by the window's width (DEC-023 point 5).
+- **The backdrop shows on every side,** at the gutter, in px of the window. In a narrow window the gutter narrows to a share of the window's width, as a page shrinks with it. No rule picks a fixed page's size by the window's width, since its file holds one size (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 1).
 - **A page shrinks and never grows** (DEC-020 point 4). It shrinks with the room the gutter leaves it. At the sizes the file sets, the document never scrolls sideways.
 - **The keyline keeps its width** in px of the window as a page shrinks.
 - **On screen alone.** The backdrop, the gutter and the room the gutter leaves are a screen's alone. In print a fixed page lies inside its keyline (refinement per [visual-communication:DEC-026-html-page-print] point 3).
@@ -93,7 +93,7 @@ The rules it added:
 ### 5. The viewing step draws a fixed page alone
 
 - **Each image is one page,** or one band of it ([visual-communication:DEC-022-web-site-and-parts] point 7), cut to the page as DEC-020 point 5 has it. The keyline and the backdrop lie outside every image.
-- **The step holds a page at its own size.** Its window is as wide as the widest page, with the gutter on each side. It takes the gutter from the renderer's declaration, as it takes the file's marks, and widens the window for every file. So it needs no knowledge of which pages are fixed. A window too narrow for a page stops the run, since the page would not measure its size.
+- **The step holds a page at its own size.** Its window is as wide as the widest page of the size it draws, with the gutter on each side (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 5). It takes the gutter from the renderer's declaration, as it takes the file's marks, and widens the window for every file. So it needs no knowledge of which pages are fixed. A window too narrow for a page stops the run, since the page would not measure its size.
 - **Pixels may round otherwise.** The gutter moves a page's place in the window. At a device scale that is not whole, that changes how its pixels round, as a second page's place does already. Images promise nothing about pixels ([visual-communication:DEC-015-viewing-step-and-reviewer] point 6).
 - **The reads hold.** The check for dropped text paints its own ground over the page and the backdrop, and compares a band of the page with itself. The planted file's pages, which its first read reads, need no keyline, since the read past a page's edge paints its own ground there and hides the keyline (DEC-020 points 6 and 7; refinement per [visual-communication:DEC-037-text-the-page-hides] point 3).
 - **The reviewer meets no keyline or backdrop.** They are the renderer's, the same around every fixed page, and nothing a piece holds changes them.

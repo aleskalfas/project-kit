@@ -42,7 +42,7 @@ Terms:
 
 ### 2. A page prints at most the sheet's width
 
-- **The sheet's area is the window.** A page shrinks to at most the area's width, and never grows past its own size, as in a narrow window (DEC-020 point 4).
+- **The sheet's area is the window.** A page shrinks to at most the area's width, and never grows past its own size, as in a narrow window (DEC-020 point 4). Where the file holds several sizes, that width picks one too (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 2).
 - **No bound on its height.** A page keeps the scale its width gives it, however tall it is.
 - **No gutter in print.**
 - **Each page by its own width.** Pages of one width print at one scale. Pages a top's slot declares may differ in width (DEC-031 point 2), and each prints at its own scale.
@@ -156,5 +156,4 @@ Terms:
   - the line between fixed pages and the rest moves (DEC-031 point 2)
   - a piece comes to need a fixed page that fits no sheet's area
   - a person's print asks for a line around a figure or a site's page
-  - a record lets a page switch its layout by the window's width, since the sheet's area would then pick a layout too
   - a project comes to hand a site's pages out on paper.
