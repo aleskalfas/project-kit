@@ -48,6 +48,8 @@ from types import ModuleType
 
 import pytest
 
+from tests.adapter_modules import RUNNER_FILES
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RUNNER = REPO_ROOT / ".pkit" / "adapters" / "claude-code" / "run-agent.py"
 
@@ -774,22 +776,18 @@ def _imported(path: Path) -> set[str]:
     }
 
 
-#: The modules the runner imports from its own folder, and the one its sign-in module imports.
-MODULES = ("_sign_in", "_sign_in_links", "_carried_rules", "_temp_link", "_shared_folders")
-
-
 def test_it_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
-    """The runner imports the standard library and its own four modules beside it. Of those
-    the sign-in module imports its search for links too, the one of shared folders the
-    sign-in module, and nothing else does more than the standard library (ADR-120,
-    ADR-123)."""
+    """The runner, and each module of its own it loads, imports the standard library and
+    those modules alone. The list the probes copy the runner by names every one of them, and
+    the one it starts, which holds a process until its caller named it."""
     library = set(sys.stdlib_module_names)
-    beside = {"_sign_in", "_carried_rules", "_temp_link", "_shared_folders"}
-    assert _imported(RUNNER) <= {*library, *beside}
-    assert _imported(RUNNER.parent / "_shared_folders.py") <= {*library, "_sign_in"}
-    assert _imported(RUNNER.parent / "_sign_in.py") <= {*library, "_sign_in_links"}
-    for module in ("_sign_in_links", "_carried_rules", "_temp_link"):
-        assert _imported(RUNNER.parent / f"{module}.py") <= library
+    reached: set[str] = set()
+    waiting = [RUNNER.stem]
+    while waiting:
+        found = _imported(RUNNER.parent / f"{waiting.pop()}.py") - library - reached
+        reached |= found
+        waiting += found
+    assert {f"{name}.py" for name in reached} | {"_held_process.py"} == set(RUNNER_FILES)
     assert RUNNER.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
     assert os.access(RUNNER, os.X_OK)
 
@@ -819,7 +817,7 @@ def test_a_run_leaves_no_bytecode_beside_the_runner(tmp_path: Path) -> None:
     bytecode elsewhere, as macOS's does."""
     adapter = tmp_path / "adapter"
     adapter.mkdir()
-    files = (RUNNER.name, *(f"{module}.py" for module in MODULES))
+    files = (RUNNER.name, *RUNNER_FILES)
     for name in files:
         shutil.copy2(RUNNER.parent / name, adapter / name)
     done = subprocess.run(

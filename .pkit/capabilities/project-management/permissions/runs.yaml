@@ -10,6 +10,8 @@ schema_version: 1
 # allow list of what proposing needs, with every other call refused without
 # asking, and the floor's denies as native deny rules where a native rule can
 # name them. `pkit agents rules project-management:fix-drift` shows the result.
+# The build's run is the other form, a working run (ADR-073): its rules are denies
+# alone, above what the project's own permission rules allow.
 
 privileges:
   # --- what proposing needs -----------------------------------------------
@@ -134,6 +136,245 @@ privileges:
         - {cmd: pkit, args: [pm]}
         - {cmd: pkit, args: [project-management]}
 
+  # --- the seat's work, which a build leaves to it (DEC-063 point 4) --------
+  #
+  # Each is a list of what it refuses, with no exception: the harness's own deny
+  # rules hold none, and the run command tells by these same lists which refused
+  # call the build's own denies refuse (ADR-134 point 3). A build is allowed what
+  # the project's permission rules allow, and nothing these name. The harness
+  # matches a deny against the words a command starts with, so a form with an
+  # option before its subcommand, such as `git -C <folder> push`, is stopped by
+  # the sandbox, which reaches no remote and no tracker, and is still marked as
+  # one of these.
+  build-tracker-writes:
+    description: >-
+      Writing to the work tracker through the code host's command line. `gh api`
+      is named whole, since its options alone say whether a call writes.
+    recognize:
+      bash:
+        - {cmd: gh, args: [issue, create]}
+        - {cmd: gh, args: [issue, edit]}
+        - {cmd: gh, args: [issue, comment]}
+        - {cmd: gh, args: [issue, close]}
+        - {cmd: gh, args: [issue, reopen]}
+        - {cmd: gh, args: [issue, delete]}
+        - {cmd: gh, args: [issue, transfer]}
+        - {cmd: gh, args: [issue, lock]}
+        - {cmd: gh, args: [issue, unlock]}
+        - {cmd: gh, args: [issue, pin]}
+        - {cmd: gh, args: [issue, unpin]}
+        - {cmd: gh, args: [issue, develop]}
+        - {cmd: gh, args: [pr, create]}
+        - {cmd: gh, args: [pr, edit]}
+        - {cmd: gh, args: [pr, comment]}
+        - {cmd: gh, args: [pr, review]}
+        - {cmd: gh, args: [pr, merge]}
+        - {cmd: gh, args: [pr, close]}
+        - {cmd: gh, args: [pr, reopen]}
+        - {cmd: gh, args: [pr, ready]}
+        - {cmd: gh, args: [pr, lock]}
+        - {cmd: gh, args: [pr, unlock]}
+        - {cmd: gh, args: [pr, update-branch]}
+        - {cmd: gh, args: [pr, revert]}
+        - {cmd: gh, args: [label, create]}
+        - {cmd: gh, args: [label, edit]}
+        - {cmd: gh, args: [label, delete]}
+        - {cmd: gh, args: [label, clone]}
+        - {cmd: gh, args: [project]}
+        - {cmd: gh, args: [milestone]}
+        - {cmd: gh, args: [api]}
+  build-remote-writes:
+    description: Pushing, and every other write to a remote.
+    recognize:
+      bash:
+        - {cmd: git, args: [push]}
+        - {cmd: git, args: [send-pack]}
+        - {cmd: git, args: [http-push]}
+        - {cmd: git, args: [subtree, push]}
+        - {cmd: git, args: [lfs, push]}
+        - {cmd: git, args: [svn, dcommit]}
+        - {cmd: gh, args: [repo, create]}
+        - {cmd: gh, args: [repo, delete]}
+        - {cmd: gh, args: [repo, edit]}
+        - {cmd: gh, args: [repo, sync]}
+        - {cmd: gh, args: [repo, fork]}
+        - {cmd: gh, args: [repo, rename]}
+        - {cmd: gh, args: [repo, archive]}
+        - {cmd: gh, args: [repo, unarchive]}
+        - {cmd: gh, args: [repo, deploy-key]}
+        - {cmd: gh, args: [release, create]}
+        - {cmd: gh, args: [release, delete]}
+        - {cmd: gh, args: [release, edit]}
+        - {cmd: gh, args: [release, upload]}
+        - {cmd: gh, args: [release, delete-asset]}
+        - {cmd: gh, args: [run, cancel]}
+        - {cmd: gh, args: [run, delete]}
+        - {cmd: gh, args: [run, rerun]}
+        - {cmd: gh, args: [workflow, run]}
+        - {cmd: gh, args: [workflow, enable]}
+        - {cmd: gh, args: [workflow, disable]}
+        - {cmd: gh, args: [cache, delete]}
+        - {cmd: gh, args: [gist]}
+        - {cmd: gh, args: [secret]}
+        - {cmd: gh, args: [variable]}
+        - {cmd: gh, args: [ssh-key]}
+        - {cmd: gh, args: [gpg-key]}
+  build-agent-starts:
+    description: Starting an agent, through the harness's own tools, its command line, or the backbone.
+    recognize:
+      tool: [Agent, Task]
+      bash:
+        - {cmd: claude}
+        - {cmd: pkit, args: [agents, run]}
+  build-session-messages:
+    description: Messaging another session, and listing the sessions messaging reaches.
+    recognize:
+      tool: [SendMessage, ListAgents]
+  build-capability-writers:
+    description: >-
+      Every command of this capability that writes, or that starts an agent, by
+      its name and by its alias. One with a form that only reads, such as
+      `set-instance --show`, is named too, since a rule cannot tell its forms
+      apart. A command added to this capability is named here where it writes.
+    recognize:
+      bash:
+        - {cmd: pkit, args: [pm, bootstrap]}
+        - {cmd: pkit, args: [project-management, bootstrap]}
+        - {cmd: pkit, args: [pm, migrate]}
+        - {cmd: pkit, args: [project-management, migrate]}
+        - {cmd: pkit, args: [pm, back-fill]}
+        - {cmd: pkit, args: [project-management, back-fill]}
+        - {cmd: pkit, args: [pm, adopt-existing]}
+        - {cmd: pkit, args: [project-management, adopt-existing]}
+        - {cmd: pkit, args: [pm, add-member]}
+        - {cmd: pkit, args: [project-management, add-member]}
+        - {cmd: pkit, args: [pm, remove-member]}
+        - {cmd: pkit, args: [project-management, remove-member]}
+        - {cmd: pkit, args: [pm, set-instance]}
+        - {cmd: pkit, args: [project-management, set-instance]}
+        - {cmd: pkit, args: [pm, create-seats]}
+        - {cmd: pkit, args: [project-management, create-seats]}
+        - {cmd: pkit, args: [pm, take-seat]}
+        - {cmd: pkit, args: [project-management, take-seat]}
+        - {cmd: pkit, args: [pm, release-seat]}
+        - {cmd: pkit, args: [project-management, release-seat]}
+        - {cmd: pkit, args: [pm, renew-claim]}
+        - {cmd: pkit, args: [project-management, renew-claim]}
+        - {cmd: pkit, args: [pm, set-pace]}
+        - {cmd: pkit, args: [project-management, set-pace]}
+        - {cmd: pkit, args: [pm, enter-helper]}
+        - {cmd: pkit, args: [project-management, enter-helper]}
+        - {cmd: pkit, args: [pm, end-helper]}
+        - {cmd: pkit, args: [project-management, end-helper]}
+        - {cmd: pkit, args: [pm, decline-use-case-task]}
+        - {cmd: pkit, args: [project-management, decline-use-case-task]}
+        - {cmd: pkit, args: [pm, create-issue]}
+        - {cmd: pkit, args: [project-management, create-issue]}
+        - {cmd: pkit, args: [pm, link-parent]}
+        - {cmd: pkit, args: [project-management, link-parent]}
+        - {cmd: pkit, args: [pm, add-milestone-category]}
+        - {cmd: pkit, args: [project-management, add-milestone-category]}
+        - {cmd: pkit, args: [pm, create-milestone]}
+        - {cmd: pkit, args: [project-management, create-milestone]}
+        - {cmd: pkit, args: [pm, set-pool]}
+        - {cmd: pkit, args: [project-management, set-pool]}
+        - {cmd: pkit, args: [pm, close-milestone]}
+        - {cmd: pkit, args: [project-management, close-milestone]}
+        - {cmd: pkit, args: [pm, assign-issue]}
+        - {cmd: pkit, args: [project-management, assign-issue]}
+        - {cmd: pkit, args: [pm, move-issue]}
+        - {cmd: pkit, args: [project-management, move-issue]}
+        - {cmd: pkit, args: [pm, sync-board]}
+        - {cmd: pkit, args: [project-management, sync-board]}
+        - {cmd: pkit, args: [pm, close-issue]}
+        - {cmd: pkit, args: [project-management, close-issue]}
+        - {cmd: pkit, args: [pm, reopen-issue]}
+        - {cmd: pkit, args: [project-management, reopen-issue]}
+        - {cmd: pkit, args: [pm, edit-issue]}
+        - {cmd: pkit, args: [project-management, edit-issue]}
+        - {cmd: pkit, args: [pm, check-criterion]}
+        - {cmd: pkit, args: [project-management, check-criterion]}
+        - {cmd: pkit, args: [pm, uncheck-criterion]}
+        - {cmd: pkit, args: [project-management, uncheck-criterion]}
+        - {cmd: pkit, args: [pm, set-field]}
+        - {cmd: pkit, args: [project-management, set-field]}
+        - {cmd: pkit, args: [pm, open-pr]}
+        - {cmd: pkit, args: [project-management, open-pr]}
+        - {cmd: pkit, args: [pm, merge-pr]}
+        - {cmd: pkit, args: [project-management, merge-pr]}
+        - {cmd: pkit, args: [pm, close-pr]}
+        - {cmd: pkit, args: [project-management, close-pr]}
+        - {cmd: pkit, args: [pm, reopen-pr]}
+        - {cmd: pkit, args: [project-management, reopen-pr]}
+        - {cmd: pkit, args: [pm, edit-pr]}
+        - {cmd: pkit, args: [project-management, edit-pr]}
+        - {cmd: pkit, args: [pm, comment-issue]}
+        - {cmd: pkit, args: [project-management, comment-issue]}
+        - {cmd: pkit, args: [pm, comment-pr]}
+        - {cmd: pkit, args: [project-management, comment-pr]}
+        - {cmd: pkit, args: [pm, contest-block]}
+        - {cmd: pkit, args: [project-management, contest-block]}
+        - {cmd: pkit, args: [pm, rule-contest]}
+        - {cmd: pkit, args: [project-management, rule-contest]}
+        - {cmd: pkit, args: [pm, record-bypass]}
+        - {cmd: pkit, args: [project-management, record-bypass]}
+        - {cmd: pkit, args: [pm, add-workstream]}
+        - {cmd: pkit, args: [project-management, add-workstream]}
+        - {cmd: pkit, args: [pm, edit-workstream]}
+        - {cmd: pkit, args: [project-management, edit-workstream]}
+        - {cmd: pkit, args: [pm, rename-workstream]}
+        - {cmd: pkit, args: [project-management, rename-workstream]}
+        - {cmd: pkit, args: [pm, merge-workstream]}
+        - {cmd: pkit, args: [project-management, merge-workstream]}
+        - {cmd: pkit, args: [pm, split-workstream]}
+        - {cmd: pkit, args: [project-management, split-workstream]}
+        - {cmd: pkit, args: [pm, remove-workstream]}
+        - {cmd: pkit, args: [project-management, remove-workstream]}
+        - {cmd: pkit, args: [pm, promote-issue]}
+        - {cmd: pkit, args: [project-management, promote-issue]}
+        - {cmd: pkit, args: [pm, start-work]}
+        - {cmd: pkit, args: [project-management, start-work]}
+        - {cmd: pkit, args: [pm, next-task]}
+        - {cmd: pkit, args: [project-management, next-task]}
+        - {cmd: pkit, args: [pm, convert-waits]}
+        - {cmd: pkit, args: [project-management, convert-waits]}
+        - {cmd: pkit, args: [pm, create-draft]}
+        - {cmd: pkit, args: [project-management, create-draft]}
+        - {cmd: pkit, args: [pm, review-work]}
+        - {cmd: pkit, args: [project-management, review-work]}
+        - {cmd: pkit, args: [pm, back-to-draft]}
+        - {cmd: pkit, args: [project-management, back-to-draft]}
+        - {cmd: pkit, args: [pm, done-work]}
+        - {cmd: pkit, args: [project-management, done-work]}
+        - {cmd: pkit, args: [pm, land-work]}
+        - {cmd: pkit, args: [project-management, land-work]}
+        - {cmd: pkit, args: [pm, handoff-issue]}
+        - {cmd: pkit, args: [project-management, handoff-issue]}
+        - {cmd: pkit, args: [pm, review-pr]}
+        - {cmd: pkit, args: [project-management, review-pr]}
+        - {cmd: pkit, args: [pm, self-test]}
+        - {cmd: pkit, args: [project-management, self-test]}
+        - {cmd: pkit, args: [pm, enable-default-agent]}
+        - {cmd: pkit, args: [project-management, enable-default-agent]}
+        - {cmd: pkit, args: [pm, disable-default-agent]}
+        - {cmd: pkit, args: [project-management, disable-default-agent]}
+        - {cmd: pkit, args: [pm, grant-fixer]}
+        - {cmd: pkit, args: [project-management, grant-fixer]}
+        - {cmd: pkit, args: [pm, revoke-fixer]}
+        - {cmd: pkit, args: [project-management, revoke-fixer]}
+        - {cmd: pkit, args: [pm, ask-fixers]}
+        - {cmd: pkit, args: [project-management, ask-fixers]}
+        - {cmd: pkit, args: [pm, fix-drift]}
+        - {cmd: pkit, args: [project-management, fix-drift]}
+        - {cmd: pkit, args: [pm, apply-proposals]}
+        - {cmd: pkit, args: [project-management, apply-proposals]}
+        - {cmd: pkit, args: [pm, refuse-proposals]}
+        - {cmd: pkit, args: [project-management, refuse-proposals]}
+        - {cmd: pkit, args: [pm, answer-question]}
+        - {cmd: pkit, args: [project-management, answer-question]}
+        - {cmd: pkit, args: [pm, show-proposals]}
+        - {cmd: pkit, args: [project-management, show-proposals]}
+
 runs:
   fix-drift:
     description: A fixer's run, started by `pkit pm fix-drift` on the default branch's stale artefacts of its types (DEC-056 point 5). It reads, writes its own workspace, and proposes.
@@ -158,4 +399,22 @@ runs:
         effect: deny
       - subject: all
         privilege: "[privilege-catalog:project-management:this-capability]"
+        effect: deny
+  build-task:
+    description: A builder's run, a working run in a clone the backbone keeps, started by the build command on one Task (DEC-063 point 4). The project's permission rules say what it may do, and these denies take away what is the seat's work.
+    rules:
+      - subject: all
+        privilege: "[privilege-catalog:project-management:build-tracker-writes]"
+        effect: deny
+      - subject: all
+        privilege: "[privilege-catalog:project-management:build-remote-writes]"
+        effect: deny
+      - subject: all
+        privilege: "[privilege-catalog:project-management:build-agent-starts]"
+        effect: deny
+      - subject: all
+        privilege: "[privilege-catalog:project-management:build-session-messages]"
+        effect: deny
+      - subject: all
+        privilege: "[privilege-catalog:project-management:build-capability-writers]"
         effect: deny

@@ -53,11 +53,34 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 
 def _debug(msg: str) -> None:
     if os.environ.get("PKIT_PERMISSIONS_DEBUG"):
         print(f"pkit-permissions-hook: {msg}", file=sys.stderr)
+
+
+class _Places(NamedTuple):
+    """The folder whose files a call is judged for (`root`), the one the decision core, its
+    catalog and its model are read from (`model_root`), and the subject the model judges,
+    where the command line names one."""
+
+    root: Path
+    model_root: Path
+    subject: str | None
+
+
+def _places(argv: list[str]) -> _Places:
+    """A session's two folders are one. A working agent run's registration names the other
+    and the agent: what judges the run comes from the default branch's head, never from
+    the clone it edits (ADR-073 point 2)."""
+    root = _target_root()
+    if not argv:
+        return _Places(root, root, None)
+    if len(argv) != 4 or argv[0::2] != ["--model-root", "--subject"]:
+        raise ValueError(f"unknown arguments: {argv}")
+    return _Places(root, Path(argv[1]), argv[3])
 
 
 def _target_root() -> Path:
@@ -192,15 +215,15 @@ def main() -> int:
     decide = None
     catalog = None
     try:
-        root = _target_root()
+        root, model_root, subject = _places(sys.argv[1:])
     except Exception as exc:  # no root → nothing to judge by
         _debug(f"project root fault → abstain: {exc!r}")
         return 0
     try:
-        sys.path.insert(0, str(root / ".pkit" / "permissions"))  # noqa: TID251  # the decision core lies in the .pkit tree, and the hook runs on bare python3
+        sys.path.insert(0, str(model_root / ".pkit" / "permissions"))  # noqa: TID251  # the decision core lies in the .pkit tree, and the hook runs on bare python3
         import decide  # the shared decision core
 
-        catalog = decide.load_catalog(str(root))
+        catalog = decide.load_catalog(str(model_root))
     except Exception as exc:  # no core or no catalog → the adapter's own asks alone
         _debug(f"decision core or catalog fault → no verdict of the core: {exc!r}")
 
@@ -224,13 +247,15 @@ def main() -> int:
     decision, reason = "abstain", "no decision core"
     if decide is not None and catalog is not None:
         try:
-            model = decide.load_model(str(root), catalog)
+            model = decide.load_model(str(model_root), catalog)
         except Exception as exc:
             _debug(f"model will not load → the guardrails alone: {exc!r}")
         try:
             if model is None:
                 model = {"posture": "lenient", "grants": decide.guardrail_denies(catalog)}
-            decision, reason = decide.hook_decide(model, catalog, payload, project_root=str(root))
+            decision, reason = decide.hook_decide(
+                model, catalog, payload, project_root=str(root), as_subject=subject
+            )
         except Exception as exc:  # any decision fault → fail open
             _debug(f"decision fault → abstain: {exc!r}")
             model, decision, reason = None, "abstain", "decision fault"
@@ -264,7 +289,7 @@ def main() -> int:
         try:
             import diagnose_capture  # propagated beside decide.py, on sys.path above
 
-            diagnose_capture.capture(str(root), payload, decision, reason)
+            diagnose_capture.capture(str(model_root), payload, decision, reason)
         except Exception as exc:  # inert: capture must never affect enforcement
             _debug(f"diagnostic capture fault (inert): {exc!r}")
 
@@ -292,7 +317,7 @@ def main() -> int:
             hidden = {}
             if isinstance(payload, dict) and payload.get("tool_name") == "Bash" and model:
                 hidden = decide.hook_hidden_guardrails(
-                    model, catalog, payload, project_root=str(root)
+                    model, catalog, payload, project_root=str(root), as_subject=subject
                 )
             locked = own_reason if own_kind == "runner" else ""
             if (hidden or locked) and _person_chose_not_to_be_asked(payload):

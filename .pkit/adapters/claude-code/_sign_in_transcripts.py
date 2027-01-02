@@ -2,9 +2,9 @@
 it where one was shown: the folder that holds them, and the means that keep them from a
 working run's programs (ADR-120 point 2).
 
-The working form of the runner (project-kit#2290) is to import this module by its name,
-from its own folder, and the probe of the means, `probe-sign-in.py`, does. Of a working run,
-before the harness starts, it asks:
+The working form of the runner imports this module by its name, from its own folder
+(`_sign_in_working.py`), and so does the probe of the means, `probe-sign-in.py`. Of a working
+run, before the harness starts, it asks:
 
 - **the routes** the transcripts open (`transcript_routes`), always, since the harness
   writes the run's own there, and what no deny can close;

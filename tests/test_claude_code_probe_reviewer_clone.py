@@ -36,6 +36,8 @@ from typing import Any
 
 import pytest
 
+from tests.adapter_modules import RUNNER_FILES
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ADAPTER = REPO_ROOT / ".pkit" / "adapters" / "claude-code"
 PROBE = ADAPTER / "probe-reviewer-clone.py"
@@ -229,7 +231,8 @@ def test_the_probe_starts_nothing_inside_an_agents_run(
 
 
 def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
-    """It loads the runner's functions, so it runs where the runner runs."""
+    """It loads the runner's functions, so it runs where the runner runs. Beside the
+    standard library it imports only the list of the runner's files."""
     tree = ast.parse(PROBE.read_text(encoding="utf-8"), feature_version=(3, 9))
     imported = {
         alias.name.split(".")[0]
@@ -241,7 +244,7 @@ def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() 
         for node in ast.walk(tree)
         if isinstance(node, ast.ImportFrom)
     }
-    assert imported <= set(sys.stdlib_module_names)
+    assert imported <= {*sys.stdlib_module_names, "_runner_files"}
     assert PROBE.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
     assert os.access(PROBE, os.X_OK)
 
@@ -536,13 +539,7 @@ def scene(probe: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     here = tmp_path / "adapter"
     here.mkdir()
     shutil.copy2(RUNNER, here / RUNNER.name)
-    for name in (
-        "_sign_in.py",
-        "_sign_in_links.py",
-        "_carried_rules.py",
-        "_temp_link.py",
-        "_shared_folders.py",
-    ):
+    for name in RUNNER_FILES:
         shutil.copy2(ADAPTER / name, here / name)
     _script(here / "_resolve_agent.py", IDENTITY_RESOLVER)
     seat = tmp_path / "seat"

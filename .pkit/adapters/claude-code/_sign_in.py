@@ -93,8 +93,8 @@ CLOUD_FOLDERS = (".aws", ".config/gcloud", ".azure")
 #: what was typed into its sessions, in its configuration folder. Its folder of session
 #: transcripts is not among them, since the run's agent reads back the output the harness
 #: saves there: it has routes and means of its own, in `_sign_in_transcripts.py` (ADR-120
-#: points 1 and 2). Only a working run reads them, so the working form (project-kit#2290)
-#: denies them.
+#: points 1 and 2). Only a working run reads them, so the working form denies
+#: them (`_sign_in_working.py`).
 USUAL_COPIES = (
     ".zshrc",
     ".zprofile",
@@ -410,7 +410,7 @@ def denied_problems(value: Any, where: str, key: str) -> list[str]:
     return problems
 
 
-def _carried(env: dict[str, str]) -> tuple[list[str], list[str]]:
+def carried(env: dict[str, str]) -> tuple[list[str], list[str]]:
     """The sign-in variables a run's environment carries with a value, and the proxy
     variables whose address carries a username or a password."""
     variables = [name for name in SIGN_IN_VARIABLES if env.get(name)]
@@ -449,19 +449,12 @@ def _file_route(path: str, shell_reads: list[str], home: str) -> tuple[OpenRoute
     return OpenRoute("file-to-shell", kind, path), ""
 
 
-def confined_routes(
-    env: dict[str, str], platform: str, shell_reads: list[str]
-) -> tuple[list[OpenRoute], list[str]]:
-    """The routes a confined run's sign-in opens, read from the runner's environment
-    before the harness starts (ADR-120 point 3), and the sign-in files no deny closes:
-    one inside a folder the run's shell reads (*shell_reads*, each spelling), where the
-    shell's reads take precedence over the denies, one whose path a rule would read
-    as a pattern, and one a variable names by a relative path. A sign-in file elsewhere
-    under the home folder, in each spelling, opens none, since the run's reads close it
-    (ADR-118 point 2), and none reaches the file tools, which read the clone alone
-    (ADR-118 point 1), itself among the shell's folders."""
+def environment_routes(env: dict[str, str], platform: str) -> tuple[list[OpenRoute], list[str]]:
+    """The routes a sign-in opens in any run by the variables the environment carries and
+    by the system's store, and why no deny closes one a variable names by a relative path
+    (ADR-120 point 3, "Read before the start")."""
     found = platform_of(platform)
-    variables, proxies = _carried(env)
+    variables, proxies = carried(env)
     routes: list[OpenRoute] = []
     if variables:
         routes.append(OpenRoute("variable-to-shell", "credential-setting", ", ".join(variables)))
@@ -476,7 +469,21 @@ def confined_routes(
         routes.append(
             OpenRoute("store-to-shell", "sandbox-keeps-store", "the harness's entry there")
         )
-    problems = _relative_path_problems(env)
+    return routes, _relative_path_problems(env)
+
+
+def confined_routes(
+    env: dict[str, str], platform: str, shell_reads: list[str]
+) -> tuple[list[OpenRoute], list[str]]:
+    """The routes a confined run's sign-in opens, read from the runner's environment
+    before the harness starts (ADR-120 point 3), and the sign-in files no deny closes:
+    one inside a folder the run's shell reads (*shell_reads*, each spelling), where the
+    shell's reads take precedence over the denies, one whose path a rule would read
+    as a pattern, and one a variable names by a relative path. A sign-in file elsewhere
+    under the home folder, in each spelling, opens none, since the run's reads close it
+    (ADR-118 point 2), and none reaches the file tools, which read the clone alone
+    (ADR-118 point 1), itself among the shell's folders."""
+    routes, problems = environment_routes(env, platform)
     for path in sign_in_paths(env):
         route, problem = _file_route(path, shell_reads, _home(env))
         if route is not None:

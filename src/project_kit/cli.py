@@ -23,7 +23,7 @@ import click
 
 # What every start runs in: the root group, how output renders, and where the
 # project is. The modules that run the commands load when a command uses them.
-from project_kit import __version__, cli_render, router
+from project_kit import __version__, cli_render, router, working_commands
 from project_kit.delegation.commands import delegation
 from project_kit.dispatcher import CapabilityDispatchGroup
 from project_kit.install import (
@@ -734,6 +734,7 @@ def _stops_on_signal() -> Generator[None]:
     "open file descriptor this command inherits, on a regular file. The command holds the lock "
     "until it ends, and passes it to nothing it starts.",
 )
+@working_commands.working_options
 @click.option(
     "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
 )
@@ -755,6 +756,7 @@ def agents_run(
     effort: str | None,
     lock: int | None,
     as_json: bool,
+    **working: Any,
 ) -> None:
     """Run AGENT once, which nobody can answer during its run, on the brief read
     from standard input.
@@ -768,7 +770,7 @@ def agents_run(
     No runner passes a flag that bypasses permissions (ADR-066 point 4).
 
     \b
-    Two forms:
+    Three forms:
     - Unconfined, with --folder: the runner starts the harness in FOLDER, in
       the mode the settings there, or the harness, choose. With
       --local-settings, it first carries the person's local settings into
@@ -786,11 +788,17 @@ def agents_run(
       checked (ADR-066 points 6 and 7). The brief's markers
       {{pkit:working-copy}}, {{pkit:workspace}}, {{pkit:temp}} and
       {{pkit:commit}} are replaced with the run's values.
+    - Working, with --task, --branch, --commit, --rules-of, --default-head,
+      --tracker-host, --progress, --idle and --exchange: the run edits and
+      commits in a clone the backbone makes and keeps for the caller, under
+      the default branch's rules, in the sandbox (ADR-073). With --resume, in
+      place of --branch and --commit, it goes on with the Task's latest run.
+      `pkit agents can-start` says first whether one can start.
 
-    With --lock, in either form, the command holds the lock its caller passes
-    until it ends, so a later command can tell that the run goes on where it
-    cannot see the process (ADR-125 point 1). A lock on no regular file, or one
-    that cannot be held, refuses the run.
+    With --lock, which no working run takes, the command holds the lock its
+    caller passes until it ends, so a later command can tell that the run goes
+    on where it cannot see the process (ADR-125 point 1). A lock on no regular
+    file, or one that cannot be held, refuses the run.
 
     \b
     With --json, one line of JSON, keys sorted: `schema_version` (1), `agent`,
@@ -802,7 +810,10 @@ def agents_run(
     `not-run`, and its `changes`), `files` (the folder, once copied) and
     `excluded` (the commands run outside the sandbox), and `refusal_cause`
     (`run-folder` where the backbone's folder for the run cannot be made or
-    written, else null). Without it, the agent's output, and on standard
+    written, else null). A working run adds `form` (`working`), `task`,
+    `run_id`, `clone`, `session_id`, `causes`, `refused_calls_unread` and, for
+    each refused call, `build_denies`; its `check` names the commit it saw and
+    the ignored files. Without it, the agent's output, and on standard
     error how the run ended, and for a confined run the check and the
     excluded commands.
 
@@ -810,6 +821,20 @@ def agents_run(
     usage error. A caller decides on the document's `ending`, never on the exit.
     Reference: `.pkit/cli/README.md`, "Agent runs".
     """
+    if working_commands.asked_for(working):
+        if any((folder, local_settings, files_to, clone_at, clone_branches, lock)):
+            raise click.UsageError("a working run takes no option of another form.")
+        sys.exit(
+            _run_working(
+                agent_name,
+                working,
+                as_json,
+                commit=commit,
+                rules_of=rules_of,
+                limit_seconds=limit_seconds,
+                effort=effort,
+            )
+        )
     confined_options = (commit, rules_of, files_to)
     clone_options = (clone_at, clone_remote, clone_url, clone_default, clone_head_ref, clone_head)
     in_clone = any(option is not None for option in clone_options) or bool(clone_branches)
@@ -858,6 +883,24 @@ def agents_run(
     except _AskedToStop as stopped:
         sys.exit(128 + stopped.signum)
     sys.exit(_show_agent_run(run, as_json))
+
+
+def _run_working(agent: str, options: Mapping[str, Any], as_json: bool, **given: Any) -> int:
+    """Run `agent` in the working form, show how it ended, and return the exit status."""
+    brief = click.get_binary_stream("stdin").read().decode("utf-8", errors="replace")
+    try:
+        with _stops_on_signal():
+            ran = working_commands.run(agent, brief, options, **given)
+    except _AskedToStop as stopped:
+        return 128 + stopped.signum
+    if as_json:
+        click.echo(working_commands.render(ran), nl=False)
+    else:
+        _show_agent_run(ran.run, as_json=False)
+        click.echo(f"check: {ran.check.verdict}", err=True)
+        for change in ran.check.changes:
+            click.echo(f"  {change}", err=True)
+    return 0 if ran.run.succeeded else 1
 
 
 def _reviewer_clone(
@@ -919,6 +962,10 @@ def _show_agent_run(run: agent_runs.AgentRun, as_json: bool) -> int:
     return 0 if run.succeeded else 1
 
 
+for _command in working_commands.COMMANDS:
+    agents.add_command(_command)
+
+
 @agents.command("rules")
 @click.argument("rules_of", metavar="CAPABILITY:COMMAND")
 @click.option(
@@ -932,7 +979,7 @@ def _show_agent_run(run: agent_runs.AgentRun, as_json: bool) -> int:
     "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
 )
 def agents_rules(rules_of: str, agent_name: str, as_json: bool) -> None:
-    """Show what a confined run of CAPABILITY:COMMAND is allowed and denied (ADR-066 point 5).
+    """Show what a run of CAPABILITY:COMMAND is allowed and denied (ADR-066 point 5).
 
     Reads the rules CAPABILITY declares for the runs COMMAND starts, in its
     `permissions/runs.yaml`, fills in the backbone's reading commands and the
@@ -942,11 +989,16 @@ def agents_rules(rules_of: str, agent_name: str, as_json: bool) -> None:
     folder of the run is named by the marker a brief names it with,
     `{{pkit:working-copy}}` or `{{pkit:workspace}}`. Read-only.
 
+    A command whose rules hold no exception starts working runs, such as a
+    build: the project's own permission rules say what one may do, and the
+    denies shown are laid above them (ADR-073 point 2).
+
     \b
-    With --json: `schema_version` (1), `rules_of`, `refused` (why no run
-    starts under these rules, or null), `allow` and `deny` (each rule as
-    `{"tool"}`, `{"tool", "folder"}` or `{"command": [...]}`), `held` (each
-    deny with how it is held: the allow list, a native deny, or both),
+    With --json: `schema_version` (1), `form` (`confined` or `working`),
+    `rules_of`, `refused` (why no run starts under these rules, or null),
+    `allow` and `deny` (each rule as `{"tool"}`, `{"tool", "folder"}` or
+    `{"command": [...]}`), `held` (each deny with how it is held: the allow
+    list, a native deny, or both),
     `forms` (the forms a brief names) and `excluded_candidates` (the allowed
     commands whose work starts `uv`, which macOS runs outside the sandbox).
 
@@ -955,16 +1007,19 @@ def agents_rules(rules_of: str, agent_name: str, as_json: bool) -> None:
     """
     import json
 
-    from project_kit import run_rules
+    from project_kit import build_denies, run_rules
 
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
-    projected = run_rules.view(target_root, rules_of, agent_name)
+    working = build_denies.view(target_root, rules_of, agent_name)
+    form = "confined" if working is None else "working"
+    projected = working or run_rules.view(target_root, rules_of, agent_name)
     if isinstance(projected, str):
         if as_json:
             refusal: dict[str, Any] = {
                 "schema_version": 1,
+                "form": form,
                 "rules_of": rules_of,
                 "refused": projected,
                 "allow": [],
@@ -980,6 +1035,7 @@ def agents_rules(rules_of: str, agent_name: str, as_json: bool) -> None:
     if as_json:
         document: dict[str, Any] = {
             "schema_version": 1,
+            "form": form,
             "rules_of": rules_of,
             "refused": None,
             "allow": list(projected.allow),
@@ -991,9 +1047,12 @@ def agents_rules(rules_of: str, agent_name: str, as_json: bool) -> None:
         click.echo(json.dumps(document, indent=2, sort_keys=True))
     else:
         click.echo(cli_render.style("title", f"The rules of a run of {rules_of}"))
-        click.echo("\nAllowed, and nothing else:")
-        for form in projected.forms:
-            click.echo(f"  {form}")
+        if working is not None:
+            click.echo("\nAllowed: what the project's own permission rules allow.")
+        else:
+            click.echo("\nAllowed, and nothing else:")
+        for allowed in projected.forms:
+            click.echo(f"  {allowed}")
         click.echo("\nDenied as native rules:")
         for rule in projected.deny:
             shown = (

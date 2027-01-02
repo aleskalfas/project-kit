@@ -15,6 +15,16 @@ pkit:
         - src/project_kit/agent_runs.py
         - src/project_kit/run_lock.py
         - src/project_kit/agent_confinement.py
+        - src/project_kit/working_commands.py
+        - src/project_kit/working_runs.py
+        - src/project_kit/kept_clones.py
+        - src/project_kit/kept_clone_check.py
+        - src/project_kit/kept_runs.py
+        - src/project_kit/git_objects.py
+        - src/project_kit/run_records.py
+        - src/project_kit/build_checks.py
+        - src/project_kit/build_denies.py
+        - src/project_kit/process_exchange.py
         - src/project_kit/backbone_folders.py
         - src/project_kit/review_clones.py
         - src/project_kit/harness_session.py
@@ -300,6 +310,10 @@ pkit:
         - "ADR-127#2"
         - "ADR-127#3"
         - "ADR-127#4"
+        - ADR-073
+        - "ADR-100#2"
+        - "ADR-133#2"
+        - ADR-134
       artefact:
         - .pkit/agents/README.md#diagnosing--repairing-the-overlay
         - .pkit/agents/README.md#an-undefined-category
@@ -559,7 +573,11 @@ curl -LsSf https://astral.sh/uv/install.sh | sh   # or: brew install uv
 | `agents adopt <agent> [--yes]` | create the conventional directory of each overlay category the agent needs and has undefined, record each in `overlay.yaml`, and deploy the agent. A key with no value is undefined, and takes the path on its own line. Where the agent's own override gives a required category no value, it names that key and writes nothing. Recording over a directory that already holds documents takes consent. A terminal is asked once for the run, and `--yes` consents. Off a terminal without `--yes` it refuses and writes nothing ([the agents README, "Diagnosing + repairing the overlay"](../agents/README.md#diagnosing--repairing-the-overlay)). It writes each write category the agent owns from its default query's answer, or `[]` without one, and creates no folder for it. Where a default has no answer, or its answer is refused, it says why and writes nothing ([the agents README, "A capability's write categories"](../agents/README.md#a-capabilitys-write-categories)) | yes | yes — a re-run asks nothing and re-deploys |
 | `agents choose <agent> <capability>` | record the project's choice of `<capability>`'s definition as the agent `<agent>`, where two or more installed capabilities ship the name (COR-017). It is kept in `.pkit/manifest.yaml` under `agent_choices`, one for each agent's name, replacing one recorded before; an `override` at a capabilities collision prompt records the same choice, and uninstalling the capability drops it. Refused, with nothing written, where the choice would decide nothing: a capability that is not installed, one that ships no agent of the name, or one whose definition of it the project skipped. The project's place and core's are not chosen, since COR-013 point 8 orders them. The next deploy, at `sync`, deploys the agent chosen ([the agents README, "Name-collision precedence"](../agents/README.md#name-collision-precedence)) | yes | yes — `unchanged` on a re-run |
 | `agents run <agent> (--folder <dir> [--local-settings] \| --clone-at <sha> --clone-remote <name> --clone-url <url> --clone-default <branch> [--clone-branch <branch>]... --clone-head-ref <ref> --clone-head <sha> \| --commit <sha> --rules-of <capability>:<command> --files-to <dir>) --limit <seconds> [--effort <level>] [--lock <descriptor>] [--json]` | run one agent that nobody can answer during its run, on the brief read from standard input, through the runner the project's adapter registers (ADR-066); the one way a command starts an agent. Unconfined in `<dir>`, with the person's local settings carried in where asked; unconfined in a reviewer's clone of its own, made from the code host at `<sha>` and removed after the run (ADR-102); or confined to a clone at `<sha>` under the rules of `<command>`, its files copied to `<dir>` once the clone is checked. `--lock` has the command hold its caller's lock until it ends (ADR-125 point 1). Refused inside an agent run. See "Agent runs" | what the agent does; a confined run writes only the files it copies | no — each call is one run |
-| `agents rules <capability>:<command> [--agent <agent>] [--json]` | show what a confined run of `<command>` is allowed and denied, and how each deny is held, as the run command projects the rules for a run (ADR-066 point 5). See "Agent runs" | no | yes (read-only) |
+| `agents run <agent> --task <task> (--branch <branch> --commit <sha> \| --resume) --rules-of <capability>:<command> --default-head <sha> --tracker-host <host> [--host <host>]... [--allow-once <rule>] --progress <name> --idle <seconds> --exchange <descriptor> --limit <seconds> [--effort <level>] [--json]` | run one agent that edits and commits, in a sandboxed clone the backbone makes and keeps for the caller, and check the clone after (ADR-073, ADR-134). Refused inside an agent run. See "The working form" | the run's clone and its record, in the backbone's run root | no — each call is one run |
+| `agents can-start <agent> --rules-of <capability>:<command> --default-head <sha> --tracker-host <host> [--host <host>]... [--allow-once <rule>] [--effort <level>] [--resume --task <task>] [--json]` | say whether such a run could start, naming every cause that would refuse it, and start no agent | nothing it keeps | yes |
+| `agents check-build <task> [--run <id>] [--exchange <descriptor>] [--json]` | run a build's checks, read as JSON from standard input, in the clone kept for the Task, with no agent and no sign-in, and check the clone again | what the checks do in the clone; the run's record | no — each call runs the checks |
+| `agents kept-run <task> [--word <word> [--run <id>]]` | say what the backbone keeps of a Task's working runs, ending what is left of them, or take the caller's word on one | the run's record; with `brought-back`, removes the clone | yes |
+| `agents rules <capability>:<command> [--agent <agent>] [--json]` | show what a confined run of `<command>` is allowed and denied, or what a working run of it is denied, and how each deny is held, as the run command projects the rules for a run (ADR-066 point 5). See "Agent runs" | no | yes (read-only) |
 | `refs validate` | run the checks of the `refs` member of `validate` on their own (see "Diagnostic commands", `validate`). Exits 1 on any finding, drift included, where the member only warns of drift. A citation naming a point its record neither holds nor retires, an operational rule that is missing or retired, an overlay override the deploy ignores, a dotted category in the overlay that no installed capability declares, a key in an agent's definition that is none of its fields, a collision between two capabilities over an agent's name that no choice of the project's settles, or a choice that decides nothing, is a warning here too, and never fails the command ([the agents README, "The reference graph"](../agents/README.md#the-reference-graph)) | no | yes (read-only) |
 | `refs show <name>` | show the outgoing references of the agent or skill of that name, by kind | no | yes (read-only) |
 | `refs who-references <target>` | list the agents and skills that reference a path, a record id or a hook | no | yes (read-only) |
@@ -1461,7 +1479,7 @@ A command that starts an agent never calls a harness ([ADR-066](../../tech-docs/
 <a id="agents-run-agent---folder-dir---local-settings----clone-at-sha---clone-remote-name---clone-url-url---clone-default-branch---clone-branch-branch---clone-head-ref-ref---clone-head-sha----commit-sha---rules-of-capabilitycommand---files-to-dir---limit-seconds---effort-level---json"></a>
 ### `agents run <agent> (--folder <dir> [--local-settings] | --clone-at <sha> --clone-remote <name> --clone-url <url> --clone-default <branch> [--clone-branch <branch>]... --clone-head-ref <ref> --clone-head <sha> | --commit <sha> --rules-of <capability>:<command> --files-to <dir>) --limit <seconds> [--effort <level>] [--lock <descriptor>] [--json]`
 
-Runs `<agent>` once, on the brief read from standard input, and ends it at `<seconds>`. Two forms, the first of which may run in a reviewer's clone, with the `--clone-` options in place of `--folder`:
+Runs `<agent>` once, on the brief read from standard input, and ends it at `<seconds>`. A third form, for a run that edits and commits, is under ["The working form"](#the-working-form) below. This call takes two forms, the first of which may run in a reviewer's clone, with the `--clone-` options in place of `--folder`:
 
 - **Unconfined, with `--folder`,** the form the review command's runs take, and a drift command's fixers where the confined form does not hold them (ADR-066 point 10): the run takes the person's and the project's settings in `<dir>`, and starts in the mode those settings or the harness choose, as a session started there would.
   - **`--local-settings`** carries the person's local settings, the file their harness keeps for one checkout out of git, from the project the command runs in into `<dir>`, before the harness starts. The runner knows which file holds them, so the caller names none. It copies nothing where `<dir>` already holds that file, or is the project itself, and refuses the run where a link lies on the way (ADR-066 points 1 and 10).
@@ -1483,8 +1501,8 @@ Runs `<agent>` once, on the brief read from standard input, and ends it at `<sec
   - **The check.** After the run, and after a failed start, the backbone checks that nothing in the clone changed outside the workspace, its git configuration, hooks and references included, and that no file appeared there, reading git as files, never through git. Any error is a breach.
   - **The files.** Then it copies the workspace's regular files to `<dir>`, never the temp folder. It follows no link, and refuses a file with more than one link, an entry a file system may read as `.git`, a name `<dir>` already holds, and what passes 64 MiB in all. What it refuses counts as a breach. Then it removes the clone.
 
-- **The marker.** Inside an agent run, where `PKIT_AGENT_RUN` is set at all, even empty, the command refuses before it reads anything, in both forms (ADR-066 point 8). The runner sets the marker for every process of a run.
-- **`--lock`,** in either form, passes the command the lock of its caller's entry in the register of the clone's runs ([ADR-125](../../tech-docs/architecture/decisions/ADR-125-runs-told-by-lock.md) point 1). A later command that cannot read this one's process then tries the lock to tell whether the run goes on. `<descriptor>` is the number, 3 or higher, of a file descriptor the command inherits, open on a regular file. The caller keeps beside the lock the boot that [`recorded-process boot`](#recorded-process-boot---json) gives, since a free lock tells that the run ended only within that boot.
+- **The marker.** Inside an agent run, where `PKIT_AGENT_RUN` is set at all, even empty, the command refuses before it reads anything, in every form (ADR-066 point 8). The runner sets the marker for every process of a run.
+- **`--lock`,** in either form of this call, passes the command the lock of its caller's entry in the register of the clone's runs ([ADR-125](../../tech-docs/architecture/decisions/ADR-125-runs-told-by-lock.md) point 1). A later command that cannot read this one's process then tries the lock to tell whether the run goes on. `<descriptor>` is the number, 3 or higher, of a file descriptor the command inherits, open on a regular file. The caller keeps beside the lock the boot that [`recorded-process boot`](#recorded-process-boot---json) gives, since a free lock tells that the run ended only within that boot.
   - **Held until the command ends,** however it ends. The lock is `flock`'s, so the caller and each run command it passes the descriptor to hold one lock, free once the last of them has ended.
   - **Passed to nothing the command starts:** not the runner, the harness or a program they run. In a project pinned to another backbone version, the router hands the descriptor on to that version's command.
   - **Refused, with `ending` `refused` and the reason,** where the caller passed nothing at that descriptor, where what it passed is no regular file, or where the lock cannot be taken, as where another run holds it. The command never waits for it.
@@ -1506,12 +1524,51 @@ Runs `<agent>` once, on the brief read from standard input, and ends it at `<sec
 - **Without `--json`**, the agent's output on standard output, and `agent <agent>: <how it ended>` on standard error, with a confined run's check and each command it ran outside the sandbox.
 - **Exit** `0` when the harness finished and exited `0`, `1` on any other ending, `2` on a usage error. A caller decides on the document's `ending` and a confined run's `check`, never on the exit: a breach with the harness's exit 0 exits 0.
 
+<a id="the-working-form"></a>
+
+### The working form
+
+`agents run` with `--task` runs `<agent>` in a clone it may edit and commit in, which the backbone keeps for the run's caller, as a build needs ([ADR-073](../../tech-docs/architecture/decisions/ADR-073-builder-runs.md), [ADR-134](../../tech-docs/architecture/decisions/ADR-134-working-run-calls.md)). No command of a capability asks for it yet. What the run is held by is the adapter's ([the Claude Code adapter's README, "The working form"](../adapters/claude-code/README.md#the-working-form)).
+
+- **The clone.** Made from the caller's clone, sharing no object with it, on `--branch` at `--commit`, with the default branch's head held beside it under `refs/pkit/default-head`. Its one remote is the caller's clone, which the run may not read. Its git folder holds no hook, and its commits carry the caller's identity, unsigned. Two files of that folder a harness's sandbox mounts over, `config.worktree` and `objects/info/alternates`, are made with the clone, empty, so the check tells a change to one from the harness's own doing. It is not provisioned, since provisioning would run the branch's code outside the sandbox: the agent provisions it, inside. It lies in the backbone's run root, as a confined run's does.
+- **What shapes the run** comes from `--default-head`, never from the clone: the runner, the settings, the hook, the permission model, the agent's definition and the operational rules.
+- **Its rules.** What the project's permission rules allow, with `--allow-once` for this run, less the denies `--rules-of` declares ([the permissions README, "The rules of an agent run"](../permissions/README.md#the-rules-of-an-agent-run)). `--host` names a host its commands may reach. None that reaches the remote's or the work tracker's hosts is taken.
+- **The exchange.** `--exchange` is the number of a stream socket the command inherits, one end of a pair the caller itself made, since the backbone names the caller from it. The command writes one JSON object on a line: `{"event": "run"}` with the run's id, clone and progress file, then `{"event": "process"}` for each process, with the name the backbone gives it ([Recorded-process commands](#recorded-process-commands)). To each the caller answers `{"go": true}` once it wrote that down. Until then the process runs nothing, and where the caller goes first, it never does.
+- **The limits.** `--limit` for the whole run, and `--idle` for how long the harness may report no event. Past `--limit`, the backbone gives the runner time to end what is left and answer ([the lifecycle reference, "How a registered command is run"](../lifecycle/manifest.md#how-a-registered-command-is-run)). `--progress` names the file in the run's record that each event goes to, with its time.
+- **The check.** Once nothing of the run is left, the backbone checks the clone. It is a breach where its branch does not descend from `--commit`, where another reference, its git configuration or its hooks changed, or where a file of its working tree is not as its last commit holds it. An ignored file is listed and is no breach, unless something other than the committed ignore rules hides it. Where it cannot confirm that nothing is left, `verdict` is `not-run`.
+- **What it keeps.** A record of each run: its Task, its clone and what that held when it was made, its caller, its session, the check's verdict and the commit the check saw. The record holds no call the harness refused, and names no process but the caller. Those calls come back only in this command's own answer, and each process's name only over the exchange, so a caller that needs them later keeps them. The clone stays until the caller gives the word `brought-back`. A run refused before its harness started keeps neither.
+- **`--resume`** goes on in the session and the clone of the Task's latest run, under settings built again from the same `--default-head`. It names no branch and no commit, and is refused while that run's caller lives.
+- **With `--json`,** the document `agents run` gives for a confined run, and `form` (`working`), `task`, `run_id`, `clone`, `session_id`, `causes`, and `refused_calls_unread`, why the calls the harness refused could not be read whole, else `null`. Each of `refused_calls` has `build_denies`: `refused` where the command's own denies refuse it, `not-refused`, or `cannot-tell`.
+- **Exit** `0` when the harness finished and exited `0`, `1` on any other ending, `2` on a usage error.
+
+### `agents can-start <agent>`
+
+Says whether a working run of `<agent>` could start here, and names every cause that would refuse it or its checks, never only the first. It tests with the run's own code, starts the checks' sandbox once on a command that does nothing, and leaves no clone and no record. With `--resume` it only looks at the clone of the run to resume: it writes nothing there, and never makes again one that is gone. It promises nothing: the run tests again. With `--json`: `schema_version` (`1`), `can_start` and `causes`. **Exit** `0` where the run can start, `1` where it cannot, `2` on a usage error.
+
+### `agents check-build <task>`
+
+Runs a build's checks in the clone kept for `<task>`, with no agent and no sign-in, each in the run's sandbox, then checks the clone again. Standard input holds a JSON list, each check `{"name", "command", "limit_seconds"}`, its command a list of words run with no shell. An empty list only checks the clone. Checks need `--run`, the Task's latest run, and `--exchange`. Where the clone is gone, they are refused.
+
+- **With `--json`:** `schema_version` (`1`), `ending` (`finished`, `refused` or `cannot-run`), `reason`, `causes`, `checks`, each with `name`, `ending` (`passed`, `failed`, `timed-out` or `did-not-run`), `exit_code`, `output` and `reason`, and `check`, the clone's.
+- **How a check ended** comes from its own result, so a sandbox that did not start never reads as a check that passed. A failed check stops no other.
+- **Exit** `0` where every check passed and the clone is clean, `1` otherwise, `2` on a usage error.
+
+### `agents kept-run <task>`
+
+Says what the backbone keeps of `<task>`'s working runs in this clone. Without `--word` it first ends what is left of them, unless the latest run's caller runs or cannot be told ended. With it, it takes the caller's word on a run, the latest or `--run`'s:
+
+- `built` and `cleared` keep, or clear, the commit the latest run ended built at.
+- `brought-back` removes the clone and every record that names it, once nothing of the run is left. Nothing else removes a kept clone.
+- `last-word` says that the run's caller writes and posts nothing more, so the run can be resumed.
+
+It prints one line of JSON: `schema_version` (`1`), `ending` (`done`, `none-found`, `unreadable`, `caller-lives` or `not-taken`), `reason`, `nothing_left` and `run`. **Exit** `0` where the ending is `done`, `1` otherwise, `2` on a usage error.
+
 ### `agents rules <capability>:<command> [--agent <agent>] [--json]`
 
-Shows what a confined run of `<command>` is allowed and denied, as the run command projects its rules for a run ([the permissions README, "The rules of an agent run"](../permissions/README.md#the-rules-of-an-agent-run-adr-066-point-5)): the rules `<capability>` declares in `permissions/runs.yaml`, with the backbone's reading commands and the queries other components declare filled in, and the session model's denies for every agent, and for `<agent>` with `--agent`, brought along. Each folder of the run is named by the marker a brief names it with. Read-only.
+Shows what a confined run of `<command>` is allowed and denied, or what a working run of it is denied, as the run command projects its rules for a run ([the permissions README, "The rules of an agent run"](../permissions/README.md#the-rules-of-an-agent-run-adr-066-point-5)): the rules `<capability>` declares in `permissions/runs.yaml`, with the backbone's reading commands and the queries other components declare filled in, and the session model's denies for every agent, and for `<agent>` with `--agent`, brought along. Each folder of the run is named by the marker a brief names it with. Read-only.
 
 - **Without `--json`**, the forms allowed and nothing else, the native denies, how each deny is held, and the allowed commands whose work starts `uv`, which macOS runs outside the sandbox.
-- **With `--json`**, keys sorted: `schema_version` (`1`), `rules_of`, `refused` (why no run starts under the rules, or `null`), `allow` and `deny` (each in the runner's rule forms), `held`, `forms` (the forms a brief names) and `excluded_candidates`.
+- **With `--json`**, keys sorted: `schema_version` (`1`), `form` (`confined` or `working`), `rules_of`, `refused` (why no run starts under the rules, or `null`), `allow` and `deny` (each in the runner's rule forms), `held`, `forms` (the forms a brief names) and `excluded_candidates`.
 - **Exit** `0` when the rules project, `1` when a run under them would be refused.
 
 ## Authoring commands

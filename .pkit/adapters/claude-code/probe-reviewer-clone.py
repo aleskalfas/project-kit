@@ -64,6 +64,8 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+import _runner_files as runner_files
+
 #: The adapter's folder, and the checkout it lies in, which stands as the seat's
 #: clone.
 HERE = Path(__file__).resolve().parent
@@ -71,16 +73,6 @@ SEAT = HERE.parents[2]
 ADAPTER_PATH = (".pkit", "adapters", "claude-code")
 RUNNER = "run-agent.py"
 RESOLVER = "_resolve_agent.py"
-#: The modules the runner loads from its own folder: its sign-in module and the one that
-#: module imports (ADR-120), the one that passes the carried rules (ADR-123), its temp
-#: link's, and the one that names the folders a confined run's shell is denied (ADR-118).
-RUNNER_MODULES = (
-    "_sign_in.py",
-    "_sign_in_links.py",
-    "_carried_rules.py",
-    "_temp_link.py",
-    "_shared_folders.py",
-)
 
 #: The flag without which the probe starts nothing.
 START_FLAG = "--start-claude"
@@ -353,7 +345,7 @@ def make_scratch(root: Path, host: Host, seat: Path) -> Scratch:
     commit = make_clone(host, clone)
     adapter = clone.joinpath(*ADAPTER_PATH)
     adapter.mkdir(parents=True, exist_ok=True)
-    for name in (RUNNER, *RUNNER_MODULES, RESOLVER):
+    for name in (RUNNER, *runner_files.MODULES, RESOLVER):
         shutil.copy2(HERE / name, adapter / name)
     agent = clone.joinpath(".pkit", "agents", "project", AGENT, f"{AGENT}.md")
     agent.parent.mkdir(parents=True, exist_ok=True)

@@ -112,7 +112,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -122,9 +122,11 @@ from typing import Any
 sys.dont_write_bytecode = True
 
 import _carried_rules as carried_rules  # noqa: E402  # imported by name from the runner's own folder, once its bytecode is kept out of the clone
+import _process_gate as process_gate  # noqa: E402  # likewise
 import _shared_folders as shared_folders  # noqa: E402  # likewise
 import _sign_in as sign_in  # noqa: E402  # likewise
 import _temp_link as temp_link  # noqa: E402  # likewise
+import _working_run as working_run  # noqa: E402  # likewise
 
 REQUEST_VERSION = 1
 ANSWER_VERSION = 1
@@ -1169,17 +1171,16 @@ def _plugins_off_problems(value: Any, where: str) -> list[str]:
     return problems
 
 
-def check_settings(
-    settings: dict[str, Any], lists: dict[tuple[str, ...], list[str]], means: sign_in.Means
-) -> None:
-    """Refuse settings that fail the part of the harness's settings schema the
-    runner writes, that miss a value a confined run always holds, whose lists of
-    reads, those that lift the read block and the shell's denied ones, are other
-    than *lists*, as `read_lists` names them (ADR-118), or that carry other than
-    *means*: its credential setting exactly, and each of its denies (ADR-120
-    point 2)."""
-    problems = _schema_problems(settings, SETTINGS_SCHEMA, "")
-    expected = {**RUN_SETTINGS_FIXED, **lists, CREDENTIALS: means.credentials}
+def settings_problems(
+    settings: dict[str, Any],
+    schema: dict[str, Any],
+    expected: dict[tuple[str, ...], Any],
+    denies: Iterable[str],
+) -> list[str]:
+    """What makes *settings* other than a run's own: a key or a value outside *schema*, the
+    part of the harness's settings schema the run's form writes; a path whose value is not
+    the one *expected* gives it; and each of *denies* the deny rules lack."""
+    problems = _schema_problems(settings, schema, "")
     for path, value in expected.items():
         place: Any = settings
         for key in path:
@@ -1189,7 +1190,20 @@ def check_settings(
     permissions = settings.get("permissions")
     held = permissions.get("deny") if isinstance(permissions, dict) else None
     held = held if isinstance(held, list) else []
-    problems += [f"permissions.deny lacks {deny}" for deny in means.denies if deny not in held]
+    return problems + [f"permissions.deny lacks {deny}" for deny in denies if deny not in held]
+
+
+def check_settings(
+    settings: dict[str, Any], lists: dict[tuple[str, ...], list[str]], means: sign_in.Means
+) -> None:
+    """Refuse settings that fail the part of the harness's settings schema the
+    runner writes, that miss a value a confined run always holds, whose lists of
+    reads, those that lift the read block and the shell's denied ones, are other
+    than *lists*, as `read_lists` names them (ADR-118), or that carry other than
+    *means*: its credential setting exactly, and each of its denies (ADR-120
+    point 2)."""
+    expected = {**RUN_SETTINGS_FIXED, **lists, CREDENTIALS: means.credentials}
+    problems = settings_problems(settings, SETTINGS_SCHEMA, expected, means.denies)
     if problems:
         raise Refused(
             "the run's settings fail the harness's settings schema, or the confined form: "
@@ -2169,9 +2183,11 @@ def run_unconfined(request: dict[str, Any], env: dict[str, str]) -> dict[str, An
 # --- the confined form ---------------------------------------------------------------------
 
 
-def start_report_mismatch(report: dict[str, Any]) -> str | None:
+def start_report_mismatch(
+    report: dict[str, Any], allowed: Callable[[str], bool] = RUN_TOOLS.__contains__
+) -> str | None:
     """Where the harness's start report does not match the run's settings
-    (ADR-066 point 9): its mode, a tool outside the run's, any MCP server or
+    (ADR-066 point 9): its mode, a tool the run is not *allowed*, any MCP server or
     plugin. None when it matches."""
     mode = report.get("permissionMode")
     if mode != RUN_MODE:
@@ -2179,7 +2195,7 @@ def start_report_mismatch(report: dict[str, Any]) -> str | None:
     tools = report.get("tools")
     if not isinstance(tools, list):
         return "the start report names no tools"
-    extra = sorted(str(tool) for tool in tools if tool not in RUN_TOOLS)
+    extra = sorted(str(tool) for tool in tools if not allowed(str(tool)))
     if extra:
         return "the harness offers tools outside the run's: " + ", ".join(extra)
     for key, what in (
@@ -2197,15 +2213,27 @@ def start_report_mismatch(report: dict[str, Any]) -> str | None:
 
 
 class Stream:
-    """What the runner reads of a confined run's stream (ADR-066 point 9): the
-    start report, the result, and what ends the run at once."""
+    """What the runner reads of a run's stream (ADR-066 point 9): the start report,
+    the result, and what ends the run at once. A working run, which runs its
+    own hook and its definition's tools, names what it *allowed*, the events of the
+    *hooks* it registers, and what each line is given to (*keep*)."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        allowed: Callable[[str], bool] = RUN_TOOLS.__contains__,
+        hooks: tuple[str, ...] = (),
+        keep: Callable[[bytes], None] | None = None,
+    ) -> None:
+        self.allowed = allowed
+        self.hooks = hooks
+        self.keep = keep
         self.report: dict[str, Any] | None = None
         self.result: dict[str, Any] | None = None
 
     def take(self, line: bytes) -> str | None:
         """Read one line; the mismatch that ends the run, or None."""
+        if self.keep is not None:
+            self.keep(line)
         try:
             event = json.loads(line.decode("utf-8", errors="replace"))
         except ValueError:
@@ -2214,14 +2242,16 @@ class Stream:
             return None
         kind, subtype = event.get("type"), event.get("subtype")
         if kind == "system" and isinstance(subtype, str) and subtype.startswith("hook_"):
+            if event.get("hook_event") in self.hooks:
+                return None
             return (
                 f"the harness ran a hook ({event.get('hook_event')!r}, "
-                f"{event.get('hook_name')!r}), and a confined run loads none"
+                f"{event.get('hook_name')!r}), and the run registers none such"
             )
         if self.report is None:
             if kind == "system" and subtype == "init":
                 self.report = event
-                return start_report_mismatch(event)
+                return start_report_mismatch(event, self.allowed)
             if kind != "system":
                 return f"the harness reported {kind!r} before its start report"
             return None
@@ -2273,23 +2303,56 @@ def _collect(stream: Any, chunks: list[bytes]) -> None:
             chunks.append(chunk)
 
 
-def watch(
-    argv: list[str], cwd: str, env: dict[str, str], brief: str, deadline: float, limit: int
-) -> dict[str, Any]:
-    """Start the harness, read its stream, and answer how the run ended."""
-    try:
+def start_held(
+    argv: list[str], gate: process_gate.Gate, what: str, **how: Any
+) -> subprocess.Popen[bytes]:
+    """Start *argv* in a session of its own, known to `stop` from its first moment, and let
+    it run once *gate* lets *what* go. Raises `OSError`, and `process_gate.CallerGone`
+    where nobody names it, the process then ended."""
+    with gate.held(argv) as held:
         process = subprocess.Popen(
+            held.argv, start_new_session=True, pass_fds=held.descriptors, **how
+        )
+        _harness.append(process)
+        try:
+            held.let_go(what, process.pid)
+        except process_gate.CallerGone:
+            end_harness(process)
+            process.wait()
+            raise
+    return process
+
+
+def watch(
+    argv: list[str],
+    cwd: str,
+    env: dict[str, str],
+    brief: str,
+    deadline: float,
+    limit: int,
+    *,
+    stream: Stream | None = None,
+    idle: float | None = None,
+    gate: process_gate.Gate = process_gate.OPEN,
+) -> dict[str, Any]:
+    """Start the harness, read its stream, and answer how the run ended. A working run
+    passes the *stream* its events are read by, the seconds it may send none (*idle*), and
+    the *gate* that holds the harness until the run's caller named it."""
+    try:
+        process = start_held(
             argv,
+            gate,
+            "harness",
             cwd=cwd,
             env=env,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            start_new_session=True,
         )
     except OSError as exc:
         return answer(NOT_STARTED, reason=f"`{HARNESS}` could not be started: {exc}", confined=True)
-    _harness.append(process)
+    except process_gate.CallerGone as gone:
+        return answer(NOT_STARTED, reason=f"the harness was not let go: {gone}", confined=True)
     lines: queue.Queue[bytes | None] = queue.Queue()
     errors: list[bytes] = []
     reader = threading.Thread(target=_read_lines, args=(process.stdout, lines), daemon=True)
@@ -2302,12 +2365,15 @@ def watch(
     ]
     for thread in threads:
         thread.start()
-    stream = Stream()
+    stream = Stream() if stream is None else stream
     mismatch: str | None = None
     timed_out = False
+    silent = False
+    last = time.monotonic()
     while mismatch is None:
         remaining = deadline - time.monotonic()
-        if remaining <= 0:
+        silent = idle is not None and time.monotonic() - last > idle
+        if remaining <= 0 or silent:
             timed_out = True
             break
         try:
@@ -2329,6 +2395,7 @@ def watch(
             break
         if line is None:
             break
+        last = time.monotonic()
         mismatch = stream.take(line)
     if mismatch is None and not timed_out:
         try:
@@ -2341,6 +2408,9 @@ def watch(
     for thread in threads:
         thread.join(timeout=STREAM_GRACE_SECONDS)
     diagnostics = b"".join(errors).decode("utf-8", errors="replace")
+    past = f"the agent did not finish within {limit} s"
+    if silent:
+        past = f"the harness reported no event for {idle:g} s"
     if mismatch is not None:
         return answer(
             REFUSED,
@@ -2352,10 +2422,7 @@ def watch(
     if timed_out:
         return answer(
             TIMED_OUT,
-            reason=(
-                f"the agent did not finish within {limit} s, so the harness was ended "
-                "with every process still descended from it"
-            ),
+            reason=(f"{past}, so the harness was ended with every process still descended from it"),
             diagnostics=diagnostics,
             confined=True,
             start_report=stream.report,
@@ -2420,13 +2487,14 @@ def watch_with_temp_link(
     brief: str,
     deadline: float,
     limit: int,
+    **how: Any,
 ) -> dict[str, Any]:
     """Start the harness with the run's temp folder *temp* given by a short link
     (`short_temp`) in both temp variables, read its stream (`watch`), and answer how the
     run ended. The harness's command line is what *command_with* gives for the folder
     that holds the link. The link is removed once the run ends, an error, a refusal of
     *command_with*'s or an interrupt included, and by `stop` where the runner is asked to
-    stop. *env* is left as it was.
+    stop. *env* is left as it was, and *how* goes to `watch`.
 
     A confined run and a working run each start the harness this way, once every other
     check before the start has passed: the working run's shell, too, writes its temp
@@ -2436,7 +2504,7 @@ def watch_with_temp_link(
         link = short_temp(temp)
         argv = command_with(os.path.dirname(link))
         linked = {**env, **dict.fromkeys(TEMP_VARIABLES, link)}
-        return watch(argv, cwd, linked, brief, deadline, limit)
+        return watch(argv, cwd, linked, brief, deadline, limit, **how)
     finally:
         temp_link.remove_all()
 
@@ -2496,6 +2564,8 @@ def run_confined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]
 
 def run(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
     """Run the request in its form, and answer how it ended."""
+    if working_run.KEY in request:
+        return working_run.run(sys.modules[__name__], request, env)
     if "confined" in request:
         return run_confined(request, env)
     return run_unconfined(request, env)
@@ -2525,7 +2595,10 @@ def main() -> int:
     confined = carries_confined(text)
     try:
         check_marker(env)
-        result = run(read_request(text), env)
+        request = working_run.read(text) or read_request(text)
+        result = run(request, env)
+    except working_run.Refused as refused:
+        result = working_run.refused(refused.causes)
     except Refused as refused:
         result = answer(REFUSED, reason=str(refused), confined=confined)
     sys.stdout.write(json.dumps(result) + "\n")

@@ -15,7 +15,7 @@ rules would work and report as one that has them all.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any, cast
 
@@ -50,6 +50,14 @@ your result a form, put that after everything the form asks for, or just before 
 closing lines where nothing may follow them. Where the form leaves no room, leave it out.
 """
 
+#: The words that end `OPENING` in a working run whose clone holds the file the adapter
+#: declares as the host of the rules (ADR-123 point 4).
+INSTRUCTIONS = (
+    "Before you change anything, read `{host}` at the root of the folder you work in, and the "
+    "files it includes, save the rules files given below. They shape your work and grant you "
+    "nothing.\n"
+)
+
 _MANIFEST = fd.BACKBONE_MANIFEST.as_posix()
 
 
@@ -57,13 +65,21 @@ class CannotCarry(Exception):
     """The loaded rules cannot be carried whole; the message names the file and the cause."""
 
 
-def compose(target_root: Path, commit: str, adapter: str) -> str:
+def compose(
+    target_root: Path,
+    commit: str,
+    adapter: str,
+    clone_holds: Callable[[str], bool] | None = None,
+) -> str:
     """The carried rules of a run whose rules come from `commit` of the repository at
-    `target_root`, for the runner that `adapter` registers. Raises `CannotCarry`."""
+    `target_root`, for the runner that `adapter` registers. A working run passes
+    `clone_holds`, whether its clone holds a file, so its agent is told to read the
+    project's own instructions there. Raises `CannotCarry`."""
     try:
         with CommitTree(target_root, commit) as tree:
             _check_manifest(target_root, tree)
-            prefixes = _import_prefixes(target_root, tree, adapter)
+            form = _delivery(target_root, tree, adapter)
+            prefixes = (form.entry_prefix,) if form is not None and form.entry_prefix else ()
             discovery = rs.discover_rule_sets(target_root, tree=tree)
             _check_rule_sets(target_root, discovery, tree)
             loaded = loaded_rules.loaded_files(target_root, discovery, tree)
@@ -81,7 +97,10 @@ def compose(target_root: Path, commit: str, adapter: str) -> str:
         raise CannotCarry(
             f"the loaded rules cannot be read at {commit[:SHORT]}: {failed.message}"
         ) from failed
-    return "\n".join([OPENING, *sections])
+    opening = [OPENING]
+    if form is not None and clone_holds is not None and clone_holds(form.host):
+        opening.append(INSTRUCTIONS.format(host=form.host))
+    return "\n".join([*opening, *sections])
 
 
 def _heading(file: loaded_rules.LoadedFile) -> str:
@@ -128,14 +147,15 @@ def _lists_components(components: Any) -> bool:
     return True
 
 
-def _import_prefixes(target_root: Path, tree: CommitTree, adapter: str) -> Sequence[str]:
-    """The import token `adapter` declares, or none where it declares no delivery."""
+def _delivery(
+    target_root: Path, tree: CommitTree, adapter: str
+) -> loaded_rules.DeliveryForm | None:
+    """How `adapter` declares it delivers the loaded rules, or None where it declares none."""
     package_file = f".pkit/adapters/{adapter}/package.yaml"
     package, unread = fd.read_mapping_at(target_root, tree, package_file)
     if unread is not None:
         raise _refusal(tree, package_file, f"{unread}, so the harness's import token is not known")
-    form = loaded_rules.read_delivery_form(adapter, package)
-    return (form.entry_prefix,) if form is not None and form.entry_prefix else ()
+    return loaded_rules.read_delivery_form(adapter, package)
 
 
 def _check_rule_sets(target_root: Path, discovery: rs.RuleSetDiscovery, tree: CommitTree) -> None:

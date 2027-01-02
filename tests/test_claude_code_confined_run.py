@@ -2938,12 +2938,12 @@ def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() 
     """It loads the runner's functions, so it runs where the runner runs. It imports by
     name only its own parts beside it: `_probe_ending`, tested above, those
     `test_claude_code_instruction_probe` tests, those `test_claude_code_confined_probe_memory`
-    tests, and `_confined_probe_planted`. What it copies into its run imports the standard
-    library alone."""
+    tests, `_confined_probe_planted`, and the list of the runner's files. What it copies into
+    its run imports the standard library alone."""
     path = PROBE
     beside = {f"_instruction_probe_{part}" for part in ("facts", "person", "plant")}
     beside |= {f"_confined_probe_{part}" for part in ("kernel", "planted", "processes")}
-    beside.add("_probe_ending")
+    beside |= {"_probe_ending", "_runner_files"}
     assert _imports(path) <= {*sys.stdlib_module_names, *beside}
     planted = _imports(ADAPTER / "_confined_probe_planted.py")
     assert planted <= {*sys.stdlib_module_names, "_confined_probe_reader"}
