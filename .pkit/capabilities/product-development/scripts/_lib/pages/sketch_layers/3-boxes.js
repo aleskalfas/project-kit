@@ -124,6 +124,7 @@ function arrange() {
   listed(shown.filter(each => !placed.has(each.dataset.box)));
   drawLines();
   light();
+  if (here.picked !== null && !('placed' in stage.dataset)) keepInSight();  // its card was opened before its picture was
   stage.dataset.placed = '';                                              // for whoever pictures the page
 }
 function listed(templates) {

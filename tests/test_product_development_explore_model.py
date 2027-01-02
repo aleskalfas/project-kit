@@ -252,6 +252,20 @@ def test_a_kind_says_whose_its_words_are_and_how_each_part_stands_in_it(
     assert page.messages == []
 
 
+def test_a_request_says_whose_words_a_kind_is_drawn_from(both: World, shared: Any) -> None:
+    asked = (
+        *("sketch_request_new", BIKES, "--slug", "ride", "--kind", "sketch"),
+        *("--serves", BIKES, *pd.AN_IDEA),
+        *("--question", "How does a child ride?", "--elements", CHILDRENS, BIKE, DECIDED),
+    )
+    request = re.findall(rf"{BIKES}--rq-\d+-ride", ok(both, *asked))[0]
+    page = opened(both, shared, BIKES, request)
+    drawn = page.ask(PART, "What to draw")
+    assert "Taken over from bike: Takes its rider somewhere" in drawn
+    assert "Takes its rider somewhere" in drawn, "the bike's words are its own"
+    assert page.messages == []
+
+
 def test_a_part_inside_one_taken_over_stands_as_that_does(both: World) -> None:
     """A retired part stands in place of nothing, so the hand brake is there again with its
     lever."""

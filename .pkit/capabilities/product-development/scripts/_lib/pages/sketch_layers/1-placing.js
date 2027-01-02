@@ -6,6 +6,8 @@ const GAP = 6;                                                            // the
 const DOT = 5;                                                            // the end of a line stays clear of the boxes too
 /* what a form costs, in px of line: how much longer a line may be before the next smaller form is taken */
 const FORM_COST = { full: 0, name: 170, sign: 360 }, LEFT_OUT = 900;
+/* past this length, in px, each px of a line costs more: a smaller box beside its thing is read more easily than a larger one far off, whose line crosses the drawing */
+const LONG = 110, LINE_COST = far => far * .7 + Math.max(0, far - LONG) * 3;
 const meets = (a, b, air = 0) => a.l < b.r + air && b.l < a.r + air && a.t < b.b + air && b.t < a.b + air;
 const holds = (a, b) => a.l <= b.l + 1 && a.t <= b.t + 1 && a.r >= b.r - 1 && a.b >= b.b - 1;
 const areaOf = r => (r.r - r.l) * (r.b - r.t);
@@ -48,13 +50,13 @@ function place(things, { words, others, wide, high, room, step }) {
         if (away < far) { from = near; to = i; far = away; }
       });
       const point = thing.points[to];
-      let cost = FORM_COST[form.kind] + far * .7;
+      let cost = FORM_COST[form.kind] + LINE_COST(far);
       if (cost >= most) continue;
       if (thing.rects.some(r => meets(box, r, 2)) || clear.some(r => meets(box, r))) continue;
       if (solid.some(each => each !== thing && each.rects.some(r => meets(box, r)))) continue;
       if (placed.some(each => meets(box, each.box, GAP) || runsThrough(from, point, wider(each.box)) || runsThrough(each.from, each.point, wider(box)))) continue;
       for (const each of placed) if (crosses(from, point, each.from, each.point)) cost += 90;
-      for (const each of solid) if (each !== thing && each.rects.some(r => runsThrough(from, point, r))) cost += 12;
+      for (const each of solid) if (each !== thing && each.rects.some(r => runsThrough(from, point, r))) cost += 40;
       for (const r of words) if (runsThrough(from, point, r)) cost += 120;
       if (box.t < 0 !== box.b <= 0 || box.b > high !== box.t >= high) cost += 30;              // half in the picture, half out of it
       for (const each of things) if (each !== thing && !solid.includes(each)) for (const r of each.rects) if (meets(box, r)) cost += 20 + 200 * hidden(box, r);

@@ -38,7 +38,8 @@
 .sketch-layers-box[aria-expanded=true]{border-color:var(--sketch-layers-lit);box-shadow:0 0 0 2px var(--sketch-layers-lit)}
 .sketch-layers-box[data-near]{outline:2px dashed var(--sketch-layers-lit);outline-offset:1px}
 .sketch-layers-name{font-size:14px;font-weight:650}
-.sketch-layers-words{display:block;margin-top:1px}
+/* A box holds four lines of its thing's words at the most. They are whole on its card. */
+.sketch-layers-words{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;margin-top:1px;overflow:hidden}
 .sketch-layers-more{display:none;font:italic 700 16px/1 Georgia,serif}
 .sketch-layers-box[data-form=name]{white-space:nowrap}
 .sketch-layers-box[data-form=name] .sketch-layers-words{display:none}
@@ -101,5 +102,9 @@
 @media print{
 .sketch-layers-works :is(.sketch-layers-layers,.sketch-layers-steps),.sketch-layers-card,.sketch-layers-way[data-back]{display:none}
 .sketch-layers-stage,.sketch-layers-statement,.sketch-layers-key{break-inside:avoid}
+/* A heading, and the words that open a list, stay with what they are of. Inside a grid they would not. */
+.sketch-layers-evidence,.sketch-layers-group{display:block}
+:is(.sketch-layers-evidence,.sketch-layers-group)>*+*{margin-top:12px}
+.sketch-layers-group-name,.sketch-layers-made-up>.sketch-layers-said{break-after:avoid}
 .sketch-layers-page,.sketch-layers-drawn,.sketch-layers-box{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }

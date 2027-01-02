@@ -253,6 +253,11 @@ def _request(
     purpose = sketch_versions.purpose(held, data)
     kept = real_word_file.of_request(held, data)
     since = real_word_since.of_request(research, held, data) if kept else {}
+    words = {
+        element_id: sketch_element_words.of(held, data, each.data)
+        for element_id, each in brought.items()
+    }
+    numbered = elements.ids_by_number(held, product)
     return {
         "slug": as_text(data.get(requests.SKETCH_SLUG)) or ids.slug_of(str(data["id"])),
         "kind": purpose.get(requests.KIND, requests.SKETCH),
@@ -276,9 +281,10 @@ def _request(
         "state": requests.state(data),
         "elements": asked,
         "brings": [each for each in brought if each not in asked],
-        "words": {
-            element_id: sketch_element_words.of(held, data, each.data).purpose
-            for element_id, each in brought.items()
+        "words": {element_id: each.purpose for element_id, each in words.items()},
+        "words_from": {
+            element_id: numbered.get(each.purpose_from) if each.purpose_from is not None else None
+            for element_id, each in words.items()
         },
         "field_pictures": [
             {

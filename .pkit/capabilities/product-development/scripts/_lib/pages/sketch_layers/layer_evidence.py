@@ -11,8 +11,15 @@ from html import escape
 from urllib.parse import urlsplit
 
 from _lib.application.sketch_layers.layer_acts import Acts, Neighbour
-from _lib.application.sketch_layers.layer_document import Document, Rests, SeenInPictures, Thing
+from _lib.application.sketch_layers.layer_document import (
+    Document,
+    Frame,
+    Rests,
+    SeenInPictures,
+    Thing,
+)
 from _lib.application.sketch_layers.layer_origins import Extent, LeftOut, RealThing
+from _lib.application.sketch_layers.layer_since import Gone, Went
 from _lib.application.sketch_layers.layer_statements import Signal, Statement
 from _lib.pages.base import page_base
 from _lib.pages.base.page_text import line, text
@@ -28,6 +35,14 @@ _ANCHOR = "sketch-layers-e-"
 WHOLE = "sketch"
 
 _NOT_SAID = "Nobody has said yet where it comes from."
+#: What became of a thing in the product, and the same where nothing tells that it was later.
+_GONE = {
+    Gone(Went.RETIRED, True): "It was retired from the product since the sketch was drawn.",
+    Gone(Went.RETIRED, False): "It is retired from the product.",
+    Gone(Went.MOVED, True): "It was moved to another place in the product since the sketch was "
+    "drawn.",
+}
+_REWORDED = "This caption is in other words than those asked for, so nobody checked it."
 _AN_IDEA = "It is an idea, and nothing real, so there is nothing to check."
 
 
@@ -43,9 +58,15 @@ def section(document: Document) -> str:
     groups = [
         *([_group(WHOLE, "The sketch as a whole", document.said)] if document.said else []),
         *(
-            _group(each.key, f"Picture {each.number}: {text(each.caption)}", each.said, each.signal)
+            _group(
+                each.key,
+                f"Picture {each.number}: {text(each.caption)}",
+                each.said,
+                each.signal,
+                reworded(each),
+            )
             for each in document.frames
-            if each.said
+            if each.signal is not None
         ),
         *map(_of_thing, document.things),
         *([_all_left_out(document.left_out)] if document.left_out else []),
@@ -83,7 +104,7 @@ def _of_thing(thing: Thing) -> str:
     sign = (
         layer_signs.of_origin(thing.origin)
         if thing.origin is not None
-        else layer_signs.of_signal(thing.signal(None))
+        else layer_signs.of_signal(thing.overall)
     )
     more = "".join(
         [
@@ -92,6 +113,7 @@ def _of_thing(thing: Thing) -> str:
             origin(thing, quotes=True),
             _acts(thing.acts),
             *said,
+            gone(thing),
             research(thing),
             made_up(thing),
         ]
@@ -120,6 +142,18 @@ def whose(thing: Thing) -> str:
     if not thing.whose:
         return ""
     return _quiet(f"In the words of the {thing.whose}, which it is a kind of.")
+
+
+def gone(thing: Thing) -> str:
+    """That `thing` was retired, or moved in the product."""
+    return _quiet(_GONE[thing.gone]) if thing.gone in _GONE else ""
+
+
+def reworded(frame: Frame) -> str:
+    """That nobody checked the caption of `frame` as drawn, before the words that were."""
+    if not frame.reworded:
+        return ""
+    return _quiet(f"{_REWORDED}{' What was asked for:' if frame.said else ''}")
 
 
 def research(thing: Thing) -> str:

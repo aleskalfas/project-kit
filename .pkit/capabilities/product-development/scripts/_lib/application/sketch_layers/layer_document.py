@@ -6,57 +6,46 @@ time from the sketch's files, and nothing is written."""
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from typing import Any
 
-from _lib.application.sketch_layers import layer_acts, layer_made_up, layer_statements
+from _lib.application.sketch_layers import (
+    layer_acts,
+    layer_captions,
+    layer_made_up,
+    layer_sentences,
+    layer_since,
+    layer_statements,
+)
 from _lib.application.sketch_layers.layer_acts import Acts
 from _lib.application.sketch_layers.layer_origins import LeftOut, Origin, Origins
-from _lib.application.sketch_layers.layer_statements import (
-    Backed,
-    Placed,
-    Signal,
-    Stands,
-    Statement,
-)
+from _lib.application.sketch_layers.layer_since import Gone, Went
+from _lib.application.sketch_layers.layer_statements import Backed, Placed, Signal, Statement
 from _lib.common import ids
 from _lib.common.model import Holdings, Record
 from _lib.common.phrasing import count, joined
 from _lib.common.plain_text import capital, one_line
 from _lib.common.reading import as_text
 from _lib.common.writes import Refused
-from _lib.real_use.places import field_places
 from _lib.records import kinds
 from _lib.records.elements import element_values, elements
 from _lib.records.shaping import shaping
-from _lib.research import sentences
 from _lib.research.facts import fact_passages, fact_reviews
 from _lib.research.facts.fact_findings import Quote
 from _lib.research.facts.fact_passages import Passage
-from _lib.research.facts.fact_verdicts import Claim
 from _lib.sketches import sketch_marks, sketch_versions, sketches
 from _lib.sketches.real_words import real_word_file, real_word_offers, real_word_since
 from _lib.sketches.real_words.real_word_file import KeptOf
 from _lib.sketches.real_words.real_word_since import Since
-from _lib.sketches.requests import sketch_element_words, sketch_real_things
+from _lib.sketches.requests import sketch_element_words
 from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.requests.sketch_element_words import ElementWords
-from _lib.sketches.reviews import (
-    sketch_picture_reviews,
-    sketch_proposal,
-    sketch_review_lines,
-    sketch_reviews,
-)
+from _lib.sketches.reviews import sketch_picture_reviews, sketch_review_lines, sketch_reviews
 from _lib.sketches.reviews.sketch_reviews import Review
 from _lib.sketches.sketch_marks import Marks
-
-#: How a caption opens with its frame's number, which the page says itself.
-_NUMBERED = re.compile(r"^\d+\.\s*")
-
 
 #: What the section opens with wherever it has quotes, and where some are held back.
 _READ_BY_A_TOOL = "A tool read the quotes. Nobody compared them with their pages."
@@ -84,7 +73,8 @@ class Thing:
     `acts` on and is acted on by, in a sketch of an idea; whether it stands `inside`
     another; `whose` words these are, where it takes them over from an element it is a kind of;
     and, of a real thing whose words came from the research model, the lines the person `dropped`,
-    and what research says otherwise `since`, empty where it says the same."""
+    and what research says otherwise `since`, empty where it says the same. `gone` says that it was
+    retired, or moved among the elements, None where neither is so."""
 
     number: int
     name: str
@@ -104,6 +94,7 @@ class Thing:
     whose: str = ""
     dropped: tuple[str, ...] = ()
     since: str = ""
+    gone: Gone | None = None
 
     @property
     def key(self) -> str:
@@ -128,6 +119,20 @@ class Thing:
         return layer_statements.signal(self.said_in(frame), reviewed=self.reviewed)
 
     @property
+    def overall(self) -> Signal | None:
+        """The signal of it whatever the frame, by all that is said of it; None for a thing that has
+        none."""
+        if self.origin is not None or self.is_an_idea:
+            return None
+        return layer_statements.signal(self.everything, reviewed=self.reviewed)
+
+    @property
+    def to_look_at_in(self) -> tuple[int | None, ...]:
+        """The frames in which its box says to look."""
+        signals = ((frame, self.signal(frame)) for frame in self.frames)
+        return tuple(at for at, signal in signals if signal is not None and signal.look)
+
+    @property
     def everything(self) -> tuple[Statement, ...]:
         """All that is said of it, wherever."""
         return tuple(each for _, each in self.said)
@@ -135,13 +140,15 @@ class Thing:
 
 @dataclass(frozen=True)
 class Frame:
-    """A frame of a storyboard: its `number`, its `caption` as drawn, what is `said` of it, and
-    whether that was `reviewed`."""
+    """A frame of a storyboard: its `number`, its `caption` as drawn, what is `said` of it, by the
+    words its request has for it, and whether that was `reviewed`. `reworded` says that the caption
+    is in other words than those, which no review judged."""
 
     number: int
     caption: str
     said: tuple[Statement, ...]
     reviewed: bool
+    reworded: bool = False
 
     @property
     def key(self) -> str:
@@ -150,8 +157,12 @@ class Frame:
 
     @property
     def signal(self) -> Signal | None:
-        """The signal at its caption; None where nothing is said of it."""
-        return layer_statements.signal(self.said, reviewed=self.reviewed) if self.said else None
+        """The signal at its caption; None where nothing is said of it. Of what is said, a caption
+        in other words has no bars, and says to look where that does."""
+        of_the_words = layer_statements.signal(self.said, reviewed=self.reviewed)
+        if self.reworded:
+            return Signal(Backed.NOT_CHECKED, of_the_words.look)
+        return of_the_words if self.said else None
 
 
 @dataclass(frozen=True)
@@ -245,7 +256,8 @@ class _Reading:
         reviewed = review is not None and review.not_reviewed is None
         placed = self._placed(review) if rests is Rests.EVIDENCE else []
         things = tuple(self._things(rests, placed, reviewed=reviewed))
-        frames = tuple(self._framed(placed, {each.number for each in things}, reviewed=reviewed))
+        drawn = {each.number for each in things}
+        frames = tuple(self._framed(rests, placed, drawn, reviewed=reviewed))
         standing = {id(each) for of in (*things, *frames) for each in _all(of)}
         question = sketch_versions.purpose_of(self._held, self._sketch.data)
         question = one_line(as_text(question.get(requests.QUESTION)) or "")
@@ -286,46 +298,17 @@ class _Reading:
     def _placed(self, review: Review | None) -> list[Placed]:
         """What is said of the sketch and of its things, each with what it is of."""
         if self._shows is None:
-            # Nobody asked what is real, so each thing's words stand as not checked.
-            claims = [
-                Claim(0, place, words, True)
-                for each in self._drawn_from.values()
-                for place, words in each.placed
-            ]
-            return layer_statements.of(claims, None, {}, {}, {})
-        read_by = field_places.around(self._root, self._held, self._product)
-        proposal = sketch_proposal.of(
-            self._held, self._product, self._request, read_by, self._drawn_from
+            return layer_sentences.unasked(self._drawn_from)
+        return layer_sentences.of_sketch(
+            self._root,
+            self._held,
+            self._product,
+            self._sketch.data,
+            self._request,
+            self._drawn_from,
+            review,
+            self._passages(),
         )
-        if proposal is None:
-            return []
-        real = {
-            element_values.number(each.element): each.name
-            for each in sketch_real_things.of_request(self._request, read_by)
-            if each.element
-        }
-        notes = {
-            number: frozenset(map(element_values.number, kinds.INVOLVES.ids(each)))
-            for each in (*self._notes, *requests.notes(self._request))
-            if isinstance(number := each.get(requests.NUMBER), int)
-        }
-        placed = layer_statements.of(
-            proposal.claims, review, self._passages(), notes, real, self._levels()
-        )
-        return [
-            (Stands(of.elements & real.keys(), of.frame), statement) for of, statement in placed
-        ]
-
-    def _levels(self) -> dict[tuple[str, str], str]:
-        """What is open of each sentence the sketch has of a more general level, by its place and
-        its words."""
-        return {
-            (words.place(each), one_line(sentence)): each.known
-            for words in self._drawn_from.values()
-            for each in words.said
-            if each.level
-            for sentence in sentences.split(one_line(each.words))
-        }
 
     def _passages(self) -> dict[str, Passage]:
         try:
@@ -363,6 +346,8 @@ class _Reading:
             showing = [each for each in parts if each.element == number]
             is_an_idea = self._shows == requests.HOW_IT_WAS and number not in real
             sets_the_scene = data.get(elements.MARK) == elements.SCENE
+            gone = layer_since.of_element(self._start, data)
+            retired = gone is not None and gone.went is Went.RETIRED
             said = (
                 (of.frame if of.frame in self._frames else None, each)
                 for of, each in placed
@@ -382,7 +367,7 @@ class _Reading:
                 is_an_idea=is_an_idea,
                 changed=sketch_element_words.changed_since(self._start, now),
                 origin=self._origins.of(data)
-                if rests is Rests.ORIGIN and not sets_the_scene
+                if rests is Rests.ORIGIN and not sets_the_scene and not retired
                 else None,
                 acts=acts.get(number, Acts()),
                 inside=all(each.within for each in showing),
@@ -391,6 +376,7 @@ class _Reading:
                 if number in kept
                 else (),
                 since=since[number].said if number in since else "",
+                gone=gone,
             )
 
     def _of_research(self) -> tuple[Mapping[int, KeptOf], Mapping[int, Since]]:
@@ -424,7 +410,7 @@ class _Reading:
         return dict.fromkeys(state for states in named for state in states)
 
     def _framed(
-        self, placed: Iterable[Placed], drawn: Iterable[int], *, reviewed: bool
+        self, rests: Rests, placed: Iterable[Placed], drawn: Iterable[int], *, reviewed: bool
     ) -> Iterable[Frame]:
         placed, drawn = list(placed), set(drawn)
         asked = {each.get(requests.NUMBER): each for each in requests.frames(self._request)}
@@ -433,14 +419,18 @@ class _Reading:
             if number is None:
                 continue
             captions = (each.words for each in frame.all() if each.has(sketch_marks.CAPTION))
-            words = as_text(asked.get(number, {}).get(requests.WORDS)) or ""
+            words = one_line(as_text(asked.get(number, {}).get(requests.WORDS)) or "")
+            caption = layer_captions.without_its_number(next(captions, ""), number)
             yield Frame(
                 number,
-                _NUMBERED.sub("", next(captions, "")) or one_line(words),
+                caption or words,
                 tuple(
                     each for of, each in placed if of.frame == number and not of.elements & drawn
                 ),
                 reviewed,
+                reworded=rests is Rests.EVIDENCE
+                and bool(caption)
+                and not layer_captions.says_the_same(caption, words),
             )
 
     # --- what the review of the pictures found, and what the section opens with ----------------
@@ -470,6 +460,8 @@ class _Reading:
         changed = [each.name.lower() for each in things if each.changed]
         if changed:
             yield f"The words of the {joined(changed)} changed since the sketch was drawn."
+        if gone := [each.name.lower() for each in things if each.gone and each.gone.since]:
+            yield f"Retired or moved in the product since the sketch was drawn: {joined(gone)}."
         if since := [each.name.lower() for each in things if each.since]:
             yield f"What research says of the {joined(since)} changed since the sketch was drawn."
         if rests is Rests.ORIGIN:

@@ -193,11 +193,162 @@ def test_what_was_left_out_stands_at_the_thing_it_is_about_and_else_at_the_whole
 
 def test_a_frames_words_have_their_signal_at_its_caption_alone(here: World) -> None:
     judged(here, {"The thumb rests": [said("contradicted", 3, why="it hovers")]})
+    asked_in_the_words_drawn(here)
     document = shown(here)
     assert [each.signal for each in document.frames] == [Signal(TWO, False), Signal(NONE, True)]
     assert thing(document, "Order wheel").signal(2) == Signal(TWO, False)
     # The page says the frame's number itself.
     assert document.frames[1].caption == "The thumb rests on the wheel"
+
+
+def asked_in_the_words_drawn(here: World) -> None:
+    """Have the request and its review hold the first frame's words as its caption is drawn."""
+    for file in (REQUEST_FILE, storyboard.REVIEW):
+        text = (here.root / file).read_text(encoding="utf-8")
+        changed = text.replace("The wheel waits", "The wheel waits for a thumb.")
+        assert changed != text
+        (here.root / file).write_text(changed, encoding="utf-8")
+
+
+def test_a_caption_in_other_words_than_those_judged_is_not_checked(here: World) -> None:
+    judged(here)
+    frame, other = shown(here).frames
+    assert frame.caption == "The wheel waits for a thumb"
+    assert frame.signal == Signal(ASKED, False) and other.signal == Signal(TWO, False)
+    told = sections(page_of(here))["frame-1"]
+    assert "nobody checked it" in told and "What was asked for:" in told
+    assert "The wheel waits" in told.partition("What was asked for:")[2]
+    [judged_words] = frame.said
+    assert judged_words.backed is TWO
+    # What was found of the words asked for still says to look.
+    judged(here, {"The wheel waits": [said("contradicted", 3)]})
+    assert shown(here).frames[0].signal == Signal(ASKED, True)
+
+
+@pytest.mark.parametrize(
+    ("caption", "number", "told"),
+    [
+        ("2. The thumb rests", 2, "The thumb rests"),
+        ("1890. The wheel is new", 1, "1890. The wheel is new"),
+        ("2. 1890. The wheel is new", 2, "1890. The wheel is new"),
+        ("2.5 turns are enough", 2, "2.5 turns are enough"),
+    ],
+)
+def test_a_caption_loses_its_frames_own_number_and_no_other(
+    caption: str, number: int, told: str
+) -> None:
+    assert pd.LIB["layer_captions"].without_its_number(caption, number) == told
+
+
+# --- once the product changed ---------------------------------------------------------------------
+
+
+@pytest.fixture
+def a_doubt(here: World) -> World:
+    """The storyboard, with a source that says otherwise of the wheel, and one of the bell."""
+    judged(
+        here,
+        {
+            PICKS: [said("contradicted", 3, why="it has a stop")],
+            "drink stands ready": [said("no-source")],
+        },
+    )
+    return here
+
+
+def told_of(here: World, name: str) -> tuple[Any, ...]:
+    """All that is said of a thing, and its signal."""
+    of = thing(shown(here), name)
+    return of.said, of.signal(1)
+
+
+def test_a_doubt_stands_once_its_element_is_retired_and_the_page_says_that_it_was(
+    a_doubt: World,
+) -> None:
+    before = told_of(a_doubt, "Order wheel")
+    assert before[1] == Signal(NONE, True) and "was retired" not in page_of(a_doubt)
+    ok(a_doubt, "element_retire", WHEEL, "--why", "So it is", DECIDED)
+    assert told_of(a_doubt, "Order wheel") == before
+    told = sections(page_of(a_doubt))
+    for words in ("It has a stop", "page 3", "retired from the product since the sketch was drawn"):
+        assert words in told["el-001"], words
+    assert "moved in the product since the sketch was drawn: order wheel" in told["all"]
+
+
+def test_a_doubt_stands_once_its_element_is_moved_and_the_page_says_that_it_was(
+    a_doubt: World,
+) -> None:
+    before = told_of(a_doubt, "Table bell")
+    ok(
+        a_doubt,
+        *("element_move", BELL, "--container", LAMP),
+        *("--why", "So it is", DECIDED),
+    )
+    # The request brought the bell with what held it then, and names it nowhere itself.
+    request = kept(a_doubt, REQUEST_FILE)
+    gone = (f"[element:{BELL}]", f"[element:{LAMP}]")
+    drawn = [each for each in request["elements"] if each not in gone]
+    assert len(drawn) == 2
+    write(a_doubt.root, REQUEST_FILE, {**request, "elements": drawn})
+    assert told_of(a_doubt, "Table bell") == before
+    assert "moved to another place in the product" in sections(page_of(a_doubt))["el-003"]
+
+
+def test_where_the_start_kept_no_words_what_the_review_judged_is_told(a_doubt: World) -> None:
+    before = told_of(a_doubt, "Order wheel")
+    request = kept(a_doubt, REQUEST_FILE)
+    for start in request["starts"]:
+        start["brought"] = []
+    write(a_doubt.root, REQUEST_FILE, request)
+    ok(a_doubt, "element_retire", WHEEL, "--why", "So it is", DECIDED)
+    assert told_of(a_doubt, "Order wheel") == before
+
+
+def test_a_doubt_of_one_picture_is_at_the_heading_and_look_at_leads_to_that_picture(
+    here: World,
+) -> None:
+    judged(here)
+    with_a_state_in_the_second_picture(here)
+    document = shown(here)
+    wheel = thing(document, "Order wheel")
+    assert wheel.signal(1) == Signal(TWO, False) and wheel.signal(2) == Signal(TWO, True)
+    assert wheel.overall == Signal(TWO, True)
+    tags = list(markup.read(page_of(here)).root.all())
+    [heading] = [
+        each
+        for tag in tags
+        if tag.get("id") == "sketch-layers-e-el-001"
+        for each in tag.all()
+        if each.name == "h3"
+    ]
+    assert [each.get("aria-label") for each in heading.all() if each.get("aria-label")] == [
+        "Two websites or more. Look here"
+    ]
+    # The card holds the same under both layers that show it.
+    leads = {
+        (tag.get("data-to"), tag.get("data-picture")) for tag in tags if tag.has("data-picture")
+    }
+    assert leads == {("el-001", "2")}
+
+
+def with_a_state_in_the_second_picture(here: World) -> None:
+    """Have the request say how the wheel stands in the second frame, and the review that no source
+    says so."""
+    request = kept(here, REQUEST_FILE)
+    request["frames"][1]["states"] = [
+        {"element": f"[element:{WHEEL}]", "words": "It is pressed down"}
+    ]
+    write(here.root, REQUEST_FILE, request)
+    review = kept(here, storyboard.REVIEW)
+    claims = review["reviews"][-1]["claims"]
+    claims.append(
+        {
+            **{"number": len(claims) + 1, "place": "el-001 in frame 2"},
+            **{"words": "It is pressed down", "verdict": "no-source"},
+            "said": [{"verdict": "no-source"}],
+        }
+    )
+    write(here.root, storyboard.REVIEW, review)
 
 
 # --- the evidence under the drawing ---------------------------------------------------------------

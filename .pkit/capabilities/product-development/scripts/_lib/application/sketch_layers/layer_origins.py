@@ -100,6 +100,7 @@ class Origins:
         general = self.held.element(found.taken_from) if found.taken_from is not None else None
         number = element_values.number(found.taken_from or str(data["id"]))
         links = [each for each in takes_after.standing(self._keeps.links) if each.element == number]
+        near = self._near(links)
         names = [
             RealThing(one_line(each.name))
             for each in kept_names.standing(self._keeps.names)
@@ -110,10 +111,8 @@ class Origins:
             after=(*map(self._real_thing, links), *names),
             new=one_line(found.new or ""),
             whose=layer_acts.called(general.data) if general is not None else "",
-            left_out=tuple(
-                _told(each) for each in self._left_out if each.thing.id in self._near(links)
-            ),
-            changed=self._changed(number),
+            left_out=tuple(_told(each) for each in self._left_out if each.thing.id in near),
+            changed=self._changed(number, near),
         )
 
     def all_left_out(self) -> tuple[LeftOut, ...]:
@@ -167,16 +166,16 @@ class Origins:
 
     # --- since the sketch was drawn ------------------------------------------------------------
 
-    def _changed(self, element: int) -> bool:
+    def _changed(self, element: int, near: frozenset[str]) -> bool:
         """Whether the person said anything else of where the element numbered `element` comes from
-        since the sketch was drawn."""
+        since the sketch was drawn, what they leave out of the things `near` its own among it."""
         drawn = self.drawn
         if drawn is None:
             return False
-        said = (shaping.moment(each) for each in self._moments(element))
+        said = (shaping.moment(each) for each in self._moments(element, near))
         return any(each is not None and each > drawn for each in said)
 
-    def _moments(self, element: int) -> Iterator[str]:
+    def _moments(self, element: int, near: frozenset[str]) -> Iterator[str]:
         for link in self._keeps.links:
             if link.element == element:
                 yield from (each.moment for each in (link.given, link.dropped) if each is not None)
@@ -188,6 +187,9 @@ class Origins:
         for entry in (*self._keeps.names, *self._keeps.invented):
             if entry.element == element:
                 yield from _moments_of(entry.word)
+        for left in self._keeps.left_out:
+            if left.thing.id in near:
+                yield from _moments_of(left.word)
 
     # --- what the product's files say, each read once ------------------------------------------
 

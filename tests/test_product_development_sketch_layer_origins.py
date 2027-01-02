@@ -179,6 +179,8 @@ def test_nothing_is_said_to_have_changed_where_nothing_did(here: World) -> None:
         (1, ("element_invented_new", PRODUCT, "--invented", WHEEL, "It hums")),
         (2, ("element_invented_drop", LAMP)),
         (3, ("element_invented_change", BELL, "--new", "It hums")),
+        (1, ("left_out_change", WICK, "--because", "It smokes")),
+        (1, ("left_out_drop", WICK)),
     ],
 )
 def test_an_origin_that_changed_since_is_told_on_the_card(
@@ -191,6 +193,19 @@ def test_an_origin_that_changed_since_is_told_on_the_card(
             at == number
         )
     assert "comes from changed since the sketch was drawn" in sections(page_of(here))["all"]
+
+
+def test_a_retired_thing_of_an_idea_says_so_in_place_of_its_circle(here: World) -> None:
+    ok(here, "element_retire", WHEEL, *WHY, DECIDED)
+    [box] = [
+        each
+        for each in markup.read(page_of(here)).root.all()
+        if each.get("data-box") == "el-001" and each.get("data-in") == "1"
+    ]
+    assert "Retired. Picks the drink" in box.words
+    assert not [each for each in box.all() if "sketch-layers-sign" in each.classes]
+    assert "retired from the product since the sketch was drawn" in rests(here, 1).words
+    assert "Based on something real" not in sections(page_of(here))["el-001"]
 
 
 def test_research_that_reads_otherwise_than_the_sketcher_was_given_is_told(here: World) -> None:

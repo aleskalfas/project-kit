@@ -35,6 +35,7 @@ from tests.product_development_pages import WINDOWS, amiss_in
 from tests.product_development_world import snapshot
 from tests.test_product_development_browser import shared_browser_in
 from tests.test_product_development_explore_phone import Explorer
+from tests.test_product_development_sketch_layers import with_a_state_in_the_second_picture
 from tests.test_product_development_sketch_page_sizes import FINGER, Window, overlap
 
 PHONE = WINDOWS["phone"]
@@ -213,6 +214,49 @@ def test_the_signs_are_told_apart_in_grey(opens: Opens) -> None:
                 assert sum(apart[65:]) >= 12  # pixels that differ by a quarter of black to white
 
 
+def test_a_box_far_from_its_thing_gives_way_to_a_smaller_one_beside_it(opens: Opens) -> None:
+    """Of eight things, one among the rest has room for its words only across the drawing."""
+    places = [
+        *((1, 460, 440), (2, 320, 240), (3, 480, 120), (4, 20, 420)),
+        *((5, 160, 240), (6, 640, 200), (7, 340, 200), (8, 400, 160)),
+    ]
+    shown = opens(plain_page(places))
+    lines = shown.ask(
+        "() => [...document.querySelectorAll('.sketch-layers-lead')].map(e => e.getTotalLength())"
+    )
+    assert len(lines) == len(places) and max(lines) < 130
+
+
+def test_a_box_holds_four_lines_of_its_words_and_the_card_all_of_them(opens: Opens) -> None:
+    purpose = " ".join(f"Word{number}" for number in range(80))
+    long = Statement(purpose, Backed.TWO, False, "Its sources say so", beside=True)
+    shown = opens(
+        plain_page([(1, 360, 260)], lambda _: {"purpose": purpose, "said": ((None, long),)})
+    )
+    [box] = shown.ask(BOXES)
+    left, top, right, bottom = box["at"]
+    assert box["form"] == "full" and bottom - top < 110 and right - left < 240
+    shown.press(f"{BOX}[data-to='el-001']")
+    seen = (
+        "what => { const e = document.querySelector(what); "
+        "return [e.scrollHeight - e.clientHeight, e.innerText]; }"
+    )
+    hidden, words = shown.ask(seen, f"{CARD} .sketch-layers-rests .sketch-layers-strong")
+    assert hidden <= 1 and "Word79" in words
+
+
+def test_on_paper_a_heading_stays_with_what_it_is_of(opens: Opens, cafe: str) -> None:
+    shown = opens(cafe)
+    shown._tell("Emulation.setEmulatedMedia", media="print")
+    looks = shown.ask(
+        "() => [...document.querySelectorAll('.sketch-layers-group-name')].map(e => "
+        "[getComputedStyle(e).breakAfter, getComputedStyle(e.parentNode).display, "
+        "getComputedStyle(e.closest('.sketch-layers-evidence')).display])"
+    )
+    # A heading in a grid is not kept with the row after it.
+    assert looks and {tuple(each) for each in looks} == {("avoid", "block", "block")}
+
+
 # --- the card, the quotes and the way back --------------------------------------------------------
 
 
@@ -230,6 +274,31 @@ def test_a_tap_leads_to_the_card_to_the_quotes_and_back(opens: Opens, cafe: str)
     assert shown.ask("() => document.activeElement.dataset.to") == "el-001"
     assert shown.ask(f"() => document.activeElement.closest({BOX!r}) !== null")
     assert tried(shown) == []
+
+
+def test_look_at_steps_to_the_first_picture_that_holds_the_doubt(
+    opens: Opens, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    here = with_a_storyboard(tmp_path / "repo", monkeypatch)
+    judged(here)
+    with_a_state_in_the_second_picture(here)
+    shown = opens(page_of(here))
+    at = "() => document.querySelector('.sketch-layers-at').textContent"
+    assert shown.ask(at) == "1 of 2"
+    shown.press(".sketch-layers-head .sketch-layers-tap")
+    shown.press(f"{CARD} .sketch-layers-rests [data-to='el-001']")
+    assert shown.ask(at) == "2 of 2"
+    words = shown.ask("what => document.querySelector(what).innerText", CARD)
+    assert "Order wheel" in words and "It is pressed down" in words
+    cart.until(shown, PLACED)
+    assert shown.ask(LIT, "rect.sketch-layers-lit") == 1
+    box, card = shown.ask(
+        "([box, card]) => [document.querySelector(box).getBoundingClientRect().bottom, "
+        "document.querySelector(card).getBoundingClientRect().top]",
+        [f"{BOX}[data-to='el-001']", CARD],
+    )
+    assert box <= card
+    assert messages(shown) == []
 
 
 def test_each_layer_shows_only_what_is_its_own_and_moves_no_box(opens: Opens, cafe: str) -> None:

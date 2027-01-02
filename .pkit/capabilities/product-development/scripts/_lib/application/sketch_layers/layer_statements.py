@@ -140,7 +140,7 @@ def of(
     judged = _Judged(review, passages)
     general = levels or {}
     told: list[Placed] = [
-        (_stands(each.place, notes), _of_its_level(judged.statement(each), each, general))
+        (stands(each.place, notes), _of_its_level(judged.statement(each), each, general))
         for each in claims
         if not _ASKS.match(each.place)
     ]
@@ -156,7 +156,9 @@ def _of_its_level(said: Statement, claim: Claim, levels: Levels) -> Statement:
     return replace(said, doubtful=True, found=f"{said.found}. {capital(known)}")
 
 
-def _stands(place: str, notes: Mapping[int, frozenset[int]]) -> Stands:
+def stands(place: str, notes: Mapping[int, frozenset[int]]) -> Stands:
+    """What the words at `place` of a proposal are of, where `notes` are the elements each behaviour
+    note involves."""
     note, frame, element = (form.search(place) for form in (_A_NOTE, _IN_A_FRAME, _OF_AN_ELEMENT))
     if note is not None:
         return Stands(notes.get(int(note[1]), frozenset()))

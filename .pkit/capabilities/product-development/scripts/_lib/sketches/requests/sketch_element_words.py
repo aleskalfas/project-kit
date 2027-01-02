@@ -117,6 +117,13 @@ class ElementWords:
         return self._joined(_IN_THE_BOX)
 
     @property
+    def purpose_from(self) -> int | None:
+        """The number of the more general element its purpose is taken over from, None where it is
+        not."""
+        said = (each for each in self.said if each.part in _IN_THE_BOX)
+        return next((each.whose for each in said if each.whose is not None), None)
+
+    @property
     def how_it_works(self) -> str:
         """How the element works, and all else that research says of it, empty where nothing is
         said. What it acts on stands apart, in `placed`."""

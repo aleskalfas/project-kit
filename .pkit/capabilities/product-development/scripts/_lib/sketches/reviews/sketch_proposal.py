@@ -99,9 +99,9 @@ def of(
 ) -> Proposal | None:
     """The proposal of the request `data` of `product`, as the files now stand, by what the product
     keeps of its field, `read_by`. Where a sketch was drawn for it already, `drawn_from` gives the
-    words each element had then, by its number, which stand in place of those it has now; so do
-    those a request not written yet would bring. None for a
-    request that does not show how it was."""
+    words each element had then, by its number, which stand in place of those it has now, and of one
+    it no longer brings; so do those a request not written yet would bring. None for a request that
+    does not show how it was."""
     if requests.shows(data) != requests.HOW_IT_WAS:
         return None
     tree = {
@@ -111,9 +111,11 @@ def of(
     }
     named = tuple(map(_named, requests.real(data)))
     real = {each[requests.NUMBER] for each in named}
+    given = drawn_from or {}
+    # What was drawn stands, though its element was retired or moved out of the branch since.
     of_the_real = {
-        number: (drawn_from or {}).get(number) or sketch_element_words.of(held, data, tree[number])
-        for number in tree
+        number: given.get(number) or sketch_element_words.of(held, data, tree[number])
+        for number in dict.fromkeys((*tree, *given))
         if number in real
     }
     told = (

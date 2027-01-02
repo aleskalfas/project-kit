@@ -33,8 +33,11 @@ function pick(key, from) {
   light();
   if (here.told && !here.gone) drawLines();
   card.querySelector('.sketch-layers-card-name').focus({ preventScroll: true });
-  /* the box stays in sight above the card */
-  const box = boxNow(key)?.getBoundingClientRect(), edge = card.getBoundingClientRect().top - 12;
+  keepInSight();
+}
+/* the box of the open card stays in sight above it */
+function keepInSight() {
+  const box = boxNow(here.picked)?.getBoundingClientRect(), edge = card.getBoundingClientRect().top - 12;
   if (box && box.bottom > edge) scrollBy({ top: Math.min(box.bottom - edge, box.top - 12) });
 }
 
@@ -56,6 +59,9 @@ document.addEventListener('click', event => {
   } else if ('back' in dataset) {
     event.preventDefault();
     backTo(dataset.back);
-  } else if (keyOf(pressed)) pick(keyOf(pressed), pressed);
+  } else if (keyOf(pressed)) {
+    if ('picture' in dataset && dataset.picture !== here.frame) stepTo(frames.indexOf(dataset.picture));
+    pick(keyOf(pressed), pressed);
+  }
 });
 addEventListener('keydown', event => { if (event.key === 'Escape' && here.picked !== null) leave(); });

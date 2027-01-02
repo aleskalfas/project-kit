@@ -10,6 +10,7 @@ from html import escape
 
 from _lib.application.sketch_layers.layer_acts import Acts, Neighbour
 from _lib.application.sketch_layers.layer_document import Document, Frame, Rests, Thing
+from _lib.application.sketch_layers.layer_since import Went
 from _lib.application.sketch_layers.layer_statements import Statement, least_sure_first
 from _lib.common import ids
 from _lib.pages.base.page_text import line, text
@@ -24,14 +25,16 @@ def templates(document: Document) -> str:
     for thing in document.things:
         for frame in thing.frames:
             if thing.has_a_box:
-                made.append(_template("box", thing.key, frame, _box(thing, frame)))
+                made.append(
+                    _template("box", thing.key, frame, _box(thing, frame, evidence=evidence))
+                )
                 made.append(
                     _template("card", thing.key, frame, _of_thing(thing, frame, evidence=evidence))
                 )
     made += [
         _template("card", each.key, each.number, _of_frame(each))
         for each in document.frames
-        if each.said
+        if each.signal is not None
     ]
     if document.signal is not None:
         made.append(_template("card", WHOLE, None, _of_the_whole(document)))
@@ -43,7 +46,7 @@ def _template(what: str, key: str, frame: int | None, held: str) -> str:
     return f'<template data-{what}="{key}" data-in="{at}">{held}</template>'
 
 
-def _box(thing: Thing, frame: int | None) -> str:
+def _box(thing: Thing, frame: int | None, *, evidence: bool) -> str:
     signal = thing.signal(frame)
     sign = (
         layer_signs.of_origin(thing.origin)
@@ -52,8 +55,7 @@ def _box(thing: Thing, frame: int | None) -> str:
     )
     doubtful = ' data-look=""' if signal is not None and signal.look else ""
     signless = "" if sign else ' data-signless=""'
-    idea = "An idea. " if thing.is_an_idea else ""
-    words = f"{idea}{thing.purpose}".strip()
+    words = f"{_opens(thing, evidence=evidence)}{thing.purpose}".strip()
     said = f'<span class="sketch-layers-words" dir="auto">{text(words)}</span>' if words else ""
     return (
         f'<button type="button" class="sketch-layers-box" data-to="{thing.key}"'
@@ -61,6 +63,15 @@ def _box(thing: Thing, frame: int | None) -> str:
         f'<span class="sketch-layers-name">{text(thing.name)}</span>{sign}'
         f'<i class="sketch-layers-more" aria-hidden="true">i</i>{said}</button>'
     )
+
+
+def _opens(thing: Thing, *, evidence: bool) -> str:
+    """What a box says before its thing's words: that it is an idea; or, in a sketch of one, in
+    place of the circle, that it was retired."""
+    if thing.is_an_idea:
+        return "An idea. "
+    retired = thing.gone is not None and thing.gone.went is Went.RETIRED
+    return "Retired. " if retired and not evidence else ""
 
 
 def _of_thing(thing: Thing, frame: int | None, *, evidence: bool) -> str:
@@ -76,6 +87,7 @@ def _of_thing(thing: Thing, frame: int | None, *, evidence: bool) -> str:
             _said(thing.said_in(frame)) or purpose,
             layer_evidence.origin(thing, quotes=False),
             _acts(thing.acts),
+            layer_evidence.gone(thing),
             _changed(thing),
             layer_evidence.research(thing),
             layer_evidence.made_up(thing),
@@ -123,7 +135,11 @@ def _neighbour(each: Neighbour) -> str:
 
 
 def _of_frame(frame: Frame) -> str:
-    rests = _said(frame.said) + _to_the_section(frame.key, evidence=True)
+    rests = (
+        layer_evidence.reworded(frame)
+        + _said(frame.said)
+        + _to_the_section(frame.key, evidence=True)
+    )
     title = f"Picture {frame.number}: {text(frame.caption)}"
     return _card(title, layer_signs.of_signal(frame.signal), rests, rests)
 
@@ -131,22 +147,20 @@ def _of_frame(frame: Frame) -> str:
 def _of_the_whole(document: Document) -> str:
     """What is said of the sketch as a whole, and which of its things and frames to look at."""
     look = [
-        *((each.key, each.name) for each in document.things if _to_look_at(each)),
+        *(_leads_to(each) for each in document.things if each.overall and each.overall.look),
         *(
-            (each.key, f"Picture {each.number}")
+            _leads_to_box(each.key, each.number, f"Picture {each.number}")
             for each in document.frames
             if each.signal is not None and each.signal.look
         ),
     ]
-    buttons = "".join(
-        f'<button type="button" class="sketch-layers-press" data-to="{key}">{text(name)}</button>'
-        for key, name in look
-    )
     rests = "".join(
         [
             *(f"<p>{line(each)}</p>" for each in document.opens if not document.reviewed),
             _said(document.said),
-            f'<div class="sketch-layers-row"><span>Look at:</span>{buttons}</div>' if look else "",
+            f'<div class="sketch-layers-row"><span>Look at:</span>{"".join(look)}</div>'
+            if look
+            else "",
             _to_the_section("all", evidence=True),
         ]
     )
@@ -154,9 +168,21 @@ def _of_the_whole(document: Document) -> str:
     return _card("The sketch as a whole", sign, rests, rests)
 
 
-def _to_look_at(thing: Thing) -> bool:
-    signals = (thing.signal(frame) for frame in thing.frames)
-    return thing.has_a_box and any(each is not None and each.look for each in signals)
+def _leads_to(thing: Thing) -> str:
+    """What leads to the first picture in which the box of `thing` says to look, or to its sources
+    where the doubt is of a picture that does not draw it."""
+    if thing.to_look_at_in:
+        return _leads_to_box(thing.key, thing.to_look_at_in[0], thing.name)
+    way = layer_evidence.anchor(thing.key)
+    return f'<a class="sketch-layers-way" href="#{way}" data-go="">{text(thing.name)}</a>'
+
+
+def _leads_to_box(key: str, picture: int | None, name: str) -> str:
+    at = "" if picture is None else f' data-picture="{picture}"'
+    return (
+        f'<button type="button" class="sketch-layers-press" data-to="{key}"{at}>'
+        f"{text(name)}</button>"
+    )
 
 
 def _card(title: str, sign: str, does: str, rests: str) -> str:
