@@ -46,6 +46,9 @@ reads through an `Env` (`env.py`). This module builds the real one from a projec
   role's value, and each step of an order the scene paints, spread from the combination's
   own ends (`colours_at`, DEC-032 point 5), with each colour's gradients beside its plain
   colour, which the document of values leaves out (DEC-095 point 7).
+- **A picture or a drawing of an asset folder** is read by the project's `assets`
+  (`asset_files.AssetFiles`), where the content or a component of the piece names one
+  (DEC-101 point 2).
 - **The findings record's key** (`findings_key_sources`) is worked out here from the
   current files, under form 1.
 """
@@ -75,6 +78,8 @@ from _lib import (
     tokens,
     values,
 )
+from _lib.asset_files import AssetFiles
+from _lib.assets import is_asset
 from _lib.copies import DRAFT
 from _lib.env import MissingFont, PictureInfo, UnknownConcept, UnreadableComponent
 from _lib.files import FileError, read_bound, refuse_links, without_binding
@@ -588,9 +593,19 @@ class Project:
 
     Raises Refused when the lock lacks the foundations, the brand or a notation, or the
     piece names a mode its brand lacks; `tokens.TokenError`, carrying its findings, when
-    the foundations' declarations or the brand cannot be read."""
+    the foundations' declarations or the brand cannot be read.
 
-    def __init__(self, piece: Piece, lock: Mapping[str, str], held: Held) -> None:
+    `assets` reads the asset folders: the project's own unless given, as for a location a command
+    built elsewhere, which holds none (`before_after`)."""
+
+    def __init__(
+        self,
+        piece: Piece,
+        lock: Mapping[str, str],
+        held: Held,
+        *,
+        assets: AssetFiles | None = None,
+    ) -> None:
         # Each name and version of the lock becomes a segment of a path below the library
         # folder, so a lock that holds anything else is refused before any is read. The
         # check reports such a lock as a finding first (`lock-version`).
@@ -603,6 +618,7 @@ class Project:
         self.piece = piece
         self.lock = dict(lock)
         self.held = held
+        self.assets = assets or AssetFiles(piece.root, piece.location, final=piece.final)
         self.root = piece.root
         self.location = piece.location
         locked = {
@@ -645,7 +661,7 @@ class Project:
         self.size_keys = sorted(set(self._size_keys.values()), key=keys.key_order)
         self._drawn_at(piece)
         self._values: dict[str, Any] | None = None
-        self._gradients: dict[str, dict[str, Mapping[str, gradients.Gradient]]] | None = None
+        self._beside: dict[str, dict[str, Mapping[str, Any]]] | None = None
         self.env = ProjectEnv(self)
         drawn = brand_drawings(self.brand)
         self.drawings = drawn.drawings
@@ -732,32 +748,32 @@ class Project:
             self._values = values.document(self.brand, self.combinations, self.lock)
         return self._values
 
-    def colour_gradients(self) -> dict[str, dict[str, Mapping[str, gradients.Gradient]]]:
-        """The gradients of each colour role that holds one in some combination the piece names,
-        by the role, then by the key, as the brand gives them, computed once. They come with
-        each scene, never from the document of values, which holds the plain colour alone
-        (DEC-095 point 7)."""
-        if self._gradients is None:
+    def beside_colours(self) -> dict[str, dict[str, Mapping[str, Any]]]:
+        """What lies beside the plain colour of each role that holds a gradient or the brand's glass
+        in some combination the piece names, by the role, then by the key, as the brand gives it
+        (`tokens.Brand.beside`), computed once. It comes with each scene, never from the document
+        of values, which holds the plain colour alone (DEC-095 point 7, DEC-100 point 3)."""
+        if self._beside is None:
             found = {
                 path: {
-                    key: self.brand.gradients_of(path, combination)
+                    key: self.brand.beside(path, combination)
                     for key, combination in zip(self.keys, self.combinations, strict=True)
                 }
                 for path, token in self.values()["tokens"].items()
                 if token["type"] == "color"
             }
-            self._gradients = {path: held for path, held in found.items() if any(held.values())}
-        return self._gradients
+            self._beside = {path: held for path, held in found.items() if any(held.values())}
+        return self._beside
 
     def colours(self) -> dict[str, dict[str, Any]]:
         """The value of each colour role of the brand in each combination the piece names, by the
-        role, then by the key, with its gradients beside its plain colour."""
-        lit = self.colour_gradients()
+        role, then by the key, with its gradients and its glass beside its plain colour."""
+        beside = self.beside_colours()
         return {
             path: token["values"]
-            if path not in lit
+            if path not in beside
             else {
-                key: gradients.beside(value, lit[path][key])
+                key: gradients.beside(value, beside[path][key])
                 for key, value in token["values"].items()
             }
             for path, token in self.values()["tokens"].items()
@@ -1120,14 +1136,18 @@ class ProjectEnv:
         return _picture_info(self.records[output])
 
     def picture_file(self, holder: str, name: object, *, named: str, where: str) -> pictures.Judged:
-        judged = self._folder(holder).judge(name, named=named, file="", where=where)
+        judged = self._holding(holder, name).judge(name, named=named, file="", where=where)
         if judged.picture is None:
             said = [f"{f.message} — {f.fix}" if f.fix else f.message for f in judged.findings]
             self.refused[holder, str(name)] = "; ".join(said) or "it cannot be read"
         return judged
 
     def drawing(self, holder: str, name: object, *, named: str, where: str) -> drawing_files.Judged:
-        judged = drawing_files.judge(self._folder(holder), name, named=named, file="", where=where)
+        holding = self._holding(holder, name)
+        if isinstance(holding, AssetFiles):
+            judged = holding.drawing(str(name), named=named, file="", where=where)
+        else:
+            judged = drawing_files.judge(holding, name, named=named, file="", where=where)
         if judged.drawing is None:
             said = [f"{f.message} — {f.fix}" if f.fix else f.message for f in judged.findings]
             why = "; ".join(said) or "it cannot be read"
@@ -1135,8 +1155,22 @@ class ProjectEnv:
         return judged
 
     def drawing_path(self, holder: str, name: str) -> Path:
-        """Where the drawing `name` of `holder` lies."""
-        return self._folder(holder).holder / pictures.FOLDER / name
+        """Where the drawing `name` of `holder` lies, or the 3D scene's file of the piece."""
+        return self._holding(holder, name).file(name)
+
+    def code_file(self, name: str, *, named: str) -> bytes | Finding:
+        """The bytes of the 3D scene's file `name` of the piece's `pictures/`, which `named` gives
+        in words, found as a picture file is; or why it cannot be read."""
+        folder = self._folder(PIECE)
+        return folder.unheld(name, named=named, file="", where="") or folder.bytes_of(name)
+
+    def _holding(self, holder: str, name: object) -> pictures.Folder | AssetFiles:
+        """What holds the file `name` of `holder`: the project's asset folders, where the piece
+        names one of theirs, else the `pictures/` folder of `holder`. A library names only files of
+        its own version, so a name with a `/` is none there (DEC-101 point 2)."""
+        if holder == PIECE and is_asset(name):
+            return self._project.assets
+        return self._folder(holder)
 
     def _folder(self, holder: str) -> pictures.Folder:
         """The `pictures/` folder of the piece, where `holder` is `piece`, else of the version
@@ -1178,16 +1212,16 @@ class ProjectEnv:
         for element in _images(scene.get("children", [])):
             trace = str(element.get("id"))
             if "output" in element:
-                variant = self._variant(str(element["output"]), key)
+                variant = self._variant(element, key)
                 if variant is not None:
                     found[trace] = seam.Shown(variant, pictures.kind_named(variant.name))
             elif "file" in element:
                 holder = str(element.get("library", PIECE)).partition("@")[0]
                 name = str(element["file"])
-                read = self._folder(holder).judge(name, named="", file="", where="").picture
+                holding = self._holding(holder, name)
+                read = holding.judge(name, named="", file="", where="").picture
                 if read is not None:
-                    file = self._folder(holder).holder / pictures.FOLDER / name
-                    found[trace] = seam.Shown(file, read.kind)
+                    found[trace] = seam.Shown(holding.file(name), read.kind)
             elif "role" in element:
                 shown = self._role_file(str(element["role"]), key)
                 if shown is not None:
@@ -1207,19 +1241,21 @@ class ProjectEnv:
         read = folder.judge(name, named="", file="", where="").picture
         if read is None:
             return None
-        return seam.Shown(folder.holder / pictures.FOLDER / name, read.kind)
+        return seam.Shown(folder.file(name), read.kind)
 
-    def _variant(self, output: str, key: str) -> Path | None:
-        """The file of the variant of the produced output `output` that serves the
-        combination `key`; None where the engine read no record of it, or its record maps
-        `key` to no variant."""
+    def _variant(self, element: Mapping[str, Any], key: str) -> Path | None:
+        """The file of the variant of the produced output the image `element` shows that serves
+        the combination `key`; None where the engine read no record of it, its record maps
+        `key` to no variant, or the image does not show that variant, as where it draws other
+        words than the title it stands for."""
+        output = str(element["output"])
         record = self.records.get(output)
         if record is None:
             return None
         combinations = record.get("combinations")
         variant = combinations.get(key) if isinstance(combinations, Mapping) else None
         entry = record["variants"].get(variant)
-        if not isinstance(entry, Mapping):
+        if not isinstance(entry, Mapping) or variant not in element.get("variants", {variant}):
             return None
         return self._project.piece.folder / PRODUCED / output / entry["file"]
 
@@ -1642,6 +1678,11 @@ def _picture_info(record: Mapping[str, Any]) -> PictureInfo:
             for key, variant in record["variants"].items()
         },
         points={point: dict(places) for point, places in record["points"].items()},
+        words={
+            key: str(variant["title"])
+            for key, variant in record["variants"].items()
+            if "title" in variant
+        },
     )
 
 
@@ -1694,6 +1735,7 @@ class Fit:
         self.components: dict[Path | None, tuple[dict[str, Any] | None, str | None]] = {}
         self.pictures: dict[str, PictureInfo | str] = {}
         self.folders: dict[Path, pictures.Folder] = {}
+        self.assets = AssetFiles(piece.root, piece.location)
         self.declared: dict[Path, dict[str, tokens.Axis]] = {}
         self.modifiers: dict[Path, dict[str, tuple[str, ...]]] = {}
         self._placed: dict[frozenset[str], _Placed] = {}
@@ -1956,6 +1998,8 @@ class _FitEnv:
         """A picture file of the piece or of a version of the combination, each folder read
         once across the combinations; none of a library the combination holds no version of.
         Whether it is drawn changes no item's place, so its findings are left to the scenes."""
+        if holder == PIECE and is_asset(name):
+            return self._fit.assets.judge(str(name), named=named, file="", where=where)
         if holder == PIECE:
             folder = self._fit.piece.folder
         elif holder in self._versions:
@@ -2001,16 +2045,16 @@ def colours_at(
     document: Mapping[str, Any],
     key: str,
     scene: Mapping[str, Any] | None = None,
-    lit: Mapping[str, Mapping[str, Mapping[str, gradients.Gradient]]] | None = None,
+    beside: Mapping[str, Mapping[str, Mapping[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     """The value of each colour role of a values document in the combination `key`; and,
     given a `scene` (`Scene.to_dict()`), of each step of an order it paints, by the step's
     name, spread from that combination's own ends. A step's value comes with the scene,
-    never from the document (DEC-032 point 5), and so do the gradients `lit` gives beside the
-    plain colours, by the role and the key (`Project.colour_gradients`,
-    DEC-095 point 7)."""
+    never from the document (DEC-032 point 5), and so does what `beside` gives beside the plain
+    colours, by the role and the key (`Project.beside_colours`, DEC-095 point 7, DEC-100
+    point 3)."""
     colours = {
-        path: gradients.beside(token["values"][key], (lit or {}).get(path, {}).get(key, {}))
+        path: gradients.beside(token["values"][key], (beside or {}).get(path, {}).get(key, {}))
         for path, token in document["tokens"].items()
         if token["type"] == "color"
     }
@@ -2037,8 +2081,9 @@ def drawn(
     each combination, the picture each image of that language's scene shows there
     (`ProjectEnv.handed`), and among its colours the value of each step of an order the
     scene paints, spread from that combination's ends (`colours_at`, DEC-032 point 5), and each
-    colour's gradients, cut into plain sRGB stops (`gradients.handed`, DEC-095 point 7). Beside
-    them it is handed the layers of each shadow the brand gives there (DEC-098 point 5).
+    colour's gradients, cut into plain sRGB stops (`gradients.handed`, DEC-095 point 7), and its
+    glass (DEC-100 point 3). Beside them it is handed the layers of each shadow the brand gives
+    there (DEC-098 point 5).
 
     A format the renderer's declaration names under `holds-modes` takes its keys in one call
     for each file, grouped by the signal pairs it names there (`files_of`, DEC-023 points 1
@@ -2060,7 +2105,7 @@ def drawn(
         held = files_of(project.combinations, project.brand.axes, pairs)
         groups = [group for group in held if any(key in asked for key in group)]
     document = project.values()
-    lit = project.colour_gradients()
+    beside = project.beside_colours()
     scenes = {
         (language, result.scene.size_key): result.scene.to_dict() for language, result in results
     }
@@ -2074,7 +2119,7 @@ def drawn(
                 made = implementation.render(
                     scene,
                     key=group[0],
-                    colours=gradients.handed(colours_at(document, group[0], scene, lit)),
+                    colours=gradients.handed(colours_at(document, group[0], scene, beside)),
                     font_file=project.brand.font_file,
                     pictures=project.env.handed(scene, group[0]),
                     shadows=project.brand.shadows_at(combinations[group[0]]),
@@ -2086,7 +2131,7 @@ def drawn(
                     form=renderer if form is None else form,
                     keys={key: combinations[key] for key in group},
                     colours={
-                        key: gradients.handed(colours_at(document, key, scene, lit))
+                        key: gradients.handed(colours_at(document, key, scene, beside))
                         for key in group
                     },
                     font_file=project.brand.font_file,
@@ -2164,10 +2209,12 @@ def findings_key_sources(
     piece: Piece,
     lock: Mapping[str, str],
     fonts: Sequence[Path],
+    assets: Mapping[str, str],
 ) -> dict[str, Any]:
     """What `fingerprint.findings_key_inputs` and `export_inputs` read, form 1: the piece's
-    files as git sees them, every file of each locked version the project holds, and the
-    fonts of the location's `fonts/` that were read."""
+    files as git sees them, every file of each locked version the project holds, the fonts of
+    the location's `fonts/` that were read, and `assets`, the hash of each file of an asset
+    folder that was, by the name the piece gives it."""
     files = [root / rel for rel in listed_files(root, piece.rel)]
     versions = {}
     for library, text in lock.items():
@@ -2178,7 +2225,13 @@ def findings_key_sources(
         folder = held.folders.get(library, {}).get(version)
         if folder is not None:
             versions[library] = (text, folder, held.files(library, version))
-    return {"piece": piece.folder, "files": files, "versions": versions, "fonts": list(fonts)}
+    return {
+        "piece": piece.folder,
+        "files": files,
+        "versions": versions,
+        "fonts": list(fonts),
+        "assets": assets,
+    }
 
 
 def recorded_fonts(root: Path, location: str, recorded: Mapping[str, Any]) -> list[Path]:

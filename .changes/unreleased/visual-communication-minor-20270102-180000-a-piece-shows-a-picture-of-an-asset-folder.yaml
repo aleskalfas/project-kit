@@ -1,0 +1,17 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  A piece shows a picture your product uses, with no copy of it
+  (visual-communication DEC-101; #4459). Name a folder under `assets` in the
+  configuration, such as `product: src/assets`. Then a field of the content, or
+  an image of the piece's own component, names a PNG or a JPEG there by the
+  folder's name and its path, such as `product/screens/Logo@2x.png`, and the
+  component may name an SVG so too. A name with no `/` means what it meant. An
+  export counts each such file among its inputs, by that name, so a published
+  page whose picture your product changed is named and asks for attention, and
+  fails nothing: `current-copy-stale-by-asset`. A file that is missing, or that
+  no output draws right, fails where the piece names it. A lock's move stops on
+  such a change until `--edited asset:<name>` names it. The before-and-after
+  draws such files on both sides.

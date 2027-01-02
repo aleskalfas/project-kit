@@ -47,9 +47,10 @@ from typing import Any, NoReturn
 
 #: How long the browser has to start, for one call, and to close, in seconds. A start after an
 #: update is the slowest. A page's image is the longest call: a tall page takes a second or two.
+#: Chrome closes at once, or waits ten seconds of its own first and then closes by itself.
 START_SECONDS = 60.0
 CALL_SECONDS = 30.0
-CLOSE_SECONDS = 10.0
+CLOSE_SECONDS = 30.0
 
 #: Where Chrome and Chromium install themselves, then the names they go by on the PATH.
 PLACES: Mapping[str, tuple[str, ...]] = {
@@ -167,16 +168,23 @@ def _runnable(path: Path) -> bool:
 
 @contextlib.contextmanager
 def running(
-    program: Path, folder: Path, width: float, scale: float, *, forced: bool = False
+    program: Path,
+    folder: Path,
+    width: float,
+    scale: float,
+    *,
+    forced: bool = False,
+    kind: type[Started] | None = None,
 ) -> Iterator[Started]:
     """`program` started for as long as the block runs, its window `width` px wide, at `scale`
-    device pixels to a px; `forced` is whether it forces its colours. Its throwaway folder lies
+    device pixels to a px; `forced` is whether it forces its colours, and `kind` the kind of
+    start, where it is not `Started` itself. Its throwaway folder lies
     under `folder`, which is made where it is missing, and which keeps nothing of this run. Raises
     Stopped where it does not start, or does not close by itself."""
     folder.mkdir(parents=True, exist_ok=True)
     place = Path(tempfile.mkdtemp(prefix="browser-", dir=folder))
     try:
-        started = Started(program, place, width, scale, forced=forced)
+        started = (kind or Started)(program, place, width, scale, forced=forced)
         try:
             yield started
         except BaseException:
@@ -191,6 +199,9 @@ def running(
 class Started:
     """A browser this module started, and the one tab it reads in. `place` is its throwaway
     folder, where a caller lays a file of its own to open."""
+
+    #: What this kind of start asks of the browser, beside its profile, window and scale.
+    flags: tuple[str, ...] = FLAGS
 
     def __init__(
         self, program: Path, place: Path, width: float, scale: float, *, forced: bool = False
@@ -208,7 +219,7 @@ class Started:
         self._loaded: set[str] = set()
         self._ended = False
         flags = [
-            *FLAGS,
+            *self.flags,
             *((FORCING,) if forced else ()),
             f"--user-data-dir={place / PROFILE}",
             f"--force-device-scale-factor={scale:g}",

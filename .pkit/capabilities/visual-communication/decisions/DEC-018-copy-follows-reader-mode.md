@@ -148,7 +148,7 @@ The SVG renderer's declaration names this format with the signal pairs it reads 
 ### 7. This capability answers for the freshness of what it renders
 
 - **The rule is living-docs'.** What renders an image a page shows answers for whether it is fresh. That fits any producer, so it lands in living-docs' record with its reason (Implications). A page anchors what produced the image, and a change there flags the page ([living-docs:DEC-002-visual-elements] point 4).
-- **Here.** The accepted records already say how this capability answers. A published piece's stale current copy fails (DEC-006 point 8). Once its piece leaves that state, no check holds the copy (DEC-017 point 5).
+- **Here.** The accepted records already say how this capability answers. A published piece's stale current copy fails, or asks for attention where only an asset folder's file changed (refinement per [visual-communication:DEC-101-assets] point 5), (DEC-006 point 8). Once its piece leaves that state, no check holds the copy (DEC-017 point 5).
 - **What stays open.** A shared way to configure renderers waits for a project that runs two (COR-007).
 
 ## Rationale

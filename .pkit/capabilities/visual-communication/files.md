@@ -56,6 +56,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/comparison.py
         - .pkit/capabilities/visual-communication/scripts/_lib/tokens.py
         - .pkit/capabilities/visual-communication/scripts/_lib/gradients.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/glass.py
         - .pkit/capabilities/visual-communication/scripts/_lib/shadows.py
         - .pkit/capabilities/visual-communication/scripts/_lib/shadow_laying.py
         - .pkit/capabilities/visual-communication/scripts/_lib/pictures.py
@@ -130,6 +131,25 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/svg_drawings.py
         - .pkit/capabilities/visual-communication/scripts/_lib/drawing_styles.py
         - .pkit/capabilities/visual-communication/scripts/_lib/component_drawings.py
+        - .pkit/capabilities/visual-communication/scripts/fetch-three.py
+        - .pkit/capabilities/visual-communication/scripts/save-model.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/assets.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/asset_files.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/models.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/saved_models.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/three_pins.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/shut_browser.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scene_outputs.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/draw.js
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/save.js
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/objects.js
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/materials.js
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/runtime.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/pins/three-187.json
+        - .pkit/capabilities/visual-communication/scripts/_lib/plugins/made_scene.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/title_letters.py
+        - tests/test_visual_communication_made_scene_browser.py
+        - tests/test_visual_communication_assets.py
       record:
         - visual-communication:DEC-001#3
         - visual-communication:DEC-001#5
@@ -308,6 +328,21 @@ pkit:
         - visual-communication:DEC-098#3
         - visual-communication:DEC-098#4
         - visual-communication:DEC-098#5
+        - visual-communication:DEC-099#1
+        - visual-communication:DEC-099#2
+        - visual-communication:DEC-099#3
+        - visual-communication:DEC-099#4
+        - visual-communication:DEC-099#5
+        - visual-communication:DEC-101#1
+        - visual-communication:DEC-101#2
+        - visual-communication:DEC-101#3
+        - visual-communication:DEC-101#4
+        - visual-communication:DEC-101#5
+        - visual-communication:DEC-101#6
+        - visual-communication:DEC-100#1
+        - visual-communication:DEC-100#2
+        - visual-communication:DEC-100#3
+        - visual-communication:DEC-100#4
       artefact:
         - .pkit/cli/README.md#validate
         - .pkit/permissions/README.md#the-agent-workspace
@@ -327,6 +362,7 @@ Where a project's visual work lies, what each of its files holds, and who writes
 - [A series](#a-series)
 - [Picture files](#picture-files)
 - [Drawings](#drawings)
+- [3D scenes](#3d-scenes)
 - [The library folder](#the-library-folder)
 - [Brands](#brands)
 - [Notations](#notations)
@@ -339,7 +375,7 @@ The *location* is the one folder of the repository that holds the project's visu
 
 ### Where it is recorded
 
-The capability's configuration, `.pkit/capabilities/visual-communication/project/config.yaml`, records the location under the key `location`, as a path relative to the repository's top. Beside it, the configuration may name a browser ([The browser](#the-browser)), and holds nothing else. A command records the location the first time it writes there, so a later change of the default moves no recorded location (DEC-002 point 1). A configuration as a command creates it:
+The capability's configuration, `.pkit/capabilities/visual-communication/project/config.yaml`, records the location under the key `location`, as a path relative to the repository's top. Beside it, the configuration may name a browser ([The browser](#the-browser)) and folders of assets ([Asset folders](#asset-folders)), and holds nothing else. A command records the location the first time it writes there, so a later change of the default moves no recorded location (DEC-002 point 1). A configuration as a command creates it:
 
 ```yaml
 pkit_schema: visual-communication:config
@@ -367,7 +403,7 @@ The commands list the location's files as git sees them: tracked files, and untr
 
 ### The browser
 
-The configuration may name the browser of the viewing step and of a drawing's picture, under the key `browser`, in place of the first browser it finds (DEC-020 point 7). Name a pinned build this way, for one:
+The configuration may name the browser of the viewing step and of the pictures of drawings and 3D scenes, under the key `browser`, in place of the first browser it finds (DEC-020 point 7). Name a pinned build this way, for one:
 
 ```yaml
 browser: ~/browsers/chromium/chrome
@@ -377,9 +413,26 @@ browser: ~/browsers/chromium/chrome
 - **Only here.** No flag and no environment variable names a browser. A command starts that program with no prompt, so the choice lies in a file the project reviews.
 - **No command writes it.** Write the line by hand, and remove it to go back to the first browser found.
 
+### Asset folders
+
+An *asset* is a plain file that visual work and the product may both use, such as a 3D model of a ship. It lies in a folder the configuration names under `assets`, each line a name and a folder from the repository's top (DEC-101 point 1):
+
+```yaml
+assets:
+  product: src/assets
+```
+
+- **An asset is named** by its folder's name, then its path there, as its owner named it: `product/ships/tug.glb` is the file `src/assets/ships/tug.glb`. So moving the folder changes one line here, and no piece.
+- **`shared` is always there.** Where no line gives it a folder, it is `assets/` in the location. The designer, and the command that saves a model, write only in this folder. Every other folder is only read.
+- **Where a folder may lie.** Anywhere a location may, or in a folder of its own in the location. It may not hold the location, lie inside another asset folder, or lie in `libraries/`, `pieces/`, `series/`, `code/` or `fonts/` there. Two names may give one folder.
+- **`shared` outside the location** needs a line in the designer's grant. Until it has one, the check names the line to add, and fails nothing.
+- **How you arrange a folder is yours.** No rule says how to name or sort its files, nor which of two densities a piece shows: a piece shows the file it names.
+- **What a piece shows from one.** A PNG or a JPEG, which its content or its own component names ([Picture files](#picture-files)); an SVG, which its own component names ([Drawings](#drawings)); and a 3D model ([3D models](#3d-models)). A library's component names none, since a library's version holds all it shows.
+- **Your product may change one.** A published page that shows a changed picture or drawing is named, asks for attention and fails nothing. A page that no longer draws right fails, and so does a file that is missing (DEC-101 point 5).
+
 ## What the location holds
 
-The location holds five folders: `libraries/`, the library folder; `pieces/`, one folder for each piece; `series/`, one file for each series ([A series](#a-series)); `code/`, one file for each declaration of code; and `fonts/`, the fonts a brand names by their hash. What people write lies apart from what commands rewrite (DEC-002 point 5). No command changes a content file, what a brief, a brand's brief or a house style says, or a declaration, save the places a piece writes that `pkit visual move` rewrites, as a diff the person reviews (DEC-084 point 6). Two commands write a new piece's files, each into a folder of its own and never over a file: `pkit visual new` stamps a piece's first files from a person's choices ([A piece](#a-piece)), and `pkit visual take-up` copies a final piece ([The lock](#the-lock)). Seven commands change the library folder, and no other does:
+The location holds six folders: `libraries/`, the library folder; `pieces/`, one folder for each piece; `series/`, one file for each series ([A series](#a-series)); `code/`, one file for each declaration of code; `fonts/`, the fonts a brand names by their hash; and `assets/`, the files several pieces share, unless the configuration puts them elsewhere ([Asset folders](#asset-folders)). What people write lies apart from what commands rewrite (DEC-002 point 5). No command changes a content file, what a brief, a brand's brief or a house style says, or a declaration, save the places a piece writes that `pkit visual move` rewrites, as a diff the person reviews (DEC-084 point 6). Two commands write a new piece's files, each into a folder of its own and never over a file: `pkit visual new` stamps a piece's first files from a person's choices ([A piece](#a-piece)), and `pkit visual take-up` copies a final piece ([The lock](#the-lock)). Seven commands change the library folder, and no other does:
 
 - **`pkit visual add`** changes the copies of a library the capability ships (DEC-013 point 5). It copies a version the capability ships, whole, into a folder of its own. It writes over a version the library folder holds only to bring a copy not yet released up to what the capability ships under its number, or to restore a released copy to its hash. No install, sync or upgrade of the capability writes in the location, so a shipped library reaches it only through this command (DEC-003 point 5).
 - **`pkit visual start`** starts a library of the project's own at a place: it writes the library's first version, not released, into a folder of its own, making each owner on the way that is new (DEC-084 point 6). Where the brand it starts gives a brand that stays another base by the folders, it rewrites the base each version of that brand not released names, or, for a brand switched on purpose, writes its next major version on the new base ([The library folder](#the-library-folder)).
@@ -409,6 +462,7 @@ The table names the schema each file binds to (see [The binding](#the-binding)),
 | `pieces/<piece>/brief.yaml` | `brief` | a person ([The brief](#the-brief)); `pkit visual new` stamps it holding its binding alone |
 | `pieces/<piece>/components/<component>.yaml` | `component` | a person, or a script of the project's own (DEC-001 point 8) |
 | `pieces/<piece>/pictures/<file>`, a picture file or a drawing | none: a PNG or a JPEG ([Picture files](#picture-files)), or a drawing's SVG ([Drawings](#drawings)) | a person |
+| `pieces/<piece>/pictures/<scene>.js`, a 3D scene | none: three.js code ([3D scenes](#3d-scenes)) | a person |
 | `pieces/<piece>/produced/<output>/record.yaml`, and a PNG or a JPEG for each variant | `produced-record` | `pkit visual produce` |
 | `pieces/<piece>/findings.yaml` | `findings` | `pkit visual render`, of a piece that is not final; `pkit visual upgrade` |
 | `pieces/<piece>/exports.yaml` | `exports` | `pkit visual export` and `pkit visual upgrade`; `pkit visual mark-final` adds the version handed out |
@@ -418,6 +472,7 @@ The table names the schema each file binds to (see [The binding](#the-binding)),
 | `series/<name>.yaml` | `series` | a person; `pkit visual series` makes it, puts a piece into it, moves one within it, takes one out, follows a piece's rename and writes its pins back from the records of exports, rewriting `pieces` alone; `pkit visual mark-final`, which writes a final piece's pin ([A series](#a-series)) |
 | `code/<name>.yaml` | `code` | a person |
 | `fonts/<file>` | none | a person, who commits the font |
+| `assets/<path>` | none: a 3D model's is glTF, as `.glb` ([3D models](#3d-models)) | a person; `pkit visual save-model` writes a model made in three.js |
 
 The code that `pkit visual write-code` writes lies where its declaration names, with its record beside it, and never in the library folder, `pieces/`, `series/` or `code/`: a declaration whose `out` lies in one of them is refused ([The declaration](outputs.md#the-declaration) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). A writer that writes a folder of its other files writes it beside that code. A component's file is described in *Components*; produced pictures, exports, a current copy, declarations of code and the code itself in *What is made from a piece*; `findings.yaml` in *What the check reports*.
 
@@ -458,6 +513,8 @@ It removes each folder whole, then takes each entry out of the list as text ([Th
 - `exports/<series>/`: those files of the pieces of a series, which share one folder named by the series ([A series](#a-series));
 - `before-after/<piece>/`: a piece's scenes drawn around a change to its lock's versions, in `before/` without the change and in `after/` with it;
 - `drawings/<name>/`: a drawing shown alone, by `pkit visual produce --drawing`;
+- `small/<piece>/`: the small previews of a piece's 3D scenes, by `pkit visual produce --small`;
+- `three/<pin>/`: the files of three.js that draw 3D scenes, which `pkit visual fetch-three` keeps;
 - `handover/<piece>/`: what `pkit visual produce` hands a producer, and what the producer writes, until the command keeps it in the piece's folder;
 - `look/<piece>/`: the images, the frames and the report `pkit visual look` writes;
 - `reviews/<piece>/`: the reviewer's report of each reading, kept whole in `reading-<n>.md` by a person or a session that dispatched the reviewer ([Where the review's reports are kept](outputs.md#where-the-reviews-reports-are-kept) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
@@ -499,7 +556,8 @@ Where a choice of design is open, the designer draws two or three *variants* of 
 | concept | `<notation>/<concept>` | a concept of a notation, read with the notation; never a version |
 | version | `X.Y.Z`, X at least 1 | a library version |
 | release | `X.Y.Z` | a release of the capability |
-| bare name | `^[a-z][a-z0-9-]*`, then `.png`, `.jpg` or `.jpeg` | a picture file, by its file name alone ([Picture files](#picture-files)); with `.svg`, a drawing, which only a component's image part names ([Drawings](#drawings)) |
+| bare name | `^[a-z][a-z0-9-]*`, then `.png`, `.jpg` or `.jpeg` | a picture file, by its file name alone ([Picture files](#picture-files)); with `.svg`, a drawing, which only a component's image part names ([Drawings](#drawings)); with `.js`, a 3D scene, which only an image part of a piece's own component names ([3D scenes](#3d-scenes)) |
+| asset | an asset folder's name, `/`, then the file's path there, with no `\`, `*`, `?`, `[` or control character, no empty name, and no `.` or `..` | a file in an asset folder ([Asset folders](#asset-folders)) |
 
 So a name holds no `.`, `/` or `#`, and starts with a letter, so YAML never reads it as a number. Nor is a name or an id a word that a YAML reader takes for a yes or a no, or for nothing, such as `no`, `on` or `null`, so either keeps its meaning wherever it is written unquoted, as a key or as a value. The schemas and the commands refuse the same words. The names that enter a token path or a key take the name shape, so a code writer can spell them in code (DEC-004 point 4). A state's name, an option's name and its words take it too, so none holds `_`, and a case's id splits one way ([A catalogue's cases](#a-catalogues-cases)).
 
@@ -643,7 +701,7 @@ A library moves no lower than the version the lock names while versions at or ab
 - **Nothing to move.** It would propose the lock the piece holds, and the version that wrote the copy was made under that lock. It says so and writes nothing.
 - **An edit since the copy.** It compares the piece with the version that wrote its copy, reading "changed" as marking final does. It also leaves out the files of the lock's library versions, so a version gone from the project stops nothing. It stops, naming each input that changed.
   - The plain way on is an export under the lock the copy holds. The run then finds no edit.
-  - Where the edit needs the move, `--edited <input>` names each input. A file goes by its path in the piece's folder, a font as the refusal writes it.
+  - Where the edit needs the move, `--edited <input>` names each input. A file goes by its path in the piece's folder, a font or a file of an asset folder as the refusal writes it, such as `asset:product/logo.png`.
   - An input nobody named still stops, and the run prints the line that names them all.
 - **A stale picture.** Under the moved lock a picture may read other values. The run stops, naming each output and what changed. It runs no program, since a program reads under the lock the piece holds.
   - `--use-stale <output>` carries the picture as it is. The picture and the copy made over it ask for attention until they are made again.
@@ -664,7 +722,7 @@ A library moves no lower than the version the lock names while versions at or ab
 - **Who says it.** The render of a draft that is not pinned says it, and so does `pkit visual upgrade`. An upgrade also says it where the lock its copy was made under names another brand. `pkit visual mark-final` says it where the lock it puts back names another brand than the lock it replaces.
 - **The before-and-after says it too,** looking ahead or back, wherever its two locks name different brands. So a reviewer of a lock written by hand reads it there.
 - **What it names,** in each language, each with its image's trace id (*Trace ids* in *Components*):
-  - each picture file of the piece a scene shows, whether the content or a local component names it ([Picture files](#picture-files));
+  - each picture file of the piece a scene shows, whether the content or a local component names it, and whether it lies in `pictures/` or in an asset folder ([Picture files](#picture-files));
   - each picture role a part shows that the new brand gives no file, though the part is not drawn ([Picture roles](#picture-roles)).
 - **At some sizes alone.** One shown or left out at some keys over the size axes alone names those keys ([Keys of combinations](#keys-of-combinations)).
 - **What it leaves out.** A library's own file is part of the form its releaser chose for every brand. A produced picture is no picture file.
@@ -697,7 +755,7 @@ caption: The flow.
 - **A page of a top whose layouts are its pages' forms** is a mapping in the list the top marks as holding its pages, `slides` for the foundations' `deck`. It names one of the top's layouts with `layout`, and holds that layout's slots and the reserved keys, nothing else: `{id: cover, layout: cover, title: Building with AI}`. Or it names the component that draws it with `use`, and its other keys are that component's. Every page names one or the other, and none takes a layout by default (DEC-010 point 5). How a layout declares its slots is in *Components*.
 - **A catalogue's list,** the list the top marks as its catalogue's, `components` for the foundations' `catalogue`, holds the components the catalogue draws. What its items and its component field give is in [A catalogue's cases](#a-catalogues-cases).
 - **`use: piece/<name>`** names a local component, `components/<name>.yaml` in the piece's folder.
-- **A picture file** of the piece is named by its bare name, in a field an image shows, such as `photo: team.jpg` ([Picture files](#picture-files)). Each language names its own file, as it gives its own text. A picture every language shows is named in each content file.
+- **A picture file** of the piece is named by its bare name, in a field an image shows, such as `photo: team.jpg` ([Picture files](#picture-files)), and one of an asset folder by its asset's name ([Asset folders](#asset-folders)). Each language names its own file, as it gives its own text. A picture every language shows is named in each content file.
 - **An option** takes one word from the list the component declares, such as `spacing: wide` on `tests/steps`. An option that names an item takes `{item: <id>}`, or `{item: <id>, point: <name>}` for a point the item exposes.
 - **A tie's ends.** In a list of ties, every item is a tie, and gives both of its list's end fields (DEC-011 points 1 to 3). Each takes the shape of an option that names an item: `{item: <key path>}`, or `{item: <key path>, point: <name>}`. The *key path* starts at a field of the mapping that holds the tie's list. It names each field that leads to the item, joined by `.`, and in each list the item by its id, as `[<id>]`. It writes the keys the content file writes, so a component that passes a list on under another name changes nothing in it. `right[groups].groups[project-management].items[doc-check]` names an item of a list inside a component that the list `right` holds. An end never names a tie, the two ends never name one item, and neither leads through the other. An end's quotes in a flow mapping are in *Components*.
 - **`state`** names a state the component declares, such as `state: marked`.
@@ -864,7 +922,7 @@ What the check finds about a series is in *What the check reports*.
 
 ## Picture files
 
-A *picture file* is a PNG or a JPEG file in the `pictures/` folder of a piece, or of a library's version (DEC-025 point 2). An image shows a piece's file by the name a field of the content gives ([Content files](#content-files)). It shows a version's file by the name its component gives, the same in every mode and under every brand (DEC-025 point 3). A local component's name finds a file of the piece. How an image names either is in *Components*. A brand's picture role names one too ([Picture roles](#picture-roles)). An SVG file there is no picture file but a drawing ([Drawings](#drawings)). What the check and a release report of a picture file is under *Picture files* in *What the check reports*.
+A *picture file* is a PNG or a JPEG file in the `pictures/` folder of a piece, or of a library's version, or in an asset folder (DEC-025 point 2, DEC-101 point 2). An image shows a piece's file by the name a field of the content gives ([Content files](#content-files)). It shows a version's file by the name its component gives, the same in every mode and under every brand (DEC-025 point 3). A local component's name finds a file of the piece, or of an asset folder. How an image names either is in *Components*. A brand's picture role names one too ([Picture roles](#picture-roles)). An SVG file in one of them is no picture file but a drawing ([Drawings](#drawings)). What the check and a release report of a picture file is under *Picture files* in *What the check reports*.
 
 ### How a name finds its file
 
@@ -872,6 +930,8 @@ A *picture file* is a PNG or a JPEG file in the `pictures/` folder of a piece, o
 - **By its exact name,** among the files of `pictures/` as the commands list them ([How a command finds it](#how-a-command-finds-it)). So `logo.png` never finds `Logo.png`, though some file systems hold the two as one file. A file git ignores is no picture, since no clone holds it.
 - **No symbolic link.** A name that finds one fails, since a link may lead out of the folder, or to a file another clone lacks.
 - **Its own bytes, committed.** A file git hands to a large-file store, by the attribute `filter=lfs`, is no picture. Nor is a store's pointer that lies in a picture's place. The engine reads no store.
+
+**From an asset folder,** a field of the content, or an image of the piece's own component, names a picture by its asset's name ([Asset folders](#asset-folders)). Its extension may be in capitals, since the name is its owner's (DEC-101 point 2). The other rules above hold there too: the exact name, no file git ignores, no link, and no large-file store. So do the encodings below.
 
 ### The encodings read
 
@@ -898,10 +958,10 @@ A file cut short or damaged cannot be read, and fails too. Save it again as a PN
 
 ## Drawings
 
-A *drawing* is one SVG file of an emblem or a scene, in the `pictures/` folder of a library's version or of a piece, that a component shows (DEC-097). It is drawn once, in colours the file names, and any brand may give one of those colours another value. Chrome makes a picture of it for each set of colours, which every output shows (*A drawing's output* in *What is made from a piece*).
+A *drawing* is one SVG file of an emblem or a scene, in the `pictures/` folder of a library's version or of a piece, or in an asset folder, that a component shows (DEC-097, DEC-101 point 2). It is drawn once, in colours the file names, and a brand may give a colour of a library's drawing another value. Chrome makes a picture of it for each set of colours, which every output shows (*A drawing's output* in *What is made from a piece*).
 
 - **A component names it** in an image part, `image: {file: cover.svg}` (*Primitives* in *Components*). A field of the content names none yet, and neither does a brand's picture role.
-- **It is found as a picture file is** ([How a name finds its file](#how-a-name-finds-its-file)), by a bare name that ends `.svg`.
+- **It is found as a picture file is** ([How a name finds its file](#how-a-name-finds-its-file)), by a bare name that ends `.svg`. A piece's own component names one of an asset folder by its asset's name ([Asset folders](#asset-folders)).
 - **It is shown whole.** A picture is never cropped, so draw a cover once for each proportion, such as a slide and a poster.
 
 ### What a drawing's file holds
@@ -949,6 +1009,86 @@ Each colour a library's drawing names is a component token of the component that
 - **Drawings of one component** that name one colour share its token, so they give it one value. A name the component declares under `tokens` too is refused.
 - **A piece's own drawing** keeps its file's colours, since no brand reaches a piece's own component. One that needs a palette for a brand or a mode moves into a library.
 - **Each name goes into the code** written from a brand, at the brand's value or the file's. So a stable component keeps its drawings' names through its library's major, as it keeps its own tokens.
+
+## 3D scenes
+
+A *3D scene* is one file of three.js code in the `pictures/` folder of a piece, such as `harbour.js`, which builds a scene and its camera for one page (DEC-099). Chrome draws a picture of it beforehand, by path tracing, which follows light as it bounces. The page shows that picture, and no reader's browser runs the code. A component of the piece shows it, in an image part (*Primitives* in *Components*).
+
+To make one:
+
+1. **Fetch three.js** once in the clone: `pkit visual fetch-three`.
+2. **Make or choose its models** ([3D models](#3d-models)).
+3. **Write the file** in the piece's `pictures/`, and name it in a component of the piece, with the brand's roles and the models it reads.
+4. **Render, and look at it small:** `pkit visual render <piece>` measures its frame, and `pkit visual produce <piece> --small` draws it in some ten seconds. Change the file and draw it small again until it is right.
+5. **Make the full pictures** with `pkit visual produce <piece>`, a minute or more for each size, language and set of colours, and render again. Commit them with the piece.
+
+### What a 3D scene's file holds
+
+It names its *pin*, the set of three.js files it is drawn with, and exports one function. The function is handed what the page gives, and returns the scene and the camera:
+
+```js
+import * as THREE from "three";
+
+export const pin = "three-187";
+
+export default async function build({ frame, overhang, title, colour, model }) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#a9c6d8");
+
+  const sea = new THREE.Mesh(
+    new THREE.PlaneGeometry(200, 200),
+    new THREE.MeshStandardMaterial({ color: colour("accent"), roughness: 0.25 }),
+  );
+  sea.rotation.x = -Math.PI / 2;
+  scene.add(sea, await model("shared/beacon/beacon.glb", { roof: "accent" }));
+
+  const sun = new THREE.DirectionalLight("#fff1dc", 3);
+  sun.position.set(-4, 6, 8);
+  scene.add(sun);
+
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 400);
+  camera.position.set(0, 2.2, 13);
+  return { scene, camera };
+}
+```
+
+| It is handed | What it is |
+|---|---|
+| `frame` | the image's `width` and `height` on the page, in px |
+| `overhang` | how far the picture runs past each side of the frame, in px |
+| `colour(role)` | the brand's colour of a role the component names; any other role stops the drawing. A colour of three.js is opaque, so name a role of an opaque colour, and give the material its `opacity` |
+| `model(name, roles)` | a model the component names, loaded, with no light and no camera of its own. `roles`, if given, paints a material, by its name, in the brand's colour of a role |
+| `title` | the title the picture draws, or `null`: its `text`, how many `lines` it takes, and its `letters` |
+
+Each of the title's `letters` holds the characters it draws, `said`, its `line`, from 0, its place, `x` and `y`, and its shape. The place is the letter's origin on its line's baseline, in px from the top left of the frame, with `y` going down. `outline` is its shape as steps, in px, and `shapes()` gives the same as shapes of three.js, ready to extrude, with y going up. To set a title where the page lays it, put each letter at its place on a plane before the camera. To carve it, move and turn the letters as you like.
+
+Beside `scene` and `camera`, the function may return how the picture is finished:
+
+| It returns | What it does |
+|---|---|
+| `exposure` | how bright the picture is, 1 unless given |
+| `contrast`, `saturation` | how strong its differences and its colours are, each 1 unless given |
+| `finish(colour)` | a last change to each pixel's colour, written in three.js's shading language, such as a grade |
+
+- **The camera is set for you** to the frame's proportions, and to draw the overhang at each side too. Place and turn it, and give its angle.
+- **It neither draws nor reads a clock.** `Math.random` gives the same numbers each time, so things scattered by it stay where they were.
+- **It may import** `three`, `three/webgpu`, `three/tsl`, and three.js's add-ons under `three/addons/` in `geometries/`, `utils/`, `math/`, `curves/` and `modifiers/`. The pin's other files, such as its path tracer and its loaders, serve the drawing itself and the saving of a model, and are not promised to a 3D scene.
+- **It reaches nothing else.** Chrome runs it in its sandbox, with no network, no file of the machine and no download. An address it asks for stops the drawing, which names it.
+- **A colour no role stands for,** such as wood, is written in the file, and is the same in every mode.
+- **Its pin stays.** A new release of the capability may ship a newer pin and keeps the old ones, so a 3D scene draws as it did. To move to a newer one, change the line, and make its pictures again.
+
+### 3D models
+
+A *3D model* is one thing, such as a ship, in one glTF file, as `.glb`, in an asset folder ([Asset folders](#asset-folders); DEC-101 point 3). It holds shapes, named materials and pictures. The 3D scene adds the light, the camera and the arrangement.
+
+- **Made in three.js.** Write a file that names its pin, as a 3D scene's does, and whose default function returns the model. `pkit visual save-model <source.js> shared/<path>.glb` saves it. Give each material a name, so a 3D scene can paint it in a role. The model is built of groups and meshes alone. The command refuses one that holds any other object, such as a line, a sprite, an instanced mesh, a light or a camera, and a mesh that is hidden or has morph targets, and names each. Make a rope of a thin tube, not of a line. The file holds three.js's standard, physical and unlit materials, with what most of their settings say. What a material makes in code, by a node, such as its colour, is lost, and so is a setting glTF has no place for, such as a material's `flatShading`, a picture's `anisotropy` or a mesh's `castShadow`. The command names each object and each material that lost something, and what. A material of another kind, such as `MeshToonMaterial`, is saved as a standard one, and named too.
+- **Made elsewhere,** such as in Blender: export it as one `.glb`, with its pictures inside, and put it in an asset folder. Note its maker, its licence and its source beside it.
+- **What drawing reads.** A binary glTF 2 with every buffer and picture inside, its pictures PNG or JPEG, compressed by meshopt or not at all. It may unpack to 1 GB and draw 20 million triangles. Any other compression, such as Draco, is refused: save a copy without it in `shared`, and name the copy.
+- **Its light and its cameras** are not read.
+- **In a large-file store,** such as Git LFS, the check compares a model by its pointer and needs no download. Drawing needs the file itself: run `git lfs pull`.
+- **Always by its folder.** A model is named as `shared/beacon/beacon.glb`, never by a bare name, even where it lies in `shared`. And a name with no `/`, such as `harbour.js`, finds a file of the piece's own `pictures/`, never one of `shared`.
+
+A model that changed makes each picture it stands in stale, which asks for attention and fails nothing ([What makes an output stale](checks.md#what-makes-an-output-stale) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
 
 ## The library folder
 
@@ -1125,7 +1265,7 @@ A site of one page is a single web page. The layout `standard` has one slot, `ma
 
 The top components the capability ships are the foundations' (DEC-007 point 1).
 
-Their shared roles are the colours `background`, `surface`, `text-primary`, `text-secondary`, `accent` and `line`. The dimensions are `space.1` to `space.4`, `size.figure`, `size.slide`, a slide's width, and `size.site`, the width of a site's pages. Its default, `{size.slide}`, draws a site as wide as a slide where a brand gives it no value, so no released brand owes it one (DEC-004 point 7). `size.line` is the length of a line of text at most. Its default, `{size.figure}`, caps a line at a figure's width where a brand gives it no value. `space.sign-gap` is the gap between a run's sign and its first character, `space.ground-room` the room a run's ground leaves at each end of its span, and `space.ground-corner` the radius of the ground's corners there (DEC-036 point 3; [Text](components.md#text)). Each defaults to `{space.1}`, so no released brand owes them a value. The strokes are `stroke.thin`, an edge's width, and `stroke.thick`, the width of a line drawn on its own. The font families are `font.body` and `font.heading`. The typographies are `type.body`, `type.heading`, `type.strong`, the body's size and line height in a heavier weight, and `type.code`, a monospace type for code. Their version being built adds `type.title`, the type of a page's title, which names the whole page, so a brand can set it apart from the heads of the page's parts. Its default, `{type.heading}`, sets a page's title as a heading where a brand gives it no value, so no released brand owes it one (DEC-004 point 7). It adds `type.lead` too, the type of running text read before the body, such as a page's opening paragraph or the line under a slide's title, which any component may name, a piece's own among them. It names a use of running text, not which text is a page's lead ([The brief](#the-brief)), and its default, `{type.body}`, sets it as the body where a brand gives it no value, so no released brand owes it one (DEC-072 points 1, 2 and 5). The one picture role is `picture.logo`, the brand's logo, which no brand owes a value ([Picture roles](#picture-roles)). The version being built adds the one shadow role, `stroke.shadow`, the shadow a box casts, which no brand owes a value either ([Shadows](#shadows)).
+Their shared roles are the colours `background`, `surface`, `text-primary`, `text-secondary`, `accent` and `line`. The dimensions are `space.1` to `space.4`, `size.figure`, `size.slide`, a slide's width, and `size.site`, the width of a site's pages. Its default, `{size.slide}`, draws a site as wide as a slide where a brand gives it no value, so no released brand owes it one (DEC-004 point 7). `size.line` is the length of a line of text at most. Its default, `{size.figure}`, caps a line at a figure's width where a brand gives it no value. `space.sign-gap` is the gap between a run's sign and its first character, `space.ground-room` the room a run's ground leaves at each end of its span, and `space.ground-corner` the radius of the ground's corners there (DEC-036 point 3; [Text](components.md#text)). Each defaults to `{space.1}`, so no released brand owes them a value. The strokes are `stroke.thin`, an edge's width, and `stroke.thick`, the width of a line drawn on its own. The font families are `font.body` and `font.heading`. The typographies are `type.body`, `type.heading`, `type.strong`, the body's size and line height in a heavier weight, and `type.code`, a monospace type for code. Their version being built adds `type.title`, the type of a page's title, which names the whole page, so a brand can set it apart from the heads of the page's parts. Its default, `{type.heading}`, sets a page's title as a heading where a brand gives it no value, so no released brand owes it one (DEC-004 point 7). It adds `type.lead` too, the type of running text read before the body, such as a page's opening paragraph or the line under a slide's title, which any component may name, a piece's own among them. It names a use of running text, not which text is a page's lead ([The brief](#the-brief)), and its default, `{type.body}`, sets it as the body where a brand gives it no value, so no released brand owes it one (DEC-072 points 1, 2 and 5). It adds the colour `family.glass` too, the brand's one glass, whose default, `{surface}`, draws what takes it as any surface ([Glass](#glass)). The one picture role is `picture.logo`, the brand's logo, which no brand owes a value ([Picture roles](#picture-roles)). The version being built adds the one shadow role, `stroke.shadow`, the shadow a box casts, which no brand owes a value either ([Shadows](#shadows)).
 
 They declare six colour families: `neutral`, `blue`, `green`, `orange`, `purple` and `red` (DEC-004 point 10). Each has three members: `fill`, the colour of what it paints; `line`, its edge; and `text`, the text on its fill. Each member is a shared colour role of the family's own, `family.<family>.<member>`, such as `family.blue.fill`, with no default, so a brand gives each a value. Each family's text and fill are a pair at the level `text`.
 
@@ -1355,7 +1495,7 @@ A token file is a JSON file of the brand's version folder. It holds groups and t
 - **A token** has `$value`, and may have `$type`, `$description`, `$extensions` and `$deprecated`. A group may have the same keys but `$value`. The file's top may also have `$schema`.
 - **A group's `$type`** passes to the tokens below it, in the same file only.
 - **Each key** of a group is a segment of a token path.
-- **The types:** `color` is sRGB, `{colorSpace: srgb, components, alpha, hex}`: three `components` and an `alpha`, each from 0 to 1. `alpha` and `hex` (`#rrggbb`) may be left out. A colour may also hold [gradients](#gradients). `dimension` is `{value, unit: px}`. `fontFamily` is a name, or a list of names. `fontWeight` is a number from 1 to 1000. `number` is a number. `shadow` is [a shadow](#shadows). `typography` holds exactly `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing` and `lineHeight`.
+- **The types:** `color` is sRGB, `{colorSpace: srgb, components, alpha, hex}`: three `components` and an `alpha`, each from 0 to 1. `alpha` and `hex` (`#rrggbb`) may be left out. A colour may also hold [gradients](#gradients), and one role [a glass](#glass). `dimension` is `{value, unit: px}`. `fontFamily` is a name, or a list of names. `fontWeight` is a number from 1 to 1000. `number` is a number. `shadow` is [a shadow](#shadows). `typography` holds exactly `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing` and `lineHeight`.
 - **An alias**, `{a.b}`, takes another token's value, of the same type. A typography's member may alias too, and a shadow's. An alias that leads nowhere, or a loop of aliases, fails.
 - **One path,** a token in one file, is never a group that holds tokens in another.
 
@@ -1418,7 +1558,42 @@ A brand may give any of its colours a *gradient* beside the plain colour, in the
 - **A gradient is never written alone.** A mode's file that changes only a colour's gradient still writes the token whole, its plain colour beside the gradient. With no `$value` beside it, the gradient reaches no colour, which the check reports as `gradient-alone` ([Brands, tokens and contrast](checks.md#brands-tokens-and-contrast)).
 - **Nothing compares the plain colour with the gradient.** Every text, code and program that reads the brand reads the plain colour, so choose one that stands for the whole.
 
-A gradient of another shape is `token-value`, and any other key beside the two, or either on a token of another type, is `tokens-shape`, but on a font family's token it is `font-shape`. What the check measures over a gradient is under [Brands, tokens and contrast](checks.md#brands-tokens-and-contrast) and [Scenes](checks.md#scenes).
+A gradient of another shape is `token-value`, and any other key beside the two, but the glass of the one role that takes it ([Glass](#glass)), or either on a token of another type, is `tokens-shape`, but on a font family's token it is `font-shape`. What the check measures over a gradient is under [Brands, tokens and contrast](checks.md#brands-tokens-and-contrast) and [Scenes](checks.md#scenes).
+
+### Glass
+
+A brand may give one of its colours as *glass*: a box painted with it lets what lies behind show through, blurred and tinted ([visual-communication:DEC-100-glass-role] points 1 and 2). That colour is the shared role `family.glass`. It lies in the group of the colour families and belongs to none, so no concept maps to it. Its glass lies beside its plain colour, in the capability's extension key:
+
+```json
+{
+  "family": {
+    "glass": {
+      "$type": "color",
+      "$value": {"colorSpace": "srgb", "components": [0.86, 0.82, 0.97]},
+      "$extensions": {
+        "pkit.visual-communication": {
+          "glass": {
+            "blur": {"value": 10, "unit": "px"},
+            "tint": {"colorSpace": "srgb", "components": [0.93, 0.9, 1], "alpha": 0.45}
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+- **A brand that gives none** takes the role's default, `{surface}`, so what names it is drawn as any surface. The neutral brand gives none.
+- **The `glass` key holds both,** and nothing more. The `blur` is a length, never below 0. The `tint` is a see-through colour. Either may alias another token.
+- **The plain colour is opaque.** It stands wherever nothing blurs, and a text on the glass is measured on it ([Brands, tokens and contrast](checks.md#brands-tokens-and-contrast)). So choose one near what the glass shows over the page's own ground.
+- **No other token holds the key,** and the token that holds it holds no gradient. Nor does it take one from a colour it aliases.
+- **An alias carries it.** Where a brand gives a colour family's fill, a library's role or a component token as an alias of `family.glass`, what that paints is glass too. A token that aliases it and holds a `gradient` of its own takes the gradient instead. A step of an order is a mix of its two ends, and never glass.
+- **A mode that gives the role a value replaces it whole.** So write the glass again in dark's file, and give high contrast a plain colour.
+- **A glass is never written alone.** With no `$value` beside it, it reaches no colour, which the check reports as `glass-alone` ([Brands, tokens and contrast](checks.md#brands-tokens-and-contrast)).
+
+The starter's `button` and `card` take it by their option `fill`. Any component names the role as a box's fill. Anything else it paints takes the plain colour ([Primitives](components.md#primitives)). Which outputs draw the glass is under [The HTML renderer](outputs.md#the-html-renderer) and [The loss report](outputs.md#the-loss-report).
+
+A glass of another shape is `token-value`, and the key on another token, or beside a gradient, is `tokens-shape`.
 
 ### Fonts
 

@@ -147,8 +147,9 @@ def of(colour: Colour | None, key: str = FILL) -> Gradient | None:
     return None if colour is None else colour.get(key)
 
 
-def beside(colour: Any, held: Mapping[str, Gradient]) -> Any:
-    """`colour`, a plain colour or None for none, with its gradients `held`, by their key."""
+def beside(colour: Any, held: Mapping[str, Any]) -> Any:
+    """`colour`, a plain colour or None for none, with what lies beside it, `held`, by its key: its
+    gradients, or its glass."""
     return {**colour, **held} if colour is not None and held else colour
 
 

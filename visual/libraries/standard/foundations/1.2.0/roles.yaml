@@ -38,19 +38,27 @@ roles:
   family.order.first: {type: color, default: '{family.neutral.fill}'}
   family.order.last: {type: color, default: '{family.neutral.fill}'}
   family.order.text: {type: color, default: '{family.neutral.text}'}
+  # The brand's one glass (DEC-100 point 1), in the group of the families and apart from them:
+  # beside its plain colour a brand may give it a blur and a see-through tint. A brand that
+  # gives it no value draws what takes it as any surface.
+  family.glass: {type: color, default: '{surface}'}
   space.1: {type: dimension}
   space.2: {type: dimension}
   space.3: {type: dimension}
   space.4: {type: dimension}
   stroke.thin: {type: dimension}
   stroke.thick: {type: dimension}
+  # The shadow a box casts where its component says so (DEC-098). No brand owes one: without a
+  # value no shadow is drawn.
+  stroke.shadow: {type: shadow}
   size.figure: {type: dimension}
   size.slide: {type: dimension}
   # The width of a site's pages: a brand that gives it no value draws a site as wide as its
   # slide, since a desktop page fills a screen as a slide does (DEC-004 point 7).
   size.site: {type: dimension, default: '{size.slide}'}
-  # The length of a line of text, at most, which a web part caps its text at: a brand that
-  # gives it no value caps a line at its figure's width (DEC-008 point 2).
+  # The length of a line of text, at most, which a web part caps its text at, and the figure
+  # its caption and its source: a brand that gives it no value caps a line at its figure's
+  # width (DEC-008 point 2).
   size.line: {type: dimension, default: '{size.figure}'}
   # The lengths of a run's sign and ground (DEC-036 point 3): the gap between a sign and
   # the run's first character, the room a ground leaves at each end of its span, and the

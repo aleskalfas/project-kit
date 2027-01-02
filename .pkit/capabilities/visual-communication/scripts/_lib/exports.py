@@ -337,7 +337,7 @@ def recorded_versions(piece: pl.Piece, record: Mapping[str, Any]) -> list[dict[s
 
 def stale_outputs(
     project: pl.Project,
-    drawings: Mapping[str, shown_drawings.Needed],
+    drawings: Mapping[str, shown_drawings.Pictured],
     held: Held | None = None,
 ) -> dict[str, list[str]]:
     """Each produced picture the piece's scenes read whose record no longer verifies, with
@@ -501,7 +501,12 @@ def plan(
             f"that combination: {said}. {way}"
         )
     sources = pl.findings_key_sources(
-        project.root, project.held, piece, project.lock, sorted(project.env.fonts_read)
+        project.root,
+        project.held,
+        piece,
+        project.lock,
+        sorted(project.env.fonts_read),
+        project.assets.hashes(project.assets.asked),
     )
     try:
         taken = fingerprint.fingerprint(fingerprint.export_inputs(**sources, written=written))

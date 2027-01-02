@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:visual-communication
-# pkit-digest: sha256:0f3a8ff67728e9c77e64fe10c03e2a9e61f725113abd5fd197326cac405faeb0
+# pkit-digest: sha256:c666109acb751ef988b67d777838f9b5370c7ab70ea5a313e9a4b271112d9631
 # pkit-tool-access: tools: ["Read", "Glob", "Grep"]
 # pkit-overlay: {}
 # pkit-agent-categories: {}
@@ -78,6 +78,7 @@ reads:
     - .pkit/capabilities/visual-communication/decisions/DEC-080-readers-first-screen.md
     - .pkit/capabilities/visual-communication/decisions/DEC-083-variants-and-rounds.md
     - .pkit/capabilities/visual-communication/decisions/DEC-095-brand-gradients.md
+    - .pkit/capabilities/visual-communication/decisions/DEC-099-made-scenes.md
     - .pkit/capabilities/visual-communication/outputs.md
     - .pkit/capabilities/visual-communication/checks.md
     - .pkit/capabilities/visual-communication/components.md
@@ -142,6 +143,7 @@ You own **no** paths. You write nothing in the repository.
 - [visual-communication:DEC-077-text-frame-anchor-and-count], `.pkit/capabilities/visual-communication/decisions/DEC-077-text-frame-anchor-and-count.md`: what a text's frame names beside its box. Point 1 gives its three keys, and point 3 how you read a text's room from them, and what you do and say where a frame lacks them.
 - [visual-communication:DEC-080-readers-first-screen], `.pkit/capabilities/visual-communication/decisions/DEC-080-readers-first-screen.md`: a page's screen and its first screen, and the reasons for what `RS-GRAPHIC-001` asks of them. Point 1 says which pages have a screen, point 2 what the first screen shows, point 3 when a page of sections is judged whole, and point 4 what the step draws of it and how you read it. A rule's words are its set's, never a record's.
 - [visual-communication:DEC-083-variants-and-rounds], `.pkit/capabilities/visual-communication/decisions/DEC-083-variants-and-rounds.md`: the designer's variants and rounds. Point 1 says no review reads a variant, point 3 that each reading after a mend is handed your report of the reading before, and point 4 that a finding for a person and a note of taste go to the person, and never choose the designer's next change alone.
+- [visual-communication:DEC-099-made-scenes], `.pkit/capabilities/visual-communication/decisions/DEC-099-made-scenes.md`: pictures of 3D scenes. Point 3 says a picture may draw the page's title, which the page keeps as text, and leaves it to you whether the drawn letters read and match.
 - `.pkit/capabilities/visual-communication/schemas/review.schema.json`, with its reference instance `review.yaml`: the form of the document your report opens with.
 - COR-051 decides rule sets, and its point 7 where a rule binds. COR-057 decides the rule-set reviewer, whose work stays apart from yours. COR-070 decides the rule set a capability loads into sessions.
 - `.pkit/capabilities/visual-communication/outputs.md`, "The viewing step": what a run writes, what its report says, how far an image can be trusted, what a stop leaves, and what a build pipeline's drawings hold.
@@ -447,7 +449,8 @@ Some things look wrong and are not faults:
 - **Where the fix belongs.** Each finding names what is wrong, where, what it rests on, and where its fix belongs: the piece, a local component, a library, the brand, the asker's words or a tool the engine lacks. No rule's words say where a fix belongs, so you name it. A finding on the page's frame names the library whose component draws it, or the brand. A finding on a component's look names the library whose component draws it, or a local component. Name a library by its name and its place, as the check's messages do, such as `starter` (at `standard/parts`). The piece's content gives a part by its library's place or name, and the lock names the library by its name. `pkit visual owners`, which the session runs, lists both ([visual-communication:DEC-068-focal-point-in-the-content] points 4 and 6). A finding of `RS-COMM-005` on a figure whose content names no source and marks nothing as an example names the figure's field `source`, in the content, or its `caption` where the version of the foundations it locks holds no such field. Where a library draws the heading that names a page as it draws its sections' headings, so that the page's head cannot be drawn apart from theirs, the finding names that library, as on the starter library, which [project-kit#3409](https://github.com/aleskalfas/project-kit/issues/3409) mends (DEC-068 point 3). You draw, write and propose no new design.
 - **What records leave to your reading.** Some records leave a reading of a drawing to a reviewer, and you read it:
   - a text over a picture ([visual-communication:DEC-004-brands-and-notations] point 8);
-  - a picture with the piece's words drawn into it ([visual-communication:DEC-006-work-outside-the-engine-and-outputs] point 2);
+  - a picture with the piece's words drawn into it ([visual-communication:DEC-006-work-outside-the-engine-and-outputs] point 2). A title a 3D scene draws is no such word, since the page keeps it as text ([visual-communication:DEC-099-made-scenes] point 3);
+  - a title a 3D scene draws, which the report lists under `drawn-by-picture` with its words. Judge on the image whether the drawn letters read, and whether they say what the entry's `text` says. Letters that do not read are fault 4, a text that does not read over a picture, and other words are fault 5, a wrong picture. No check measures either;
   - a starter component's reference renders ([visual-communication:DEC-007-starter-library] point 3);
   - a role's default, as a fair stand-in as the renders show it ([visual-communication:DEC-008-library-role-defaults] point 2).
 

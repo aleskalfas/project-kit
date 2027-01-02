@@ -16,12 +16,19 @@ its *inputs*, and its value is the hash of them all:
   - a part of a piece's or a content file, by the keys that lead to it: `{file, keys}`;
   - a library's file: `{library, version, path}`, its path within the version folder;
   - a font in the location's `fonts/`, by its hash: `{font}`;
+  - a picture or a drawing of an asset folder, by the name the piece gives it: `{asset}`, so
+    moving the folder makes nothing stale (DEC-101 point 5);
   - a plugin's version: `{plugin, version}`;
   - a value of a brand: `{value: <token path>, key: <combination key>}`;
   - a measured frame: `{frame: <trace id>}`;
   - a variant's pixel size: `{pixels: <variant key>, width, height}`;
   - a declaration of written code, by its name: `{code}`;
   - a drawing's file, by the output its picture is kept as: `{drawing}`;
+  - a 3D scene's file, by the output its picture is kept as: `{scene}`; a model it shows, by the
+    name the piece gives it: `{model}`, its `sha256` that of the model's own file, which a
+    large-file store's pointer holds too; the frame and the overhang a variant is made for:
+    `{room: <variant key>, width, height, overhang}`; and the letters of the title it draws:
+    `{title: <variant key>}`;
   - a brand's layers a code writer read, by the brand's name: `{layers}`, its `sha256`
     that of the document of layers' canonical text, aliases included (DEC-091 point 4).
 - **An input's `sha256`** is the hash of what was read: the file's reading, the part's or
@@ -34,17 +41,21 @@ its *inputs*, and its value is the hash of them all:
 from the fields an input names:
 
 - `findings-key`, the key of a piece's findings record: the piece's own files, each locked
-  library version's files, and each font of the location's `fonts/` the piece's scenes
-  read. A piece's own files are every file of its folder but `findings.yaml`,
-  `exports.yaml`, its brief, `brief.yaml`, which no scene reads (DEC-029 point 4), and any
-  file under `handed-out/` or `current-copy/`; under `produced/`, only each output's
-  `record.yaml` is one, since it holds the hash of each of its pictures.
+  library version's files, each font of the location's `fonts/` the piece's scenes
+  read, and each picture and drawing of an asset folder they read. A piece's own files
+  are every file of its folder but `findings.yaml`, `exports.yaml`, its brief,
+  `brief.yaml`, which no scene reads (DEC-029 point 4), and any file under `handed-out/`
+  or `current-copy/`; under `produced/`, only each output's `record.yaml` is one, since it
+  holds the hash of each of its pictures.
 - `produced-record`, a produced output's record: its declaration, the part of `piece.yaml`
   at `[produced, <output>]`; each value it read, in each combination it serves; each
   variant's pixel size; and the producer's version.
 - `drawing-record`, the record of a drawing's picture: the drawing's file; each colour its
   paints use, as the brand gives it, in each combination it serves; each variant's pixel size;
   and the producer's version. No record before it reads otherwise, so it takes no new form.
+- `scene-record`, the record of a 3D scene's picture (DEC-099 point 5): the 3D scene's file, each
+  model it shows, each role it names, as the brand gives it, in each combination it serves; each
+  variant's pixel size, frame, overhang and title's letters; and the producer's version.
 - `code-record`, written code's record: its declaration file, each value it wrote in each
   combination, the brand's layers where its writer reads them, and the code writer's
   version. A writer that reads no layers reads no such input, so a record it wrote verifies
@@ -267,6 +278,11 @@ def font_input(path: Path) -> Input:
     return Input({"font": digest}, digest)
 
 
+def asset_input(name: str, sha256: str) -> Input:
+    """A file of an asset folder, by the name the piece gives it, with its hash."""
+    return Input({"asset": name}, sha256)
+
+
 def plugin_input(plugin: str, version: str) -> Input:
     """A producer's or a code writer's version."""
     identity = {"plugin": plugin, "version": version}
@@ -297,10 +313,25 @@ def code_input(name: str, path: Path, format: int = FORMAT) -> Input:
 def drawing_input(output: str, path: Path) -> Input:
     """The file of a drawing, by the output its picture is kept as, so neither its library's
     version nor its name counts, only what it holds (DEC-006 point 5, "Values, not versions")."""
+    return _shown_file("drawing", output, path)
+
+
+def scene_input(output: str, path: Path) -> Input:
+    """The file of a 3D scene, by the output its picture is kept as."""
+    return _shown_file("scene", output, path)
+
+
+def _shown_file(kind: str, output: str, path: Path) -> Input:
     try:
-        return Input({"drawing": output}, sha256(path.read_bytes()))
+        return Input({kind: output}, sha256(path.read_bytes()))
     except OSError as exc:
         raise FingerprintError(f"{path} cannot be read: {exc.strerror or exc}") from exc
+
+
+def room_input(key: str, width: float, height: float, overhang: float) -> Input:
+    """The frame, in px, and the overhang at each side a 3D scene's variant is made for."""
+    identity = {"room": key, "width": width, "height": height, "overhang": overhang}
+    return Input(identity, sha256(canonical_bytes(identity)))
 
 
 def layers_input(brand: str, layers: Any) -> Input:
@@ -395,6 +426,8 @@ def describe(text: str, said: Naming = _by_label) -> str:
         return f"`{identity['path']}` of {said(identity['library'], identity['version'])}"
     if "font" in identity:
         return f"the font {identity['font'][:FONT_NAME]}"
+    if "asset" in identity:
+        return f"the asset `{identity['asset']}`"
     if "plugin" in identity:
         return f"the plugin `{identity['plugin']}` {identity['version']}"
     if "value" in identity:
@@ -407,6 +440,14 @@ def describe(text: str, said: Naming = _by_label) -> str:
         return f"the declaration `{identity['code']}`"
     if "drawing" in identity:
         return f"the drawing's file, of `{identity['drawing']}`,"
+    if "scene" in identity:
+        return f"the 3D scene's file, of `{identity['scene']}`,"
+    if "model" in identity:
+        return f"the model `{identity['model']}`"
+    if "room" in identity:
+        return f"the frame or the overhang of the variant `{identity['room']}`"
+    if "title" in identity:
+        return f"the title the variant `{identity['title']}` draws"
     if "layers" in identity:
         return f"the layers of the brand `{identity['layers']}`"
     return text
@@ -480,10 +521,12 @@ def _own_and_locked_inputs(
     fonts: Iterable[Path],
     format: int,
     written: Mapping[Path, bytes] | None,
+    assets: Mapping[str, str] | None,
     fields: Callable[[str], Sequence[str]],
 ) -> list[Input]:
     """The piece's own files among `files`, each read without the `fields` of its path;
-    every file of each locked version; and each font read."""
+    every file of each locked version; each font read; and each of `assets`, the hash of each file
+    of an asset folder read, by its name."""
     written = written or {}
     inputs = []
     for path in piece_files(piece, files):
@@ -496,6 +539,7 @@ def _own_and_locked_inputs(
             )
         )
     inputs.extend(font_input(path) for path in fonts)
+    inputs.extend(asset_input(name, held) for name, held in (assets or {}).items())
     return inputs
 
 
@@ -507,13 +551,14 @@ def findings_key_inputs(
     fonts: Iterable[Path],
     format: int = FORMAT,
     written: Mapping[Path, bytes] | None = None,
+    assets: Mapping[str, str] | None = None,
 ) -> list[Input]:
     """The key of a piece's findings record: the piece's own files among `files`, every
     file of each locked version (`versions`: library -> version, folder, files), and each
-    font of the location's `fonts/` read. `written` gives the bytes of each file a render
-    writes, such as `piece.yaml` with its lock moved, read in place of the file, so the
-    render takes the key before its first write. Every file is read whole (DEC-016 point
-    2)."""
+    font of the location's `fonts/` read, and the hash of each file of an asset folder read, by
+    its name (`assets`). `written` gives the bytes of each file a render writes, such as
+    `piece.yaml` with its lock moved, read in place of the file, so the render takes the
+    key before its first write. Every file is read whole (DEC-016 point 2)."""
     return _own_and_locked_inputs(
         piece=piece,
         files=files,
@@ -521,6 +566,7 @@ def findings_key_inputs(
         fonts=fonts,
         format=format,
         written=written,
+        assets=assets,
         fields=lambda _: (),
     )
 
@@ -564,6 +610,31 @@ def drawing_record_inputs(
     return inputs
 
 
+def scene_record_inputs(
+    *,
+    output: str,
+    scene: Path,
+    models: Mapping[str, str],
+    values: Mapping[tuple[str, str], Any],
+    pixels: Mapping[str, tuple[int, int]],
+    rooms: Mapping[str, tuple[float, float, float]],
+    titles: Mapping[str, str],
+    producer: tuple[str, str],
+    format: int = FORMAT,
+) -> list[Input]:
+    """The record of a 3D scene's picture (DEC-099 point 5). `models` gives each model's hash by
+    its name, and `rooms` and `titles` each variant's frame and overhang, and the hash of the
+    letters of the title it draws."""
+    inputs = [scene_input(output, scene)]
+    inputs.extend(Input({"model": name}, sha256) for name, sha256 in models.items())
+    inputs.extend(value_input(path, key, value) for (path, key), value in values.items())
+    inputs.extend(pixels_input(key, width, height) for key, (width, height) in pixels.items())
+    inputs.extend(room_input(key, *room) for key, room in rooms.items())
+    inputs.extend(Input({"title": key}, letters) for key, letters in titles.items())
+    inputs.append(plugin_input(*producer))
+    return inputs
+
+
 def code_record_inputs(
     *,
     name: str,
@@ -592,11 +663,13 @@ def export_inputs(
     format: int = FORMAT,
     written: Mapping[Path, bytes] | None = None,
     kept: Mapping[str, Sequence[str]] | None = None,
+    assets: Mapping[str, str] | None = None,
 ) -> list[Input]:
     """An export: as the key of the findings record, and the piece's formats of export.
-    Each file is read without the fields `export_fields` lists for it. `written` is as for
-    the findings key. `kept`, which `verify` gives, replaces that list: each file by its
-    path, with the fields its kept input names; a file it does not name is read whole."""
+    Each file is read without the fields `export_fields` lists for it. `written` and `assets`
+    are as for the findings key. `kept`, which `verify` gives, replaces that list: each file
+    by its path, with the fields its kept input names; a file it does not name is read
+    whole."""
     inputs = _own_and_locked_inputs(
         piece=piece,
         files=files,
@@ -604,6 +677,7 @@ def export_inputs(
         fonts=fonts,
         format=format,
         written=written,
+        assets=assets,
         fields=export_fields if kept is None else lambda rel: kept.get(rel, ()),
     )
     path = piece / "piece.yaml"
@@ -618,6 +692,7 @@ INPUT_SETS: Mapping[int, Mapping[str, Callable[..., list[Input]]]] = {
         "findings-key": findings_key_inputs,
         "produced-record": produced_record_inputs,
         "drawing-record": drawing_record_inputs,
+        "scene-record": scene_record_inputs,
         "code-record": code_record_inputs,
         "export": export_inputs,
         "library-version": library_version_inputs,
@@ -679,8 +754,8 @@ def _format_fault(recorded: Mapping[str, Any]) -> str | None:
 @dataclass(frozen=True)
 class Edit:
     """An input of a piece's own that differs from a version's fingerprint: `name` is the word
-    a person names it by, a file by its path within the piece's folder and a font by its hash's
-    start, and `said` says what differs in words."""
+    a person names it by, a file by its path within the piece's folder, a font by its hash's
+    start and an asset by its name, and `said` says what differs in words."""
 
     name: str
     said: str
@@ -693,6 +768,7 @@ def edits(
     files: Iterable[Path],
     fonts: Iterable[Path],
     written: Mapping[Path, bytes] | None = None,
+    assets: Mapping[str, str] | None = None,
 ) -> list[Edit]:
     """Each input of an export's fingerprint `recorded`, the files of its library versions left
     out, that differs from what is read now, in the order `verify` names them (DEC-019 point
@@ -710,6 +786,7 @@ def edits(
         format=recorded["format"],
         written=written,
         kept=_kept_fields(recorded),
+        assets=assets,
     )
     then = {
         canonical_json(_identity(entry)): entry["sha256"]
@@ -722,9 +799,14 @@ def edits(
 
 def _name_of(text: str) -> str:
     """The word a person names an input of a piece's own by, from its identity's canonical
-    text. A part of a file takes the file's path, so one name passes all that file holds."""
+    text. A part of a file takes the file's path, so one name passes all that file holds. An
+    asset's name follows `asset:`, since a file of the piece may have its path."""
     identity = load_json(text)
-    return identity["file"] if "file" in identity else f"font:{identity['font'][:FONT_NAME]}"
+    if "file" in identity:
+        return identity["file"]
+    if "asset" in identity:
+        return f"asset:{identity['asset']}"
+    return f"font:{identity['font'][:FONT_NAME]}"
 
 
 def read_whole(recorded: Mapping[str, Any]) -> list[str]:

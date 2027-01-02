@@ -41,6 +41,10 @@ A_SIGN = "a run's sign"
 _STRETCHES = 64
 
 
+#: A step of an outline: `M` or `L` to a point, `Q` or `C` by its controls to a point.
+Step = tuple[str, tuple[float, ...]]
+
+
 # --- what a line draws --------------------------------------------------------------------------
 
 
@@ -81,7 +85,7 @@ def letters(
             outline = font.outline(glyph.id)
             if outline is not None:
                 x, y = at + (pen + glyph.x) * size, glyph.y * size
-                yield Shape(characters, outline, x, y, size)
+                yield Shape(characters, outline, x, y, size, (font, glyph.id))
         pen += face.advance(piece)
 
 
@@ -224,13 +228,26 @@ class Outline:
 class Shape:
     """A letter or a sign a line draws: what it is, in words; its outline, in its own units;
     and where the outline's origin stands, in px across from the text's left edge and up from
-    the line's baseline, at `scale` px to its unit."""
+    the line's baseline, at `scale` px to its unit. `drawn` is the font and the glyph a letter
+    is, None for a sign."""
 
     said: str
     outline: Outline
     x: float
     y: float
     scale: float
+    drawn: tuple[_Font, int] | None = None
+
+    def curves(self, places: int) -> list[Step]:
+        """A letter's outline with its curves kept, in px from its origin, y up, to `places`
+        decimals; none for a sign."""
+        if self.drawn is None:
+            return []
+        font, glyph = self.drawn
+        return [
+            (step, tuple(round(each * self.scale, places) for each in points))
+            for step, points in font.curves(glyph)
+        ]
 
     @property
     def left(self) -> float:
@@ -286,6 +303,12 @@ class _Font:
             rings = [[(x / self._upem, y / self._upem) for x, y in ring] for ring in pen.rings]
             self._outlines[glyph] = Outline.of(rings)
         return self._outlines[glyph]
+
+    def curves(self, glyph: int) -> list[Step]:
+        """The glyph's outline in ems, with its curves kept."""
+        pen = _Stepping(self._set)
+        self._set[self._order[glyph]].draw(pen)
+        return [(step, tuple(each / self._upem for each in points)) for step, points in pen.steps]
 
 
 @functools.lru_cache(maxsize=32)
@@ -352,6 +375,29 @@ class _Flattening(BasePen):
 
     def _endPath(self) -> None:
         pass
+
+
+class _Stepping(BasePen):
+    """Keeps a glyph's outline as steps, its curves kept, each curve of a font of quadratic
+    curves one of its own."""
+
+    def __init__(self, glyphs: Any) -> None:
+        super().__init__(glyphs)
+        self.steps: list[Step] = []
+
+    def _moveTo(self, pt: tuple[float, float]) -> None:
+        self.steps.append(("M", pt))
+
+    def _lineTo(self, pt: tuple[float, float]) -> None:
+        self.steps.append(("L", pt))
+
+    def _curveToOne(
+        self, pt1: tuple[float, float], pt2: tuple[float, float], pt3: tuple[float, float]
+    ) -> None:
+        self.steps.append(("C", (*pt1, *pt2, *pt3)))
+
+    def _qCurveToOne(self, pt1: tuple[float, float], pt2: tuple[float, float]) -> None:
+        self.steps.append(("Q", (*pt1, *pt2)))
 
 
 def _flattened(

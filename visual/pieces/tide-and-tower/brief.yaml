@@ -1,0 +1,82 @@
+pkit_schema: visual-communication:brief
+schema_version: 1
+
+pages:
+  home:
+    goals:
+      - Somebody who has found the game sees what it is like before reading a word, a lighthouse to keep as the sea rises.
+      - They can start a table, or join one, from the first screen, on a computer and on a phone.
+    relations:
+      - text: >-
+          The title stands in the scene as one of its things, in the water, and is not laid over
+          it. The screen is read from the title, to what the players do together, to how many
+          play and for how long, to the two ways to a table.
+        relates: [main.title, main.lead, main.facts, main.start, main.join]
+      - text: Starting a table is the first way in, and joining one the second.
+        relates: [main.start, main.join]
+    reasons:
+      - aspect: structure
+        text: >-
+          The page opens on one thing, the game's place, and all its words belong to it. So it
+          is one picture with the words in it and over it, not parts beside each other.
+        principle:
+          name: One thing shown at a time
+          source: Frank Thomas and Ollie Johnston, The Illusion of Life
+      - aspect: form
+        text: >-
+          A modelled table seen from above, as the person settled it by the trial page C. A flat
+          drawing was weighed, and would lose the depth, the water and the lamp's light the
+          person asked for in "blur transparent or reflections".
+        principle:
+          name: Expressiveness
+          source: Jock Mackinlay, Automating the Design of Graphical Presentations of Relational Information
+      - aspect: form
+        about: main.title
+        text: >-
+          Tide goes under at its feet, where it takes the water's colour, and Tower stands clear
+          of the sea, so the two words do what they name. The title is the largest thing and lies where the eye enters, at the
+          top left, and the lamp's beam runs from the tower down to it.
+        principle:
+          name: Where one part dominates, the eye enters there
+          source: Mario Garcia and Pegie Stark, Eyes on the News
+      - aspect: form
+        text: >-
+          A phone has a scene of its own: the title on three lines beside the tower, the lamp
+          turned to shine over the words and not on them, and the ships under the buttons.
+        principle:
+          name: Relations that respond to the reading conditions
+          source: Tim Brown, Flexible Typesetting
+      - aspect: hierarchy
+        about: main.start
+        text: >-
+          One gold button, the colour of the lamp, and one of glass beside it. The mark and the
+          ways on are glass too, small and at the top, so they step back.
+        principle:
+          name: A page's actions rank by their importance
+          source: Adam Wathan and Steve Schoger, Refactoring UI
+      - aspect: type
+        about: main.lead
+        text: >-
+          The sentence under the title takes the title's face, so the two read as one head, and
+          the facts take the sans a reader scans.
+        principle:
+          name: Similarity
+          source: Max Wertheimer, Untersuchungen zur Lehre von der Gestalt II
+      - aspect: colour
+        about: main.facts
+        text: >-
+          The facts are in the first text's cream and not in the quieter tone, since they lie
+          over a picture. The sea under the sentence and the facts is at its darkest and calmest.
+          The ways on and the buttons lie over brighter water, so each has glass or gold under
+          its words.
+        principle:
+          name: Detail is seen through lightness
+          source: Colin Ware, Information Visualization
+      - aspect: space
+        text: >-
+          The mark, the title, the sentence and the facts start on one edge. The picture runs on
+          below the buttons and past both sides, so a taller or wider window shows more sea and
+          no seam.
+        principle:
+          name: Nothing is placed at random
+          source: Robin Williams, The Non-Designer's Design Book

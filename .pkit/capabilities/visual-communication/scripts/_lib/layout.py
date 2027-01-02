@@ -303,6 +303,8 @@ from _lib import (
     component_drawings,
     component_names,
     drawing_files,
+    made_scene_parts,
+    made_scenes,
     names,
     places,
     slot_width,
@@ -323,6 +325,7 @@ from _lib.env import (
 from _lib.findings import ATTENTION, FAILS, Finding
 from _lib.findings import FACT as STATED
 from _lib.keys import AxisLike, key_order
+from _lib.made_scenes import DRAWN_BY
 from _lib.outlines import Outline
 from _lib.pictures import Judged, Picture
 from _lib.svg_drawings import Drawing
@@ -373,9 +376,9 @@ ENDS_OF_LINE = ("x1", "y1", "x2", "y2")
 PROPERTIES: Mapping[str, tuple[str, ...]] = {
     "box": ("fill", "stroke", "stroke-width", "rx", "shadow"),
     "ellipse": ("fill", "stroke", "stroke-width"),
-    "text": ("content", "fact", "style", "fill", "text-anchor", "sign", "ground"),
+    "text": ("content", "fact", "style", "fill", "text-anchor", "sign", "ground", DRAWN_BY),
     "line": ("stroke", "stroke-width", "rx", "marker-start", "marker-end"),
-    "image": ("produced", "content", "file", "role"),
+    "image": ("produced", "content", "file", "role", *made_scenes.KEYS),
     "sign": ("fill", "stroke", "stroke-width"),
 }
 REQUIRED_PROPERTIES: Mapping[str, tuple[str, ...]] = {
@@ -2056,6 +2059,10 @@ class Component:
         if part.kind == "image" and sum(key in part.props for key in IMAGE_SOURCES) != 1:
             sources = ", ".join(f"`{source}`" for source in IMAGE_SOURCES)
             self._shape(where, f"the image `{part.name}` names exactly one of {sources}")
+        if part.kind == "image":
+            made_scene_parts.read_image(
+                part, self.use, fault=self._shape, role=self._role, length=self._length
+            )
         # A text part that shows a field of runs may choose its role and paint by the
         # field's run styles (DEC-012 point 2), and each run's sign and ground (DEC-036
         # point 3).
@@ -2086,6 +2093,10 @@ class Component:
                     self._shape(at, f"`fact` takes {', '.join(FACT_WORDS)}, and no `{value}`")
             elif key == "file":
                 continue  # a picture file's bare name, judged where it is drawn
+            elif key in made_scenes.KEYS:
+                continue  # a 3D scene's, read with the image that shows it
+            elif key == DRAWN_BY:
+                made_scene_parts.read_title(self.parts, part, value, fault=self._shape)
             elif key in ("role", "shadow"):
                 self._role(at, value)  # a picture role or a shadow role, judged where it is drawn
             elif not _is_field(value, self.fields):  # content, produced
@@ -3165,6 +3176,9 @@ class Component:
     def _number(self, where: str, value: Any, expected: int | None) -> None:
         self._switched(where, value, lambda at, text: self._formula(at, text, expected))
 
+    def _length(self, where: str, value: Any) -> None:
+        self._number(where, value, fm.LENGTH)
+
     def _paint(self, where: str, value: Any) -> None:
         if isinstance(value, str) and value.startswith(FAMILY):
             if names.is_segment(value[len(FAMILY) :]):
@@ -4028,6 +4042,9 @@ class Node:
     # output its picture is kept as, and `picture` holds that picture where the piece has it
     # (DEC-097 points 1 and 4).
     drawing: Drawing | None = None
+    # Whether an image shows a 3D scene, whose file `file` names and whose picture `output` and
+    # `picture` hold, as a drawing's (DEC-099 point 1).
+    made_scene: bool = False
     # An image of a picture role the brand gives no file at the scene's key, which is not
     # drawn: the role, so a move onto that brand can name it (DEC-025 point 8).
     unvalued: str = ""
@@ -4698,6 +4715,9 @@ class Instance:
             where = f"parts.{node.part.name}.image.file"
             named = f"{use}: the image `{node.part.name}`"
             library = use.partition("/")[0]
+            if made_scenes.names_scene(props["file"]):
+                self._show_made_scene(node, library, props["file"])
+                return
             shown = self._show_file
             if component_drawings.names_drawing(props["file"]):
                 shown = self._show_drawing
@@ -4765,6 +4785,20 @@ class Instance:
             return
         node.file, node.holder, node.drawing = name, holder, judged.drawing
         node.output = component_drawings.output_of(use, node.part.name, self._one_of_layouts())
+        with contextlib.suppress(KeyError):
+            node.picture = self.ctx.env.picture(node.output)
+
+    def _show_made_scene(self, node: Node, holder: str, file: str) -> None:
+        """The 3D scene of the piece an image shows, by the picture the piece holds of it. A
+        picture not yet made leaves the image its place, so a render measures the frame it is made
+        for. Whether the file can be drawn is judged where its picture is."""
+        node.output = made_scene_parts.output(
+            self.component, node.part, file, self._one_of_layouts(), self.ctx.language
+        )
+        if not node.output:
+            node.present = False  # recorded when the component was read
+            return
+        node.file, node.holder, node.made_scene = file, holder, True
         with contextlib.suppress(KeyError):
             node.picture = self.ctx.env.picture(node.output)
 

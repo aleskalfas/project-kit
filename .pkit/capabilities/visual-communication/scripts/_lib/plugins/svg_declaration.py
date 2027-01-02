@@ -42,7 +42,16 @@ _FRAME = ("x", "y", "width", "height")
 #: The properties of an image of every source (DEC-025 point 7): a produced output, with its
 #: variants and its points; a picture file, by its name and where it lies; a picture role.
 #: The renderer draws each from the picture it is handed, whatever its source.
-IMAGE = ("preserveAspectRatio", "output", "variants", "points", "file", "library", "role")
+IMAGE = (
+    "preserveAspectRatio",
+    "output",
+    "variants",
+    "points",
+    "file",
+    "library",
+    "role",
+    "overhang",
+)
 
 #: The format of the renderer that holds several modes in one file: a switching file.
 SWITCHING = "svg-modes"
@@ -60,8 +69,8 @@ HOLDS_MODES = {
 DECLARATION = {
     "name": "svg",
     "kind": "renderer",
-    "version": "1.8.0",
-    "seam": 11,
+    "version": "1.9.0",
+    "seam": 12,
     "module": "svg",
     "about": (
         "An SVG file for each page, language and combination of modes, or, as `svg-modes`, "
@@ -105,6 +114,7 @@ DECLARATION = {
                 "lines",
                 "measured-height",
                 "overflow",
+                "drawn-by",
             ),
             DRAWS,
         ),

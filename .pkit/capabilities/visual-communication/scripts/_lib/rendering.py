@@ -45,7 +45,7 @@ def exportable(piece: pl.Piece, held: Held) -> pl.Project:
 def record(
     project: pl.Project,
     found: Sequence[Finding],
-    drawings: Mapping[str, shown_drawings.Needed],
+    drawings: Mapping[str, shown_drawings.Pictured],
     locked: bytes | None,
 ) -> dict[str, Any]:
     """The piece's findings record: what its scenes `found`, and the `drawings` they show, where
@@ -55,14 +55,19 @@ def record(
     piece = project.piece
     written = {piece.folder / pl.PIECE_FILE: locked} if locked is not None else {}
     sources = pl.findings_key_sources(
-        project.root, project.held, piece, project.lock, sorted(project.env.fonts_read)
+        project.root,
+        project.held,
+        piece,
+        project.lock,
+        sorted(project.env.fonts_read),
+        project.assets.hashes(project.assets.asked),
     )
     return {
         "pkit_schema": "visual-communication:findings",
         "schema_version": 1,
         "key": _key({**sources, "written": written}),
         "findings": [checks.record_entry(finding) for finding in found],
-        **({checks.DRAWINGS: shown_drawings.entries(drawings)} if drawings else {}),
+        **shown_drawings.entries(drawings),
     }
 
 

@@ -1,0 +1,18 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+status: experimental
+about: >-
+  The light on a glass pill, laid over it at its size: a bright upper rim that fades before
+  the words, and a trace of the lamp along its foot. It is almost clear behind the words, so
+  it takes nothing from their contrast, and it draws nothing at high contrast.
+fields: {type: object}
+
+tokens:
+  light: {type: color, default: '{surface}'}
+
+parts:
+  light:
+    box: {fill: component.tide-and-tower-brand.sheen.light, rx: "=:height / 2"}
+    width: "=:width"
+    height: "=:height"

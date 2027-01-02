@@ -13,7 +13,8 @@ DEC-013 point 5).
   folder (`_built`): the piece or the declaration, the location's fonts, and each version the
   lock names, as the project holds it or, for a version `sources` gives, as the capability
   ships it. So the pipeline and the code writer read it as they read any location, and no
-  file of the project is written to see what a change would do. It is removed once read.
+  file of the project is written to see what a change would do. It is removed once read. The
+  asset folders are read where they lie, since no change to a lock reaches them (DEC-101).
 - **Any change to a lock's versions** takes the same two calls. A copy that changes under one
   number gives the same lock on each side, with `sources` on one (`drawing`, `writing`). A
   lock that moves gives the two locks. `keep` lays a piece's two sides out under `FOLDER`,
@@ -37,6 +38,7 @@ from pathlib import Path
 
 from _lib import code, copies, exports, layout, places, rebranding, shown_drawings, tokens
 from _lib import pipeline as pl
+from _lib.asset_files import AssetFiles
 from _lib.env import MissingFont
 from _lib.files import Change, FileError, refuse_links
 from _lib.findings import FAILS
@@ -94,7 +96,8 @@ def drawing(
     def previews(built: Path) -> Side:
         held = Held(built, location, walked=True)
         piece = pl.read_piece(built, location, name, held=held)
-        project = pl.Project(piece, lock, held)
+        assets = AssetFiles(root, location, final=piece.final)
+        project = pl.Project(piece, lock, held, assets=assets)
         results = project.scenes(facts=facts)
         _refuse_no_page(results)
         found: dict[str, str] = {}
@@ -250,7 +253,7 @@ def _why(before: Side, after: Side) -> str:
 
 
 def _stale(
-    project: pl.Project, drawings: Mapping[str, shown_drawings.Needed], built: Path
+    project: pl.Project, drawings: Mapping[str, shown_drawings.Pictured], built: Path
 ) -> dict[str, list[str]]:
     """Each produced picture the project's scenes read, the `drawings` they show among them, that
     is stale under its lock, with what changed, and each that is missing, with why. Git ignores

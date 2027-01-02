@@ -21,7 +21,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from _lib import component_drawings
+from _lib import component_drawings, made_scenes
 from _lib.scene import SceneResult
 
 #: The format of a document that prints, whose pages a top's physical size sets.
@@ -56,9 +56,25 @@ class Needed:
         return component_drawings.holder_of(self.output)
 
 
-def needed(results: Iterable[tuple[str, SceneResult]], exports: Sequence[str]) -> dict[str, Needed]:
-    """Each drawing the scenes `results` show, by its output, for a piece that exports the
-    formats `exports`."""
+#: What a component shows whose picture is made for it: a drawing, or a 3D scene.
+Pictured = Needed | made_scenes.Needed
+
+
+def needed(
+    results: Sequence[tuple[str, SceneResult]], exports: Sequence[str]
+) -> dict[str, Pictured]:
+    """Each drawing and each 3D scene the scenes `results` show, by its output, for a piece that
+    exports the formats `exports`."""
+    made = made_scenes.needed(
+        (result.scene.size_key, each) for _, result in results for each in result.made_scenes
+    )
+    return {**_drawings(results, exports), **made}
+
+
+def _drawings(
+    results: Iterable[tuple[str, SceneResult]], exports: Sequence[str]
+) -> dict[str, Needed]:
+    """Each drawing the scenes show, with the pixels its picture needs."""
     widest: dict[tuple[str, str], float] = {}
     shown: dict[str, tuple[str, tuple[float, float]]] = {}
     for _, result in results:
@@ -92,18 +108,32 @@ def _size(asked: float, proportions: tuple[float, float]) -> tuple[int, int]:
     return width, min(max(round(width * down / across), 1), LONGEST)
 
 
-def entries(shown: Mapping[str, Needed]) -> dict[str, Any]:
-    """The drawings `shown` as the findings record keeps them, by their outputs."""
-    return {
+#: The fields of a findings record that keep the drawings and the 3D scenes a piece shows, each
+#: left out where it shows none.
+DRAWINGS, MADE_SCENES = "drawings", "made-scenes"
+
+
+def entries(shown: Mapping[str, Pictured]) -> dict[str, Any]:
+    """What is `shown` as the fields of the findings record that keep it, by their outputs."""
+    drawings = {
         output: {"file": each.file, "pixels": {"width": each.width, "height": each.height}}
         for output, each in sorted(shown.items())
+        if isinstance(each, Needed)
     }
-
-
-def stored(kept: Mapping[str, Any]) -> dict[str, Needed]:
-    """The drawings a findings record keeps, read back. Raises KeyError or TypeError for one of
-    another shape."""
+    made = made_scenes.entries(
+        {output: each for output, each in shown.items() if isinstance(each, made_scenes.Needed)}
+    )
     return {
-        output: Needed(output, entry["file"], entry["pixels"]["width"], entry["pixels"]["height"])
-        for output, entry in kept.items()
+        **({DRAWINGS: drawings} if drawings else {}),
+        **({MADE_SCENES: made} if made else {}),
     }
+
+
+def stored(record: Mapping[str, Any]) -> dict[str, Pictured]:
+    """What the findings record `record` keeps of them, read back. Raises KeyError or TypeError
+    for an entry of another shape."""
+    drawings = {
+        output: Needed(output, entry["file"], entry["pixels"]["width"], entry["pixels"]["height"])
+        for output, entry in (record.get(DRAWINGS) or {}).items()
+    }
+    return {**drawings, **made_scenes.stored(record.get(MADE_SCENES) or {})}

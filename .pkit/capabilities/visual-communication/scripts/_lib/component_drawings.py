@@ -25,7 +25,7 @@ from typing import Any
 
 from _lib import svg_drawings
 from _lib.findings import FAILS, Finding
-from _lib.names import PIECE, is_name
+from _lib.names import PIECE, is_language, is_name
 from _lib.pictures import FOLDER
 from _lib.reading import ReadError, read_yaml
 
@@ -34,11 +34,15 @@ from _lib.reading import ReadError, read_yaml
 _COMPONENTS = "components"
 _TOKENS = "tokens"
 
+#: What parts a picture's language from the rest of its output's name, where each language has a
+#: picture of its own (`made_scenes`).
+IN_LANGUAGE = "@"
+
 
 @dataclass(frozen=True)
 class Shown:
     """A drawing a component's image part names: the part, the layout whose part it is, None for
-    the component's own, the file's bare name, and the key path that names it."""
+    the component's own, the file's name, and the key path that names it."""
 
     part: str
     layout: str | None
@@ -59,9 +63,9 @@ class Colour:
 
 
 def names_drawing(file: object) -> bool:
-    """Whether an image part's `file` names a drawing, by its extension: a name of another shape
-    is refused where the drawing is read."""
-    return isinstance(file, str) and file.endswith(f".{svg_drawings.EXTENSION}")
+    """Whether an image part's `file` names a drawing, by its extension, in capitals or not: a name
+    of another shape is refused where the drawing is read."""
+    return isinstance(file, str) and file.lower().endswith(f".{svg_drawings.EXTENSION}")
 
 
 def shown_by(data: Mapping[str, Any]) -> Iterator[Shown]:
@@ -88,11 +92,16 @@ def output_of(use: str, part: str, layout: str | None = None) -> str:
 
 
 def is_output(name: object) -> bool:
-    """Whether `name` is of the shape of such an output's name."""
+    """Whether `name` is of the shape of such an output's name, or of a 3D scene's picture, which
+    may end in its language (`made_scenes.output_of`)."""
+    if not isinstance(name, str):
+        return False
+    named, parted, language = name.partition(IN_LANGUAGE)
+    segments = named.split(".")
     return (
-        isinstance(name, str)
-        and len(segments := name.split(".")) in (3, 4)
+        len(segments) in (3, 4)
         and all(is_name(segment) for segment in segments)
+        and (not parted or is_language(language))
     )
 
 

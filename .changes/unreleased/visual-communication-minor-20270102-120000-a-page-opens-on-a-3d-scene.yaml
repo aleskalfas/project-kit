@@ -1,0 +1,25 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  A page may open on a made 3D scene, and pieces may share 3D models
+  (visual-communication DEC-099, DEC-101; #4454). A piece's own component shows
+  one with `image: {file: harbour.js}`, a file of three.js code in the piece's
+  `pictures/`, and names the brand's roles and the models it reads. Chrome draws
+  its picture beforehand, by path tracing on the graphics card, with its network
+  shut and its downloads refused. `overhang` lets the picture run past the
+  page's sides, so a wide window shows more of the scene, and the page neither
+  grows nor scrolls sideways. A text with `drawn-by` names the image whose
+  picture draws it: it stays text to read, find and select, and is painted only
+  where the picture is not shown, as under forced colours. Each language has a
+  picture of its own. `pkit visual fetch-three` fetches the pinned files of
+  three.js into the clone, `pkit visual produce <piece> --small` draws a scene
+  in seconds to look at, and `pkit visual save-model` saves a model made in
+  three.js as one `.glb`. The configuration names folders of assets under
+  `assets`, and `shared` is always there. A model that changed makes the
+  pictures made from it stale, which asks for attention and fails nothing; one
+  kept in a large-file store is compared by its pointer. The view's report lists
+  each title a picture draws under `drawn-by-picture`. The seam rose to 12, and
+  the SVG, PDF and HTML renderers to 1.9.0, 1.10.0 and 1.14.0. A scene with no
+  3D scene draws as before.

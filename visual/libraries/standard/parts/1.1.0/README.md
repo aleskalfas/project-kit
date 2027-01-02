@@ -61,9 +61,17 @@ pkit:
         - visual-communication:DEC-069#6
         - visual-communication:DEC-072#1
         - visual-communication:DEC-072#3
+        - visual-communication:DEC-084#1
+        - visual-communication:DEC-084#2
+        - visual-communication:DEC-084#4
+        - visual-communication:DEC-098#2
+        - visual-communication:DEC-098#3
+        - visual-communication:DEC-100#1
+        - visual-communication:DEC-100#2
       artefact:
         - .pkit/capabilities/visual-communication/files.md#the-foundations
         - .pkit/capabilities/visual-communication/files.md#content-files
+        - .pkit/capabilities/visual-communication/files.md#asset-folders
         - .pkit/capabilities/visual-communication/components.md#breaking-lines
         - .pkit/capabilities/visual-communication/components.md#values-states-and-colour
         - .pkit/capabilities/visual-communication/files.md#the-neutral-brand
@@ -83,6 +91,8 @@ Bring it into the location beside the foundations:
 ```
 pkit visual add starter
 ```
+
+It lies at the place `standard/parts`, under its name `starter`, so a piece names its `card` as `standard/parts/card`, or by its name as `starter/card` (visual-communication DEC-084 point 4).
 
 A released version of it never changes: a change is a new version (visual-communication DEC-003 point 6). Every component is experimental, so a later version may change it, and a piece that draws one is told so.
 
@@ -176,8 +186,8 @@ A block draws one item of a pattern, or stands alone where content places it.
 - **Source:** Material Design's card, IBM Carbon's tile and the GOV.UK Design System's summary card.
 - **Fields:** `head`, `tag` and `text`, each optional. `text` is a field of runs, its words `plain` and `strong`, `plain` the default.
 - **Options:**
-  - `fill`: `plain`, the default, lies on the surface; `tint` lies on its colour family's fill, its texts in the family's text.
-  - `bar`: `none`, the default; `top` or `left` draws a bar in the family's line along that side. A top bar moves nothing the card holds, so the heads of a row of cards stand at one height, whichever bar each has.
+  - `fill`: `plain`, the default, lies on the surface; `tint` lies on its colour family's fill, its texts in the family's text; `glass` lies on the brand's glass, and the rest is as on a plain card. Through glass the part of a left bar that lies under the card shows, blurred.
+  - `bar`: `none`, the default; `top` or `left` draws a bar in the family's line along that side. A top bar moves nothing the card holds, so the heads of a row of cards stand at one height, whichever bar each has. A left bar, the side bar, lies on the card's edge: it is a box in the family's line down the card's left side, as tall as the card and with its corners, under the card's box, which stands the bar's thickness in from the left. The bar is what shows between the two, so it follows both rounded corners from top to bottom, at any width and height.
 
 ### `level`
 
@@ -209,7 +219,7 @@ A block draws one item of a pattern, or stands alone where content places it.
 
 ### `aside`
 
-- **Form:** a box with rounded corners on its colour family's fill, with a bar in the family's line along its left side. It holds a head, a command and a text, one under another, each where the content gives it. The command stands in a `code` block, as one plain run.
+- **Form:** a box with rounded corners on its colour family's fill, with a bar in the family's line along its left side, drawn on its edge as a card's side bar is ([`card`](#card)). It holds a head, a command and a text, one under another, each where the content gives it. The command stands in a `code` block, as one plain run.
 - **Fields:** `head`, `command` and `text`, each optional.
 - **Options:** none. Its code block stays `neutral`, as a card's tag does.
 
@@ -279,7 +289,7 @@ Each web part fits every size the brand gives: a desktop, a tablet, a phone and 
 
 - **Form:** a head and a text beside a picture, on the page's background or on its family's fill. On a desktop the words and the picture stand side by side, the picture taking the width the text leaves. On a tablet and a phone the picture stands under the text, across the whole width.
 - **Source:** the U.S. Web Design System's media block, a picture beside a text.
-- **Fields:** `head`, `text` and `picture`, each optional. `picture` names a picture file of the piece, by its bare name, such as `screen.png`. A section that names none draws its words alone, at the start.
+- **Fields:** `head`, `text` and `picture`, each optional. `picture` names a picture file of the piece, by its bare name, such as `screen.png`, or one of an asset folder, such as `product/Screen.png` (the capability's [`files.md`, under *Asset folders*](../../files.md#asset-folders)). A section that names none draws its words alone, at the start.
 - **Options:**
   - `fill`: `plain`, the default, or `tint`, as a header's.
   - `side`: `right`, the default, stands the picture to the right of the text on a desktop; `left` stands it to the left.
@@ -327,8 +337,8 @@ A web block draws one item of a web part's list.
 - **Form:** a label on a box with rounded corners, all in its colour family: its fill, its edge and its label. It is as large as its label, on one line.
 - **Source:** the GOV.UK Design System's button, and Material Design's filled tonal button, which lays a family's text on the family's fill.
 - **Fields:** `label`, required.
-- **Options:** none. Its family is `blue`.
-- **States:** `disabled`, a button that cannot be pressed, takes the `neutral` family. It loses its colour, but its label stays as strong as any button's.
+- **Options:** `fill`: `family`, the default, lies on its colour family's fill, its label in the family's text; `glass` lies on the brand's glass, its sign and its label in `text-primary`, its edge still the family's line. Its family is `blue`.
+- **States:** `disabled`, a button that cannot be pressed, takes the `neutral` family. It loses its colour, but its label stays as strong as any button's. Give it no `glass`, since its family's fill is what shows it cannot be pressed.
 
 ### `field`
 
@@ -366,16 +376,16 @@ A text in a family's text lies on that family's fill, whose contrast the capabil
 
 A level, a group, a code block and an aside always lie on their family's fill, so their heads read the family's text. So do a level's and an aside's text and a code block's plain runs. A code block's prompts and comments take `text-secondary`, and its commands `accent`, whatever its family. A group keeps its head's contrast in each family its place gives it, since the foundations pair each family's text with its fill, and a card it holds keeps its own family, `neutral`.
 
-A header, a title and a section lie on the page's `background`, or on their family's fill where tinted. A link takes `accent`, and a field's note `text-secondary`. A button and a field's box lie on their family's fill, and their text reads the family's text.
+A header, a title and a section lie on the page's `background`, or on their family's fill where tinted. A link takes `accent`, and a field's note `text-secondary`. A button and a field's box lie on their family's fill, and their text reads the family's text. A button and a card with `fill: glass` lie on `family.glass`, their text in the shared text roles.
 
-A connector's line takes its family's text, not its line. Nothing beside the line shows the tie, so it needs a contrast of 3 to 1 against what it lies on (WCAG 2.1, success criterion 1.4.11). A family's line edges a fill, and may be faint: the neutral family's is the shared `line`. A family's text is the member a brand makes legible, since the foundations pair it with the family's fill.
+A connector's line takes its family's text, not its line. Nothing beside the line shows the tie, so it needs a contrast of 3 to 1 against what it lies on (WCAG 2.1, success criterion 1.4.11). A family's line edges a fill, and may be faint. A family's text is the member a brand makes legible, since the foundations pair it with the family's fill.
 
 ## An order's steps
 
 `layers` gives each of its levels a step of an order by default, and is the starter's only pattern whose point is an order (visual-communication DEC-032 point 3). A brand gives the order two ends in each of its modes, the first at least as far from the page as the last, and the engine spreads them evenly over the levels drawn, in Oklab, as Cynthia Brewer's sequential schemes show an order. A brand that gives no ends draws every step as the neutral family's fill, so every level alike. A step paints as a family: a part painted from its family's fill or line takes the step's colour, and a part painted from its family's text takes the order's text, which the brand keeps legible on both ends (the capability's `files.md`, under *The foundations*).
 
-- **What does not show a step.** A part painted from its family's line over its own fill takes the fill's colour there, so a tinted card's and a level's edge, a card's bar on a tinted card, and an aside's bar do not show it. A card with `fill: plain` lies on the surface, so only its bars show it. A component that declares its own family keeps it inside a level, as on any family's fill: a card's or a group's tag, a group's items, and an aside's code block.
-- **What may fail on one.** A step may lie far in lightness from every family's fill, so a part that keeps its contrast on every family may fall below it on a step, measured as drawn (the capability's `components.md`, under *Values, states and colour*). The starter's owner audited each component that paints from its family on the steps, for the two kinds of part that may fail:
+- **What does not show a step.** A part painted from its family's line over its own fill takes the fill's colour there, so a tinted card's and a level's edge do not show it. A card's side bar on a tinted card, and an aside's bar, lie beside the box but take the step's colour as the box does, so they join it into one shape and do not show it either. A card with `fill: plain` lies on the surface, so only its bars show it. A component that declares its own family keeps it inside a level, as on any family's fill: a card's or a group's tag, a group's items, and an aside's code block.
+- **What may fail on one.** A step may lie far in lightness from every family's fill, so a part that keeps its contrast on every family may fall below it on a step, measured as drawn (the capability's `components.md`, under *Values, states and colour*). The starter's releaser audited each component that paints from its family on the steps, for the two kinds of part that may fail:
   - **A part painted with a shared role over the step.** A code block's prompts and comments, in `text-secondary`, and its commands, in `accent`, and a tinted header's links, in `accent`. Under the neutral brand (the capability's `files.md`, under *The neutral brand*) each falls below its contrast, so a code block or a tinted header drawn as a level fails there.
   - **A part painted with the order's text over a fill outside its family,** such as a card's text on the surface. None of the starter's components draws one on a step: a plain card's texts take shared roles, and the parts that paint their family's text off its fill, a sign and a field's edge, are drawn on a step only within the step's own fill, or, for a sign, only for a concept, which a step never names.
 - **The default passes.** The `level`, which draws the levels, and a `card` with `fill: tint`, a `tag`, a `group`, an `aside`, a `button`, a `field`, and a `title` and a `section` with `fill: tint` paint each text and sign that lies on the step itself in the order's text, which the neutral brand (the capability's `files.md`, under *The neutral brand*) keeps legible on every step. The check finds what falls below its contrast where it is drawn, as for any family (the capability's `checks.md`, `contrast-drawn`).
@@ -406,10 +416,12 @@ A concept that a piece shows by its colour shows a sign beside it too, so colour
 
 A component reads a shared role where the starter means just that role, such as the body's type or the surface. It reads one of its own roles where a brand may want the starter's look apart, such as a card's corners.
 
-- **Colours** are always shared: `surface`, `line`, `text-primary`, `text-secondary`, `accent`, and each family's `fill`, `line` and `text`. The starter declares no colour role, and so no contrast pair.
+- **Colours** are always shared: `surface`, `family.glass`, `line`, `text-primary`, `text-secondary`, `accent`, and each family's `fill`, `line` and `text`. The starter declares no colour role, and so no contrast pair.
 - **Shared sizes and types:** `type.body` sets a card's and a level's plain text, a tag's label and an aside's text. `space.1` and `space.2` lie around a tag's label. `space.2` lies between a block's head, tag, command and text, and before the sign at the end of its first row. It is also the least a card keeps between a top bar and what it holds. So a brand's thick bar lowers every card's head alike.
 - **For the web parts:** `type.strong` sets a button's and a field's label. They also read `size.line` and `picture.logo`, which [*The length of a line*](#the-web-parts-by-their-job-on-a-page) and [`header`](#header) describe. A `title` reads `type.title` for its title, through the starter's own `starter.type.title`, and `type.lead` for its lead, through `starter.type.lead`, as [`title`](#title) says. `type.title` defaults to `type.heading`, and `type.lead` to `type.body`, so a brand released before them owes neither a value (the capability's `files.md`, under *The foundations*).
 - **Three more shared roles:** `stroke.thick`, `type.strong` and `type.code`, roles of the foundations (the capability's `files.md`, under *The foundations*). None has a default, so every brand gives each a value (visual-communication DEC-008 point 2).
+- **A shadow:** the `card` and the `aside` cast `stroke.shadow`, each of its whole outline, a side bar's with it (visual-communication DEC-098 point 3). No brand owes it a value, and one that gives none draws both flat. Every other block stays flat.
+- **Glass:** a `button` and a `card` with `fill: glass` lie on `family.glass`, the brand's one glass (visual-communication DEC-100 point 2). A brand that gives none draws them as any surface.
 - **The starter's own roles,** each with a default whose chain ends at a shared role:
 
 | Role | What it sizes or sets | Its default |
@@ -438,7 +450,7 @@ At the defaults a connector's line is as wide as a line drawn on its own, not as
 
 ## What the starter leaves out, for now
 
-- **A picture's points.** No component of the starter draws a picture with points, so a tie ends at a picture's box, never at a point in it. A picture file has no points (visual-communication DEC-025 point 7), and no producer ships yet, so no piece holds a produced picture whose points a block could expose (the capability's `outputs.md`, under *Produced pictures*).
+- **A picture's points.** No component of the starter draws a picture with points, so a tie ends at a picture's box, never at a point in it. A picture file has no points (visual-communication DEC-025 point 7), and neither has the picture of a drawing or of a 3D scene (the capability's `components.md`, under *Primitives*), the two kinds the producers that ship make, so no piece holds a produced picture whose points a block could expose (the capability's `outputs.md`, under *Produced pictures*).
 - **A legend in a column,** or one the engine fills from the concepts a page names. A legend's entries stand in one row, and content lists each (visual-communication DEC-036 point 6).
 - **The other patterns and blocks** of the starter's second wave (project-kit#3129).
 - **Other arrangement fields.** A panel's `span` and a cell's are the only ones, so no other item chooses its own size or place in its list.

@@ -74,7 +74,7 @@
       }
     },
     "drawings": {
-      "description": "Each drawing the piece shows, by the output its picture is kept as, with the bare name of its file and the pixels its picture needs (DEC-097 point 6), so the check judges those pictures without computing a scene. Left out where the piece shows none.",
+      "description": "Each drawing the piece shows, by the output its picture is kept as, with its file as the piece or the component names it, a bare name or an asset's (DEC-101 point 2), and the pixels its picture needs (DEC-097 point 6), so the check judges those pictures without computing a scene. Left out where the piece shows none.",
       "type": "object",
       "propertyNames": {
         "$ref": "defs.schema.json#/$defs/drawing-output"
@@ -90,7 +90,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "pattern": "^[a-z][a-z0-9-]*\\.svg$"
+            "pattern": "^[a-z][a-z0-9-]*\\.svg$|/"
           },
           "pixels": {
             "type": "object",
@@ -109,6 +109,101 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 5632
+              }
+            }
+          }
+        }
+      }
+    },
+    "made-scenes": {
+      "description": "Each 3D scene the piece shows, by the output its picture is kept as, with what the picture is made from and, at each key over the size axes, what it is made for (DEC-099 point 5), so the check judges those pictures without computing a scene. Left out where the piece shows none.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "defs.schema.json#/$defs/drawing-output"
+      },
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "file",
+          "roles",
+          "models",
+          "sizes"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "description": "The bare name of the 3D scene's file.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*\\.js$"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "defs.schema.json#/$defs/token-path"
+            }
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sizes": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "defs.schema.json#/$defs/key"
+            },
+            "minProperties": 1,
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "frame",
+                "overhang"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "frame": {
+                  "description": "The image's frame, in px.",
+                  "type": "object",
+                  "required": [
+                    "width",
+                    "height"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "width": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "height": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "overhang": {
+                  "description": "How far the picture runs past each side of the frame, in px.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "title": {
+                  "description": "The title the picture draws: its words, and the hash of its letters as the engine laid them.",
+                  "type": "object",
+                  "required": [
+                    "words",
+                    "letters"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "words": {
+                      "type": "string"
+                    },
+                    "letters": {
+                      "$ref": "defs.schema.json#/$defs/sha256"
+                    }
+                  }
+                }
               }
             }
           }

@@ -1,0 +1,41 @@
+{
+  "$description": "At high contrast nothing is see-through and nothing is lit.",
+  "line": {
+    "$type": "color",
+    "$value": "{palette.cream}"
+  },
+  "family": {
+    "$type": "color",
+    "glass": {
+      "$value": "{palette.night}"
+    },
+    "orange": {
+      "fill": {
+        "$value": "{palette.gold.300}"
+      }
+    },
+    "blue": {
+      "line": {
+        "$value": "{palette.cream}"
+      }
+    }
+  },
+  "component": {
+    "tide-and-tower-brand": {
+      "sheen": {
+        "$type": "color",
+        "light": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "alpha": 0.0
+          }
+        }
+      }
+    }
+  }
+}

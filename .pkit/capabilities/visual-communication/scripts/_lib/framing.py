@@ -190,10 +190,6 @@ class Declaration:
     width: int
     height: int
 
-    @property
-    def pixels(self) -> dict[str, int]:
-        return {"width": self.width, "height": self.height}
-
 
 @dataclass(frozen=True)
 class Plan:
@@ -211,6 +207,8 @@ class Plan:
     - `accepting`: the losses the piece accepts, its `accept-losses`.
     - `kind`: the kind of fingerprint its record keeps.
     - `files`: each file the producer reads, by the word it knows it by.
+    - `made_for`: what a variant is made for beside its pixels, by its key, as a 3D scene's frame
+      and title: the hand-over gives it with the variant.
     """
 
     piece: str
@@ -225,6 +223,7 @@ class Plan:
     accepting: tuple[Mapping[str, Any], ...] = ()
     kind: str = "produced-record"
     files: Mapping[str, Path] = field(default_factory=dict)
+    made_for: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
     @property
     def output(self) -> str:
@@ -234,6 +233,21 @@ class Plan:
     def combinations(self) -> list[str]:
         """The keys of the combinations the piece names, in key order."""
         return list(self.document["keys"])
+
+    @property
+    def pixels(self) -> Mapping[str, tuple[int, int]]:
+        """The width and the height each variant is made at, by its key."""
+        return self.sources["pixels"]
+
+    def size(self, key: str) -> dict[str, int]:
+        """The variant `key`'s pixels, as a hand-over and a record give them."""
+        width, height = self.pixels[key]
+        return {"width": width, "height": height}
+
+    def title(self, key: str) -> dict[str, str]:
+        """The words of the title the variant `key` draws, as its record keeps them, if any."""
+        held = self.made_for.get(key, {}).get("title")
+        return {} if held is None else {"title": held["text"]}
 
     def fingerprint(self) -> dict[str, Any]:
         return fingerprint.fingerprint(self.inputs)
@@ -445,7 +459,7 @@ def handover(plan: Plan, programs: Mapping[str, Path] | None = None) -> dict[str
         **plan.document,
         "inputs": dict(sorted(declaration.inputs.items())),
         "variants": {
-            key: {"serves": list(served), "pixels": declaration.pixels}
+            key: {"serves": list(served), "pixels": plan.size(key), **plan.made_for.get(key, {})}
             for key, served in plan.variants.items()
         },
         "frames": {},
@@ -521,7 +535,6 @@ class Checked:
 
 def check(plan: Plan, out: Path, result: Mapping[str, Any]) -> Checked:
     """Check what the producer wrote and returned. Raises Refused, naming every problem."""
-    declaration = plan.declaration
     problems: list[str] = []
     digests: dict[str, str] = {}
     files: dict[str, str] = {}
@@ -540,15 +553,15 @@ def check(plan: Plan, out: Path, result: Mapping[str, Any]) -> Checked:
             files[key] = path.name
         if size is None:
             problems.append(f"`{path.name}` is not a {kind.upper()}")
-        elif size != (declaration.width, declaration.height):
+        elif size != plan.pixels[key]:
+            width, height = plan.pixels[key]
             problems.append(
                 f"`{path.name}` is {size[0]}×{size[1]} pixels, and the piece declares "
-                f"{declaration.width}×{declaration.height}"
+                f"{width}×{height}"
             )
         digests[key] = sha256(data)
-    pixels = {key: (declaration.width, declaration.height) for key in plan.variants}
     points = result.get("points")
-    problems.extend(point_problems(points, pixels, plan.together()))
+    problems.extend(point_problems(points, plan.pixels, plan.together()))
     programs = result.get("programs", {})
     if not isinstance(programs, Mapping) or not all(
         isinstance(name, str) and name.strip() and isinstance(version, str) and version.strip()
@@ -690,7 +703,6 @@ def keep(
 
 def record_of(plan: Plan, checked: Checked) -> dict[str, Any]:
     """The record of a produced output (schema `produced-record`)."""
-    declaration = plan.declaration
     name, version = plan.plugin["name"], plan.plugin["version"]
     served = {key: variant for variant, serves in plan.variants.items() for key in serves}
     return {
@@ -700,8 +712,9 @@ def record_of(plan: Plan, checked: Checked) -> dict[str, Any]:
         "variants": {
             key: {
                 "file": checked.file(key),
-                "pixels": declaration.pixels,
+                "pixels": plan.size(key),
                 "sha256": checked.digests[key],
+                **plan.title(key),
             }
             for key in sorted(plan.variants, key=keys.key_order)
         },

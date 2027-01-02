@@ -25,12 +25,12 @@ A *drawing* here is a picture an artist would draw, neither a brand's drawing of
 
 ## Decision
 
-**A drawing is one SVG file of a library or a piece, with its colours named. It keeps them unless a brand gives one another value. The capability's first producer has Chrome make a picture of it for each set of colours, and every output shows that picture.**
+**A drawing is one SVG file of a library or a piece or an asset folder (refinement per [visual-communication:DEC-101-assets] point 2), with its colours named. It keeps them unless a brand gives one another value. The capability's first producer has Chrome make a picture of it for each set of colours, and every output shows that picture.**
 
 ### 1. A component shows a drawing by its file name
 
 - **Named by an image part,** as `image: {file: cover.svg}`. For now, neither content nor a brand's logo names one.
-- **Where it lies.** In the `pictures/` folder of a library's version, or of the piece. One drawn in a brand's style goes into that brand where it is the project's own, otherwise into the project's component library or the piece. No shipped library shows one for now, since its users would all need Chrome.
+- **Where it lies.** In the `pictures/` folder of a library's version, or of the piece. One drawn in a brand's style goes into that brand where it is the project's own, otherwise into the project's component library or the piece. No shipped library shows one for now, since its users would all need Chrome. A piece's own component may also show one from an asset folder (refinement per [visual-communication:DEC-101-assets] point 2).
 - **Shown whole,** its height from the drawing's proportions.
 
 ### 2. A drawing keeps its own colours, unless a brand gives it others
@@ -40,7 +40,7 @@ A *drawing* here is a picture an artist would draw, neither a brand's drawing of
 - **A name the brand leaves out** keeps the file's colour, and never takes a page's role by itself. Of a colour with a gradient, the drawing takes the plain colour.
 - **One rule bends.** A component token's default aliases a role, "never a value". Here it is the file's colour, which is no raw value.
 - **Drawings of one component** that name one colour share its token, and must give it one value; two values fail.
-- **A piece's own drawing** is out of a brand's reach (DEC-035 point 5). One that needs a palette for a brand or a mode moves into a library.
+- **A piece's own drawing** is out of a brand's reach (DEC-035 point 5). So is one from an asset folder (refinement per [visual-communication:DEC-101-assets] point 4). One that needs a palette for a brand or a mode moves into a library.
 
 ### 3. What the file may not hold
 
@@ -55,7 +55,7 @@ A *drawing* here is a picture an artist would draw, neither a brand's drawing of
 - **The component declares it,** so a piece writes nothing to show a library's drawing. The output is named by library, component and part, as `games.cover.scene`, or `piece.cover.scene` for a piece's own component, and by the layout too where there are several. It counts wherever an output the piece declares does.
 - **Its width** is twice the widest frame the piece shows it in, rounded up to a multiple of 256 pixels, so a small move of the layout leaves it fresh. Where the piece exports a PDF and its top has a physical size, it takes 300 pixels for each inch it prints at, if that is more. No side passes 5632 pixels, about 170 an inch on an A1 poster.
 - **Its file** is a JPEG where the whole picture is solid, and otherwise a PNG.
-- **Made on purpose,** by one command for every picture the piece lacks or holds stale, without the graphics card, which changes the bytes. It is committed with its record (DEC-006 points 4 and 5). Another machine's Chrome may draw other bytes, which nothing compares.
+- **Made on purpose,** by one command for every picture the piece lacks or holds stale, without the graphics card, which changes the bytes. It is committed with its record (DEC-006 points 4 and 5). Another machine's Chrome may draw other bytes, which nothing compares. The same command makes a 3D scene's picture, which Chrome draws on the graphics card, in a start of its own (refinement per [visual-communication:DEC-099-made-scenes] points 1 and 2).
 
 ### 5. A page holds each picture once
 
@@ -100,7 +100,7 @@ However many places show a picture, the SVG and HTML files hold it once, as the 
 
 ### Alternatives considered
 
-- **The engine learns masks, noise, blur and blending,** in three renderers. Rejected: the largest build, and the next style needs more. A box's shadow, its blur included, stays the engine's.
+- **The engine learns masks, noise, blur and blending,** in three renderers. Rejected: the largest build, and the next style needs more. A box's shadow, its blur included, stays the engine's. So does glass (refinement per [visual-communication:DEC-100-glass-role] point 3).
 - **The component ties a colour to a role.** Rejected: it would bind every brand, and a brand that wants it writes the alias.
 
 ## Implications

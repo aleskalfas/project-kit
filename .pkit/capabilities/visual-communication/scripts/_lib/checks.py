@@ -28,6 +28,8 @@ point 5, DEC-096 points 1 and 3).
   reads it, against the location the configuration records: a path inside the
   methodology's folder fails, and so does a grant that does not cover the location
   (`grant_findings`, DEC-030 point 5);
+- the asset folders it names, each where one may lie, and the one named `shared` within the
+  designer's grant (`assets.folder_findings`, DEC-101 point 1);
 - the library folder and its list (`libraries.Held.findings`), the folder against the
   layout by owner and kind and what a run of the migration left there
   (`library_folder.findings`, DEC-084 points 1 to 4, 6 and 7), and each copy of a library
@@ -194,6 +196,8 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 
 from _lib import (
+    asset_inputs,
+    assets,
     boxes,
     briefs,
     catalogue,
@@ -209,6 +213,7 @@ from _lib import (
     exports,
     fingerprint,
     framing,
+    glass_losses,
     gradient_losses,
     gradients,
     grant,
@@ -314,6 +319,7 @@ COPY_NONE = "current-copy-none"
 COPY_FILE_MISSING = "current-copy-file-missing"
 COPY_FILE_CHANGED = "current-copy-file-changed"
 COPY_STALE = "current-copy-stale"
+COPY_STALE_BY_ASSET = "current-copy-stale-by-asset"
 COPY_UNREADABLE = "current-copy-unreadable"
 COPY_OVER_STALE = "current-copy-over-stale"
 COPY_LET_THROUGH = "current-copy-let-through"
@@ -422,6 +428,7 @@ def check(
             f"No visual work: {CONFIG} records no location, and `{location.DEFAULT}/` holds none."
         ]
         return Report(summary, _plain(config))
+    config += _asset_folder_findings(root, where.path)
     run = _Run(root, where.path, deadline, ships)
     try:
         run.all(only)
@@ -447,6 +454,15 @@ def _config_findings(root: Path) -> list[Finding]:
     if problem is None:
         return []
     return [Finding("binding", FAILS, f"the configuration {problem}", file=CONFIG)]
+
+
+def _asset_folder_findings(root: Path, at: str) -> list[Finding]:
+    """What is wrong with the asset folders the configuration names, beside the location `at`
+    (`assets.folder_findings`, DEC-101 point 1)."""
+    try:
+        return list(assets.folder_findings(root, at))
+    except location.LocationRefused as exc:
+        return [Finding(assets.FOLDER, FAILS, str(exc), file=CONFIG, where=assets.KEY)]
 
 
 def _binding(data: Any, kind: str) -> str | None:
@@ -1829,16 +1845,16 @@ def published_findings(
         fix = _made_again(held, piece, number, lock)
         kept = current_copy.written_fingerprint(entry, versions)
         fonts = pl.recorded_fonts(piece.root, piece.location, kept)
-        sources = pl.findings_key_sources(piece.root, held, piece, piece.lock, fonts)
+        shown = asset_inputs.recorded(piece.root, piece.location, kept)
+        sources = pl.findings_key_sources(piece.root, held, piece, piece.lock, fonts, shown)
         changes = fingerprint.verify(kept, "export", said=held.said, **sources)
         if changes:
             said = (
                 f"the current copy of `{piece.name}`, which version {number} wrote, is stale: "
                 f"{'; '.join(changes)}"
             )
-            found.append(
-                Finding(COPY_STALE, FAILS, said, file=record, where=current_copy.FIELD, fix=fix)
-            )
+            stale = Finding(COPY_STALE, FAILS, said, file=record, where=current_copy.FIELD, fix=fix)
+            found.append(_asset_changed(stale) if asset_inputs.alone(kept, sources) else stale)
     found.extend(_file_findings(piece, entry, fix))
     for output in current_copy.written_over_stale(entry, versions):
         said = (
@@ -1892,6 +1908,12 @@ def published_findings(
             )
         )
     return found
+
+
+def _asset_changed(stale: Finding) -> Finding:
+    """The finding `stale` on a current copy only an asset folder's file changed for: it asks for
+    attention, since failing would stop the other work that file serves (DEC-101 point 5)."""
+    return dataclasses.replace(stale, code=COPY_STALE_BY_ASSET, level=ATTENTION, who=AUTHOR)
 
 
 def _export(piece: pl.Piece) -> str:
@@ -2996,12 +3018,12 @@ def _resolved(schema: Any, root: Mapping[str, Any]) -> Any:
 
 @dataclasses.dataclass(frozen=True)
 class Kept:
-    """What a piece's findings record keeps of its scenes: their findings, and each drawing they
-    show, with the size its picture needs, by the output the picture is kept as (DEC-097 point
-    6)."""
+    """What a piece's findings record keeps of its scenes: their findings, and each drawing and
+    each 3D scene they show, with what its picture needs, by the output the picture is kept as
+    (DEC-097 point 6, DEC-099 point 5)."""
 
     findings: list[Finding]
-    drawings: dict[str, shown_drawings.Needed]
+    drawings: dict[str, shown_drawings.Pictured]
 
 
 def read_findings_record(root: Path, held: Held, piece: pl.Piece) -> Kept | None:
@@ -3014,21 +3036,21 @@ def read_findings_record(root: Path, held: Held, piece: pl.Piece) -> Kept | None
         data = read_bound(path, "findings")
         key = data["key"]
         sources = pl.findings_key_sources(
-            root, held, piece, piece.lock, pl.recorded_fonts(root, piece.location, key)
+            root,
+            held,
+            piece,
+            piece.lock,
+            pl.recorded_fonts(root, piece.location, key),
+            asset_inputs.recorded(root, piece.location, key),
         )
         if fingerprint.verify(key, "findings-key", **sources):
             return None
         return Kept(
             [_stored(entry) for entry in data["findings"]],
-            shown_drawings.stored(data.get(DRAWINGS) or {}),
+            shown_drawings.stored(data),
         )
     except (ReadError, FileError, KeyError, TypeError, ValueError, AttributeError):
         return None
-
-
-#: The field of a findings record that keeps each drawing the piece shows, left out where it
-#: shows none.
-DRAWINGS = "drawings"
 
 
 def _stored(entry: Mapping[str, Any]) -> Finding:
@@ -3999,7 +4021,8 @@ def losses(
     size the scene's root holds onto it draws each page at its own unit, an approximation
     it names at the top; one whose format has none loses nothing (DEC-034 point 3). Given
     `colours`, each colour's value in each combination the scene serves, by its name, then by
-    the key, it also finds the gradients drawn plain (`gradient_losses`)."""
+    the key, it also finds the gradients and the glass drawn plain (`gradient_losses`,
+    `glass_losses`)."""
     plugin = str(declaration["name"])
     draws: Mapping[str, Mapping[str, Any]] = declaration.get("draws", {})
     found: list[seam.Loss] = []
@@ -4036,7 +4059,13 @@ def losses(
                         f"the {plugin} renderer draws no `{prop}` of a {kind}",
                     )
                 )
-    return found if colours is None else [*found, *gradient_losses.of(scene, declaration, colours)]
+    if colours is None:
+        return found
+    return [
+        *found,
+        *gradient_losses.of(scene, declaration, colours),
+        *glass_losses.of(scene, declaration, colours),
+    ]
 
 
 def loss_finding(loss: seam.Loss) -> Finding:

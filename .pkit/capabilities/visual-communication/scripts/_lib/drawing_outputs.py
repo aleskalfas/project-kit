@@ -14,6 +14,9 @@ keeps and judges it.
 - **What the check says** (`findings`): what it says of any produced output, for each drawing
   shown; and a folder left from a drawing no longer shown. A drawing no picture can be made of
   (`unmakeable`) has its finding on its file, so its picture takes none.
+
+A 3D scene a piece's component shows is an output alike, of a producer of its own, whose run
+`made_scene_outputs` plans and whose files it judges (DEC-099 point 1).
 """
 
 from __future__ import annotations
@@ -21,12 +24,20 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping
 from typing import Any
 
-from _lib import component_drawings, fingerprint, framing, svg_drawings, values
+from _lib import (
+    component_drawings,
+    fingerprint,
+    framing,
+    made_scene_outputs,
+    made_scenes,
+    svg_drawings,
+    values,
+)
 from _lib import location as loc
 from _lib import pipeline as pl
 from _lib.findings import ATTENTION, Finding
 from _lib.plugins import drawing_declaration
-from _lib.shown_drawings import Needed
+from _lib.shown_drawings import Needed, Pictured
 
 #: The producer that makes them, and the word it knows the drawing's file by.
 PRODUCER: str = drawing_declaration.DECLARATION["name"]
@@ -43,7 +54,15 @@ MADE_AGAIN = (
 )
 
 
-def plan(project: pl.Project, needed: Needed) -> framing.Plan:
+def plan(project: pl.Project, needed: Pictured) -> framing.Plan:
+    """What a run that makes the picture of `needed`, a drawing or a 3D scene, reads. Raises
+    framing.Refused."""
+    if isinstance(needed, made_scenes.Needed):
+        return made_scene_outputs.plan(project, needed)
+    return _drawing_plan(project, needed)
+
+
+def _drawing_plan(project: pl.Project, needed: Needed) -> framing.Plan:
     """What a run that makes the picture of the drawing `needed` reads, from the files of the
     project as they are now. Raises framing.Refused for a drawing that cannot be read, or holds
     what no drawing's file may, which no program is handed. One whose colours break their rule is
@@ -100,11 +119,16 @@ def _drawable(project: pl.Project, needed: Needed) -> svg_drawings.Drawing:
     return judged.drawing
 
 
-def unmakeable(project: pl.Project, shown: Mapping[str, Needed]) -> dict[str, str]:
-    """The outputs of the drawings `shown` that no run can make until the drawing's file is
-    mended, each with why."""
+def unmakeable(project: pl.Project, shown: Mapping[str, Pictured]) -> dict[str, str]:
+    """The outputs of the drawings and the 3D scenes `shown` that no run can make until a file
+    each is made from is mended, each with why."""
     found: dict[str, str] = {}
     for output, needed in shown.items():
+        if isinstance(needed, made_scenes.Needed):
+            refusal = made_scene_outputs.judge(project, needed).refusal
+            if refusal is not None:
+                found[output] = f"the picture `{output}` cannot be made: {refusal}"
+            continue
         try:
             _drawable(project, needed)
         except framing.Refused as exc:
@@ -124,22 +148,25 @@ def _colours(project: pl.Project, needed: Needed, drawing: svg_drawings.Drawing)
     return {name: path for name, path in paths.items() if path in valued}
 
 
-def findings(project: pl.Project, shown: Mapping[str, Needed]) -> list[Finding]:
-    """What the check reports of the picture of each drawing `shown` in the project's piece,
-    whose file lies in it or in a version its lock names. A picture no run can make takes none:
-    each finding's fix is that run, and the drawing's file has a finding of its own."""
+def findings(project: pl.Project, shown: Mapping[str, Pictured]) -> list[Finding]:
+    """What the check reports of the picture of each drawing and 3D scene `shown` in the project's
+    piece, whose file lies in it or in a version its lock names. A picture no run can make takes
+    none: each finding's fix is that run, and the file at fault has a finding of its own, a 3D
+    scene's or its model's here, since the models lie outside what the findings record is kept
+    for."""
     piece = project.piece
     prefix = f"{piece.rel}/{framing.PRODUCED}/"
     listed = set(loc.files(piece.root, prefix.rstrip("/")))
     held = {path[len(prefix) :].split("/")[0] for path in listed}
     unread = {output for output in held - set(shown) if _unread(project, output)}
     found = _unshown(piece, shown, held - unread)
+    found.extend(_on_files(project, shown))
     refused = unmakeable(project, shown)
     for output, needed in sorted(shown.items()):
         if output in refused:
             continue
 
-        def planned(needed: Needed = needed) -> framing.Plan:
+        def planned(needed: Pictured = needed) -> framing.Plan:
             return plan(project, needed)
 
         found.extend(
@@ -154,6 +181,13 @@ def findings(project: pl.Project, shown: Mapping[str, Needed]) -> list[Finding]:
             )
         )
     return found
+
+
+def _on_files(project: pl.Project, shown: Mapping[str, Pictured]) -> list[Finding]:
+    """What is wrong in the files the 3D scenes among `shown` are made from, each said once."""
+    made = (each for each in shown.values() if isinstance(each, made_scenes.Needed))
+    held = (each for needed in made for each in made_scene_outputs.judge(project, needed).findings)
+    return list({(each.code, each.message): each for each in held}.values())
 
 
 def _unread(project: pl.Project, output: str) -> bool:
@@ -174,17 +208,20 @@ def _unread(project: pl.Project, output: str) -> bool:
     )
 
 
-def _unshown(piece: pl.Piece, shown: Mapping[str, Needed], held: Collection[str]) -> list[Finding]:
+def _unshown(
+    piece: pl.Piece, shown: Mapping[str, Pictured], held: Collection[str]
+) -> list[Finding]:
     """A call for attention for each folder among `held` named as a drawing's picture is, of no
-    drawing the piece shows."""
+    drawing or 3D scene the piece shows."""
     return [
         Finding(
             "produced-undeclared",
             ATTENTION,
-            f"the piece `{piece.name}` shows no drawing whose picture is `{output}`, yet "
+            f"the piece `{piece.name}` shows no drawing or 3D scene whose picture is "
+            f"`{output}`, yet "
             f"`{framing.PRODUCED}/{output}/` holds files",
             file=f"{piece.rel}/{framing.PRODUCED}/{output}",
-            fix="remove the folder, or show the drawing again",
+            fix="remove the folder, or show it again",
             who=framing.AUTHORS,
         )
         for output in sorted(held)

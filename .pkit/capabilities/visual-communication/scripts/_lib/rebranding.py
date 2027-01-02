@@ -9,7 +9,8 @@ DEC-025 point 8).
 - **What does not follow the new brand** (`unfollowed`), read from the scenes under the new
   lock, in each language and at each key over the size axes:
   - each picture file of the piece an image shows, whoever names it, the content or a local
-    component's `file` (DEC-025 points 1 and 3);
+    component's `file` (DEC-025 points 1 and 3), one of an asset folder among them (DEC-101
+    point 4);
   - each picture role a part shows that the new brand gives no file, which the scene does not
     draw (`SceneResult.unvalued`, DEC-025 point 4).
 
@@ -26,6 +27,7 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
+from _lib.assets import is_asset
 from _lib.libraries import Held, Library, LibraryError, Version
 from _lib.names import PIECE
 from _lib.scene import Element, SceneResult
@@ -130,7 +132,8 @@ def said(was: str, now: str, found: Sequence[Unfollowed], why: str = "") -> list
     for each in found:
         at = f", at {', '.join(f'`{key}`' for key in each.keys)}" if each.keys else ""
         if each.file:
-            what = f"the picture file `{each.file}` of the piece, which stays as it was"
+            lies = "an asset folder" if is_asset(each.file) else "the piece"
+            what = f"the picture file `{each.file}` of {lies}, which stays as it was"
         else:
             what = f"the picture role `{each.role}`, which {now} gives no file, so it is not drawn"
         lines.append(f"not following {now}: `{each.language}`: `{each.trace}`: {what}{at}")
