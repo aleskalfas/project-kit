@@ -60,7 +60,7 @@ A brand's *finish* is how much light, depth and material its pieces show:
   5. the way of drawing, the nearer brand's first.
 - **A sketch is drawn without the wishes** (DEC-083 point 2), so the designer names each clash when it hands the sketches over.
 - **What no wish overrides:** what the piece says, a check, and a rule that binds. The nearest that keeps them is drawn, and the person told why. A wish against what the review steers is handled as DEC-083 point 4 handles a mend.
-- **A finish neither the engine nor a drawing can draw** (refinement per [visual-communication:DEC-097-svg-drawings] point 7), where a wish or `full` asks for it, is drawn plain, never faked. The person gets the need as a question, the rest of the piece goes on, and the wish stays written.
+- **A finish neither the engine, a drawing nor a 3D scene can draw** (refinement per [visual-communication:DEC-099-made-scenes] point 1) (refinement per [visual-communication:DEC-097-svg-drawings] point 7), where a wish or `full` asks for it, is drawn plain, never faked. The person gets the need as a question, the rest of the piece goes on, and the wish stays written.
 - **Listed at each hand-over:** the wishes followed, and those set aside.
 - **Look before drawing.** The designer looks for each new part first in the project's libraries and its other pieces' local components.
 
@@ -86,7 +86,7 @@ Before any review reads new pages, the designer looks at them beside a piece of 
 
 - **Edits to accepted records,** made and accepted with this one:
   - **[visual-communication:DEC-003-change-over-time] points 1 and 2:** the house style is an addition, and a file people write.
-  - **[visual-communication:DEC-030-design-agents] point 4,** "Stop": a finish neither the engine nor a drawing can draw stops nothing else. **Point 5,** "What people write": the designer writes the house style, under `standard` too.
+  - **[visual-communication:DEC-030-design-agents] point 4,** "Stop": a finish neither the engine, a drawing nor a 3D scene can draw (refinement per [visual-communication:DEC-099-made-scenes] point 1) stops nothing else. **Point 5,** "What people write": the designer writes the house style, under `standard` too.
   - **[visual-communication:DEC-071-sketch-and-rebuild] point 4,** "What it keeps": the rebuild also departs from the sketch where a wish names it.
   - **DEC-083 point 3,** "What goes to the person at each hand-over": also what points 4 to 6 name.
   - **DEC-084 points 1, 2 and 6:** a brand's folder may also hold its house style, under `standard` too, and the check allows it there.

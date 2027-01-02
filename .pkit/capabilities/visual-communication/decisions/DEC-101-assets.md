@@ -1,7 +1,7 @@
 ---
 id: DEC-101
 title: A piece may show an asset from a folder the project names, and a 3D model is one such file
-status: proposed
+status: accepted
 date: 2027-01-02
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---

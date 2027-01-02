@@ -1,7 +1,7 @@
 ---
 id: DEC-100
 title: A brand may give one colour as glass, which blurs what lies behind a box
-status: proposed
+status: accepted
 date: 2027-01-01
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---

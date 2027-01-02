@@ -1,7 +1,7 @@
 ---
 id: DEC-099
 title: A page may open on a 3D scene made for it in three.js, which draws the page's title too
-status: proposed
+status: accepted
 date: 2027-01-01
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 design-brief: true
