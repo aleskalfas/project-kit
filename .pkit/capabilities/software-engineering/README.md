@@ -427,7 +427,7 @@ The software grows in pieces of work, each working end to end when it lands, as 
   - text that runs off the left or right side, save in a box that scrolls sideways. Text placed wholly where no scroll reaches it, as a closed side menu's is, is left out too. Text is read as the page loads, once the whole page was taken, and after each press that changed the page.
   - a page a phone shrinks to fit, as one that names no viewport
   - an error a script throws, on loading or after a press
-  - a button or such a link that something covers. The command tests the middle of what the boxes around the button leave of it. It is covered where something lies over the button there and paints, as a background, a border or text does. A box around what is hit counts, as does a `::before` or `::after` part, but a box holding the button counts only by those.
+  - a button or such a link that something covers, at the middle of what the boxes around it leave of it. Something that lies over the button there and paints covers it, as a background, a border or text does. So does a box around what is hit, or a `::before` or `::after` part. A box that holds the button covers it only by those parts.
   - a file of the folder the page asks for and cannot have. The `/favicon.ico` a browser asks for on its own counts only where the page names it.
 - **It lists, without failing:**
   - each press that only scrolled, or changed nothing. It compares the page after the scroll into view with the page after the press. It compares them by what the page holds, inside web components too, and by what the window shows.
