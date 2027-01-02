@@ -4,25 +4,30 @@
 1. **A fresh page.** The page opens in a tab of its own, whose browser context starts empty, so
    nothing an earlier press stored, such as local storage or a service worker, reaches it.
 2. **The same candidate.** It is found again by its name, its link and its place among those
-   that share both, never by its place in the page alone. Where it does not show at once, or
-   lies wholly outside the window once scrolled to, as a bar moved off it does, it is waited
-   for, as long as the first tab at the size had to draw it, as a page that reads its data
-   first needs. Where it still does not, the page is scrolled down, a window at a time, as a
-   page that adds, shows or unfolds a part once it is scrolled to needs. Where it is still not
-   there, it is listed as gone, and where it is there but does not show, as
-   hidden, as clipped where the boxes around it still clip it, or as outside the window where
-   it still lies there.
+   that share both, never by its place in the page alone, and that element is kept while it
+   stays on the page, so words the mouse changes on it do not lose it. Where it does not show
+   at once, or lies wholly outside the window once scrolled to, as a bar moved off it does, it
+   is waited for, as long as the first tab at the size had to draw it, as a page that reads its
+   data first needs. Where it still does not, the page is scrolled down, a window at a time, as
+   a page that adds, shows or unfolds a part once it is scrolled to needs. Where it is still
+   not there, it is listed as gone, and where it is there but does not show, as hidden, as
+   clipped where the boxes around it still clip it, or as outside the window where it still
+   lies there.
 3. **Checked first, at rest.** Scrolled into the window's middle, it is waited for to come to
-   rest: the page's animations end and its box stays put over two readings, as a bar that
-   slides in or a card that fades up needs. Then it is pressed only where it shows, what the
-   boxes around it leave of it is more than a pixel across and lies inside the window, and it
-   is hit there. Where something else is hit, it is listed as hidden, fails as covered, or is
-   listed as one the look could not tell shows (`look_page.place`). A further link to an
+   rest: the page's animations that end have ended and its box stays put over two readings, at
+   most two seconds for each, as a bar that slides in or a card that fades up needs. It is then
+   scrolled into the window's middle again, and waited for once more where that moved it, as a
+   card that slides up by its own height needs. One that never stops moving, as one that sways
+   without end, is checked where it then stands. Then it is pressed only where it shows, what
+   the boxes around it leave of it is more than a pixel across and lies inside the window, and
+   it is hit there. Where something else is hit, it is listed as hidden, fails as covered, or
+   is listed as one the look could not tell shows (`look_page.place`). A further link to an
    address a press already took is only checked for cover.
 4. **Pressed,** by a finger on a phone and a mouse on a computer, which first rests on it, so
    what its hover shows is in the picture before the press too. Just before the press, the
-   point is checked to land on it still. Where it does not, it is waited for again and checked
-   afresh, and where the point misses it again, it is listed as moving, never pressed.
+   point is checked to land on it still. Where it does not, it is waited for again, scrolled
+   to again, and checked afresh, and where the point misses it again, it is listed as moving,
+   never pressed.
 5. **Compared.** The page after the scroll is compared with the page after the press, by what
    it holds and by the window's picture. A press that changed what it holds, or that changed
    the picture without scrolling, changed the page. A press that scrolled changed it too where
@@ -127,8 +132,8 @@ class Presser:
         """Where to press `candidate`, first found at `where`, with the page and its picture
         just before the press, or None where it is listed as not pressed or fails as covered.
         The mouse rests on it first on a computer. Where the point no longer lands on it, it
-        is waited for again and its place read afresh, and where that misses too, it is listed
-        as moving."""
+        is waited for again, scrolled to again and its place read afresh, and where that misses
+        too, it is listed as moving."""
         for _aim in range(AIMS_AT_MOST):
             if where is None:
                 return None
@@ -140,7 +145,7 @@ class Presser:
             before_picture = tab.picture()
             if tab.ask(page.lands(candidate, where.x, where.y)):
                 return where, before, before_picture
-            _come_to_rest(tab, candidate)
+            _come_to_rest_in_view(tab, candidate)
             where = self._judged_place(tab, candidate)
         return self._unpressed(candidate, rep.MOVING, MOVING_TEXT)
 
@@ -155,7 +160,7 @@ class Presser:
             return self._unpressed(candidate, rep.GONE, "was not on a freshly opened page")
         if seen == page.HIDDEN:
             return self._unpressed(candidate, rep.HIDDEN, _HIDDEN_AFRESH)
-        _come_to_rest(tab, candidate)
+        _come_to_rest_in_view(tab, candidate)
         return self._judged_place(tab, candidate)
 
     def _judged_place(self, tab: Tab, candidate: page.Candidate) -> page.Place | None:
@@ -231,6 +236,14 @@ def _come_to_rest(tab: Tab, candidate: page.Candidate) -> None:
     as a bar that slides in, a card that fades up or a hover that lifts a button needs."""
     tab.settle(AFTER_SCROLL)
     tab.ask(page.came_to_rest(candidate))
+
+
+def _come_to_rest_in_view(tab: Tab, candidate: page.Candidate) -> None:
+    """Wait for `candidate` to come to rest, then scroll it into the window's middle again, as
+    a card that slides up by its own height needs, and wait once more where that moved it."""
+    _come_to_rest(tab, candidate)
+    if tab.ask(page.recentre(candidate)):
+        _come_to_rest(tab, candidate)
 
 
 def _found_again(tab: Tab, candidate: page.Candidate, deadline: float) -> str | None:

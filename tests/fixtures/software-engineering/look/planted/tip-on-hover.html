@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A button whose tip shows inside it while the mouse rests on it, whose press throws</title>
+<style>
+  body { margin: 0; padding: 1rem; font: 16px sans-serif; }
+  .tip { display: none; }
+  #export:hover .tip { display: block; }
+</style>
+</head>
+<body>
+<p>The report.</p>
+<button type="button" id="export">Export<span class="tip">As a spreadsheet</span></button>
+<script>
+  document.getElementById("export").addEventListener("click", () => {
+    throw new Error("export broke");
+  });
+</script>
+</body>
+</html>

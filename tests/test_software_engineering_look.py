@@ -537,6 +537,7 @@ def test_a_button_under_a_veil_the_body_or_the_root_draws_fails_as_covered(
         ("slides-in-on-scroll.html", "Back to top"),
         ("slides-in-late.html", "Accept"),
         ("fades-up-on-scroll.html", "Order"),
+        ("slides-up-far.html", "Order"),
     ],
 )
 def test_a_button_folded_away_until_a_scroll_or_late_data_is_pressed(
@@ -548,7 +549,9 @@ def test_a_button_folded_away_until_a_scroll_or_late_data_is_pressed(
     each button lies wholly outside the window on a freshly opened page, then slides in, one
     across the window's whole width, and throws. A card that fades up once scrolled to: its
     button moves while it fades, and throws. A press aimed while a button still moves would
-    miss it, and the page would pass."""
+    miss it, and the page would pass. A card that slides up by its own height, further than
+    half of each window, once scrolled to: its button comes to rest outside the window unless
+    it is scrolled to again, and throws."""
     code, document = look(copy_of("planted", tmp_path) / page, tmp_path)
     assert (code, kinds(document), document["not_pressed"]) == (1, {"script-error"}, [])
     assert [fault["size"] for fault in document["faults"]] == list(SIZES)
@@ -565,6 +568,25 @@ def test_a_button_the_mouse_moves_once_is_found_again_and_pressed(tmp_path: Path
     assert (code, kinds(document), document["not_pressed"]) == (1, {"script-error"}, [])
     assert [fault["size"] for fault in document["faults"]] == list(SIZES)
     assert all(fault["text"].startswith("after pressing 'Pay', ") for fault in document["faults"])
+
+
+@real_browser
+@pytest.mark.parametrize(
+    ("page", "name"),
+    [("tip-on-hover.html", "Export"), ("words-on-hover.html", "Following")],
+)
+def test_a_button_whose_words_change_under_the_mouse_is_pressed(
+    tmp_path: Path, page: str, name: str
+):
+    """On a computer, the mouse resting on it changes the words it shows, by a tip inside it
+    or by new words, so it no longer answers to the name it was found by. It is the same
+    button, so it is pressed, and throws."""
+    code, document = look(copy_of("planted", tmp_path) / page, tmp_path)
+    assert (code, kinds(document), document["not_pressed"]) == (1, {"script-error"}, [])
+    assert [fault["size"] for fault in document["faults"]] == list(SIZES)
+    assert all(
+        fault["text"].startswith(f"after pressing {name!r}, ") for fault in document["faults"]
+    )
 
 
 @real_browser

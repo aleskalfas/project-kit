@@ -11,21 +11,27 @@ Each looks inside the open shadow roots of the page's web components as in the p
   is at most a pixel across, or nothing. It also counts the other links, the fields and the
   frames, all untried.
 - **The faults of the page's layout** (`layout`): text that runs off its left or right side,
-  save in a box that scrolls sideways or where no scroll reaches it, as a closed side menu's,
-  and whether a phone shrinks it to fit.
+  save in a box that scrolls sideways, or in a box placed `absolute` or `fixed`, or inside one,
+  that lies wholly off the left, or wholly off the right where no scroll reaches it, as a
+  closed side menu's; and whether a phone shrinks it to fit. Text moved off otherwise, as by a
+  `transform` or a `text-indent`, runs off, save what a box inside the body cuts away by its
+  `overflow`.
 - **Where to press** (`bring_into_view`, `place`): a candidate, found again by its name, its
-  link and its place among those that share both, scrolled into the window's middle, with how
-  it stands there, outside where it shows but lies wholly outside the window; then the middle
-  of what the boxes around it leave of it, where that lies inside the window. Where something
-  else is hit there, the candidate is hidden where it is transparent, takes no press or is cut
-  away by a clip-path. It is covered only where something lies over it there and paints,
-  itself or by its `::before` or `::after`, a box around what is hit among them; a box that
-  holds the candidate, the page's `<html>` and `<body>` among them, counts only by its
-  `::before` and `::after`, and a part a web component or a slot draws inside the candidate
-  counts as its own. Otherwise the look cannot tell whether it shows.
-- **When a part comes to rest** (`came_to_rest`, `ANIMATIONS_DONE`): a candidate found again,
-  once the page's animations end and its box stays put over two readings, and a part a press
-  moved, once they end.
+  link and its place among those that share both, and that element kept while it stays on the
+  page, so words the mouse changes on it do not lose it. It is scrolled into the window's
+  middle, with how it stands there, outside where it shows but lies wholly outside the window;
+  then the middle of what the boxes around it leave of it, where that lies inside the window.
+  Where something else is hit there, the candidate is hidden where it is transparent, takes no
+  press or is cut away by a clip-path. It is covered only where something lies over it there
+  and paints, itself or by its `::before` or `::after`, a box around what is hit among them; a
+  box that holds the candidate, the page's `<html>` and `<body>` among them, counts only by
+  its `::before` and `::after`, and a part a web component or a slot draws inside the
+  candidate counts as its own. Otherwise the look cannot tell whether it shows.
+- **When a part comes to rest** (`came_to_rest`, `recentre`, `ANIMATIONS_DONE`): a candidate
+  found again, once the page's animations that end have ended and its box stays put over two
+  readings, at most `ANIMATIONS_WAIT_MS` for each, then scrolled into the window's middle
+  again, as a card that slides up by its own height needs; and a part a press moved, once
+  they end.
 - **Whether a press still lands** (`lands`): the point `place` gave still hits the candidate.
 - **What the page holds** (`STATE`): its content, inside its open shadow roots too, and its
   scroll, so a press that changed the page is told from one that only scrolled, with
@@ -82,15 +88,15 @@ _STANDINGS = "".join(
 #: What every question may call: each element matching a selector, inside open shadow roots
 #: too; the address a link leads to, an SVG link's among them; the name a person hears for an
 #: element, its text read whole where it shows none, as a button a scroll hides; what may be
-#: pressed, in the page's order; a candidate found again; the element a point lands on, and
-#: each element there, inside shadow roots, the topmost first; whether one node is drawn as
-#: part of an element, up through slots and shadow roots; what the boxes around an element
-#: leave of it, a box that scrolls counting only once the element is scrolled into view, and
-#: what of that lies inside the window; how an element stands; whether an element paints
-#: anything, by its `::before` and `::after` alone where it holds what it lies over, as the
-#: page's `<html>` and `<body>` always do; a short description of an element; the part that
-#: scrolls the page, chosen again on asking; and a wait, at most `ANIMATIONS_WAIT_MS`, for each
-#: animation of the page that ends.
+#: pressed, in the page's order; a candidate found again, the element first found kept while
+#: it stays on the page; the element a point lands on, and each element there, inside shadow
+#: roots, the topmost first; whether one node is drawn as part of an element, up through slots
+#: and shadow roots; what the boxes around an element leave of it, a box that scrolls counting
+#: only once the element is scrolled into view, and what of that lies inside the window; how an
+#: element stands; whether an element paints anything, by its `::before` and `::after` alone
+#: where it holds what it lies over, as the page's `<html>` and `<body>` always do; a short
+#: description of an element; the part that scrolls the page, chosen again on asking; and a
+#: wait, at most `ANIMATIONS_WAIT_MS`, for each animation of the page that ends.
 _HELPERS = """
 const deep = (selector) => {
   const found = [];
@@ -136,6 +142,15 @@ const find = () => {
 };
 const locate = (wanted, link, nth) =>
   find().filter((element) => name(element) === wanted && linkOf(element) === link)[nth] || null;
+const CANDIDATE = Symbol.for("software-engineering.look.candidate");
+const sameCandidate = (wanted, link, nth) => {
+  const key = JSON.stringify([wanted, link, nth]);
+  const held = globalThis[CANDIDATE];
+  if (held && held.key === key && held.element.isConnected) return held.element;
+  const element = locate(wanted, link, nth);
+  globalThis[CANDIDATE] = element ? { key, element } : undefined;
+  return element;
+};
 const hitAt = (x, y) => {
   let hit = document.elementFromPoint(x, y);
   while (hit && hit.shadowRoot) {
@@ -319,6 +334,12 @@ def _js(value: object) -> str:
     return json.dumps(value)
 
 
+def _same_candidate(candidate: Candidate) -> str:
+    """The expression that finds `candidate` again: the element first found by its name, kept
+    while it stays on the page, so words the mouse changes on it do not lose it."""
+    return f"sameCandidate({_js(candidate.name)}, {_js(candidate.link)}, {candidate.nth})"
+
+
 CANDIDATES = _question("""
   const found = find();
   const fields = "input:not([type=button]):not([type=submit]):not([type=reset])"
@@ -416,7 +437,7 @@ def bring_into_view(candidate: Candidate) -> str:
     answers how it stands, `SHOWN`, `HIDDEN` or `CLIPPED`, or `OUTSIDE` where it shows but lies
     wholly outside the window; or null where it is not found."""
     return _question(f"""
-  const element = locate({_js(candidate.name)}, {_js(candidate.link)}, {candidate.nth});
+  const element = {_same_candidate(candidate)};
   if (!element) return null;
   element.scrollIntoView({{ block: "center", inline: "center", behavior: "instant" }});
   const stands = standing(element);
@@ -431,7 +452,7 @@ def place(candidate: Candidate) -> str:
     by a clip-path; covered only where something over it there paints; and otherwise, the look
     cannot tell whether it shows."""
     return _question(f"""
-  const element = locate({_js(candidate.name)}, {_js(candidate.link)}, {candidate.nth});
+  const element = {_same_candidate(candidate)};
   if (!element) return {{ found: false }};
   const stands = standing(element);
   if (stands === HIDDEN) return {{ found: true, hidden: true }};
@@ -466,7 +487,7 @@ def came_to_rest(candidate: Candidate) -> str:
     `ANIMATIONS_WAIT_MS` for each. It answers whether it came to rest, or null where it is not
     found."""
     return _question(f"""
-  const element = locate({_js(candidate.name)}, {_js(candidate.link)}, {candidate.nth});
+  const element = {_same_candidate(candidate)};
   if (!element) return null;
   const box = () => {{
     const {{ left, top, width, height }} = element.getBoundingClientRect();
@@ -486,11 +507,24 @@ def came_to_rest(candidate: Candidate) -> str:
 """)
 
 
+def recentre(candidate: Candidate) -> str:
+    """The script that scrolls `candidate` into the window's middle again, once it has come to
+    rest, and answers whether that scroll moved it, or false where it is not found."""
+    return _question(f"""
+  const element = {_same_candidate(candidate)};
+  if (!element) return false;
+  const before = element.getBoundingClientRect();
+  element.scrollIntoView({{ block: "center", inline: "center", behavior: "instant" }});
+  const after = element.getBoundingClientRect();
+  return before.left !== after.left || before.top !== after.top;
+""")
+
+
 def lands(candidate: Candidate, x: float, y: float) -> str:
     """The script that answers whether a press at `x`, `y` in the window, as `place` gives
     them, lands on `candidate`."""
     return _question(f"""
-  const element = locate({_js(candidate.name)}, {_js(candidate.link)}, {candidate.nth});
+  const element = {_same_candidate(candidate)};
   if (!element) return false;
   const hit = hitAt({x} + visualViewport.offsetLeft, {y} + visualViewport.offsetTop);
   return hit !== null && partOf(hit, element);
