@@ -1138,6 +1138,12 @@ class ProjectEnv:
         """Where the drawing `name` of `holder` lies."""
         return self._folder(holder).holder / pictures.FOLDER / name
 
+    def code_file(self, name: str, *, named: str) -> bytes | Finding:
+        """The bytes of the 3D scene's file `name` of the piece's `pictures/`, which `named` gives
+        in words, found as a picture file is; or why it cannot be read."""
+        folder = self._folder(PIECE)
+        return folder.unheld(name, named=named, file="", where="") or folder.bytes_of(name)
+
     def _folder(self, holder: str) -> pictures.Folder:
         """The `pictures/` folder of the piece, where `holder` is `piece`, else of the version
         of the library `holder` the lock names: its findings lie in the piece, or in that
@@ -1178,7 +1184,7 @@ class ProjectEnv:
         for element in _images(scene.get("children", [])):
             trace = str(element.get("id"))
             if "output" in element:
-                variant = self._variant(str(element["output"]), key)
+                variant = self._variant(element, key)
                 if variant is not None:
                     found[trace] = seam.Shown(variant, pictures.kind_named(variant.name))
             elif "file" in element:
@@ -1209,17 +1215,19 @@ class ProjectEnv:
             return None
         return seam.Shown(folder.holder / pictures.FOLDER / name, read.kind)
 
-    def _variant(self, output: str, key: str) -> Path | None:
-        """The file of the variant of the produced output `output` that serves the
-        combination `key`; None where the engine read no record of it, or its record maps
-        `key` to no variant."""
+    def _variant(self, element: Mapping[str, Any], key: str) -> Path | None:
+        """The file of the variant of the produced output the image `element` shows that serves
+        the combination `key`; None where the engine read no record of it, its record maps
+        `key` to no variant, or the image does not show that variant, as where it draws other
+        words than the title it stands for."""
+        output = str(element["output"])
         record = self.records.get(output)
         if record is None:
             return None
         combinations = record.get("combinations")
         variant = combinations.get(key) if isinstance(combinations, Mapping) else None
         entry = record["variants"].get(variant)
-        if not isinstance(entry, Mapping):
+        if not isinstance(entry, Mapping) or variant not in element.get("variants", {variant}):
             return None
         return self._project.piece.folder / PRODUCED / output / entry["file"]
 
@@ -1642,6 +1650,11 @@ def _picture_info(record: Mapping[str, Any]) -> PictureInfo:
             for key, variant in record["variants"].items()
         },
         points={point: dict(places) for point, places in record["points"].items()},
+        words={
+            key: str(variant["title"])
+            for key, variant in record["variants"].items()
+            if "title" in variant
+        },
     )
 
 

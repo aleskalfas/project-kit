@@ -62,6 +62,9 @@ point 5), and `compute_scene`, which computes it from a piece's content and libr
   (`gradient_laying.plain_word`, DEC-095 point 3): it shares a trunk, a stretch of it runs
   back against a gradient from its start to its end, or its two ends meet. A connector whose
   route cannot be computed, such as one through a loop, is left out, its finding recorded.
+- **A 3D scene** (DEC-099 points 3 and 4): an image may hold an `overhang`, how far its picture
+  runs past each side of its frame, in px, and a text may say by `drawn-by` which image's picture
+  draws it, by its trace id. A renderer paints such a text only where that picture is not shown.
 - **Traces.** Each element's id is its trace: the path of instances, parts and items
   from the top, joined by `/`; an item is `<list>[<id>]`, or `<list>#<place>` (from 1)
   where it has no id. A page of a top whose layouts are its pages' forms is traced as an
@@ -100,10 +103,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from _lib import catalogue, gradient_laying, names, signs
+from _lib import catalogue, gradient_laying, made_scenes, names, signs
 from _lib import formula as fm
 from _lib.env import Env, PictureInfo
-from _lib.findings import ATTENTION, FACT, Finding
+from _lib.findings import ATTENTION, FACT, FAILS, Finding
 from _lib.layout import (
     CROSS_SIZE,
     DRAWING_MISFIT,
@@ -123,6 +126,7 @@ from _lib.layout import (
     Sizes,
     SmallestText,
     TextRun,
+    drawn_by,
     page_heights,
     place_top,
     smallest_text,
@@ -131,6 +135,7 @@ from _lib.layout import (
 from _lib.scene_walk import route
 from _lib.svg_drawings import Drawing
 from _lib.text import MEASURED, Broken, Span, paragraphs
+from _lib.title_letters import Title, title_of
 
 #: Lengths are rounded to this many decimal places of a px.
 PLACES = 2
@@ -305,7 +310,9 @@ class SceneResult:
     but the last, which the check of a paragraph that ends on a kept word does not read
     (`paragraph_ends`, DEC-056 point 1, DEC-075 point 1). `drawings` holds each drawing an
     image shows, from which the size of its picture follows (`shown_drawings`, DEC-097 point
-    4). None of the four is in the scene, so no renderer reads any."""
+    4). `made_scenes` holds each 3D scene an image shows, with what its picture is made for
+    (`made_scenes`, DEC-099 points 3 and 4). None of the five is in the scene, so no renderer
+    reads any."""
 
     scene: Scene
     findings: list[Finding]
@@ -317,6 +324,7 @@ class SceneResult:
     heights: dict[str, PageHeight] = field(default_factory=dict)
     added: dict[str, frozenset[int]] = field(default_factory=dict)
     drawings: list[DrawingShown] = field(default_factory=list)
+    made_scenes: list[made_scenes.Shown] = field(default_factory=list)
 
 
 def compute_scene(
@@ -353,13 +361,13 @@ def compute_scene(
     root = place_top(ctx, top, content)
     pages: list[str] = []
     children = []
-    emitter = _Emitter(ctx, pages)
+    fixed = root is not None and fixed_pages(root)
+    emitter = _Emitter(ctx, pages, fixed)
     if root is not None:
         for trace, node in root.texts():
             for run in node.runs:
                 run.style.check(run.text, trace)
         children.append(emitter.root(root))
-    fixed = root is not None and fixed_pages(root)
     physical = root.component.physical_size if root is not None else None
     scene = Scene(
         piece, dict(lock), language, size_key, seam_version, pages, children, fixed, physical
@@ -376,6 +384,7 @@ def compute_scene(
         heights=page_heights(root) if root is not None else {},
         added=emitter.added,
         drawings=emitter.drawings,
+        made_scenes=emitter.made_scenes,
     )
 
 
@@ -417,13 +426,15 @@ class _Emitter:
     keeps, for each text that holds a line feed the engine added, the paragraphs such a line
     feed ends (`SceneResult.added`)."""
 
-    def __init__(self, ctx: Context, pages: list[str]) -> None:
+    def __init__(self, ctx: Context, pages: list[str], fixed: bool) -> None:
         self.ctx = ctx
         self.pages = pages
+        self.fixed = fixed
         self.facts: dict[str, list[str]] = {}
         self.unvalued: dict[str, str] = {}
         self.added: dict[str, frozenset[int]] = {}
         self.drawings: list[DrawingShown] = []
+        self.made_scenes: list[made_scenes.Shown] = []
 
     def root(self, top: Instance) -> Element:
         """The top's group. A top whose layouts are its pages' forms and asks for no height
@@ -473,6 +484,9 @@ class _Emitter:
             elif node.unvalued:
                 self.unvalued[f"{instance.trace}/{name}"] = node.unvalued
         _lies_over(instance, parts)
+        for name, node in instance.nodes.items():
+            if node.made_scene and name in parts:
+                self._made_scene(instance, node, parts)
         if instance.tie is not None:
             instance.report_shared_parts()
         # The pages of a top whose layouts are its pages' forms, each at the top's origin. A
@@ -819,13 +833,13 @@ class _Emitter:
             return
         picture = node.picture
         source = f"default:{instance.component.use}"
-        if node.drawing is None:
-            source = instance.source_of_field(node.part.props["produced"])
-        else:
+        if node.drawing is not None:
             self._drawing_shown(element, node.drawing, node)
+        elif not node.made_scene:
+            source = instance.source_of_field(node.part.props["produced"])
         element.set("output", node.output, source)
         element.set("preserveAspectRatio", FIT, ENGINE)
-        if picture is None:  # a drawing whose picture is not made yet
+        if picture is None:  # a drawing or a 3D scene whose picture is not made yet
             picture = PictureInfo({}, {})
         variants = {
             key: {
@@ -844,6 +858,88 @@ class _Emitter:
             {p: {"x": length(x), "y": length(y)} for p, (x, y) in sorted(points.items())},
             ENGINE,
         )
+
+    def _made_scene(self, instance: Instance, node: Node, parts: Mapping[str, Element]) -> None:
+        """The 3D scene an image shows, once the parts of its instance are drawn: how far its
+        picture runs past each side of its frame, the title it draws, which then names the image,
+        and what its picture is made for (DEC-099 points 3 and 4). A picture that draws other
+        words than the title says now is none of this title's, so the image shows none, and the
+        title is painted."""
+        name, props = node.part.name, node.part.props
+        element, overhang = parts[name], self._overhang(instance, node)
+        if overhang:
+            element.set(made_scenes.OVERHANG, overhang, f"default:{instance.component.use}")
+        held = element.properties
+        title: Title | None = None
+        text = parts.get(drawn_by(instance.component.parts, name) or "")
+        if text is not None and text.properties.get("lines"):
+            title = self._title(instance, text, element)
+            text.set(made_scenes.DRAWN_BY, element.id, f"default:{instance.component.use}")
+        words = title.words if title is not None else None
+        drawn = node.picture.words if node.picture is not None else {}
+        held["variants"] = {
+            key: variant for key, variant in held["variants"].items() if drawn.get(key) == words
+        }
+        at = made_scenes.At(
+            (held["width"], held["height"]),
+            overhang,
+            words,
+            title.hash if title is not None else None,
+            title,
+        )
+        if at.problem is not None:
+            self._unfilled(
+                instance, name, f"its picture cannot be made: {at.problem[0]}", at.problem[1]
+            )
+        roles, models = (
+            tuple(props.get(key, ())) for key in (made_scenes.ROLES, made_scenes.MODELS)
+        )
+        self.made_scenes.append(made_scenes.Shown(node.output, node.file, roles, models, at))
+
+    def _overhang(self, instance: Instance, node: Node) -> float:
+        """How far the picture runs past each side of its frame, as its part gives it: nothing on
+        a fixed page, which takes none (DEC-099 point 4)."""
+        name, props = node.part.name, node.part.props
+        if made_scenes.OVERHANG not in props:
+            return 0.0
+        where, raw = f"parts.{name}.image.{made_scenes.OVERHANG}", props[made_scenes.OVERHANG]
+        given = length(self.ctx.attempt(lambda: instance.number(where, raw), 0.0))
+        if given < 0:
+            self._unfilled(instance, name, f"its overhang is {given} px", "give it 0 px or more")
+        elif given and self.fixed:
+            why = "a page of a fixed height, such as a slide, takes no overhang"
+            self._unfilled(instance, name, why, f"take `{made_scenes.OVERHANG}` out")
+        else:
+            return given
+        return 0.0
+
+    def _unfilled(self, instance: Instance, name: str, why: str, fix: str) -> None:
+        trace = f"{instance.trace}/{name}"
+        found = Finding(
+            made_scenes.TOO_WIDE,
+            FAILS,
+            f"{trace}: {why}",
+            where=f"parts.{name}.image",
+            fix=fix,
+            extra={"component": instance.component.use},
+        )
+        self.ctx.add(found)
+
+    def _title(self, instance: Instance, text: Element, image: Element) -> Title:
+        """The title the scene's text `text` holds, its letters laid in the frame of `image`. A
+        letter with no outline to hand over fails, since the picture would leave it out."""
+        held = text.properties
+        starts = [line_left(held, line) for line in held["lines"]]
+        frame = (image.properties["x"], image.properties["y"])
+        title, otherwise = title_of(held, starts, frame, self.ctx.faces)
+        for why in dict.fromkeys(otherwise):
+            self.ctx.report(
+                "scene-title-undrawn",
+                f"{text.id}: a 3D scene cannot draw it: {why}",
+                where=f"parts.{text.id.rpartition('/')[2]}",
+                use=instance.component.use,
+            )
+        return title
 
     def _drawing_shown(self, element: Element, drawing: Drawing, node: Node) -> None:
         """Keeps the drawing the image `element` shows, with its frame's width (DEC-097 point

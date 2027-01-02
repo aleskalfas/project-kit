@@ -641,6 +641,13 @@ def _contrast_over_a_picture() -> None:
     assert contrast(PAPER, under_the_first, runs("figure/t", [run("pale"), run("ink")])) == []
 
 
+def _contrast_in_a_picture() -> None:
+    """A title a picture draws is painted in that picture, not in the text's own paint."""
+    title = painted("figure/t", "pale")
+    assert contrast(PAPER, title) != []
+    assert contrast(PAPER, {**title, "drawn-by": "figure/scene"}) == []
+
+
 def _contrast_over_nothing() -> None:
     assert contrast(painted("figure/t", "pale")) == []
     assert contrast(path("figure/sign", fill="pale", stroke="pale")) == []
@@ -813,14 +820,15 @@ PLANTED: dict[tuple[str, str, int], Callable[[], None]] = {
     ("contrast-as-drawn", "measures", 2): _contrast_where_it_measures,
     ("contrast-as-drawn", "measures", 3): _contrast_fills,
     ("contrast-as-drawn", "leaves-out", 0): _contrast_over_a_picture,
-    ("contrast-as-drawn", "leaves-out", 1): _contrast_over_nothing,
-    ("contrast-as-drawn", "leaves-out", 2): _contrast_unknown_role,
-    ("contrast-as-drawn", "leaves-out", 3): _contrast_no_ink,
-    ("contrast-as-drawn", "leaves-out", 4): _contrast_off_the_middle,
-    ("contrast-as-drawn", "leaves-out", 5): _contrast_thin_fills,
-    ("contrast-as-drawn", "leaves-out", 6): _contrast_partly_over_a_picture_or_nothing,
-    ("contrast-as-drawn", "leaves-out", 7): _contrast_draws_nothing,
-    ("contrast-as-drawn", "leaves-out", 8): _contrast_on_a_shadow,
+    ("contrast-as-drawn", "leaves-out", 1): _contrast_in_a_picture,
+    ("contrast-as-drawn", "leaves-out", 2): _contrast_over_nothing,
+    ("contrast-as-drawn", "leaves-out", 3): _contrast_unknown_role,
+    ("contrast-as-drawn", "leaves-out", 4): _contrast_no_ink,
+    ("contrast-as-drawn", "leaves-out", 5): _contrast_off_the_middle,
+    ("contrast-as-drawn", "leaves-out", 6): _contrast_thin_fills,
+    ("contrast-as-drawn", "leaves-out", 7): _contrast_partly_over_a_picture_or_nothing,
+    ("contrast-as-drawn", "leaves-out", 8): _contrast_draws_nothing,
+    ("contrast-as-drawn", "leaves-out", 9): _contrast_on_a_shadow,
     ("contrast-as-drawn", "states", 0): _contrast_unmeasured,
     ("letters-across-lines", "measures", 0): _letters_across_lines,
     ("letters-across-lines", "leaves-out", 0): _letters_of_two_texts,

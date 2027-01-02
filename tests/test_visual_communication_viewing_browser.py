@@ -115,7 +115,7 @@ def page(id: str, width: float, height: float, *texts: Mapping[str, Any]) -> dic
 
 
 def text(id: str, *lines: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    return {"id": id, "lines": [list(line) for line in lines]}
+    return {"id": id, "drawn": False, "lines": [list(line) for line in lines]}
 
 
 def as_scene(pages: Sequence[Mapping[str, Any]]) -> list[Any]:
@@ -657,6 +657,15 @@ def test_a_span_that_changes_nothing_left_no_ink(tmp_path: Path) -> None:
     assert dropped(tmp_path, span("seen", 0), span("gone", 1, ink=())) == (
         viewing_browser.Dropped("page", "text-1", "gone", viewing_browser.NO_INK),
     )
+
+
+def test_a_title_a_picture_draws_is_named_and_not_read_for_ink(tmp_path: Path) -> None:
+    """Its letters paint nothing, since the picture over them draws them (DEC-099 point 3)."""
+    title = {**text("title", [span("Harbour", 0, ink=())]), "drawn": True}
+    document = {"pages": [page("page", 1280.0, 720.0, title, text("a", [span("gone", 1, ink=())]))]}
+    read = drawn(tmp_path, documents={FILE: document})[0].shown[0].read
+    assert read.by_picture == (("page", "title"),)
+    assert [each.element for each in read.dropped] == ["a"]
 
 
 @pytest.mark.parametrize("ink", [(WHITE,), (BLACK,), (WHITE, BLACK)], ids=["dark", "light", "mid"])
@@ -1207,8 +1216,10 @@ def test_the_planted_page_is_in_the_renderers_form() -> None:
     (html,) = load("visual-communication", "plugins.html")
     assert viewing_browser.PLANTED_SHEET == html.SHEET
     planted_html = viewing_browser._planted_html(b"a face")
-    for mark in viewing_browser.MARKS.values():
-        assert f" {mark}" in planted_html
+    # A 3D scene's picture and its title are read on a page the renderer wrote
+    # (`test_a_real_browser_reads_no_ink_of_a_title_a_picture_draws`).
+    for name in viewing_browser.MARKS.keys() - {"wide", "titled", "drawn"}:
+        assert f" {viewing_browser.MARKS[name]}" in planted_html
     assert viewing_browser.LACKED in planted_html
     assert "swal<lowed" in planted_html
 
@@ -2634,17 +2645,56 @@ def test_a_real_browsers_forced_start_stops_exactly_where_the_span_left_to_forci
     assert stopped == expected, emulation_alone.browser
 
 
-def drawn_by_a_real_browser(file: Path, pages: Sequence[Any], scale: float, tmp_path: Path) -> Any:
-    """`file` drawn by the browser found, at `scale`; the test skips where a sandbox stopped
-    it."""
+def drawn_by_a_real_browser(
+    file: Path, pages: Sequence[Any], scale: float, tmp_path: Path, forced: bool = False
+) -> Any:
+    """`file` drawn by the browser found, at `scale`, in a start that forces its colours where
+    `forced`; the test skips where a sandbox stopped it."""
     browser = found_browser()
     assert browser is not None
+    draw = viewing_browser.draw_forced if forced else viewing_browser.draw
     try:
-        return viewing_browser.draw(file, pages, scale, browser, tmp_path / "local")
+        return draw(file, pages, scale, browser, tmp_path / "local")
     except viewing_browser.Stopped as stop:
         if stop.sandbox:
             pytest.skip(f"a sandbox stopped the browser: {stop}")
         raise
+
+
+@real_browser
+@pytest.mark.parametrize("forced", [False, True], ids=["as-drawn", "forced-colours"])
+def test_a_real_browser_reads_no_ink_of_a_title_a_picture_draws(
+    tmp_path: Path, forced: bool
+) -> None:
+    """The title's letters paint nothing over the picture that draws them, and the read names the
+    title and not its ink. Under forced colours the page paints it, and the read finds its ink
+    (DEC-099 point 3)."""
+    from tests.test_visual_communication_html import (
+        draw,
+        element,
+        of_pages,
+        page_of,
+        reference_picture,
+        said,
+        seam,
+    )
+
+    size = {"x": 0, "y": 0, "width": 200, "height": 100}
+    scene = of_pages(
+        page_of(
+            "harbour",
+            200,
+            100,
+            element("image", "harbour/scene", output="scene", overhang=40, **size),
+            {**said("harbour/title", "Lights"), "drawn-by": "harbour/scene"},
+        )
+    )
+    shown = {"harbour/scene": seam.Shown(reference_picture(tmp_path), seam.PNG)}
+    file = tmp_path / "harbour.html"
+    file.write_bytes(draw(scene, pictures=shown).document)
+    read = drawn_by_a_real_browser(file, scene_pages(scene), 2.0, tmp_path, forced).shown[0].read
+    assert read.words == read.dropped == ()
+    assert read.by_picture == (() if forced else (("harbour", "harbour/title"),))
 
 
 @real_browser

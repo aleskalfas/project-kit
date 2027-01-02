@@ -102,6 +102,8 @@ CONTRAST = SceneCheck(
             "a span or a sign over a picture, where no box, ellipse or path with a fill is "
             "drawn over the picture under its middle, and whose run draws no ground, which a "
             "reviewer judges (DEC-004 point 8)",
+            "a title a 3D scene's picture draws, whose letters the page paints only where that "
+            "picture is not shown, which a reviewer judges on the page drawn (DEC-099 point 3)",
             "a span or a sign over nothing, under whose middle no box, ellipse or path with a "
             "fill is drawn, and whose run draws no ground (DEC-063 point 1)",
             "a span or a sign painted with a colour role the brand lacks, or over a fill "
@@ -159,6 +161,8 @@ def drawn_contrast(
         painted: list[Fill] = []
         for element, x, y in walk(page.get("children", [])):
             kind = element.get("type")
+            if "drawn-by" in element:
+                continue
             if kind == "text" and element.get("lines"):
                 found.extend(_text_contrast(element, x, y, painted, paints, faces))
                 continue

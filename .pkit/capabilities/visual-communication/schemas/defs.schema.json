@@ -521,6 +521,90 @@
               "$ref": "#/$defs/sha256"
             }
           }
+        },
+        {
+          "description": "The file of a 3D scene, by the output its picture is kept as (DEC-099 point 5).",
+          "type": "object",
+          "required": [
+            "scene",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "scene": {
+              "$ref": "#/$defs/drawing-output"
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        },
+        {
+          "description": "A model a 3D scene shows, by the name the piece gives it, with the hash of the model's own file, which a large-file store's pointer holds too (DEC-101 point 5).",
+          "type": "object",
+          "required": [
+            "model",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        },
+        {
+          "description": "The frame and the overhang a 3D scene's variant is made for, in px (DEC-099 point 4).",
+          "type": "object",
+          "required": [
+            "room",
+            "width",
+            "height",
+            "overhang",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "room": {
+              "$ref": "#/$defs/key"
+            },
+            "width": {
+              "type": "number",
+              "minimum": 0
+            },
+            "height": {
+              "type": "number",
+              "minimum": 0
+            },
+            "overhang": {
+              "type": "number",
+              "minimum": 0
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        },
+        {
+          "description": "The letters of the title a 3D scene's variant draws, as the engine laid them (DEC-099 point 3).",
+          "type": "object",
+          "required": [
+            "title",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "$ref": "#/$defs/key"
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
         }
       ]
     },
@@ -554,9 +638,9 @@
       }
     },
     "drawing-output": {
-      "description": "The output a drawing's picture is kept as (DEC-097 point 4): library, component and part, as `games.cover.scene`, `piece` for a piece's own component, and the layout before the part where the component has several.",
+      "description": "The output the picture of a drawing or of a 3D scene is kept as (DEC-097 point 4, DEC-099): library, component and part, as `games.cover.scene`, `piece` for a piece's own component, and the layout before the part where the component has several. A 3D scene that draws a title has one for each language, named after an `@`, as `piece.home.view@en`.",
       "type": "string",
-      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*(\\.[a-z][a-z0-9]*(-[a-z0-9]+)*){2,3}$"
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*(\\.[a-z][a-z0-9]*(-[a-z0-9]+)*){2,3}(@[a-z]{2,3}(-[a-z0-9]{2,8})*)?$"
     }
   }
 }

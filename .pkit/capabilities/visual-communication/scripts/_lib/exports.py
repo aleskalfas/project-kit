@@ -337,7 +337,7 @@ def recorded_versions(piece: pl.Piece, record: Mapping[str, Any]) -> list[dict[s
 
 def stale_outputs(
     project: pl.Project,
-    drawings: Mapping[str, shown_drawings.Needed],
+    drawings: Mapping[str, shown_drawings.Pictured],
     held: Held | None = None,
 ) -> dict[str, list[str]]:
     """Each produced picture the piece's scenes read whose record no longer verifies, with

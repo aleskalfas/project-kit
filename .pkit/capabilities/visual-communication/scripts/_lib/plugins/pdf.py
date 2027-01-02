@@ -101,7 +101,7 @@ import uharfbuzz as hb
 from fontTools import subset
 from fontTools.ttLib import TTFont
 
-from _lib import gradient_laying, pictures, png
+from _lib import drawn_titles, gradient_laying, pictures, png
 from _lib.canvas import (
     HEAD,
     Course,
@@ -573,6 +573,8 @@ class _Document:
         self.shadows = shadows or {}
         self._cast = Shadows()
         self._standing = Standing(SCALE, 0.0, (0.0, 0.0))
+        # Whether the page drawn now holds a picture that runs past its frame (DEC-099 point 4).
+        self._past_frame = False
 
     def _lose(self, what: str, did: str, why: str) -> None:
         loss = seam.Loss(NAME, what, did, why)
@@ -586,7 +588,10 @@ class _Document:
         width, height = float(element["width"]), float(element["height"])
         sheet = _sheet(width, height, self.scene.get("physical-size"))
         self._standing = Standing(sheet.scale, sheet.top, sheet.box)
+        self._past_frame = False
         parts = [part for child in element.get("children", []) for part in self._element(child)]
+        if self._past_frame:
+            parts = [f"q 0 0 {xy(width, height)} re W n\n", *parts, "Q\n"]
         if sheet.fit < 1:
             measures = " by ".join(number(side) for side in sheet.measures)
             self._lose(
@@ -813,8 +818,10 @@ class _Document:
         if isinstance(image, str):
             self._lose(trace, seam.LEFT_OUT, f"{shows(element)} cannot be drawn: {image}")
             return []
-        x, y = float(element["x"]), float(element["y"])
-        width, height = float(element["width"]), float(element["height"])
+        self._past_frame = self._past_frame or drawn_titles.runs_past(element)
+        frame = drawn_titles.spread(element)
+        x, y = float(frame["x"]), float(frame["y"])
+        width, height = float(frame["width"]), float(frame["height"])
         scale = min(width / image.width, height / image.height)
         drawn_width, drawn_height = image.width * scale, image.height * scale
         if number(drawn_width) == "0" or number(drawn_height) == "0":
@@ -828,6 +835,10 @@ class _Document:
         ]
 
     def _text(self, element: Mapping[str, Any]) -> list[Part]:
+        """A text, its letters shaped again. Those a picture the page shows draws are written and
+        not painted, so the page is searched and read as it says (DEC-099 point 3)."""
+        if drawn_titles.picture_of(element, [self.shown]) is not None:
+            element = drawn_titles.unpainted(element)
         x, width = float(element["x"]), float(element["width"])
         anchor = element.get("text-anchor", "start")
         at = {"start": x, "middle": x + width / 2, "end": x + width}.get(anchor, x)

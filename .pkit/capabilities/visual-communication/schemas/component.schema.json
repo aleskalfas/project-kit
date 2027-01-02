@@ -1442,6 +1442,17 @@
         "ground": {
           "description": "The paint drawn behind a run, its sign included, or none where a switch's branch is null (DEC-036 point 3). Only a text that shows a field of runs takes it.",
           "$ref": "#/$defs/paint"
+        },
+        "drawn-by": {
+          "description": "The image part of the same component whose 3D scene draws this text, letter by letter (DEC-099 point 3). The text stays real text, and is painted only where that picture is not shown.",
+          "$ref": "defs.schema.json#/$defs/name"
+        }
+      },
+      "dependentSchemas": {
+        "drawn-by": {
+          "required": [
+            "content"
+          ]
         }
       }
     },
@@ -1472,7 +1483,7 @@
       }
     },
     "image": {
-      "description": "An image's properties: what it shows, exactly one of a produced output, a picture file the content names, a picture file of the component's own library, and a picture role, whose file the brand gives (visual-communication DEC-025 points 1 and 4).",
+      "description": "An image's properties: what it shows, exactly one of a produced output, a picture file the content names, a file of the component's own library or piece, and a picture role, whose file the brand gives (visual-communication DEC-025 points 1 and 4). Where the file is a 3D scene's, the image also names what the 3D scene reads.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -1485,12 +1496,33 @@
           "$ref": "defs.schema.json#/$defs/name"
         },
         "file": {
-          "description": "The bare name of a picture file in the `pictures/` of the component's own library version, or of the piece for a local component: the same in every mode and under every brand. Or of a drawing there, an SVG file, whose named colours are component tokens a brand may give values (DEC-097).",
+          "description": "The bare name of a picture file in the `pictures/` of the component's own library version, or of the piece for a local component: the same in every mode and under every brand. Or of a drawing there, an SVG file, whose named colours are component tokens a brand may give values (DEC-097). Or of a 3D scene there, a `.js` file, which only a piece's own component shows, by the picture drawn of it (DEC-099).",
           "type": "string"
         },
         "role": {
           "description": "A picture role, such as `picture.logo`: the brand's file for it in each mode; where the brand gives it none, the image is not drawn.",
           "$ref": "defs.schema.json#/$defs/token-path"
+        },
+        "roles": {
+          "description": "The brand's colour roles the 3D scene reads, by their token paths: a change to one makes its picture stale, and drawing stops on a role the 3D scene reads and this does not name (DEC-099 point 1).",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "defs.schema.json#/$defs/token-path"
+          }
+        },
+        "models": {
+          "description": "The 3D models the 3D scene shows, each a `.glb` file named by its asset folder's name and its path there, as `shared/ship/ship.glb` (DEC-101 points 2 and 3).",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[^/]+/.+\\.glb$"
+          }
+        },
+        "overhang": {
+          "description": "How far the 3D scene's picture runs past each side of its frame, so a window wider than the page shows more of it (DEC-099 point 4). The page's width stays. A page of a fixed height, such as a slide, takes none.",
+          "$ref": "#/$defs/number-value"
         }
       },
       "oneOf": [
@@ -1514,7 +1546,24 @@
             "role"
           ]
         }
-      ]
+      ],
+      "dependentSchemas": {
+        "roles": {
+          "required": [
+            "file"
+          ]
+        },
+        "models": {
+          "required": [
+            "file"
+          ]
+        },
+        "overhang": {
+          "required": [
+            "file"
+          ]
+        }
+      }
     },
     "sign": {
       "description": "A sign's properties, by SVG's names: it is painted as a box is (DEC-036 point 2).",

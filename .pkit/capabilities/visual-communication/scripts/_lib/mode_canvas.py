@@ -15,7 +15,7 @@ shows those of its key (`_picture_rules`).
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -59,6 +59,9 @@ class ModeCanvas(Canvas):
         self._parted = {key: self._parting(key) for key in self.keys if key != first}
         # Whether the file draws a picture that some key shows otherwise.
         self._apart = False
+
+    def _shown_in_each(self) -> Sequence[Mapping[str, seam.Shown]]:
+        return [self.pictures_of[key] for key in self.keys]
 
     def _parting(self, key: str) -> dict[str, str]:
         """The signals that part `key` from the first key, each with its value: one for each

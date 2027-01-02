@@ -303,6 +303,7 @@ from _lib import (
     component_drawings,
     component_names,
     drawing_files,
+    made_scenes,
     names,
     places,
     slot_width,
@@ -323,6 +324,7 @@ from _lib.env import (
 from _lib.findings import ATTENTION, FAILS, Finding
 from _lib.findings import FACT as STATED
 from _lib.keys import AxisLike, key_order
+from _lib.made_scenes import DRAWN_BY
 from _lib.outlines import Outline
 from _lib.pictures import Judged, Picture
 from _lib.svg_drawings import Drawing
@@ -373,9 +375,9 @@ ENDS_OF_LINE = ("x1", "y1", "x2", "y2")
 PROPERTIES: Mapping[str, tuple[str, ...]] = {
     "box": ("fill", "stroke", "stroke-width", "rx", "shadow"),
     "ellipse": ("fill", "stroke", "stroke-width"),
-    "text": ("content", "fact", "style", "fill", "text-anchor", "sign", "ground"),
+    "text": ("content", "fact", "style", "fill", "text-anchor", "sign", "ground", DRAWN_BY),
     "line": ("stroke", "stroke-width", "rx", "marker-start", "marker-end"),
-    "image": ("produced", "content", "file", "role"),
+    "image": ("produced", "content", "file", "role", *made_scenes.KEYS),
     "sign": ("fill", "stroke", "stroke-width"),
 }
 REQUIRED_PROPERTIES: Mapping[str, tuple[str, ...]] = {
@@ -1258,6 +1260,19 @@ class Part:
         return "height" if self.operator == "row" else "width"
 
 
+def drawn_by(parts: Mapping[str, Part], image: str) -> str | None:
+    """The text part of `parts` that the 3D scene the image part `image` shows draws, the first
+    that names it; None where none does (DEC-099 point 3)."""
+    return next(
+        (
+            part.name
+            for part in parts.values()
+            if part.kind == "text" and part.props.get(DRAWN_BY) == image
+        ),
+        None,
+    )
+
+
 class Component:
     """A component as data, read once per scene and checked as it is read: its names, its
     switches, and every formula's references and dimensions. `issues` lists what is
@@ -2056,6 +2071,8 @@ class Component:
         if part.kind == "image" and sum(key in part.props for key in IMAGE_SOURCES) != 1:
             sources = ", ".join(f"`{source}`" for source in IMAGE_SOURCES)
             self._shape(where, f"the image `{part.name}` names exactly one of {sources}")
+        if part.kind == "image":
+            self._read_made_scene(part)
         # A text part that shows a field of runs may choose its role and paint by the
         # field's run styles (DEC-012 point 2), and each run's sign and ground (DEC-036
         # point 3).
@@ -2086,6 +2103,10 @@ class Component:
                     self._shape(at, f"`fact` takes {', '.join(FACT_WORDS)}, and no `{value}`")
             elif key == "file":
                 continue  # a picture file's bare name, judged where it is drawn
+            elif key in made_scenes.KEYS:
+                continue  # a 3D scene's, read with the image that shows it
+            elif key == DRAWN_BY:
+                self._read_drawn_by(part, value)
             elif key in ("role", "shadow"):
                 self._role(at, value)  # a picture role or a shadow role, judged where it is drawn
             elif not _is_field(value, self.fields):  # content, produced
@@ -2096,6 +2117,67 @@ class Component:
                     f"the image `{part.name}` names the field of runs `{value}`, which only a "
                     "text part shows",
                 )
+
+    def _read_made_scene(self, part: Part) -> None:
+        """What an image that shows a 3D scene gives beside its file (DEC-099 points 1 and 4):
+        the brand's colour roles and the models the 3D scene reads, and its overhang. Only such an
+        image gives them, and only a piece's own component shows one. It gives its height, since a
+        3D scene has no proportions of its own."""
+        where, props = f"parts.{part.name}.image", part.props
+        given = [key for key in made_scenes.KEYS if key in props]
+        if not made_scenes.names_scene(props.get("file")):
+            for key in given:
+                self._shape(
+                    f"{where}.{key}",
+                    f"the image `{part.name}` gives `{key}` and shows no 3D scene, whose file "
+                    f"ends in `.{made_scenes.EXTENSION}`",
+                )
+            return
+        file = props["file"]
+        if self.use.partition("/")[0] != names.PIECE:
+            self._shape(
+                f"{where}.file",
+                f"the image `{part.name}` shows the 3D scene `{file}`, which only a component of "
+                "the piece's own may: it is made for one page",
+            )
+        if not made_scenes.is_bare_name(file):
+            self._shape(
+                f"{where}.file",
+                f"`{file}` is no 3D scene's bare name: lower-case letters, digits and hyphens, "
+                f"from a letter, then `.{made_scenes.EXTENSION}`",
+            )
+        if "height" not in part.spec:
+            self._shape(
+                f"parts.{part.name}",
+                f"the image `{part.name}` needs `height`: a 3D scene has no proportions of its own",
+            )
+        for key in (made_scenes.ROLES, made_scenes.MODELS):
+            held = props.get(key, [])
+            if not isinstance(held, list) or not all(isinstance(each, str) for each in held):
+                self._shape(f"{where}.{key}", f"`{key}` is a list of names")
+            elif key == made_scenes.ROLES:
+                for place, role in enumerate(held):
+                    self._role(f"{where}.{key}.{place}", role)
+        if made_scenes.OVERHANG in props:
+            self._number(f"{where}.{made_scenes.OVERHANG}", props[made_scenes.OVERHANG], fm.LENGTH)
+
+    def _read_drawn_by(self, part: Part, value: Any) -> None:
+        """A title that names the picture that draws it (DEC-099 point 3): an image part of the
+        same component that shows a 3D scene, which draws one title, a text of the content."""
+        at = f"parts.{part.name}.text.{DRAWN_BY}"
+        image = self.parts.get(value) if isinstance(value, str) else None
+        if image is None or not made_scenes.names_scene(image.props.get("file")):
+            self._shape(at, f"the text `{part.name}` names `{value}`, no image of a 3D scene")
+        elif "content" not in part.props:
+            self._shape(at, f"the text `{part.name}` shows a fact, which no 3D scene draws")
+        elif {"sign", "ground"} & set(part.props):
+            self._shape(
+                at,
+                f"the text `{part.name}` gives a run a sign or a ground, and a 3D scene draws "
+                "letters alone",
+            )
+        elif drawn_by(self.parts, value) != part.name:
+            self._shape(at, f"the 3D scene `{value}` draws another text already, and draws one")
 
     def _read_run_mark(self, part: Part, key: str, value: Any, runs: str | None) -> None:
         """A text part's choice of each run's sign, `true` or `false`, or of its ground, a
@@ -4028,6 +4110,9 @@ class Node:
     # output its picture is kept as, and `picture` holds that picture where the piece has it
     # (DEC-097 points 1 and 4).
     drawing: Drawing | None = None
+    # Whether an image shows a 3D scene, whose file `file` names and whose picture `output` and
+    # `picture` hold, as a drawing's (DEC-099 point 1).
+    made_scene: bool = False
     # An image of a picture role the brand gives no file at the scene's key, which is not
     # drawn: the role, so a move onto that brand can name it (DEC-025 point 8).
     unvalued: str = ""
@@ -4698,6 +4783,9 @@ class Instance:
             where = f"parts.{node.part.name}.image.file"
             named = f"{use}: the image `{node.part.name}`"
             library = use.partition("/")[0]
+            if made_scenes.names_scene(props["file"]):
+                self._show_made_scene(node, library, props["file"])
+                return
             shown = self._show_file
             if component_drawings.names_drawing(props["file"]):
                 shown = self._show_drawing
@@ -4765,6 +4853,23 @@ class Instance:
             return
         node.file, node.holder, node.drawing = name, holder, judged.drawing
         node.output = component_drawings.output_of(use, node.part.name, self._one_of_layouts())
+        with contextlib.suppress(KeyError):
+            node.picture = self.ctx.env.picture(node.output)
+
+    def _show_made_scene(self, node: Node, holder: str, file: str) -> None:
+        """The 3D scene of the piece an image shows, by the picture the piece holds of it, one
+        for each language where it draws a title (DEC-099 points 1 and 3). A picture not yet made
+        leaves the image its place, so a render measures the frame it is made for. Whether the
+        file can be drawn is judged where its picture is."""
+        if holder != names.PIECE or not made_scenes.is_bare_name(file):
+            node.present = False  # recorded when the component was read
+            return
+        name = node.part.name
+        titled = drawn_by(self.component.parts, name) is not None
+        node.file, node.holder, node.made_scene = file, holder, True
+        node.output = made_scenes.output_of(
+            self.component.use, name, self._one_of_layouts(), self.ctx.language if titled else None
+        )
         with contextlib.suppress(KeyError):
             node.picture = self.ctx.env.picture(node.output)
 

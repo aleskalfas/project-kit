@@ -250,7 +250,7 @@ def _why(before: Side, after: Side) -> str:
 
 
 def _stale(
-    project: pl.Project, drawings: Mapping[str, shown_drawings.Needed], built: Path
+    project: pl.Project, drawings: Mapping[str, shown_drawings.Pictured], built: Path
 ) -> dict[str, list[str]]:
     """Each produced picture the project's scenes read, the `drawings` they show among them, that
     is stale under its lock, with what changed, and each that is missing, with why. Git ignores

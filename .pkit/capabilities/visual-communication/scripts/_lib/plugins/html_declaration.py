@@ -57,9 +57,10 @@ browser.
 - `marks`: the attribute that marks each thing the file holds (`MARKS`), so the viewing
   step reads the words the renderer writes. Each is a handle, which draws nothing, so it is
   named here, apart from what the renderer draws (DEC-078 point 2). A page and a text hold
-  their trace id. A shape keeps the canvas's `data-id`, so a text takes a mark of its own. A
-  run's sign is marked within its span (DEC-036 point 3). A line's ground holds its text's
-  trace id (DEC-039 point 1).
+  their trace id. A layer a screen shows past the page's sides is marked, as are a picture that
+  draws a title and the title it draws (DEC-099 points 3 and 4). A shape keeps the canvas's
+  `data-id`, so a text takes a mark of its own. A run's sign is marked within its span (DEC-036
+  point 3). A line's ground holds its text's trace id (DEC-039 point 1).
 
 Standard library only: the check and the viewing step read it without importing the
 renderer.
@@ -76,12 +77,24 @@ _FRAME = ("x", "y", "width", "height")
 #: The properties of an image of every source (DEC-025 point 7): a produced output, with its
 #: variants and its points; a picture file, by its name and where it lies; a picture role.
 #: The renderer draws each from the picture it is handed, whatever its source.
-IMAGE = ("preserveAspectRatio", "output", "variants", "points", "file", "library", "role")
+IMAGE = (
+    "preserveAspectRatio",
+    "output",
+    "variants",
+    "points",
+    "file",
+    "library",
+    "role",
+    "overhang",
+)
 
 #: The attribute that marks each thing a page file holds.
 MARKS = {
     "page": "data-page",
     "layer": "data-layer",
+    "wide": "data-wide",
+    "titled": "data-titled",
+    "drawn": "data-drawn-by",
     "text": "data-text",
     "line": "data-line",
     "strut": "data-strut",
@@ -107,8 +120,8 @@ HOLDS_MODES = {
 DECLARATION = {
     "name": "html",
     "kind": "renderer",
-    "version": "1.13.0",
-    "seam": 11,
+    "version": "1.14.0",
+    "seam": 12,
     "module": "html",
     "about": (
         "A page file for each language and each key over the size axes, holding the modes a "
@@ -179,6 +192,7 @@ DECLARATION = {
                 "lines",
                 "measured-height",
                 "overflow",
+                "drawn-by",
             ),
             DRAWS,
         ),

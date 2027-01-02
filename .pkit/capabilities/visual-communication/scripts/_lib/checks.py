@@ -28,6 +28,8 @@ point 5, DEC-096 points 1 and 3).
   reads it, against the location the configuration records: a path inside the
   methodology's folder fails, and so does a grant that does not cover the location
   (`grant_findings`, DEC-030 point 5);
+- the asset folders it names, each where one may lie, and the one named `shared` within the
+  designer's grant (`assets.folder_findings`, DEC-101 point 1);
 - the library folder and its list (`libraries.Held.findings`), the folder against the
   layout by owner and kind and what a run of the migration left there
   (`library_folder.findings`, DEC-084 points 1 to 4, 6 and 7), and each copy of a library
@@ -194,6 +196,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 
 from _lib import (
+    assets,
     boxes,
     briefs,
     catalogue,
@@ -422,6 +425,7 @@ def check(
             f"No visual work: {CONFIG} records no location, and `{location.DEFAULT}/` holds none."
         ]
         return Report(summary, _plain(config))
+    config += _asset_folder_findings(root, where.path)
     run = _Run(root, where.path, deadline, ships)
     try:
         run.all(only)
@@ -447,6 +451,15 @@ def _config_findings(root: Path) -> list[Finding]:
     if problem is None:
         return []
     return [Finding("binding", FAILS, f"the configuration {problem}", file=CONFIG)]
+
+
+def _asset_folder_findings(root: Path, at: str) -> list[Finding]:
+    """What is wrong with the asset folders the configuration names, beside the location `at`
+    (`assets.folder_findings`, DEC-101 point 1)."""
+    try:
+        return list(assets.folder_findings(root, at))
+    except location.LocationRefused as exc:
+        return [Finding(assets.FOLDER, FAILS, str(exc), file=CONFIG, where=assets.KEY)]
 
 
 def _binding(data: Any, kind: str) -> str | None:
@@ -2996,12 +3009,12 @@ def _resolved(schema: Any, root: Mapping[str, Any]) -> Any:
 
 @dataclasses.dataclass(frozen=True)
 class Kept:
-    """What a piece's findings record keeps of its scenes: their findings, and each drawing they
-    show, with the size its picture needs, by the output the picture is kept as (DEC-097 point
-    6)."""
+    """What a piece's findings record keeps of its scenes: their findings, and each drawing and
+    each 3D scene they show, with what its picture needs, by the output the picture is kept as
+    (DEC-097 point 6, DEC-099 point 5)."""
 
     findings: list[Finding]
-    drawings: dict[str, shown_drawings.Needed]
+    drawings: dict[str, shown_drawings.Pictured]
 
 
 def read_findings_record(root: Path, held: Held, piece: pl.Piece) -> Kept | None:
@@ -3020,15 +3033,10 @@ def read_findings_record(root: Path, held: Held, piece: pl.Piece) -> Kept | None
             return None
         return Kept(
             [_stored(entry) for entry in data["findings"]],
-            shown_drawings.stored(data.get(DRAWINGS) or {}),
+            shown_drawings.stored(data),
         )
     except (ReadError, FileError, KeyError, TypeError, ValueError, AttributeError):
         return None
-
-
-#: The field of a findings record that keeps each drawing the piece shows, left out where it
-#: shows none.
-DRAWINGS = "drawings"
 
 
 def _stored(entry: Mapping[str, Any]) -> Finding:

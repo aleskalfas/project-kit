@@ -34,13 +34,22 @@ _FRAME = ("x", "y", "width", "height")
 #: The properties of an image of every source (DEC-025 point 7): a produced output, with its
 #: variants and its points; a picture file, by its name and where it lies; a picture role.
 #: The renderer draws each from the picture it is handed, whatever its source.
-IMAGE = ("preserveAspectRatio", "output", "variants", "points", "file", "library", "role")
+IMAGE = (
+    "preserveAspectRatio",
+    "output",
+    "variants",
+    "points",
+    "file",
+    "library",
+    "role",
+    "overhang",
+)
 
 DECLARATION = {
     "name": "pdf",
     "kind": "renderer",
-    "version": "1.9.0",
-    "seam": 11,
+    "version": "1.10.0",
+    "seam": 12,
     "module": "pdf",
     "about": "A PDF file for each language and combination of modes, its pages in order.",
     "profile": "default",
@@ -82,6 +91,7 @@ DECLARATION = {
                 "lines",
                 "measured-height",
                 "overflow",
+                "drawn-by",
             ),
             DRAWS,
         ),

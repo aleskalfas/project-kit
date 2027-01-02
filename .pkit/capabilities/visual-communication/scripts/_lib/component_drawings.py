@@ -25,7 +25,7 @@ from typing import Any
 
 from _lib import svg_drawings
 from _lib.findings import FAILS, Finding
-from _lib.names import PIECE, is_name
+from _lib.names import PIECE, is_language, is_name
 from _lib.pictures import FOLDER
 from _lib.reading import ReadError, read_yaml
 
@@ -33,6 +33,10 @@ from _lib.reading import ReadError, read_yaml
 #: a component's file that declares its component tokens.
 _COMPONENTS = "components"
 _TOKENS = "tokens"
+
+#: What parts a picture's language from the rest of its output's name, where each language has a
+#: picture of its own (`made_scenes`).
+IN_LANGUAGE = "@"
 
 
 @dataclass(frozen=True)
@@ -88,11 +92,16 @@ def output_of(use: str, part: str, layout: str | None = None) -> str:
 
 
 def is_output(name: object) -> bool:
-    """Whether `name` is of the shape of such an output's name."""
+    """Whether `name` is of the shape of such an output's name, or of a 3D scene's picture, which
+    may end in its language (`made_scenes.output_of`)."""
+    if not isinstance(name, str):
+        return False
+    named, parted, language = name.partition(IN_LANGUAGE)
+    segments = named.split(".")
     return (
-        isinstance(name, str)
-        and len(segments := name.split(".")) in (3, 4)
+        len(segments) in (3, 4)
         and all(is_name(segment) for segment in segments)
+        and (not parted or is_language(language))
     )
 
 

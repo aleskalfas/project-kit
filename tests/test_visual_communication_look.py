@@ -3224,6 +3224,29 @@ def test_the_schema_keeps_the_keys_of_each_renderer_s_report_apart(
     assert "'stopped' is a required property" in refused_of(renamed)
 
 
+def test_the_schema_holds_each_title_a_picture_draws_to_its_fields(
+    tmp_path: Path, browser: Browser
+) -> None:
+    """Each entry names the image that draws the title. Only the HTML renderer's names a forced
+    palette, and that is always none, since a title is painted under forced colours."""
+    root = html_flow(tmp_path)
+    assert run_look(root, PIECE).returncode == 0
+    assert run_look(root, PIECE, "--renderer", "html").returncode == 0
+    place = {"language": "en", "key": "default", "page": "page", "element": "page/title"}
+    entry = {**place, "text": "Harbour", "image": "page/scene"}
+
+    def refused(report: Mapping[str, Any], held: Mapping[str, Any]) -> str:
+        return refused_of({**report, viewing.BY_PICTURE: [held]})
+
+    through_svg, through_html = report_of(root), html_report(root)
+    assert refused(through_svg, entry) == ""
+    assert refused(through_html, {**entry, viewing.FORCED: None}) == ""
+    assert refused(through_svg, {**entry, viewing.FORCED: None})
+    assert refused(through_html, entry)
+    assert refused(through_html, {**entry, viewing.FORCED: "light"})
+    assert "'image' is a required property" in refused(through_svg, without(entry, "image"))
+
+
 def test_the_schema_holds_each_entry_the_svg_renderer_drops_to_the_fields_of_its_cause(
     flow: Path,
 ) -> None:

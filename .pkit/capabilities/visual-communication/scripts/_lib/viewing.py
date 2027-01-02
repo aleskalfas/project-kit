@@ -96,6 +96,7 @@ from typing import Any, NamedTuple
 
 from _lib import (
     checks,
+    drawn_titles,
     files,
     keys,
     layout,
@@ -202,6 +203,9 @@ SCREEN_DEFAULT = "desktop"
 FIRST_SCREEN = "first-screen"
 FIRST_SCREENS = "first-screens"
 SCREENS = "screens"
+
+#: The report's list of each title a 3D scene's picture draws, which no read asks for its ink.
+BY_PICTURE = "drawn-by-picture"
 
 #: The name a build pipeline keeps a commit's drawings under, and the page that says how one
 #: draws them and how they are fetched (DEC-024 point 5).
@@ -734,6 +738,7 @@ class _Made:
         self.first_screens: list[dict[str, Any]] = []
         self.words: list[dict[str, Any]] = []
         self.dropped: list[dict[str, Any]] = []
+        self.by_picture: list[dict[str, Any]] = []
         self.otherwise: list[dict[str, Any]] = []
         self.profiles: list[dict[str, Any]] = []
         self.refused: list[dict[str, Any]] = []
@@ -835,6 +840,11 @@ class _Made:
             }
             for each in image.lost
         )
+        self.by_picture.extend(
+            {**at, "element": text["id"], "text": text["text"], "image": text["drawn-by"]}
+            for text in _elements(page)
+            if drawn_titles.picture_of(text, [handed]) is not None
+        )
         self.otherwise.extend({**at, **each} for each in drawn_otherwise(page))
         self.profiles.extend({**at, **each} for each in with_profiles(page, handed))
 
@@ -902,6 +912,17 @@ class _Made:
                 **({ISLAND: True} if each.island else {}),
             }
             for each in read.dropped
+        )
+        texts = {each["id"]: each for page in every for each in _elements(page)}
+        self.by_picture.extend(
+            {
+                **where,
+                "page": page,
+                "element": element,
+                "text": texts[element]["text"],
+                "image": texts[element]["drawn-by"],
+            }
+            for page, element in read.by_picture
         )
         self.otherwise.extend(
             {
@@ -1060,6 +1081,7 @@ class _Made:
             report[FIRST_SCREENS] = self.first_screens
             report[SCREENS] = self.screens
             report["losses"] = self.losses
+            report[BY_PICTURE] = self.by_picture
             report["drawn-otherwise"] = self.otherwise
             report["profiles"] = self.profiles
             return Viewed({**self.files, REPORT: _json(report)}, report)
@@ -1075,6 +1097,7 @@ class _Made:
         report[FIRST_SCREENS] = self.first_screens
         report[SCREENS] = self.screens
         report["losses"] = self.losses
+        report[BY_PICTURE] = self.by_picture
         report["drawn-otherwise"] = self.otherwise
         report["refused"] = self.refused
         return Viewed({**self.files, REPORT: _json(report)}, report, self.stop is not None)

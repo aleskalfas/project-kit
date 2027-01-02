@@ -69,6 +69,11 @@ points 1 to 6, DEC-039 points 1 to 4, DEC-005 points 4, 5, 9 and 10).
   colour profile it carries, and a rule shows the reader's (`_lib/mode_canvas.py`). The file
   holds each picture once, however many places show it (`_lib/held_pictures.py`). A key handed
   no picture there reports the loss, which names that key where the file holds several.
+- **A picture of a 3D scene** (DEC-099 points 3 and 4) may run past each side of its frame: a
+  window wider than the page shows more of it, up to the window's edge, and the page is no wider
+  for it, and no window scrolls sideways. Print ends it at the page's edge. The title such a
+  picture draws is the page's real text, transparent over it. Under forced colours the picture is
+  not shown, and the title is painted, as it is where the file is handed no picture.
 - **The tree's order is the file's.** The renderer walks a page's tree in order. Each text
   is written where it comes, and each run of shapes between two texts is one layer: an
   `svg` the size of the page, which takes no pointer. A group is no element of the page. A
@@ -151,7 +156,7 @@ from typing import Any
 
 from fontTools.ttLib import TTFont
 
-from _lib import colour_steps, gradient_laying, gradients
+from _lib import colour_steps, drawn_titles, gradient_laying, gradients
 from _lib.canvas import (
     ANCHORED,
     ENDS,
@@ -293,6 +298,16 @@ EXACT = "-webkit-print-color-adjust:exact;print-color-adjust:exact"
 #: document around the pages takes none of it.
 PRINT_SHEET = (
     f"@media print{{[{MARKS['page']}]{{break-inside:avoid;background:{GROUND_COLOUR};{EXACT}}}}}"
+)
+
+
+#: The rules of a file that shows a picture past the page's sides (DEC-099 point 4): on a screen its
+#: layer draws past the page, and the body, as wide as the window, clips it there, so nothing
+#: scrolls sideways. The root names its own overflow, so a browser leaves the body's on the body. A
+#: browser without `clip` hides the rest as well. In print the layer ends at the page's edge.
+WIDE_SHEET = (
+    f"@media screen{{html{{overflow-y:auto}}body{{overflow-x:hidden;overflow-x:clip}}"
+    f"[{MARKS['wide']}]{{overflow:visible}}}}"
 )
 
 
@@ -470,6 +485,10 @@ class PageFile(ModeCanvas):
         # The custom property of each step of an order the file paints, by the step's name,
         # numbered in the order the file first paints it (DEC-023 point 3, DEC-032 point 5).
         self._steps: dict[str, str] = {}
+        # Each image whose picture draws a title, and whether the file shows a picture past the
+        # page's sides (DEC-099 points 3 and 4).
+        self._titled: set[str] = set()
+        self._wide = False
         # How many shapes the file clips under forced colours, each numbered in the order the
         # file writes it (DEC-039 point 4).
         self._clips = 0
@@ -635,6 +654,7 @@ class PageFile(ModeCanvas):
             f'<meta name="viewport" content="{VIEWPORT}"/>\n'
             f"<title>{title}</title>\n"
             f"<style>{self._font_faces()}{self._modes()}{SHEET}{PRINT_SHEET}{fixed}"
+            f"{WIDE_SHEET if self._wide else ''}"
             f"{self._forced()}</style>\n"
             "</head>\n"
             f"<body>{self._arrowheads(pictures)}{pages}</body>\n"
@@ -751,6 +771,8 @@ class PageFile(ModeCanvas):
             if inset:
                 rules.append(f"{','.join(inset)}{{fill:{edge['colour']}}}")
         rules.append(FORCED_SHEET)
+        if self._titled:
+            rules.append(f"[{MARKS['titled']}]{{display:none!important}}")
         if self._cast.drawn:
             rules.append(HIDDEN)
         if self._clips:
@@ -805,8 +827,10 @@ class PageFile(ModeCanvas):
         """A page: as wide as its frame, or as the window where that is narrower, and in the
         frame's proportions, its texts and layers in the tree's order. The grounds of each run
         of texts, texts with no layer between them, lie before the run's first text (DEC-039
-        point 1)."""
+        point 1). A picture that runs past its frame is a layer of its own, which a window wider
+        than the page shows more of (DEC-099 point 4)."""
         self._page_width = float(element["width"])
+        self._titled |= drawn_titles.title_images(element.get("children", []))
         width, height = number(element["width"]), number(element["height"])
         size = f"width:min(100%,{width}px);aspect-ratio:{width}/{height}"
         written: list[str] = []
@@ -822,25 +846,47 @@ class PageFile(ModeCanvas):
                 shapes = []
                 grounds.append(self._grounds(leaf, x, y))
                 texts.append(self._text(leaf, x, y))
+            elif drawn_titles.runs_past(leaf):
+                before, wide = self._layer(element, shapes), _moved(self._element(leaf), x, y)
+                written += [*grounds, *texts, before, self._layer(element, [wide], wide=True)]
+                shapes, grounds, texts = [], [], []
             else:
                 shapes.append(_moved(self._element(leaf), x, y))
         written += [*grounds, *texts, self._layer(element, shapes)]
         head = attribute_text([(MARKS["page"], element["id"]), ("style", size)])
         return f"<div {head}>{''.join(written)}</div>"
 
-    def _layer(self, page: Mapping[str, Any], shapes: list[str]) -> str:
-        """A run of shapes as one layer, on the page's own coordinates. Nothing where the
-        run drew nothing."""
+    def _layer(self, page: Mapping[str, Any], shapes: list[str], *, wide: bool = False) -> str:
+        """A run of shapes as one layer, on the page's own coordinates, `wide` for one a screen
+        shows past the page's sides. Nothing where the run drew nothing."""
         drawn = "".join(shapes)
         if not drawn:
             return ""
         view = f"0 0 {number(page['width'])} {number(page['height'])}"
-        return f"<svg {attribute_text([(MARKS['layer'], ''), ('viewBox', view)])}>{drawn}</svg>"
+        self._wide = self._wide or wide
+        marks = [(MARKS["layer"], ""), (MARKS["wide"], "" if wide else None)]
+        return f"<svg {attribute_text([*marks, ('viewBox', view)])}>{drawn}</svg>"
+
+    def _clip_at_page(self) -> None:
+        """None: a picture that runs past its frame lies in a layer that ends at the page's edge,
+        or that a screen shows past it."""
+
+    def _picture(
+        self, element: Mapping[str, Any], shown: seam.Shown, *more: tuple[str, Any]
+    ) -> str:
+        """An image's picture, marked where it draws a title, which forced colours hide it by."""
+        mark = (MARKS["titled"], "" if str(element["id"]) in self._titled else None)
+        return super()._picture(element, shown, *more, mark)
 
     # -- a text
 
     def _text(self, element: Mapping[str, Any], x: float = 0.0, y: float = 0.0) -> str:
-        """A text at its frame, which the groups around it move by (`x`, `y`)."""
+        """A text at its frame, which the groups around it move by (`x`, `y`). One a picture
+        draws is transparent, so a search, a selection and a reader's tools still find it, and
+        forced colours, which hide that picture, paint it (DEC-099 point 3)."""
+        picture = drawn_titles.picture_of(element, self._shown_in_each())
+        if picture is not None:
+            element = drawn_titles.unpainted(element)
         style = _style(
             [
                 *self._laid(x + float(element["x"]), y + float(element["y"]), element["width"]),
@@ -851,7 +897,8 @@ class PageFile(ModeCanvas):
             self._text_line(element, baseline, line, spans)
             for baseline, line, spans in self._text_lines(element, 0.0)
         )
-        head = attribute_text([(MARKS["text"], element["id"]), ("style", style)])
+        marks = [(MARKS["text"], element["id"]), (MARKS["drawn"], picture)]
+        head = attribute_text([*marks, ("style", style)])
         return f"<div {head}>{lines}</div>"
 
     def _grounds(self, element: Mapping[str, Any], x: float = 0.0, y: float = 0.0) -> str:

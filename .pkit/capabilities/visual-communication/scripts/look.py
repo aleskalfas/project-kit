@@ -227,6 +227,11 @@ def _print(folder: str, report: Mapping[str, Any], stand_ins: str, held: librari
             f"words: {_at(each)}: the text `{each['element']}` holds {each['document']!r} in "
             f"the page file, and {each['scene']!r} in the scene"
         )
+    for each in report[viewing.BY_PICTURE]:
+        print(
+            f"drawn by a picture: {_at(each)}: `{each['text']}` is drawn by the picture of "
+            f"`{each['image']}`, so its ink was not read: see that the picture says it"
+        )
     for each in report["dropped"]:
         print(f"dropped: {_at(each)}: {_dropped(each)}")
     for each in report["losses"]:
