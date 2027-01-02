@@ -407,18 +407,31 @@ def test_a_page_that_scrolls_in_its_main_part_is_taken_to_its_end(tmp_path: Path
 
 
 @real_browser
-@pytest.mark.parametrize("page", ["late-inner-scroll.html", "redrawn-inner-scroll.html"])
+@pytest.mark.parametrize(
+    "page",
+    [
+        "late-inner-scroll.html",
+        "redrawn-inner-scroll.html",
+        "late-inner-beside-list.html",
+        "late-beside-short-list.html",
+        "hidden-placeholder.html",
+    ],
+)
 def test_a_main_part_filled_or_drawn_again_after_loading_is_taken_to_its_end(
     tmp_path: Path, page: str
 ):
-    """Neither main part is what scrolls the page, as it stands when the page has loaded: the
-    first has nothing to scroll yet, and the second is replaced by one drawn afresh."""
+    """None of these main parts is what scrolls the page as it stands when the page has
+    loaded: it has nothing to scroll yet, is replaced by one drawn afresh, lies beside or
+    under a list that scrolls, or shows once a placeholder list that scrolls is hidden. A
+    list that scrolls beside it may get a note, as only what it showed was taken."""
     code, document = look(copy_of("presses", tmp_path) / page, tmp_path)
-    assert (code, document["notes"]) == (0, [])
+    notes = [note for note in document["notes"] if "<nav#list>" not in note]
+    assert (code, notes) == (0, [])
     pictures = tmp_path / document["pictures_folder"]
-    bands = sorted(name for name in document["pictures"] if name.startswith("360x740-page-"))
-    assert len(bands) >= 2
-    assert _holds_colour(pictures / bands[-1], DRAWN_WHEN_SEEN)
+    for size in ("360x740", "780x340", "1200x800"):
+        bands = sorted(name for name in document["pictures"] if name.startswith(f"{size}-page-"))
+        assert len(bands) >= 2, size
+        assert _holds_colour(pictures / bands[-1], DRAWN_WHEN_SEEN), size
 
 
 @real_browser
@@ -443,9 +456,43 @@ def test_a_button_that_does_not_show_is_listed_as_hidden_and_never_covered(tmp_p
     code, document = look(copy_of("presses", tmp_path) / "unshown.html", tmp_path)
     assert (code, document["faults"]) == (0, [])
     reasons = sorted((item["name"], item["reason"]) for item in document["not_pressed"])
-    assert reasons == sorted([("Log out", "hidden"), ("Call the shop", "hidden")] * 3)
+    assert reasons == sorted([("Log out", "hidden"), ("Call the shop", "clipped")] * 3)
     pressed = [press["name"] for press in document["presses"]]
     assert pressed.count("Back to top") == 3
+
+
+@real_browser
+def test_a_button_that_shows_on_opening_and_hides_once_scrolled_is_pressed(tmp_path: Path):
+    """Each button hides once the page is scrolled past its top, one faded and taking no press,
+    the other unseen, and each throws when pressed."""
+    code, document = look(copy_of("planted", tmp_path) / "hides-on-scroll.html", tmp_path)
+    assert (code, kinds(document), document["not_pressed"]) == (1, {"script-error"}, [])
+    thrown = [fault["text"].split(", a script")[0] for fault in document["faults"]]
+    assert sorted(thrown) == sorted(["after pressing 'Read on'", "after pressing 'Start here'"] * 3)
+
+
+@real_browser
+def test_a_button_out_of_sight_with_nothing_painted_over_it_is_listed_and_never_covered(
+    tmp_path: Path,
+):
+    """A link a wrapper clips to a pixel, a link a wrapper clips away as Bootstrap does, a
+    transparent menu behind a bar, a menu a clip-path cuts away, and a button under a pane
+    that paints nothing."""
+    code, document = look(copy_of("presses", tmp_path) / "out-of-sight.html", tmp_path)
+    assert (code, document["faults"], document["presses"]) == (0, [], [])
+    reasons = sorted((item["name"], item["reason"]) for item in document["not_pressed"])
+    assert reasons == sorted(
+        [
+            ("Skip to the page", "clipped"),
+            ("Skip to the list", "clipped"),
+            ("Sign in", "hidden"),
+            ("Order", "hidden"),
+            ("Pay", "unsure"),
+        ]
+        * 3
+    )
+    unsure = [item["text"] for item in document["not_pressed"] if item["reason"] == "unsure"]
+    assert all("could not tell whether it shows" in text for text in unsure)
 
 
 @real_browser

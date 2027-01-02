@@ -418,6 +418,7 @@ The software grows in pieces of work, each working end to end when it lands, as 
 - **What it presses:**
   - every visible button, as a screen reader calls one or as a part that folds open, inside a web component's open shadow root too. What a web component or a slot draws inside a button counts as part of it, never as what covers it.
   - every link whose address differs from the page's own only after the `#`
+  - each that shows as the page loads, or once the whole page was taken. So a button a scroll hides, or one a scroll shows, is pressed.
   - each once at each size, on a freshly opened page whose storage starts empty, scrolled into the window's middle and checked for cover first
   - each found again on that page by its name, never by its place alone. Where it does not show at once, the command waits as long as the first look at that size took to find it. Then it scrolls down the page, for a part added or shown only once scrolled to.
   - of several links to one address, only the first, the others only checked for cover
@@ -426,7 +427,7 @@ The software grows in pieces of work, each working end to end when it lands, as 
   - text that runs off the left or right side, save in a box that scrolls sideways. Text placed wholly where no scroll reaches it, as a closed side menu's is, is left out too. Text is read as the page loads, once the whole page was taken, and after each press that changed the page.
   - a page a phone shrinks to fit, as one that names no viewport
   - an error a script throws, on loading or after a press
-  - a button or such a link that something covers
+  - a button or such a link that something covers. The command tests the middle of what the boxes around the button leave of it. It is covered only where something else is hit there, over the button, and paints there, as a background, a border or text does.
   - a file of the folder the page asks for and cannot have. The `/favicon.ico` a browser asks for on its own counts only where the page names it.
 - **It lists, without failing:**
   - each press that only scrolled, or changed nothing. It compares the page after the scroll into view with the page after the press. It compares them by what the page holds, inside web components too, and by what the window shows.
@@ -434,12 +435,15 @@ The software grows in pieces of work, each working end to end when it lands, as 
   - how many other links, fields and frames each size shows, all untried. Nothing inside a frame is looked at.
   - each outside address the page asked for, refused, without which it was seen
 - **Why one is not pressed:**
-  - hidden until another press shows it, such as one that is transparent and takes no press, or that a box around it clips away. Or it still does not show on a freshly opened page, scrolled down it.
-  - it lies outside the window, or is drawn a pixel across, as a "Skip to the page" link is until it has the focus
+  - hidden until another press shows it, such as one that does not show, or is transparent and takes no press. Where something else is hit over it, it is hidden too if it is transparent, takes no press or is cut away by a clip-path. Or it still does not show on a freshly opened page, scrolled down it.
+  - it lies outside the window, as a "Skip to the page" link may until it has the focus
+  - clipped: what the boxes around it leave of it is a pixel across or less, or nothing. A closed panel's content is clipped, and so is a "Skip to the page" link kept out of sight until it has the focus.
+  - the command could not tell whether it shows. Something that paints nothing there, such as a clear pane, is hit over it. Or the page gives it no press there, for a reason the command does not read.
   - it is disabled, left out by name, or a further link to an address already pressed
 - **Pictures:**
   - at each size, the whole page, taken while scrolling down it, in bands that overlap by an eighth of the window. Each band is the window's height, so under 1,568 pixels.
-  - what scrolls, the document, or where it does not scroll, the largest box inside it that does and lies in no other that does. At each band it is chosen again while it is the document or a box gone from the page. So content that arrives after loading is taken.
+  - what scrolls: the largest box that scrolls, by how much of the window it fills, the document included. A box inside another that scrolls is not chosen.
+  - what scrolls is chosen again after each band, the last among them. Where the choice changes, the bands start again from the top of the box now chosen. So content that arrives after loading is taken, where it arrives before the bands end.
   - once the page is taken, a note for each other box that scrolls and fills a quarter of the window. Only what it shows is taken.
   - then the window after each press that changed more than the scroll
   - all in a folder under `.agent-workspace/software-engineering/look/`, which each run replaces, and the report names each
@@ -460,7 +464,7 @@ The software grows in pieces of work, each working end to end when it lands, as 
   - `pictures`: each picture's name in `pictures_folder`
   - `faults`: each with its `kind`, its `size`, or `null` for the page as a whole, and its `text`. A script error's `text` says when it was thrown, on loading or after which press. The kinds are `text-off-side`, `shrunk-to-fit`, `script-error`, `covered` and `missing-file`.
   - `presses`: each with its `size`, the `name` pressed, its `outcome` and its `picture`. The outcomes are `changed`, `scrolled` and `nothing`, and `picture` is `null` for the last two.
-  - `not_pressed`: each with its `size`, `name`, `reason` and `text`. The reasons are `hidden`, `outside-window`, `clipped`, `disabled`, `left-out`, `same-address`, `gone` and `unreadable`.
+  - `not_pressed`: each with its `size`, `name`, `reason` and `text`. The reasons are `hidden`, `outside-window`, `clipped`, `disabled`, `left-out`, `same-address`, `gone`, `unreadable` and `unsure`, where the command could not tell whether it shows.
   - `left_out`: each `name` and `reason` given with `--leave-out`
   - `untried`: for each `size`, the other `links`, the `fields` and the `frames`
   - `elsewhere`: each outside address asked for
@@ -471,6 +475,11 @@ The software grows in pieces of work, each working end to end when it lands, as 
   A caller reads a value of a set it does not know as could not tell. Each text is for a person, and its words may change.
 - **Exit codes:** 0 passed, 1 failed, 2 on a usage error, 3 not looked at.
 - **Not yet:** a page a project's server hands out. It comes in a later change.
+- **Limits the command keeps:**
+  - A button that shows only while the page is scrolled part way is listed as hidden and never pressed. It shows neither as the page loads nor at its end.
+  - Content that arrives once the bands have ended is not in the pictures.
+  - A button under a clear pane that takes its press never fails, though a person cannot press it. It is listed as one the command could not tell shows.
+  - Cover is tested at one point, the middle of what shows of the button. A button covered only there fails, one covered everywhere else passes, and one a clip-path cuts only there is listed as hidden.
 
 ## The design brief
 

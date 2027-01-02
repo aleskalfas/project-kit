@@ -9,9 +9,11 @@
    its data first needs. Where it still does not, the page is scrolled down, a window at a
    time, as a page that adds or shows a part once it is scrolled to needs. Where it is still
    not there, it is listed as gone, and where it is there but does not show, as hidden.
-3. **Checked first.** Scrolled into the window's middle, it is pressed only where it is inside
-   the window, drawn more than a pixel across, shows and is covered by nothing. A further link
-   to an address a press already took is only checked for cover.
+3. **Checked first.** Scrolled into the window's middle, it is pressed only where it shows,
+   what the boxes around it leave of it is more than a pixel across and lies inside the
+   window, and it is hit there. Where something else is hit, it is listed as hidden, fails as
+   covered, or is listed as one the look could not tell shows (`look_page.place`). A further
+   link to an address a press already took is only checked for cover.
 4. **Pressed,** by a finger on a phone and a mouse on a computer, which first rests on it, so
    what its hover shows is in the picture before the press too.
 5. **Compared.** The page after the scroll is compared with the page after the press, by what
@@ -42,6 +44,12 @@ WINDOWS_AT_MOST = 40
 
 #: What a script error or a dialog is heard as: the size, then what was happening.
 ON_LOADING = "on loading"
+
+#: Why a candidate the boxes around it clip is not pressed.
+CLIPPED_TEXT = (
+    "is clipped to a pixel across or less by a box around it, as a closed panel's content or a"
+    " link kept out of sight until it has the focus is"
+)
 
 
 @dataclass
@@ -120,11 +128,10 @@ class Presser:
         if where.hidden:
             return self._unpressed(candidate, rep.HIDDEN, _HIDDEN_AFRESH)
         if where.clipped:
+            return self._unpressed(candidate, rep.CLIPPED, CLIPPED_TEXT)
+        if where.unsure is not None:
             return self._unpressed(
-                candidate,
-                rep.CLIPPED,
-                "is drawn no more than a pixel across, as a link kept out of sight until it"
-                " has the focus is",
+                candidate, rep.UNSURE, f"could not tell whether it shows: {where.unsure}"
             )
         if not where.inside:
             return self._unpressed(
@@ -182,29 +189,38 @@ def off_side_text(off: page.OffSide) -> str:
 _HIDDEN_AFRESH = "does not show on a freshly opened page, even scrolled down it"
 
 
+#: How a candidate stands once it needs no more waiting nor scrolling for.
+_SETTLED = (page.SHOWN, page.CLIPPED)
+
+
 def _found_again(tab: Tab, candidate: page.Candidate, deadline: float) -> str | None:
     """How `candidate` stands on the page, scrolled into the window's middle: `page.SHOWN`,
-    `page.HIDDEN`, or None where it is not there. Where it does not show at once, it is asked
-    for again until `deadline`, then the page is scrolled down to find it, where the page adds
-    or shows it only once its place is scrolled to."""
+    `page.CLIPPED`, `page.HIDDEN`, or None where it is not there. Where it is neither shown
+    nor clipped at once, it is asked for again until `deadline`, then the page is scrolled down
+    to find it, where the page adds or shows it only once its place is scrolled to. What
+    scrolls the page is chosen again at each window, and where the choice changed, the scroll
+    starts again from its top."""
     seen = tab.ask(page.bring_into_view(candidate))
-    while seen != page.SHOWN and time.monotonic() < deadline:
+    while seen not in _SETTLED and time.monotonic() < deadline:
         tab.settle(AFTER_SCROLL)
         seen = tab.ask(page.bring_into_view(candidate))
     found = seen
     top = 0.0
     for _window in range(WINDOWS_AT_MOST):
-        if seen == page.SHOWN:
+        if seen in _SETTLED:
             return seen
-        heights = tab.ask(page.HEIGHTS)
-        if top + float(heights["window"]) >= float(heights["page"]) - 1:
+        reach = page.read_reach(tab.ask(page.REACH))
+        if reach.changed:
+            top = 0.0
+        elif top + reach.window >= reach.page - 1:
             break
-        top += float(heights["window"])
+        else:
+            top += reach.window
         tab.ask(page.scroll_to(top))
         tab.settle(AFTER_SCROLL)
         seen = tab.ask(page.bring_into_view(candidate))
         found = found or seen
-    return page.SHOWN if seen == page.SHOWN else found
+    return seen if seen in _SETTLED else found
 
 
 def _outcome(before: page.State, after: page.State, picture_changed: bool) -> str:

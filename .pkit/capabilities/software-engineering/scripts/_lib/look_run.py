@@ -6,19 +6,22 @@ At each of `look_report.SIZES`, in a tab whose browser context starts empty:
 1. **The page loads,** and what its layout shows is read: text that runs off a side, and
    whether a phone shrinks it to fit. Each error its scripts throw on loading is a fault.
 2. **The whole page is taken** while scrolling down it, a window at a time, in bands that
-   overlap by `OVERLAP` of the window. What scrolls is the document or, where it does not,
-   the largest box inside it that does and lies in no other that does, asked again at each
-   band while it is the document or a box no longer on the page; once the page is taken, each
+   overlap by `OVERLAP` of the window. What scrolls is the largest box that does, the
+   document included (`look_page`), chosen again after each band; where the choice changes,
+   the bands start again from the top of the box now chosen. Once the page is taken, each
    other box that scrolls and fills much of the window gets a note. Each band is the window's
    height, under `BAND_LIMIT` pixels, since a harness may shrink a longer picture past
    reading, and the scroll lets a page draw a part only when it is scrolled to. The layout is
    then read again, for what the scroll drew.
 3. **Each button, and each link that stays on the page, is pressed once,** each on a page
-   opened afresh for it (`look_press`).
+   opened afresh for it (`look_press`). What may be pressed is read as the page loads and once
+   it is taken, and one is pressed where it shows in either reading, so a button a scroll
+   hides, or one a scroll shows, is pressed.
 
 What is not pressed is listed with why: hidden until another press shows it, kept outside the
-window or drawn a pixel across until it has the focus, disabled, left out by name, or a further
-link to an address a press already took, which is only checked for cover.
+window or clipped to a pixel until it has the focus, disabled, left out by name, a further link
+to an address a press already took, which is only checked for cover, or where the look could
+not tell whether it shows.
 """
 
 from __future__ import annotations
@@ -32,7 +35,7 @@ from _lib import look_page as page
 from _lib import look_report as rep
 from _lib.browser import Browser, BrowserStopped, Refused, Tab
 from _lib.look_files import Folder
-from _lib.look_press import AFTER_SCROLL, ON_LOADING, Presser, off_side_text
+from _lib.look_press import AFTER_SCROLL, CLIPPED_TEXT, ON_LOADING, Presser, off_side_text
 
 #: How much of the window each band of the whole page shares with the one before it.
 OVERLAP = 1 / 8
@@ -123,9 +126,10 @@ def _one_size(presser: Presser, icons: set[str]) -> None:
         tab.open(presser.address)
         opened = time.monotonic()
         loaded = _read_layout(tab, size)
+        on_loading = page.read_candidates(tab.ask(page.CANDIDATES))
         _whole_page(tab, size, presser.pictures, report)
         drawn = _read_layout(tab, size)
-        found = page.read_candidates(tab.ask(page.CANDIDATES))
+        found = _either(on_loading, page.read_candidates(tab.ask(page.CANDIDATES)))
         presser.found_within = time.monotonic() - opened
     finally:
         tab.close()
@@ -152,11 +156,39 @@ def _read_layout(tab: Tab, size: rep.Size) -> page.Layout:
     return page.read_layout(tab.ask(page.layout(size.width, size.phone)))
 
 
+#: How well a candidate stands, for `_either`: one that shows before one clipped, before one
+#: hidden.
+_STANDING_RANK = {page.SHOWN: 2, page.CLIPPED: 1, page.HIDDEN: 0}
+
+
+def _either(first: page.Candidates, then: page.Candidates) -> page.Candidates:
+    """The candidates of two readings of one page, each once, by its name, its link and its
+    place among those that share both: in the later reading's order, then those only the first
+    holds, each as it stands best in either, the later reading winning a tie. The other links,
+    fields and frames are the later reading's."""
+    best = {(c.name, c.link, c.nth): c for c in first.found}
+    for candidate in then.found:
+        key = (candidate.name, candidate.link, candidate.nth)
+        earlier = best.pop(key, None)
+        if earlier is None or (
+            _STANDING_RANK[candidate.standing] >= _STANDING_RANK[earlier.standing]
+        ):
+            best[key] = candidate
+        else:
+            best[key] = earlier
+    later = [(c.name, c.link, c.nth) for c in then.found]
+    ordered = later + [key for key in best if key not in later]
+    found = tuple(best[key] for key in ordered)
+    return page.Candidates(found, then.other_links, then.fields, then.frames)
+
+
 def _not_to_press(candidate: page.Candidate, left_out: Mapping[str, str]) -> tuple[str, str] | None:
     if candidate.name in left_out:
         return rep.LEFT_OUT, f"left out by name: {left_out[candidate.name]}"
-    if not candidate.shown:
+    if candidate.standing == page.HIDDEN:
         return rep.HIDDEN, "is hidden, as one only another press shows"
+    if candidate.standing == page.CLIPPED:
+        return rep.CLIPPED, CLIPPED_TEXT
     if candidate.disabled:
         return rep.DISABLED, "is disabled"
     return None
@@ -180,7 +212,9 @@ def _whole_page(tab: Tab, size: rep.Size, pictures: Path, report: rep.Report) ->
 
 def _bands(tab: Tab, size: rep.Size, pictures: Path, report: rep.Report) -> bool:
     """Take the bands, and say whether they reached the page's end. What scrolls the page is
-    asked again at each band, so content that arrives after loading is reached."""
+    chosen again after each band, the last among them; where the choice changed, the bands
+    start again from the top of the box now chosen, so content that arrives after loading,
+    or a box shown or hidden, is reached."""
     top = 0.0
     for band in range(1, BANDS_AT_MOST + 1):
         tab.ask(page.scroll_to(top))
@@ -188,11 +222,13 @@ def _bands(tab: Tab, size: rep.Size, pictures: Path, report: rep.Report) -> bool
         name = f"{size.slug}-page-{band:02d}.png"
         (pictures / name).write_bytes(tab.picture())
         report.pictures.append(name)
-        heights = tab.ask(page.HEIGHTS)
-        window = float(heights["window"])
-        if top + window >= float(heights["page"]) - 1:
+        reach = page.read_reach(tab.ask(page.REACH))
+        if reach.changed:
+            top = 0.0
+        elif top + reach.window >= reach.page - 1:
             return True
-        top += window * (1 - OVERLAP)
+        else:
+            top += reach.window * (1 - OVERLAP)
     return False
 
 

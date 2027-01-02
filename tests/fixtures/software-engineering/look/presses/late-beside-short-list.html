@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A page filled just after loading, under a short list that scrolls</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; }
+  nav { height: 120px; overflow: auto; }
+  nav p { height: 24px; margin: 0; }
+  main .tall { height: 3000px; }
+  main .end { height: 80px; background: rgb(0 160 80); }
+</style>
+</head>
+<body>
+<nav id="list"></nav>
+<main id="main"></main>
+<script>
+  const list = document.getElementById("list");
+  for (let row = 1; row <= 20; row += 1) {
+    const item = document.createElement("p");
+    item.textContent = `Shop ${row}`;
+    list.append(item);
+  }
+  setTimeout(() => {
+    document.getElementById("main").innerHTML =
+      '<div class="tall">The list of repairs.</div><div class="end">The end</div>';
+  }, 100);
+</script>
+</body>
+</html>

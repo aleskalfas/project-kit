@@ -6,25 +6,28 @@ Each looks inside the open shadow roots of the page's web components as in the p
 
 - **What may be pressed** (`CANDIDATES`): each button, as a screen reader calls one or as a
   part that folds open, and each link whose address differs from the page's own only after
-  the `#`, in the page's order, with whether it shows. One that is hidden, transparent and
-  taking no press, or clipped away entirely by a box around it does not. It also counts the
-  other links, the fields and the frames, all untried.
+  the `#`, in the page's order, with how it stands. It is hidden where it does not show, or
+  is transparent and takes no press, and clipped where what the boxes around it leave of it
+  is at most a pixel across, or nothing. It also counts the other links, the fields and the
+  frames, all untried.
 - **The faults of the page's layout** (`layout`): text that runs off its left or right side,
   save in a box that scrolls sideways or where no scroll reaches it, as a closed side menu's,
   and whether a phone shrinks it to fit.
 - **Where to press** (`bring_into_view`, `place`): a candidate, found again by its name, its
-  link and its place among those that share both, scrolled into the window's middle, with
-  whether it shows there; then the middle of what shows of it, or where it lies outside the
-  window, is drawn a pixel across, does not show, or is covered by something that is no part
-  of it, a part a web component or a slot draws inside it counting as its own.
+  link and its place among those that share both, scrolled into the window's middle, with how
+  it stands there; then the middle of what the boxes around it leave of it, where that lies
+  inside the window. Where something else is hit there, the candidate is hidden where it is
+  transparent, takes no press or is cut away by a clip-path. It is covered only where it lies
+  under what is hit, and that paints something there, a part a web component or a slot draws
+  inside it counting as its own. Otherwise the look cannot tell whether it shows.
 - **When a part a press moved comes to rest** (`ANIMATIONS_DONE`).
 - **What the page holds** (`STATE`): its content, inside its open shadow roots too, and its
   scroll, so a press that changed the page is told from one that only scrolled, with
   `KEEP_SCROLL` and `RESTORE_SCROLL` to put the scroll back.
-- **What scrolls the page** (`SCROLLER`, `HEIGHTS`, `scroll_to`): the document, or where it
-  does not scroll, the largest box inside it that does and lies in no other that does, as an
-  app's main part often is. Each question chooses again while the choice is the document or
-  a box no longer on the page, so content that arrives after loading is reached.
+- **What scrolls the page** (`REACH`, `scroll_to`, `SCROLLER`): the largest box that scrolls,
+  by how much of the window it fills, the document included and winning a tie, among those
+  that lie in no other that does. `REACH` chooses again, and says whether the choice changed,
+  so content that arrives after loading, or a box shown or hidden, is reached.
 """
 
 from __future__ import annotations
@@ -40,17 +43,27 @@ OFF_SIDE_NAMED = 8
 #: The share of the window a box that scrolls must fill for a look to note it was not taken.
 NOTED_SCROLLER = 1 / 4
 
-#: What `bring_into_view` answers of a candidate it finds: that it shows, or that it does not.
+#: How a candidate stands on the page: it shows; it does not show, or takes no press while
+#: transparent; or what the boxes around it leave of it is at most a pixel across.
 SHOWN = "shown"
 HIDDEN = "hidden"
+CLIPPED = "clipped"
+
+#: How a candidate stands, as every question may name it.
+_STANDINGS = "".join(
+    f"const {name} = {json.dumps(value)};"
+    for name, value in (("SHOWN", SHOWN), ("HIDDEN", HIDDEN), ("CLIPPED", CLIPPED))
+)
 
 #: What every question may call: each element matching a selector, inside open shadow roots
 #: too; the address a link leads to, an SVG link's among them; the name a person hears for an
-#: element; what may be pressed, in the page's order; a candidate found again; the element a
-#: point lands on, inside shadow roots; whether one node is drawn as part of an element, up
-#: through slots and shadow roots; whether an element shows, which it does not where a box
-#: around it that does not scroll clips it away entirely; a short description of an element;
-#: and the part that scrolls the page.
+#: element, its text read whole where it shows none, as a button a scroll hides; what may be
+#: pressed, in the page's order; a candidate found again; the element a point lands on, and
+#: each element there, inside shadow roots; whether one node is drawn as part of an element,
+#: up through slots and shadow roots; what the boxes around an element leave of it, a box
+#: that scrolls counting only once the element is scrolled into view; how an element stands;
+#: whether an element paints anything; a short description of an element; and the part that
+#: scrolls the page, chosen again on asking.
 _HELPERS = """
 const deep = (selector) => {
   const found = [];
@@ -76,7 +89,7 @@ const name = (element) => {
     .map((id) => (byId(id) || {}).textContent || "").join(" ");
   const image = element.querySelector("img[alt]");
   const text = element.getAttribute("aria-label") || by
-    || (element.innerText ?? element.textContent) || element.value || element.title
+    || (element.innerText || "").trim() || element.textContent || element.value || element.title
     || (image && image.alt) || "";
   return String(text).replace(/\\s+/g, " ").trim().slice(0, 80)
     || `<${element.tagName.toLowerCase()}>`;
@@ -110,42 +123,101 @@ const partOf = (node, element) => {
   for (let at = node; at; at = drawnIn(at)) if (at === element) return true;
   return false;
 };
-const clip = (span, overflow, from, to) => {
-  if (overflow === "auto" || overflow === "scroll") return [from, to];
-  if (overflow === "hidden" || overflow === "clip") {
-    return [Math.max(span[0], from), Math.min(span[1], to)];
-  }
-  return span;
+const clip = (span, overflow, from, to, scrolled) => {
+  if (!scrolled && (overflow === "auto" || overflow === "scroll")) return [from, to];
+  if (overflow === "visible") return span;
+  return [Math.max(span[0], from), Math.min(span[1], to)];
 };
-const clippedAway = (element) => {
-  const spans = [...element.getClientRects()].filter((box) => box.width > 0 && box.height > 0);
-  if (!spans.length) return false;
-  let x = [Math.min(...spans.map((box) => box.left)), Math.max(...spans.map((box) => box.right))];
-  let y = [Math.min(...spans.map((box) => box.top)), Math.max(...spans.map((box) => box.bottom))];
+const clipRect = (value, box) => {
+  const rect = /^rect\\((.*)\\)$/.exec(value);
+  if (!rect) return null;
+  const [top, right, bottom, left] = rect[1].split(/[\\s,]+/)
+    .map((side) => (side === "auto" ? null : parseFloat(side)));
+  return {
+    x: [box.left + (left ?? 0), right === null ? box.right : box.left + right],
+    y: [box.top + (top ?? 0), bottom === null ? box.bottom : box.top + bottom],
+  };
+};
+const within = (span, from, to) => [Math.max(span[0], from), Math.min(span[1], to)];
+const leftShowing = (element, scrolled) => {
+  let parts = [...element.getClientRects()].filter((box) => box.width > 0 && box.height > 0)
+    .map((box) => ({ x: [box.left, box.right], y: [box.top, box.bottom] }));
   let placed = false;
-  for (let at = element; at; at = drawnIn(at)) {
+  for (let at = element; at && parts.length; at = drawnIn(at)) {
     if (!(at instanceof Element) || at === document.body || at === document.documentElement) {
       continue;
     }
     const style = getComputedStyle(at);
     const holds = style.position !== "static" || style.transform !== "none";
-    if (at !== element && (!placed || holds)) {
-      const box = at.getBoundingClientRect();
-      x = clip(x, style.overflowX, box.left, box.right);
-      y = clip(y, style.overflowY, box.top, box.bottom);
-      if (x[1] - x[0] < 1 || y[1] - y[0] < 1) return true;
+    const box = at.getBoundingClientRect();
+    if (at === element || !placed || holds) {
+      if (at !== element) {
+        parts = parts.map((part) => ({
+          x: clip(part.x, style.overflowX, box.left, box.right, scrolled),
+          y: clip(part.y, style.overflowY, box.top, box.bottom, scrolled),
+        }));
+      }
+      const kept = ["absolute", "fixed"].includes(style.position) && clipRect(style.clip, box);
+      if (kept) {
+        parts = parts.map((part) => ({
+          x: within(part.x, ...kept.x), y: within(part.y, ...kept.y),
+        }));
+      }
+      parts = parts.filter((part) => part.x[1] > part.x[0] && part.y[1] > part.y[0]);
     }
-    if (style.position === "fixed") return false;
+    if (style.position === "fixed") break;
     if (holds) placed = false;
     if (style.position === "absolute") placed = true;
   }
+  return parts;
+};
+const transparent = (element) => !element.checkVisibility({ opacityProperty: true });
+const takesNoPress = (element) => getComputedStyle(element).pointerEvents === "none";
+const standing = (element) => {
+  if (!element.checkVisibility({ visibilityProperty: true })) return HIDDEN;
+  if (![...element.getClientRects()].some((box) => box.width > 0 && box.height > 0)) {
+    return HIDDEN;
+  }
+  if (transparent(element) && takesNoPress(element)) return HIDDEN;
+  const across = (part) => part.x[1] - part.x[0] > 1 && part.y[1] - part.y[0] > 1;
+  return leftShowing(element, false).some(across) ? SHOWN : CLIPPED;
+};
+const allAt = (x, y) => {
+  const found = [];
+  const walk = (root) => {
+    for (const element of root.elementsFromPoint(x, y)) {
+      if (found.includes(element)) continue;
+      found.push(element);
+      if (element.shadowRoot) walk(element.shadowRoot);
+    }
+  };
+  walk(document);
+  return found;
+};
+const cutByClipPath = (element) => {
+  for (let at = element; at; at = drawnIn(at)) {
+    if (at instanceof Element && getComputedStyle(at).clipPath !== "none") return true;
+  }
   return false;
 };
-const shown = (element) => element.checkVisibility({ visibilityProperty: true })
-  && [...element.getClientRects()].some((box) => box.width > 0 && box.height > 0)
-  && (element.checkVisibility({ opacityProperty: true })
-    || getComputedStyle(element).pointerEvents !== "none")
-  && !clippedAway(element);
+const clear = (colour) => colour === "transparent" || /[,/]\\s*0(\\.0+)?\\)$/.test(colour);
+const GRAPHIC = "img, svg, canvas, video, iframe, object, embed, picture, input, select,"
+  + " textarea, button";
+const painted = (element) => {
+  if (!element || element === document.body || element === document.documentElement) {
+    return false;
+  }
+  if (transparent(element)) return false;
+  if (element.closest(GRAPHIC)) return true;
+  const style = getComputedStyle(element);
+  const bordered = ["Top", "Right", "Bottom", "Left"].some((side) =>
+    parseFloat(style[`border${side}Width`]) > 0
+    && !["none", "hidden"].includes(style[`border${side}Style`])
+    && !clear(style[`border${side}Color`]));
+  return !clear(style.backgroundColor) || style.backgroundImage !== "none" || bordered
+    || style.boxShadow !== "none"
+    || [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim());
+};
 const describe = (element) => {
   if (!element) return "nothing the page draws";
   const id = element.id ? `#${element.id}` : "";
@@ -156,24 +228,40 @@ const describe = (element) => {
 const page = document.scrollingElement || document.documentElement;
 const scrolls = (element) => ["auto", "scroll"].includes(getComputedStyle(element).overflowY)
   && element.scrollHeight > element.clientHeight + 1 && element.checkVisibility();
+const shownArea = (element) => {
+  if (element === page) return innerWidth * innerHeight;
+  const box = element.getBoundingClientRect();
+  const width = Math.min(box.right, innerWidth) - Math.max(box.left, 0);
+  const height = Math.min(box.bottom, innerHeight) - Math.max(box.top, 0);
+  return width > 0 && height > 0 ? width * height : 0;
+};
 const scrollers = () => deep("*").filter((element) => element !== page && scrolls(element))
-  .sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight);
+  .sort((a, b) => shownArea(b) - shownArea(a));
+const choose = () => {
+  const inner = scrollers().filter((element) => shownArea(element) > 0);
+  const outermost = inner.filter((element) =>
+    !inner.some((other) => other !== element && other.contains(element)));
+  const boxes = page.scrollHeight > visualViewport.height + 1 ? [page, ...outermost] : outermost;
+  if (!boxes.length) return page;
+  return boxes.reduce((best, box) => (shownArea(box) > shownArea(best) ? box : best));
+};
 const SCROLLER = Symbol.for("software-engineering.look.scroller");
 const scroller = () => {
   const kept = globalThis[SCROLLER];
-  if (kept && kept !== page && kept.isConnected) return kept;
-  const inner = page.scrollHeight > visualViewport.height + 1 ? [] : scrollers();
-  const outermost = inner.filter((element) =>
-    !inner.some((other) => other !== element && other.contains(element)));
-  globalThis[SCROLLER] = outermost.length ? outermost[0] : page;
+  if (!kept || !kept.isConnected) globalThis[SCROLLER] = choose();
   return globalThis[SCROLLER];
+};
+const chooseAgain = () => {
+  const before = globalThis[SCROLLER];
+  globalThis[SCROLLER] = choose();
+  return before !== undefined && before !== globalThis[SCROLLER];
 };
 """
 
 
 def _question(body: str) -> str:
     """A script the page evaluates: `body`, with the helpers it may call."""
-    return f"(() => {{\n{_HELPERS}\n{body}\n}})()"
+    return f"(() => {{\n{_STANDINGS}\n{_HELPERS}\n{body}\n}})()"
 
 
 def _js(value: object) -> str:
@@ -194,7 +282,7 @@ CANDIDATES = _question("""
         name: name(element),
         link: linkOf(element),
         nth,
-        shown: shown(element),
+        standing: standing(element),
         disabled: element.matches(":disabled")
           || element.getAttribute("aria-disabled") === "true",
       };
@@ -274,37 +362,48 @@ def layout(screen_width: int, phone: bool) -> str:
 
 def bring_into_view(candidate: Candidate) -> str:
     """The script that scrolls `candidate` into the window's middle, where it is found, and
-    answers `SHOWN` or `HIDDEN`, or null where it is not found."""
+    answers how it stands, `SHOWN`, `HIDDEN` or `CLIPPED`, or null where it is not found."""
     return _question(f"""
   const element = locate({_js(candidate.name)}, {_js(candidate.link)}, {candidate.nth});
   if (!element) return null;
   element.scrollIntoView({{ block: "center", inline: "center", behavior: "instant" }});
-  return shown(element) ? {_js(SHOWN)} : {_js(HIDDEN)};
+  return standing(element);
 """)
 
 
 def place(candidate: Candidate) -> str:
-    """The script that finds where `candidate` is pressed, in the window."""
+    """The script that finds where `candidate` is pressed, in the window: the middle of what
+    the boxes around it leave of it, where that lies inside the window. Where something else is
+    hit there, the candidate is hidden where it is transparent, takes no press or is cut away
+    by a clip-path; covered only where it lies under what is hit, and that paints there; and
+    otherwise, the look cannot tell whether it shows."""
     return _question(f"""
   const element = locate({_js(candidate.name)}, {_js(candidate.link)}, {candidate.nth});
   if (!element) return {{ found: false }};
-  const boxes = [...element.getClientRects()];
-  if (boxes.length && boxes.every((box) => box.width <= 1 || box.height <= 1)) {{
-    return {{ found: true, clipped: true }};
-  }}
-  if (!shown(element)) return {{ found: true, hidden: true }};
+  const stands = standing(element);
+  if (stands === HIDDEN) return {{ found: true, hidden: true }};
+  if (stands === CLIPPED) return {{ found: true, clipped: true }};
   const view = visualViewport;
-  for (const box of boxes) {{
-    const left = Math.max(box.left, view.offsetLeft);
-    const right = Math.min(box.right, view.offsetLeft + view.width);
-    const top = Math.max(box.top, view.offsetTop);
-    const bottom = Math.min(box.bottom, view.offsetTop + view.height);
+  for (const part of leftShowing(element, true)) {{
+    const left = Math.max(part.x[0], view.offsetLeft);
+    const right = Math.min(part.x[1], view.offsetLeft + view.width);
+    const top = Math.max(part.y[0], view.offsetTop);
+    const bottom = Math.min(part.y[1], view.offsetTop + view.height);
     if (right - left < 1 || bottom - top < 1) continue;
     const x = (left + right) / 2, y = (top + bottom) / 2;
+    const at = {{ found: true, inside: true, x: x - view.offsetLeft, y: y - view.offsetTop }};
     const hit = hitAt(x, y);
-    const reached = hit !== null && partOf(hit, element);
-    return {{ found: true, inside: true, x: x - view.offsetLeft, y: y - view.offsetTop,
-      covered: reached ? null : describe(hit) }};
+    if (hit !== null && partOf(hit, element)) return at;
+    if (transparent(element) || takesNoPress(element)) return {{ found: true, hidden: true }};
+    if (!allAt(x, y).some((node) => partOf(node, element))) {{
+      if (cutByClipPath(element)) return {{ found: true, hidden: true }};
+      return {{ found: true, unsure: `the page gives no press to it there, and ${{describe(hit)}}`
+        + " lies there" }};
+    }}
+    if (!painted(hit)) {{
+      return {{ found: true, unsure: `${{describe(hit)}} lies over it and paints nothing there` }};
+    }}
+    return {{ ...at, covered: describe(hit) }};
   }}
   return {{ found: true, inside: false }};
 """)
@@ -365,7 +464,7 @@ ANIMATIONS_DONE = _question(f"""
   return Promise.race([ended, waited]).then(() => true);
 """)
 
-#: What scrolls the page, and each other box that scrolls and fills at least
+#: What scrolls the page, as last chosen, and each other box that scrolls and fills at least
 #: `NOTED_SCROLLER` of the window, which no band takes.
 SCROLLER = _question(f"""
   const chosen = scroller();
@@ -378,10 +477,13 @@ SCROLLER = _question(f"""
   }};
 """)
 
-#: How far what scrolls the page reaches, and how much of it shows at once.
-HEIGHTS = _question("""
+#: Chooses again what scrolls the page, and answers whether the choice changed, how far what
+#: scrolls it now reaches, and how much of it shows at once.
+REACH = _question("""
+  const changed = chooseAgain();
   const chosen = scroller();
   return {
+    changed,
     page: chosen.scrollHeight,
     window: chosen === page ? visualViewport.height : chosen.clientHeight,
   };
@@ -389,7 +491,7 @@ HEIGHTS = _question("""
 
 
 def scroll_to(top: float) -> str:
-    """The script that scrolls what scrolls the page to `top`."""
+    """The script that scrolls what scrolls the page, as last chosen, to `top`."""
     return _question(f"""
   const chosen = scroller();
   if (chosen === page) window.scrollTo({{ top: {top}, left: 0, behavior: "instant" }});
@@ -401,12 +503,12 @@ def scroll_to(top: float) -> str:
 @dataclass(frozen=True)
 class Candidate:
     """A button or a link on the page, found again by its `name`, its `link` and `nth`, its
-    place among those that share both."""
+    place among those that share both, with how it stands: `SHOWN`, `HIDDEN` or `CLIPPED`."""
 
     name: str
     link: str | None
     nth: int
-    shown: bool
+    standing: str
     disabled: bool
 
 
@@ -447,9 +549,10 @@ class Layout:
 
 @dataclass(frozen=True)
 class Place:
-    """Where a candidate is pressed: `found` on the page, drawn no more than a pixel across
-    where `clipped`, not showing where `hidden`, `inside` the window, at `x`, `y`, and what
-    covers it, if anything."""
+    """Where a candidate is pressed: `found` on the page, left no more than a pixel across by
+    the boxes around it where `clipped`, not showing where `hidden`, `inside` the window, at
+    `x`, `y`, and what covers it, if anything. Where the look cannot tell whether it shows,
+    `unsure` says why."""
 
     found: bool
     clipped: bool = False
@@ -458,6 +561,17 @@ class Place:
     x: float = 0.0
     y: float = 0.0
     covered: str | None = None
+    unsure: str | None = None
+
+
+@dataclass(frozen=True)
+class Reach:
+    """Whether what scrolls the page `changed` when chosen again, how far it reaches, `page`,
+    and how much of it shows at once, `window`, in pixels."""
+
+    changed: bool
+    page: float
+    window: float
 
 
 @dataclass(frozen=True)
@@ -481,7 +595,7 @@ def read_candidates(answer: Mapping[str, Any]) -> Candidates:
             str(item["name"]),
             item.get("link"),
             int(item["nth"]),
-            bool(item["shown"]),
+            str(item["standing"]),
             bool(item["disabled"]),
         )
         for item in answer["candidates"]
@@ -510,11 +624,17 @@ def read_place(answer: Mapping[str, Any]) -> Place:
         return Place(found=True, clipped=True)
     if answer.get("hidden"):
         return Place(found=True, hidden=True)
+    if answer.get("unsure"):
+        return Place(found=True, unsure=str(answer["unsure"]))
     if not answer.get("inside"):
         return Place(found=True, inside=False)
     return Place(
         True, inside=True, x=float(answer["x"]), y=float(answer["y"]), covered=answer.get("covered")
     )
+
+
+def read_reach(answer: Mapping[str, Any]) -> Reach:
+    return Reach(bool(answer["changed"]), float(answer["page"]), float(answer["window"]))
 
 
 def read_state(answer: Mapping[str, Any]) -> State:

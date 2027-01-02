@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>An app whose main part is filled just after loading, beside a list that scrolls</title>
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; font: 16px sans-serif; }
+  body { display: flex; }
+  nav { width: 80px; height: 100%; overflow: auto; }
+  nav p { height: 40px; margin: 0; }
+  main { flex: 1; height: 100%; overflow: auto; }
+  main p { height: 40px; margin: 0; }
+  main .end { height: 80px; background: rgb(0 160 80); }
+</style>
+</head>
+<body>
+<nav id="list"></nav>
+<main id="main"></main>
+<script>
+  const list = document.getElementById("list");
+  for (let row = 1; row <= 30; row += 1) {
+    const item = document.createElement("p");
+    item.textContent = `Shop ${row}`;
+    list.append(item);
+  }
+  setTimeout(() => {
+    const main = document.getElementById("main");
+    for (let row = 1; row <= 80; row += 1) {
+      const line = document.createElement("p");
+      line.textContent = `Repair ${row}`;
+      main.append(line);
+    }
+    const end = document.createElement("div");
+    end.className = "end";
+    main.append(end);
+  }, 100);
+</script>
+</body>
+</html>

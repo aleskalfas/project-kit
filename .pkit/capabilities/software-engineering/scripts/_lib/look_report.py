@@ -42,6 +42,7 @@ LEFT_OUT = "left-out"
 SAME_ADDRESS = "same-address"
 GONE = "gone"
 UNREADABLE = "unreadable"
+UNSURE = "unsure"
 
 
 @dataclass(frozen=True)

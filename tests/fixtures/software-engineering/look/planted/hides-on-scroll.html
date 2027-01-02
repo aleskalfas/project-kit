@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buttons that show when the page opens and hide once it is scrolled</title>
+<style>
+  body { margin: 0; padding: 1rem; font: 16px sans-serif; }
+  .tall { height: 3000px; }
+  .gone-faded { opacity: 0; pointer-events: none; }
+  .gone-unseen { visibility: hidden; }
+</style>
+</head>
+<body>
+<button type="button" id="read-on">Read on</button>
+<button type="button" id="start">Start here</button>
+<div class="tall">The story.</div>
+<script>
+  const readOn = document.getElementById("read-on");
+  const start = document.getElementById("start");
+  readOn.addEventListener("click", () => { throw new Error("read on broke"); });
+  start.addEventListener("click", () => { throw new Error("start here broke"); });
+  addEventListener("scroll", () => {
+    readOn.classList.toggle("gone-faded", scrollY > 50);
+    start.classList.toggle("gone-unseen", scrollY > 50);
+  });
+</script>
+</body>
+</html>
