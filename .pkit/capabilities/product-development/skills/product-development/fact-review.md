@@ -19,7 +19,7 @@ The one place that holds the numbers you say:
 |---|---|---|
 | All that research quoted is read for the real things, once | 10 to 30 cents up to a hundred quotes, and then about 20 cents and half a minute for each hundred | what the command prints |
 | The words of a sketch are judged, mostly twice | 10 cents and half a minute for a small sketch, 40 cents and a minute and a half for a storyboard of 50 sentences, each time | 65 cents each time |
-| Its finished pictures are judged | 12 cents and 20 seconds | 70 cents, and 6 more for each picture |
+| Its finished pictures are judged | 12 cents and 20 seconds | 70 cents, and 6 more for each picture. One that answers to a click has a picture for each thing it shows then, often ten or so for a single sketch: count 1 dollar and 40 cents before it is drawn |
 | A place you wrote down is judged, mostly twice; or which model is one of which (`field-models.md`, step 1) | not measured yet: say so, and name the most | 65 cents for each run, and the command says how many runs |
 
 **A part of about a dozen things** takes two or three runs, each twice, since you mend once: 3 dollars and 90 cents at the most, and the reading beside it.
