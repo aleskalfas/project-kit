@@ -263,6 +263,7 @@ pkit:
         - visual-communication:DEC-099#5
         - visual-communication:DEC-100#1
         - visual-communication:DEC-100#3
+        - visual-communication:DEC-101#2
       artefact:
         - .pkit/capabilities/visual-communication/components.md#exposes
         - .pkit/capabilities/visual-communication/components.md#options
@@ -711,7 +712,7 @@ An export run is refused, and writes nothing, when:
 - the brand cannot be read, or the piece names a mode its brand lacks;
 - a font has no file, or a character has no font family that can measure it;
 - a produced picture the piece shows is missing, a drawing's among them: it has no record, or its record names a variant file that is missing. The refusal names the command that makes it, and `--use-stale` passes none. A published piece that takes a new lock while a picture is missing under it goes by hand: the lock, then the picture, then the run ([The lock](files.md#the-lock), DEC-019 point 4);
-- a picture file an image shows is missing or cannot be read, the piece's, a library's or a brand's (DEC-025 point 9). The refusal names it, and why;
+- a picture file an image shows is missing or cannot be read, the piece's, an asset folder's, a library's or a brand's (DEC-025 point 9). The refusal names it, and why;
 - a produced picture is stale (*What makes an output stale* in *What the check reports*), unless `--use-stale <output>` names it;
 - `--use-stale` names an output that neither the piece declares under `produced` nor a component it shows does, for a drawing: the refusal names those there are;
 - the piece has no page in one of its languages, so the version would hold no file in it;

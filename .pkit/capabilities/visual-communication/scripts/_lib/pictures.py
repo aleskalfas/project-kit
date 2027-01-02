@@ -186,9 +186,9 @@ class Refused(Exception):
 
 
 def kind_named(name: str) -> str:
-    """The kind of picture file a bare name's extension says. Raises ValueError for a name
-    whose extension is none of a picture file's."""
-    extension = name.rpartition(".")[2]
+    """The kind of picture file a name's extension says, in capitals or not. Raises ValueError
+    for a name whose extension is none of a picture file's."""
+    extension = name.rpartition(".")[2].lower()
     if extension not in EXTENSIONS:
         raise ValueError(f"`{name}` names no picture file's extension")
     return EXTENSIONS[extension]
@@ -635,7 +635,7 @@ class Folder:
                 fix=out_of_store,
             )
         try:
-            data = _bytes(self.holder / FOLDER / name)
+            data = plain_bytes(self.file(name))
         except OSError as exc:
             return self._on_file(
                 name,
@@ -668,6 +668,10 @@ class Folder:
     def _judged(self, picture: Picture | None, finding: Finding) -> Judged:
         return Judged(picture) if self.final else Judged(picture, (finding,))
 
+    def file(self, name: str) -> Path:
+        """Where the file `name` lies."""
+        return self.holder / FOLDER / name
+
     def path(self, name: str) -> str:
         """Where the file `name` lies, as a finding names it."""
         return f"{self.shown}{FOLDER}/{name}"
@@ -689,7 +693,7 @@ class Folder:
         return ""
 
 
-def _bytes(path: Path) -> bytes:
+def plain_bytes(path: Path) -> bytes:
     """The bytes of the plain file at `path`, never through a link: a link put in a listed
     file's place after it was listed is refused, as the listing refuses one."""
     descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))

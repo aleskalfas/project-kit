@@ -60,13 +60,13 @@ class Judged:
 
 def judge(project: pl.Project, needed: made_scenes.Needed) -> Judged:
     """The files the 3D scene `needed` is made from, as they lie now."""
-    piece = project.piece
+    assets = project.assets
     use = "/".join(needed.output.split(".")[:2])
     named = f"the component `{use}`"
     found = [*_file_findings(project, needed.file, named), *_role_findings(project, needed, use)]
     shown: list[models.Model] = []
     for name in needed.models:
-        held = models.judge(piece.root, piece.location, name, named=named, where="")
+        held = models.judge(assets.root, assets.location, name, named=named, where="")
         found.extend(held.findings)
         if held.model is not None:
             shown.append(held.model)
@@ -172,7 +172,7 @@ def plan(project: pl.Project, needed: made_scenes.Needed) -> framing.Plan:
         kind="scene-record",
         files={
             FILE: judged.path,
-            **{model.name: piece.root / model.path for model in judged.shown},
+            **{model.name: project.assets.root / model.path for model in judged.shown},
         },
         made_for={key: _handed(made_for[key]) for key in variants},
     )
