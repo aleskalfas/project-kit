@@ -1,0 +1,17 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Changed
+body: >
+  The neutral brand's version being built, 1.1.0, is quiet by default, lit as from a
+  window on the left (#4345). In light and dark, its page, its surface, its colour
+  families' fills and an order's first end carry soft gradients, and a card and an
+  aside cast a soft shadow. A part that holds others, such as a group or a code
+  block, takes a tint of its own, so a card on it stands out. At high contrast every
+  fill is plain and no shadow shows. Its contrasts move with the look, and each one it
+  declares still reaches its level. A piece changes its look when its lock moves to
+  this version. Code written from the neutral brand reports the shadow as left out,
+  which asks for attention until someone accepts that loss under the declaration's
+  `accept-losses`, and it reports each colour with a gradient as written plain. The
+  brand's released version 1.0.0 is unchanged, and a project's copy of 1.1.0 takes
+  the new look when `pkit visual add neutral --being-built` brings it up to date.

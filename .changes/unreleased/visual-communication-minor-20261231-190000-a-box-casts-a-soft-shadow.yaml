@@ -1,0 +1,19 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  A box casts a soft shadow, which the brand gives (#4344). A brand gives the new
+  shared role `stroke.shadow` a token of DTCG's type `shadow`, one layer or a list,
+  and the starter's card and aside cast it, with no piece edited. A component of
+  your own names it under a box part's new key, `shadow`. The SVG, the HTML and the
+  PDF renderer each draw it from gradients, with no filter, outside the box alone.
+  No brand owes one: without a value nothing is drawn, and a piece draws as before.
+  A value mode, such as dark, changes a shadow's colours alone, and a size may
+  change all of it. Under a reader's forced colours no shadow is drawn. Written
+  code gets none, and each code writer reports that as a loss. The check of
+  contrast measures a text as if there were no shadow, so a reviewer judges a
+  caption close under a card. The check gives three new findings:
+  `shadow-role-modes`, `role-shadow` and `unknown-shadow`. A brand that comes to
+  give a shadow changes a look, and one that stops giving it makes a breaking
+  change. The seam between the engine and its plugins rises to version 11.

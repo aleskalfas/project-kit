@@ -1,0 +1,6 @@
+component: project-management
+kind: patch
+body: >
+  A comment that holds a note no rule accepts, with a long run of letters in
+  it, no longer stalls the commands that read a Task's comments. One such
+  comment could hold `review-work` or `land-work` for half a minute.

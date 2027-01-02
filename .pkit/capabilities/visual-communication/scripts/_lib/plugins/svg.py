@@ -36,6 +36,8 @@ a rule, and a rule for each other key (DEC-018 point 1):
   value in each key comes with the scene among that key's colours (DEC-032 point 5). Its
   arrowhead's id names it `--_step-<n>`, numbered in the order the page first draws one,
   since a step's own name holds what no id takes.
+- **A box's shadow** is drawn once, and each of its pieces takes a mark of its own, as a paint with
+  a gradient does, since each key gives its layer another colour (DEC-098 point 5).
 - **A picture** the keys show alike is drawn once. One that another key shows otherwise, or
   not at all, is drawn once for each picture it shows, each marked `data-shown-in` with the
   keys it shows in, and each the first key does not show hidden by `display="none"`. A rule
@@ -72,6 +74,8 @@ from _lib.mode_canvas import ModeCanvas
 from _lib.plugins import seam
 from _lib.plugins.css import name_of
 from _lib.plugins.svg_declaration import DECLARATION
+from _lib.shadows import Layers
+from _lib.svg_shadows import Shade
 
 NAME: str = DECLARATION["name"]
 VERSION: str = DECLARATION["version"]
@@ -117,6 +121,7 @@ def render(
     colours: Mapping[str, Any],
     font_file: Callable[[str], Path],
     pictures: Mapping[str, Any],
+    shadows: Mapping[str, Any] | None = None,
 ) -> Drawn:
     """`scene` (`Scene.to_dict()`) drawn in the combination `key`, or, where `form` names the
     format that holds modes, as switching files that hold each of `keys`: each key with its
@@ -124,15 +129,17 @@ def render(
 
     For one key, `colours` gives each colour role's value there, in canonical form, and
     `pictures` the picture each image shows there, by the image's trace id (`seam.Shown`),
-    whatever its source. For several, each gives that by key. `font_file` gives the
+    whatever its source, and `shadows` the layers of each shadow role the brand gives, none by
+    default. For several, each gives that by key. `font_file` gives the
     committed file of a font family. Raises ValueError for a format the declaration does not
     name, or keys that differ in a mode it pairs with no signal."""
     if form is None:
         if key is None:
             raise ValueError("the svg renderer draws one key, or a format that holds modes")
-        canvas = Canvas(DECLARATION, scene, key, colours, font_file, pictures)
+        canvas = Canvas(DECLARATION, scene, key, colours, font_file, pictures, shadows)
     else:
-        canvas = Switching(DECLARATION, scene, form, keys or {}, colours, font_file, pictures)
+        held = (keys or {}, colours, font_file, pictures, shadows)
+        canvas = Switching(DECLARATION, scene, form, *held)
     pages = []
     for trace in scene.get("pages", []):
         element = find(scene.get("children", []), trace)
@@ -223,6 +230,11 @@ class Switching(ModeCanvas):
         else:
             plain = [(prop, first[0]), (PAINTS[prop], first[1] if first[1] != "1" else None)]
         return [*plain, (MARKS[prop], mark)]
+
+    def _shaded(self, role: str, place: int, shade: Shade) -> list[tuple[str, Any]]:
+        """The paint of a piece of a shadow, in each key's colour of its layer."""
+        layers: list[Layers] = [self.shadows_of[key][role] for key in self.keys]
+        return self._marked("fill", tuple(shade(*colour_text(e[place]["color"])) for e in layers))
 
     @staticmethod
     def _plain(colour: Mapping[str, Any] | None) -> KeyPaint:

@@ -176,10 +176,12 @@ def test_the_descriptions_clear_leaves_no_region_and_no_block() -> None:
 
 def test_no_script_builds_a_summary_inline() -> None:
     """ADR-041's guard reaches each of the summary's constructors (ADR-108 point
-    4): the block's stamp and the label's marker live in the seam alone."""
+    4): the block's stamp and the label's marker live in the seam, and in the library
+    of machine-read notes that spells every kind (ADR-119 point 2)."""
     seam = SCRIPTS / "_lib" / "instance_ownership.py"
+    spellings = SCRIPTS / "_lib" / "machine_notes" / "spellings.py"
     for path in sorted(SCRIPTS.rglob("*.py")):
-        if path == seam or "__pycache__" in path.parts:
+        if path in (seam, spellings) or "__pycache__" in path.parts:
             continue
         text = path.read_text(encoding="utf-8")
         assert "pkit:owner-summary" not in text, path

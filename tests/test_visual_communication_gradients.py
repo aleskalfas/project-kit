@@ -39,6 +39,7 @@ from tests.visual_communication_project import (
     copy_library,
     hold_shipped,
     importable,
+    made_flat,
     project,
     version_folder,
     write,
@@ -449,8 +450,9 @@ def test_an_end_with_no_gradient_counts_as_its_plain_colour_and_a_step_has_none_
 
 
 def order(tmp_path: Path, first: Any, last: Any, ink: Any = BLACK, *, ends: Any = None) -> set[str]:
-    """What the neutral brand being built finds of its order, light: its ends' gradients through
-    `first` and `last`, over the ends' plain colours `ends`, and its text `ink`."""
+    """What the neutral brand being built, made flat, finds of its order, light: its ends'
+    gradients through `first` and `last`, over the ends' plain colours `ends`, and its text
+    `ink`."""
     root = project(tmp_path)
     held_ = {name: hold_shipped(root, name) for name in ("foundations", "neutral")}
     folders = {name: version_folder(root, name, each.version) for name, each in held_.items()}
@@ -464,7 +466,7 @@ def order(tmp_path: Path, first: Any, last: Any, ink: Any = BLACK, *, ends: Any 
                 with_gradients(scheme[end], fill={"angle": 0, "stops": line})
         given["family"]["order"]["text"]["$value"] = ink
 
-    edited(folders["neutral"] / "tokens" / "base.tokens.json", edit)
+    edited(made_flat(folders["neutral"]) / "tokens" / "base.tokens.json", edit)
     scope = tokens.read_scope({"foundations": folders["foundations"]})
     brand = tokens.read_brand(folders["neutral"], scope)
     return {
@@ -949,12 +951,12 @@ def test_a_see_through_sign_takes_what_an_opaque_one_does_under_forced_colours()
 
 
 def lit_project(tmp_path: Path, body: Mapping[str, Any]) -> Any:
-    """The starter and the foundations being built, whole, and the neutral brand being built
-    with gradients on its order's ends, light and dark, and a fading one for lines on its
-    neutral family's text, which a connector is drawn in: a piece that shows `body`."""
+    """The starter and the foundations being built, whole, and the neutral brand being built, made
+    flat, with gradients on its order's ends, light and dark, and a fading one for lines on
+    its neutral family's text, which a connector is drawn in: a piece that shows `body`."""
     root = project(tmp_path)
     held_ = {name: hold_shipped(root, name) for name in ("foundations", "starter", "neutral")}
-    neutral = version_folder(root, "neutral", held_["neutral"].version)
+    neutral = made_flat(version_folder(root, "neutral", held_["neutral"].version))
 
     def ends(first: Any, last: Any) -> Callable[[dict[str, Any]], None]:
         def edit(given: dict[str, Any]) -> None:
