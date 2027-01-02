@@ -66,6 +66,7 @@ pkit:
         - visual-communication:DEC-084#4
         - visual-communication:DEC-098#2
         - visual-communication:DEC-098#3
+        - visual-communication:DEC-100#2
       artefact:
         - .pkit/capabilities/visual-communication/files.md#the-foundations
         - .pkit/capabilities/visual-communication/files.md#content-files
@@ -183,7 +184,7 @@ A block draws one item of a pattern, or stands alone where content places it.
 - **Source:** Material Design's card, IBM Carbon's tile and the GOV.UK Design System's summary card.
 - **Fields:** `head`, `tag` and `text`, each optional. `text` is a field of runs, its words `plain` and `strong`, `plain` the default.
 - **Options:**
-  - `fill`: `plain`, the default, lies on the surface; `tint` lies on its colour family's fill, its texts in the family's text.
+  - `fill`: `plain`, the default, lies on the surface; `tint` lies on its colour family's fill, its texts in the family's text; `glass` lies on the brand's glass, and the rest is as on a plain card. Through glass the part of a left bar that lies under the card shows, blurred.
   - `bar`: `none`, the default; `top` or `left` draws a bar in the family's line along that side. A top bar moves nothing the card holds, so the heads of a row of cards stand at one height, whichever bar each has. A left bar, the side bar, lies on the card's edge: it is a box in the family's line down the card's left side, as tall as the card and with its corners, under the card's box, which stands the bar's thickness in from the left. The bar is what shows between the two, so it follows both rounded corners from top to bottom, at any width and height.
 
 ### `level`
@@ -334,8 +335,8 @@ A web block draws one item of a web part's list.
 - **Form:** a label on a box with rounded corners, all in its colour family: its fill, its edge and its label. It is as large as its label, on one line.
 - **Source:** the GOV.UK Design System's button, and Material Design's filled tonal button, which lays a family's text on the family's fill.
 - **Fields:** `label`, required.
-- **Options:** none. Its family is `blue`.
-- **States:** `disabled`, a button that cannot be pressed, takes the `neutral` family. It loses its colour, but its label stays as strong as any button's.
+- **Options:** `fill`: `family`, the default, lies on its colour family's fill, its label in the family's text; `glass` lies on the brand's glass, its sign and its label in `text-primary`, its edge still the family's line. Its family is `blue`.
+- **States:** `disabled`, a button that cannot be pressed, takes the `neutral` family. It loses its colour, but its label stays as strong as any button's. Give it no `glass`, since its family's fill is what shows it cannot be pressed.
 
 ### `field`
 
@@ -373,7 +374,7 @@ A text in a family's text lies on that family's fill, whose contrast the capabil
 
 A level, a group, a code block and an aside always lie on their family's fill, so their heads read the family's text. So do a level's and an aside's text and a code block's plain runs. A code block's prompts and comments take `text-secondary`, and its commands `accent`, whatever its family. A group keeps its head's contrast in each family its place gives it, since the foundations pair each family's text with its fill, and a card it holds keeps its own family, `neutral`.
 
-A header, a title and a section lie on the page's `background`, or on their family's fill where tinted. A link takes `accent`, and a field's note `text-secondary`. A button and a field's box lie on their family's fill, and their text reads the family's text.
+A header, a title and a section lie on the page's `background`, or on their family's fill where tinted. A link takes `accent`, and a field's note `text-secondary`. A button and a field's box lie on their family's fill, and their text reads the family's text. A button and a card with `fill: glass` lie on `family.glass`, their text in the shared text roles.
 
 A connector's line takes its family's text, not its line. Nothing beside the line shows the tie, so it needs a contrast of 3 to 1 against what it lies on (WCAG 2.1, success criterion 1.4.11). A family's line edges a fill, and may be faint. A family's text is the member a brand makes legible, since the foundations pair it with the family's fill.
 
@@ -413,11 +414,12 @@ A concept that a piece shows by its colour shows a sign beside it too, so colour
 
 A component reads a shared role where the starter means just that role, such as the body's type or the surface. It reads one of its own roles where a brand may want the starter's look apart, such as a card's corners.
 
-- **Colours** are always shared: `surface`, `line`, `text-primary`, `text-secondary`, `accent`, and each family's `fill`, `line` and `text`. The starter declares no colour role, and so no contrast pair.
+- **Colours** are always shared: `surface`, `family.glass`, `line`, `text-primary`, `text-secondary`, `accent`, and each family's `fill`, `line` and `text`. The starter declares no colour role, and so no contrast pair.
 - **Shared sizes and types:** `type.body` sets a card's and a level's plain text, a tag's label and an aside's text. `space.1` and `space.2` lie around a tag's label. `space.2` lies between a block's head, tag, command and text, and before the sign at the end of its first row. It is also the least a card keeps between a top bar and what it holds. So a brand's thick bar lowers every card's head alike.
 - **For the web parts:** `type.strong` sets a button's and a field's label. They also read `size.line` and `picture.logo`, which [*The length of a line*](#the-web-parts-by-their-job-on-a-page) and [`header`](#header) describe. A `title` reads `type.title` for its title, through the starter's own `starter.type.title`, and `type.lead` for its lead, through `starter.type.lead`, as [`title`](#title) says. `type.title` defaults to `type.heading`, and `type.lead` to `type.body`, so a brand released before them owes neither a value (the capability's `files.md`, under *The foundations*).
 - **Three more shared roles:** `stroke.thick`, `type.strong` and `type.code`, roles of the foundations (the capability's `files.md`, under *The foundations*). None has a default, so every brand gives each a value (visual-communication DEC-008 point 2).
 - **A shadow:** the `card` and the `aside` cast `stroke.shadow`, each of its whole outline, a side bar's with it (visual-communication DEC-098 point 3). No brand owes it a value, and one that gives none draws both flat. Every other block stays flat.
+- **Glass:** a `button` and a `card` with `fill: glass` lie on `family.glass`, the brand's one glass (visual-communication DEC-100 point 2). A brand that gives none draws them as any surface.
 - **The starter's own roles,** each with a default whose chain ends at a shared role:
 
 | Role | What it sizes or sets | Its default |

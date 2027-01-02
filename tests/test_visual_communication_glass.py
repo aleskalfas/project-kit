@@ -457,3 +457,78 @@ def test_each_code_writer_writes_the_plain_colour_and_reports_the_glass(
 
     assert glazed == plain
     assert lost - before == {(GLASS, seam.APPROXIMATED)}
+
+
+# --- the starter's button and card ------------------------------------------------------------
+
+BODY = {
+    "use": "starter/panels",
+    "panels": [
+        {"head": "Plan", "text": "Pick three things.", "fill": "glass"},
+        {"head": "Share", "text": "Send it early."},
+    ],
+}
+PRESSED = {"use": "starter/button", "label": "Join a table", "fill": "glass"}
+
+
+def piece_of(tmp_path: Path, body: dict[str, Any], *, glazed: bool) -> Any:
+    """A piece that shows `body`, in the neutral brand made flat, given a glass or none."""
+    root = project(tmp_path)
+    held = {name: hold_shipped(root, name) for name in ("foundations", "starter", "neutral")}
+    folder = made_flat(version_folder(root, "neutral", held["neutral"].version)) / "tokens"
+    if glazed:
+        edited(folder / "base.tokens.json", given(GLASS, token(VIOLET, glass=pane())))
+    write_piece(
+        root,
+        "pane",
+        brand="neutral",
+        modes={},
+        lock={name: each.version for name, each in held.items()},
+        exports=["svg", "html", "pdf"],
+    )
+    content = bound("content", body=body, caption="A pane.")
+    write(root / "visual" / "pieces" / "pane" / "content.en.yaml", yaml_text(content))
+    piece = pl.read_piece(root, "visual", "pane")
+    return pl.Project(piece, piece.lock, pl.Held(root, "visual"))
+
+
+def paints(element: dict[str, Any]) -> dict[str, str]:
+    """The fill of each element under `element`, by the end of its trace."""
+    found = {}
+    for child in element.get("children", []):
+        found.update(paints(child))
+        fills = [run.get("fill") for runs in child.get("paragraphs", []) for run in runs]
+        fill = child.get("fill") or next(iter(fills), None)
+        if fill is not None:
+            found[str(child["id"])] = fill
+    return found
+
+
+def test_the_starters_button_and_card_take_the_brands_glass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The box names the role, and a label on it the page's own text. In a brand that gives no
+    glass the page holds no pane, and nothing is lost."""
+    importable(monkeypatch, svg, html, pdf)
+    for name, body, trace in (
+        ("button", PRESSED, "figure/body/box"),
+        ("card", BODY, "figure/body/panels#1/box"),
+    ):
+        for glazed in (True, False):
+            each = piece_of(tmp_path / f"{name}-{glazed}", body, glazed=glazed)
+            results = each.scenes(facts=each.piece.stand_ins)
+            [(_, _, made)] = pl.drawn(each, results, "html")
+            page = page_of(made.document.decode())
+            panes = [found.get("data-glass") for found in page if found.get("data-glass")]
+            assert panes == ([trace] if glazed else []), (name, glazed)
+            [(_, result)] = results
+            drawn = paints(result.scene.to_dict())
+            assert drawn[trace] == GLASS
+            label = "label" if name == "button" else "head"
+            assert drawn[trace.replace("/box", f"/{label}")] == "text-primary"
+            lost = {
+                finding.where
+                for finding in checks.scene_findings(each, results)
+                if "glass" in finding.message
+            }
+            assert lost == ({trace} if glazed else set()), (name, glazed)
