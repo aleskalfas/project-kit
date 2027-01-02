@@ -387,7 +387,7 @@ A *loss* is something a plugin cannot take as it is given. Every loss has one fo
 | `what` | what was lost: an element's [trace id](components.md#trace-ids), such as `figure/body/steps[plan]/box`, or a token path |
 | `did` | what the plugin did instead: `approximated`, `picture` (drew it as a picture), `left-out` or `refused` |
 | `why` | why, in words |
-| `key` | only in a file of several keys, the key the loss lies in, where it lies in that key alone. No other loss carries it |
+| `key` | only in a file of several keys, a key the loss lies in, where it does not lie in every key of the file. A loss that lies in several names each in an entry of its own. No other loss carries it |
 
 Before a plugin runs, the capability compares what the plugin is handed with its declaration, and reports what the plugin cannot take. A renderer whose format has a physical page, and which maps no physical size onto it, would draw each page at its own unit: where the scene's root holds a physical size, that is `approximated`, at the top's trace id (DEC-034 point 3). No renderer the capability ships loses one. A line the engine marks as one that can carry no gradient is drawn plain where its colour gives lines one ([Primitives](components.md#primitives)). That is `approximated`, at the line's trace id, once for every mode, known before a renderer runs, and so is each gradient of a renderer that declares it draws none (DEC-095 points 3 and 7). A box of glass is `approximated` too, at its trace id, by every renderer that does not declare that it draws glass: the SVG and the PDF renderer, which draw its plain colour (DEC-100 point 3). The previews are SVG files, so a piece that shows glass meets this loss whatever it exports, and accepts it, as any other, where its author lets it stand ([Accepting a loss](#accepting-a-loss)). A renderer also reports what it finds while it draws. An input a producer cannot take is refused before it runs ([Declaring a produced output](#declaring-a-produced-output)). What a producer could not make as it was handed, it returns with its picture, and its record keeps ([What a producer writes and returns](#what-a-producer-writes-and-returns)).
 
@@ -535,7 +535,7 @@ The capability supports one browser, Chrome, as Google ships it in its current s
 A page file holds each mode a reader's signal names, such as `prefers-color-scheme: dark`. The reader's system or browser picks one, and an open page repaints.
 
 - **Which keys share a file.** In one language, keys share one file where they differ only in modes paired with a signal, or in [sizes](#sizes) a window's width tells apart ([What the HTML renderer declares](#what-the-html-renderer-declares)). A file serves one language.
-- **A value mode with no pair** takes a file of its own, drawn from the scene of its size.
+- **A value mode with no pair** takes a file of its own, drawn from the scene of each size it holds.
 - **The file's key** is the first it serves, in [key order](files.md#keys-of-combinations). So a piece of light and dark takes the default key, and a piece of dark alone takes dark's.
 - **A paint is a custom property.** Each colour role the file paints is one property, in the CSS writer's spelling, such as `--ink`. Text and shapes read the same property, and a colour's alpha lies in its value.
 - **A step of an order** takes a property of its own, `--_step-<n>`, numbered in the order the file first paints it. The CSS writer joins a role's lower-case words by hyphens, so no role's property takes a step's name. Its value in each key is the one that comes with the scene, among that key's colours, and the file's arrowhead for it takes that name too (DEC-023 point 3, DEC-032 point 5).
@@ -572,7 +572,7 @@ A page file holds a *drawing*, one size's pages, for each size a window's width 
 
 ### Fixed pages
 
-A deck's page file shows its slides as a viewer of slides does, each at its own size (DEC-031). The file does this where the scene says its pages are *fixed pages* ([What a scene holds](components.md#what-a-scene-holds)): the pages of a top whose layouts are its pages' forms, where the top asks for a height, as the deck does. A site's pages, a figure and what a slot of pages places are none. They lie as *Pages* in [The HTML renderer](#the-html-renderer) says, with nothing around them.
+A deck's page file shows its slides as a viewer of slides does, each at its own size (DEC-031). The file does this where the scene says its pages are *fixed pages* ([What a scene holds](components.md#what-a-scene-holds)): the pages of a top whose layouts are its pages' forms, where the top asks for a height, as the deck does. A site's pages, a figure and what a slot of pages places are none. They lie as *Pages* in [The HTML renderer](#the-html-renderer) says, with nothing around them but their own ground ([Sizes](#sizes)).
 
 - **A keyline,** a thin line, lies around each slide. So a slide's empty part reads as the slide's.
 - **A backdrop** fills the window around and between the slides. So the gap after a slide reads as a gap.
@@ -621,7 +621,7 @@ The file carries no alternative text, no reading order and no structure such as 
 
 Before it draws, the capability compares each scene with the renderer's declaration, as for the SVG renderer. While it draws, the renderer reports a gradient a line cannot carry and that renderer's four losses, under its own name ([What the SVG renderer loses](#what-the-svg-renderer-loses)). A run whose role has no colour is written `transparent`. It never takes the browser's own colour.
 
-In a file of several keys, these losses lie in one key alone (`key` in [The loss report](#the-loss-report)):
+In a file of several keys, a loss that does not lie in every key names each key it lies in (`key` in [The loss report](#the-loss-report)):
 
 - **A role with no colour in one key** draws nothing in that key, and reports the loss there.
 - **A picture with no file for a key,** such as a produced picture with no variant for it, is left out in that key.
@@ -1148,7 +1148,7 @@ A browser draws them. No other format needs one, and the capability installs non
 - **The page file.** The browser reads each [page file](#the-html-renderer) as the renderer wrote it, in one start for each [size](#sizes) drawn out of it. The pages of one size share one scale, the largest any of them asks, as far as the widest page fits 1568 pixels. So a page's image may be larger than its own text needs. The browser draws the same bands of a page as resvg does at that scale.
 - **The window** is as wide as the size drawn, its widest page, with the gutter the renderer declares, 32 px, on each side. So a [fixed page](#fixed-pages) keeps its own size. The step widens the window so for every file. Each image is still one page, or one band of it, so the keyline and the backdrop lie outside every image (DEC-031 point 5).
 - **The size shown.** Each size is drawn in a window that shows it, and the reads read that size alone. Where two sizes lie so close that this window would show the larger, the run stops and names both (DEC-102 point 5).
-- **A size that cannot be computed,** such as one whose text no font measures, stops no other. The page file then holds the sizes that could be, and the report names the keys it holds.
+- **A size the run does not draw** and that cannot be computed, such as one whose text no font measures, stops no size it draws. The page file then holds the sizes that could be, and the report names the keys it holds.
 - **Each mode.** Each key the run draws at a size is drawn in that size's start, with no reload. The step sets every signal the file reads by the browser's emulation, so the machine's own settings play no part. Each read the report names runs in each key drawn.
 - **What an image shows.** One browser's drawing, which stands only for the browser that drew it. The report names that browser and its version. The reads the report names stand for Chrome as far as the first read holds, since the browser draws with Chrome's engine, and a person's look in Chrome as shipped covers the rest (DEC-074 point 1).
 - **What an image does not show.** A reader's own settings, a narrow window, printing, and the keyline and the backdrop around a fixed page. Open the page file in Chrome as shipped, the one browser the capability supports, to see those. Nor does an image show another browser's engine, and no work looks at the page file in another browser (DEC-074 points 1 and 2). Forced colours in the browser's two forced palettes are drawn where you ask ([Under forced colours](#under-forced-colours)).
@@ -1262,7 +1262,7 @@ Through the HTML renderer the report holds these too:
 
 ### What refuses a run
 
-A refused run leaves its renderer's folder as it was. The fonts it held in a temporary folder of the local folder are gone, and that folder itself may remain. Any fault that stops a piece being drawn refuses a run, through either renderer, before the browser is asked. Among them:
+A refused run leaves its renderer's folder as it was. The fonts it held in a temporary folder of the local folder are gone, and that folder itself may remain. Any fault that stops a piece being drawn refuses a run, through either renderer, before the browser is asked, save two sizes too close, which stop it ([The HTML renderer's pages](#the-html-renderers-pages)). Among them:
 
 - a piece with no lock, naming the render that writes one, or, for a final piece, the lock to write back ([The lock](files.md#the-lock));
 - a lock that does not hold, naming why;
