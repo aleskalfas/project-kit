@@ -64,11 +64,13 @@ Exit codes:
      it was. Or a write failed: it names the file, and every file is as it was before the
      run, or each it could not put back is named
   2  usage error
-  3  stopped: no browser ran, or one stopped part way, or the first read of either start
-     failed. The HTML renderer's folder holds the page files and a report that says what
-     stopped it, and no image. It names the ways on: a build pipeline's drawings, the same look
-     run by a person outside any sandbox, and the SVG renderer's pages (DEC-024 point 4), and
-     where the start that forces the browser's colours stopped, a run without them
+  3  stopped: no browser ran, or one stopped part way, or the first read of either start failed, or
+     two sizes of one page file lie too close for a window to show the smaller. The HTML
+     renderer's folder holds the page files and a report that says what stopped it, and no image.
+     It names the ways on: a build pipeline's drawings, the same look run by a person outside any
+     sandbox, and the SVG renderer's pages (DEC-024 point 4), and where the start that forces the
+     browser's colours stopped, a run without them. Two sizes too close are mended in the brand's
+     widths or the sizes the piece names, and no other run draws them
 """
 
 from __future__ import annotations

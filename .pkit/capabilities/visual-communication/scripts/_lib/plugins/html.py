@@ -1,14 +1,20 @@
-"""The HTML renderer: a scene drawn as one page file for each language and each key over the
-size axes, holding the modes a reader's signal names, each page real HTML text over SVG
+"""The HTML renderer: a language's scenes drawn as page files, each holding the sizes a window's
+width tells apart and the modes a reader's signal names, each page real HTML text over SVG
 shapes (visual-communication DEC-020 points 1 to 4, DEC-023, DEC-031 points 1 to 4, DEC-026
-points 1 to 6, DEC-039 points 1 to 4, DEC-100 point 3, DEC-005 points 4, 5, 9 and 10).
+points 1 to 6, DEC-039 points 1 to 4, DEC-100 point 3, DEC-102 points 1 to 4, DEC-005 points 4,
+5, 9 and 10).
 
 - **What it draws** is its declaration (`html_declaration.py`): every primitive the SVG
   renderer draws. It draws only what it declares, so the losses the capability reads from
   the declaration before it runs are the ones it makes.
-- **One call for a file.** `render` is handed the format, the scene, every key the file holds
-  with its combination, the first naming the file, and each key's colours and pictures
-  (DEC-023 point 2). The keys share the scene's size, so each key's colours are that size's.
+- **One call for a file.** `render` is handed the format, every key the file holds with its
+  combination, the first naming the file, and each key's scene, colours and pictures (DEC-023
+  point 2). The keys of one size share one scene, and each key's colours are its own size's.
+- **A drawing for each size** (DEC-102 points 1 and 2): that size's pages, which the window
+  widths it is given show, and what the drawings share, outside them all
+  (`_lib/page_drawings.py`).
+- **Each page scales whole on a screen** (DEC-102 point 3): one element holds all the rest of
+  the page, laid out at the page's own size (`_lib/page_scaling.py`).
 - **The shapes** are the canvas's (`_lib/canvas.py`), with their arrowheads and their
   pictures as the SVG renderer writes them. Only how a paint is written differs, in methods
   of this module's own.
@@ -28,12 +34,14 @@ points 1 to 6, DEC-039 points 1 to 4, DEC-100 point 3, DEC-005 points 4, 5, 9 an
   colour. The arrowhead of a line drawn so takes such a property too, for the colour at its
   end. A line the engine marks as one that can carry no gradient draws plain, and is
   reported once, since the mark holds in every key.
-- **The reader's system picks a mode** (DEC-023 point 4). The plain rule holds the first
-  key's values. Each other key's lie in a rule under the signals that part it from the first,
-  after every rule of fewer, so a reader's signals always meet one key. The file holds no
-  control and no script, and no rule on a window's width. CSS's `color-scheme` names the
-  scheme of each mode the file holds that pairs with `prefers-color-scheme`, so a page with
-  no ground lies on the browser's ground for that mode (DEC-023 point 7).
+- **The reader's system picks a mode** (DEC-023 point 4). The plain rule holds the first key's
+  values. Each other key's lie in a rule under the signals that part it from the first, after
+  every rule of fewer, so a reader's signals always meet one key. Where the file holds several
+  sizes, each drawing's own rules, its values in each mode among them, lie under the window widths
+  that show it, and in a file of one size under none (DEC-102 point 2). The file holds no control
+  and no script. CSS's `color-scheme` names the scheme of each mode the file holds that pairs with
+  `prefers-color-scheme`, so a page with no ground lies on the browser's ground for that mode
+  (DEC-023 point 7).
 - **A box's shadow** (DEC-098 point 5) is drawn once, before its box. The stops of its gradients
   read the colour of their layer from a custom property of its own, so a mode swaps that alone.
   Under forced colours it is not drawn.
@@ -105,24 +113,27 @@ points 1 to 6, DEC-039 points 1 to 4, DEC-100 point 3, DEC-005 points 4, 5, 9 an
   run's paint. A reader's tools pass over it. The strut rises as high as a sign does.
   Under forced colours a sign takes the rules a shape's fill takes, and the run's ground
   lies in its line's ground (DEC-039 point 3).
-- **Lengths** on a page are shares of its width, so a page scales with no script. A share is
-  written in `cqw`, but for a box laid on the page, a text's frame or a line's ground, and
-  for a line's strut. Those are percentages of the width of the box they lie in: the page's
-  for a frame and a ground, and the line's for its strut. A left and a width are `left` and
-  `width`, a top is a top margin under `top:0`, and a height a top padding, since CSS takes
-  a margin's and a padding's percentage of that width too. In Firefox's print a length in
-  `cqw` there takes the paper area's width at a scale of 1 for the page's width, so a text
-  left its shapes on a page that printed narrower or wider than that (DEC-026 point 2,
-  project-kit#3012). A strut whose line has no width keeps `cqw`. A run's font size keeps
-  it too, since no other unit of CSS takes a font's size from a box's width, and so does its
-  sign's size, which keeps to the run's: so in Firefox's print a run is laid out at the size
-  the paper area gives, and painted at the page's. A share is written to more places than a
-  length of px is, since 1/100 of it is over 1/10 px on a wide page.
+- **Lengths** on a page are shares of its width, so a page printed at another width keeps its
+  proportions. A share is written in `cqw`, but for a box laid on the page, a text's frame or a
+  line's ground, and for a line's strut. Those are percentages of the width of the box they lie
+  in: the page's for a frame and a ground, and the line's for its strut. A left and a width are
+  `left` and `width`, a top is a top margin under `top:0`, and a height a top padding, since CSS
+  takes a margin's and a padding's percentage of that width too. In Firefox's print a length in
+  `cqw` there takes the paper area's width at a scale of 1 for the page's width, so a text left
+  its shapes on a page that printed narrower or wider than that (DEC-026 point 2,
+  project-kit#3012). A strut whose line has no width keeps `cqw`. A run's font size keeps it too,
+  since no other unit of CSS takes a font's size from a box's width, and so does its sign's size,
+  which keeps to the run's: so in Firefox's print a run is laid out at the size the paper area
+  gives, and painted at the page's. A share is written to more places than a length of px is,
+  since 1/100 of it is over 1/10 px on a wide page.
 - **The file** holds all it needs: each face once, subset to every character the file draws
   in it, each arrowhead once for its role, and every picture once. It asks for nothing. Its
   head declares its encoding, its language and its viewport. Its pages follow each other
-  down the document, and in print down the sheets, with the gap the declaration names, and
-  it sets no colour value around them.
+  down the document, and in print down the sheets, with the gap the declaration names.
+- **The ground around the pages** (DEC-102 point 4) is the pages' own on a screen, in each mode,
+  where a box covers each page whole in one opaque colour (`_lib/page_ground.py`). Otherwise,
+  around fixed pages, under forced colours and in print, the file sets no colour value of a brand
+  around them.
 - **Fixed pages** (DEC-031 points 1 to 4). Where the scene's root says its pages are fixed
   pages, as a deck's slides are, the file shows each inside a keyline, on a backdrop that
   fills the window around and between them, as the declaration's `pages.fixed` names them.
