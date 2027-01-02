@@ -7,10 +7,11 @@ At each of `look_report.SIZES`, in a tab whose browser context starts empty:
    whether a phone shrinks it to fit. Each error its scripts throw on loading is a fault.
 2. **The whole page is taken** while scrolling down it, a window at a time, in bands that
    overlap by `OVERLAP` of the window. What scrolls is the document or, where it does not,
-   the largest box inside it that does and lies in no other that does; each other box that scrolls and fills much of the
-   window gets a note. Each band is the window's height, under `BAND_LIMIT` pixels, since a
-   harness may shrink a longer picture past reading, and the scroll lets a page draw a part
-   only when it is scrolled to. The layout is then read again, for what the scroll drew.
+   the largest box inside it that does and lies in no other that does; each other box that
+   scrolls and fills much of the window gets a note. Each band is the window's height, under
+   `BAND_LIMIT` pixels, since a harness may shrink a longer picture past reading, and the
+   scroll lets a page draw a part only when it is scrolled to. The layout is then read again,
+   for what the scroll drew.
 3. **Each button, and each link that stays on the page, is pressed once,** each on a page
    opened afresh for it (`look_press`).
 

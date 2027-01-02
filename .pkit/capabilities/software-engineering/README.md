@@ -419,22 +419,26 @@ The software grows in pieces of work, each working end to end when it lands, as 
   - every visible button, as a screen reader calls one or as a part that folds open, inside a web component's open shadow root too
   - every link whose address differs from the page's own only after the `#`
   - each once at each size, on a freshly opened page whose storage starts empty, scrolled into the window's middle and checked for cover first
-  - each found again on that page by its name, never by its place alone, scrolling down the page where a part is added only once scrolled to
+  - each found again on that page by its name, never by its place alone. Where a part is added only once scrolled to, the command scrolls down the page to find it.
   - of several links to one address, only the first, the others only checked for cover
   - none that `--leave-out` names, with a reason the report shows
 - **It fails on:**
-  - text that runs off the left or right side, save in a box that scrolls sideways, or placed wholly where no scroll reaches it, as a closed side menu's is. Text is read as the page loads, once the whole page was taken, and after each press that changed the page.
+  - text that runs off the left or right side, save in a box that scrolls sideways. Text placed wholly where no scroll reaches it, as a closed side menu's is, is left out too. Text is read as the page loads, once the whole page was taken, and after each press that changed the page.
   - a page a phone shrinks to fit, as one that names no viewport
   - an error a script throws, on loading or after a press
   - a button or such a link that something covers
   - a file of the folder the page asks for and cannot have. The `/favicon.ico` a browser asks for on its own counts only where the page names it.
 - **It lists, without failing:**
-  - each press that only scrolled, or changed nothing, by comparing the page after the scroll into view with the page after the press, by what it holds and by what the window shows
+  - each press that only scrolled, or changed nothing. It compares the page after the scroll into view with the page after the press. It compares them by what the page holds and by what the window shows.
   - each button or such a link not pressed, and why
   - how many other links, fields and frames each size shows, all untried. Nothing inside a frame is looked at.
   - each outside address the page asked for, refused, without which it was seen
-- **Why one is not pressed:** hidden until another press shows it. Or it lies outside the window, or is drawn no more than a pixel across, as a "Skip to the page" link is until it has the focus. Or it is disabled, left out by name, or a further link to an address already pressed.
-- **Pictures.** At each size, the whole page, taken while scrolling down it, in bands that overlap by an eighth of the window. What scrolls is the document, or where it does not scroll, the largest box inside it that does and lies in no other that does. Each other box that scrolls and fills a quarter of the window gets a note, since only what it shows is taken. Each band is the window's height, so under 1,568 pixels. Then the window after each press that changed more than the scroll. They lie in a folder under `.agent-workspace/software-engineering/look/`, which each run replaces, and the report names each. The folder is named after the page's path from the repository's root, with each `/` written as `--`, such as `site--index.html`, or after the page's file name alone for a page outside the repository.
+- **Why one is not pressed:** hidden until another press shows it. Or it lies outside the window. Or it is drawn no more than a pixel across, as a "Skip to the page" link is until it has the focus. Or it is disabled, left out by name, or a further link to an address already pressed.
+- **Pictures:**
+  - at each size, the whole page, taken while scrolling down it, in bands that overlap by an eighth of the window. What scrolls is the document, or where it does not scroll, the largest box inside it that does and lies in no other that does. Each other box that scrolls and fills a quarter of the window gets a note, since only what it shows is taken. Each band is the window's height, so under 1,568 pixels.
+  - then the window after each press that changed more than the scroll
+  - all in a folder under `.agent-workspace/software-engineering/look/`, which each run replaces, and the report names each
+  - the folder named after the page's path from the repository's root, with each `/` written as `--`, such as `site--index.html`. For a page outside the repository, it is named after the page's file name alone.
 - **How long it took** heads the report.
 - **The browser** is one of Chrome's engine the machine already has, or the one `--browser` names. The command installs none, and gives the browser an empty throwaway profile, removed at the end. The browser's own sandbox stays on, and the browser is driven over a pipe, never a port. The command names no exclusion from the session's sandbox ([visual-communication:DEC-024-outside-programs-sandbox]).
 - **The page reaches no network,** by two safeguards:
@@ -456,7 +460,7 @@ The software grows in pieces of work, each working end to end when it lands, as 
   - `untried`: for each `size`, the other `links`, the `fields` and the `frames`
   - `elsewhere`: each outside address asked for
   - `dialogs`: each dialog the page opened, on loading or after a press, which the command accepted
-  - `notes`: what else the run could not do, such as the end of a page longer than 40 bands, or a box that scrolls whose content was not all taken
+  - `notes`: what else the run could not do. Examples are the end of a page longer than 40 bands, and a box that scrolls whose content was not all taken.
   - `stopped`: `null`, or why the page was not looked at: no browser could run, or the look could not go on in one that ran. It holds the `text`, whether a sandbox stopped it, `sandboxed`, and whether it ran as root and so refused its own sandbox, `as_root`.
 
   A caller reads a value of a set it does not know as could not tell. Each text is for a person, and its words may change.
