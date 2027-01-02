@@ -90,6 +90,7 @@ LOOK = Contract(
                 "gone",
                 "unreadable",
                 "unsure",
+                "moving",
             }
         ),
     },
@@ -116,6 +117,7 @@ ENUMERATIONS: Mapping[str, tuple[str, ...]] = {
         look_report.GONE,
         look_report.UNREADABLE,
         look_report.UNSURE,
+        look_report.MOVING,
     ),
 }
 

@@ -536,6 +536,7 @@ def test_a_button_under_a_veil_the_body_or_the_root_draws_fails_as_covered(
         ("unfolds-late.html", "Retry the order"),
         ("slides-in-on-scroll.html", "Back to top"),
         ("slides-in-late.html", "Accept"),
+        ("fades-up-on-scroll.html", "Order"),
     ],
 )
 def test_a_button_folded_away_until_a_scroll_or_late_data_is_pressed(
@@ -544,13 +545,38 @@ def test_a_button_folded_away_until_a_scroll_or_late_data_is_pressed(
     """A fixed bar that opens once the page is scrolled, and a panel that opens once its data
     is read: each button is clipped to nothing on a freshly opened page, and throws. Two fixed
     bars moved off the window, one until the page is scrolled and one until its data is read:
-    each button lies wholly outside the window on a freshly opened page, and throws."""
+    each button lies wholly outside the window on a freshly opened page, then slides in, one
+    across the window's whole width, and throws. A card that fades up once scrolled to: its
+    button moves while it fades, and throws. A press aimed while a button still moves would
+    miss it, and the page would pass."""
     code, document = look(copy_of("planted", tmp_path) / page, tmp_path)
     assert (code, kinds(document), document["not_pressed"]) == (1, {"script-error"}, [])
     assert [fault["size"] for fault in document["faults"]] == list(SIZES)
     assert all(
         fault["text"].startswith(f"after pressing {name!r}, ") for fault in document["faults"]
     )
+
+
+@real_browser
+def test_a_button_the_mouse_moves_once_is_found_again_and_pressed(tmp_path: Path):
+    """On a computer, the mouse resting on it moves it aside, so the point first found misses
+    it: it is found again where it rests, and the press lands there."""
+    code, document = look(copy_of("planted", tmp_path) / "shifts-on-hover.html", tmp_path)
+    assert (code, kinds(document), document["not_pressed"]) == (1, {"script-error"}, [])
+    assert [fault["size"] for fault in document["faults"]] == list(SIZES)
+    assert all(fault["text"].startswith("after pressing 'Pay', ") for fault in document["faults"])
+
+
+@real_browser
+def test_a_button_that_keeps_moving_from_the_press_is_listed_and_never_pressed(tmp_path: Path):
+    """On a computer, each time the mouse rests on it, it moves aside, so no press can be
+    aimed at it. A finger moves it nowhere, so the phones press it."""
+    code, document = look(copy_of("planted", tmp_path) / "runs-from-the-mouse.html", tmp_path)
+    assert (code, kinds(document)) == (1, {"script-error"})
+    assert [fault["size"] for fault in document["faults"]] == list(SIZES[:2])
+    unpressed = [(item["size"], item["name"], item["reason"]) for item in document["not_pressed"]]
+    assert unpressed == [(SIZES[2], "Pay", "moving")]
+    assert [press["size"] for press in document["presses"]] == list(SIZES[:2])
 
 
 @real_browser

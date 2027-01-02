@@ -421,6 +421,7 @@ The software grows in pieces of work, each working end to end when it lands, as 
   - each that shows as the page loads, or once the whole page was taken. So a button a scroll hides, or one a scroll shows, is pressed.
   - each once at each size, on a freshly opened page whose storage starts empty, scrolled into the window's middle and checked for cover first
   - each found again on that page by its name, never by its place alone. Where it does not show at once, is clipped or lies outside the window, the command waits. It waits as long as the first look at that size took. Then it scrolls down the page, for a part added, shown or unfolded only once scrolled to.
+  - each pressed only once it has stopped moving, as a bar that slides in or a card that fades up moves at first. The command waits for the page's animations to end and for the button to stay put. Just before the press, it checks that the press still lands on the button. Where it does not, the command waits and finds the button again.
   - of several links to one address, only the first, the others only checked for cover
   - none that `--leave-out` names, with a reason the report shows
 - **It fails on:**
@@ -439,6 +440,7 @@ The software grows in pieces of work, each working end to end when it lands, as 
   - it still lies outside the window once the command waited and scrolled, as a "Skip to the page" link may until it has the focus
   - clipped: what the boxes around it leave of it is a pixel across or less, or nothing. A closed panel's content is clipped, and so is a "Skip to the page" link kept out of sight until it has the focus.
   - the command could not tell whether it shows. Something that paints nothing there, such as a clear pane, is hit over it. Or the page gives it no press there, for a reason the command does not read.
+  - it kept moving: found again, it moved away before the press a second time, so no press could land on it
   - it is disabled, left out by name, or a further link to an address already pressed
 - **Pictures:**
   - at each size, the whole page, taken while scrolling down it, in bands that overlap by an eighth of the window. Each band is the window's height, so under 1,568 pixels.
@@ -464,7 +466,7 @@ The software grows in pieces of work, each working end to end when it lands, as 
   - `pictures`: each picture's name in `pictures_folder`
   - `faults`: each with its `kind`, its `size`, or `null` for the page as a whole, and its `text`. A script error's `text` says when it was thrown, on loading or after which press. The kinds are `text-off-side`, `shrunk-to-fit`, `script-error`, `covered` and `missing-file`.
   - `presses`: each with its `size`, the `name` pressed, its `outcome` and its `picture`. The outcomes are `changed`, `scrolled` and `nothing`, and `picture` is `null` for the last two.
-  - `not_pressed`: each with its `size`, `name`, `reason` and `text`. The reasons are `hidden`, `outside-window`, `clipped`, `disabled`, `left-out`, `same-address`, `gone`, `unreadable` and `unsure`, where the command could not tell whether it shows.
+  - `not_pressed`: each with its `size`, `name`, `reason` and `text`. The reasons are `hidden`, `outside-window`, `clipped`, `disabled`, `left-out`, `same-address`, `gone`, `unreadable`, `unsure` and `moving`. `unsure` is where the command could not tell whether it shows, and `moving` where the button kept moving away from the press.
   - `left_out`: each `name` and `reason` given with `--leave-out`
   - `untried`: for each `size`, the other `links`, the `fields` and the `frames`
   - `elsewhere`: each outside address asked for

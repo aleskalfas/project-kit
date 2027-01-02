@@ -23,7 +23,10 @@ Each looks inside the open shadow roots of the page's web components as in the p
   holds the candidate, the page's `<html>` and `<body>` among them, counts only by its
   `::before` and `::after`, and a part a web component or a slot draws inside the candidate
   counts as its own. Otherwise the look cannot tell whether it shows.
-- **When a part a press moved comes to rest** (`ANIMATIONS_DONE`).
+- **When a part comes to rest** (`came_to_rest`, `ANIMATIONS_DONE`): a candidate found again,
+  once the page's animations end and its box stays put over two readings, and a part a press
+  moved, once they end.
+- **Whether a press still lands** (`lands`): the point `place` gave still hits the candidate.
 - **What the page holds** (`STATE`): its content, inside its open shadow roots too, and its
   scroll, so a press that changed the page is told from one that only scrolled, with
   `KEEP_SCROLL` and `RESTORE_SCROLL` to put the scroll back.
@@ -56,7 +59,14 @@ CLIPPED = "clipped"
 #: boxes around it leave of it lies wholly outside the window, as a bar moved off it does.
 OUTSIDE = "outside"
 
-#: How a candidate stands, as every question may name it.
+#: The longest a look waits for the page's animations to end, in milliseconds.
+ANIMATIONS_WAIT_MS = 2000
+
+#: How long a candidate's box must stay put to be at rest, in milliseconds.
+STILL_MS = 100
+
+#: How a candidate stands, and how long a look waits for motion to end, as every question may
+#: name them.
 _STANDINGS = "".join(
     f"const {name} = {json.dumps(value)};"
     for name, value in (
@@ -64,6 +74,8 @@ _STANDINGS = "".join(
         ("HIDDEN", HIDDEN),
         ("CLIPPED", CLIPPED),
         ("OUTSIDE", OUTSIDE),
+        ("ANIMATIONS_WAIT_MS", ANIMATIONS_WAIT_MS),
+        ("STILL_MS", STILL_MS),
     )
 )
 
@@ -76,8 +88,9 @@ _STANDINGS = "".join(
 #: leave of it, a box that scrolls counting only once the element is scrolled into view, and
 #: what of that lies inside the window; how an element stands; whether an element paints
 #: anything, by its `::before` and `::after` alone where it holds what it lies over, as the
-#: page's `<html>` and `<body>` always do; a short description of an element; and the part
-#: that scrolls the page, chosen again on asking.
+#: page's `<html>` and `<body>` always do; a short description of an element; the part that
+#: scrolls the page, chosen again on asking; and a wait, at most `ANIMATIONS_WAIT_MS`, for each
+#: animation of the page that ends.
 _HELPERS = """
 const deep = (selector) => {
   const found = [];
@@ -287,6 +300,13 @@ const chooseAgain = () => {
   globalThis[SCROLLER] = choose();
   return before !== undefined && before !== globalThis[SCROLLER];
 };
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+const animationsEnded = () => {
+  const ending = document.getAnimations().filter((animation) => animation.effect
+    && animation.effect.getComputedTiming().endTime !== Infinity);
+  const ended = Promise.all(ending.map((animation) => animation.finished.catch(() => null)));
+  return Promise.race([ended, pause(ANIMATIONS_WAIT_MS)]);
+};
 """
 
 
@@ -440,6 +460,43 @@ def place(candidate: Candidate) -> str:
 """)
 
 
+def came_to_rest(candidate: Candidate) -> str:
+    """The script that waits for `candidate` to come to rest: for each animation of the page
+    that ends, then until its box stays put over two readings `STILL_MS` apart, at most
+    `ANIMATIONS_WAIT_MS` for each. It answers whether it came to rest, or null where it is not
+    found."""
+    return _question(f"""
+  const element = locate({_js(candidate.name)}, {_js(candidate.link)}, {candidate.nth});
+  if (!element) return null;
+  const box = () => {{
+    const {{ left, top, width, height }} = element.getBoundingClientRect();
+    return [left, top, width, height].join(",");
+  }};
+  return animationsEnded().then(async () => {{
+    const until = Date.now() + ANIMATIONS_WAIT_MS;
+    let last = box();
+    do {{
+      await pause(STILL_MS);
+      const now = box();
+      if (now === last) return true;
+      last = now;
+    }} while (Date.now() < until);
+    return false;
+  }});
+""")
+
+
+def lands(candidate: Candidate, x: float, y: float) -> str:
+    """The script that answers whether a press at `x`, `y` in the window, as `place` gives
+    them, lands on `candidate`."""
+    return _question(f"""
+  const element = locate({_js(candidate.name)}, {_js(candidate.link)}, {candidate.nth});
+  if (!element) return false;
+  const hit = hitAt({x} + visualViewport.offsetLeft, {y} + visualViewport.offsetTop);
+  return hit !== null && partOf(hit, element);
+""")
+
+
 STATE = _question("""
   const fields = deep("input, select, textarea")
     .map((field) => [field.value, field.checked, field.selectedIndex]);
@@ -482,17 +539,10 @@ RESTORE_SCROLL = _question("""
   return true;
 """)
 
-#: The longest a look waits for the page's animations to end, in milliseconds.
-ANIMATIONS_WAIT_MS = 2000
-
 #: Waits for each animation that ends, at most `ANIMATIONS_WAIT_MS`, so a part a press slides
 #: in is read where it comes to rest.
-ANIMATIONS_DONE = _question(f"""
-  const ending = document.getAnimations().filter((animation) => animation.effect
-    && animation.effect.getComputedTiming().endTime !== Infinity);
-  const ended = Promise.all(ending.map((animation) => animation.finished.catch(() => null)));
-  const waited = new Promise((done) => setTimeout(done, {ANIMATIONS_WAIT_MS}));
-  return Promise.race([ended, waited]).then(() => true);
+ANIMATIONS_DONE = _question("""
+  return animationsEnded().then(() => true);
 """)
 
 #: What scrolls the page, as last chosen, and each other box that scrolls and fills at least

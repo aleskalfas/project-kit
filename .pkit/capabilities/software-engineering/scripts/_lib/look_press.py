@@ -12,13 +12,17 @@
    there, it is listed as gone, and where it is there but does not show, as
    hidden, as clipped where the boxes around it still clip it, or as outside the window where
    it still lies there.
-3. **Checked first.** Scrolled into the window's middle, it is pressed only where it shows,
-   what the boxes around it leave of it is more than a pixel across and lies inside the
-   window, and it is hit there. Where something else is hit, it is listed as hidden, fails as
-   covered, or is listed as one the look could not tell shows (`look_page.place`). A further
-   link to an address a press already took is only checked for cover.
+3. **Checked first, at rest.** Scrolled into the window's middle, it is waited for to come to
+   rest: the page's animations end and its box stays put over two readings, as a bar that
+   slides in or a card that fades up needs. Then it is pressed only where it shows, what the
+   boxes around it leave of it is more than a pixel across and lies inside the window, and it
+   is hit there. Where something else is hit, it is listed as hidden, fails as covered, or is
+   listed as one the look could not tell shows (`look_page.place`). A further link to an
+   address a press already took is only checked for cover.
 4. **Pressed,** by a finger on a phone and a mouse on a computer, which first rests on it, so
-   what its hover shows is in the picture before the press too.
+   what its hover shows is in the picture before the press too. Just before the press, the
+   point is checked to land on it still. Where it does not, it is waited for again and checked
+   afresh, and where the point misses it again, it is listed as moving, never pressed.
 5. **Compared.** The page after the scroll is compared with the page after the press, by what
    it holds and by the window's picture. A press that changed what it holds, or that changed
    the picture without scrolling, changed the page. A press that scrolled changed it too where
@@ -45,6 +49,9 @@ AFTER_SCROLL = 0.15
 #: The most windows a page is scrolled down to find a candidate again.
 WINDOWS_AT_MOST = 40
 
+#: How many times a press is aimed at a candidate before it is listed as moving.
+AIMS_AT_MOST = 2
+
 #: What a script error or a dialog is heard as: the size, then what was happening.
 ON_LOADING = "on loading"
 
@@ -53,6 +60,9 @@ CLIPPED_TEXT = (
     "is clipped to a pixel across or less by a box around it, as a closed panel's content or a"
     " link kept out of sight until it has the focus is"
 )
+
+#: Why a candidate the press cannot be aimed at is not pressed.
+MOVING_TEXT = "kept moving away from where it was found, so no press could be aimed at it"
 
 
 @dataclass
@@ -85,15 +95,12 @@ class Presser:
             tab.close()
 
     def _press_in(self, tab: Tab, candidate: page.Candidate, deadline: float) -> None:
-        where = self._checked_place(tab, candidate, deadline)
-        if where is None:
+        aimed = self._aimed(tab, candidate, self._checked_place(tab, candidate, deadline))
+        if aimed is None:
             return
-        if not self.size.phone:
-            tab.hover(where.x, where.y)
-            tab.settle(AFTER_SCROLL)
-        tab.ask(page.KEEP_SCROLL)
-        before = page.read_state(tab.ask(page.STATE))
-        before_picture = tab.picture()
+        where, before, before_picture = aimed
+        if candidate.link is not None:
+            self.pressed_links.add(candidate.link)
         self.hear(self.size.label, f"after pressing {candidate.name!r}")
         if self.size.phone:
             tab.touch(where.x, where.y)
@@ -114,17 +121,46 @@ class Presser:
             self._revealed(tab, candidate)
         self.report.presses.append(rep.Press(self.size.label, candidate.name, outcome, picture))
 
+    def _aimed(
+        self, tab: Tab, candidate: page.Candidate, where: page.Place | None
+    ) -> tuple[page.Place, page.State, bytes] | None:
+        """Where to press `candidate`, first found at `where`, with the page and its picture
+        just before the press, or None where it is listed as not pressed or fails as covered.
+        The mouse rests on it first on a computer. Where the point no longer lands on it, it
+        is waited for again and its place read afresh, and where that misses too, it is listed
+        as moving."""
+        for _aim in range(AIMS_AT_MOST):
+            if where is None:
+                return None
+            if not self.size.phone:
+                tab.hover(where.x, where.y)
+                _come_to_rest(tab, candidate)
+            tab.ask(page.KEEP_SCROLL)
+            before = page.read_state(tab.ask(page.STATE))
+            before_picture = tab.picture()
+            if tab.ask(page.lands(candidate, where.x, where.y)):
+                return where, before, before_picture
+            _come_to_rest(tab, candidate)
+            where = self._judged_place(tab, candidate)
+        return self._unpressed(candidate, rep.MOVING, MOVING_TEXT)
+
     def _checked_place(
         self, tab: Tab, candidate: page.Candidate, deadline: float
     ) -> page.Place | None:
         """Where to press `candidate`, or None where it is listed as not pressed, or fails as
-        covered. It is waited for until `deadline` where it does not show at once."""
+        covered. It is waited for until `deadline` where it does not show at once, and then
+        for it to come to rest."""
         seen = _found_again(tab, candidate, deadline)
         if seen is None:
             return self._unpressed(candidate, rep.GONE, "was not on a freshly opened page")
         if seen == page.HIDDEN:
             return self._unpressed(candidate, rep.HIDDEN, _HIDDEN_AFRESH)
-        tab.settle(AFTER_SCROLL)
+        _come_to_rest(tab, candidate)
+        return self._judged_place(tab, candidate)
+
+    def _judged_place(self, tab: Tab, candidate: page.Candidate) -> page.Place | None:
+        """Where `candidate` is pressed as it stands now, or None where it is listed as not
+        pressed, or fails as covered."""
         where = page.read_place(tab.ask(page.place(candidate)))
         if not where.found:
             return self._unpressed(candidate, rep.GONE, "was not on a freshly opened page")
@@ -152,8 +188,6 @@ class Presser:
                 rep.SAME_ADDRESS,
                 "leads where an earlier link leads, so it was only checked for cover",
             )
-        if candidate.link is not None:
-            self.pressed_links.add(candidate.link)
         return where
 
     def _unpressed(self, candidate: page.Candidate, reason: str, text: str) -> None:
@@ -190,6 +224,13 @@ def off_side_text(off: page.OffSide) -> str:
 
 #: Why a candidate that showed in the first tab is not pressed on a fresh page.
 _HIDDEN_AFRESH = "does not show on a freshly opened page, even scrolled down it"
+
+
+def _come_to_rest(tab: Tab, candidate: page.Candidate) -> None:
+    """Let what the last step started take effect, then wait for `candidate` to come to rest,
+    as a bar that slides in, a card that fades up or a hover that lifts a button needs."""
+    tab.settle(AFTER_SCROLL)
+    tab.ask(page.came_to_rest(candidate))
 
 
 def _found_again(tab: Tab, candidate: page.Candidate, deadline: float) -> str | None:

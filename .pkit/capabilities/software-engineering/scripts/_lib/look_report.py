@@ -43,6 +43,7 @@ SAME_ADDRESS = "same-address"
 GONE = "gone"
 UNREADABLE = "unreadable"
 UNSURE = "unsure"
+MOVING = "moving"
 
 
 @dataclass(frozen=True)

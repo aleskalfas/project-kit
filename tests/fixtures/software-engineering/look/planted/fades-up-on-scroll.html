@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A card that fades up once scrolled to, whose button throws</title>
+<style>
+  body { margin: 0; padding: 1rem; font: 16px sans-serif; }
+  .tall { height: 1500px; }
+  .card { padding: 1rem; border: 1px solid #888; opacity: 0; transform: translateY(100px); transition: opacity .6s, transform .6s; }
+  .card.seen { opacity: 1; transform: none; }
+  .after { height: 1500px; }
+</style>
+</head>
+<body>
+<div class="tall">The menu.</div>
+<div class="card" id="card">
+  <p>Soup of the day</p>
+  <button type="button" id="order">Order</button>
+</div>
+<div class="after"></div>
+<script>
+  const card = document.getElementById("card");
+  new IntersectionObserver((seen) => {
+    if (seen.some((entry) => entry.isIntersecting)) card.classList.add("seen");
+  }).observe(card);
+  document.getElementById("order").addEventListener("click", () => {
+    throw new Error("order broke");
+  });
+</script>
+</body>
+</html>

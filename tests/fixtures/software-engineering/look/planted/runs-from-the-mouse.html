@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A button that moves aside each time the mouse rests on it, whose press throws</title>
+<style>
+  body { margin: 0; padding: 1rem; font: 16px sans-serif; }
+  #pay.aside { margin-left: 200px; }
+</style>
+</head>
+<body>
+<p>The basket.</p>
+<button type="button" id="pay">Pay</button>
+<script>
+  const pay = document.getElementById("pay");
+  pay.addEventListener("pointerenter", (event) => {
+    if (event.pointerType === "mouse") pay.classList.toggle("aside");
+  });
+  pay.addEventListener("click", () => {
+    throw new Error("pay broke");
+  });
+</script>
+</body>
+</html>
