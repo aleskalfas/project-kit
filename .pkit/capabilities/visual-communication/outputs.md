@@ -91,6 +91,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/plugins/drawing_declaration.py
         - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue.yaml
         - .pkit/capabilities/visual-communication/scripts/_lib/made_scene_outputs.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scenes.py
         - .pkit/capabilities/visual-communication/scripts/_lib/plugins/made_scene.py
         - .pkit/capabilities/visual-communication/scripts/_lib/plugins/made_scene_declaration.py
         - .pkit/capabilities/visual-communication/scripts/_lib/drawn_titles.py

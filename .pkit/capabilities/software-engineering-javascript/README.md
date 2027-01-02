@@ -29,7 +29,7 @@ Say a change writes `cell.innerHTML = run.name` and `color: crimson`. Both fail.
 
 ## What it checks
 
-The floor's check runs it on the files a change touches, and fails only on what the change made worse than its base, save that each touched file must be formatted. It covers `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx` and `.css` files. It does not read HTML, templates or the scripts in them, Sass, or formats such as `.vue`, which the check reports as covered by no bundle.
+The floor's check runs it on the files a change touches, the type checker over every program the project holds, and fails only on what the change made worse than its base, save that each touched file must be formatted and save in the cases under [Types](#types). It covers `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx` and `.css` files. It does not read HTML, templates or the scripts in them, Sass, or formats such as `.vue`, which the check reports as covered by no bundle.
 
 - **Biome's recommended rules,** less the one on the order of selectors, with `!important`, an unknown style property and an unknown element refused too.
 - **Writes that could run a script in a page:**
