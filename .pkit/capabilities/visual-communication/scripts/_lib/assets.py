@@ -16,7 +16,7 @@ Nothing here knows what kind of file an asset is, so each kind reads its own.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -174,8 +174,16 @@ def _not_granted(root: Path, location: str, shared: str | None) -> Iterator[Find
     )
 
 
-def find(root: Path, location: str, name: str) -> Found | Missing:
-    """The file the asset's name `name` finds, or why it finds none. Raises LocationRefused."""
+def find(
+    root: Path,
+    location: str,
+    name: str,
+    *,
+    listed: Callable[[Path, str], list[str]] = loc.listed,
+) -> Found | Missing:
+    """The file the asset's name `name` finds, or why it finds none. `listed` gives a folder's
+    files as version control lists them, for a caller that keeps each listing. Raises
+    LocationRefused."""
     problem = name_shape(name)
     if problem is not None:
         return Missing(NAME, problem, "name the folder, then the file's path in it")
@@ -190,11 +198,12 @@ def find(root: Path, location: str, name: str) -> Found | Missing:
         )
     path = f"{held[folder]}/{within}"
     try:
-        listed = loc.listed(root, held[folder])
+        files = listed(root, held[folder])
+        why = None if path in files else _why_missing(root, path, files)
     except loc.GitFailed as exc:
         return Missing(UNLISTED, f"git cannot list the files of `{held[folder]}/`: {exc}", "")
-    if path not in listed:
-        return Missing(MISSING, _why_missing(root, path, listed), f"add `{path}`, or name another")
+    if why is not None:
+        return Missing(MISSING, why, f"add `{path}`, or name another")
     if (root / path).is_symlink():
         return Missing(
             LINK,
@@ -208,9 +217,14 @@ def _why_missing(root: Path, path: str, listed: list[str]) -> str:
     alike = next((each for each in listed if each.lower() == path.lower()), None)
     if alike is not None:
         return f"there is no `{path}`, and a name finds a file by its exact case: `{alike}`"
-    if (root / path).is_file():
+    if not (root / path).is_file():
+        return f"there is no `{path}`"
+    if loc.ignored(root, [path]):
         return f"`{path}` lies there, and git ignores it, so no clone holds it"
-    return f"there is no `{path}`"
+    return (
+        f"`{path}` lies there, and git lists no file by that exact path: a folder of it may differ "
+        "in case, or belong to another repository"
+    )
 
 
 def name_shape(name: str) -> str | None:

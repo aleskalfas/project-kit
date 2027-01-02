@@ -115,6 +115,18 @@ def test_a_file_git_ignores_is_no_asset(tmp_path: Path) -> None:
     assert isinstance(held, assets.Missing) and "git ignores it" in held.why
 
 
+def test_a_folder_git_knows_by_another_case_is_no_ignored_one(tmp_path: Path) -> None:
+    """Some file systems find `src/Assets` where git lists `src/assets`; others find nothing."""
+    root = made_project(tmp_path)
+    write(root / "src/assets/tug.png", "x")
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    subprocess.run(["git", "add", "src"], cwd=root, check=True)
+    configured(root, product="src/Assets")
+    held = assets.find(root, "visual", "product/tug.png")
+    assert isinstance(held, assets.Missing)
+    assert held.code == "asset-missing" and "ignores" not in held.why
+
+
 @pytest.mark.parametrize(
     "folder",
     ["../elsewhere", "/etc", ".pkit/assets", ".hidden", "visual", ".", "visual/pieces/art"],
