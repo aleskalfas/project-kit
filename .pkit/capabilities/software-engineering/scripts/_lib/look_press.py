@@ -7,8 +7,9 @@
    that share both, never by its place in the page alone. Where it does not show at once, it
    is waited for, as long as the first tab at the size had to draw it, as a page that reads
    its data first needs. Where it still does not, the page is scrolled down, a window at a
-   time, as a page that adds or shows a part once it is scrolled to needs. Where it is still
-   not there, it is listed as gone, and where it is there but does not show, as hidden.
+   time, as a page that adds, shows or unfolds a part once it is scrolled to needs. Where it
+   is still not there, it is listed as gone, and where it is there but does not show, as
+   hidden, or as clipped where the boxes around it still clip it.
 3. **Checked first.** Scrolled into the window's middle, it is pressed only where it shows,
    what the boxes around it leave of it is more than a pixel across and lies inside the
    window, and it is hit there. Where something else is hit, it is listed as hidden, fails as
@@ -189,25 +190,22 @@ def off_side_text(off: page.OffSide) -> str:
 _HIDDEN_AFRESH = "does not show on a freshly opened page, even scrolled down it"
 
 
-#: How a candidate stands once it needs no more waiting nor scrolling for.
-_SETTLED = (page.SHOWN, page.CLIPPED)
-
-
 def _found_again(tab: Tab, candidate: page.Candidate, deadline: float) -> str | None:
     """How `candidate` stands on the page, scrolled into the window's middle: `page.SHOWN`,
-    `page.CLIPPED`, `page.HIDDEN`, or None where it is not there. Where it is neither shown
-    nor clipped at once, it is asked for again until `deadline`, then the page is scrolled down
-    to find it, where the page adds or shows it only once its place is scrolled to. What
-    scrolls the page is chosen again at each window, and where the choice changed, the scroll
-    starts again from its top."""
+    `page.CLIPPED`, `page.HIDDEN`, or None where it is not there. It showed in the first tab,
+    so where it does not show at once, clipped or hidden, it is asked for again until
+    `deadline`, then the page is scrolled down to find it, where the page adds, shows or
+    unfolds it only once its place is scrolled to. What scrolls the page is chosen again at
+    each window, and where the choice changed, the scroll starts again from its top. Where it
+    never shows, the answer is how it stood when last found."""
     seen = tab.ask(page.bring_into_view(candidate))
-    while seen not in _SETTLED and time.monotonic() < deadline:
+    while seen != page.SHOWN and time.monotonic() < deadline:
         tab.settle(AFTER_SCROLL)
         seen = tab.ask(page.bring_into_view(candidate))
-    found = seen
+    last = seen
     top = 0.0
     for _window in range(WINDOWS_AT_MOST):
-        if seen in _SETTLED:
+        if seen == page.SHOWN:
             return seen
         reach = page.read_reach(tab.ask(page.REACH))
         if reach.changed:
@@ -219,8 +217,8 @@ def _found_again(tab: Tab, candidate: page.Candidate, deadline: float) -> str | 
         tab.ask(page.scroll_to(top))
         tab.settle(AFTER_SCROLL)
         seen = tab.ask(page.bring_into_view(candidate))
-        found = found or seen
-    return seen if seen in _SETTLED else found
+        last = seen or last
+    return last
 
 
 def _outcome(before: page.State, after: page.State, picture_changed: bool) -> str:

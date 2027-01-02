@@ -17,9 +17,11 @@ Each looks inside the open shadow roots of the page's web components as in the p
   link and its place among those that share both, scrolled into the window's middle, with how
   it stands there; then the middle of what the boxes around it leave of it, where that lies
   inside the window. Where something else is hit there, the candidate is hidden where it is
-  transparent, takes no press or is cut away by a clip-path. It is covered only where it lies
-  under what is hit, and that paints something there, a part a web component or a slot draws
-  inside it counting as its own. Otherwise the look cannot tell whether it shows.
+  transparent, takes no press or is cut away by a clip-path. It is covered only where
+  something lies over it there and paints, itself or by its `::before` or `::after`, a box
+  around what is hit among them; a box that holds the candidate counts only by its `::before`
+  and `::after`, and a part a web component or a slot draws inside the candidate counts as
+  its own. Otherwise the look cannot tell whether it shows.
 - **When a part a press moved comes to rest** (`ANIMATIONS_DONE`).
 - **What the page holds** (`STATE`): its content, inside its open shadow roots too, and its
   scroll, so a press that changed the page is told from one that only scrolled, with
@@ -59,11 +61,12 @@ _STANDINGS = "".join(
 #: too; the address a link leads to, an SVG link's among them; the name a person hears for an
 #: element, its text read whole where it shows none, as a button a scroll hides; what may be
 #: pressed, in the page's order; a candidate found again; the element a point lands on, and
-#: each element there, inside shadow roots; whether one node is drawn as part of an element,
-#: up through slots and shadow roots; what the boxes around an element leave of it, a box
-#: that scrolls counting only once the element is scrolled into view; how an element stands;
-#: whether an element paints anything; a short description of an element; and the part that
-#: scrolls the page, chosen again on asking.
+#: each element there, inside shadow roots, the topmost first; whether one node is drawn as
+#: part of an element, up through slots and shadow roots; what the boxes around an element
+#: leave of it, a box that scrolls counting only once the element is scrolled into view; how
+#: an element stands; whether an element paints anything, by its `::before` and `::after`
+#: alone where it holds what it lies over; a short description of an element; and the part
+#: that scrolls the page, chosen again on asking.
 _HELPERS = """
 const deep = (selector) => {
   const found = [];
@@ -89,7 +92,8 @@ const name = (element) => {
     .map((id) => (byId(id) || {}).textContent || "").join(" ");
   const image = element.querySelector("img[alt]");
   const text = element.getAttribute("aria-label") || by
-    || (element.innerText || "").trim() || element.textContent || element.value || element.title
+    || (element.innerText || "").trim() || (element.textContent || "").trim() || element.value
+    || element.title
     || (image && image.alt) || "";
   return String(text).replace(/\\s+/g, " ").trim().slice(0, 80)
     || `<${element.tagName.toLowerCase()}>`;
@@ -184,11 +188,12 @@ const standing = (element) => {
 };
 const allAt = (x, y) => {
   const found = [];
+  const walked = new Set();
   const walk = (root) => {
+    walked.add(root);
     for (const element of root.elementsFromPoint(x, y)) {
-      if (found.includes(element)) continue;
-      found.push(element);
-      if (element.shadowRoot) walk(element.shadowRoot);
+      if (element.shadowRoot && !walked.has(element.shadowRoot)) walk(element.shadowRoot);
+      if (!found.includes(element)) found.push(element);
     }
   };
   walk(document);
@@ -200,22 +205,29 @@ const cutByClipPath = (element) => {
   }
   return false;
 };
-const clear = (colour) => colour === "transparent" || /[,/]\\s*0(\\.0+)?\\)$/.test(colour);
+const clear = (colour) => colour === "transparent"
+  || /^rgba\\([^)]*,\\s*0(\\.0+)?\\)$/.test(colour) || /\\/\\s*0(\\.0+)?%?\\)$/.test(colour);
 const GRAPHIC = "img, svg, canvas, video, iframe, object, embed, picture, input, select,"
   + " textarea, button";
-const painted = (element) => {
-  if (!element || element === document.body || element === document.documentElement) {
-    return false;
-  }
-  if (transparent(element)) return false;
-  if (element.closest(GRAPHIC)) return true;
-  const style = getComputedStyle(element);
-  const bordered = ["Top", "Right", "Bottom", "Left"].some((side) =>
+const boxPaints = (style) => !clear(style.backgroundColor) || style.backgroundImage !== "none"
+  || style.boxShadow !== "none"
+  || ["Top", "Right", "Bottom", "Left"].some((side) =>
     parseFloat(style[`border${side}Width`]) > 0
     && !["none", "hidden"].includes(style[`border${side}Style`])
     && !clear(style[`border${side}Color`]));
-  return !clear(style.backgroundColor) || style.backgroundImage !== "none" || bordered
-    || style.boxShadow !== "none"
+const pseudoPaints = (element) => ["::before", "::after"].some((which) => {
+  const style = getComputedStyle(element, which);
+  if (["none", "normal"].includes(style.content) || style.display === "none") return false;
+  if (style.visibility === "hidden" || parseFloat(style.opacity) === 0) return false;
+  return boxPaints(style) || !/^"\\s*"$/.test(style.content);
+});
+const painted = (element, holds) => {
+  if (element === document.body || element === document.documentElement) return false;
+  if (transparent(element)) return false;
+  if (pseudoPaints(element)) return true;
+  if (holds) return false;
+  if (element.closest(GRAPHIC)) return true;
+  return boxPaints(getComputedStyle(element))
     || [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim());
 };
 const describe = (element) => {
@@ -375,8 +387,8 @@ def place(candidate: Candidate) -> str:
     """The script that finds where `candidate` is pressed, in the window: the middle of what
     the boxes around it leave of it, where that lies inside the window. Where something else is
     hit there, the candidate is hidden where it is transparent, takes no press or is cut away
-    by a clip-path; covered only where it lies under what is hit, and that paints there; and
-    otherwise, the look cannot tell whether it shows."""
+    by a clip-path; covered only where something over it there paints; and otherwise, the look
+    cannot tell whether it shows."""
     return _question(f"""
   const element = locate({_js(candidate.name)}, {_js(candidate.link)}, {candidate.nth});
   if (!element) return {{ found: false }};
@@ -395,15 +407,18 @@ def place(candidate: Candidate) -> str:
     const hit = hitAt(x, y);
     if (hit !== null && partOf(hit, element)) return at;
     if (transparent(element) || takesNoPress(element)) return {{ found: true, hidden: true }};
-    if (!allAt(x, y).some((node) => partOf(node, element))) {{
+    const all = allAt(x, y);
+    const under = all.findIndex((node) => partOf(node, element));
+    if (under < 0) {{
       if (cutByClipPath(element)) return {{ found: true, hidden: true }};
       return {{ found: true, unsure: `the page gives no press to it there, and ${{describe(hit)}}`
         + " lies there" }};
     }}
-    if (!painted(hit)) {{
+    const over = all.slice(0, under).find((node) => painted(node, partOf(element, node)));
+    if (over === undefined) {{
       return {{ found: true, unsure: `${{describe(hit)}} lies over it and paints nothing there` }};
     }}
-    return {{ ...at, covered: describe(hit) }};
+    return {{ ...at, covered: describe(over) }};
   }}
   return {{ found: true, inside: false }};
 """)

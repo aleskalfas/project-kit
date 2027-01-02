@@ -353,14 +353,15 @@ def test_a_page_that_breaks_what_the_look_asks_is_not_looked_at_in_a_browser_tha
 def test_a_button_left_out_is_never_pressed_though_another_is_added_above_it(tmp_path: Path):
     """The button named "Lazy" is added only once its place is scrolled to, so on a freshly
     opened page the button left out, which throws, stands where "Lazy" stood when the buttons
-    were found, and scrolling to it does not reach the place of "Lazy"."""
+    were found, and scrolling to it does not reach the place of "Lazy". An icon button written
+    over several lines, named only by its title, is left out by that name too, and throws."""
     page = copy_of("presses", tmp_path) / "left-out.html"
     code, document = look(page, tmp_path, "--leave-out", "Delete all", "it erases")
     assert (code, document["faults"]) == (0, [])
     assert [press["name"] for press in document["presses"]].count("Lazy") == 3
-    assert {(item["name"], item["reason"]) for item in document["not_pressed"]} == {
+    assert [(item["name"], item["reason"]) for item in document["not_pressed"]] == [
         ("Delete all", "left-out")
-    }
+    ] * 6
 
 
 @real_browser
@@ -493,6 +494,43 @@ def test_a_button_out_of_sight_with_nothing_painted_over_it_is_listed_and_never_
     )
     unsure = [item["text"] for item in document["not_pressed"] if item["reason"] == "unsure"]
     assert all("could not tell whether it shows" in text for text in unsure)
+
+
+@real_browser
+def test_a_button_under_a_cover_that_paints_fails_as_covered(tmp_path: Path):
+    """Panes of solid black, red and orange, whose blue part is none; a white banner hit only
+    through an inner part that paints nothing; and white veils drawn by `::before`, one by the
+    button's own card, one by a pane over it."""
+    code, document = look(copy_of("planted", tmp_path) / "covered-solid.html", tmp_path)
+    assert (code, kinds(document), document["not_pressed"]) == (1, {"covered"}, [])
+    covered = sorted(fault["text"].split("'")[1] for fault in document["faults"])
+    names = (
+        "Under black",
+        "Under red",
+        "Under orange",
+        "Under a banner",
+        "Under the veil of its card",
+        "Under a veil",
+    )
+    assert covered == sorted(list(names) * 3)
+
+
+@real_browser
+@pytest.mark.parametrize(
+    ("page", "name"),
+    [("unfolds-on-scroll.html", "Back to top"), ("unfolds-late.html", "Retry the order")],
+)
+def test_a_button_folded_away_until_a_scroll_or_late_data_is_pressed(
+    tmp_path: Path, page: str, name: str
+):
+    """A fixed bar that opens once the page is scrolled, and a panel that opens once its data
+    is read: each button is clipped to nothing on a freshly opened page, and throws."""
+    code, document = look(copy_of("planted", tmp_path) / page, tmp_path)
+    assert (code, kinds(document), document["not_pressed"]) == (1, {"script-error"}, [])
+    assert [fault["size"] for fault in document["faults"]] == list(SIZES)
+    assert all(
+        fault["text"].startswith(f"after pressing {name!r}, ") for fault in document["faults"]
+    )
 
 
 @real_browser

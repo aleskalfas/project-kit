@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A panel folded away until its data is read, whose button throws</title>
+<style>
+  body { margin: 0; padding: 1rem; font: 16px sans-serif; }
+  .panel { height: 0; overflow: hidden; }
+  .panel.open { height: auto; }
+  .tall { height: 3000px; }
+</style>
+</head>
+<body>
+<div class="panel" id="panel"><button type="button" id="retry">Retry the order</button></div>
+<div class="tall">The orders.</div>
+<script>
+  document.getElementById("retry").addEventListener("click", () => {
+    throw new Error("retry broke");
+  });
+  setTimeout(() => document.getElementById("panel").classList.add("open"), 400);
+</script>
+</body>
+</html>
