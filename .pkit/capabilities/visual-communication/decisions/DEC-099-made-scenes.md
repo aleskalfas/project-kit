@@ -33,7 +33,7 @@ A test copied one design in both tools, on one Mac. *Path tracing* follows light
 | 2880 by 1800 pixels | 87 to 148 s | 74 to 81 s | 7 to 13 s |
 | Equal pixels, drawn twice | 99.96% | 46% | nearly all |
 
-That test used a flag [visual-communication:DEC-024-outside-programs-sandbox] point 1 forbids. Without it, through the capability's own start, it looks the same:
+That test used a flag [visual-communication:DEC-024-outside-programs-sandbox] point 1 forbids. Without it, through the capability's start, it looks the same:
 
 | One picture | Pixels | Time | JPEG |
 |---|---|---|---|
@@ -56,9 +56,9 @@ That test used a flag [visual-communication:DEC-024-outside-programs-sandbox] po
 
 ### 1. The designer writes the 3D scene, and a producer has Chrome draw it
 
-- **One file builds the 3D scene and its camera** from what it is handed. It neither draws nor reads a clock. The producer, the capability's own program, draws it, path traced.
-- **It shows models.** A *model* is one thing, such as a ship, in a file that other pages may show too ([visual-communication:DEC-101-assets] point 3). The component names each, as `shared/ship.glb`, and the producer hands it over.
-- **Its colours** are the brand's, by role. The component that shows it names those roles, and drawing stops on any other. Colours for what no role stands for, such as wood, stay the same in every mode, as do a model's own (DEC-101 point 4).
+- **One file builds the 3D scene and its camera** from what it is handed. It neither draws nor reads a clock. The capability's producer draws it, path traced.
+- **It shows models.** A *model* is one thing, such as a ship, in a file other pages may show too ([visual-communication:DEC-101-assets] point 3). The component names each, as `shared/ship/ship.glb`, and the producer hands it over.
+- **Its colours** are the brand's, by role. The component that shows it names those roles, and drawing stops on any other. Colours for what no role stands for, such as wood, stay the same in every mode, as do a model's own, unless the 3D scene gives one a role (DEC-101 point 4).
 - **One flat picture, behind every part,** since path tracing cannot cut out a layer and keep its shadows.
 - **Over Blender,** which repeats and cuts layers, but is a large second program.
 
@@ -108,7 +108,7 @@ That test used a flag [visual-communication:DEC-024-outside-programs-sandbox] po
 **The risks, and their guards:**
 - **The path tracer is young,** and failed on the newest three.js. A pin holds a set that works.
 - **The look was copied, not invented.** The first screen is judged beside the trial page before more is built.
-- **A large 3D scene** needs much of the graphics card's memory. The producer asks for all of it, and a smaller card may refuse.
+- **A large 3D scene** needs much of the graphics card's memory. The producer asks for all, and a smaller card may refuse.
 
 ## Implications
 
