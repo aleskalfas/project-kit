@@ -382,7 +382,7 @@ def one(renderer: Any, drawn: dict[str, Any], shadows: Any) -> Any:
 def both(renderer: Any, form: str, drawn: dict[str, Any], light: Any, dark: Any) -> Any:
     """A file that holds both schemes, each with its own shadow."""
     return renderer.render(
-        drawn,
+        scenes=dict.fromkeys(HELD, drawn),
         form=form,
         keys=HELD,
         colours={"default": COLOURS, DARK: COLOURS},

@@ -37,6 +37,7 @@ from tests.test_visual_communication_pipeline import (
     PHONE,
     PIECE,
     PIECE_FOLDER,
+    add_device,
     drawing_project,
     exported_up_to,
     filled,
@@ -2338,8 +2339,10 @@ class Browser:
         *,
         signals: Mapping[str, Sequence[str]] | None = None,
         modes: Sequence[Mapping[str, str]] = ({},),
+        width: float | None = None,
     ) -> Any:
-        return self._drawn(file, wanted, scale, program, folder, signals, [("", m) for m in modes])
+        drawn = [("", mode) for mode in modes]
+        return self._drawn(file, wanted, scale, program, folder, signals, drawn, width)
 
     def forced(
         self,
@@ -2350,12 +2353,13 @@ class Browser:
         folder: Path,
         *,
         signals: Mapping[str, Sequence[str]] | None = None,
+        width: float | None = None,
     ) -> Any:
         palettes = [
             (each.name, {**each.signals, **viewing_browser.FORCED})
             for each in viewing_browser.PALETTES
         ]
-        return self._drawn(file, wanted, scale, program, folder, signals, palettes)
+        return self._drawn(file, wanted, scale, program, folder, signals, palettes, width)
 
     def _drawn(
         self,
@@ -2366,9 +2370,11 @@ class Browser:
         folder: Path,
         signals: Mapping[str, Sequence[str]] | None,
         modes: Sequence[tuple[str, Mapping[str, str]]],
+        width: float | None,
     ) -> Any:
         self.calls.append(
             {
+                "width": width,
                 "name": file.name,
                 "bytes": file.read_bytes(),
                 "pages": list(wanted),
@@ -2610,11 +2616,16 @@ def test_a_piece_on_a_size_axis_is_read_through_a_browser_at_each_key_from_its_s
     name_browser(root, write_program(tmp_path / "browser" / "chromium"))
     shown = run_look(root, PIECE, "--renderer", "html", "--every-key")
     assert shown.returncode == 0, shown.stderr
-    files = {"default": ("default", dark), PHONE: (PHONE, f"{dark}+{PHONE}")}
-    assert [call["name"] for call in browser.calls] == [f"{PIECE}.en.{key}.html" for key in files]
-    widths = {key: call["pages"][0].width for key, call in zip(files, browser.calls, strict=True)}
+    sizes = {"default": ("default", dark), PHONE: (PHONE, f"{dark}+{PHONE}")}
+    file = f"{PIECE}.en.default.html"
+    assert [call["name"] for call in browser.calls] == [file, file]
+    assert [(entry["file"], entry["keys"]) for entry in html_report(root)["page-files"]] == [
+        (file, keys)
+    ]
+    widths = {key: call["pages"][0].width for key, call in zip(sizes, browser.calls, strict=True)}
     assert widths["default"] > widths[PHONE]
-    for held, call in zip(files.values(), browser.calls, strict=True):
+    assert [call["width"] for call in browser.calls] == list(widths.values())
+    for held, call in zip(sizes.values(), browser.calls, strict=True):
         assert all(call["bytes"] == page_file_of(root, PIECE, "en", key) for key in held)
         assert [mode["prefers-color-scheme"] for mode in call["modes"]] == ["light", "dark"]
     assert [image["key"] for image in html_report(root)["images"]] == keys
@@ -2622,6 +2633,52 @@ def test_a_piece_on_a_size_axis_is_read_through_a_browser_at_each_key_from_its_s
     assert browser.calls[-1]["pages"][0].width == widths[PHONE]
     assert len(browser.calls[-1]["modes"]) == 1
     assert [image["key"] for image in html_report(root)["images"]] == [PHONE]
+    assert html_report(root)["page-files"][0]["keys"] == keys
+
+
+#: What the test brand gives a phone whose page is nearly as wide as a desktop's 960 px.
+NEARLY_AS_WIDE = {
+    "size": {"$type": "dimension", "figure": {"$value": {"value": 900, "unit": "px"}}}
+}
+
+
+def test_a_size_whose_own_window_shows_a_larger_one_stops_the_run_naming_both(
+    tmp_path: Path, browser: Browser
+) -> None:
+    """A phone's page 900 px wide takes a window of 964 px with the gutter, which shows the
+    desktop's, 960 px wide (DEC-102 point 5). The desktop's alone is drawn."""
+    root = drawing_project(tmp_path, picture=False, modes={"device": ["desktop", "phone"]})
+    add_device(root, NEARLY_AS_WIDE)
+    name_browser(root, write_program(tmp_path / "browser" / "chromium"))
+    shown = run_look(root, PIECE, "--renderer", "html", "--key", PHONE)
+    assert shown.returncode == look.STOPPED
+    what = html_report(root)["stopped"]["what"]
+    assert f"`{PHONE}` and `default` lie too close" in what
+    assert browser.calls == []
+    assert html_report(root)["images"] == []
+    assert (html_folder(root) / f"{PIECE}.en.default.html").is_file()
+    assert run_look(root, PIECE, "--renderer", "html").returncode == 0
+    assert [call["width"] for call in browser.calls] == [960]
+
+
+def test_a_size_that_cannot_be_computed_leaves_the_page_file_the_sizes_that_can(
+    tmp_path: Path, browser: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It stops no image of a size asked for (DEC-062 point 1), and the report names the keys
+    the file holds."""
+    root = on_devices(tmp_path)
+    name_browser(root, write_program(tmp_path / "browser" / "chromium"))
+    computed = viewing.pl.Project.scenes
+
+    def without_the_phone(self: Any, languages: Any = None, keys: Any = None, **more: Any) -> Any:
+        if keys == [PHONE]:
+            raise viewing.MissingFont("no file measures it")
+        return computed(self, languages, keys, **more)
+
+    monkeypatch.setattr(viewing.pl.Project, "scenes", without_the_phone)
+    assert run_look(root, PIECE, "--renderer", "html").returncode == 0
+    assert html_report(root)["page-files"][0]["keys"] == ["default"]
+    assert [call["width"] for call in browser.calls] == [960]
 
 
 def test_the_pages_handed_to_the_browser_are_the_scenes_with_each_texts_spans(
@@ -2755,19 +2812,16 @@ def test_a_first_read_that_fails_stops_the_run(tmp_path: Path) -> None:
 def test_a_browser_that_stops_at_a_later_file_leaves_no_partial_images(
     tmp_path: Path, browser: Browser
 ) -> None:
-    root = on_devices(
-        tmp_path, modes={"colour-scheme": ["light", "dark"], "device": ["desktop", "phone"]}
-    )
+    """It stops at the second size of the second language's file."""
+    root = on_devices(tmp_path, languages=["en", "cs"])
+    write_content(root, "cs", body=two_steps("Naplánovat."))
     name_browser(root, write_program(tmp_path / "browser" / "chromium"))
-    browser.stops[2] = viewing_browser.Stopped("the browser stopped at `Page.captureScreenshot`")
-    shown = run_look(root, PIECE, "--renderer", "html", "--every-key")
+    browser.stops[4] = viewing_browser.Stopped("the browser stopped at `Page.captureScreenshot`")
+    shown = run_look(root, PIECE, "--renderer", "html", "--every-key", "--every-language")
     assert shown.returncode == look.STOPPED
-    assert len(browser.calls) == 2
-    assert sorted(path.name for path in html_folder(root).iterdir()) == [
-        "flow.en.default.html",
-        f"flow.en.{PHONE}.html",
-        viewing.REPORT,
-    ]
+    files = ["flow.cs.default.html", "flow.en.default.html"]
+    assert [call["name"] for call in browser.calls] == [files[1], files[1], files[0], files[0]]
+    assert sorted(path.name for path in html_folder(root).iterdir()) == [*files, viewing.REPORT]
 
 
 def test_where_no_browser_runs_the_report_says_what_stopped_it_under_which_lock(

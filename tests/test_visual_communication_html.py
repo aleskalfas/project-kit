@@ -9,7 +9,7 @@ well-formed XML, so `ElementTree` reads it; an HTML parser reads the same elemen
 reader's signals meet is read from the file's rules (`met`), as CSS's cascade orders them, and
 so is what a reader gets around a fixed page (`around`), on screen and in print.
 
-The reference output below is pinned to the renderer's version, 1.14.0. A change that gives
+The reference output below is pinned to the renderer's version, 1.15.0. A change that gives
 another output for the same scene and values raises the version, and changes it with it
 (DEC-005 point 9). A font and a picture are pinned by what they hold, not by their bytes.
 Version 1.2.0 came with seam 5, which hands the renderer the picture each image shows, a PNG
@@ -41,7 +41,10 @@ came to draw a box's shadow, at seam 11 (DEC-098 point 5): a scene of none draws
 it, but for the version it names. Version 1.14.0 came to show a 3D scene's picture past the
 page's sides, to leave a title that picture draws unpainted, and to draw a box of glass, at seam
 12 (DEC-099 points 3 and 4, DEC-100 point 3): a scene of none of them draws as 1.13.0 drew it,
-but for the version it names.
+but for the version it names. Version 1.15.0 came to hold a size's pages for each window, at seam
+13, to lay each page out at its own size on a screen and scale it whole, and to carry a page's
+ground on around it (DEC-102 points 1 to 4): each page holds one element that holds the rest, and
+every file the rules for it.
 """
 
 from __future__ import annotations
@@ -93,6 +96,7 @@ from tests.visual_communication_project import TEST_PICTURES, importable
     shipped,
     reading,
     scene_walk,
+    page_scaling,
 ) = load(
     "visual-communication",
     "plugins.html",
@@ -106,6 +110,7 @@ from tests.visual_communication_project import TEST_PICTURES, importable
     "shipped",
     "reading",
     "scene_walk",
+    "page_scaling",
 )
 (tokens,) = load("visual-communication", "tokens")
 
@@ -147,7 +152,7 @@ def draw(
     `pictures` where it has none."""
     held = keys or {"default": LIGHT}
     return html.render(
-        drawn,
+        scenes=dict.fromkeys(held, drawn),
         form="html",
         keys=held,
         colours={key: (colours or {}).get(key, COLOURS) for key in held},
@@ -182,15 +187,25 @@ def px(share: str, width: float) -> float:
 
 
 def sheet(root: ElementTree.Element) -> str:
-    """The file's one style element, its faces cut short."""
+    """The file's one style element, its faces cut short, without the rules that scale a page
+    whole, which every file holds once and `tests/test_visual_communication_page_sizes.py`
+    reads."""
     [style] = root.iter("style")
     assert style.text is not None
-    return shown(style.text)
+    before, after = shown(style.text).split(page_scaling.SCALED_SHEET)
+    return before + after
+
+
+def held_by(page: ElementTree.Element) -> ElementTree.Element:
+    """What a page holds: the one element a screen scales, which holds all the rest."""
+    [scaled] = page
+    assert MARKS["scaled"] in scaled.attrib
+    return scaled
 
 
 def rule(root: ElementTree.Element, what: str) -> str:
     """What the file's sheet says of the mark of `what`, outside any `@media` rule."""
-    [found] = re.findall(rf"(?<!\+)\[{MARKS[what]}\]\{{([^}}]*)\}}", plain_sheet(root))
+    [found] = re.findall(rf"(?<![~+])\[{MARKS[what]}\]\{{([^}}]*)\}}", plain_sheet(root))
     return found
 
 
@@ -306,7 +321,7 @@ def said(
 def test_it_is_shipped_through_the_seam_as_plain_data() -> None:
     assert seam.declaration("html", seam.RENDERER) == html_declaration.DECLARATION
     assert html.NAME == "html"
-    assert html.VERSION == "1.14.0"
+    assert html.VERSION == "1.15.0"
 
 
 def test_it_declares_what_it_draws_and_needs() -> None:
@@ -321,7 +336,9 @@ def test_it_declares_each_choice_the_scene_leaves_open() -> None:
     assert html_declaration.DECLARATION["pages"] == {
         "lie": "one under another, each in the middle of the window",
         "gap": 24,
-        "scale": "shrinks with a narrower window and never grows",
+        "scale": "shrinks whole with a narrower window and never grows",
+        "shows-from": 0.75,
+        "around": "the pages' own ground, on a screen, where they share one opaque ground",
         "fixed": {
             "keyline": {"width": 1, "share": 48},
             "backdrop": {"share": 7},
@@ -352,6 +369,9 @@ def test_its_module_holds_the_marks_as_data() -> None:
         "titled": "data-titled",
         "drawn": "data-drawn-by",
         "glass": "data-glass",
+        "drawing": "data-drawing",
+        "scaled": "data-scaled",
+        "gap": "data-gap",
     }
     assert html_declaration.DECLARATION["marks"] == html_declaration.MARKS
 
@@ -547,8 +567,8 @@ def test_a_page_writes_no_length_but_a_share_of_its_width() -> None:
     [page] = marked(root, "page")
     declared = [
         (prop, value)
-        for node in page.iter()
-        if node is not page
+        for node in held_by(page).iter()
+        if node is not held_by(page)
         for prop, value in styled(node).items()
         if prop not in ("font-family", "font-weight", "color", "text-align")
     ]
@@ -736,7 +756,7 @@ ORDERED = scene(
 
 
 def test_the_documents_order_is_the_trees_order() -> None:
-    [page] = marked(read(ORDERED), "page")
+    page = held_by(marked(read(ORDERED), "page")[0])
 
     assert document_order(page) == list(leaves(ORDERED["children"]))
     assert [node.tag for node in page if MARKS["ground"] not in node.attrib] == [
@@ -748,7 +768,7 @@ def test_the_documents_order_is_the_trees_order() -> None:
 
 
 def test_a_layer_out_of_the_trees_order_fails() -> None:
-    [page] = marked(read(ORDERED), "page")
+    page = held_by(marked(read(ORDERED), "page")[0])
     moved = page[1]
     page.remove(moved)
     page.append(moved)
@@ -810,7 +830,7 @@ def test_the_file_names_its_piece_key_and_renderer() -> None:
     root = read(scene(TITLE))
     assert root.get("data-piece") == "flow"
     assert root.get("data-key") == "default"
-    assert root.get("data-renderer") == "html 1.14.0"
+    assert root.get("data-renderer") == "html 1.15.0"
 
 
 def test_pages_follow_each_other_in_the_middle_of_the_window_with_the_declared_gap() -> None:
@@ -819,7 +839,7 @@ def test_pages_follow_each_other_in_the_middle_of_the_window_with_the_declared_g
     assert [page.get(MARKS["page"]) for page in marked(root, "page")] == ["first", "second"]
     assert "margin:0 auto" in rule(root, "page")
     gap = html_declaration.DECLARATION["pages"]["gap"]
-    assert f"[data-page]+[data-page]{{margin-top:{gap}px}}" in sheet(root)
+    assert f"[data-page]~[data-page]{{margin-top:{gap}px}}" in sheet(root)
     assert "body{margin:0}" in sheet(root)
 
 
@@ -1139,7 +1159,7 @@ def drawn_as_named(families: list[str], words: str = "Aa") -> Any:
     """`words` drawn in `families`, each in the first committed file."""
     text = said("figure/named", words, families=families)
     return html.render(
-        scene(text),
+        scenes={"default": scene(text)},
         form="html",
         keys={"default": LIGHT},
         colours={"default": COLOURS},
@@ -1290,7 +1310,7 @@ REFERENCE_KEYS = {"default": LIGHT, "colour-scheme.dark": DARK}
 PINNED = (
     "<!DOCTYPE html>\n"
     '<html lang="en" data-piece="flow" data-key="default" data-renderer="html '
-    '1.14.0">\n'
+    '1.15.0">\n'
     "<head>\n"
     '<meta charset="utf-8"/>\n'
     '<meta name="viewport" content="width=device-width,initial-scale=1"/>\n'
@@ -1303,7 +1323,7 @@ PINNED = (
     "--surface:#ffffff}@media (prefers-color-scheme:dark){:root{--accent:#80b3e680;"
     "--border:#666666;--ink:#ffffff;--shade:#ffffff40;--surface:#1a1a1a}}"
     "body{margin:0}[data-page]{position:relative;container-type:inline-size;margin:0 "
-    "auto}[data-page]+[data-page]{margin-top:24px}[data-layer]{position:absolute;"
+    "auto}[data-page]~[data-page]{margin-top:24px}[data-layer]{position:absolute;"
     "left:0;top:0;width:100%;height:100%;pointer-events:none}"
     "[data-text]{position:absolute;top:0;isolation:isolate}[data-line]{position:absolute;"
     "left:0;width:100%;font-size:0;line-height:0;white-space:pre}[data-strut]{"
@@ -1311,7 +1331,12 @@ PINNED = (
     "content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;"
     "background:var(--_ground)}[data-ground]{position:absolute;top:0;display:none;"
     "pointer-events:none}"
-    "[data-inset]{display:none}@media print{[data-page]{break-inside:avoid;background:Canvas;"
+    "[data-inset]{display:none}html{text-size-adjust:100%}[data-scaled]{display:contents}"
+    "@media screen{@supports (scale:tan(atan2(1px,1px))){[data-scaled]{display:block;"
+    "position:absolute;left:0;top:0;width:var(--_width);height:var(--_height);"
+    "container-type:inline-size;transform-origin:0 0;"
+    "scale:min(1,tan(atan2(100cqw + 0.1px,var(--_width))))}}}"
+    "@media print{[data-page]{break-inside:avoid;background:Canvas;"
     "-webkit-print-color-adjust:exact;print-color-adjust:exact}}"
     "@media (forced-colors:active){[data-layer] [stroke]{stroke:CanvasText}"
     "marker path{fill:CanvasText}"
@@ -1328,7 +1353,8 @@ PINNED = (
     'id="pkit-arrow-end--ink" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="5" '
     'markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" '
     'fill="var(--ink)"/></marker></defs></svg><div data-page="first" '
-    'style="width:min(100%,200px);aspect-ratio:200/100"><svg data-layer="" '
+    'style="width:min(100%,200px);aspect-ratio:200/100"><div data-scaled="" '
+    'style="--_width:200px;--_height:100px"><svg data-layer="" '
     'viewBox="0 0 200 100"><rect data-id="first/back" x="1" y="1" width="198" '
     'height="98" rx="4" fill="var(--surface)" stroke="var(--border)" '
     'stroke-width="2"/><image data-id="first/picture" x="150" y="10" width="40" '
@@ -1345,8 +1371,9 @@ PINNED = (
     '<g transform="translate(10.5,20)"><line data-id="first/mark/arrow" x1="0" '
     'y1="5" x2="45" y2="5" stroke="var(--ink)" '
     'marker-end="url(#pkit-arrow-end--ink)"/></g><rect data-id="first/over" x="20" '
-    'y="50" width="30" height="10" fill="var(--shade)"/></svg></div><div '
-    'data-page="second" style="width:min(100%,120px);aspect-ratio:120/60"><div '
+    'y="50" width="30" height="10" fill="var(--shade)"/></svg></div></div><div '
+    'data-page="second" style="width:min(100%,120px);aspect-ratio:120/60"><div data-scaled="" '
+    'style="--_width:120px;--_height:60px"><div '
     'data-ground="second/said" style="left:-0.83333%;margin-top:-0.62%;width:35%;'
     'padding-top:16.76%"></div><div '
     'data-text="second/said" style="left:0%;margin-top:0%;width:50%"><div '
@@ -1355,7 +1382,7 @@ PINNED = (
     'Source Sans Pro&quot;;font-size:13.33333cqw;color:var(--ink)">Ab &lt;c&gt;'
     '</span></div></div><svg data-layer="" viewBox="0 0 120 60"><line '
     'data-id="second/arrow" x1="0" y1="5" x2="45" y2="5" stroke="var(--ink)" '
-    'marker-end="url(#pkit-arrow-end--ink)"/></svg></div></body>\n'
+    'marker-end="url(#pkit-arrow-end--ink)"/></svg></div></div></body>\n'
     "</html>\n"
 )
 
@@ -1887,7 +1914,7 @@ def test_the_grounds_of_a_run_of_texts_lie_beneath_its_lines_and_over_a_part_aft
 
     [page] = marked(read(drawn), "page")
 
-    assert kinds(page) == [
+    assert kinds(held_by(page)) == [
         ("ground", "figure/title"),
         ("ground", "figure/title"),
         ("ground", "figure/lead"),
@@ -2255,7 +2282,7 @@ def test_a_loss_every_key_shares_names_no_key() -> None:
 def test_a_format_it_does_not_write_is_refused() -> None:
     with pytest.raises(ValueError, match="writes no format `svg`"):
         html.render(
-            PAINTED,
+            scenes={"default": PAINTED},
             form="svg",
             keys={"default": LIGHT},
             colours={"default": COLOURS},
@@ -2418,7 +2445,7 @@ def test_a_file_of_fixed_pages_shows_each_inside_a_keyline_on_a_backdrop() -> No
     assert got[PAGE]["outline-color"] == html.mixed(fixed_pages["keyline"]["share"])
     assert got[PAGE]["margin"] == "0 auto"
     gap = html_declaration.DECLARATION["pages"]["gap"]
-    assert f"[data-page]+[data-page]{{margin-top:{gap}px}}" in sheet(root)
+    assert f"[data-page]~[data-page]{{margin-top:{gap}px}}" in sheet(root)
     assert [page.get(MARKS["page"]) for page in marked(root, "page")] == SLIDES["pages"]
 
 
@@ -2662,7 +2689,7 @@ def test_in_print_the_pages_follow_one_another_in_the_middle_after_the_declared_
     gap = html_declaration.DECLARATION["pages"]["gap"]
 
     assert ("margin", "0 auto") in properties(root, PAGE)
-    assert properties(root, f"{PAGE}+{PAGE}") == [("margin-top", f"{gap}px")]
+    assert properties(root, f"{PAGE}~{PAGE}") == [("margin-top", f"{gap}px")]
     assert kept(root, PRINT)[PAGE]["margin"] == "0 auto"
 
 

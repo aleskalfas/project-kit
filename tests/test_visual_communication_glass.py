@@ -275,7 +275,7 @@ def scene(*children: dict[str, Any]) -> dict[str, Any]:
 
 def as_html(drawn: dict[str, Any], light: Any = GLAZED, dark: Any = GLAZED) -> str:
     made = html.render(
-        drawn,
+        scenes=dict.fromkeys(HELD, drawn),
         form="html",
         keys=HELD,
         colours={"default": light, DARK: dark},
@@ -289,7 +289,8 @@ def as_html(drawn: dict[str, Any], light: Any = GLAZED, dark: Any = GLAZED) -> s
 def page_of(text: str) -> Any:
     root = ElementTree.fromstring(text.split("\n", 1)[1])
     [page] = [each for each in root.iter() if each.get("data-page") is not None]
-    return page
+    [scaled] = page  # the one element a screen scales, which holds all the page holds
+    return scaled
 
 
 def sheet_of(text: str) -> str:
@@ -375,7 +376,7 @@ def test_glass_lies_over_the_texts_before_it_and_casts_its_shadow_behind_it() ->
     }
     cast = {"offsetX": 0.0, "offsetY": 4.0, "blur": 10.0, "spread": 0.0, "color": srgb(0, 0, 0)}
     made = html.render(
-        scene(text, {**CARD, "shadow": "stroke.shadow"}),
+        scenes={"default": scene(text, {**CARD, "shadow": "stroke.shadow"})},
         form="html",
         keys={"default": {}},
         colours={"default": GLAZED},

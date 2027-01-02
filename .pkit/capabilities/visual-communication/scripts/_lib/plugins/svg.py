@@ -113,9 +113,10 @@ class Drawn:
 
 
 def render(
-    scene: Mapping[str, Any],
+    scene: Mapping[str, Any] | None = None,
     *,
     key: str | None = None,
+    scenes: Mapping[str, Mapping[str, Any]] | None = None,
     form: str | None = None,
     keys: Mapping[str, Mapping[str, str]] | None = None,
     colours: Mapping[str, Any],
@@ -125,19 +126,21 @@ def render(
 ) -> Drawn:
     """`scene` (`Scene.to_dict()`) drawn in the combination `key`, or, where `form` names the
     format that holds modes, as switching files that hold each of `keys`: each key with its
-    combination, every axis's mode, in key order, the first naming the file.
+    combination, every axis's mode, in key order, the first naming the file. By key, `scenes`
+    then gives the one scene that serves them all, since the format tells no size apart.
 
     For one key, `colours` gives each colour role's value there, in canonical form, and
     `pictures` the picture each image shows there, by the image's trace id (`seam.Shown`),
     whatever its source, and `shadows` the layers of each shadow role the brand gives, none by
     default. For several, each gives that by key. `font_file` gives the
     committed file of a font family. Raises ValueError for a format the declaration does not
-    name, or keys that differ in a mode it pairs with no signal."""
+    name, keys that differ in a mode it pairs with no signal, or keys of several scenes."""
     if form is None:
-        if key is None:
+        if key is None or scene is None:
             raise ValueError("the svg renderer draws one key, or a format that holds modes")
         canvas = Canvas(DECLARATION, scene, key, colours, font_file, pictures, shadows)
     else:
+        scene = _one_scene(scenes or {}, form)
         held = (keys or {}, colours, font_file, pictures, shadows)
         canvas = Switching(DECLARATION, scene, form, *held)
     pages = []
@@ -146,6 +149,17 @@ def render(
         if element is not None:
             pages.append(Page(trace, canvas.page(element)))
     return Drawn(pages, canvas.losses)
+
+
+def _one_scene(scenes: Mapping[str, Mapping[str, Any]], form: str) -> Mapping[str, Any]:
+    """The scene that serves every key of a switching file, `scenes` the one of each."""
+    found = {str(scene.get("size-key")): scene for scene in scenes.values()}
+    if len(found) > 1:
+        raise ValueError(
+            f"a file of the format `{form}` holds one size, and its keys are of "
+            f"{', '.join(f'`{size}`' for size in found)}"
+        )
+    return next(iter(found.values()), {})
 
 
 class Switching(ModeCanvas):

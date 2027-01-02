@@ -31,6 +31,8 @@ from tests.test_visual_communication_drawing_outputs import (
     stand_in,  # noqa: F401  # a fixture
 )
 from tests.test_visual_communication_export import drawn_pictures
+from tests.test_visual_communication_page_sizes import drawings, tree
+from tests.test_visual_communication_pipeline import PHONE, add_device
 from tests.visual_communication_games import (
     FOLDER,
     GLOW,
@@ -141,7 +143,11 @@ def ready(root: Path) -> Path:
 
 def published(tmp_path: Path, **piece: Any) -> Path:
     """The piece published and exported once, under a lock of released versions."""
-    root = ready(assets_project(tmp_path, **piece))
+    return publish(ready(assets_project(tmp_path, **piece)))
+
+
+def publish(root: Path) -> Path:
+    """The rendered piece, published and exported once, under a lock of released versions."""
     list_games(root, released=True)
     path = root / FOLDER / "piece.yaml"
     text = path.read_text(encoding="utf-8").replace("state: draft", "state: published")
@@ -150,12 +156,42 @@ def published(tmp_path: Path, **piece: Any) -> Path:
     return root
 
 
+#: What a phone's page takes of the brand: half the unit its width is counted in.
+HALF = {"space": {"$type": "dimension", "1": {"$value": {"value": 2, "unit": "px"}}}}
+
+
+def on_two_devices(tmp_path: Path) -> Path:
+    """The piece as a web page at a desktop's size and at a phone's, half as wide, published."""
+    devices = {"device": ["desktop", "phone"]}
+    root = assets_project(tmp_path, brand="test-brand", modes=devices, exports=["html"])
+    add_device(root, HALF)
+    return publish(ready(root))
+
+
+def pictures_by_size(page: Path) -> dict[str, set[str]]:
+    """The pictures each size of a page file shows, as the file embeds them."""
+    file = page.read_bytes()
+    held = {
+        f"#{symbol.get('id')}": {image.get("href") or "" for image in symbol.iter("image")}
+        for symbol in tree(file).iter("symbol")
+    }
+    shown: dict[str, set[str]] = {}
+    for size, drawing in drawings(file).items():
+        uses = [held[use.get("href") or ""] for use in drawing.iter("use")]
+        alone = {image.get("href") or "" for image in drawing.iter("image")}
+        shown[size] = alone.union(*uses)
+    return shown
+
+
 def findings(root: Path) -> list[dict[str, str]]:
     """What the check says of the project, but for what it states as a fact, and that the
     foundations the tests copy are not the ones the capability ships today."""
     said = json.loads(done(check, root, "--json"))["findings"]
     return [
-        each for each in said if each["severity"] != "info" and each["label"] != "copy-not-shipped"
+        each
+        for each in said
+        if each["severity"] != "info"
+        and each["label"] not in ("copy-not-shipped", "copy-hash-differs")
     ]
 
 
@@ -191,6 +227,26 @@ def test_every_output_shows_a_photo_a_badge_and_a_drawing_of_an_asset_folder(
             text = file.read_text(encoding="utf-8")
             assert all(each in text for each in shown), file.name
     assert {file.suffix for file in files} == {".svg", ".html", ".pdf"}
+
+
+def test_one_page_file_of_two_sizes_shows_each_asset_in_both_and_holds_it_once(
+    tmp_path: Path,
+) -> None:
+    root = on_two_devices(tmp_path)
+    [page] = (root / EXPORTS).glob("*.html")
+    photo = embedded(at(root, PHOTO).read_bytes(), "png")
+    badge = embedded(at(root, BADGE).read_bytes(), "jpeg")
+    made = root / FOLDER / "produced" / OUTPUT
+    emblem = {embedded(each.read_bytes(), "png") for each in made.glob("*.png")}
+
+    shown = pictures_by_size(page)
+
+    assert set(shown) == {"default", PHONE}
+    for pictures in shown.values():
+        assert {photo, badge} < pictures
+        assert pictures & emblem
+    text = page.read_text(encoding="utf-8")
+    assert (text.count(photo), text.count(badge)) == (1, 1)
 
 
 def test_a_piece_that_shows_assets_has_no_finding_and_its_record_is_read(tmp_path: Path) -> None:
@@ -358,6 +414,25 @@ def test_a_published_page_stale_by_an_asset_alone_is_named_and_fails_nothing(
     [found] = findings(root)
     assert (found["label"], found["severity"]) == ("current-copy-stale-by-asset", "warning")
     assert PIECE in found["message"] and f"the asset `{BADGE}` changed" in found["message"]
+
+
+def test_a_page_file_of_two_sizes_stale_by_an_asset_alone_asks_for_attention(
+    tmp_path: Path,
+) -> None:
+    root = on_two_devices(tmp_path)
+    assert findings(root) == []
+
+    place(root, BADGE, "progressive.jpg")
+
+    [found] = findings(root)
+    assert (found["label"], found["severity"]) == ("current-copy-stale-by-asset", "warning")
+    assert f"the asset `{BADGE}` changed" in found["message"]
+
+    done(export, root, PIECE)
+    assert findings(root) == []
+    [page] = (root / EXPORTS).glob("*.v2.*.html")
+    changed = embedded(at(root, BADGE).read_bytes(), "jpeg")
+    assert all(changed in pictures for pictures in pictures_by_size(page).values())
 
 
 def test_a_page_stale_by_a_drawing_names_its_picture_too_and_fails_nothing(tmp_path: Path) -> None:

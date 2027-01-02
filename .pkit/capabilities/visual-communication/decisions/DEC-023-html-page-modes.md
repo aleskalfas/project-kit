@@ -1,6 +1,6 @@
 ---
 id: DEC-023
-title: One HTML file holds a page's modes at its size, and follows the reader's system
+title: One HTML file holds a page's modes at each size, and follows the reader's system
 status: accepted
 date: 2026-11-06
 author: Aleš Kalfas <kalfas.ales@gmail.com>
@@ -8,7 +8,7 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 > **Partially superseded by [visual-communication:DEC-095-brand-gradients].** Overturned: point 7's "A translucent fill stays", and that a line over such a fill may fade. Under forced colours, a box or an ellipse whose fill is translucent in some key draws no fill, and a sign takes what an opaque one does. The rest stands.
 
-**In plain terms:** for each language and size, one HTML file holds the modes a reader's system can name, and the page follows that system while it is open. It holds no control and no script, so a reader cannot pick a mode in the page. Each colour is a CSS custom property, and a mode is a set of their values at the file's own size. A switch changes colours and pictures, never the layout, and a window's width never changes the size. The viewing step sets a mode through the browser, and reads the real file. A page with no ground lies on the browser's own ground for that mode. Under forced colours its shapes take the reader's colours. A mode no system setting names takes a file of its own.
+**In plain terms:** for each language, one HTML file holds the modes a reader's system can name, and the page follows that system while it is open. It holds no control and no script, so a reader cannot pick a mode in the page. Each colour is a CSS custom property, and a mode is a set of their values at each size. A switch changes colours and pictures, never the layout, and a window's width picks among the sizes the file holds. The viewing step sets a mode through the browser, and reads the real file. A page with no ground lies on the browser's own ground for that mode. Under forced colours its shapes take the reader's colours. A value mode no system setting names takes a file of its own.
 
 ## Context
 
@@ -37,18 +37,18 @@ A small page in DEC-020's form held four keys over the foundations' two value ax
 
 ## Decision
 
-**A page file holds, for one language and one size, the modes a reader's signal names. Each is a set of values of CSS custom properties at that size. The browser picks among them from the reader's system. It holds no control and no script. The viewing step sets a mode through the browser. A mode no signal names takes a file of its own.**
+**A page file holds, for one language and each size a window tells apart, the modes a reader's signal names. Each is a set of values of CSS custom properties at that size. The browser picks among them from the reader's system. It holds no control and no script. The viewing step sets a mode through the browser. A value mode no signal names takes a file of its own.**
 
 ### 1. A file holds the modes a signal names, and takes the first key it serves
 
-- **What shares a file.** Combinations of modes share a file where they differ only in modes of the signal pairs its format reads (point 5). So a file serves one key over the size axes, called below the file's size. It serves one language too (DEC-020 point 4).
+- **What shares a file.** Combinations of modes share a file where they differ only in modes of the signal pairs its format reads (point 5), or in sizes it tells apart by the window's width. Below, *the file's size* is each size it holds. A file serves one language (DEC-020 point 4) (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 1).
 - **Any other mode** takes a file of its own in this format, drawn from the scene of the file's size.
-- **Its name.** An export names it as it names any file, with the extension `.html` and no page number. Its key is the first it serves, in the order a picture's variant takes ([visual-communication:DEC-004-brands-and-notations] point 3). So a piece of light and dark takes the default key, and its file at the phone's size takes the key that names the phone alone. A piece of dark alone takes dark's.
+- **Its name.** An export names it as it names any file, with the extension `.html` and no page number. Its key is the first it serves, in the order a picture's variant takes ([visual-communication:DEC-004-brands-and-notations] point 3). So a piece of light and dark takes the default key, and a file of the phone's size alone takes the key that names the phone alone (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 1). A piece of dark alone takes dark's.
 
 ### 2. A format that holds modes hands its renderer the keys in one call
 
-- **One call for each set of keys that share a file.** The renderer is handed the format, the scene, those keys, and each key's colours and pictures. The keys share the scene's size, so their colours are that size's. What it gives back keeps its form. Any other format's renderer is handed one key at a time.
-- **Its declaration names each such format,** with the signal pairs it reads. What hands the keys groups them by those pairs, read as data, and holds none of its own.
+- **One call for each set of keys that share a file.** The renderer is handed the format, the scene of each size, those keys, and each key's colours and pictures (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 1). Each key's colours are its own size's (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 1). What it gives back keeps its form. Any other format's renderer is handed one key at a time.
+- **Its declaration names each such format,** with the signal pairs it reads and the sizes it tells apart. What hands the keys groups them by those, each scene's width and whether its pages are fixed, all read as data, and holds none of its own (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 1).
 - **The seam's version rises once,** since this renderer must read something differently ([visual-communication:DEC-005-engine-and-plugins] point 8). The engine refuses a plugin on another version, so every declaration moves with it. No other renderer's output changes, so no other renderer's own version rises.
 
 ### 3. A paint is a custom property
@@ -60,29 +60,29 @@ A small page in DEC-020's form held four keys over the foundations' two value ax
 
 ### 4. The reader's system switches the page
 
-- **The page picks a mode by a reader's signals, and nothing else.** A reader switches a mode where their system or browser sets it, and the open page repaints.
+- **The page picks a value mode by a reader's signals, and nothing else** (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 2). A reader switches a mode where their system or browser sets it, and the open page repaints.
 - **No control, and no script.** So a renderer adds nothing to the scene, and no words, reading order or focus order arise.
-- **The plain rule is the first key's.** Each other key lies in a rule under the signals that part it from the first. A piece's keys are every combination of its modes (DEC-005 point 6), so a reader's signals always meet one key.
-- **A switch moves no frame.** The keys a file holds share its size, and a value axis moves nothing (DEC-004 point 2). So one scene serves them all. A page holds each key's pictures (point 8), so a switch changes colours and pictures (refinement per [visual-communication:DEC-097-svg-drawings] point 5).
+- **The plain rule is the first key's of each size** (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 1). Each other key lies in a rule under the signals that part it from the first. A piece's keys are every combination of its modes (DEC-005 point 6), so a reader's signals always meet one key.
+- **A switch moves no frame.** The keys of one size share its scene, and a value axis moves nothing (DEC-004 point 2) (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 1). So one scene serves them all. A page holds each key's pictures (point 8), so a switch changes colours and pictures (refinement per [visual-communication:DEC-097-svg-drawings] point 5).
 
 ### 5. A renderer's declaration ties a mode to its signal
 
 - **The tie lies in the declaration,** beside each format that holds modes, since a signal belongs to where a file is read. Computing a scene reads no pair, so a scene names no axis as light or dark.
 - **What it pairs, settled here once,** since [project-kit#2700](https://github.com/aleskalfas/project-kit/issues/2700) asks the same of a published copy. `colour-scheme`'s `light` and `dark` pair with the same values of `prefers-color-scheme`. `contrast`'s `standard` and `high` pair with `prefers-contrast`'s `no-preference` and `more`.
-- **A value axis alone.** Each combination of size-axis modes takes a scene and a file of its own. The size is the whole page's, so a rule on a window's width would put one size's colours on another's layout (DEC-021 points 6 and 8). The file holds none, and a narrow window shrinks the page (DEC-020 point 4).
+- **A value axis alone.** Each combination of size-axis modes takes a scene of its own (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 1). The size is the whole page's, so a rule on a window's width that changed values alone would put one size's colours on another's layout (DEC-021 points 6 and 8) (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 2). So the file's rule shows one size's pages whole, and a window narrower than they are shrinks them (DEC-020 point 4) (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 2).
 - **Each format reads the pairs its medium reaches.** The `html` format reads each of these. A new pair is a new version of its renderer, after a test.
 - **Not in the foundations.** They name no medium, so no library changes.
 
 ### 6. The step sets a mode through the browser
 
 - **By the browser's emulation of a key's signals.** A file holds no switch for the step, so the step reads what a reader's browser reads. It takes a key's signals from the declaration, and hands them to the browser's module, which knows no axis.
-- **Every key it draws, in the file's first start,** with no reload (DEC-020 point 5). A file holds every key point 1 gives it, whichever the caller picks. The step sets each signal the file reads, so the machine's light or dark plays no part. An image the browser draws in a *forced palette*, the colours a browser gives a page under forced colours, is a *forced image*. Forced images take a start of their own (refinement per [visual-communication:DEC-027-forced-colours-viewing] point 3).
+- **Every key it draws, in the first start of its size,** with no reload (DEC-020 point 5) (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 5). A file holds every key point 1 gives it, whichever the caller picks. The step sets each signal the file reads, so the machine's light or dark plays no part. An image the browser draws in a *forced palette*, the colours a browser gives a page under forced colours, is a *forced image*. Forced images take a start of their own (refinement per [visual-communication:DEC-027-forced-colours-viewing] point 3).
 - **Each read of the check for dropped text runs in each key drawn** (DEC-020 point 6), and in each forced palette drawn (refinement per [visual-communication:DEC-027-forced-colours-viewing]).
 - **The first read holds this too.** Its small page holds a mode for each signal the file reads, and the run stops if setting one does not repaint it, since those keys would then read as one (DEC-020 point 7).
 
 ### 7. A page with no ground lies on the browser's own ground
 
-- **The file names its schemes.** CSS's `color-scheme` names the scheme of each mode paired with `prefers-color-scheme`. The browser's ground then follows the mode, and the file sets no colour value around its pages (DEC-020 point 4). A keyline and a backdrop mix the browser's colours (refinement per [visual-communication:DEC-031-html-page-backdrop] point 3). In print each page lies on the browser's ground, and the file asks the browser to keep the colours of its pages and their keylines exactly, and nothing around them (refinement per [visual-communication:DEC-026-html-page-print] point 5).
+- **The file names its schemes.** CSS's `color-scheme` names the scheme of each mode paired with `prefers-color-scheme`. The browser's ground then follows the mode, and the file sets no colour value around its pages but their own ground (DEC-020 point 4) (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 4). A keyline and a backdrop mix the browser's colours (refinement per [visual-communication:DEC-031-html-page-backdrop] point 3). In print each page lies on the browser's ground, and the file asks the browser to keep the colours of its pages and their keylines exactly, and nothing around them (refinement per [visual-communication:DEC-026-html-page-print] point 5).
 - **No check reads that ground,** which differs between browsers. A file with no such mode names no scheme, so its page lies on the browser's default ground, white in the test. Only a person catches a light text that fades there.
 - **Under forced colours,** one rule of the file gives each line, stroke and arrowhead the reader's text colour. A fill opaque in every key the file holds takes the reader's background colour, with an edge in that text colour. For a fill with no stroke of its own, the edge lies inside the fill: a shape that SVG's own attributes can draw inset takes the text colour under the same shape inset in the background colour, and any other is clipped to its own shape. The browser colours the text itself, and each line lies on a ground the file draws in the reader's background colour, beneath all the lines of its run of texts, and takes no backplate (refinement per [visual-communication:DEC-039-forced-colours-grounds-and-edges] points 1 and 4). The backdrop and each fixed page take the reader's background colour, and the keyline the reader's text colour (refinement per [visual-communication:DEC-031-html-page-backdrop] point 3). No box's shadow is drawn (refinement per [visual-communication:DEC-098-box-shadow] point 5). A 3D scene's picture that draws a title is not shown, and the title is painted (refinement per [visual-communication:DEC-099-made-scenes] points 3 and 4). Glass counts as its plain colour (refinement per [visual-communication:DEC-100-glass-role] point 3).
 - **A translucent fill stays.** A line over it, or over a picture, may fade.

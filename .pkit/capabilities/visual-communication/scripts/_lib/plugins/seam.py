@@ -51,8 +51,10 @@ from typing import Any
 #: 12 since an image's picture may run past each side of its frame, `overhang`, and a text may name
 #: the image whose picture draws it, `drawn-by` (visual-communication DEC-099 points 3 and 4); and
 #: since a colour may hold the brand's glass beside its plain colour, `glass`, a blur in px and a
-#: tint (visual-communication DEC-100 point 3).
-SEAM_VERSION = 12
+#: tint (visual-communication DEC-100 point 3). 13 since a renderer of a format that holds modes
+#: is handed, by key, the scene that serves each, `scenes`, as one file may hold the sizes a
+#: window's width tells apart (visual-communication DEC-102 point 1).
+SEAM_VERSION = 13
 
 RENDERER = "renderer"
 PRODUCER = "producer"
@@ -76,7 +78,8 @@ class Loss:
     - `did`: what the plugin did instead, one of `OUTCOMES`.
     - `why`: why, in plain words.
     - `key`: the key of the one combination it holds in, where a renderer's file holds
-      several (DEC-023 point 8); None for every other loss, which no field adds.
+      several (DEC-023 point 8). None for a loss in every one of them, and for every other
+      loss, which no field adds.
     """
 
     plugin: str

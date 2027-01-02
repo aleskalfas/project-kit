@@ -95,7 +95,7 @@ def scene(*children: dict[str, Any], width: float = 200, height: float = 100) ->
         "lock": {"foundations": "1.0.0"},
         "language": "en",
         "size-key": "default",
-        "seam": 12,
+        "seam": 13,
         "pages": ["figure"],
         "children": [page],
     }
@@ -648,11 +648,14 @@ def test_it_is_shipped_through_the_seam_as_plain_data() -> None:
 
 
 #: Each plugin the capability ships, with its own version.
-SHIPPED = {"svg": "1.9.0", "pdf": "1.10.0", "html": "1.14.0", "css": "1.0.0", "json": "1.0.0"}
+SHIPPED = {"svg": "1.9.0", "pdf": "1.10.0", "html": "1.15.0", "css": "1.0.0", "json": "1.0.0"}
 
 
 def test_the_seam_rose_once_and_every_shipped_plugin_reads_it_at_its_own_version() -> None:
-    """The seam's version rose to 12 for a picture that runs past its frame and a title a picture
+    """The seam's version rose to 13 for the scene that serves each key, which a renderer of a
+    format that holds modes is handed by the key (DEC-102 point 1): the HTML renderer came to
+    draw a size for each window, so its version rose, and what the others write is as it was, so
+    theirs stand. It rose to 12 for a picture that runs past its frame and a title a picture
     draws (DEC-099 points 3 and 4): each renderer came to read both, so its version rose, and the
     code writers read no scene, so theirs stand. It rose to 10 for a colour's gradients, which
     come with a scene's values, and a line's mark that it can carry none (DEC-095 points 3 and
@@ -666,9 +669,9 @@ def test_the_seam_rose_once_and_every_shipped_plugin_reads_it_at_its_own_version
     engine mapped into its frame (DEC-036 points 1 and 7). Each renderer came to draw them, so
     its version rose; the code writers read no scene, so theirs stand. It rose to 6 for the
     physical size of the piece's top, which the scene's root holds (DEC-034 point 3)."""
-    assert seam.SEAM_VERSION == 12
+    assert seam.SEAM_VERSION == 13
     declared = {name: seam.declaration(name) for name in SHIPPED}
-    assert {name: each["seam"] for name, each in declared.items()} == dict.fromkeys(SHIPPED, 12)
+    assert {name: each["seam"] for name, each in declared.items()} == dict.fromkeys(SHIPPED, 13)
     assert {name: each["version"] for name, each in declared.items()} == SHIPPED
     assert set(SHIPPED) <= set(seam.names())
 

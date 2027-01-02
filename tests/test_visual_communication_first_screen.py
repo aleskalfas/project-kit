@@ -392,13 +392,19 @@ def html_site(tmp_path: Path, **sizes: Any) -> Path:
     return root
 
 
+def width_of(pages: Mapping[str, Mapping[str, Any]]) -> float:
+    """The width of a size, its widest page's."""
+    return max(page["width"] for page in pages.values())
+
+
 def drawn_through(root: Path, drawing: Browser) -> None:
-    """Each page file's pages were handed to the browser with the regions of each first screen,
-    cut at the scale the file was drawn at, and the report names an image of each region in
-    order, with its band where the first screen has more than one."""
+    """The pages of each size of a page file were handed to the browser with the regions of each
+    first screen, cut at the scale that size was drawn at, and the report names an image of each
+    region in order, with its band where the first screen has more than one."""
     report, pages = html_report(root, SITE), pages_at(root)
     for call in drawing.calls:
-        key = call["name"].removeprefix(f"{SITE}.en.").removesuffix(".html")
+        [held] = [entry["keys"] for entry in report["page-files"] if entry["file"] == call["name"]]
+        [key] = [key for key in held if width_of(pages[size_of(root, key)]) == call["width"]]
         size = size_of(root, key)
         for handed in call["pages"]:
             page = next(each for each in pages[size].values() if each["id"] == handed.id)
@@ -432,7 +438,13 @@ def test_through_a_browser_the_first_screen_is_drawn_at_each_size_at_the_file_s_
     assert any("band" in image for image in screens_in(through_html, "tall"))
     assert screens_in(through_html, "short") == []
     assert run_look(root, SITE, "--every-key", "--renderer", "svg").returncode == 0
-    assert through_html[viewing.SCREENS] == report_of(root, SITE)[viewing.SCREENS]
+    through_svg = report_of(root, SITE)
+    # The HTML renderer's run goes file by file, and the projector's file is its own.
+    html_screens, svg_screens = (
+        sorted(report[viewing.SCREENS], key=lambda each: (each["key"], each["number"]))
+        for report in (through_html, through_svg)
+    )
+    assert html_screens == svg_screens
 
 
 def test_through_a_browser_a_first_screen_too_tall_for_one_image_is_cut_as_a_page_is(

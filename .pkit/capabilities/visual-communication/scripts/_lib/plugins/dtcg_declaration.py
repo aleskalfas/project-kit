@@ -30,7 +30,7 @@ DECLARATION = {
     "name": "dtcg",
     "kind": "code-writer",
     "version": "1.0.0",
-    "seam": 12,
+    "seam": 13,
     "module": "dtcg",
     "forms": [1],
     "kinds": ["color", "dimension", "fontFamily", "fontWeight", "number", "typography"],

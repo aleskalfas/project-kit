@@ -1,0 +1,6 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Changed
+body: >
+  One page file shows each window the size that fits it (DEC-102). A piece exported as `html` for a desktop, a tablet or a phone makes one file, named by the first key it serves, and no file of its own for the phone: the file left at a published place by an earlier export is named as left behind, so link the desktop's file in its place. A size shows from three quarters of its width up, with no script, and a search or a selection reaches only the drawing shown. A `projector`, a deck's slides and the later of two equally wide sizes keep files of their own. On a screen a page now scales whole, so a phone's smallest text size no longer pushes a label out of its button, and the page's own ground carries on below and beside it. `pkit visual look` draws each size in a window of its own width, and stops where two sizes lie too close for that. The seam between the engine and its plugins is at version 13, and the HTML renderer at 1.15.0.

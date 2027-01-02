@@ -73,7 +73,7 @@ def switched(
 ) -> Any:
     """`drawn` as switching files that hold `keys`, in their order."""
     return svg.render(
-        drawn,
+        scenes=dict.fromkeys(keys, drawn),
         form=MODES,
         keys=keys,
         colours={key: COLOURS_OF[key] for key in keys},
@@ -341,7 +341,7 @@ def test_it_refuses_what_no_switching_file_can_hold(
 ) -> None:
     with pytest.raises(ValueError) as raised:
         svg.render(
-            SHAPES,
+            scenes=dict.fromkeys(keys, SHAPES),
             form=form,
             keys=keys,
             colours=dict.fromkeys(keys, COLOURS),

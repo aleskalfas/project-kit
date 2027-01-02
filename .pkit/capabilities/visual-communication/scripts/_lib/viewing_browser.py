@@ -8,10 +8,13 @@ pays nothing for it. What it asks of a page it asks in JavaScript, which the bro
 
 - **One start serves one file.** The pages share the one device scale the caller gives,
   set by the browser's own flag, since an emulated scale leaves HTML text on whole pixels. The
-  window holds each page at its own size: it is as wide as the widest page, with the
-  renderer's declared gutter on each side, so no page shrinks where the file shows fixed pages
-  on a backdrop (DEC-031 point 5). It widens so for every file, and needs no knowledge of
-  which pages are fixed.
+  window holds each page at its own size: it is as wide as the size drawn, which the caller
+  gives, or else as the widest page, with the renderer's declared gutter on each side, so no
+  page shrinks where the file shows fixed pages on a backdrop (DEC-031 point 5). It widens so
+  for every file, and needs no knowledge of which pages are fixed.
+- **The size shown.** A file may hold a drawing for each of several sizes, of which a window
+  shows one (DEC-102 point 2). A start draws one size, in the window that shows it, and reads
+  only the pages the window shows, since two sizes' pages may share their trace ids.
 - **One page an image.** Each image is cut to its page, or to a band of it, so the keyline
   and the backdrop around a fixed page lie outside every image.
 - **Regions.** A page the caller hands with regions of its height, its bands, is drawn as an
@@ -99,7 +102,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from _lib import islands, meets
+from _lib import islands, meets, page_scaling
 from _lib.chromium import FORCING, SETTLE, START_SECONDS, Started, Stopped, find, running
 from _lib.plugins import html_declaration
 
@@ -177,8 +180,8 @@ STRENGTH = ("CanvasText", "Canvas")
 INK_TRIES = 3
 
 
-#: The document's pages, each with its place and its texts, once its faces have settled. Each
-#: span holds its place in the document, for the calls that name a span by it, its em, and
+#: The pages the document shows, each with its place and its texts, once its faces have settled.
+#: Each span holds its place in the document, for the calls that name a span by it, its em, and
 #: where the browser paints it: its z-index, its text's, and its place among the document's
 #: elements. Each page holds its parts, each shape of a layer and each line's ground with a
 #: box, in the same order, each box widened for a stroke and its arrowheads.
@@ -188,6 +191,12 @@ READ = """async (marks) => {
     (list.match(/"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'|[^,\\s][^,]*/g) || []).map(bare);
   const key = (family, weight) =>
     `${family.toLowerCase()} ${{normal: '400', bold: '700'}[weight] || weight}`;
+  // How much of its own size the browser paints an element at, its page scaled whole.
+  const painted = (element) => {
+    const sheet = element.closest(`[${marks.scaled}]`);
+    const own = sheet ? sheet.offsetWidth : 0;
+    return own ? sheet.getBoundingClientRect().width / own : 1;
+  };
   const box = (element) => {
     const {left, top, width, height} = element.getBoundingClientRect();
     return {x: left + scrollX, y: top + scrollY, width, height};
@@ -238,11 +247,12 @@ READ = """async (marks) => {
       family: families[0] || '',
       weight: style.fontWeight,
       face: families.some((family) => loaded.has(key(family, style.fontWeight))),
-      em: parseFloat(style.fontSize) || 0,
+      em: (parseFloat(style.fontSize) || 0) * painted(span),
       order: order(span),
     };
   };
-  return within(document, marks.page).map((page) => ({
+  const pages = within(document, marks.page).filter((page) => page.getClientRects().length);
+  return pages.map((page) => ({
     ...box(page),
     id: page.getAttribute(marks.page),
     texts: within(page, marks.text).map((text) => ({
@@ -263,8 +273,8 @@ GROUND = """(marks, ground, alone) => {
   const style = document.getElementById(alone) || document.createElement('style');
   style.id = alone;
   style.textContent = `
-    [${marks.layer}], [${marks.ground}], [${marks.sign}], [${marks.span}]:not([${alone}]) {
-      visibility: hidden !important}
+    [${marks.layer}], [${marks.ground}], [${marks.sign}], [${marks.span}]:not([${alone}]),
+    [${marks.gap}] {visibility: hidden !important}
     [${marks.span}] {background: none !important}
     [${marks.span}]::before {display: none !important}
     html, body, [${marks.page}] {background: ${ground} !important}`;
@@ -652,12 +662,14 @@ def draw(
     *,
     signals: Mapping[str, Sequence[str]] | None = None,
     modes: Sequence[Mapping[str, str]] = ({},),
+    width: float | None = None,
 ) -> Drawing:
     """The page file `file` through `browser`, in one start: for each of `modes`, in order, an
     image of each of `pages`, or of each region of one handed with its regions, at `scale`
     device pixels to a px, and what the four reads named.
     `signals` names each signal the file reads, with the values it may take, the first a
-    reader's with no preference; each mode sets every one of them. The browser's profile lies
+    reader's with no preference; each mode sets every one of them. `width` is the width of the
+    size drawn, the widest of `pages` by default. The browser's profile lies
     under `folder`, which is made where it is missing, and which keeps nothing of this run.
     Raises Stopped, and gives no image, where a browser did not draw it all; ValueError where a
     mode does not set every signal named, or sets another."""
@@ -665,7 +677,8 @@ def draw(
     for mode in modes:
         if set(mode) != set(read):
             raise ValueError(f"a mode sets {sorted(mode)}, and the file reads {sorted(read)}")
-    return _start(file, pages, scale, browser, folder, read, [("", mode) for mode in modes])
+    drawn = [("", mode) for mode in modes]
+    return _start(file, pages, scale, browser, folder, read, drawn, width=width)
 
 
 def draw_forced(
@@ -676,6 +689,7 @@ def draw_forced(
     folder: Path,
     *,
     signals: Mapping[str, Sequence[str]] | None = None,
+    width: float | None = None,
 ) -> Drawing:
     """The page file `file` through `browser` in each forced palette of `PALETTES`, in their
     order, in a start of its own: the browser's flag forces its colours (`FORCING`), and each
@@ -683,9 +697,9 @@ def draw_forced(
     the file opened once, at `scale`, an image of each of `pages` or of each of its regions,
     and the four reads, in each palette. Its first read checks that the palette reached the
     text, and that each palette is what its name says (DEC-027 points 3 and 4).
-    `signals` names each signal the file reads, as `draw`'s does. Raises Stopped, and gives no
-    image, where a browser did not draw it all; ValueError where a palette does not set a
-    signal the file reads."""
+    `signals` names each signal the file reads, and `width` is the size's, as `draw`'s are.
+    Raises Stopped, and gives no image, where a browser did not draw it all; ValueError where a
+    palette does not set a signal the file reads."""
     read = dict(signals or {})
     for palette in PALETTES:
         if not set(read) <= set(palette.signals):
@@ -694,7 +708,7 @@ def draw_forced(
                 f"file reads {sorted(read)}"
             )
     modes = [(palette.name, {**palette.signals, **FORCED}) for palette in PALETTES]
-    return _start(file, pages, scale, browser, folder, read, modes, forced=True)
+    return _start(file, pages, scale, browser, folder, read, modes, forced=True, width=width)
 
 
 def _start(
@@ -707,19 +721,21 @@ def _start(
     modes: Sequence[tuple[str, Mapping[str, str]]],
     *,
     forced: bool = False,
+    width: float | None = None,
 ) -> Drawing:
     """One start of `browser` that draws `file` in each of `modes`, each the name of the forced
     palette it is, empty for none, with the signals it sets. `forced` is whether the start
     forces the browser's colours. The browser's profile lies under `folder`, which is made where
     it is missing, and which keeps nothing of this run."""
-    with running(browser, folder, window_width(pages), scale, forced=forced) as started:
+    widest = max(page.width for page in pages) if width is None else width
+    with running(browser, folder, window_width(widest), scale, forced=forced) as started:
         return _drawn(started, started.place, file, pages, signals, modes, forced)
 
 
-def window_width(pages: Sequence[Page]) -> float:
-    """The width of the window that holds each of `pages` at its own size: the widest, with
-    the gutter on each side (DEC-031 point 5)."""
-    return max(page.width for page in pages) + 2 * GUTTER
+def window_width(width: float) -> float:
+    """The width of the window that holds each page of a size `width` px wide at its own size:
+    that width, with the gutter on each side (DEC-031 point 5, DEC-102 point 5)."""
+    return width + 2 * GUTTER
 
 
 def _drawn(
@@ -993,7 +1009,7 @@ def _room_sheet(found: Sequence[Mapping[str, Any]], room: int) -> str:
     return (
         f"body{{width:{widest}px!important;padding:{room}px!important;margin:0!important}}"
         f"{page}{{margin:0 auto!important;outline:none!important}}"
-        f"{page}+{page}{{margin-top:{2 * room}px!important}}"
+        f"{page}~{page}{{margin-top:{2 * room}px!important}}"
     )
 
 
@@ -1090,6 +1106,8 @@ def _lost(
         images: dict[str, list[str]] = {held: [] for held in pages}
         for draw in draws:
             started.ask(STYLE, DRAW_STYLE, draw)
+            # A picture taken before the page paints the draw shows the draw before it.
+            started.ask(SETTLE)
             for held, clip in clips.items():
                 images[held].append(base64.b64encode(started.picture(clip)).decode("ascii"))
         for held, spans in pages.items():
@@ -1333,7 +1351,7 @@ PLANTED_SHEET = "".join(
     (
         "body{margin:0}",
         f"[{MARKS['page']}]{{position:relative;container-type:inline-size;margin:0 auto}}",
-        f"[{MARKS['page']}]+[{MARKS['page']}]"
+        f"[{MARKS['page']}]~[{MARKS['page']}]"
         f"{{margin-top:{html_declaration.DECLARATION['pages']['gap']}px}}",
         f"[{MARKS['layer']}]{{position:absolute;left:0;top:0;width:100%;height:100%;"
         "pointer-events:none}",
@@ -1346,6 +1364,7 @@ PLANTED_SHEET = "".join(
         f"border-radius:inherit;background:var({RUN_GROUND})}}",
         f"[{MARKS['ground']}]{{position:absolute;top:0;display:none;pointer-events:none}}",
         "[data-inset]{display:none}",
+        page_scaling.SCALED_SHEET,
     )
 )
 
@@ -1987,7 +2006,8 @@ def _planted_page(
             grounds.append(_planted_grounds(each))
             texts.append(_planted_text(each, forced))
     written += [*grounds, *texts]
-    return f'<div {MARKS["page"]}="{trace}" style="{size}">{"".join(written)}{after}</div>'
+    sheet = page_scaling.scaled(str(PLANTED_WIDTH), str(height), "".join(written) + after)
+    return f'<div {MARKS["page"]}="{trace}" style="{size}">{sheet}</div>'
 
 
 def _planted_text(laid: _Laid, forced: bool) -> str:

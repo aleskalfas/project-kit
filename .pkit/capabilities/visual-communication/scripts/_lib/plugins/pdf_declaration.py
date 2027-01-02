@@ -49,7 +49,7 @@ DECLARATION = {
     "name": "pdf",
     "kind": "renderer",
     "version": "1.10.0",
-    "seam": 12,
+    "seam": 13,
     "module": "pdf",
     "about": "A PDF file for each language and combination of modes, its pages in order.",
     "profile": "default",

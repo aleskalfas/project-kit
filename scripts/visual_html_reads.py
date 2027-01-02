@@ -639,7 +639,7 @@ def written(html_tests: ModuleType, scene: Any, face: Path, mode: str) -> bytes:
     light key otherwise."""
     key, combination = (DARK, html_tests.DARK) if mode == DARK else (KEY, html_tests.LIGHT)
     return html_tests.html.render(
-        scene,
+        scenes={key: scene},
         form="html",
         keys={key: combination},
         colours={key: html_tests.COLOURS},

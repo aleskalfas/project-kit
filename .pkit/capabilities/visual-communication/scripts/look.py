@@ -35,9 +35,10 @@ wide for its smallest text to read among it. See `_lib/viewing.py`.
 - **The HTML renderer's pages** are drawn by a browser of the Chromium family: the one the
   capability's configuration names under `browser`, or else the first found where Chrome
   and Chromium install themselves. No flag and no environment variable names one. A page
-  file holds the modes a reader's signal names, and each key picked is drawn out of the file
-  that holds it, its signals set through the browser. Each page file lies beside the images,
-  for a person to open in their own browser.
+  file holds the modes a reader's signal names, at each size a window's width tells apart. Each
+  key picked is drawn out of the file that holds it, its signals set through the browser, in a
+  start for each size, whose window shows that size (DEC-102 point 5). Each page
+  file lies beside the images, for a person to open in their own browser.
 - **Under forced colours,** with `--forced-colours`, the browser also draws each page file
   in its two forced palettes, light and dark, in a second start under its own flag that
   forces its colours. Each palette shows the key the file holds for the signals the browser
@@ -63,11 +64,13 @@ Exit codes:
      it was. Or a write failed: it names the file, and every file is as it was before the
      run, or each it could not put back is named
   2  usage error
-  3  stopped: no browser ran, or one stopped part way, or the first read of either start
-     failed. The HTML renderer's folder holds the page files and a report that says what
-     stopped it, and no image. It names the ways on: a build pipeline's drawings, the same look
-     run by a person outside any sandbox, and the SVG renderer's pages (DEC-024 point 4), and
-     where the start that forces the browser's colours stopped, a run without them
+  3  stopped: no browser ran, or one stopped part way, or the first read of either start failed, or
+     two sizes of one page file lie too close for a window to show the smaller. The HTML
+     renderer's folder holds the page files and a report that says what stopped it, and no image.
+     It names the ways on: a build pipeline's drawings, the same look run by a person outside any
+     sandbox, and the SVG renderer's pages (DEC-024 point 4), and where the start that forces the
+     browser's colours stopped, a run without them. Two sizes too close are mended in the brand's
+     widths or the sizes the piece names, and no other run draws them
 """
 
 from __future__ import annotations

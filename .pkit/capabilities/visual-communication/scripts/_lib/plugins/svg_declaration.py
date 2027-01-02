@@ -70,7 +70,7 @@ DECLARATION = {
     "name": "svg",
     "kind": "renderer",
     "version": "1.9.0",
-    "seam": 12,
+    "seam": 13,
     "module": "svg",
     "about": (
         "An SVG file for each page, language and combination of modes, or, as `svg-modes`, "

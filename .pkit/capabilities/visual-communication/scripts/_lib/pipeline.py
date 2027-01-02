@@ -22,8 +22,8 @@ reads through an `Env` (`env.py`). This module builds the real one from a projec
   computes one scene for each language and each key over the size axes the piece names
   (DEC-005 point 6), each reading the brand's roles at its key (`ProjectEnv.at`), and draws
   each combination from the scene of its key (`drawn`). A format that holds modes takes the
-  combinations of one file in one call, grouped by the signal pairs its renderer declares
-  (`files_of`, DEC-023 points 1 and 2).
+  combinations of one file in one call, grouped by the signal pairs and the sizes its
+  renderer declares (`shared_files.files_of`, DEC-023 points 1 and 2, DEC-102 point 1).
 - **A library version checked alone** is read through `LibraryEnv`, an `Env` that no
   piece or brand stands behind: components from a combination of library versions, and
   roles from their declarations alone (DEC-008 point 1, DEC-010 point 9).
@@ -75,6 +75,7 @@ from _lib import (
     places,
     records,
     resolver_modes,
+    shared_files,
     tokens,
     values,
 )
@@ -2086,10 +2087,11 @@ def drawn(
     there (DEC-098 point 5).
 
     A format the renderer's declaration names under `holds-modes` takes its keys in one call
-    for each file, grouped by the signal pairs it names there (`files_of`, DEC-023 points 1
-    and 2), each key with its combination, colours and pictures. A file holds every key its
-    group gives it, whichever `keys` asks for. Any other format's renderer is handed one key at
-    a time.
+    for each file, grouped by the signal pairs it names there and the sizes it names under
+    `holds-sizes` (`shared_files.files_of`, DEC-023 points 1 and 2, DEC-102 point 1), each key
+    with its scene, combination, colours and pictures. A file holds every key its group gives
+    it, whichever `keys` asks for, of the scenes `results` holds. Any other format's renderer is
+    handed one key at a time.
 
     `preview`, the piece's name, is handed only where it is given, to a renderer that draws
     one key at a time and marks its file a preview of that piece in the file's own data, as
@@ -2098,23 +2100,29 @@ def drawn(
     implementation = seam.implementation(renderer)
     pairs = declared.get("holds-modes", {}).get(renderer if form is None else form)
     asked = project.keys if keys is None else list(keys)
+    sizes = declared.get("holds-sizes", {}).get(renderer if form is None else form)
     combinations = dict(zip(project.keys, project.combinations, strict=True))
-    if pairs is None:
-        groups = [(key,) for key in asked]
-    else:
-        held = files_of(project.combinations, project.brand.axes, pairs)
-        groups = [group for group in held if any(key in asked for key in group)]
     document = project.values()
     beside = project.beside_colours()
     scenes = {
         (language, result.scene.size_key): result.scene.to_dict() for language, result in results
     }
     for language in dict.fromkeys(language for language, _ in results):
+        serving = {
+            key: scene
+            for key in project.keys
+            if (scene := scenes.get((language, project.size_key(key)))) is not None
+        }
+        if pairs is None:
+            groups = [(key,) for key in asked if key in serving]
+        else:
+            widths = {key: shared_files.page_width(scene) for key, scene in serving.items()}
+            served = [combinations[key] for key in serving]
+            held = shared_files.files_of(served, project.brand.axes, pairs, sizes, widths)
+            groups = [group for group in held if any(key in asked for key in group)]
         for group in groups:
-            scene = scenes.get((language, project.size_key(group[0])))
-            if scene is None:
-                continue
             if pairs is None:
+                scene = serving[group[0]]
                 marked = {} if preview is None else {"preview": preview}
                 made = implementation.render(
                     scene,
@@ -2127,15 +2135,15 @@ def drawn(
                 )
             else:
                 made = implementation.render(
-                    scene,
+                    scenes={key: serving[key] for key in group},
                     form=renderer if form is None else form,
                     keys={key: combinations[key] for key in group},
                     colours={
-                        key: gradients.handed(colours_at(document, key, scene, beside))
+                        key: gradients.handed(colours_at(document, key, serving[key], beside))
                         for key in group
                     },
                     font_file=project.brand.font_file,
-                    pictures={key: project.env.handed(scene, key) for key in group},
+                    pictures={key: project.env.handed(serving[key], key) for key in group},
                     shadows={key: project.brand.shadows_at(combinations[key]) for key in group},
                 )
             yield language, group, made
@@ -2147,36 +2155,6 @@ def _images(elements: Sequence[Mapping[str, Any]]) -> Iterator[Mapping[str, Any]
         if element.get("type") == "image":
             yield element
         yield from _images(element.get("children", []))
-
-
-def files_of(
-    combinations: Sequence[Mapping[str, str]],
-    axes: Mapping[str, tokens.Axis],
-    pairs: Mapping[str, Mapping[str, Any]],
-) -> list[tuple[str, ...]]:
-    """The keys of `combinations`, grouped by the file of a format that holds modes and reads the
-    signal pairs `pairs`, as a renderer's declaration names them (DEC-023 point 1). Combinations
-    share a file where they differ only in modes that `pairs` pairs with a reader's signal, on
-    axes of kind `value`. So a file serves one key over the size axes, and any other mode takes
-    a file of its own. Each file's keys come in key order, the first naming it, and the files
-    in the order of their first keys."""
-    shared: dict[tuple[tuple[str, str | None], ...], list[str]] = {}
-    for combination in combinations:
-        mark = tuple(
-            (axis, None if _paired(axis, mode, axes, pairs) else mode)
-            for axis, mode in sorted(combination.items())
-        )
-        shared.setdefault(mark, []).append(keys.key_of(combination, axes))
-    held = [tuple(sorted(group, key=keys.key_order)) for group in shared.values()]
-    return sorted(held, key=lambda group: keys.key_order(group[0]))
-
-
-def _paired(
-    axis: str, mode: str, axes: Mapping[str, tokens.Axis], pairs: Mapping[str, Mapping[str, Any]]
-) -> bool:
-    """Whether `mode` of `axis` pairs with a reader's signal: the axis is a value axis, and the
-    pairs name the mode. A size axis is the whole page's, so it never shares a file."""
-    return axes[axis].kind != "size" and mode in pairs.get(axis, {}).get("pairs", {})
 
 
 def preview_files(

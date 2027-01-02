@@ -7,9 +7,10 @@ DEC-018 points 1 to 4).
   each page, language and combination; `pdf` one file for each language and combination,
   which holds every page in order (`DOCUMENTS`). `html` makes one file for each language
   and each set of combinations that share a file, which holds every page in order: those
-  at one key over the size axes that differ only in modes a reader's signal names, as the
-  HTML renderer's declaration pairs them (`pipeline.files_of`, DEC-023 point 1). A
-  combination whose mode no signal names takes a file of its own. `svg-modes` makes one
+  that differ only in modes a reader's signal names, or in sizes a window's width tells
+  apart, as the HTML renderer's declaration names both (`shared_files.files_of`, DEC-023
+  point 1, DEC-102 point 1). A combination whose value mode no signal names, or of any other
+  size, takes a file of its own. `svg-modes` makes one
   switching file for each page, language and set of combinations that share one, grouped
   by the SVG renderer's pairs alike (DEC-018 points 1 and 2). A piece with no page in one
   of its languages is refused.

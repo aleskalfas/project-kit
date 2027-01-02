@@ -1238,9 +1238,10 @@ def test_a_page_file_takes_the_first_key_it_serves(
     assert files.shape_problems(reading.read_yaml(root / RECORD), "exports") == []
 
 
-def test_each_key_over_a_size_axis_takes_a_page_file_of_its_own_at_its_sizes_values(
+def test_a_desktop_and_a_phone_take_one_page_file_each_at_its_own_sizes_values(
     tmp_path: Path,
 ) -> None:
+    """The file is named by the desktop's key, and no file takes the phone's (DEC-102 point 1)."""
     root = drawing_project(
         tmp_path,
         picture=False,
@@ -1249,23 +1250,20 @@ def test_each_key_over_a_size_axis_takes_a_page_file_of_its_own_at_its_sizes_val
     )
     add_device(root, PHONE_GROUND)
     assert run(root, PIECE).returncode == 0
-    names = ["flow.v1.en.default.html", f"flow.v1.en.{PHONE}.html"]
-    assert exported(root) == names
-    desktop, phone = (root / FOLDER / name for name in names)
-    assert [page_file(path)[1:] for path in (desktop, phone)] == [
-        ("default", ["figure"], ["", "(prefers-color-scheme:dark)"]),
-        (PHONE, ["figure"], ["", "(prefers-color-scheme:dark)"]),
-    ]
-    widths = [
-        re.findall(r"width:min\(100%,([0-9.]+)px\)", path.read_text(encoding="utf-8"))
-        for path in (desktop, phone)
-    ]
-    assert widths == [["960"], ["480"]]
+    name = "flow.v1.en.default.html"
+    assert exported(root) == [name]
+    path = root / FOLDER / name
+    dark = "(prefers-color-scheme:dark)"
+    signals = ["(width>=720px)", dark, "(720px>width)", dark]
+    assert page_file(path)[1:] == ("default", ["figure", "figure"], signals)
+    text = path.read_text(encoding="utf-8")
+    assert re.findall(r"width:min\(100%,([0-9.]+)px\)", text) == ["960", "480"]
     black = "#000000"
-    assert [held["--background"] for _, held in page_values(phone.read_bytes())] == [black] * 2
-    assert black not in {held["--background"] for _, held in page_values(desktop.read_bytes())}
+    grounds = [held["--background"] for _, held in page_values(path.read_bytes())]
+    assert grounds[2:] == [black, black]
+    assert black not in grounds[:2]
     [version] = reading.read_yaml(root / RECORD)["versions"]
-    assert sorted(version["files"]) == names
+    assert list(version["files"]) == [name]
 
 
 def test_a_piece_on_no_size_axis_takes_one_page_file_for_each_language_whatever_its_modes(
@@ -2125,6 +2123,26 @@ def test_a_file_the_new_version_does_not_write_at_a_place_is_named_and_stays(
     assert f"left behind: {dark}: {LEFT}" in shown.stdout.splitlines()
     assert (root / dark).is_file()
     assert list(record_of(root)["current-copy"]["files"]) == [f"{PLACE}/flow.en.default.svg"]
+
+
+def test_a_phones_page_file_of_an_earlier_export_is_named_and_stays_at_the_place(
+    tmp_path: Path,
+) -> None:
+    """The desktop's file comes to hold the phone's size, so the run writes no file under the
+    phone's key, and names the one an earlier version wrote (DEC-102 point 1)."""
+    modes = {"device": ["desktop", "phone"]}
+    root = published(tmp_path, modes=modes, exports=["html"], **{"copy-place": PLACE})
+    add_device(root)
+    with pytest.MonkeyPatch.context() as before:
+        before.setitem(html_declaration.HOLDS_SIZES["html"], "device", ("desktop",))
+        assert run(root, PIECE).returncode == 0
+    desktop, phone = "flow.en.default.html", f"flow.en.{PHONE}.html"
+    assert copied(root, PLACE) == [desktop, phone]
+    shown = run(root, PIECE)
+    assert shown.returncode == 0, shown.stderr
+    assert f"left behind: {PLACE}/{phone}: {LEFT}" in shown.stdout.splitlines()
+    assert copied(root, PLACE) == [desktop, phone]
+    assert list(record_of(root)["current-copy"]["files"]) == [f"{PLACE}/{desktop}"]
 
 
 def test_a_file_a_person_removed_is_not_named(tmp_path: Path) -> None:

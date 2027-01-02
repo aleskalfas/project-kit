@@ -19,7 +19,7 @@ DECLARATION = {
     "name": "made-scene",
     "kind": "producer",
     "version": "1.0.0",
-    "seam": 12,
+    "seam": 13,
     "module": "made_scene",
     "declared-by": "component",
     "inputs": {
