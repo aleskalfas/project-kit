@@ -139,6 +139,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/saved_models.py
         - .pkit/capabilities/visual-communication/scripts/_lib/three_pins.py
         - .pkit/capabilities/visual-communication/scripts/_lib/shut_browser.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scene_outputs.py
         - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/draw.js
         - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/save.js
         - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/objects.js
@@ -1583,7 +1584,7 @@ A brand may give one of its colours as *glass*: a box painted with it lets what 
 ```
 
 - **A brand that gives none** takes the role's default, `{surface}`, so what names it is drawn as any surface. The neutral brand gives none.
-- **The `glass` key holds both,** and nothing more. The `blur` is a length, never below 0, as CSS's `blur` takes it. The `tint` is a see-through colour. Either may alias another token.
+- **The `glass` key holds both,** and nothing more. The `blur` is a length, never below 0. The `tint` is a see-through colour. Either may alias another token.
 - **The plain colour is opaque.** It stands wherever nothing blurs, and a text on the glass is measured on it ([Brands, tokens and contrast](checks.md#brands-tokens-and-contrast)). So choose one near what the glass shows over the page's own ground.
 - **No other token holds the key,** and the token that holds it holds no gradient. Nor does it take one from a colour it aliases.
 - **An alias carries it.** Where a brand gives a colour family's fill, a library's role or a component token as an alias of `family.glass`, what that paints is glass too. A token that aliases it and holds a `gradient` of its own takes the gradient instead. A step of an order is a mix of its two ends, and never glass.
