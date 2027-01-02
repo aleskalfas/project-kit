@@ -253,7 +253,8 @@ def test_on_paper_a_heading_stays_with_what_it_is_of(opens: Opens, cafe: str) ->
         "[getComputedStyle(e).breakAfter, getComputedStyle(e.parentNode).display, "
         "getComputedStyle(e.closest('.sketch-layers-evidence')).display])"
     )
-    # In a grid, the words that open a list are not kept with the row after them; in a column they are.
+    # In a grid, the words that open a list are not kept with the row after them. In a column they
+    # are.
     assert looks and {tuple(each) for each in looks} == {("avoid", "flex", "flex")}
 
 
