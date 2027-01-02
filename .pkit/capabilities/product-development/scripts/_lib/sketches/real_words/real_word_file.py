@@ -28,7 +28,6 @@ LEVEL = "level"
 KNOWN = "known"
 ON = model.USED_THINGS
 DISAGREES_WITH = "disagrees-with"
-ALSO_CONTESTED = "also-contested"
 OTHER_SIDE = "other-side"
 
 
@@ -113,7 +112,7 @@ def _line(line: Line, offers: Offers) -> dict[str, Any]:
         **({LEVEL: line.level, KNOWN: line.known} if line.level else {}),
         SAYS: line.words,
         **({DISAGREES_WITH: against} if against else {}),
-        **({ALSO_CONTESTED: True} if line.also_contested else {}),
+        **({brought.ALSO_CONTESTED: True} if line.also_contested else {}),
         **({brought.SURE: brought.sure_data(line.said.sure)} if line.said.sure else {}),
     }
 
@@ -159,7 +158,7 @@ def _lines(value: object, thing: str) -> tuple[Kept, ...]:
             known=_text(each, KNOWN),
             on=frozenset(map(str, as_list(each.get(ON)))),
             disagrees_with=frozenset(map(str, as_list(each.get(DISAGREES_WITH)))),
-            also_contested=each.get(ALSO_CONTESTED) is True,
+            also_contested=each.get(brought.ALSO_CONTESTED) is True,
             other_side=each.get(OTHER_SIDE) is True,
             entry=each,
         )

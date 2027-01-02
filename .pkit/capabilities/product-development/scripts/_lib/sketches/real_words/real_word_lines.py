@@ -11,6 +11,7 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from _lib.common.phrasing import count
 from _lib.common.plain_text import one_line
 from _lib.real_use.places import field_place_lines, field_places
+from _lib.real_use.takes_after import said_alike
 from _lib.real_use.takes_after import takes_after_brought as brought
 from _lib.real_use.takes_after.field_said import Said
 from _lib.records.shaping.shaping_writes import quoted
@@ -20,9 +21,6 @@ from _lib.sketches.real_words.real_word_file import Kept, KeptOf
 #: The flags that name lines to bring too, and lines to drop.
 ALSO_FLAG = "--real-also"
 WITHOUT_FLAG = "--real-without"
-
-#: What stands beside a line where another statement that says the same is contested.
-_ALSO_CONTESTED = "another statement that says the same is contested"
 
 #: What writes the field place a real thing stands at.
 _WRITE_IT = "`pkit product place draft`"
@@ -116,7 +114,11 @@ def _told(line: Line) -> str:
 
 
 def _beside(sure: Sequence[str], also_contested: bool, known: str) -> list[str]:
-    return [*sure, *([_ALSO_CONTESTED] if also_contested else []), *([known] if known else [])]
+    return [
+        *sure,
+        *([said_alike.ALSO_CONTESTED] if also_contested else []),
+        *([known] if known else []),
+    ]
 
 
 def _sure(said: Said) -> list[str]:

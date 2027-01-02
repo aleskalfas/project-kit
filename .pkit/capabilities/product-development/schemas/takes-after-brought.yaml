@@ -16,6 +16,7 @@
 #     its models in words, where the link does not name them. `goes-against` is `true` where the
 #     person was told that it goes against what they said to take, or the element's words. `sure` says
 #     how sure it was: its `state`, on how many `sites`, and how many passages were `unread` for it.
+#     `also-contested` is `true` where another statement that says the same was contested.
 #     `asked` and `question` name the question it answers, where one was named. What the person left
 #     out of a part, though that would mislead, follows the lines of that `part`, in the guide's
 #     words, under `left-out`. A question nothing answers has `nothing` in place of words:

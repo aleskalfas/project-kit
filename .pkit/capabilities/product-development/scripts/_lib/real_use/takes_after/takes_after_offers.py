@@ -5,18 +5,19 @@ their stead. Those the link means may come as they are, and one of another model
 the models meant leave open. Nothing else of a field place is ever offered: no source, no passage,
 no guess and nothing a finding claims. A question kept there is told beside them, and never brought.
 
-Each is told by a name taken from what it says. So a name given once the field changed leads to
-nothing, and never to words the person was not shown."""
+Each is told by a name taken from what it says, and those that say the same are one (`said_alike`).
+One of them that is held back takes no other with it. So a name given once the field changed leads
+to nothing, and never to words the person was not shown."""
 
 from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterator
-from dataclasses import dataclass
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, replace
 
 from _lib.real_use.models.field_models import Mention
-from _lib.real_use.takes_after import field_open, field_said
+from _lib.real_use.takes_after import field_open, field_said, said_alike
 from _lib.real_use.takes_after.field_open import OpenQuestion
 from _lib.real_use.takes_after.field_said import Field, Said
 from _lib.real_use.takes_after.takes_after import Link
@@ -29,7 +30,8 @@ _TOLD = 6
 class Offered:
     """A statement a request may bring: its name; the `part` of the used thing `thing`, the one
     taken after or a piece of it, that holds it; what it said, as a person is shown it; and whether
-    the link `meant` it, and not another model. Of one of a more general level that may be brought
+    the link `meant` it, and not another model; and whether another that says the same is
+    `also_contested`, while this one is not. Of one of a more general level that may be brought
     with no question, `known` says what that leaves open; it is empty for any other."""
 
     name: str
@@ -38,6 +40,7 @@ class Offered:
     said: Said
     meant: bool
     known: str = ""
+    also_contested: bool = False
 
 
 @dataclass(frozen=True)
@@ -77,12 +80,32 @@ class Offers:
 def of(link: Link, field: Field, addressing: frozenset[str]) -> Offers:
     """What a request may bring for `link`, by what its product now keeps of its `field`, where the
     passages `addressing` address an AI, each by its slug."""
-    found = {each.name: each for each in _statements(link, field)}.values()
+    may: list[Offered] = []
+    held_back: list[Offered] = []
+    for each in _statements(link, field):
+        (may if addressing.isdisjoint(each.said.sources) else held_back).append(each)
     return Offers(
         link=link,
-        statements=tuple(each for each in found if addressing.isdisjoint(each.said.sources)),
-        held_back=tuple(each for each in found if not addressing.isdisjoint(each.said.sources)),
+        statements=_each_once(may),
+        held_back=_each_once(held_back),
         open=field_open.questions(field, link.thing.id),
+    )
+
+
+def _each_once(statements: Iterable[Offered]) -> tuple[Offered, ...]:
+    """`statements`, each name once, where its first stood."""
+    by_name: dict[str, list[Offered]] = {}
+    for each in statements:
+        by_name.setdefault(each.name, []).append(each)
+    return tuple(map(_one, by_name.values()))
+
+
+def _one(every: list[Offered]) -> Offered:
+    said = [each.said for each in every]
+    return replace(
+        every[0],
+        said=said_alike.as_one(said),
+        also_contested=said_alike.also_contested(said),
     )
 
 

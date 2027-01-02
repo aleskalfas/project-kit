@@ -156,6 +156,10 @@
           "description": "Which models it is of, in words, where the link does not name them: their names, and that they are of another model than those meant, or that its source names none.",
           "$ref": "product-shapes.schema.json#/$defs/text"
         },
+        "also-contested": {
+          "description": "Where another statement of the field place that says the same was contested as the person let this one through, which is not.",
+          "const": true
+        },
         "sure": {
           "description": "How sure it was as the person let it through. Left out in a request of before this was kept, when no reviewer had judged any.",
           "$ref": "#/$defs/sure"

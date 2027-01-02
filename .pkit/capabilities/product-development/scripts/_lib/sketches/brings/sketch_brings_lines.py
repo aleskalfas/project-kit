@@ -15,7 +15,7 @@ from _lib.real_use.models import field_models
 from _lib.real_use.models.field_models import Mention
 from _lib.real_use.places import field_place_lines, field_place_sureness, field_places
 from _lib.real_use.places.field_place_sureness import Sure
-from _lib.real_use.takes_after import field_open, takes_after_lines
+from _lib.real_use.takes_after import field_open, said_alike, takes_after_lines
 from _lib.real_use.takes_after import takes_after_brought as brought
 from _lib.real_use.takes_after.takes_after import Link
 from _lib.real_use.takes_after.takes_after_offers import Offered, Offers
@@ -230,12 +230,13 @@ def _of_piece(link: Link, thing: Mention) -> str:
 
 def _statement(link: Link, offered: Offered) -> str:
     """A statement with the part of the thing it is said of, or of which piece, what it holds for,
-    its models and how sure it is."""
+    its models, how sure it is, and that another which says the same is contested."""
     said = offered.said
     beside = [
         *([f"holds for: {said.holds_for}"] if said.holds_for else []),
         *([of] if (of := of_models(link, offered)) else []),
         *([said.sure.told] if said.sure is not None else []),
+        *([said_alike.ALSO_CONTESTED] if offered.also_contested else []),
     ]
     only = f" ({'; '.join(beside)})" if beside else ""
     piece = _of_piece(link, offered.thing)
