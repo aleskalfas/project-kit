@@ -121,6 +121,7 @@ pkit product research read-passages <product> --place <place> --account --thing 
 ```
 
 - **`<place>` is the id `place draft` printed.** Name each used thing as the draft does, and the whole run of the work by `--account`. One call takes six, the account counted as one. The command says which are left.
+- **Fill the six, with the sketch in mind.** A reading costs the same for one thing as for six, and each later one costs it again. Follow the work to its end: for the knob of a lamp, that is the knob, the wick and the flame, since a sketch of how the lamp was turned up needs all three written and judged. Where the things they want to see are more than six, tell them before the first yes how many readings that takes, and what all of them come to at the most.
 - **Say what the thing is, and nothing else:** "a garment", "a small tool", "a tap on a coffee machine". It tells the agent which thing is meant. It says nothing of what your draft claims, so never say what the thing was for, how it was worked or what it did: "a lamp", and not "a lamp that warms the cups".
 
 **Have the draft judged.** Run this without its last word first, each time: it then names the most it may cost, half of that for the second look. Where that is within what they said yes to, run it again with the last word, and ask nothing. Where it is more, ask:
