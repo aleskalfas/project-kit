@@ -22,21 +22,11 @@ from typing import Any
 
 from _lib.common.plain_text import capital
 from _lib.common.reading import as_list, as_mapping, as_text
-from _lib.real_use.models.tie_reviews import Claim, Found, Quoted
+from _lib.real_use.models.tie_reviews import ON_A_TIE, Claim, Found, Quoted
 from _lib.research.facts import fact_answers, fact_verdicts
 from _lib.research.facts.fact_limits import FactLimits
 from _lib.research.facts.fact_passages import Passage
-from _lib.research.facts.fact_verdicts import (
-    CONTRADICTED,
-    HOLDS,
-    NO_SOURCE,
-    NOT_JUDGED,
-    SAYS_MORE,
-    WORST_FIRST,
-)
-
-#: The verdicts there are on a tie.
-ON_A_TIE = (CONTRADICTED, SAYS_MORE, NO_SOURCE, HOLDS)
+from _lib.research.facts.fact_verdicts import HOLDS, NOT_JUDGED, WORST_FIRST
 
 # --- why something was dropped --------------------------------------------------------------------
 

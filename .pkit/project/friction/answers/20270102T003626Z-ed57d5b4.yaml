@@ -128,23 +128,30 @@ answers:
       - 20270101T020512Z-9bf66d9a.yaml
       - 20270101T021449Z-f7d9b1c2.yaml
       - 20270101T024549Z-a45b5d1c.yaml
-      - 20270101T213344Z-6a180ba4.yaml
       - 20270101T213654Z-15f8ee55.yaml
     revalidated:
       deferred:
         - anchor:
             kind: path
             value: .pkit/capabilities/product-development/package.yaml
-          reason: "Deferred until #4449 describes parts at any depth, what acted on what, and levels as built (DEC-020 points 1 and 2, DEC-021 points 1, 2 and 5)."
+          reason: "Deferred until #4449 describes parts at any depth, what acted on what, levels and how they are judged as built (DEC-020 points 1 and 2, DEC-021 points 1, 2 and 5)."
         - anchor:
             kind: path
             value: .pkit/capabilities/product-development/schemas/*.schema.json
-          reason: "Deferred until #4449 describes parts at any depth, what acted on what, and levels as built (DEC-020 points 1 and 2, DEC-021 points 1, 2 and 5)."
+          reason: "Deferred until #4449 describes parts at any depth, what acted on what, levels and how they are judged as built (DEC-020 points 1 and 2, DEC-021 points 1, 2 and 5)."
+        - anchor:
+            kind: path
+            value: .pkit/capabilities/product-development/schemas/*.yaml
+          reason: "Deferred until #4449 describes parts at any depth, what acted on what, levels and how they are judged as built (DEC-020 points 1 and 2, DEC-021 points 1, 2 and 5)."
         - anchor:
             kind: path
             value: .pkit/capabilities/product-development/scripts/*.py
-          reason: "Deferred until #4449 describes parts at any depth, what acted on what, and levels as built (DEC-020 points 1 and 2, DEC-021 points 1, 2 and 5)."
+          reason: "Deferred until #4449 describes parts at any depth, what acted on what, levels and how they are judged as built (DEC-020 points 1 and 2, DEC-021 points 1, 2 and 5)."
         - anchor:
             kind: path
             value: .pkit/capabilities/product-development/scripts/_lib/**
-          reason: "Deferred until #4449 describes parts at any depth, what acted on what, and levels as built (DEC-020 points 1 and 2, DEC-021 points 1, 2 and 5)."
+          reason: "Deferred until #4449 describes parts at any depth, what acted on what, levels and how they are judged as built (DEC-020 points 1 and 2, DEC-021 points 1, 2 and 5)."
+        - anchor:
+            kind: path
+            value: .pkit/capabilities/product-development/skills/product-development/*.md
+          reason: "Deferred until #4449 describes parts at any depth, what acted on what, levels and how they are judged as built (DEC-020 points 1 and 2, DEC-021 points 1, 2 and 5)."

@@ -66,9 +66,9 @@ class PartAt:
     @property
     def applies(self) -> bool:
         """Whether it is a part of the thing in this model. That it had none is one only where
-        something says so."""
+        something says so, of this model or of another than an example."""
         if self.key == field_places.HAD_NONE:
-            return bool(self.said.stands)
+            return any(each.relation != levels.EXAMPLE for each in self.said.stands)
         return self.mark != field_places.DOES_NOT_APPLY
 
     @property

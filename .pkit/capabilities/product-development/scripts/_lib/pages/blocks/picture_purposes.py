@@ -26,7 +26,7 @@ def _purpose(name: str, at: AtPlace) -> str:
     part = at.thing.parts[PURPOSE]
     beside = field_place_lines.beside_of(at.place, at.thing.kept, at.sureness)
     told = statement_markup.listed(
-        statement_markup.closed_entry(each, beside) for each in part.holds
+        statement_markup.closed_entry(each, beside) for each in beside.contested_last(part.holds)
     )
     said = statement_markup.held(part, told if part.holds else "", beside)
     return f'<div class="picture-purposes-one">{page_base.note(line(at.asks(name)))}{said}</div>'

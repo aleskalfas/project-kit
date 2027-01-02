@@ -11,15 +11,17 @@ research quoted, before the person's yes to it (product-development DEC-017 poin
 
 The capability's fact reviewer, an agent, judges each statement, other name, explanation and mark
 the draft writes, by the passages it cites and by what was read for its thing, `pkit product
-research read-passages`, without the draft. It looks for what those answers say and the place
-leaves out, too, also where the draft only takes something away. No thing is split between runs, and
-only what has no verdict yet is judged, so of a draft that was mended only what changed is. What
-each run came to waits in the agent workspace, in
-`.agent-workspace/product-development/places/<place>.review.json`, and a call cut short goes on with
-the rest. `pkit product place write` then writes the draft with it.
+research read-passages`, without the draft. It looks for what those answers say and the place leaves
+out, too, also where the draft only takes something away. Of a statement it judges too whether its
+models are of the right level, and whether its passages mean each used thing it names (DEC-020 point
+2, DEC-021 point 2). No thing is split between runs, and only what has no verdict yet is judged, so
+of a draft that was mended only what changed is. What each run came to waits in the agent workspace,
+in `.agent-workspace/product-development/places/<place>.review.json`, and a call cut short goes on
+with the rest. `pkit product place write` then writes the draft with it.
 
-With `--as-it-stands` a place kept already is judged, where something in it was not reviewed or
-passages were added since. Nothing is written by hand then, so its review is kept beside it at once.
+With `--as-it-stands` a place kept already is judged, where something in it was not reviewed, a
+level or a thing named among it, or passages were added since. Nothing is written by hand then, so
+its review is kept beside it at once.
 
 Prints what is open, the worst first: what takes the person's why, always, each with its passages;
 of the rest five lines, and how many more; then how much holds. `--findings` starts nothing, and

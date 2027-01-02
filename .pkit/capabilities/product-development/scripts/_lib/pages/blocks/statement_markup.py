@@ -147,9 +147,11 @@ def _only(said: str) -> str:
 
 
 def statements(of: Iterable[Statement], part: str, beside: Beside) -> str:
-    """The list of the statements `of` a `part`, each with its models and what stands `beside`
-    it."""
-    return listed(judged_entry(words(each, beside), each, part, beside) for each in of)
+    """The list of the statements `of` a `part`, each with its models and what stands `beside` it,
+    what is contested last."""
+    return listed(
+        judged_entry(words(each, beside), each, part, beside) for each in beside.contested_last(of)
+    )
 
 
 def judged_entry(said: str, what: Statement | OtherName, part: str, beside: Beside) -> str:

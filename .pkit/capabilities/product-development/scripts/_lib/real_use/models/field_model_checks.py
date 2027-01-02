@@ -10,7 +10,7 @@ validation says so. Each finding's label is listed in the README's "The check"."
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -132,30 +132,58 @@ class _Checking:
             if circle is None or told & {*circle}:
                 continue
             told |= {*circle}
-            tie = next(
-                tie
-                for tie in self._is_one_of(each)
-                if (read := self.models.read_as(tie.to)) is not None and read.id == circle[0]
-            )
+            links = zip((each.id, *circle), circle, strict=False)
+            ties = [self._first_tie(one, other) for one, other in links]
+            holder, tie = ties[0]
             passed = ", which is one of ".join(
-                one_line(self.models.by_id[one].name) for one in circle
+                [self._as_named(tie.to), *(self._as_named(one) for one in circle[1:])]
             )
             message = (
-                f"has {one_line(each.name)} be one of {passed}, so each would be more general than "
-                f"itself: set one of these ties aside with `pkit product models draft "
-                f"{self.product}`, such as the tie {tie.number} of `{each.id}`"
+                f"has {self._as_named(holder.id)} be one of {passed}, so each would be more "
+                f"general than itself: {self._mend(ties)}"
             )
             yield self._found(f"{tie.at}/{field_models.MODEL}", message, "one-of")
 
     def _circle(self, each: Model) -> tuple[str, ...] | None:
         """The shortest way from `each` by what it is one of back to itself, by the ids of the
         models passed and its own; None where there is none."""
-        if any(
-            (read := self.models.read_as(tie.to)) is not None and read.id == each.id
-            for tie in self._is_one_of(each)
-        ):
+        if any(self._is_read_as(tie.to, each.id) for tie in self._is_one_of(each)):
             return (each.id,)
         return walks.circle(each.id, lambda one: self.models.more_general[one])
+
+    def _first_tie(self, one: str, other: str) -> tuple[Model, Tie]:
+        """The first tie in use, with the model that holds it, by which the model in use `one` is
+        one of `other`: one that `one` holds itself before one of a model it took the place of."""
+        found = [
+            (holder, tie)
+            for holder in self.models.models
+            for tie in self._is_one_of(holder)
+            if self._is_read_as(holder.id, one) and self._is_read_as(tie.to, other)
+        ]
+        return min(found, key=lambda each: each[0].id != one)
+
+    def _mend(self, ties: Sequence[tuple[Model, Tie]]) -> str:
+        """How one of `ties`, a circle's, is set aside: by a draft, which writes to no model set
+        aside, and so by hand where only such models hold them."""
+        drafted = [(holder, tie) for holder, tie in ties if holder.set_aside is None]
+        holder, tie = (drafted or ties)[0]
+        such_as = f"such as the tie {tie.number} of `{holder.id}`"
+        if drafted:
+            command = f"`pkit product models draft {self.product}`"
+            return f"set one of these ties aside with {command}, {such_as}"
+        return f"only models set aside hold these ties, so take one out of the file, {such_as}"
+
+    def _is_read_as(self, named: str, model_id: str) -> bool:
+        read = self.models.read_as(named)
+        return read is not None and read.id == model_id
+
+    def _as_named(self, model_id: str) -> str:
+        """The name of the model a tie names, and, where that is set aside, of the one it is read
+        as."""
+        named, read = self.models.by_id[model_id], self.models.read_as(model_id)
+        if read is None or read.id == model_id:
+            return one_line(named.name)
+        return f"{one_line(named.name)} (set aside, read as {one_line(read.name)})"
 
     def _is_one_of(self, each: Model) -> Iterator[Tie]:
         """The ties in use that say what `each` is one of."""

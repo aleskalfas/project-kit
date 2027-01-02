@@ -18,7 +18,7 @@ from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.common.writes import Files
 from _lib.records import fingerprint
 from _lib.records.fingerprint import Fingerprint
-from _lib.research.facts import fact_passages, fact_reviews
+from _lib.research.facts import fact_passages, fact_reviews, fact_verdicts
 
 #: The keys of the file.
 FIELD_MODELS = "field-models"
@@ -26,6 +26,15 @@ TIES = "ties"
 MODEL = fact_reviews.MODEL
 TIE = "tie"
 SAID_BY = "said-by"
+
+#: The verdicts there are on a tie, and those the file may hold.
+ON_A_TIE = (
+    fact_verdicts.CONTRADICTED,
+    fact_verdicts.SAYS_MORE,
+    fact_verdicts.NO_SOURCE,
+    fact_verdicts.HOLDS,
+)
+_KEPT = (*ON_A_TIE, fact_verdicts.NOT_JUDGED)
 
 _VERSION = 1
 
@@ -151,7 +160,7 @@ def _read(entry: Mapping[str, Any]) -> TieReviewed:
         at=_text(entry, fact_reviews.AT),
         judged=fingerprint.read(entry.get(fact_reviews.JUDGED)),
         words=_text(entry, fact_reviews.WORDS),
-        found=found if found.verdict else None,
+        found=found if found.verdict in _KEPT else None,
         instead=(
             NotReviewed(_text(none_made, fact_reviews.WHY), _text(none_made, fact_reviews.WORDS))
             if none_made

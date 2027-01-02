@@ -82,7 +82,7 @@ def test_each_statement_says_how_sure_it_is_and_opens_its_passages(here: World) 
 
 def test_a_statement_says_how_many_passages_were_not_read_for_it(here: World) -> None:
     worked = parts(at(markup_of(here), MOVED))["How it was worked or ran"]
-    assert sure(worked) == [f"Contested {UNREAD}", *[f"On one site {UNREAD}"] * 2]
+    assert sure(worked) == [*[f"On one site {UNREAD}"] * 2, f"Contested {UNREAD}"]
 
 
 def test_a_step_another_name_and_the_account_say_it_too(here: World) -> None:
@@ -105,7 +105,7 @@ def test_a_mark_says_it_where_it_needs_a_look_and_opens_why_it_was_kept(here: Wo
 
 def test_a_contested_line_opens_the_persons_why_before_its_passages(here: World) -> None:
     worked = parts(at(markup_of(here), MOVED))["How it was worked or ran"]
-    [contested, *others] = those(worked, "details")
+    [*others, contested] = those(worked, "details")
     told = read(contested)
     assert f"Why it was kept all the same {every.KEPT_LEVER} On the word of {pd.PERSON}" in told
     assert told.index(every.KEPT_LEVER) < told.index("The Classica is a lever machine")

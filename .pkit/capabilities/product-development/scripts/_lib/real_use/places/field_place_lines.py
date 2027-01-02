@@ -163,22 +163,23 @@ def nothing(part: Part[Statement] | Part[Step] | Part[Shown]) -> str:
 def held_lines(
     part: Part[Statement] | Part[Step] | Part[Shown], indent: str, beside: Beside = ALONE
 ) -> list[str]:
-    """The lines of what a part holds, then of each mark that names its models, none where it holds
-    nothing."""
+    """The lines of what a part holds, a contested statement under those that are not, then of each
+    mark that names its models, none where it holds nothing."""
     lines: list[str] = []
     for number, each in enumerate(part.holds, 1):
         if isinstance(each, Step):
             lines.append(f"{indent}step {number}{_used(each)}:")
             lines += [
                 line
-                for said in each.statements
+                for said in beside.contested_last(each.statements)
                 for line in _statement(part.key, said, f"{indent}  ", beside)
             ]
         elif isinstance(each, Shown):
             things = ", ".join(one_line(thing) for thing in each.things)
             lines.append(f"{indent}{each.picture}: {things}")
-        else:
-            lines += _statement(part.key, each, indent, beside)
+    said_so = [each for each in part.holds if isinstance(each, Statement)]
+    for each in beside.contested_last(said_so):
+        lines += _statement(part.key, each, indent, beside)
     judged = part.key != field_places.FIELD_PICTURES
     for each in part.marked:
         sure = beside.told(each.at) if judged else ""

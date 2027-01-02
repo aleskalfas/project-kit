@@ -38,7 +38,7 @@ from tests.product_development_lamp import (
 from tests.product_development_pages import LONG, UNBROKEN, WINDOWS, amiss
 from tests.product_development_place_review import reviewed
 from tests.product_development_viewer import Viewer
-from tests.product_development_world import World, write
+from tests.product_development_world import World, ok, write
 from tests.test_product_development_browser import shared_browser_in
 from tests.test_product_development_comparison_page import classed, control
 from tests.test_product_development_places_page import (
@@ -127,6 +127,22 @@ def test_a_piece_of_several_things_leads_to_each(here: World) -> None:
     assert PIECE_OF not in parts(at(root, LAMP))
 
 
+def test_pieces_that_many_things_share_are_opened_once_and_lead_on_after(here: World) -> None:
+    # Two things to a layer, each made of both of the next: opened along each way, 4096.
+    layers = [(number, number + 1) for number in range(10, 34, 2)]
+    shared = [
+        thing(number, f"Part {number}", pieces=[f"{TABLE}--ut-{each:03}" for each in beneath])
+        for layer, beneath in zip(layers, [*layers[1:], ()], strict=True)
+        for number in layer
+    ]
+    for each in shared[-2:]:
+        del each["pieces"]
+    lay(here, table(thing(1, "The oil lamp", pieces=[f"{TABLE}--ut-010"]), *shared))
+    made_of = parts(at(markup_of(here), LAMP))[MADE_OF]
+    assert len(leads(made_of)) == 23
+    assert len(those(made_of, "li")) < 2 * 24
+
+
 def test_a_piece_set_aside_or_not_held_is_named_so_and_leads_nowhere(here: World) -> None:
     place = table(thing(1, "The oil lamp", pieces=[SETTING, FLAME, f"{TABLE}--ut-009"]))
     place["used-things"][4]["states"].append(ASIDE)
@@ -144,6 +160,22 @@ def test_a_circle_a_hand_edit_made_ends_and_keeps_every_thing_on_the_page(here: 
         assert at(root, each).name == "article"
     for each in (LAMP, SETTING, KNOB):
         assert control(root, each).name == "section"
+
+
+# --- what is contested ----------------------------------------------------------------------------
+
+
+def test_a_contested_line_never_stands_above_one_that_holds_on_the_card_or_in_show(
+    here: World,
+) -> None:
+    pulled, turned = said("It was pulled.", TALL), said("It was turned.", TALL)
+    lay(here, table(thing(3, "The knob", how_worked=[pulled, turned])))
+    against = {"verdict": "contradicted", "why": "It did not."}
+    reviewed(here, TABLE, {"/used-things/2/how-worked/0": against})
+    card = in_the_open(parts(at(markup_of(here), KNOB))["How it was worked or ran"])
+    shown = ok(here, "show", KNOB)
+    for told in (card, shown):
+        assert told.index("It was turned.") < told.index("It was pulled.")
 
 
 # --- what acted on what ---------------------------------------------------------------------------

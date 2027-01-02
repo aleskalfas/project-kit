@@ -180,15 +180,18 @@ class Control:
         What a thing was for is the same in every model, so it is missing of one only where nothing
         else could be said of the piece, as of a gauge nobody worked. A piece that has pieces of its
         own lacks here only what went wrong with it, since the rest is told where it is a control
-        itself. Of what the model had none of, nothing is missing."""
+        itself. Of what the model had none of, nothing is missing, piece by piece either, but what
+        is said of the model itself and contested."""
+        whole = self.whole.at[model_id]
         found: list[Missing] = []
         for piece in self.pieces:
             if piece.found is None or piece.gone is not None:
-                found.append(Missing(piece.named, None, piece.gone or NOT_HELD, through=False))
+                if not whole.had_none:
+                    found.append(Missing(piece.named, None, piece.gone or NOT_HELD, through=False))
                 continue
-            at = piece.found.at[model_id]
-            found += [_missing(piece.named, each) for each in _due(at) if _is_missing(each)]
-        whole = self.whole.at[model_id]
+            due = _due(piece.found.at[model_id])
+            due = _contested(due) if whole.had_none else due
+            found += [_missing(piece.named, each) for each in due if _is_missing(each)]
         return (*found, *(_missing(None, each) for each in _own(whole) if _is_missing(each)))
 
     def _rows(self, model_id: str) -> list[tuple[PartAt, ...]]:
@@ -351,7 +354,11 @@ def _due(at: ThingAt) -> tuple[PartAt, ...]:
 
 def _unless_had_none(at: ThingAt, parts: Sequence[PartAt]) -> tuple[PartAt, ...]:
     due = (at.parts[field_places.HAD_NONE], *parts)
-    return tuple(each for each in due if each.missing == CONTESTED) if at.had_none else due
+    return _contested(due) if at.had_none else due
+
+
+def _contested(parts: Iterable[PartAt]) -> tuple[PartAt, ...]:
+    return tuple(each for each in parts if each.missing == CONTESTED)
 
 
 def _is_missing(part: PartAt) -> bool:

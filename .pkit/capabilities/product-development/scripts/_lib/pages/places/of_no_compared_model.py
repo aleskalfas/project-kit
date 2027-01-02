@@ -20,6 +20,7 @@ from _lib.pages.places.place_pictures import Placed
 from _lib.real_use.models import field_models
 from _lib.real_use.models.field_comparison import Control, Spread, ThingCompared
 from _lib.real_use.places import field_places
+from _lib.real_use.places.field_place_review_lines import Beside
 from _lib.real_use.places.field_places import Shown, Statement
 
 T = TypeVar("T")
@@ -89,7 +90,7 @@ def _group(
         and (
             found := [
                 judged_entry(f"{bare(each, beside)}{whose}", each, key, beside)
-                for each, whose in group.statements(part.said)
+                for each, whose in _contested_last(group.statements(part.said), beside)
             ]
         )
     )
@@ -104,6 +105,13 @@ def _group(
     shown = f'<div class="places-gallery">{figures}</div>' if figures else ""
     head = f'<h4 class="places-apart-head">{group.head}</h4>'
     return f'<div class="places-apart">{head}{above}{lines}{shown}</div>'
+
+
+def _contested_last(
+    said: Sequence[tuple[Statement, str]], beside: Beside
+) -> list[tuple[Statement, str]]:
+    whose = {each.at: markup for each, markup in said}
+    return [(each, whose[each.at]) for each in beside.contested_last(each for each, _ in said)]
 
 
 def _marks(things: Sequence[ThingCompared]) -> str:

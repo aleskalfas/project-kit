@@ -125,6 +125,42 @@ def shown(here: World, record: str) -> list[str]:
     return [line.strip() for line in ok(here, "show", record).splitlines()]
 
 
+# --- what the file holds --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("brass_first", [False, True])
+def test_of_two_ways_as_short_one_that_holds_is_enough_whatever_their_order(
+    here: World, judge: Judge, brass_first: bool
+) -> None:
+    brass = f"{PRODUCT}--mo-007-brass-lamps"
+    ties = [tie(WICKED), tie(brass, number=2)]
+    write(
+        here.root,
+        LIST_FILE,
+        levels(
+            model(brass, "Brass lamps", "group", tie(LAMPS)),
+            model(TALL, "Tall lamp", "type", *(ties[::-1] if brass_first else ties)),
+        ),
+    )
+    judge.verdicts["Brass lamps is one of Oil lamps"] = [NO_SOURCE]
+    judged(here)
+    held = pd.LIB["model"].read(here.root, pd.LOCATION)
+    shown_at = pd.LIB["field_models"].of_product(here.root, held, PRODUCT).shown_at
+    assert shown_at[TALL][LAMPS].judged == shown_at[OWN][LAMPS].judged == "holds"
+
+
+def test_a_verdict_of_no_known_word_is_an_error_and_reads_as_not_judged(here: World) -> None:
+    judged(here)
+    review = here.read(REVIEW)
+    [found] = [each for each in review["ties"] if each["words"] == TALL_TIE]
+    found["verdict"] = "hold"
+    write(here.root, REVIEW, review)
+    assert ("data", REVIEW) in [(label, at.partition("#")[0]) for label, at in errors(here)]
+    assert verdicts(here)[TALL, 1] == "not-judged"
+    for command in (("show", TALL), ("status",), ("place_show", PRODUCT, "--no-open")):
+        assert here.run(*command).code == 0
+
+
 # --- the run --------------------------------------------------------------------------------------
 
 
