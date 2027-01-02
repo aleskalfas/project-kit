@@ -261,6 +261,7 @@ pkit:
         - visual-communication:DEC-099#3
         - visual-communication:DEC-099#4
         - visual-communication:DEC-099#5
+        - visual-communication:DEC-100#1
         - visual-communication:DEC-100#3
       artefact:
         - .pkit/capabilities/visual-communication/components.md#exposes
