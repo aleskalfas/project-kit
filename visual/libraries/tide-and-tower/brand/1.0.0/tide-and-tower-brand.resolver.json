@@ -1,0 +1,59 @@
+{
+  "version": "2025.10",
+  "name": "tide-and-tower-brand",
+  "description": "One look for both colour schemes, with high contrast and two sizes, a desktop and a phone.",
+  "sets": {
+    "base": {
+      "sources": [
+        {
+          "$ref": "tokens/base.tokens.json"
+        }
+      ]
+    }
+  },
+  "modifiers": {
+    "colour-scheme": {
+      "contexts": {
+        "light": [],
+        "dark": []
+      },
+      "default": "light"
+    },
+    "contrast": {
+      "contexts": {
+        "standard": [],
+        "high": [
+          {
+            "$ref": "tokens/high-contrast.tokens.json"
+          }
+        ]
+      },
+      "default": "standard"
+    },
+    "device": {
+      "contexts": {
+        "desktop": [],
+        "phone": [
+          {
+            "$ref": "tokens/phone.tokens.json"
+          }
+        ]
+      },
+      "default": "desktop"
+    }
+  },
+  "resolutionOrder": [
+    {
+      "$ref": "#/sets/base"
+    },
+    {
+      "$ref": "#/modifiers/colour-scheme"
+    },
+    {
+      "$ref": "#/modifiers/contrast"
+    },
+    {
+      "$ref": "#/modifiers/device"
+    }
+  ]
+}

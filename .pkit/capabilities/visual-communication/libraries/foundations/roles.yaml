@@ -38,6 +38,10 @@ roles:
   family.order.first: {type: color, default: '{family.neutral.fill}'}
   family.order.last: {type: color, default: '{family.neutral.fill}'}
   family.order.text: {type: color, default: '{family.neutral.text}'}
+  # The brand's one glass (DEC-100 point 1), in the group of the families and apart from them:
+  # beside its plain colour a brand may give it a blur and a see-through tint. A brand that
+  # gives it no value draws what takes it as any surface.
+  family.glass: {type: color, default: '{surface}'}
   space.1: {type: dimension}
   space.2: {type: dimension}
   space.3: {type: dimension}

@@ -1,0 +1,25 @@
+pkit_schema: visual-communication:content
+schema_version: 1
+pages:
+  - id: home
+    layout: standard
+    main:
+      use: piece/first-screen
+      title: Tide and Tower
+      lead: Keep the lamp lit together as the sea rises.
+      facts: 2 to 4 players, 40 minutes, from 10 years
+      mark:
+        use: tide-and-tower/brand/mark
+        name: Lantern Table
+      ways:
+        use: tide-and-tower/brand/ways
+        first: How a turn goes
+        second: Open tables
+      start:
+        use: standard/parts/button
+        label: Start a table
+        override: {box: family.orange.fill, label: family.orange.text}
+      join:
+        use: standard/parts/button
+        label: Join a table
+        fill: glass

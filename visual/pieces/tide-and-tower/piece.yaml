@@ -1,0 +1,18 @@
+pkit_schema: visual-communication:piece
+schema_version: 1
+top: standard/foundations/site
+brand: tide-and-tower/brand
+languages: [en]
+audience: "Friends and families who found the game on Lantern Table and do not know it yet."
+shown: "In a browser, on a computer and on a phone held in one hand."
+media: [screen]
+explains: false
+exports: [html, pdf]
+state: draft
+modes:
+  colour-scheme: [dark]
+  device: [desktop, phone]
+lock:
+  foundations: 1.2.0
+  starter: 1.1.0
+  tide-and-tower-brand: 1.0.0

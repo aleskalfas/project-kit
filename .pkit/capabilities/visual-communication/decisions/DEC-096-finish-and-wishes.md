@@ -60,7 +60,7 @@ A brand's *finish* is how much light, depth and material its pieces show:
   5. the way of drawing, the nearer brand's first.
 - **A sketch is drawn without the wishes** (DEC-083 point 2), so the designer names each clash when it hands the sketches over.
 - **What no wish overrides:** what the piece says, a check, and a rule that binds. The nearest that keeps them is drawn, and the person told why. A wish against what the review steers is handled as DEC-083 point 4 handles a mend.
-- **A finish neither the engine, a drawing nor a 3D scene can draw** (refinement per [visual-communication:DEC-099-made-scenes] point 1) (refinement per [visual-communication:DEC-097-svg-drawings] point 7), where a wish or `full` asks for it, is drawn plain, never faked. The person gets the need as a question, the rest of the piece goes on, and the wish stays written.
+- **A finish neither the engine, a drawing nor a 3D scene can draw** (refinement per [visual-communication:DEC-097-svg-drawings] point 7 and [visual-communication:DEC-099-made-scenes] point 1), where a wish or `full` asks for it, is drawn plain, never faked. The person gets the need as a question, the rest of the piece goes on, and the wish stays written.
 - **Listed at each hand-over:** the wishes followed, and those set aside.
 - **Look before drawing.** The designer looks for each new part first in the project's libraries and its other pieces' local components.
 

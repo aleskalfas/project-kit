@@ -247,6 +247,7 @@ READ = """async (marks) => {
     id: page.getAttribute(marks.page),
     texts: within(page, marks.text).map((text) => ({
       id: text.getAttribute(marks.text),
+      drawn: text.hasAttribute(marks.drawn) && !matchMedia('(forced-colors: active)').matches,
       lines: within(text, marks.line).map((line) => within(line, marks.span).map(read)),
     })),
     parts: [...page.querySelectorAll(`[${marks.layer}] [data-id], [${marks.ground}]`)]
@@ -611,13 +612,15 @@ class MachineFont:
 
 @dataclass(frozen=True)
 class Read:
-    """What the four reads named of a document."""
+    """What the four reads named of a document, and each title the ink read passed over, since a
+    picture draws it, by its page and its trace id (DEC-099 point 3)."""
 
     words: tuple[Differs, ...]
     dropped: tuple[Dropped, ...]
     no_face: tuple[NoFace, ...]
     machine_fonts: tuple[MachineFont, ...]
     refused: tuple[str, ...]
+    by_picture: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -821,7 +824,8 @@ def _read(started: Started, pages: Sequence[Page], found: Sequence[Mapping[str, 
     no_face = tuple(_no_face(found))
     machine_fonts = tuple(_machine_fonts(started, found))
     dropped = tuple(_dropped(started, found))
-    return Read(words, dropped, no_face, machine_fonts, tuple(started.refused))
+    refused, by_picture = tuple(started.refused), tuple(_by_picture(found))
+    return Read(words, dropped, no_face, machine_fonts, refused, by_picture)
 
 
 def _spans(found: Sequence[Mapping[str, Any]]) -> Iterator[tuple[Mapping[str, Any], str, Any]]:
@@ -831,6 +835,13 @@ def _spans(found: Sequence[Mapping[str, Any]]) -> Iterator[tuple[Mapping[str, An
             for line in text["lines"]:
                 for span in line:
                     yield page, text["id"], span
+
+
+def _by_picture(found: Sequence[Mapping[str, Any]]) -> Iterator[tuple[str, str]]:
+    """Each title a picture draws, by its page and its trace id: its own letters paint nothing, so
+    none is asked for its ink. Under forced colours none is, since the page paints each."""
+    for page in found:
+        yield from ((page["id"], text["id"]) for text in page["texts"] if text["drawn"])
 
 
 def _words(page: Page, held: Mapping[str, Any]) -> Iterator[Differs]:
@@ -879,8 +890,9 @@ def _dropped(started: Started, found: Sequence[Mapping[str, Any]]) -> Iterator[D
     laid = [held[page["id"]] for page in found]
     named: list[tuple[int, int, Dropped]] = []
     waiting = []
+    left = set(_by_picture(laid))
     for page, element, span in _spans(laid):
-        if not span["text"].strip():
+        if not span["text"].strip() or (page["id"], element) in left:
             continue
         if _outside(span, page):
             named.append(_entry(page, element, span, OFF_THE_PAGE))

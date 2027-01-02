@@ -9,7 +9,7 @@ which the engine's tests stand in for with an in-memory one.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
@@ -103,10 +103,13 @@ class PictureInfo:
     - `variants`: variant key -> `{"file": str, "pixels": {"width": int, "height": int}}`.
     - `points`: point -> variant key -> `{"x": float, "y": float}`, in the variant's
       pixels, the origin at the top-left corner, y down.
+    - `words`: variant key -> the words of the title the variant draws, where it draws one
+      (DEC-099 point 3).
     """
 
     variants: dict[str, dict]
     points: dict[str, dict]
+    words: dict[str, str] = field(default_factory=dict)
 
 
 class Env(Protocol):

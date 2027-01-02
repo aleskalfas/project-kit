@@ -46,6 +46,7 @@
         "screens",
         "dropped",
         "losses",
+        "drawn-by-picture",
         "drawn-otherwise",
         "profiles"
       ],
@@ -271,6 +272,23 @@
             ]
           }
         },
+        "drawn-by-picture": {
+          "type": "array",
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/titled"
+              },
+              {
+                "not": {
+                  "required": [
+                    "forced"
+                  ]
+                }
+              }
+            ]
+          }
+        },
         "drawn-otherwise": {
           "description": "Each run measured in more than one family, which resvg may set whole on a line in one of them (DEC-015 point 2).",
           "type": "array",
@@ -370,6 +388,7 @@
         "words",
         "dropped",
         "losses",
+        "drawn-by-picture",
         "drawn-otherwise",
         "refused"
       ],
@@ -757,6 +776,21 @@
             "allOf": [
               {
                 "$ref": "#/$defs/loss"
+              },
+              {
+                "required": [
+                  "forced"
+                ]
+              }
+            ]
+          }
+        },
+        "drawn-by-picture": {
+          "type": "array",
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/titled"
               },
               {
                 "required": [
@@ -1262,6 +1296,42 @@
         },
         "accepted": {
           "type": "boolean"
+        }
+      }
+    },
+    "titled": {
+      "description": "A title a 3D scene's picture draws (DEC-099 point 3), with the trace id of the image that draws it. Its own letters paint nothing there, so no read asks for their ink, and no entry of `dropped` names it. Through the HTML renderer it names its forced palette, which is always `null`, since the page paints the title under forced colours.",
+      "type": "object",
+      "required": [
+        "language",
+        "key",
+        "page",
+        "element",
+        "text",
+        "image"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "language": {
+          "$ref": "defs.schema.json#/$defs/language"
+        },
+        "key": {
+          "$ref": "defs.schema.json#/$defs/key"
+        },
+        "page": {
+          "$ref": "defs.schema.json#/$defs/trace"
+        },
+        "forced": {
+          "type": "null"
+        },
+        "element": {
+          "$ref": "defs.schema.json#/$defs/trace"
+        },
+        "text": {
+          "type": "string"
+        },
+        "image": {
+          "$ref": "defs.schema.json#/$defs/trace"
         }
       }
     },

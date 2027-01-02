@@ -14,6 +14,7 @@ from _lib.plugins import (
     dtcg_declaration,
     html_declaration,
     json_declaration,
+    made_scene_declaration,
     pdf_declaration,
     seam,
     svg_declaration,
@@ -26,6 +27,7 @@ seam.ship(html_declaration.DECLARATION)
 
 # The producers.
 seam.ship(drawing_declaration.DECLARATION)
+seam.ship(made_scene_declaration.DECLARATION)
 
 # The code writers.
 seam.ship(css_declaration.DECLARATION)

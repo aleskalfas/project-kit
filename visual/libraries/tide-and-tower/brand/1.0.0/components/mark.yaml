@@ -1,0 +1,47 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+status: experimental
+about: >-
+  Whose site the page belongs to: Lantern Table's lantern and the site's name on a pill of the
+  brand's glass, which floats over a picture. It is as wide as what it holds.
+
+fields:
+  type: object
+  required: [name]
+  properties:
+    name:
+      type: string
+      description: The site's name.
+      x-pkit-prose: true
+
+values:
+  side: "=@space.4 - @space.1"
+  around: "=@space.1"
+
+parts:
+  shadow:
+    box: {shadow: stroke.shadow, rx: "=:height / 2"}
+    width: "=:width"
+    height: "=:height"
+  glass:
+    box: {fill: family.glass, stroke: line, stroke-width: "=@stroke.thin", rx: "=:height / 2"}
+    width: "=:width"
+    height: "=:height"
+  sheen:
+    use: tide-and-tower-brand/sheen
+    width: "=:width"
+    height: "=:height"
+  lantern:
+    image: {file: lantern.svg}
+    x: "=around"
+    y: "=around"
+    width: "=side"
+  name:
+    text: {content: name, style: type.heading, fill: text-primary}
+    x: "=lantern.right + @space.2"
+    y: "=(:height - name.height) / 2"
+
+preferred:
+  width: "=name.right + @space.3"
+  height: "=side + 2 * around"
