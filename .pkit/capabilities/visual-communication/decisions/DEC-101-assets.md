@@ -81,14 +81,11 @@ assets:
 - **A model in a large-file store** is compared by the hash its pointer holds, which is the file's own. So the check needs no download, and drawing stops where the file is absent. A picture or a drawing there fails, since the check reads what it holds.
 - **No versions.** A piece that must keep an older file takes a copy under another name.
 
-### 6. How the designer files what it keeps in `shared`
+### 6. How a project arranges its files is its own
 
-Its definition takes these, and no check does, since `shared` may be the product's own folder.
-
-- **By the thing shown,** a folder for each: `bicycle/bicycle.glb`, `bicycle/bicycle-side.png`, `bicycle/bicycle-icon.svg`. A name says what the file is, never where it is used, in lower-case letters, digits and hyphens.
-- **One density.** A drawing needs none, and of a picture only the largest version is kept. Of a product's several, a piece names the sharpest, and no tool chooses.
-- **A lighter model,** once one is needed, lies beside the first, as `bicycle-light.glb`.
-- **A file made elsewhere** is brought in by a person, who notes its maker, licence and source beside it, as [REUSE](https://reuse.software) does: in `bicycle.glb.license`, with a line such as `SPDX-License-Identifier: CC-BY-4.0`.
+- **No rule on folders, names, densities or lighter versions.** A piece shows the file it names, and no tool chooses between two.
+- **The designer follows what it finds** in `shared`. Where nothing lies there yet, it picks a plain arrangement and tells the person.
+- **A file made elsewhere** is brought in by a person, who notes its maker, licence and source beside it, as [REUSE](https://reuse.software) does: in `bicycle.glb.license`, with a line such as `SPDX-License-Identifier: CC-BY-4.0`. No check asks for the note.
 
 ## Rationale
 
@@ -122,4 +119,4 @@ Its definition takes these, and no check does, since `shared` may be the product
   - **DEC-097 point 2,** "A piece's own drawing", adds after its first sentence: "So is one from an asset folder" (point 4).
 - **Read, and left as they stand:** DEC-006 point 4, though no 3D scene reads a library's model for now. [visual-communication:DEC-016-what-an-export-reads] point 1 already counts shared content, and DEC-025 point 2 binds a name with no `/`. DEC-030's grant lets a project add a folder, as `shared` where that lies outside the location. The seam's version stays, since a renderer is handed the file itself.
 - **The Task that builds the first 3D scene builds this for models.** A later one does so for pictures and drawings, and counts them among an export's inputs, which the code does not yet. Each carries the capability's pages and a `minor` changeset.
-- **Revisit this record** if two repositories must share assets, a piece often needs an older version of one, or a page grows too heavy with the sharpest pictures.
+- **Revisit this record** if two repositories must share assets, or a piece often needs an older version of one.
