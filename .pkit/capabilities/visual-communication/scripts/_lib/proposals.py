@@ -39,6 +39,7 @@ the working tree (visual-communication DEC-019 points 1 to 4, 6, 7 and 11).
 
 from __future__ import annotations
 
+import shlex
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -114,19 +115,20 @@ class Named:
     ) -> str:
         """The command that runs again with these versions, `edited`, `use_stale`,
         `use_overflowing` and `use_differing`, by default the facts and the elements named to
-        this run."""
+        this run. Each word is quoted as a shell reads it, since an asset's name may hold a
+        space or a bracket."""
         facts = self.use_overflowing if use_overflowing is None else use_overflowing
         elements = self.use_differing if use_differing is None else use_differing
         words = [
-            "pkit visual upgrade",
+            *("pkit", "visual", "upgrade"),
             piece,
             *self.versions,
-            *(f"--edited {name}" for name in edited),
-            *(f"--use-stale {output}" for output in use_stale),
-            *(f"--use-overflowing {fact}" for fact in facts),
-            *(f"--use-differing {element}" for element in elements),
+            *(word for name in edited for word in ("--edited", name)),
+            *(word for output in use_stale for word in ("--use-stale", output)),
+            *(word for fact in facts for word in ("--use-overflowing", fact)),
+            *(word for element in elements for word in ("--use-differing", element)),
         ]
-        return " ".join(words)
+        return shlex.join(words)
 
 
 @dataclass(frozen=True)

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import shutil
 import struct
 import subprocess
@@ -448,7 +449,7 @@ def newer(root: Path) -> None:
     """The games library at 1.1.0 too, released, with a component more."""
     first = version_folder(root, "games", "1.0.0")
     second = first.parent / "1.1.0"
-    shutil.copytree(first, second)
+    shutil.copytree(first, second, ignore=shutil.ignore_patterns("__pycache__"))
     library = second / "library.yaml"
     text = library.read_text(encoding="utf-8").replace("version: 1.0.0", "version: 1.1.0")
     library.write_text(text, encoding="utf-8")
@@ -480,6 +481,55 @@ def test_a_changed_asset_stops_a_locks_move_until_it_is_named(tmp_path: Path) ->
     assert f"--edited asset:{BADGE}" in refused.stderr
 
     done(upgrade, root, PIECE, "games@1.1.0", "--edited", f"asset:{BADGE}")
+    assert findings(root) == []
+
+
+def words_a_shell_reads(refusal: str) -> list[str]:
+    """What follows `pkit visual upgrade` in the line a refusal prints, read by a shell."""
+    printed = re.search("`(pkit visual upgrade .*)`", refusal)
+    assert printed is not None, refusal
+    read = subprocess.run(
+        ["sh", "-c", f"pkit() {{ printf '%s\\0' \"$@\"; }}\n{printed[1]}"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    words = read.stdout.split("\0")[:-1]
+    assert words[:2] == ["visual", "upgrade"]
+    return words[2:]
+
+
+def test_the_line_a_stopped_move_prints_runs_for_a_drawing_whose_name_holds_a_space(
+    tmp_path: Path,
+) -> None:
+    root = with_games(tmp_path)
+    write(at(root, EMBLEM), LANTERN.replace(GLOW, "#aa3311"))
+    done(produce, root, PIECE)
+    refused = run(upgrade, root, PIECE, "games@1.1.0")
+    assert refused.returncode == 1
+
+    words = words_a_shell_reads(refused.stderr)
+    assert f"asset:{EMBLEM}" in words
+    done(upgrade, root, *words)
+    assert reading.read_yaml(root / FOLDER / "piece.yaml")["lock"]["games"] == "1.1.0"
+
+
+def test_the_line_a_stopped_move_prints_runs_for_a_picture_whose_name_holds_a_bracket(
+    tmp_path: Path,
+) -> None:
+    name = "product/Tom's logo (1).jpg"
+    root = with_games(tmp_path)
+    place(root, name, "colour.jpg")
+    write(root / FOLDER / "components" / "home.yaml", yaml_text(home(badge=name)))
+    for script in (render, export):
+        done(script, root, PIECE)
+    place(root, name, "progressive.jpg")
+    refused = run(upgrade, root, PIECE, "games@1.1.0")
+    assert refused.returncode == 1
+
+    words = words_a_shell_reads(refused.stderr)
+    assert words == [PIECE, "games@1.1.0", "--edited", f"asset:{name}"]
+    done(upgrade, root, *words)
     assert findings(root) == []
 
 
