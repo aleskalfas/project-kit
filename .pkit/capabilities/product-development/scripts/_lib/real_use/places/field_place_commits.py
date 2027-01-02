@@ -50,9 +50,12 @@ def _named(
 
 
 def _used_things(place: FieldPlace) -> Iterator[str]:
-    """The id of each used thing a step names, one is made of, or takes the place of another."""
+    """The id of each used thing a step or a statement names, one is made of, or takes the place of
+    another."""
     for step in place.account.steps.holds:
         yield from (each.id for each in step.used_things)
+    for said in place.statements:
+        yield from (each.id for each in said.used_things)
     for thing in place.used_things:
         yield from (each.id for each in thing.pieces)
         if thing.set_aside is not None and thing.set_aside.replaced_by is not None:

@@ -1,12 +1,14 @@
 """What a person's draft of a field place says, read from the one YAML document `pkit product place
-draft` takes on standard input (product-development DEC-012 points 1 to 3; DEC-014 points 2 and 3):
+draft` takes on standard input (product-development DEC-012 points 1 to 3; DEC-014 points 2 and 3;
+DEC-020 point 2; DEC-021 point 2):
 the whole of a new place, or what changes in one. It names its parts as a place's file does, so what
 is handed over reads as what is kept:
 
 - `name`, and `account`, with `purpose`, `steps`, `received` and `passed-on`.
 - `used-things`, each new one with its `name`, one there already with its `number`, and the parts
   written: `purpose`, `how-worked`, `acted-on`, `showed-effect`, `went-wrong`, `field-pictures`; and
-  the `pieces` it was made of, how they `worked-together`, and its `other-names`.
+  the `pieces` it was made of, how they `worked-together`, its `other-names`, and that a model
+  `had-none`.
 - `questions`: one to keep, its `question` with a `guess` or what a finding `claimed`; one that is
   answered, its `number` with `answered-in`, the parts its answer stands in; or one `dropped`, its
   `number` with why.
@@ -14,9 +16,11 @@ is handed over reads as what is kept:
 A part is a mark, or its statements, each with its `sources`, and replaces the part whole. A
 statement gives the `models` it is of, by their ids, or `not-said` where its source names none; left
 out, it reads *not asked yet* once the product has models. A `mark` that gives its `models` stands
-beside the statements of others. What a used thing keeps beside its parts is taken away by an empty
-list. A step, a piece and an answer name a used thing by its id, or, at this place, by its name,
-since a new thing has no id yet; a step and a piece may name one at another place, by its id.
+beside the statements of others. A statement under `acted-on` or `showed-effect` may name the
+`used-things` it says so of. What a used thing keeps beside its parts is taken away by an empty
+list. A step, a statement, a piece and an answer name a used thing by its id, or, at this place, by
+its name, since a new thing has no id yet; all but an answer may name one at another place, by its
+id.
 
 What is wrong in the document alone is refused here, in words that say where. Whether what it names
 is there, such as a source or a picture, the check says of the place as it would stand. Words are
@@ -62,8 +66,8 @@ ACCOUNT_PARTS = (
 @dataclass(frozen=True)
 class Thing:
     """A used thing as the draft writes it: its number, None for a new one, its name, None where it
-    stays, and each part written, as the file holds it, but that a piece may stand by its name, and
-    that an empty list takes away what stood."""
+    stays, and each part written, as the file holds it, but that a used thing may stand by its name,
+    and that an empty list takes away what stood."""
 
     number: int | None
     name: str | None
@@ -141,7 +145,7 @@ def read(text: str) -> Document:
 
 def _thing(value: object, at: str) -> Thing:
     parts = (*field_places.THING_PARTS, field_places.FIELD_PICTURES)
-    keys = (field_places.NUMBER, field_places.NAME, *parts, *field_places.BESIDE)
+    keys = (field_places.NUMBER, field_places.NAME, *parts, *_BESIDE_ENTRIES)
     entry = _mapping(value, keys, at)
     if not entry.keys() & {field_places.NUMBER, field_places.NAME}:
         raise Refused(f"{at} has no `name`, and no `number` of a used thing there already")
@@ -151,7 +155,7 @@ def _thing(value: object, at: str) -> Thing:
         name=_words(entry, field_places.NAME, at) if field_places.NAME in entry else None,
         parts={
             **{key: _part(entry[key], key, at) for key in parts if key in entry},
-            **{key: _beside(entry[key], key, at) for key in field_places.BESIDE if key in entry},
+            **{key: _beside(entry[key], key, at) for key in _BESIDE_ENTRIES if key in entry},
         },
     )
 
@@ -209,8 +213,35 @@ def _marked(value: object, at: str) -> dict[str, Any]:
 
 
 def _statement(value: object, at: str) -> dict[str, Any]:
+    keys = (field_places.WORDS, field_places.HOLDS_FOR, field_places.MODELS, field_places.SOURCES)
+    return _stated(_mapping(value, keys, at), at)
+
+
+def _naming(value: object, at: str) -> dict[str, Any]:
+    """A statement that may name the used things it says so of."""
+    used, sources = field_places.USED_THINGS, field_places.SOURCES
+    keys = (field_places.WORDS, field_places.HOLDS_FOR, field_places.MODELS, used, sources)
+    entry = _mapping(value, keys, at)
+    stated = _stated(entry, at)
+    cited = stated.pop(sources)
+    named = list(_optional_list(entry, used, _named, at))
+    return {**stated, **({used: named} if named else {}), sources: cited}
+
+
+def _had_none(value: object, at: str) -> dict[str, Any]:
+    """That the models it names had no such thing."""
+    stated = _statement(value, at)
+    if stated.get(field_places.MODELS) in (None, field_models.NOT_SAID):
+        raise Refused(
+            f"{at} names no `{field_places.MODELS}` that had none: give them, each by its id. What "
+            f"no source says of a model is not written here"
+        )
+    return stated
+
+
+def _stated(entry: Mapping[str, Any], at: str) -> dict[str, Any]:
+    """The statement `entry`, without the used things it names."""
     only, models = field_places.HOLDS_FOR, field_places.MODELS
-    entry = _mapping(value, (field_places.WORDS, only, models, field_places.SOURCES), at)
     none_named = entry.get(models) == field_models.NOT_SAID
     return {
         field_places.WORDS: _words(entry, field_places.WORDS, at),
@@ -338,11 +369,13 @@ def _explained(value: object, at: str) -> str:
 #: How the entries of a part are read, where they are no statements.
 _PART_ENTRIES: Mapping[str, Callable[[object, str], dict[str, Any]]] = {
     field_places.STEPS: _step,
+    **dict.fromkeys(field_places.NAMING_PARTS, _naming),
     field_places.FIELD_PICTURES: _shown,
 }
 
 #: How the entries of what a used thing keeps beside its parts are read.
 _BESIDE_ENTRIES: Mapping[str, Callable[[object, str], Any]] = {
+    field_places.HAD_NONE: _had_none,
     field_places.OTHER_NAMES: _other_name,
     field_places.PIECES: _piece,
     field_places.WORKED_TOGETHER: _explained,
@@ -399,7 +432,7 @@ def _kept(entry: Mapping[str, Any], at: str) -> Mapping[str, Any]:
 def _answer_part(value: object, at: str) -> AnswerPart:
     entry = _mapping(value, (PART, USED_THING), at)
     thing = _named(entry[USED_THING], at) if USED_THING in entry else None
-    parts = ACCOUNT_PARTS if thing is None else field_places.THING_PARTS
+    parts = ACCOUNT_PARTS if thing is None else (*field_places.THING_PARTS, field_places.HAD_NONE)
     part = entry.get(PART)
     if part not in parts:
         of = "the account" if thing is None else "a used thing"

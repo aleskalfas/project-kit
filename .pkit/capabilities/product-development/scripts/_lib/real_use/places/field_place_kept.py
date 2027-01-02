@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from _lib.common import model
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.real_use import cited, persons_yes
 from _lib.real_use.models import field_models
@@ -25,6 +26,7 @@ MARK = "mark"
 HOLDS_FOR = "holds-for"
 MODELS = field_models.MODELS
 SOURCES = cited.SOURCES
+USED_THINGS = model.USED_THINGS
 WHY = persons_yes.WHY
 BY = persons_yes.BY
 AT = persons_yes.AT
@@ -34,7 +36,8 @@ AT = persons_yes.AT
 class KeptAgainst:
     """Something the person kept against the review, as it stood then: its part; its words, or the
     mark it is, the other of the two None; its limit; its models, by their ids, none where none is
-    said; the slugs of the passages it cited; and why, on whose word and since when."""
+    said; the slugs of the passages it cited; the used things it named, by their ids; and why, on
+    whose word and since when."""
 
     part: str
     words: str | None
@@ -42,6 +45,7 @@ class KeptAgainst:
     holds_for: str | None
     models: tuple[str, ...]
     sources: tuple[str, ...]
+    used_things: tuple[str, ...]
     why: str
     by: str
     moment: str
@@ -87,6 +91,7 @@ def _against(entry: Mapping[str, Any]) -> KeptAgainst:
         holds_for=as_text(entry.get(HOLDS_FOR)),
         models=tuple(str(each) for each in as_list(entry.get(MODELS))),
         sources=tuple(str(each) for each in as_list(entry.get(SOURCES))),
+        used_things=tuple(str(each) for each in as_list(entry.get(USED_THINGS))),
         why=_text(entry, WHY),
         by=_text(entry, BY),
         moment=_text(entry, AT),

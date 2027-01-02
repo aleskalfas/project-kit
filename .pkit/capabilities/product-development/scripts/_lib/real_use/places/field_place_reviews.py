@@ -1,6 +1,7 @@
 """The fact review of a field place as its file holds it (product-development DEC-017 point 7): for
 the account and for each used thing, the latest verdict on each statement and mark, by the key of
-what it judged (`field_place_keys`), with the passages that say it and the questions it answers;
+what it judged (`field_place_keys`), with the passages that say it, whether it is said of the
+right level, which of the used things it names they mean, and the questions it answers;
 what was left out; the questions nothing answers; the answers all that rests on; and how many
 passages were read. Here it is read and written, and nothing is decided on it: how sure a statement
 is, `field_place_sureness` works out."""
@@ -53,18 +54,39 @@ DISAGREES_WITH = "disagrees-with"
 QUESTIONS = "questions"
 WHY = fact_reviews.WHY
 MODELS = field_place_kept.MODELS
+USED_THINGS = field_place_kept.USED_THINGS
+LEVEL = "level"
+
+#: Whether a statement is said of what its source speaks of (DEC-021 point 2): of just that, of
+#: more, as of all oil lamps where the source speaks of one, or of less.
+RIGHT = "right"
+TOO_GENERAL = "too-general"
+TOO_NARROW = "too-narrow"
+LEVELS = (RIGHT, TOO_GENERAL, TOO_NARROW)
 
 
 @dataclass(frozen=True)
 class SaidBy:
     """A passage that says a statement: its slug, its own words that do, of which of the statement's
-    models it says so, by their ids, and whether it addresses an AI, so that it counts for
-    nothing."""
+    models it says so, by their ids, whether it addresses an AI, so that it counts for nothing, and
+    which of the used things the statement names it means, by their ids."""
 
     passage: str
     quote: str
     models: tuple[str, ...] = ()
     addresses_an_ai: bool = False
+    used_things: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class NamedJudged:
+    """The verdict on one used thing a statement names, by its id and the name it had then: whether
+    the passages that say the statement mean that thing, *says more* where they do not; and why."""
+
+    used_thing: str
+    name: str
+    verdict: str
+    why: str = ""
 
 
 @dataclass(frozen=True)
@@ -73,7 +95,9 @@ class Verdict:
     judged, None where the file holds none that can be read; the words, or the mark, the other of
     the two None; the verdict, one of `fact_verdicts`'; the passages it cites that say it, and the
     slugs of those that do not; the numbers of the answers it rests on; the digest of each statement
-    it disagrees with; the skill's `questions` it answers, each as `worked-2`; and why."""
+    it disagrees with; the skill's `questions` it answers, each as `worked-2`; why; whether it is
+    said of the right `level`, one of `LEVELS`, and the verdict on each used thing it `named`, None
+    and none where the reviewer gave none."""
 
     number: int
     part: str
@@ -87,6 +111,8 @@ class Verdict:
     disagrees_with: tuple[str, ...] = ()
     questions: tuple[str, ...] = ()
     why: str = ""
+    level: str | None = None
+    named: tuple[NamedJudged, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -231,6 +257,17 @@ def _verdict(entry: Mapping[str, Any]) -> Verdict:
         disagrees_with=_texts(entry, DISAGREES_WITH),
         questions=_texts(entry, QUESTIONS),
         why=_text(entry, WHY),
+        level=level if (level := _text(entry, LEVEL)) in LEVELS else None,
+        named=tuple(_named(as_mapping(each)) for each in as_list(entry.get(USED_THINGS))),
+    )
+
+
+def _named(entry: Mapping[str, Any]) -> NamedJudged:
+    return NamedJudged(
+        used_thing=_text(entry, USED_THING),
+        name=_text(entry, NAME),
+        verdict=_text(entry, VERDICT),
+        why=_text(entry, WHY),
     )
 
 
@@ -240,6 +277,7 @@ def _said_by(entry: Mapping[str, Any]) -> SaidBy:
         quote=_text(entry, fact_reviews.QUOTE),
         models=_texts(entry, MODELS),
         addresses_an_ai=entry.get(fact_reviews.ADDRESSES_AN_AI) is True,
+        used_things=_texts(entry, USED_THINGS),
     )
 
 
@@ -317,7 +355,15 @@ def _verdict_data(each: Verdict) -> dict[str, Any]:
             DISAGREES_WITH: list(each.disagrees_with),
             QUESTIONS: list(each.questions),
             WHY: each.why,
+            LEVEL: each.level,
+            USED_THINGS: [_named_data(one) for one in each.named],
         }
+    )
+
+
+def _named_data(each: NamedJudged) -> dict[str, Any]:
+    return _filled(
+        {USED_THING: each.used_thing, NAME: each.name, VERDICT: each.verdict, WHY: each.why}
     )
 
 
@@ -327,6 +373,7 @@ def _said_by_data(each: SaidBy) -> dict[str, Any]:
             fact_reviews.PASSAGE: each.passage,
             fact_reviews.QUOTE: each.quote,
             MODELS: list(each.models),
+            USED_THINGS: list(each.used_things),
             fact_reviews.ADDRESSES_AN_AI: each.addresses_an_ai or None,
         }
     )

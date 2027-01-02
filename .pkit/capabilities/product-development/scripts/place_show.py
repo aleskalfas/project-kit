@@ -10,7 +10,9 @@ a product's field places, which a person reads on a phone as on a wide screen (D
 each place with its account, its used things and its questions, each statement with how sure it is,
 by the place's fact review, and the passages it cites folded away, what was left out of a part
 beside it (DEC-017 points 3 and 5), the field pictures the things name, and the elements of the
-product that take after one, with what the person said to take (DEC-016 point 1); and, before them,
+product that take after one, with what the person said to take (DEC-016 point 1), what each thing
+was made of, at any depth, is a piece of and was acted on by, each a tap away (DEC-020 point 6), and
+what is known of it at one level of the field, its own first (DEC-021 point 5); and, before them,
 where the person chose models to compare, each control across those models and each model with all
 its controls and what is still missing of it (DEC-014 point 4). It writes the page
 into the agent workspace and nothing into the product's folder, and opens it in the browser the
@@ -37,8 +39,13 @@ from _lib.pages import person_page
 from _lib.pages.places import places_page
 from _lib.pictures import part_pictures
 from _lib.real_use import kept_pictures
-from _lib.real_use.models import field_comparison, field_models
-from _lib.real_use.places import field_place_sureness, field_places, things_at_places
+from _lib.real_use.models import field_comparison, field_models, thing_levels
+from _lib.real_use.places import (
+    field_place_sureness,
+    field_places,
+    thing_relations,
+    things_at_places,
+)
 from _lib.real_use.takes_after import takes_after
 from _lib.records.acting import Context
 
@@ -79,7 +86,18 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     comparison = field_comparison.of(found.held, models, places, sureness)
     unnumbered = picture_unnumbered.why(found.held, kept)
     links = takes_after.of_product(ctx.root, found.held, product)
-    page = places_page.of(product, places, sureness, comparison, kept, unnumbered, links, ctx.on)
+    page = places_page.of(
+        product,
+        places,
+        sureness,
+        comparison,
+        relations=thing_relations.of_places(places, sureness),
+        levels=thing_levels.of_places(found.held, models, sureness, places),
+        kept=kept,
+        unnumbered=unnumbered,
+        links=links,
+        on=ctx.on,
+    )
     rel = person_page.write(ctx.root, field_places.WORKSPACE, product, page)
     ctx.say(f"Built the page of the field places of `{product}`, as they now stand: `{rel}`.")
     for each in named:

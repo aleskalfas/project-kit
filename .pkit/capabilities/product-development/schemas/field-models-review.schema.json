@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "field-models-review.schema.json",
+  "title": "The fact review of a product's field models — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<product>--field-models.fact-review.yaml` (product-development DEC-021 point 2): beside the list of the models of a product's field, what the capability's fact reviewer, an agent, found when it held each tie that says a model *is one of* another against the passages it cites, or why no review could be made. It holds the latest verdict on each, by the fingerprint of what it judged, so a verdict counts only while the tie, what its two models are and are called, and its passages stay as they were. That the file's name repeats the list's id is the capability's check's to hold. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "field-models",
+    "ties"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:field-models-review`.",
+      "const": "product-development:field-models-review"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "field-models": {
+      "description": "The list whose ties were judged, `[field-models:<id>]` (COR-019).",
+      "x-pkit-reference-namespace": "field-models",
+      "type": "string",
+      "pattern": "^\\[field-models:[a-z][a-z0-9]*(?:-[a-z0-9]+)*--field-models\\]$(?!\\n)"
+    },
+    "ties": {
+      "description": "What was found of each tie, one entry for each.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/reviewed"
+      }
+    }
+  },
+  "$defs": {
+    "reviewed": {
+      "description": "What was found of one tie. Where a later try made no review, it says so beside the verdict that was there, which goes on counting for what it judged.",
+      "type": "object",
+      "required": [
+        "model",
+        "tie",
+        "at",
+        "judged",
+        "words"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "description": "The model that holds the tie, by its id.",
+          "$ref": "product-shapes.schema.json#/$defs/model-id"
+        },
+        "tie": {
+          "description": "The tie's number among that model's.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "at": {
+          "description": "The moment it was last judged or tried.",
+          "$ref": "product-shapes.schema.json#/$defs/moment"
+        },
+        "judged": {
+          "description": "The fingerprint of all it judged: the two models, each by its id, its name and its kind, and each passage cited. Once any of that changed, the verdict counts no more.",
+          "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+        },
+        "words": {
+          "description": "What the tie said then, such as `Faema E61 is one of Lever machines`.",
+          "$ref": "product-shapes.schema.json#/$defs/reviewed-words"
+        },
+        "verdict": {
+          "description": "Whether a passage it cites tells the tie: `holds` where one does, `says-more` where they tell less, `contradicted` where one denies it, `no-source` where none speaks of it, and `not-judged` where nothing the reviewer said of it stands, never `holds`.",
+          "enum": [
+            "contradicted",
+            "says-more",
+            "no-source",
+            "not-judged",
+            "holds"
+          ]
+        },
+        "said-by": {
+          "description": "Each passage it cites that tells it.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/said-by"
+          }
+        },
+        "why": {
+          "description": "Why, in the reviewer's words, or the command's where it is not judged.",
+          "$ref": "product-shapes.schema.json#/$defs/reviewed-words"
+        },
+        "not-reviewed": {
+          "$ref": "product-shapes.schema.json#/$defs/not-reviewed"
+        }
+      },
+      "dependentRequired": {
+        "said-by": [
+          "verdict"
+        ],
+        "why": [
+          "verdict"
+        ]
+      },
+      "anyOf": [
+        {
+          "required": [
+            "verdict"
+          ]
+        },
+        {
+          "required": [
+            "not-reviewed"
+          ]
+        }
+      ]
+    },
+    "said-by": {
+      "type": "object",
+      "required": [
+        "passage",
+        "quote"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "passage": {
+          "description": "A passage, by the slug of its evidence record in the product's evidence file.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$(?!\\n)"
+        },
+        "quote": {
+          "description": "The passage's own words, which a program found in it.",
+          "$ref": "product-shapes.schema.json#/$defs/reviewed-words"
+        },
+        "addresses-an-ai": {
+          "description": "That the passage addresses an AI, so that it counts for nothing. Left out where it does not.",
+          "const": true
+        }
+      }
+    }
+  }
+}

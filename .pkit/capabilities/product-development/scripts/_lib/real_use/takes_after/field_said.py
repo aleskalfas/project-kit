@@ -1,15 +1,16 @@
-"""What a product's field says of a used thing and of its pieces, in the one shape in which a link
-that says what an element takes after keeps it (product-development DEC-016 points 1 and 4). What
-the field says now and what a link kept are read into that shape alike, so the two compare
-statement by statement: by the words, the models, one set aside read as the one that takes its
-place, and the limit, never by the sources. What the field says now names the passages it rests on
-and says how sure it is (DEC-017 point 5), and a statement a file keeps does neither. A mark is no
-statement."""
+"""What a product's field says of a used thing and of its pieces, at any depth, in the one shape in
+which a link that says what an element takes after keeps it (product-development DEC-016 points 1
+and 4). What the field says now and what a link kept are read into that shape alike, so the two
+compare statement by statement: by the words, the models, one set aside read as the one that takes
+its place, and the limit, never by the sources. What the field says now names the passages it rests
+on and says how sure it is (DEC-017 point 5), and a statement a file keeps does neither. A mark is
+no statement."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +20,7 @@ from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.real_use.models import field_models
 from _lib.real_use.models.field_models import FieldModels, Mention, Of
 from _lib.real_use.persons_yes import SetAside
-from _lib.real_use.places import field_place_sureness, field_places
+from _lib.real_use.places import field_place_pieces, field_place_sureness, field_places
 from _lib.real_use.places.field_place_kept import LeftOut
 from _lib.real_use.places.field_place_sureness import Sure, Sureness
 from _lib.real_use.places.field_places import FieldPlace, UsedThing
@@ -86,14 +87,23 @@ class Field:
         return (found[1].set_aside or found[0].set_aside) if found is not None else None
 
     def says(self, thing_id: str) -> tuple[OfAThing, ...]:
-        """What the field says now of the used thing `thing_id`, then of each of its pieces, each
-        that is set aside left out; nothing where the thing itself is set aside, or not held."""
+        """What the field says now of the used thing `thing_id`, then of each of its pieces and of
+        theirs, each that is set aside left out; nothing where the thing itself is set aside, or not
+        held."""
         found = self.things.get(thing_id)
         if found is None or self.set_aside(thing_id) is not None:
             return ()
-        pieces = (self.things.get(each.id) for each in found[1].pieces)
-        standing = (each for each in pieces if each and self.set_aside(each[1].id) is None)
-        return tuple(self._of(place, thing) for place, thing in (found, *standing))
+        return tuple(self._of(place, thing) for place, thing in (found, *self.pieces(thing_id)))
+
+    def pieces(self, thing_id: str) -> tuple[tuple[FieldPlace, UsedThing], ...]:
+        """The pieces of the used thing `thing_id`, which the product holds, and theirs, at any
+        depth, each with its place; none that is set aside."""
+        beneath = field_place_pieces.beneath(self.things[thing_id][1], self._standing)
+        return tuple(self.things[each.id] for each in beneath)
+
+    @cached_property
+    def _standing(self) -> Mapping[str, UsedThing]:
+        return field_place_pieces.standing(self.places)
 
     def left_out(self, thing_id: str, part: str) -> tuple[LeftOut, ...]:
         """What the person left out of the `part` of the used thing `thing_id`, though its review

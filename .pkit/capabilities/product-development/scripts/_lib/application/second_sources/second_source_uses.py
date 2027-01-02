@@ -1,7 +1,8 @@
 """What of the person's uses a thing of a product's field, which is what makes a fact of it matter:
 they name it; a sketch of how it was shows it (product-development DEC-015 point 1), drawn or asked
-for; or an element takes after it (DEC-016 point 1). A thing made of others brings its pieces, after
-all that is used itself. What is set aside, dropped, withdrawn or retired uses nothing."""
+for; or an element takes after it (DEC-016 point 1). A thing made of others brings its pieces, and
+theirs, after all that is used itself. What is set aside, dropped, withdrawn or retired uses
+nothing."""
 
 from __future__ import annotations
 
@@ -61,9 +62,8 @@ def of_product(
         if thing in field_kept.things and field_kept.set_aside(thing) is None:
             found.setdefault(thing, Used(thing)).uses.append(use)
     for whole in tuple(found.values()):
-        for piece in field_kept.things[whole.thing][1].pieces:
-            stands = piece.id in field_kept.things and field_kept.set_aside(piece.id) is None
-            if stands and piece.id not in found:
+        for _, piece in field_kept.pieces(whole.thing):
+            if piece.id not in found:
                 found[piece.id] = Used(piece.id, whole.uses, piece_of=whole.thing)
     return found
 

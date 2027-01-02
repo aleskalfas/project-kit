@@ -1,18 +1,17 @@
 """What a used thing keeps beside its parts, as the page of a product's field places writes it
 (DEC-014 point 3): the trade's names for it and what each model called it, each opening its
-passages; what it was made of; and how its pieces worked together, marked as the guide's words, with
-what they draw on that was written anew since. Each name and each step says how sure it is, and what
+passages; and how its pieces worked together, marked as the guide's words, with what they draw on
+that was written anew since. Each name and each step says how sure it is, and what
 was left out of either stands with it (DEC-017 points 3 and 5)."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 
 from _lib.pages.base import page_base
 from _lib.pages.base.page_text import line, text
 from _lib.pages.blocks import statement_markup, sureness_markup
 from _lib.real_use.models.field_comparison import ThingCompared
-from _lib.real_use.models.field_models import Mention
 from _lib.real_use.models.written_since import WrittenSince
 from _lib.real_use.places import field_place_lines, field_places
 from _lib.real_use.places.field_place_review_lines import Beside
@@ -48,18 +47,6 @@ def steps(told: Iterable[str]) -> str:
     return f'<ol class="places-steps">{lines}</ol>'
 
 
-def made_of(pieces: Sequence[Mention], names: Mapping[str, str]) -> str:
-    """What a thing was made of, each piece leading to its card, in the order they worked. `names`
-    holds the name of each used thing on the page, by its id."""
-    said = "".join(
-        f"<li>{page_base.way(f'#{each.id}', line(names[each.id]))}</li>"
-        if each.id in names
-        else f'<li dir="auto">{line(each.name or each.id)}, {_gone(each)}</li>'
-        for each in pieces
-    )
-    return f'<ol class="places-made-of">{said}</ol>'
-
-
 def together(thing: UsedThing, since: Sequence[WrittenSince], beside: Beside) -> str:
     """How the pieces of the thing worked together, each step with how sure it is, what of it was
     written anew `since`, and what was left out of it."""
@@ -81,10 +68,6 @@ def _whose(name: OtherName) -> str:
         return "the trade's word"
     models = "; ".join(f"<bdi>{line(each)}</bdi>" for each in name.of.names)
     return models or text(name.of.missing)
-
-
-def _gone(piece: Mention) -> str:
-    return "set aside" if piece.name is not None else "which the product does not hold"
 
 
 def _anew(since: Sequence[WrittenSince]) -> str:

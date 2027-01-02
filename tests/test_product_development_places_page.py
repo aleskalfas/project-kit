@@ -126,8 +126,12 @@ def leads(place: Any) -> dict[str, str]:
 
 
 def parts(place: Any) -> dict[str, Any]:
-    """Each part of an account, a thing or a picture, by what it is called."""
-    names, held = those(place, "dt"), those(place, "dd")
+    """Each part of an account, a thing or a picture, by what it is called, and none of those a part
+    holds inside it, as the choice of a level on a thing's card does."""
+    inside = {id(tag) for held in those(place, "dd") for tag in held.all() if tag is not held}
+    names, held = (
+        [tag for tag in those(place, name) if id(tag) not in inside] for name in ("dt", "dd")
+    )
     return {name.words: each for name, each in zip(names, held, strict=True)}
 
 

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "field-place-review.schema.json",
   "title": "The fact review of a field place — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<place>.fact-review.yaml` (product-development DEC-017 points 2, 5 and 7): beside a field place, what the capability's fact reviewer, an agent, found when it held each statement, other name and mark of the place against what it had read, or why no review could be made, or that the person wanted none. It holds the latest verdict on each, by the fingerprint of what it judged, so a verdict counts only for the words, the limit, the models and the passages it judged, under the same part of the same thing. How sure a statement is, is worked out from it each time and never written. It holds the answers it rests on, and points into no reading. The person's whys stand in the field place. That the file's name repeats the place's id, and that the place holds each used thing it is of, are the capability's check's to hold. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/<place>.fact-review.yaml` (product-development DEC-017 points 2, 5 and 7): beside a field place, what the capability's fact reviewer, an agent, found when it held each statement, other name and mark of the place against what it had read, or why no review could be made, or that the person wanted none. It holds the latest verdict on each, by the fingerprint of what it judged, so a verdict counts only for the words, the limit, the models and the passages it judged, under the same part of the same thing. A verdict says too whether a statement is said of what its source speaks of, and whether a passage it cites means each used thing it names (DEC-020 point 2; DEC-021 point 2); one given before these were judged says nothing of them, and counts for the rest. How sure a statement is, is worked out from it each time and never written. It holds the answers it rests on, and points into no reading. The person's whys stand in the field place. That the file's name repeats the place's id, and that the place holds each used thing it is of, are the capability's check's to hold. Document-shaped schema: the file IS the resource. Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -177,6 +177,7 @@
         "steps",
         "received",
         "passed-on",
+        "had-none",
         "how-worked",
         "acted-on",
         "showed-effect",
@@ -279,6 +280,22 @@
         "why": {
           "description": "Why, in the reviewer's words, or the command's where it is not judged.",
           "$ref": "product-shapes.schema.json#/$defs/reviewed-words"
+        },
+        "level": {
+          "description": "Whether a statement is said of what its source speaks of, this very model, its kind or things in general: of just that, of more, or of less (DEC-021 point 2). Of more or of less goes with `says-more`, where nothing is worse. Left out where the statement names no model, and where nobody judged it.",
+          "enum": [
+            "right",
+            "too-general",
+            "too-narrow"
+          ]
+        },
+        "used-things": {
+          "description": "The verdict on each used thing the statement names: whether a passage it cites says it of that one (DEC-020 point 2). One it names that is not here was not judged.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/named"
+          }
         }
       },
       "oneOf": [
@@ -293,6 +310,38 @@
           ]
         }
       ]
+    },
+    "named": {
+      "type": "object",
+      "required": [
+        "used-thing",
+        "name",
+        "verdict"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "used-thing": {
+          "description": "The used thing, by its id.",
+          "$ref": "product-shapes.schema.json#/$defs/used-thing-id"
+        },
+        "name": {
+          "description": "What it was called then. Once it is called something else, the verdict counts no more.",
+          "$ref": "product-shapes.schema.json#/$defs/reviewed-words"
+        },
+        "verdict": {
+          "description": "`holds` where a passage that says the statement means this one, `says-more` where none does, `no-source` where no passage it cites says the statement at all, and `not-judged` where nothing the reviewer said of it stands.",
+          "enum": [
+            "says-more",
+            "no-source",
+            "not-judged",
+            "holds"
+          ]
+        },
+        "why": {
+          "description": "Why, in the reviewer's words.",
+          "$ref": "product-shapes.schema.json#/$defs/reviewed-words"
+        }
+      }
     },
     "said-by": {
       "type": "object",
@@ -316,6 +365,15 @@
         "addresses-an-ai": {
           "description": "That the passage addresses an AI, so that it counts for nothing. Left out where it does not.",
           "const": true
+        },
+        "used-things": {
+          "description": "Which of the used things the statement names the passage means, each by its id. Left out where it means none, or the statement names none.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "product-shapes.schema.json#/$defs/used-thing-id"
+          }
         }
       }
     },

@@ -35,12 +35,11 @@ class OpenQuestion:
 
 def questions(field: Field, thing_id: str) -> tuple[OpenQuestion, ...]:
     """The questions kept open at the place of the used thing `thing_id` and at those of its
-    pieces."""
+    pieces, at any depth."""
     found = field.things.get(thing_id)
     if found is None:
         return ()
-    pieces = (field.things.get(each.id) for each in found[1].pieces)
-    held = (each[0] for each in (found, *pieces) if each is not None)
+    held = (place for place, _ in (found, *field.pieces(thing_id)))
     places = {place.id: place for place in held if place.set_aside is None}
     return tuple(
         OpenQuestion(one_line(place.name), one_line(each.words))
@@ -60,9 +59,9 @@ def part_of(asked: str) -> str:
 def pieces_that_may_answer(
     field: Field, link: Link, asked: str, addressing: frozenset[str]
 ) -> tuple[Mention, ...]:
-    """Each piece of the thing `link` names, and each other piece of a thing it is a piece of, that
-    says something the link means in the part that would hold the answer to the question `asked`,
-    by a statement that rests on none of the passages `addressing` an AI."""
+    """Each piece of the thing `link` names, at any depth, and each other piece of a thing it is a
+    piece of, that says something the link means in the part that would hold the answer to the
+    question `asked`, by a statement that rests on none of the passages `addressing` an AI."""
     part = part_of(asked)
     return tuple(
         field.mention(piece)
@@ -76,9 +75,11 @@ def pieces_that_may_answer(
 
 
 def _beside(field: Field, thing_id: str) -> Iterator[str]:
-    """The id of each piece of the used thing `thing_id`, and of each other piece of one that is
-    made of it."""
+    """The id of each piece of the used thing `thing_id`, at any depth, and of each other piece of
+    one that is made of it."""
     for own, (_, thing) in field.things.items():
         pieces = [each.id for each in thing.pieces]
-        if own == thing_id or (thing_id in pieces and field.set_aside(own) is None):
+        if own == thing_id:
+            yield from (each.id for _, each in field.pieces(own))
+        elif thing_id in pieces and field.set_aside(own) is None:
             yield from (each for each in pieces if each != thing_id)
