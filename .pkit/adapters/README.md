@@ -432,7 +432,7 @@ Every action's `working` holds these keys:
 - `project_root`: the caller's clone, which no command of the run may read.
 - `head`: the folder that holds the default branch's `.pkit` and its harness's own folder, where the runner reads everything that shapes the run.
 - `folder` and `records`: the folder for the run's settings, and the one that holds every run's.
-- `clone`: the clone the run edits, or `null` where `ask` is for a first run.
+- `clone`: the clone the run edits, or `null` where `ask` is for a first run. An `ask` writes nothing there, since that clone may be gone, or a live run may edit it.
 - `hosts` and `tracker_host`: the hosts the run may reach, and the work tracker's, which no listed host may reach.
 - `session_id`: the session to resume, or `null`.
 

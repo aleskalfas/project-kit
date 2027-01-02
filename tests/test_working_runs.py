@@ -314,6 +314,53 @@ def test_as_shipped_no_release_is_tested_and_no_other_platform_starts_a_run(
     assert ["not tested on darwin" in cause for cause in causes.found] == [True]
 
 
+def _looks_of(clone: Path) -> dict[str, int]:
+    """Everything in the clone, with when it last changed."""
+    return {str(path): os.lstat(path).st_mtime_ns for path in (clone, *clone.rglob("*"))}
+
+
+def test_asking_to_resume_writes_nothing_in_the_kept_clone(scene: Scene) -> None:
+    clone = Path(scene.run()["clone"])
+    resume = ("--resume", "--task", TASK)
+    before = _looks_of(clone)
+    [cause] = scene.can_start(*resume)
+    assert "the caller of the latest run" in cause
+    assert _looks_of(clone) == before
+    scene.kept("last-word")
+    assert scene.can_start(*resume) == []
+    assert _looks_of(clone) == before
+
+
+def test_a_deleted_clone_is_never_made_again(scene: Scene) -> None:
+    """Neither by the question, asked twice, nor by a check, nor by the run."""
+    ran = scene.run()
+    scene.kept("last-word")
+    clone = Path(ran["clone"])
+    shutil.rmtree(clone)
+    gone = [f"the clone kept for the Task {TASK} is gone"]
+    for _ in range(2):
+        assert scene.can_start("--resume", "--task", TASK) == gone
+        assert not clone.exists()
+    done = scene.check(ran["run_id"], ("any", ["true"]))
+    assert (done["ending"], done["checks"]) == ("refused", [])
+    assert "is gone" in done["reason"]
+    assert not clone.exists()
+    resumed = scene.run(first=False)
+    assert (resumed["ending"], resumed["clone"]) == ("refused", None)
+    assert resumed["causes"] == gone
+    assert not clone.exists()
+
+
+def test_a_question_names_a_folder_of_the_run_that_leads_elsewhere(scene: Scene) -> None:
+    clone = Path(scene.run()["clone"])
+    scene.kept("last-word")
+    shutil.rmtree(clone / ".agent-workspace")
+    (clone / ".agent-workspace").symlink_to(scene.home)
+    [cause] = scene.can_start("--resume", "--task", TASK)
+    assert "leads elsewhere" in cause
+    assert scene.run(first=False)["causes"] == [cause]
+
+
 def _only_these_programs(scene: Scene) -> None:
     """Leave out of PATH every folder but the stubs', with the programs a run needs."""
     for name in ("git", "python3", "uv", "env", "sh"):
@@ -373,6 +420,26 @@ def test_a_check_that_commits_makes_the_clone_a_breach(scene: Scene) -> None:
     done = scene.check(ran["run_id"], ("adds", adds))
     assert done["checks"][0]["ending"] == "passed"
     assert done["check"]["verdict"] == "breach"
+
+
+def test_no_check_starts_once_the_temp_folder_leads_elsewhere(scene: Scene) -> None:
+    """The sandbox runtime writes there from outside the sandbox."""
+    ran = scene.run()
+    outside = scene.home / "outside"
+    outside.mkdir()
+    swaps = (
+        "import os, pathlib; temp = pathlib.Path('.agent-workspace/.tmp');"
+        f"temp.rename('.agent-workspace/old'); temp.symlink_to({str(outside)!r})"
+    )
+    done = scene.check(
+        ran["run_id"], ("swaps", ["python3", "-c", swaps]), ("next", ["touch", "ran"])
+    )
+    _, after = done["checks"]
+    assert (after["ending"], after["reason"]) == (
+        "did-not-run",
+        "the run's temp folder leads elsewhere",
+    )
+    assert not (Path(ran["clone"]) / "ran").exists()
 
 
 def test_checks_are_refused_for_a_run_that_is_not_the_latest_or_not_clean(scene: Scene) -> None:

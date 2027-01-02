@@ -127,6 +127,10 @@ def run(
 ) -> dict[str, Any]:
     """Run one check, and say how it ended, its output's end with it. Nothing of its own is
     left running that the runner could still reach from here."""
+    # The runtime keeps its sockets in the temp folder from outside the sandbox, and an
+    # earlier check, or the run, could have left a link there.
+    if os.path.realpath(sandbox.temp) != sandbox.temp:
+        return ending(check, DID_NOT_RUN, reason="the run's temp folder leads elsewhere")
     result = Path(sandbox.temp) / f"check-{secrets.token_hex(16)}.json"
     path = sandbox.folder / f"{result.stem}.settings.json"
     path.write_text(json.dumps(settings(sandbox)) + "\n", encoding="utf-8")

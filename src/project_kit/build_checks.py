@@ -139,6 +139,8 @@ def _why_no_checks(
             return problem
     if exchange is None:
         return "the checks' processes are held until the caller names them: pass the exchange"
+    if not Path(record.clone).is_dir():
+        return f"the clone kept for the Task {record.task} is gone"
     if run_id != record.run_id:
         return f"the run {run_id} is not the latest of its Task, which is {record.run_id}"
     if record.verdict != CLEAN:

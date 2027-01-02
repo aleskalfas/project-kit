@@ -6,7 +6,8 @@ own functions, as the module *runner*. The block's `action` is one of:
 
 - **`run`**: start the harness in the clone, under the settings `_working_settings.py`
   builds, and end what is left of it;
-- **`ask`**: say each cause that would refuse a run, or its checks, and start nothing;
+- **`ask`**: say each cause that would refuse a run, or its checks, and start nothing. It
+  tests in a folder of its own, and writes nothing in the clone a resumed run goes on in;
 - **`checks`**: run a build's checks in the clone's sandbox, with no harness;
 - **`end`**: end what is left of a run and of its checks.
 
@@ -18,9 +19,11 @@ It imports the standard library, Python 3.9's, as the runner.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import secrets
+import stat
 import subprocess
 import sys
 import time
@@ -195,10 +198,23 @@ def run(runner: ModuleType, request: dict[str, Any], env: dict[str, str]) -> dic
 
 def _ask(runner: ModuleType, request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
     """Each cause that would refuse the run or its checks. What it writes, it writes in the
-    folder of the question, which the backbone removes."""
+    folder of the question, which the backbone removes: the clone of the run to resume may be
+    gone, or be a live run's, so it is only looked at."""
     working = request[KEY]
-    clone = working["clone"] or os.path.join(working["folder"], "trial")
-    _, causes = _prepare(runner, request, env, _places(working, clone), "the-question")
+    folder = Path(working["folder"])
+    trial = folder / "trial"
+    try:
+        for made in (folder, trial):
+            made.mkdir(mode=0o700, exist_ok=True)
+    except OSError as exc:
+        return refused([f"the question's own folder cannot be made: {exc}"])
+    _, causes = _prepare(runner, request, env, _places(working, str(trial)), "the-question")
+    if working["clone"] is not None:
+        kept = _places(working, working["clone"])
+        looked = _Causes(runner)
+        for own in (kept.workspace, kept.temp):
+            looked.attempt(_check_own, own)
+        causes += looked.found
     return document(_ended("finished"), True, causes=causes)
 
 
@@ -472,12 +488,23 @@ def _places(working: dict[str, Any], clone: str) -> Places:
 
 
 def _make_own(places: Places) -> None:
-    """Make the run's own folders in its clone. Raises `ValueError` where one leads
-    elsewhere, as a link an earlier run of the clone left would."""
+    """Make the run's own folders in its clone, never the clone itself: raises `OSError`
+    where that is gone, and `ValueError` where one of them leads elsewhere."""
     for folder in (places.workspace, places.temp):
-        if os.path.realpath(folder) != folder:
-            raise ValueError(f"the run's own folder {folder} leads elsewhere")
-        os.makedirs(folder, mode=0o700, exist_ok=True)
+        with contextlib.suppress(FileExistsError):
+            os.mkdir(folder, mode=0o700)
+        _check_own(folder)
+
+
+def _check_own(folder: str) -> None:
+    """Raise `ValueError` where what lies at *folder* is no folder of its own, as a link an
+    earlier run of the clone left would be. Nothing there passes."""
+    try:
+        held = os.lstat(folder)
+    except FileNotFoundError:
+        return
+    if not stat.S_ISDIR(held.st_mode):
+        raise ValueError(f"the run's own folder {folder} leads elsewhere, or is no folder")
 
 
 def _write_new(runner: ModuleType, path: Path, text: str) -> None:
