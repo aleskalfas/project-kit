@@ -954,7 +954,7 @@ A file cut short or damaged cannot be read, and fails too. Save it again as a PN
 
 ## Drawings
 
-A *drawing* is one SVG file of an emblem or a scene, in the `pictures/` folder of a library's version or of a piece, or in an asset folder, that a component shows (DEC-097, DEC-101 point 2). It is drawn once, in colours the file names, and any brand may give one of those colours another value. Chrome makes a picture of it for each set of colours, which every output shows (*A drawing's output* in *What is made from a piece*).
+A *drawing* is one SVG file of an emblem or a scene, in the `pictures/` folder of a library's version or of a piece, or in an asset folder, that a component shows (DEC-097, DEC-101 point 2). It is drawn once, in colours the file names, and a brand may give a colour of a library's drawing another value. Chrome makes a picture of it for each set of colours, which every output shows (*A drawing's output* in *What is made from a piece*).
 
 - **A component names it** in an image part, `image: {file: cover.svg}` (*Primitives* in *Components*). A field of the content names none yet, and neither does a brand's picture role.
 - **It is found as a picture file is** ([How a name finds its file](#how-a-name-finds-its-file)), by a bare name that ends `.svg`. A piece's own component names one of an asset folder by its asset's name ([Asset folders](#asset-folders)).

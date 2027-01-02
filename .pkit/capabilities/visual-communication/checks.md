@@ -1004,6 +1004,7 @@ An identity says what was read, apart from where the work lies. So moving the lo
 | `{code}` | A declaration of written code, by its name. | the file's reading |
 | `{drawing}` | The file of a drawing, by the output its picture is kept as, so its library's version does not count. | the file's bytes |
 | `{scene}` | The file of a 3D scene, by the output its picture is kept as. | the file's bytes |
+| `{asset}` | A picture or a drawing of an asset folder, by the name the piece gives it, so moving its folder makes nothing stale. | the file's bytes |
 | `{model}` | A 3D model, by the name the piece gives it, so moving its folder makes nothing stale. | the file's bytes, or the hash a large-file store's pointer holds, which is the same |
 | `{room, width, height, overhang}` | The frame and the overhang a variant of a 3D scene's picture is made for, in px. | the identity's canonical text |
 | `{title}` | The letters of the title a variant draws. | each letter's outline, place and line, as canonical text |
