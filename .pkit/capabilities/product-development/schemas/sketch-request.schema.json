@@ -700,11 +700,11 @@
                   "additionalProperties": false,
                   "properties": {
                     "words": {
-                      "description": "The fingerprint of its words, its purpose and how it works.",
+                      "description": "The fingerprint of its words: its purpose, how it works and what it acts on, its own or taken over from a more general element.",
                       "$ref": "product-shapes.schema.json#/$defs/fingerprint"
                     },
                     "place": {
-                      "description": "The fingerprint of its place, its container, by its number, and whether it is retired.",
+                      "description": "The fingerprint of its place: its container, by its number, whether it is retired, and the kinds it is drawn in that no longer take it over.",
                       "$ref": "product-shapes.schema.json#/$defs/fingerprint"
                     }
                   }
