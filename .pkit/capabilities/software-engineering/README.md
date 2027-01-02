@@ -420,12 +420,21 @@ The software grows in pieces of work, each working end to end when it lands, as 
   - every link whose address differs from the page's own only after the `#`
   - each that shows as the page loads, or once the whole page was taken. So a button a scroll hides, or one a scroll shows, is pressed.
   - each once at each size, on a freshly opened page whose storage starts empty, scrolled into the window's middle and checked for cover first
-  - each found again on that page by its name, never by its place alone. Where it does not show at once, is clipped or lies outside the window, the command waits. It waits as long as the first look at that size took. Then it scrolls down the page, for a part added, shown or unfolded only once scrolled to.
-  - each pressed only once it has stopped moving, as a bar that slides in or a card that fades up moves at first. The command waits for the page's animations to end and for the button to stay put. Just before the press, it checks that the press still lands on the button. Where it does not, the command waits and finds the button again.
+  - each found again on that page by its name, never by its place alone:
+    - That button is then kept while it stays on the page. So one whose words change under the mouse is still pressed, as a tip inside it or a "Following" that reads "Unfollow".
+    - Where it does not show at once, is clipped or lies outside the window, the command waits. It waits as long as the first look at that size took. Then it scrolls down the page, for a part added, shown or unfolded only once scrolled to.
+  - each pressed once it has come to rest, as a bar that slides in or a card that fades up moves at first:
+    - The command waits for the page's animations to end, then for the button to stay put, at most 2 seconds for each. An animation that repeats without end is not waited for.
+    - The command then scrolls the button into the window's middle again, as a card that slides up by its own height needs. Where that scroll moved the button, the command waits once more.
+    - A button still moving after those waits, as one that sways without end, is aimed at where it then stands.
+    - Just before the press, the command checks that the press still lands on the button. Where it does not, the command waits, scrolls to the button and finds it again.
   - of several links to one address, only the first, the others only checked for cover
   - none that `--leave-out` names, with a reason the report shows
 - **It fails on:**
-  - text that runs off the left or right side, save in a box that scrolls sideways. Text placed wholly where no scroll reaches it, as a closed side menu's is, is left out too. Text is read as the page loads, once the whole page was taken, and after each press that changed the page.
+  - text that runs off the left or right side, save in a box that scrolls sideways. Text is read as the page loads, once the whole page was taken, and after each press that changed the page.
+    - Text in a box placed `absolute` or `fixed`, or inside one, is left out where it lies wholly off the left. So is such text wholly off the right where no scroll reaches it, as a closed side menu's.
+    - Text moved off in another way, such as by a `transform` or a `text-indent`, fails, even where no scroll reaches it.
+    - What a box inside the page's body cuts away by its `overflow` never counts.
   - a page a phone shrinks to fit, as one that names no viewport
   - an error a script throws, on loading or after a press
   - a button or such a link that something covers, at the middle of what the boxes around it leave of it. Something that lies over the button there and paints covers it, as a background, a border or text does. So does a box around what is hit, or a `::before` or `::after` part. A box that holds the button covers it only by those parts.
