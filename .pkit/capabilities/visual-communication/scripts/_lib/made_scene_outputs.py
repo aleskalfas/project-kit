@@ -33,9 +33,10 @@ PRODUCER: str = made_scene_declaration.DECLARATION["name"]
 FILE = "scene"
 
 #: The labels of the findings on a file that names no pin the capability ships, and on a role the
-#: 3D scene cannot read: one the brand gives no value, and one of another type than a colour.
+#: 3D scene cannot read: one the brand gives no value, one of another type than a colour, and one
+#: whose colour is see-through in some combination, since a colour of three.js holds no alpha.
 PIN = "scene-pin"
-UNKNOWN_ROLE, ROLE_TYPE = "unknown-role", "role-type"
+UNKNOWN_ROLE, ROLE_TYPE, SEE_THROUGH = "unknown-role", "role-type", "scene-see-through"
 COLOUR = "color"
 
 
@@ -93,13 +94,16 @@ def _file_findings(project: pl.Project, file: str, named: str) -> list[Finding]:
 
 
 def _role_findings(project: pl.Project, needed: made_scenes.Needed, use: str) -> Iterator[Finding]:
-    """Each role the image names that gives the 3D scene no colour."""
+    """Each role the image names that gives the 3D scene no colour it can read."""
     for role in needed.roles:
-        code, why = "", ""
+        code, why, fix = "", "", "name a role of a colour the brand gives"
         if role not in project.brand.valued:
             code, why = UNKNOWN_ROLE, "the brand gives no value"
         elif project.brand.type_of(role) != COLOUR:
             code, why = ROLE_TYPE, "is no colour"
+        elif _see_through(project, role):
+            code, why = SEE_THROUGH, "is see-through, and a colour of three.js is not"
+            fix = "name a role of an opaque colour, and make what it paints see-through in the file"
         if code:
             yield Finding(
                 code,
@@ -107,8 +111,16 @@ def _role_findings(project: pl.Project, needed: made_scenes.Needed, use: str) ->
                 f"the component `{use}` hands the 3D scene `{needed.file}` the role `{role}`, "
                 f"which {why}",
                 file=f"{project.piece.rel}/{pl.COMPONENTS}/{use.partition('/')[2]}.yaml",
-                fix="name a role of a colour the brand gives",
+                fix=fix,
             )
+
+
+def _see_through(project: pl.Project, role: str) -> bool:
+    """Whether the brand's colour `role` is see-through in a combination the piece names."""
+    return any(
+        project.brand.resolve(role, combination).get("alpha", 1) < 1
+        for combination in project.combinations
+    )
 
 
 def plan(project: pl.Project, needed: made_scenes.Needed) -> framing.Plan:

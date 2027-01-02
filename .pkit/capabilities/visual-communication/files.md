@@ -1044,7 +1044,7 @@ export default async function build({ frame, overhang, title, colour, model }) {
 |---|---|
 | `frame` | the image's `width` and `height` on the page, in px |
 | `overhang` | how far the picture runs past each side of the frame, in px |
-| `colour(role)` | the brand's colour of a role the component names; any other role stops the drawing |
+| `colour(role)` | the brand's colour of a role the component names; any other role stops the drawing. A colour of three.js is opaque, so the check fails a role whose colour is see-through: name an opaque one, and give the material its `opacity` |
 | `model(name, roles)` | a model the component names, loaded, with no light and no camera of its own. `roles`, if given, paints a material, by its name, in the brand's colour of a role |
 | `title` | the title the picture draws, or `null`: its `text`, how many `lines` it takes, and its `letters` |
 

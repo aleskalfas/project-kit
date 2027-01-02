@@ -269,8 +269,8 @@ def test_drawing_stops_where_the_clone_lacks_the_pins_files(tmp_path: Path) -> N
 # --- when a picture is stale --------------------------------------------------------------------
 
 
-def give_accent(root: Path) -> None:
-    """Another accent in the test brand."""
+def give_accent(root: Path, alpha: float = 1) -> None:
+    """Another accent in the test brand, as see-through as `alpha` says."""
     tokens = version_folder(root, "test-brand", "1.1.0") / "tokens"
     for path in tokens.glob("*.tokens.json"):
         held = json.loads(path.read_text(encoding="utf-8"))
@@ -280,6 +280,7 @@ def give_accent(root: Path) -> None:
                 "colorSpace": "srgb",
                 "components": [0.5, 0.1, 0.1],
                 "hex": "#801a1a",
+                "alpha": alpha,
             }
             path.write_text(json.dumps(held), encoding="utf-8")
             return
@@ -499,6 +500,19 @@ def test_roles_or_models_that_are_no_list_are_refused_in_words_alone(
     failed = [each["message"] for each in said if each["severity"] == "error"]
     assert any(f"`{key}` is a list of names" in each for each in failed)
     assert found(root, "unexpected-error", "asset-name", "unknown-role") == []
+
+
+def test_a_see_through_colour_is_refused_before_a_picture_is_made(
+    tmp_path: Path, stand_in: StandIn
+) -> None:
+    """three.js reads no alpha, and would paint such a colour white."""
+    root = made_project(tmp_path)
+    give_accent(root, alpha=0.5)
+    done(render, root, PIECE)
+
+    assert found(root, "scene-see-through") == [("scene-see-through", "error")]
+    assert "the role `accent`, which is see-through" in refused(produce, root, PIECE)
+    assert stand_in.asked == []
 
 
 def test_a_scene_that_names_no_pin_fails_with_the_line_to_write(
