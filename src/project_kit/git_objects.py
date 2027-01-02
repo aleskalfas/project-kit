@@ -12,16 +12,22 @@ object folder. The person's own git configuration is left out too.
   attribute applied.
 
 Whoever reads a repository an agent wrote checks first that it borrows no objects from
-elsewhere (`objects/info/alternates`), which git would follow.
+elsewhere (`objects/info/alternates`), and that its object folder holds plain files alone,
+since git would follow a link there. What its trees name is checked here: git lists an entry
+as it was written, so one may be called `..`, or hold a whole path.
 """
 
 from __future__ import annotations
 
+import contextlib
 import os
+import stat
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+
+from project_kit.agent_confinement import names_git
 
 #: How long one reading may take.
 TIMEOUT_SECONDS = 300
@@ -99,14 +105,15 @@ class ObjectReader:
     def tree(self, commit: str, *under: str) -> dict[str, TreeEntry]:
         """Every file of `commit`'s tree, by its path, or only those `under` the named
         paths. A path git keeps in no readable encoding keeps its bytes, as Python's file
-        calls do."""
+        calls do. Raises for a tree with a path that leads out of the folder it would be
+        written in, or into git's own."""
         listed = self._run("ls-tree", "-r", "-z", "--full-tree", commit, "--", *under).stdout
         entries: dict[str, TreeEntry] = {}
         for line in listed.split(b"\0"):
             if line:
                 about, _, path = line.partition(b"\t")
                 mode, _, object_id = about.decode("ascii").split(" ")
-                entries[os.fsdecode(path)] = TreeEntry(mode, object_id)
+                entries[_checked(os.fsdecode(path))] = TreeEntry(mode, object_id)
         return entries
 
     def write(
@@ -115,8 +122,9 @@ class ObjectReader:
         folder: Path,
         wanted: Callable[[str], bool] = lambda _path: True,
     ) -> None:
-        """Write each of `entries` whose path is `wanted` below `folder`, as the raw bytes
-        git keeps. A link is made as a link, and a submodule leaves nothing."""
+        """Write each of `entries`, as `tree` gave them, whose path is `wanted` below
+        `folder`, as the raw bytes git keeps. A link is made as a link, nothing is written
+        through one, and a submodule leaves nothing."""
         chosen = [
             (path, entry)
             for path, entry in entries.items()
@@ -133,15 +141,24 @@ class ObjectReader:
             size = int(header[2])
             content = answered[end + 1 : end + 1 + size]
             at = end + 1 + size + 1
-            self._place(folder / path, entry, content)
+            self._place(folder, path, entry, content)
 
     @staticmethod
-    def _place(target: Path, entry: TreeEntry, content: bytes) -> None:
-        target.parent.mkdir(parents=True, exist_ok=True)
+    def _place(folder: Path, path: str, entry: TreeEntry, content: bytes) -> None:
+        *parents, name = path.split("/")
+        for part in parents:
+            folder /= part
+            with contextlib.suppress(FileExistsError):
+                folder.mkdir()
+            if not stat.S_ISDIR(os.lstat(folder).st_mode):
+                raise Unreadable(f"the tree holds {path!r} under what is no folder")
+        target = folder / name
         if entry.mode == LINK:
             target.symlink_to(os.fsdecode(content))
             return
-        target.write_bytes(content)
+        flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW
+        with os.fdopen(os.open(target, flags, 0o666), "wb") as stream:
+            stream.write(content)
         if entry.mode == EXECUTABLE:
             target.chmod(0o755)
 
@@ -167,3 +184,11 @@ class ObjectReader:
             if not pattern.startswith("!"):
                 found[path] = f"{source}:{line}: {pattern}"
         return found
+
+
+def _checked(path: str) -> str:
+    """`path`, as a tree names it, where it stays inside the folder the tree is written in.
+    Raises `Unreadable`."""
+    if any(part in ("", ".", "..") or names_git(part) for part in path.split("/")):
+        raise Unreadable(f"a tree holds the path {path!r}, which leads out of its folder")
+    return path

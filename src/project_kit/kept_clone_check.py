@@ -10,6 +10,11 @@ are read as files, its objects through a repository of the reader's own (`git_ob
 and its working tree by its files, never through git's index, in which a changed file can
 be marked as unchanged. What cannot be read is a breach.
 
+**No link of the clone's is followed, and no pipe waited on.** This code runs outside the
+sandbox, so a link the run left would have it read what the sandbox kept from the run. Git is
+given the clone's objects only once each is a plain file, and its ignore files as copies. No
+line of a breach shows what a file holds, but for the ignore rule that hides another.
+
 A breach is each of these:
 
 - HEAD off the caller's branch, or on a commit that does not descend from the one the
@@ -28,8 +33,10 @@ The run's own folder is left out by its name.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
+import re
 import stat
 import tempfile
 from collections.abc import Iterable, Mapping
@@ -77,7 +84,12 @@ LISTED_CHANGES = 500
 
 _ALTERNATES = ("objects/info/alternates", "objects/info/http-alternates")
 _BRANCHES = "refs/heads/"
-_RULE_FILES = (".gitignore", ".gitattributes")
+_IGNORE_FILE = ".gitignore"
+_RULE_FILES = (_IGNORE_FILE, ".gitattributes")
+
+_COMMIT = re.compile(r"[0-9a-f]{40}")
+#: A line of `packed-refs` that names a reference.
+_PACKED = re.compile(r"([0-9a-f]{40}) (refs/[^ ]+)")
 
 
 @dataclass(frozen=True)
@@ -222,10 +234,11 @@ def _check(clone: Path, expected: Expected, scratch: Path, found: _Found) -> Non
     if any(_names_a_folder(git / name) for name in _ALTERNATES):
         return  # git would follow it out of the clone, and it is a breach already
     objects = git / "objects"
-    if not stat.S_ISDIR(os.lstat(objects).st_mode):
-        raise OSError("the clone's objects are no folder")
+    if odd := _not_plain(objects, git):
+        found.changes += [f"unreadable: {line}" for line in odd]
+        return  # git would follow a link there, or wait on a pipe
     reader = ObjectReader(objects, scratch / "reader")
-    if head is None or len(head) != 40 or not reader.holds(head):
+    if head is None or not _COMMIT.fullmatch(head) or not reader.holds(head):
         found.changes.append(f"the branch {shown(expected.branch)} names no commit")
         return
     found.head = head
@@ -246,14 +259,28 @@ def _names_a_folder(alternates: Path) -> bool:
     return not stat.S_ISREG(held.st_mode) or held.st_size > 0
 
 
+def _not_plain(folder: Path, git: Path) -> list[str]:
+    """Each thing under `folder` that is no plain file, or cannot be listed."""
+    unread: list[str] = []
+    for path in _files_under(folder, unread):
+        if not stat.S_ISREG(os.lstat(path).st_mode):
+            unread.append(f".git/{shown(os.fspath(path.relative_to(git)))}: it is no plain file")
+    return unread
+
+
 # --- git's own files and references ------------------------------------------------------
 
 
 def _git_files(clone: Path, unread: list[str]) -> dict[str, str]:
-    """Each file of `GIT_PATHS` and under them, as `agent_confinement` records an entry."""
+    """Each file of `GIT_PATHS` and under them, as `agent_confinement` records an entry.
+    Where a folder on the way to one is a link, the link is recorded in the file's place."""
+    git = clone / ".git"
     entries: dict[str, str] = {}
     for name in GIT_PATHS:
-        record_entry(clone / ".git" / name, f".git/{name}", entries, unread)
+        on_the_way = [parent for parent in reversed(Path(name).parents) if parent.parts]
+        link = next((parent for parent in on_the_way if (git / parent).is_symlink()), None)
+        entry = Path(name) if link is None else link
+        record_entry(git / entry, f".git/{entry}", entries, unread)
     return entries
 
 
@@ -263,36 +290,44 @@ def _references(clone: Path, unread: list[str]) -> dict[str, str]:
     git = clone / ".git"
     found: dict[str, str] = {}
     try:
-        packed = (git / "packed-refs").read_text(encoding="utf-8", errors="surrogateescape")
+        packed = _reference_text(git / "packed-refs")
     except FileNotFoundError:
         packed = ""
     except OSError as exc:
         unread.append(f".git/packed-refs: {exc.strerror or exc}")
         packed = ""
-    for line in packed.splitlines():
-        if line and line[0] not in "#^":
-            named, _, name = line.partition(" ")
-            found[name] = named
+    for line in packed.split("\n"):
+        if not line or line[0] in "#^":
+            continue
+        named = _PACKED.fullmatch(line)
+        if named is None:
+            unread.append(".git/packed-refs: a line of it names no reference")
+            break
+        found[named[2]] = named[1]
     loose = [git / "HEAD", *_files_under(git / "refs", unread)]
     for path in loose:
         name = os.fspath(path.relative_to(git))
         try:
-            if stat.S_ISLNK(os.lstat(path).st_mode):
-                found[name] = f"a link to {os.readlink(path)}"
-            else:
-                found[name] = path.read_text(encoding="utf-8", errors="surrogateescape").strip()
+            found[name] = _reference_text(path).strip()
         except OSError as exc:
             unread.append(f".git/{shown(name)}: {exc.strerror or exc}")
     return found
 
 
+def _reference_text(file: Path) -> str:
+    return _content(file).decode("utf-8", errors="surrogateescape")
+
+
 def _files_under(folder: Path, unread: list[str]) -> list[Path]:
-    """Every entry under `folder` that is no folder, following no link."""
+    """Every entry under `folder` that is no folder, following no link, `folder` among
+    them."""
     found: list[Path] = []
     stack = [folder]
     while stack:
         here = stack.pop()
         try:
+            if not stat.S_ISDIR(os.lstat(here).st_mode):
+                raise OSError("it is no folder of its own")
             with os.scandir(here) as listing:
                 entries = sorted(listing, key=lambda entry: entry.name)
         except OSError as exc:
@@ -344,7 +379,8 @@ def _check_tree(
             found.changes.append(f"changed: {shown(path)}")
     extra = sorted(present - tree.keys())
     ignored = reader.ignored_by(rules, extra)
-    hidden = _hidden_by(clone, reader, [path for path in extra if path not in ignored])
+    unexplained = [path for path in extra if path not in ignored]
+    hidden = _hidden_by(clone, reader, scratch, present, unexplained)
     for path in extra:
         if path in ignored:
             continue
@@ -413,9 +449,12 @@ def _is_as_committed(
 
 
 def _content(file: Path) -> bytes:
-    """A regular file's content, read through no link and never waiting on a pipe."""
+    """A plain file's content. Raises `OSError` for anything else, following no link and
+    never waiting on a pipe."""
     handle = os.open(file, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(handle, "rb") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise OSError("it is no plain file")
         return stream.read()
 
 
@@ -425,18 +464,36 @@ def _blob_id(content: bytes) -> str:
     return hashlib.sha1(header + content, usedforsecurity=False).hexdigest()
 
 
-def _hidden_by(clone: Path, reader: ObjectReader, paths: list[str]) -> dict[str, str]:
+def _hidden_by(
+    clone: Path, reader: ObjectReader, scratch: Path, present: set[str], paths: list[str]
+) -> dict[str, str]:
     """The rule of the clone's own that would hide each of `paths` from git: one of its
-    `.git/info/exclude`, or of an ignore file the head does not hold so."""
-    hidden = reader.ignored_by(clone, paths)
-    exclude = clone / ".git" / "info" / "exclude"
+    `.git/info/exclude`, or of an ignore file the head does not hold so. Git reads copies,
+    since it would read through a link or wait on a pipe."""
+    if not paths:
+        return {}
+    own, listed = scratch / "own", scratch / "listed"
+    for path in present:
+        if path.rpartition("/")[2] == _IGNORE_FILE:
+            _copy_plain(clone / path, own / path)
+    information = clone / ".git" / "info"
+    if not information.is_symlink():
+        _copy_plain(information / "exclude", listed / _IGNORE_FILE)
+    hidden = reader.ignored_by(own, paths) if own.is_dir() else {}
     left = [path for path in paths if path not in hidden]
-    if left and exclude.is_file() and not exclude.is_symlink():
-        with tempfile.TemporaryDirectory(prefix="hidden-", dir=clone.parent) as folder:
-            (Path(folder) / ".gitignore").write_bytes(_content(exclude))
-            for path, rule in reader.ignored_by(Path(folder), left).items():
-                hidden[path] = ".git/info/exclude" + rule.removeprefix(".gitignore")
+    if listed.is_dir():
+        for path, rule in reader.ignored_by(listed, left).items():
+            hidden[path] = ".git/info/exclude" + rule.removeprefix(_IGNORE_FILE)
     return hidden
+
+
+def _copy_plain(file: Path, target: Path) -> None:
+    """Copy a plain file to `target`. Anything else, or one that cannot be read, is left: it
+    only explains a breach found without it."""
+    with contextlib.suppress(OSError):
+        content = _content(file)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content)
 
 
 def _by_folder(paths: Iterable[str], before_the_build: set[str]) -> list[IgnoredFolder]:

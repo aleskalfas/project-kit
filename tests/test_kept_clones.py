@@ -10,12 +10,14 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import threading
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
 
-from project_kit import agent_confinement, kept_clone_check, kept_clones
+from project_kit import agent_confinement, git_objects, kept_clone_check, kept_clones
 from project_kit import recorded_processes as rp
 from project_kit.kept_clone_check import CloneCheck, Expected
 from tests.fake_processes import FakeSystem
@@ -288,6 +290,153 @@ def test_each_breach_is_named(kept: Kept, does: object, line: str) -> None:
     found = kept.check()
     assert found.verdict == "breach"
     assert any(change.startswith(line) for change in found.changes), found.changes
+
+
+def _link_packed_references(kept: Kept, secret: Path) -> None:
+    (kept.clone / ".git" / "packed-refs").unlink(missing_ok=True)
+    (kept.clone / ".git" / "packed-refs").symlink_to(secret)
+
+
+def _put_lines_among_the_packed_references(kept: Kept, secret: Path) -> None:
+    packed = kept.clone / ".git" / "packed-refs"
+    packed.write_text(secret.read_text("utf-8"), encoding="utf-8")
+
+
+def _link_a_loose_reference(kept: Kept, secret: Path) -> None:
+    (kept.clone / ".git" / "refs" / "heads" / "other").symlink_to(secret)
+
+
+def _link_the_references(kept: Kept, secret: Path) -> None:
+    shutil.rmtree(kept.clone / ".git" / "refs")
+    (kept.clone / ".git" / "refs").symlink_to(secret.parent)
+
+
+def _link_the_head(kept: Kept, secret: Path) -> None:
+    (kept.clone / ".git" / "HEAD").unlink()
+    (kept.clone / ".git" / "HEAD").symlink_to(secret)
+
+
+def _link_the_information(kept: Kept, secret: Path) -> None:
+    shutil.rmtree(kept.clone / ".git" / "info")
+    (kept.clone / ".git" / "info").symlink_to(secret.parent)
+    (kept.clone / "S").write_text("x\n", encoding="utf-8")
+
+
+def _link_an_ignore_file(kept: Kept, secret: Path) -> None:
+    (kept.clone / "src" / ".gitignore").symlink_to(secret)
+    (kept.clone / "src" / "S").write_text("x\n", encoding="utf-8")
+
+
+def _link_the_objects_of_another(kept: Kept, secret: Path) -> None:
+    (kept.clone / ".git" / "objects" / "ff").symlink_to(secret.parent)
+
+
+@pytest.mark.parametrize(
+    "does",
+    [
+        _link_packed_references,
+        _put_lines_among_the_packed_references,
+        _link_a_loose_reference,
+        _link_the_references,
+        _link_the_head,
+        _link_the_information,
+        _link_an_ignore_file,
+        _link_the_objects_of_another,
+    ],
+)
+def test_no_link_has_the_check_show_a_file_kept_from_the_run(
+    kept: Kept, tmp_path: Path, does: Callable[[Kept, Path], None]
+) -> None:
+    """The secret is a stand-in. It lies under each name the check reads, and its one line
+    would hide the file `S`, were it read as an ignore rule."""
+    hidden = tmp_path / "hidden"
+    hidden.mkdir()
+    for name in ("exclude", "credentials"):
+        (hidden / name).write_text("[key = STAND-IN-SECRET]\n", encoding="utf-8")
+    does(kept, hidden / "credentials")
+    found = kept.check()
+    assert found.verdict == "breach"
+    assert "STAND-IN-SECRET" not in repr(found)
+    assert "credentials" not in repr(found), "nor is the folder it lies in listed"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        ".git/packed-refs",
+        ".git/HEAD",
+        ".git/refs/heads/pipe",
+        ".git/objects/ff/pipe",
+        "src/.gitignore",
+    ],
+)
+def test_no_pipe_makes_the_check_wait(
+    kept: Kept, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    pipe = kept.clone / name
+    pipe.unlink(missing_ok=True)
+    pipe.parent.mkdir(exist_ok=True)
+    os.mkfifo(pipe)
+    found: list[CloneCheck] = []
+    monkeypatch.setattr(git_objects, "TIMEOUT_SECONDS", 5)
+    checking = threading.Thread(target=lambda: found.append(kept.check()), daemon=True)
+    checking.start()
+    checking.join(timeout=30)
+    assert found, "the check waits on the pipe"
+    assert found[0].verdict == "breach"
+    assert not any("gave no answer" in change for change in found[0].changes), found[0]
+
+
+def _tree(clone: Path, *entries: tuple[str, str, str]) -> str:
+    """A tree object written by hand, as a run can write one: git checks no entry's name
+    here. Each entry is a mode, a name and an object's id."""
+    body = b"".join(
+        f"{mode} {name}".encode() + b"\0" + bytes.fromhex(held) for mode, name, held in entries
+    )
+    return _written(clone, "tree", body)
+
+
+def _written(clone: Path, kind: str, body: bytes) -> str:
+    asked = ["git", "hash-object", "-w", "--literally", "-t", kind, "--stdin"]
+    done = subprocess.run(asked, cwd=clone, input=body, capture_output=True, check=True)
+    return done.stdout.decode("ascii").strip()
+
+
+@pytest.mark.parametrize("through", ["..", ".", ".git", "absolute"])
+def test_a_tree_writes_nothing_outside_the_checks_own_folder(
+    kept: Kept, tmp_path: Path, through: str
+) -> None:
+    victim = tmp_path / "victim"
+    victim.mkdir()
+    (victim / ".gitattributes").write_text("the person's own\n", encoding="utf-8")
+    blob = _written(kept.clone, "blob", b"* planted\n")
+    if through == "absolute":
+        tree = _tree(kept.clone, ("100644", f"{victim}/.gitattributes", blob))
+    else:
+        # From the check's `<scratch>/head`, three folders up is the one beside the clone.
+        tree = _tree(kept.clone, ("100644", ".gitattributes", blob))
+        tree = _tree(kept.clone, ("40000", "planted", tree))
+        for _ in range(3):
+            tree = _tree(kept.clone, ("40000", through, tree))
+    head = _git(kept.clone, "commit-tree", tree, "-p", "HEAD", "-m", "planted")
+    _git(kept.clone, "update-ref", f"refs/heads/{BRANCH}", head)
+    before = sorted(tmp_path.rglob("*"))
+    found = kept.check()
+    assert any("leads out of its folder" in change for change in found.changes), found.changes
+    assert (victim / ".gitattributes").read_text("utf-8") == "the person's own\n"
+    assert sorted(tmp_path.rglob("*")) == before
+
+
+def test_a_tree_is_written_through_no_link(kept: Kept, tmp_path: Path) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    folder = tmp_path / "written"
+    folder.mkdir()
+    (folder / "src").symlink_to(outside)
+    reader = git_objects.ObjectReader(kept.clone / ".git" / "objects", tmp_path / "reader")
+    with pytest.raises(git_objects.Unreadable):
+        reader.write(reader.tree(kept.expected.commit, "src"), folder)
+    assert list(outside.iterdir()) == []
 
 
 def test_a_later_check_holds_the_head_the_first_one_saw(kept: Kept) -> None:
