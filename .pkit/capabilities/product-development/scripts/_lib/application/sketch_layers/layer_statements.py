@@ -10,13 +10,15 @@ draws them can show them."""
 from __future__ import annotations
 
 import re
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections import Counter
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Any
 
 from _lib.common.plain_text import capital, one_line
 from _lib.common.reading import as_list, as_mapping, as_text
+from _lib.real_use.takes_after import said_alike
 from _lib.research.facts import fact_findings, fact_questions, fact_reviews, fact_sites
 from _lib.research.facts import fact_verdicts as verdicts
 from _lib.research.facts.fact_findings import Quote
@@ -104,9 +106,19 @@ Placed = tuple[Stands, Statement]
 #: what that leaves open, in prose.
 Levels = Mapping[tuple[str, str], str]
 
-#: The sentences of the research model that the review of their field place went against as they
-#: were brought, each by where it stands and its words.
-Contested = Collection[tuple[str, str]]
+
+class AtPlace(Enum):
+    """How the review of its field place had a line as it was brought: nothing went against it; it
+    went against another that says the same; or against the line itself."""
+
+    STANDS = "stands"
+    ALSO_CONTESTED = "also-contested"
+    CONTESTED = "contested"
+
+
+#: How each line of the research model that holds a sentence was had at its field place, in the
+#: order the lines are told, by where the sentence stands and its words.
+AtPlaces = Mapping[tuple[str, str], Sequence[AtPlace]]
 
 
 def signal(said: Sequence[Statement], *, reviewed: bool) -> Signal:
@@ -141,22 +153,22 @@ def of(
     notes: Mapping[int, frozenset[int]],
     things: Mapping[int, Collection[str]],
     levels: Levels | None = None,
-    contested: Contested = (),
+    at_places: AtPlaces | None = None,
 ) -> list[Placed]:
     """Each sentence of `claims`, the words a sketch was drawn from, that claims something, and each
     thing `review` says was left out and would mislead, with what it is of. `passages` are what
     research keeps, `notes` the elements each behaviour note involves, and `things` the names each
     real thing has or had, by the number of the element that shows it. A sentence of `levels` keeps
     its signal and is in doubt, since it is known of no more than a more general level (DEC-021
-    point 4), and so is one `contested`, whatever `review` says of it."""
+    point 4), and so is one of a line contested in `at_places`, whatever `review` says of it."""
     judged = _Judged(review, passages)
     general = levels or {}
     told: list[Placed] = [
         (
             stands(each.place, notes),
-            _of_its_place(_of_its_level(judged.statement(each), each, general), each, contested),
+            _of_its_place(_of_its_level(judged.statement(each), each, general), at_place),
         )
-        for each in claims
+        for each, at_place in _each_at_its_place(claims, at_places or {})
         if not _ASKS.match(each.place)
     ]
     return [*told, *judged.left_out(things)]
@@ -172,11 +184,27 @@ def _of_its_level(said: Statement, claim: Claim, levels: Levels) -> Statement:
     return replace(said, doubtful=True, found=found, in_general=True)
 
 
-def _of_its_place(said: Statement, claim: Claim, contested: Contested) -> Statement:
-    """`said`, of `claim`, in doubt with that where its field place contests it."""
-    if (claim.place, said.words) not in contested:
-        return said
-    return replace(said, doubtful=True, found=f"{said.found}. {_CONTESTED}", contested=True)
+def _each_at_its_place(
+    claims: Iterable[Claim], at_places: AtPlaces
+) -> Iterator[tuple[Claim, AtPlace]]:
+    """Each of `claims` with how the line it is a sentence of was had at its field place. Lines that
+    share a sentence are told apart by their order, which the claims keep."""
+    met: Counter[tuple[str, str]] = Counter()
+    for each in claims:
+        sentence = (each.place, one_line(each.words))
+        lines = at_places.get(sentence, ())
+        yield each, lines[min(met[sentence], len(lines) - 1)] if lines else AtPlace.STANDS
+        met[sentence] += 1
+
+
+def _of_its_place(said: Statement, at_place: AtPlace) -> Statement:
+    """`said` as its field place has it, `at_place`: in doubt with that where it is contested, and
+    with a word, and no doubt, where only another that says the same is."""
+    if at_place is AtPlace.CONTESTED:
+        return replace(said, doubtful=True, found=f"{said.found}. {_CONTESTED}", contested=True)
+    if at_place is AtPlace.ALSO_CONTESTED:
+        return replace(said, found=f"{said.found}. {capital(said_alike.ALSO_CONTESTED)}")
+    return said
 
 
 def stands(place: str, notes: Mapping[int, frozenset[int]]) -> Stands:

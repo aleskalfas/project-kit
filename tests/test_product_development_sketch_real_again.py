@@ -13,7 +13,7 @@ import pytest
 from tests import product_development_lamp as lamp
 from tests.product_development_brings import reads
 from tests.product_development_field_place import lay
-from tests.product_development_lamp import FLAME, TALL, said
+from tests.product_development_lamp import FLAME, OWN, SMALL, TALL, said
 from tests.product_development_layers import page_of, shown, thing
 from tests.product_development_place_review import judgeable
 from tests.product_development_place_review import reviewed as reviewed_place
@@ -25,6 +25,7 @@ from tests.product_development_real_words import (
     REQUEST,
     SET_THE_LIGHT,
     SKETCH,
+    STUCK,
     TRUE_KNOB,
     TRUE_WICK,
     TURNED,
@@ -118,6 +119,31 @@ def test_a_dropped_line_reworded_since_is_told_as_that(here: World) -> None:
     assert fingertips["words"] in told
 
 
+@pytest.mark.parametrize(
+    ("meant", "why"),
+    [(SMALL, "none of the models meant now"), (OWN, "reads there now “Tall lamp in general: ")],
+    ids=["another", "one-of-it"],
+)
+def test_a_line_drawn_again_for_another_model_is_not_told_as_gone(
+    here: World, meant: str, why: str
+) -> None:
+    """Research still says both lines, of the Tall lamp: one was given, and one dropped."""
+    lay(here, place(purpose=[SET_THE_LIGHT, said("It set the glow.", SMALL, OWN)]))
+    named = question(here, *asking())
+    stuck, turned = (name_of(named, each["words"]) for each in (STUCK, TURNED))
+    requested(here, *asking("--real-also", KNOB, stuck, "--real-without", KNOB, turned))
+    drawn(here)
+
+    told = question(here, *anew(*real(KNOB, TRUE_KNOB, meant)), command=REDRAW)
+
+    assert "said there no longer" not in told
+    [given] = [each for each in not_again(told).splitlines() if STUCK["words"] in each]
+    assert why in given
+    if meant == SMALL:
+        [dropped] = [each for each in told.splitlines() if "dropped by you before" in each]
+        assert TURNED["words"] in dropped and why in dropped
+
+
 # --- statements that say the same -----------------------------------------------------------------
 
 
@@ -159,6 +185,21 @@ def test_a_good_statement_stands_though_one_that_says_the_same_is_held_back(
     assert "missing in the research model: how it was worked" not in told
     assert TURNED["words"] in says(requested(here, *asking())[1])
     ok(here, *start(here))
+
+
+@pytest.mark.parametrize("models", [[TALL], "not-said"], ids=["its-own", "not-said"])
+def test_a_part_whose_only_line_is_held_back_is_missing_for_that_reason(
+    here: World, models: Any
+) -> None:
+    lay(here, place(how_worked=[{**TURNED, "models": models, "sources": ["maker-leaflet"]}]))
+    reads(here, "The lamp oil", addressing=["maker-leaflet"])
+
+    told = question(here, *asking())
+
+    missing = told.partition("missing in the research model: ")[2]
+    assert missing.startswith(
+        "how it was worked or ran, what is said there rests on a passage that addresses an AI"
+    )
 
 
 @pytest.mark.parametrize("good_first", [True, False])
@@ -227,6 +268,42 @@ def test_a_line_its_place_contests_says_so_on_its_card_though_the_sketchs_review
     assert "The review of its field place goes against it" in found[TURNED["words"]].found
     assert dial.signal(1).look
     assert "The review of its field place goes against it" in page_of(here, SKETCH)
+
+
+@pytest.mark.parametrize("good_first", [True, False])
+def test_the_page_says_that_another_statement_that_says_the_same_was_contested(
+    here: World, good_first: bool
+) -> None:
+    _, contested = twins(here, good_first)
+    reviewed_place(here, lamp.TABLE, {contested: AGAINST})
+    requested(here, *asking())
+    drawn(here)
+
+    found = {each.words: each for each in thing(shown(here, SKETCH), "Dial").said_in(1)}
+
+    also = "Another statement that says the same is contested"
+    assert also in found[TURNED["words"]].found and not found[TURNED["words"]].doubtful
+    assert also not in found[SET_THE_LIGHT["words"]].found
+    assert also in page_of(here, SKETCH)
+
+
+@pytest.mark.parametrize("contested_at", [0, 1])
+def test_a_sentence_two_lines_share_is_marked_only_where_its_own_line_is_contested(
+    here: World, contested_at: int
+) -> None:
+    stands = said("It was turned.", TALL)
+    against = said("It was turned. It clicked.", TALL)
+    lay(here, place(how_worked=[stands, against] if contested_at else [against, stands]))
+    reviewed_place(here, lamp.TABLE, {f"/used-things/2/how-worked/{contested_at}": AGAINST})
+    clicked = name_of(question(here, *asking()), against["words"])
+    requested(here, *asking("--real-also", KNOB, clicked))
+    drawn(here)
+
+    every = thing(shown(here, SKETCH), "Dial").said_in(1)
+
+    marked = [each.contested for each in every if each.words == "It was turned."]
+    assert sorted(marked) == [False, True]
+    assert [each.contested for each in every if each.words == "It clicked."] == [True]
 
 
 def test_what_cannot_be_named_is_still_refused(here: World) -> None:
