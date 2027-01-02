@@ -147,6 +147,18 @@ def names(part: Tag) -> list[str]:
     return found[::-1]
 
 
+def grouped_in(part: Tag) -> list[str]:
+    """The name of each part around `part` that only groups it, in the same view or on the page, the
+    outermost first."""
+    found: list[str] = []
+    for holder in part.holders():
+        if holder.has(VIEW):
+            break
+        if holder.has(PART):
+            found.append(holder.get(PART) or "(no name)")
+    return found[::-1]
+
+
 def cited(names: Sequence[str], frame: str | None) -> str:
     """How a part is cited by its name, the last of `names`, after that of each part whose view
     holds it, and by the number of its frame, None where it stands in none."""

@@ -21,8 +21,6 @@ from typing import Any
 from _lib.common import ids
 from _lib.common.model import Holdings, Record
 from _lib.records.elements import acts_on, elements, kind_of
-from _lib.records.kinds import CONTAINER
-from _lib.records.references import Refs
 
 #: The words an element may take over, by their keys.
 WORDS = (elements.PURPOSE, elements.HOW_IT_WORKS, acts_on.ACTS_ON)
@@ -83,7 +81,7 @@ def _whole(held: Holdings, tree: Tree, element_id: str, record: Record) -> Whole
         words=words(held, record.data),
         kind_of=tuple(str(each.data["id"]) for each in generals(held, record.data)),
         parts=tree.parts(element_id),
-        leaves_out=_present(held, kind_of.LEFT.ids(record.data)),
+        leaves_out=present(held, kind_of.LEFT.ids(record.data)),
         kinds=tuple(each for each, general in tree.general.items() if general == element_id),
     )
 
@@ -173,28 +171,6 @@ def says_its_own(data: Mapping[str, Any]) -> bool:
     return any(data.get(key) for key in WORDS)
 
 
-def given_up(held: Holdings, product: str) -> Mapping[int, frozenset[int]]:
-    """Of each element of `product` that is or was a kind of another, by its number, the numbers of
-    what one of those contains or takes over, or did, and it does not take over now. So where such a
-    part is drawn as the kind's, it is shown as what it is no longer. Empty for a product that never
-    had a kind."""
-    records = elements.of_product(held, product)
-    was_a_kind = {
-        element_id: found
-        for element_id, record in records.items()
-        if (found := _present(held, _ever(record.data, kind_of.GENERAL)))
-    }
-    if not was_a_kind:
-        return {}
-    tree, inside = Tree.of(held, product), _ever_inside(held, records, was_a_kind)
-    return {
-        _number(element_id): frozenset(
-            map(_number, _down(inside, found) - tree.reach(element_id) - {element_id})
-        )
-        for element_id, found in was_a_kind.items()
-    }
-
-
 @dataclass(frozen=True)
 class Tree:
     """The elements of one product, by their ids, as what is a part of what is worked out from them:
@@ -221,9 +197,9 @@ class Tree:
                 contained[container].append(element_id)
             if (found := _general(held, record.data)) is not None:
                 general[element_id] = str(found.data["id"])
-            for each in _present(held, kind_of.REPLACED.ids(record.data)):
+            for each in present(held, kind_of.REPLACED.ids(record.data)):
                 replaces[element_id] = each
-            left[element_id] = _present(held, kind_of.LEFT.ids(record.data))
+            left[element_id] = present(held, kind_of.LEFT.ids(record.data))
         inside = {each: tuple(found) for each, found in contained.items()}
         return cls(records, inside, general, replaces, left)
 
@@ -317,7 +293,7 @@ class Tree:
             each: (*self.contained.get(each, ()), *filter(None, [self.general.get(each)]))
             for each in self.records
         }
-        return _down(inside, [element_id])
+        return down(inside, [element_id])
 
 
 def _general(held: Holdings, data: Mapping[str, Any]) -> Record | None:
@@ -325,7 +301,7 @@ def _general(held: Holdings, data: Mapping[str, Any]) -> Record | None:
     return held.element(named) if named is not None else None
 
 
-def _present(held: Holdings, named: Iterable[str]) -> tuple[str, ...]:
+def present(held: Holdings, named: Iterable[str]) -> tuple[str, ...]:
     """The elements `named`, each once by its present id, those the location does not hold left
     out."""
     found = (held.element(each) for each in named)
@@ -348,28 +324,7 @@ def _every(parts: Iterable[Part]) -> set[str]:
     return found
 
 
-def _ever(data: Mapping[str, Any], refs: Refs) -> list[str]:
-    """The ids the element `data` names by `refs`, kept under the key its flag names, now and before
-    each change to it."""
-    stood = [{refs.flag: each} for each in elements.before(data, refs.flag)]
-    return [named for each in (data, *stood) for named in refs.ids(each)]
-
-
-def _ever_inside(
-    held: Holdings, records: Mapping[str, Record], was_a_kind: Mapping[str, Iterable[str]]
-) -> dict[str, list[str]]:
-    """What leads down from each of the elements `records`, now or before: what it contains, and the
-    elements it is a kind of."""
-    inside: dict[str, list[str]] = defaultdict(list)
-    for element_id, record in records.items():
-        for container in _present(held, _ever(record.data, CONTAINER)):
-            inside[container].append(element_id)
-    for element_id, found in was_a_kind.items():
-        inside[element_id] += found
-    return inside
-
-
-def _down(inside: Mapping[str, Iterable[str]], start: Iterable[str]) -> set[str]:
+def down(inside: Mapping[str, Iterable[str]], start: Iterable[str]) -> set[str]:
     """All that lies under `start` by `inside`, each of `start` only where it comes round again."""
     found: set[str] = set()
     left = [each for top in start for each in inside.get(top, ())]
@@ -379,9 +334,3 @@ def _down(inside: Mapping[str, Iterable[str]], start: Iterable[str]) -> set[str]
             found.add(each)
             left += inside.get(each, ())
     return found
-
-
-def _number(element_id: str) -> int:
-    numbered = ids.read_numbered(element_id)
-    assert numbered is not None, element_id
-    return numbered.number

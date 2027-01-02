@@ -85,7 +85,8 @@ def _page(root: Path, view: View, kept: Mapping[str, View]) -> Iterator[Finding]
     if own != view.code:
         why = f"the page holds the view `{own}`, and its file is of `{view.code}`"
         yield Finding(ERROR, rel, why, VIEW)
-    if sketches.parts(view.data) != sketch_saved.parts(marked):
+    parts = sketches.parts(view.data)
+    if parts != sketches.as_kept(parts, sketch_saved.parts(marked)):
         place = f"{view.record.rel}#/{sketches.PARTS}"
         why = f"the parts of `{rel}` are kept otherwise than the page draws them"
         yield Finding(ERROR, place, why, VIEW)

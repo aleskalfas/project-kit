@@ -169,6 +169,26 @@ def test_what_it_acts_on_is_taken_over_until_it_says_its_own(both: World) -> Non
     assert words(both, CHILDRENS)["acts-on"] == ([{"element": ref(FLAG), "how": "waves"}], None)
 
 
+def test_what_it_says_it_acts_on_tells_what_of_the_general_ones_stands_aside(both: World) -> None:
+    ok(both, *TOGETHER, *("--element", "road", "scene", "Is ridden on"))
+    road = f"{BIKES}--el-009-road"
+    acts, drop = "element_acts_on_new", "element_acts_on_drop"
+    ok(both, acts, BIKES, "--acts-on", BIKE, road, "wears", *WHY, DECIDED)
+    assert f"takes that over from `{BIKE}`" in refused(both, drop, CHILDRENS, road, *WHY)
+
+    given = (acts, BIKES, "--acts-on", CHILDRENS, FLAG, "waves", *WHY)
+    told = f"`{CHILDRENS}` no longer acts on others as `{BIKE}` does: wears `{road}`."
+    assert told in both.run(*given).out
+    assert told in ok(both, *given, DECIDED)
+    more = ok(both, acts, BIKES, "--acts-on", CHILDRENS, WHEEL, "turns", *WHY, DECIDED)
+    assert "no longer acts" not in more, "the general one's stood aside before"
+
+    assert "then acts" not in ok(both, drop, CHILDRENS, WHEEL, *WHY, DECIDED)
+    told = f"`{CHILDRENS}` then acts on others as `{BIKE}` does: wears `{road}`."
+    assert told in both.run(drop, CHILDRENS, FLAG, *WHY).out
+    assert told in ok(both, drop, CHILDRENS, FLAG, *WHY, DECIDED)
+
+
 def test_a_part_that_is_a_kind_of_the_one_it_stands_in_place_of_takes_over_its_parts(
     both: World,
 ) -> None:
@@ -335,6 +355,45 @@ REFUSED: dict[str, tuple[tuple[str, ...], str]] = {
 @pytest.mark.parametrize(("argv", "says"), REFUSED.values(), ids=REFUSED.keys())
 def test_what_is_refused_writes_nothing(both: World, argv: tuple[str, ...], says: str) -> None:
     assert says in refused(both, *argv, *WHY)
+
+
+def test_an_element_given_by_two_of_its_names_is_one(both: World) -> None:
+    """A general element is given once, and the parts left out come together."""
+    ok(both, "element_rename", CHILDRENS, "--name", "small-bike", *WHY, DECIDED)
+    small = f"{BIKES}--el-006-small-bike"
+    ok(
+        both,
+        "element_new",
+        BIKES,
+        "--name",
+        "trike",
+        "--mark",
+        "product",
+        "--purpose",
+        "Rolls on",
+        DECIDED,
+    )
+    trike, was = f"{BIKES}--el-009-trike", f"{BIKES}--el-009-cart"
+    twice = ("--kind-of", trike, BIKE, "--kind-of", was, small, *WHY)
+    assert "is given twice" in refused(both, NEW, BIKES, *twice)
+    ok(
+        both,
+        NEW,
+        BIKES,
+        "--leaves-out",
+        small,
+        WHEEL,
+        "--leaves-out",
+        CHILDRENS,
+        LEVER,
+        *WHY,
+        DECIDED,
+    )
+    assert whole(both, small).leaves_out == (LEVER, BELL, WHEEL)
+    gone = ("--leaves-out", small, WHEEL, "--leaves-out", CHILDRENS, LEVER)
+    told = ok(both, DROP, BIKES, *gone, *WHY, DECIDED)
+    assert f"no longer leaves out `{WHEEL}`, `{LEVER}`" in told
+    assert whole(both, small).leaves_out == (BELL,)
 
 
 def test_new_elements_are_refused_in_a_circle_and_with_no_purpose_of_any(bikes: World) -> None:

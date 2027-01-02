@@ -65,6 +65,7 @@ LIB_NAMES = (
     *("fact_reviewer", "fingerprint", "holding", "ids", "looking_run", "markup", "model"),
     *("layer_acts", "layer_document", "layer_frame", "layer_origins", "layer_real_words"),
     *("layer_statements", "sketch_looks"),
+    "listing",
     "numbering",
     "origins",
     *("place_beside", "place_file", "place_judging", "place_open_lines", "place_verdicts"),

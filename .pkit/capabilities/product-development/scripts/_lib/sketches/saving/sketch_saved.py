@@ -77,6 +77,7 @@ def _part(part: Tag) -> Part:
         frame=sketch_marks.number(frame.get(sketch_marks.FRAME)) if frame is not None else None,
         view=view.get(sketch_marks.VIEW) if view is not None else None,
         beside=sketch_part_checks.marks_beside(part),
+        grouped_in=tuple(sketch_marks.grouped_in(part)),
     )
 
 

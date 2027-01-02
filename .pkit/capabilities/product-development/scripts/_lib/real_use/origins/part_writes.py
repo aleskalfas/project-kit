@@ -127,6 +127,7 @@ def write(
             return
         said = _origins(ctx, files, held, product, part, new.ids)
         rel = said.held.of_kind(ids.TAKES_AFTER_NAMESPACE)[ids.takes_after_id(product)].rel
+        waits = said.waits(ctx)
         acting.act(
             ctx,
             files,
@@ -134,7 +135,7 @@ def write(
             question="\n".join([new.asks, "With:", *said.asked, "", "Write all of this?"]),
             decided=decided,
         )
-        for each in said.waits(ctx):
+        for each in waits:
             ctx.say(each)
 
 
@@ -157,6 +158,7 @@ def write_origins(ctx: Context, product: str, part: Part, *, decided: bool) -> N
         recording.product_held(held, product)
         said = _origins(ctx, files, held, product, part, {})
         rel = said.held.of_kind(ids.TAKES_AFTER_NAMESPACE)[ids.takes_after_id(product)].rel
+        waits = said.waits(ctx)
         acting.act(
             ctx,
             files,
@@ -164,7 +166,7 @@ def write_origins(ctx: Context, product: str, part: Part, *, decided: bool) -> N
             question="\n".join([*said.asked, "", "Write this?"]),
             decided=decided,
         )
-        for each in said.waits(ctx):
+        for each in waits:
             ctx.say(each)
 
 

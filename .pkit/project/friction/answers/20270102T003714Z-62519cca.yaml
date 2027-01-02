@@ -128,27 +128,26 @@ answers:
       - 20270101T020512Z-9bf66d9a.yaml
       - 20270101T021449Z-f7d9b1c2.yaml
       - 20270101T024549Z-a45b5d1c.yaml
-      - 20270101T213344Z-6a180ba4.yaml
       - 20270101T213654Z-15f8ee55.yaml
     revalidated:
       deferred:
         - anchor:
             kind: path
             value: .pkit/capabilities/product-development/package.yaml
-          reason: "Deferred until #4449 describes what acts on what, origins and what is left out on purpose as built (DEC-020 point 3)."
+          reason: "Deferred until #4449 describes what acts on what, origins, what is left out on purpose and kinds of things as built (DEC-020 point 3, DEC-021 points 3 and 4)."
         - anchor:
             kind: path
             value: .pkit/capabilities/product-development/schemas/*.schema.json
-          reason: "Deferred until #4449 describes what acts on what, origins and what is left out on purpose as built (DEC-020 point 3)."
+          reason: "Deferred until #4449 describes what acts on what, origins, what is left out on purpose and kinds of things as built (DEC-020 point 3, DEC-021 points 3 and 4)."
         - anchor:
             kind: path
             value: .pkit/capabilities/product-development/schemas/*.yaml
-          reason: "Deferred until #4449 describes what acts on what, origins and what is left out on purpose as built (DEC-020 point 3)."
+          reason: "Deferred until #4449 describes what acts on what, origins, what is left out on purpose and kinds of things as built (DEC-020 point 3, DEC-021 points 3 and 4)."
         - anchor:
             kind: path
             value: .pkit/capabilities/product-development/scripts/*.py
-          reason: "Deferred until #4449 describes what acts on what, origins and what is left out on purpose as built (DEC-020 point 3)."
+          reason: "Deferred until #4449 describes what acts on what, origins, what is left out on purpose and kinds of things as built (DEC-020 point 3, DEC-021 points 3 and 4)."
         - anchor:
             kind: path
             value: .pkit/capabilities/product-development/scripts/_lib/**
-          reason: "Deferred until #4449 describes what acts on what, origins and what is left out on purpose as built (DEC-020 point 3)."
+          reason: "Deferred until #4449 describes what acts on what, origins, what is left out on purpose and kinds of things as built (DEC-020 point 3, DEC-021 points 3 and 4)."

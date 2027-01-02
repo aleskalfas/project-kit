@@ -8,7 +8,7 @@ of a part what changes nothing, is refused by what the check would find of it (`
 from __future__ import annotations
 
 import argparse
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -32,6 +32,9 @@ from _lib.records.references import Refs
 
 #: The flags that give each, as the commands take them.
 FLAGS = {key: f"--{key}" for key in kind_of.KEYS}
+
+#: What an element may be said to be of one other alone, as a refusal of a second says it.
+_OF_ONE = {KIND_OF: "is a kind of one other", IN_PLACE_OF: "stands in place of one other"}
 ANY_FLAG = ", ".join(f"`{each}`" for each in FLAGS.values())
 
 
@@ -96,8 +99,8 @@ def given(args: argparse.Namespace) -> Given:
     """What `args` gives by the flags of `add_flags`. Raises Refused for an element given two
     general ones, or standing in place of two."""
     return Given(
-        _once(KIND_OF, args.kind_of, "is a kind of one other"),
-        _once(IN_PLACE_OF, args.in_place_of, "stands in place of one other"),
+        _once(KIND_OF, args.kind_of),
+        _once(IN_PLACE_OF, args.in_place_of),
         left(args.leaves_out),
         tuple(dict.fromkeys(args.not_built_by_itself)),
     )
@@ -116,7 +119,8 @@ def put(
 ) -> tuple[str, ...]:
     """Put into `files` what `said` says of elements `product` holds, and return each thing it says,
     as a question puts it. Raises Refused for one it does not hold, or retired, for what an element
-    says already, and as the module says."""
+    says already, or is given twice, by whichever of its names, and as the module says."""
+    said = _by_present_ids(said, lambda each: _in_use(held, product, each))
     edit = _Edit(held, product)
     for element, general in said.kind_of.items():
         element_id, data = edit.of(element)
@@ -125,19 +129,17 @@ def put(
                 f"`{element_id}` is a kind of `{stands[0]}` already, and an element is a kind of "
                 f"one other: change which, `pkit product element kind-of change`"
             )
-        other = _in_use(held, product, general)
-        edit.put(element_id, _tokens(GENERAL, [other]))
-        edit.told.append(f"`{element_id}` is a kind of `{other}`")
+        edit.put(element_id, _tokens(GENERAL, [general]))
+        edit.told.append(f"`{element_id}` is a kind of `{general}`")
     for part, replaced in said.in_place_of.items():
         element_id, data = edit.of(part)
         if stands := REPLACED.ids(data):
             raise Refused(f"`{element_id}` stands in place of `{stands[0]}` already: drop that")
-        other = _in_use(held, product, replaced)
-        edit.put(element_id, _tokens(REPLACED, [other]))
-        edit.told.append(f"`{element_id}` stands in place of `{other}`")
+        edit.put(element_id, _tokens(REPLACED, [replaced]))
+        edit.told.append(f"`{element_id}` stands in place of `{replaced}`")
     for element, left in said.leaves_out.items():
         element_id, data = edit.of(element)
-        before, present = _left(held, data), [_in_use(held, product, each) for each in left]
+        before, present = _left(held, data), left
         if again := [each for each in present if each in before]:
             raise Refused(f"`{element_id}` leaves out `{again[0]}` already")
         edit.put(element_id, _tokens(LEFT, [*before, *present]))
@@ -186,7 +188,11 @@ def dropped(
     it. Raises Refused where it was not so, for an element that would be left with nothing said of
     what it is for, and as the module says."""
     edit = _Edit(held, product)
-    for element in gone.kind_of:
+
+    def present_id(element: str) -> str:
+        return edit.of(element, retired=True)[0]
+
+    for element in _each(present_id, gone.kind_of):
         element_id, data = edit.of(element, retired=True)
         stands = GENERAL.ids(data)
         if not stands:
@@ -199,22 +205,23 @@ def dropped(
             )
         edit.put(element_id, {KIND_OF: None})
         edit.told.append(f"`{element_id}` is no longer a kind of `{stands[0]}`")
-    for part in gone.in_place_of:
+    for part in _each(present_id, gone.in_place_of):
         element_id, data = edit.of(part, retired=True)
         stands = REPLACED.ids(data)
         if not stands:
             raise Refused(f"`{element_id}` stands in place of nothing")
         edit.put(element_id, {IN_PLACE_OF: None})
         edit.told.append(f"`{element_id}` no longer stands in place of `{stands[0]}`")
-    for element, parts in gone.leaves_out.items():
+    leaves_out = _left_by_present_ids(gone.leaves_out, present_id, lambda each: _id(held, each))
+    for element, present in leaves_out.items():
         element_id, data = edit.of(element, retired=True)
-        before, present = _left(held, data), [_id(held, each) for each in parts]
+        before = _left(held, data)
         if none := [each for each in present if each not in before]:
             raise Refused(f"`{element_id}` does not leave out `{none[0]}`")
         kept = [each for each in before if each not in present]
         edit.put(element_id, _tokens(LEFT, kept))
         edit.told.append(f"`{element_id}` no longer leaves out {_listed(present)}")
-    for element in gone.not_built:
+    for element in _each(present_id, gone.not_built):
         element_id, data = edit.of(element, retired=True)
         if not kind_of.is_not_built(data):
             raise Refused(f"`{element_id}` is not marked as not built by itself")
@@ -243,7 +250,7 @@ def started(
             if other not in new and ids.is_name(other):
                 raise Refused(f"`--{refs.flag}` names `{other}`, which no call names")
             found.append(new[other] if other in new else _in_use(held, product, other))
-        return refs.content({ids.ELEMENT_NAMESPACE: found})
+        return refs.content({ids.ELEMENT_NAMESPACE: list(dict.fromkeys(found))})
 
     fields: dict[str, dict[str, Any]] = {element: {} for element in said.named}
     for element, general in said.kind_of.items():
@@ -296,11 +303,37 @@ class _Edit:
         return tuple(self.told)
 
 
-def _once(key: str, pairs: Iterable[Sequence[str]], is_one: str) -> dict[str, str]:
+def _by_present_ids(said: Given, present: Callable[[str], str]) -> Given:
+    """`said`, each element in it by its `present` id, so that one given by two of its names is one.
+    Raises Refused for one that is then given two general ones, or stands in place of two."""
+    return Given(
+        _once(KIND_OF, ((present(each), present(of)) for each, of in said.kind_of.items())),
+        _once(IN_PLACE_OF, ((present(each), present(of)) for each, of in said.in_place_of.items())),
+        _left_by_present_ids(said.leaves_out, present, present),
+        _each(present, said.not_built),
+    )
+
+
+def _left_by_present_ids(
+    leaves_out: Mapping[str, tuple[str, ...]],
+    present: Callable[[str], str],
+    part: Callable[[str], str],
+) -> dict[str, tuple[str, ...]]:
+    """What each element leaves out, both by their present ids, which `present` gives of an element
+    and `part` of what it leaves out."""
+    return left((present(each), part(of)) for each, parts in leaves_out.items() for of in parts)
+
+
+def _each(present: Callable[[str], str], elements_given: Iterable[str]) -> tuple[str, ...]:
+    """Each of `elements_given` once, by its `present` id."""
+    return tuple(dict.fromkeys(map(present, elements_given)))
+
+
+def _once(key: str, pairs: Iterable[Sequence[str]]) -> dict[str, str]:
     found: dict[str, str] = {}
     for element, other in pairs:
         if element in found:
-            raise Refused(f"`{FLAGS[key]}` is given twice for `{element}`, which {is_one}")
+            raise Refused(f"`{FLAGS[key]}` is given twice for `{element}`, which {_OF_ONE[key]}")
         found[element] = other
     return found
 

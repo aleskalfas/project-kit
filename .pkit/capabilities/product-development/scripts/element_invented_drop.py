@@ -22,6 +22,7 @@ from datetime import date, datetime
 
 from _lib.application import running
 from _lib.real_use.origins import invented_writes
+from _lib.real_use.takes_after import takes_after_commits
 from _lib.records import acting, kinds
 from _lib.records.acting import Context
 from _lib.records.elements import element_writes
@@ -46,6 +47,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     why = kinds.WHY.given(args)["why"]
     with element_writes.acting_on(ctx, args.element) as acted:
         record = invented_writes.dropped(ctx, acted, why)
+        waits = takes_after_commits.of_file(ctx.root, acted.held, acted.product, record)
         acting.act(
             ctx,
             acted.files,
@@ -54,6 +56,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             f"{quoted(why)}?",
             decided=args.person_decided,
         )
+        for line in waits:
+            ctx.say(line)
 
 
 def main() -> int:

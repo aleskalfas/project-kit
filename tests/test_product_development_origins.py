@@ -278,6 +278,18 @@ def _scene(here: World) -> None:
     ok(here, "element_mark", WHEEL, "scene", *WHY, DECIDED)
 
 
+def _scene_after_what_is_left_out(here: World) -> None:
+    _scene(here)
+    _left_out(here)
+    _linked(here)
+
+
+def _scene_invented_and_linked(here: World) -> None:
+    _invented(here)
+    _scene(here)
+    _linked(here)
+
+
 def _retired(here: World) -> None:
     ok(here, "element_retire", WHEEL, *WHY, DECIDED)
 
@@ -323,6 +335,16 @@ REFUSED: dict[str, tuple[Callable[[World], None], tuple[str, ...], str]] = {
         "does not leave out",
     ),
     "a drop of what is not left out": (_as_it_is, ("left_out_drop", LEVER, *WHY), "does not leave"),
+    "marked product, and takes after what is left out": (
+        _scene_after_what_is_left_out,
+        ("element_mark", WHEEL, "product", *WHY),
+        "leaves out",
+    ),
+    "marked product, and invented with nothing new, and takes after a thing": (
+        _scene_invented_and_linked,
+        ("element_mark", WHEEL, "product", *WHY),
+        "said to be invented",
+    ),
     "a drop of no used thing": (_as_it_is, ("left_out_drop", WHEEL, *WHY), "no used thing's id"),
 }
 
@@ -379,6 +401,20 @@ def test_a_split_keeps_the_real_things_name_and_what_is_invented(here: World) ->
     lines = said(ok(here, "show", "kitchen--el-001-order-wheel"))
     assert "origin: takes after a real thing, nothing new named" in lines
     assert any(each.startswith("after: Brewing lever, kept by name") for each in lines)
+
+
+def test_a_split_keeps_one_name_once_of_two_things_that_share_it(here: World) -> None:
+    place = pd.kept(here, f"{FOLDER}/{PLACE}.yaml")
+    for each in place["used-things"]:
+        each["name"] = "Brewing lever"
+    write(here.root, f"{FOLDER}/{PLACE}.yaml", place)
+    links(here, WHEEL, GAUGE)
+    _split(here)
+    kept = pd.kept(here, f"{pd.LOCATION}/products/kitchen/kitchen--takes-after.yaml")
+    assert [(each["element"], each["name"]) for each in kept["by-name"]][:1] == [
+        (1, "Brewing lever")
+    ]
+    assert errors(here) == []
 
 
 def test_a_name_a_split_kept_is_dropped_by_that_name(here: World) -> None:
@@ -443,6 +479,54 @@ def test_the_write_says_what_the_file_goes_into_one_commit_with(here: World) -> 
     assert "dance-floor" in told
 
 
+def test_each_later_change_says_what_the_file_goes_into_one_commit_with(here: World) -> None:
+    repo = GitRepo.init(here.root)
+    repo.git("add", "-A")
+    repo.git("commit", "-q", "-m", "the cafe")
+    ok(here, "element_new", PRODUCT, "--name", "lamp", *_lamp(), DECIDED)
+    invent(here, LAMP)
+    leave_out(here, LEVER)
+    for argv in (
+        ("element_invented_change", LAMP, "--new", "It folds"),
+        ("left_out_change", LEVER, "--because", "It tires"),
+        ("left_out_drop", LEVER),
+    ):
+        assert f"`{FOLDER}/{LAMP}.yaml`" in _together(ok(here, *argv, *WHY, DECIDED)), argv
+    ok(here, "element_invented_drop", LAMP, *WHY, DECIDED)
+
+
+def test_dropping_says_it_too(here: World) -> None:
+    repo = GitRepo.init(here.root)
+    repo.git("add", "-A")
+    repo.git("commit", "-q", "-m", "the cafe")
+    ok(here, "element_new", PRODUCT, "--name", "lamp", *_lamp(), DECIDED)
+    invent(here, LAMP)
+    out = ok(here, "element_invented_drop", LAMP, *WHY, DECIDED)
+    assert f"`{FOLDER}/{LAMP}.yaml`" in _together(out)
+    _split(here)
+    wheel = "kitchen--el-001-order-wheel"
+    out = ok(here, "element_takes_after_drop", wheel, "Brewing lever", *WHY, DECIDED)
+    assert f"{wheel}.yaml`" in _together(out)
+
+
+def _together(out: str) -> str:
+    [told] = [each for each in said(out) if "To commit together" in each]
+    return told
+
+
+def test_where_git_says_nothing_of_a_commit_nothing_is_written(
+    here: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fails(*_: object) -> bool:
+        raise pd.LIB["listing"].ListingFailed("it is broken")
+
+    monkeypatch.setattr(pd.LIB["listing"], "left_out", fails)
+    before = snapshot(here.root)
+    done = here.run(*_INVENT, DECIDED)
+    assert "git does not say what is committed" in done.err
+    assert snapshot(here.root) == before
+
+
 # --- the check ------------------------------------------------------------------------------------
 
 
@@ -465,6 +549,11 @@ def _entry(**more: object) -> dict[str, Any]:
         ({"invented": [_entry(element=1)] * 2}, "takes-after", "invented/1/"),
         ({"left-out": [_entry(**{"used-thing": LEVER})] * 2}, "takes-after", "left-out/1/"),
         ({"by-name": [_entry(element=1, name="A lamp")] * 2}, "takes-after", "by-name/1/"),
+        (
+            {"invented": [_entry(element=1)], "by-name": [_entry(element=1, name="A lamp")]},
+            "takes-after",
+            "invented/0/",
+        ),
         ({"invented": [_entry(element=1, new="")]}, "data", "invented"),
         ({"left-out": [_entry(**{"used-thing": "no id"})]}, "data", "left-out"),
         ({}, "data", ""),

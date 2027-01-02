@@ -1,7 +1,9 @@
 """What the commands that say what acts on what write (product-development DEC-020 point 3): in the
 file of the element that acts, each other element with how, in a word or two, on the person's yes.
 Its history keeps what stood before each change, with why, who and the moment. Several may be said
-on one yes, in the files of several elements."""
+on one yes, in the files of several elements. What an element says itself of what it acts on stands
+instead of what it would take over from a more general one (DEC-021 point 3), so the first it says
+and the last it drops change that too, and both are told."""
 
 from __future__ import annotations
 
@@ -16,7 +18,7 @@ from _lib.common.reading import as_list, as_mapping
 from _lib.common.writes import Files, Refused
 from _lib.records import recording
 from _lib.records.acting import Context
-from _lib.records.elements import acts_on, element_writes
+from _lib.records.elements import acts_on, element_writes, taken_over
 from _lib.records.elements.acts_on import ACTS_ON, HOW, OTHER
 from _lib.records.recording import Acted
 
@@ -34,6 +36,15 @@ class Pair:
     def told(self) -> str:
         """The pair as a question, and the answer after it, say it."""
         return f"`{self.element}` {self.how} `{self.other}`"
+
+
+@dataclass(frozen=True)
+class Written:
+    """What a call wrote: each pair, by present ids, and each thing that an element took over from a
+    more general one before it, and does no longer, as a question says it."""
+
+    pairs: tuple[Pair, ...]
+    no_longer: tuple[str, ...]
 
 
 def pairs(given: Iterable[Sequence[str]]) -> tuple[Pair, ...]:
@@ -56,10 +67,10 @@ def short(how: str) -> str:
 
 def put(
     ctx: Context, files: Files, held: Holdings, product: str, given: Iterable[Pair], why: str
-) -> tuple[Pair, ...]:
-    """Put into `files` that each element `given` names acts on the other; each pair as written, by
-    present ids. Raises Refused for an element `product` does not hold, one retired, one that would
-    act on itself, and a pair that is written already, or given twice."""
+) -> Written:
+    """Put into `files` that each element `given` names acts on the other. Raises Refused for an
+    element `product` does not hold, one retired, one that would act on itself, and a pair that is
+    written already, or given twice."""
     records: dict[str, Record] = {}
     written: list[Pair] = []
     added: dict[str, list[dict[str, Any]]] = {}
@@ -75,7 +86,8 @@ def put(
         record = records[element_id]
         fields = {ACTS_ON: [*_entries(record.data), *new]}
         files.put(record.rel, element_writes.changed(ctx, record.data, fields, why))
-    return tuple(written)
+    no_longer = (_no_longer(held, element_id, records[element_id].data) for element_id in added)
+    return Written(tuple(written), tuple(each for each in no_longer if each))
 
 
 def started(
@@ -121,6 +133,29 @@ def dropped(ctx: Context, acted: Acted, other: str, why: str) -> dict[str, Any]:
     return element_writes.changed(ctx, acted.record.data, {ACTS_ON: entries or None}, why)
 
 
+def again(acted: Acted, after: Mapping[str, Any]) -> str:
+    """What the element `acted`, as `after` has it, takes over again of what its general one acts
+    on, as a question says it; nothing where it still says its own, or there is none."""
+    general = _taken_over(acted.held, after)
+    return f"`{acted.id}` then acts on others as {general}" if general else ""
+
+
+def _no_longer(held: Holdings, element_id: str, before: Mapping[str, Any]) -> str:
+    """What the element `element_id`, as `before` has it, takes over of what its general one acts
+    on, and no longer does once it says its own."""
+    general = _taken_over(held, before)
+    return f"`{element_id}` no longer acts on others as {general}" if general else ""
+
+
+def _taken_over(held: Holdings, data: Mapping[str, Any]) -> str:
+    """Whose acts the element `data` takes over, and which; nothing where it takes over none."""
+    said = taken_over.words(held, data).get(ACTS_ON)
+    if said is None or said.taken_from is None:
+        return ""
+    acts = (f"{each.how} `{each.element}`" for each in acts_on.of(held, {ACTS_ON: said.value}))
+    return f"`{said.taken_from}` does: {'; '.join(acts)}"
+
+
 def _entry(
     held: Holdings,
     product: str,
@@ -151,6 +186,15 @@ def _index(acted: Acted, other: str) -> int:
     for index, each in enumerate(_entries(acted.record.data)):
         if wanted is not None and ids.read_numbered(_other_of(each)) == wanted:
             return index
+    said = taken_over.words(acted.held, acted.record.data).get(ACTS_ON)
+    acts = acts_on.of(acted.held, {ACTS_ON: said.value}) if said is not None else ()
+    if said is not None and any(ids.read_numbered(each.element) == wanted for each in acts):
+        raise Refused(
+            f"the element `{acted.id}` does not say itself that it acts on `{other}`: it takes "
+            f"that over from `{said.taken_from}`, so change or drop it there, or say what "
+            f"`{acted.id}` acts on itself, `pkit product element acts-on new`, which then stands "
+            f"instead"
+        )
     raise Refused(f"the element `{acted.id}` does not act on `{other}`")
 
 

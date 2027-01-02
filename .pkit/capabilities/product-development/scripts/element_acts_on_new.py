@@ -13,6 +13,9 @@ that acts, whose history keeps why, who and the moment. What acts on an element 
 the others, and written nowhere. New elements say what they act on as they are written, by
 `element new-together`.
 
+Where the element is a kind of another, what it says here stands instead of what the general one
+acts on, and the question and the answer say what that was (DEC-021 point 3).
+
 A sketch or a kept view that shows the element that acts needs a look, since its words changed.
 
 Refused, writing nothing: an element the product does not hold, or retired, one that would act on
@@ -65,12 +68,14 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         held = recording.held(files)
         recording.product_held(held, product)
         written = acts_on_writes.put(ctx, files, held, product, given, why)
-        said = "; ".join(each.told for each in written)
+        said = "; ".join(each.told for each in written.pairs)
+        instead = "".join(f" {each}." for each in written.no_longer)
         acting.act(
             ctx,
             files,
-            f"Wrote what acts on what: {said}.",
-            question=f"Write of the product `{product}` that {said}, because {quoted(why)}?",
+            f"Wrote what acts on what: {said}.{instead}",
+            question=f"Write of the product `{product}` that {said}, because {quoted(why)}?"
+            f"{instead}",
             decided=args.person_decided,
         )
 
