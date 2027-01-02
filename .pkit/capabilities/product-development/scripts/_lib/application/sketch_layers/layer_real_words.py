@@ -20,6 +20,7 @@ from _lib.real_use.models.field_models import Of
 from _lib.real_use.places import (
     field_place_keys,
     field_place_lines,
+    field_place_of_models,
     field_place_reviews,
     field_place_sureness,
     field_places,
@@ -208,15 +209,19 @@ class _Told:
                 says="",
                 quote=one_line(each.quote),
                 passage=each.passage,
-                source=cited[each.passage].address if each.passage in cited else each.passage,
-                model=", ".join(
-                    field_place_lines.called(models.mention(model)) for model in each.models
-                )
-                or None,
+                source=cited[each.passage].address,
+                model=fact_findings.of_model(
+                    ", ".join(
+                        field_place_lines.called(models.mention(model))
+                        for model in field_place_of_models.said_of(
+                            each, self.every.passages[each.passage]
+                        )
+                    ),
+                    by_title=each.by_title,
+                ),
                 addresses_an_ai=False,
             )
-            for each in verdict.said_by
-            if not each.addresses_an_ai
+            for each in field_place_of_models.backing(judged, verdict, self.every.passages)
         )
 
     def _not_meant(self, at: str, part: str, index: int) -> list[str]:
@@ -243,7 +248,7 @@ def _level(of: Of | None) -> str:
 def _found(sure: Sure, verdict: Verdict | None, part: str) -> str:
     if part == field_said.WORKED_TOGETHER and sure.state == field_place_sureness.SITES:
         return _SUMMED_UP
-    found = _FOUND[sure.state]
+    found = capital(sure.model_unsaid) or _FOUND[sure.state]
     if sure.state != field_place_sureness.CONTESTED or verdict is None:
         return found
     return f"{found}: {fact_findings.SAID_OF.get(verdict.verdict, verdict.verdict)}"

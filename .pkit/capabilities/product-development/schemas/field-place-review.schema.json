@@ -358,9 +358,17 @@
           "description": "The passage's own words, which a program found in it.",
           "$ref": "product-shapes.schema.json#/$defs/reviewed-words"
         },
+        "title": {
+          "description": "The title of the passage's page, as the run was given it. Left out where it was given none, or the statement names no model.",
+          "$ref": "product-shapes.schema.json#/$defs/reviewed-words"
+        },
         "models": {
           "description": "Of which of the statement's models the passage says it. Left out where the statement names none, or the passage says it of none of them.",
           "$ref": "product-shapes.schema.json#/$defs/model-ids"
+        },
+        "models-by": {
+          "description": "That the passage names no model, and the title of its page names these (DEC-014 point 2). They count only while the page has that title. Left out where the passage names them.",
+          "const": "title"
         },
         "addresses-an-ai": {
           "description": "That the passage addresses an AI, so that it counts for nothing. Left out where it does not.",

@@ -11,7 +11,7 @@ from typing import Any
 
 from _lib.common.plain_text import capital, one_line
 from _lib.common.reading import as_list, as_mapping, as_text
-from _lib.research.facts import fact_reviews, fact_verdicts
+from _lib.research.facts import fact_answers, fact_passages, fact_reviews, fact_verdicts
 
 #: What stands before the number of a claim, or of something left out, in a finding's name.
 CLAIM = "claim"
@@ -24,6 +24,8 @@ DISPUTED = "disputed"
 #: What is left out, where that would mislead, and where it misleads nobody.
 MISLEADING = "misleading"
 HARMLESS = "harmless"
+#: That a source says the words, and none of which model.
+MODEL_UNSAID = "model-unsaid"
 
 #: How prose says each kind, the worst first. A claim that simply holds, and words that say nothing
 #: of a real thing, are no finding.
@@ -35,6 +37,7 @@ SAID_OF = {
     fact_verdicts.ANOTHER_MODEL: "of another model",
     fact_verdicts.NOT_JUDGED: "not judged",
     fact_verdicts.NO_SOURCE: "no source",
+    MODEL_UNSAID: "the words hold, but no source says of which model",
     HARMLESS: "left out, misleading nobody",
 }
 _ORDER = tuple(SAID_OF)
@@ -42,10 +45,10 @@ _ORDER = tuple(SAID_OF)
 
 @dataclass(frozen=True)
 class Quote:
-    """What a finding rests on: what an answer says, its passage's exact words, that passage, by
-    its slug, the address it is from, the model it is of, None where it names none, and whether the
-    passage addresses an AI. Where several reports kept these words of one page, `passage` names
-    each of theirs."""
+    """What a finding rests on: what an answer says, its passage's exact words, that passage, by its
+    slug, the address it is from, the model it is of, with that its page's title alone says so
+    (`of_model`), None where none is named, and whether the passage addresses an AI. Where several
+    reports kept these words of one page, `passage` names each of theirs."""
 
     says: str
     quote: str
@@ -186,9 +189,18 @@ def _quote(entry: Mapping[str, Any]) -> Quote:
         quote=text(fact_reviews.QUOTE),
         passage=text(fact_reviews.PASSAGE),
         source=text(fact_reviews.SOURCE),
-        model=text(fact_reviews.MODEL) or None,
+        model=of_model(
+            text(fact_reviews.MODEL),
+            by_title=entry.get(fact_reviews.MODEL_BY) == fact_answers.TITLE,
+        ),
         addresses_an_ai=entry.get(fact_reviews.ADDRESSES_AN_AI) is True,
     )
+
+
+def of_model(named: str, *, by_title: bool) -> str | None:
+    """The model `named` as a quote's reader is told it, None where none is: where the title of its
+    page alone says so, `by_title`, with that."""
+    return f"{named}, {fact_passages.BY_TITLE}" if named and by_title else named or None
 
 
 def _despite(entry: Mapping[str, Any]) -> str | None:

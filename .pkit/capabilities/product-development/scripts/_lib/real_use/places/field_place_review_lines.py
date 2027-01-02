@@ -10,11 +10,12 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from _lib.common.plain_text import one_line
-from _lib.real_use.places import field_place_covered, field_place_sureness
+from _lib.real_use.places import field_place_covered, field_place_of_models, field_place_sureness
 from _lib.real_use.places.field_place_kept import NOTHING, Kept, KeptAgainst, LeftOut
+from _lib.real_use.places.field_place_of_models import OfModels
 from _lib.real_use.places.field_place_sureness import Counts, Meant, Sure
 from _lib.real_use.places.field_places import Marked, OtherName, Statement
-from _lib.research.facts import fact_verdicts
+from _lib.research.facts import fact_passages, fact_verdicts
 
 #: What the person may keep against a review. A step of how pieces worked together, and a mark that
 #: stands for a whole part, are each their words alone.
@@ -25,13 +26,14 @@ Said = Statement | OtherName | Marked | str
 class Beside:
     """What stands beside what an account or a used thing says: how `sure` what lies at a JSON
     Pointer is, None where nobody asks, as in a draft, and the person's whys; what its review says
-    of the `level` of a statement; and whether the passages `meant` a used thing it names, by where
-    the statement lies and the thing's id."""
+    of the `level` of a statement; whether the passages `meant` a used thing it names, by where the
+    statement lies and the thing's id; and `of_models`, of which of its models they say it."""
 
     sure: Callable[[str], Sure] | None = None
     kept: Kept = NOTHING
     level: Callable[[str], str | None] | None = None
     meant: Callable[[str, str], Meant] | None = None
+    of_models: Callable[[str], OfModels] | None = None
 
     def told(self, at: str) -> str:
         """How sure what lies `at` is, and what is wrong with its level, after two spaces and in
@@ -57,6 +59,15 @@ class Beside:
         if level == fact_verdicts.NOT_JUDGED:
             return field_place_covered.LEVEL_NOT_JUDGED
         return field_place_covered.WRONG_LEVELS.get(level or "")
+
+    def by_title(self, said: Statement | OtherName, slug: str) -> str:
+        """The models that only the title of its page has the passage `slug` say `said` of, such as
+        `of the tall lamp, by its page's title`; empty where there is none."""
+        of = self.of_models(said.at) if self.of_models else field_place_of_models.UNKNOWN
+        models = of.by_title.get(slug, ())
+        mentions = said.of.models if said.of is not None else ()
+        named = [one_line(each.name or each.id) for each in mentions if each.id in models]
+        return f"of {', '.join(named)}, {fact_passages.BY_TITLE}" if named else ""
 
     def named(self, at: str, thing_id: str) -> Meant | None:
         """What its review says of the used thing `thing_id`, which the statement `at` names; None

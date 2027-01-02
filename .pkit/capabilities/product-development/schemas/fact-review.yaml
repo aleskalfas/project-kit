@@ -16,7 +16,8 @@
 #   - `left-out`: what the answers say and the words lack: what it `says`, whether it `misleads`
 #     somebody who sees only the drawing, and `how`.
 #   - `answers`: those the rest names, each `about` a real thing, with the `question` it answers, what
-#     it `says`, its `passage`, the exact `quote`, the `source` and the `model`.
+#     it `says`, its `passage`, the exact `quote`, the `source` and the `model`, with
+#     `model-by: title` where only the title of its page names that.
 #   - `despite`: why the person has it drawn all the same, on a claim contradicted or something left
 #     out that would mislead, `by` whom and when.
 #   - `not-reviewed`: in place of the claims and all after them, `why` no review could be made, and

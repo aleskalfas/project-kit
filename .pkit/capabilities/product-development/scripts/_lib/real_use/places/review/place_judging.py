@@ -15,7 +15,7 @@ from _lib.common.looking_run import NO_TIME, TIMED_OUT
 from _lib.common.model import Holdings
 from _lib.common.plain_text import one_line
 from _lib.common.writes import Refused
-from _lib.real_use.places import field_place_reviews
+from _lib.real_use.places import field_place_of_models, field_place_reviews
 from _lib.real_use.places.field_place_reviews import NotReviewed
 from _lib.real_use.places.review import (
     place_brief,
@@ -63,7 +63,11 @@ def judge(
     for, or the call was interrupted, and acting.Asked where the yes is missing. Hold no lock: the
     runs take long."""
     limits, waiting = fact_limits.read(), place_waiting.read(ctx.root, which)
-    todo = [each for each in scope.subjects if again or not waiting.judged(each.basis)]
+    todo = [
+        each
+        for each in scope.subjects
+        if again or not _is_judged(each, waiting.judged(each.basis), scope)
+    ]
     if not todo:
         return Call(nothing=True)
     on, at = ctx.on.isoformat(), shaping.written(ctx.moment)
@@ -86,6 +90,19 @@ def judge(
         place_waiting.once_more(ctx.root, which, (each.basis for each in read.subjects))
     call = _ended(ctx, which, waiting, Call(), without)
     return _run(ctx, which, scope, shares, yes.pay, call, at, limits)
+
+
+def _is_judged(subject: Subject, tried: Tried | None, scope: Scope) -> bool:
+    """Whether `subject` was judged as it stands, as what was `tried` of it tells, None for nothing,
+    and no verdict of that is to be given anew."""
+    if tried is None or tried.reviewed.found is None:
+        return False
+    verdicts = {each.judged: each for each in tried.reviewed.found.verdicts}
+    return not any(
+        field_place_of_models.is_to_judge_anew(each, verdicts[each.key], scope.passages)
+        for each in subject.said
+        if each.key in verdicts
+    )
 
 
 def _ready(

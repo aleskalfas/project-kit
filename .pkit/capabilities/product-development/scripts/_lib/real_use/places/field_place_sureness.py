@@ -3,7 +3,8 @@
 against it; *not reviewed*, where no verdict counts for it as it stands; *sources disagree*, where
 the review names another statement against it; *no source that counts*; and on how many sites it
 stands. Beside that stands how many passages were not read for it, those added since among them.
-A used thing a statement names is as sure as the passages found to mean it (DEC-020 point 2)."""
+A used thing a statement names is as sure as the passages found to mean it (DEC-020 point 2). Of
+which models a passage says a statement, `field_place_of_models` tells."""
 
 from __future__ import annotations
 
@@ -20,11 +21,13 @@ from _lib.real_use.models.field_models import Mention
 from _lib.real_use.places import (
     field_place_covered,
     field_place_keys,
+    field_place_of_models,
     field_place_reviews,
     field_places,
 )
 from _lib.real_use.places.field_place_kept import Kept, LeftOut
 from _lib.real_use.places.field_place_keys import Judgeable
+from _lib.real_use.places.field_place_of_models import OfModels
 from _lib.real_use.places.field_place_reviews import Found, PlaceReview, Verdict
 from _lib.real_use.places.field_places import FieldPlace
 from _lib.research.facts import fact_passages, fact_sites, fact_verdicts
@@ -61,17 +64,20 @@ _SAID = {
 @dataclass(frozen=True)
 class Sure:
     """How sure a statement or a mark is: its state; on how many sites it stands, 0 but where its
-    state is `SITES`; and how many passages were not read for it."""
+    state is `SITES`; how many passages were not read for it; and, where no source counts only since
+    none says of which model, `model_unsaid`, that, in prose. A file that keeps how sure something
+    was does not keep that, and the two are as sure."""
 
     state: str
     sites: int = 0
     unread: int = 0
+    model_unsaid: str = field(default="", compare=False)
 
     @property
     def said(self) -> str:
         """Its state, as prose says it, such as `on 3 sites`."""
         if self.state != SITES:
-            return _SAID[self.state]
+            return self.model_unsaid or _SAID[self.state]
         return "on one site" if self.sites == 1 else f"on {self.sites} sites"
 
     @property
@@ -113,15 +119,17 @@ class Meant:
 class _AtPlace:
     """What is worked out of one field place: how sure what lies at each JSON Pointer is, what the
     person left out of it, by the used thing's number, None for the account; its counts; what the
-    review says of the level of each statement it judged that has one, by where that lies; of
-    each used thing a statement names, by where the statement lies and the thing's id; the digest
-    of what lies at each pointer; and which digests the review says disagree, two by two."""
+    review says of the level of each statement it judged that has one, by where that lies; of each
+    used thing a statement names, by where the statement lies and the thing's id; of which models
+    its passages say what lies at each pointer, `of_models`; the digest of what lies there; and
+    which digests the review says disagree, two by two."""
 
     sure: Mapping[str, Sure]
     left_out: Mapping[int | None, tuple[LeftOut, ...]]
     counts: Counts
     level: Mapping[str, str]
     named: Mapping[tuple[str, str], Meant]
+    of_models: Mapping[str, OfModels]
     digests: Mapping[str, str]
     pairs: frozenset[tuple[str, str]]
 
@@ -152,6 +160,13 @@ class Sureness:
         place `place_id` names."""
         found = self._places.get(place_id)
         return found.named.get((at, thing_id), _NOT_JUDGED) if found is not None else _NOT_JUDGED
+
+    def of_models(self, place_id: str, at: str) -> OfModels:
+        """Of which of its models the passages of what lies `at` in the field place `place_id` say
+        it, by its review."""
+        found = self._places.get(place_id)
+        unknown = field_place_of_models.UNKNOWN
+        return found.of_models.get(at, unknown) if found is not None else unknown
 
     def against(self, place_id: str, at: str) -> frozenset[tuple[str, str]]:
         """What a review names against what lies `at` in the field place `place_id`, or the other
@@ -237,12 +252,15 @@ def _at_place(
     passages: Mapping[str, Passage],
 ) -> _AtPlace:
     said = field_place_keys.judgeable(place, places, passages)
-    sure = {each.at: _sure(each, reviews) for each in said}
+    review = reviews.get(place.id)
+    verdicts = {each.at: review.verdict(each) if review is not None else None for each in said}
+    of_models = {
+        each.at: field_place_of_models.of(each, verdicts[each.at], passages) for each in said
+    }
+    sure = {each.at: _told_of(_sure(each, reviews), of_models[each.at]) for each in said}
     states = Counter(sure[each.at].state for each in said if each.in_use)
     kept = {None: place.account.kept, **{each.number: each.kept for each in place.used_things}}
-    review = reviews.get(place.id)
     in_use = {None: place.account.kept, **{each.number: each.kept for each in place.in_use}}
-    verdicts = {each.at: review.verdict(each) if review is not None else None for each in said}
     level = {
         each.at: word
         for each in said
@@ -276,6 +294,7 @@ def _at_place(
         ),
         level=level,
         named=named,
+        of_models=of_models,
         digests={each.at: each.key.sha256 for each in said},
         pairs=review.pairs if review is not None else frozenset(),
     )
@@ -369,6 +388,11 @@ def _sure(each: Judgeable, reviews: Mapping[str, _Review]) -> Sure:
     return Sure(SITES, sites, unread) if sites else Sure(NO_SOURCE, unread=unread)
 
 
+def _told_of(sure: Sure, of: OfModels) -> Sure:
+    """`sure`, with that only the model is lacking, where that is so `of` its models."""
+    return replace(sure, model_unsaid=of.told) if sure.state == NO_SOURCE and of.told else sure
+
+
 def of_the_same(every: Iterable[Sure]) -> Sure:
     """How sure what several statements say alike is, each as sure as `every` says: that sources
     disagree where they do on one of them, and else as sure as the surest. It counts no sites
@@ -415,12 +439,10 @@ def backings(
 ) -> tuple[tuple[str, Backing], ...]:
     """What `each` stands on by its `verdict`: each passage it cites that says it, by its slug, none
     that addresses an AI."""
-    cited = {one.slug: one for one in each.sources}
-    return tuple(
-        (
-            one.passage,
-            Backing(cited[one.passage].address, passages[one.passage].words, frozenset(one.models)),
-        )
-        for one in verdict.said_by
-        if not one.addresses_an_ai and one.passage in cited and one.passage in passages
-    )
+    addresses = {one.slug: one.address for one in each.sources}
+    found: list[tuple[str, Backing]] = []
+    for one in field_place_of_models.backing(each, verdict, passages):
+        passage = passages[one.passage]
+        models = frozenset(field_place_of_models.said_of(one, passage))
+        found.append((one.passage, Backing(addresses[one.passage], passage.words, models)))
+    return tuple(found)

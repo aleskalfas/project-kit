@@ -3,7 +3,9 @@
 worked out by `field_place_sureness`, here as everywhere. What the review goes against, and what is
 left out and would mislead, takes the person's why, unless they gave one already and the words
 stand. So does a statement that names a used thing none of its passages means: mended by taking that
-name off, the statement stays (DEC-020 point 2)."""
+name off, the statement stays (DEC-020 point 2). Where the words hold and no source says of which
+model, that is told as it is, never as words nothing backs, and takes no why
+(`place_model_unsaid`)."""
 
 from __future__ import annotations
 
@@ -18,6 +20,7 @@ from _lib.real_use.places.field_place_keys import Judgeable
 from _lib.real_use.places.field_place_reviews import Found, FoundLeftOut, PlaceReview, Verdict
 from _lib.real_use.places.field_place_sureness import Sureness
 from _lib.real_use.places.field_places import MARKS, SAID
+from _lib.real_use.places.review import place_model_unsaid
 from _lib.real_use.places.review.place_subjects import Scope, Subject
 from _lib.real_use.places.review.place_whole_review import Whole
 from _lib.research.facts import fact_findings, fact_reviews, fact_verdicts
@@ -38,6 +41,7 @@ _ORDER = (
     fact_findings.MISLEADING,
     fact_findings.DISPUTED,
     fact_verdicts.NO_SOURCE,
+    fact_findings.MODEL_UNSAID,
     fact_verdicts.NOT_JUDGED,
     fact_findings.HARMLESS,
 )
@@ -47,7 +51,6 @@ _HOLDING = (field_place_sureness.SITES, field_place_sureness.HELD)
 
 #: Why a finding stands whose review gave none.
 _NO_SOURCE = "No passage it cites says it."
-_NOT_OF_EACH = "No passage says it of each model it names."
 _RESTS_ON = {
     field_place_sureness.CONTESTED: "It rests on something that is contested.",
     field_place_sureness.NOT_REVIEWED: "It rests on something that is not reviewed.",
@@ -143,6 +146,7 @@ class _Subject:
         self._subject = subject
         self._found = found
         self._whole = whole
+        self._sureness = sureness
         self._answers = fact_findings.answers_of({fact_reviews.ANSWERS: list(found.answers)})
         self._verdicts = {each.judged: each for each in found.verdicts}
         self._by_digest = {each.judged.sha256: each for each in found.verdicts if each.judged}
@@ -203,9 +207,12 @@ class _Subject:
             kind = _KIND_OF[state]
             return self._finding(said, verdict, kind, verdict.why or _RESTS_ON[state], ())
         if state == field_place_sureness.NO_SOURCE:
+            if (of := self._sureness.of_models(self._scope.place.id, said.at)).unsaid:
+                why = place_model_unsaid.told(said, of, self._models(of.unsaid))
+                kind = fact_findings.MODEL_UNSAID
+                return self._finding(said, verdict, kind, why, self._cited(said))
             kind = fact_verdicts.NO_SOURCE
-            why = _NOT_OF_EACH if verdict.said_by and said.models else _NO_SOURCE
-            return self._finding(said, verdict, kind, verdict.why or why, self._cited(said))
+            return self._finding(said, verdict, kind, verdict.why or _NO_SOURCE, self._cited(said))
         return None
 
     def _not_meant(self, said: Judgeable) -> list[Mention]:
@@ -277,10 +284,18 @@ class _Subject:
         where = [one_line(self._subject.name)] if self._subject.thing else []
         where.append(SAID[part])
         if said is not None and said.has_level:
-            models = (self._scope.models.mention(each) for each in said.models)
-            names = dict.fromkeys(one_line(each.name or each.id) for each in models)
-            where.append(f"said of {' and '.join(names)}")
+            where.append(f"said of {self._models(said.models)}")
         return ", ".join(where)
+
+    def _models(self, models: Sequence[str]) -> str:
+        """The `models`, by their names."""
+        named = map(self._scope.models.mention, models)
+        return " and ".join(dict.fromkeys(one_line(each.name or each.id) for each in named))
+
+    def _by_title(self, said: Judgeable, slug: str) -> str | None:
+        """The models that only the title of its page has the passage `slug` say `said` of."""
+        of = self._sureness.of_models(self._scope.place.id, said.at)
+        return fact_findings.of_model(self._models(of.by_title.get(slug, ())), by_title=True)
 
     def _despite(self, said: Judgeable) -> str | None:
         """Why the person kept `said` against its review before, None where they did not."""
@@ -290,14 +305,22 @@ class _Subject:
     def _cited(self, said: Judgeable) -> tuple[Quote, ...]:
         """The passages `said` cites, whole, so that the person sees what it was held against."""
         return tuple(
-            Quote("", one_line(each.passage or ""), each.slug, each.address, None, False)
+            Quote(
+                *("", one_line(each.passage or ""), each.slug, each.address),
+                model=self._by_title(said, each.slug),
+                addresses_an_ai=False,
+            )
             for each in said.sources
         )
 
     def _quoted(self, said: Judgeable, verdict: Verdict) -> list[Quote]:
         address = {each.slug: each.address for each in said.sources}
         return [
-            Quote("", q.quote, q.passage, address.get(q.passage, ""), None, q.addresses_an_ai)
+            Quote(
+                *("", q.quote, q.passage, address.get(q.passage, "")),
+                model=self._by_title(said, q.passage),
+                addresses_an_ai=q.addresses_an_ai,
+            )
             for q in verdict.said_by
         ]
 

@@ -137,6 +137,7 @@ pkit product place judge <place> --person-decided
 | The source says something else | Say what it says |
 | It is known of another model, or another place | Name that one, by its model or under `holds-for` |
 | Its source speaks of one, and you said it of all such things, or the other way round | Move it to the model its source speaks of |
+| Its words hold, but no source says of which model | Cite a source that names it, in the passage or in its page's title, or write `models: not-said`. It asks for no why. Never name a model the source does not |
 | No passage you cite means a thing you named | Take that name off under `used-things`. The line stays |
 | You left something out | Write it down, where it belongs |
 | You marked as *not found* what a passage says | Write it down in place of the mark |

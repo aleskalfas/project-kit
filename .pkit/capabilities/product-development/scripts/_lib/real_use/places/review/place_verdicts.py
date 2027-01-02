@@ -13,12 +13,12 @@ file's last line:
         "says": "A tap undoes it.", "misleads": true, "how": "They would look for a switch."}]}
 
 A quote counts only where it stands in a passage that its statement cites, and a model only where
-the statement names it. A statement holds where a passage it cites says it, or, where none does,
-where an answer does, and it then has no source that counts. One that a passage it cites says is
-never contradicted by another passage: the two disagree, and a side the place lacks is left out.
-One that is said of more, or of less, than its source speaks of says more than it. What else a
-verdict says of the level of a statement, and of the used things it names, `place_beside` reads.
-Nothing holds, and nothing misleads, on a passage alone that addresses an AI. What a run said
+the statement names it (`place_said_of`). A statement holds where a passage it cites says it, or,
+where none does, where an answer does, and it then has no source that counts. One that a passage it
+cites says is never contradicted by another passage: the two disagree, and a side the place lacks is
+left out. One that is said of more, or of less, than its source speaks of says more than it. What
+else a verdict says of the level of a statement, and of the used things it names, `place_beside`
+reads. Nothing holds, and nothing misleads, on a passage alone that addresses an AI. What a run said
 nothing of that stands is *not judged*, never good. The words are an agent's, so why something was
 dropped is said here in words of the command's own."""
 
@@ -32,7 +32,7 @@ from typing import Any
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.real_use.places import field_place_covered, field_place_keys, field_places
 from _lib.real_use.places.field_place_reviews import NamedJudged, SaidBy
-from _lib.real_use.places.review import place_beside, place_file
+from _lib.real_use.places.review import place_beside, place_file, place_said_of
 from _lib.real_use.places.review.place_case import Case, Line, Of
 from _lib.research.facts import fact_answers, fact_questions, fact_verdicts
 from _lib.research.facts.fact_limits import FactLimits
@@ -251,16 +251,10 @@ class _Reading:
                 self._came.dropped[MISQUOTED] += 1
                 misquoted = True
                 continue
-            models = [
-                model
-                for name in as_list(each.get("models"))
-                for model in by_name.get(str(name).casefold(), ())
-            ]
-            earlier = found[slug].models if slug in found else ()
-            quote = found[slug].quote if slug in found else words
-            found[slug] = SaidBy(
-                slug, quote, tuple(dict.fromkeys((*earlier, *models))), slug in self._to_an_ai
-            )
+            bare = SaidBy(slug, words, addresses_an_ai=slug in self._to_an_ai)
+            one, stands = place_said_of.read(bare, self._case.scope.passages[slug], by_name, each)
+            self._came.dropped[place_said_of.NO_SAYER] += not stands
+            found[slug] = place_said_of.joined(found.get(slug), one)
         return tuple(found.values()), misquoted
 
     def _disagrees_with(self, line: Line, entry: Mapping[str, Any]) -> tuple[int, ...]:

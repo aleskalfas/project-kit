@@ -92,7 +92,8 @@ def _numbered(
         for answer in sorted(standing, key=lambda a: order.get(a.question or "", len(order))):
             number += 1
             asked = questions.get(answer.question or "")
-            yield Given(number, place, asked, answer, answer.passage in suspect)
+            title = passages[answer.passage].title
+            yield Given(number, place, asked, answer, answer.passage in suspect, title)
 
 
 def _sources(root: Path, location: str, product: str) -> dict[str, str]:

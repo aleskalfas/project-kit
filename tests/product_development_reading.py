@@ -6,6 +6,7 @@ line an earlier call printed. No agent reads here: a stand-in answers the lookin
 from __future__ import annotations
 
 import dataclasses
+import itertools
 import json
 import re
 import shlex
@@ -67,7 +68,7 @@ def in_file(handed: Handed) -> dict[str, str]:
     found: dict[str, str] = {}
     for block in re.split(r"^passage ", text, flags=re.MULTILINE)[1:]:
         slug, _, rest = block.partition("\n")
-        lines = [each for each in rest.splitlines() if each.startswith("    ")]
+        lines = itertools.takewhile(lambda each: each.startswith("    "), rest.splitlines())
         found[slug] = " ".join(each.strip() for each in lines)
     return found
 

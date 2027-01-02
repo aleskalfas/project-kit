@@ -1,7 +1,7 @@
 """What one run that judges the ties of a product's list of field models is given
 (product-development DEC-021 point 2): the file it opens, each tie with what its two models are and
-the passages it cites, whole, and its brief, in the command's words alone. Ties are shared over as
-few runs as have room for them."""
+the passages it cites, whole, each with the title of its page, and its brief, in the command's words
+alone. Ties are shared over as few runs as have room for them."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def cited(claims: Sequence[Claim], passages: Mapping[str, Passage]) -> dict[str,
 def text(claims: Sequence[Claim], passages: Mapping[str, Passage], code: str) -> str:
     """The file that gives `claims`, numbered in their order, with `code` on its last line."""
     parts = [
-        fact_judging.WHOSE_WORDS,
+        f"{fact_judging.WHOSE_WORDS} {fact_passages.TITLE_TOLD}",
         "THE TIES TO JUDGE",
         *(_tie(number, each) for number, each in enumerate(claims, start=1)),
         "THE PASSAGES THE TIES CITE, whole",

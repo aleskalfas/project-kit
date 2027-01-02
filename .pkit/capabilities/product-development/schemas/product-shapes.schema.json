@@ -513,8 +513,12 @@
           "$ref": "#/$defs/reviewed-words"
         },
         "model": {
-          "description": "The model the passage says it of, as the passage writes it. Left out where it names none.",
+          "description": "The model the passage says it of, as the passage writes it, or, where that names none, as the title of its page does. Left out where neither names one.",
           "$ref": "#/$defs/reviewed-words"
+        },
+        "model-by": {
+          "description": "That the passage names no model, and the title of its page names this one. Left out where the passage names it.",
+          "const": "title"
         },
         "addresses-an-ai": {
           "description": "That the passage addresses an AI. Nothing is said to hold on such passages alone. Left out where it does not.",

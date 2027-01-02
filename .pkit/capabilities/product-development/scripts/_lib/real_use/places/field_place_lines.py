@@ -77,6 +77,7 @@ def sureness_beside(place_id: str, sureness: Sureness, kept: Kept = NOTHING) -> 
         kept=kept,
         level=lambda at: sureness.level(place_id, at),
         meant=lambda at, thing_id: sureness.named(place_id, at, thing_id),
+        of_models=lambda at: sureness.of_models(place_id, at),
     )
 
 
@@ -289,7 +290,7 @@ def _other_name(other: OtherName, indent: str, beside: Beside) -> list[str]:
     return [
         f"{indent}- {one_line(other.name)}{whose}{beside.told(other.at)}",
         *beside.why(field_places.OTHER_NAMES, other, f"{indent}    "),
-        *(f"{indent}    {cited_line(source)}" for source in other.sources),
+        *_cited_lines(other, f"{indent}    ", beside),
     ]
 
 
@@ -303,7 +304,15 @@ def _statement(part: str, statement: Statement, indent: str, beside: Beside) -> 
             for each in statement.used_things
         ),
         *beside.why(part, statement, f"{indent}    "),
-        *(f"{indent}    {cited_line(source)}" for source in statement.sources),
+        *_cited_lines(statement, f"{indent}    ", beside),
+    ]
+
+
+def _cited_lines(said: Statement | OtherName, indent: str, beside: Beside) -> list[str]:
+    """The line of each source of `said`, with the model that only the title of its page names."""
+    return [
+        ", ".join(filter(None, (f"{indent}{cited_line(each)}", beside.by_title(said, each.slug))))
+        for each in said.sources
     ]
 
 
