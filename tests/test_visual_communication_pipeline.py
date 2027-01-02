@@ -2010,7 +2010,9 @@ def test_the_search_for_a_lock_places_a_piece_that_shows_a_fact(tmp_path: Path) 
 
 # --- a format that holds modes (DEC-023 points 1 to 3) -----------------------------------------
 
-(html, html_declaration) = load("visual-communication", "plugins.html", "plugins.html_declaration")
+(html, html_declaration, shared_files) = load(
+    "visual-communication", "plugins.html", "plugins.html_declaration", "shared_files"
+)
 
 #: The pairs the HTML renderer declares for its format, read as data.
 PAIRS = html_declaration.DECLARATION["holds-modes"]["html"]
@@ -2034,16 +2036,16 @@ def test_every_mode_the_foundations_ship_shares_one_file_at_one_size() -> None:
     combinations = every_combination(
         **{"colour-scheme": ["light", "dark"], "contrast": ["standard", "high"]}
     )
-    assert pl.files_of(combinations, AXES, PAIRS) == [
+    assert shared_files.files_of(combinations, AXES, PAIRS) == [
         ("default", DARK_KEY, HIGH_KEY, f"{DARK_KEY}+{HIGH_KEY}")
     ]
 
 
-def test_each_key_over_the_size_axes_takes_a_file_of_its_own() -> None:
+def test_each_key_over_size_axes_a_format_tells_none_of_apart_takes_a_file_of_its_own() -> None:
     combinations = every_combination(
         **{"colour-scheme": ["light", "dark"], "device": ["desktop", "phone"]}
     )
-    assert pl.files_of(combinations, AXES, PAIRS) == [
+    assert shared_files.files_of(combinations, AXES, PAIRS) == [
         ("default", DARK_KEY),
         (PHONE, f"{DARK_KEY}+{PHONE}"),
     ]
@@ -2059,7 +2061,7 @@ def test_a_mode_with_no_pair_takes_a_file_of_its_own_drawn_from_the_scene_of_its
             "device": ["desktop", "phone"],
         }
     )
-    assert pl.files_of(combinations, AXES, pairs) == [
+    assert shared_files.files_of(combinations, AXES, pairs) == [
         ("default", HIGH_KEY),
         (DARK_KEY, f"{DARK_KEY}+{HIGH_KEY}"),
         (PHONE, f"{HIGH_KEY}+{PHONE}"),
@@ -2073,12 +2075,12 @@ def test_a_pair_on_a_size_axis_shares_no_file() -> None:
         "device": {"signal": "pointer", "pairs": {"desktop": "fine", "phone": "coarse"}},
     }
     combinations = every_combination(device=["desktop", "phone"])
-    assert pl.files_of(combinations, AXES, pairs) == [("default",), (PHONE,)]
+    assert shared_files.files_of(combinations, AXES, pairs) == [("default",), (PHONE,)]
 
 
 def test_with_no_pair_every_combination_takes_a_file_of_its_own() -> None:
     combinations = every_combination(**{"colour-scheme": ["light", "dark"]})
-    assert pl.files_of(combinations, AXES, {}) == [("default",), (DARK_KEY,)]
+    assert shared_files.files_of(combinations, AXES, {}) == [("default",), (DARK_KEY,)]
 
 
 class Spy:
@@ -2098,8 +2100,16 @@ class Spy:
         if pairs is not None:
             self.declaration["holds-modes"] = {"spy": pairs}
 
-    def render(self, scene: Mapping[str, Any], **handed: Any) -> Any:
-        self.calls.append({"size-key": scene["size-key"], **handed})
+    def render(
+        self,
+        scene: Mapping[str, Any] | None = None,
+        *,
+        scenes: Mapping[str, Mapping[str, Any]] | None = None,
+        **handed: Any,
+    ) -> Any:
+        held = {"default": scene} if scene is not None else dict(scenes or {})
+        sizes = {key: each["size-key"] for key, each in held.items()}
+        self.calls.append({"size-keys": sizes, **handed})
         return html.Drawn(b"", [], [])
 
 
@@ -2155,7 +2165,7 @@ def test_a_renderer_of_one_key_at_a_time_is_handed_each_key_alone(
 
     assert [keys for _, keys, _ in drawn] == [("default",), (DARK_KEY,)]
     assert [sorted(call) for call in spy.calls] == [
-        ["colours", "font_file", "key", "pictures", "shadows", "size-key"]
+        ["colours", "font_file", "key", "pictures", "shadows", "size-keys"]
     ] * 2
     assert [call["key"] for call in spy.calls] == ["default", DARK_KEY]
 
@@ -2193,7 +2203,7 @@ def test_a_file_holds_every_key_its_group_gives_it_whichever_keys_are_asked(
     assert list(spy.calls[0]["keys"]) == ["default", DARK_KEY]
 
 
-def test_the_html_renderer_takes_the_modes_of_one_size_in_one_file_and_each_size_its_own(
+def test_the_html_renderer_takes_every_mode_of_both_devices_in_one_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     importable(monkeypatch, html)
@@ -2204,15 +2214,11 @@ def test_the_html_renderer_takes_the_modes_of_one_size_in_one_file_and_each_size
 
     drawn = list(pl.drawn(project, stand_in_scenes(project), "html"))
 
-    assert [keys for _, keys, _ in drawn] == [("default", DARK_KEY), (PHONE, f"{DARK_KEY}+{PHONE}")]
-    widths = [
-        re.findall(r"width:min\(100%,([0-9.]+)px\)", made.document.decode()) for *_, made in drawn
-    ]
-    assert widths == [["960"], ["480"]]
-    assert [re.findall(r'data-key="([^"]+)"', made.document.decode()) for *_, made in drawn] == [
-        ["default"],
-        [PHONE],
-    ]
+    [(_, keys, made)] = drawn
+    assert keys == ("default", DARK_KEY, PHONE, f"{DARK_KEY}+{PHONE}")
+    text = made.document.decode()
+    assert re.findall(r"width:min\(100%,([0-9.]+)px\)", text) == ["960", "480"]
+    assert re.findall(r'data-key="([^"]+)"', text) == ["default"]
 
 
 #: What the test brand gives a phone beside a narrower figure: a ground of its own colour, in
@@ -2232,11 +2238,11 @@ def page_values(file: bytes) -> list[tuple[str, dict[str, str]]]:
     ]
 
 
-def test_each_mode_of_a_file_takes_its_values_at_the_files_size(
+def test_each_mode_of_a_size_takes_its_values_at_that_size(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A colour a size changes takes that size's value in every mode of the file (DEC-023
-    point 3, DEC-021 point 8)."""
+    """A colour a size changes takes that size's value in every mode, in the one file
+    that holds both sizes (DEC-023 point 3, DEC-021 point 8)."""
     importable(monkeypatch, html)
     root = drawing_project(
         tmp_path,
@@ -2247,20 +2253,22 @@ def test_each_mode_of_a_file_takes_its_values_at_the_files_size(
     project = project_of(root)
     document = project.values()
 
-    files = {
-        keys[0]: made.document
-        for _, keys, made in pl.drawn(project, stand_in_scenes(project), "html")
-    }
+    [(_, _, made)] = pl.drawn(project, stand_in_scenes(project), "html")
+    rules = page_values(made.document)
 
     black = "#000000"
     assert hex_of(pl.colours_at(document, PHONE)["background"]) == black
     assert hex_of(pl.colours_at(document, f"{DARK_KEY}+{PHONE}")["background"]) == black
     desktop = {hex_of(pl.colours_at(document, key)["background"]) for key in ("default", DARK_KEY)}
     assert black not in desktop
-    phone_rules = page_values(files[PHONE])
-    assert [media for media, _ in phone_rules] == ["", "(prefers-color-scheme:dark)"]
+    desktop_rules, phone_rules = rules[:2], rules[2:]
+    assert [media for media, _ in rules] == [
+        "(width>=720px)",
+        "(prefers-color-scheme:dark)",
+        "(720px>width)",
+        "(prefers-color-scheme:dark)",
+    ]
     assert [held["--background"] for _, held in phone_rules] == [black, black]
-    desktop_rules = page_values(files["default"])
     assert {held["--background"] for _, held in desktop_rules} == desktop
 
 

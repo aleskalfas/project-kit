@@ -27,7 +27,7 @@ DECLARATION = {
     "name": "json",
     "kind": "code-writer",
     "version": "1.0.0",
-    "seam": 12,
+    "seam": 13,
     "module": "json",
     "forms": [1, 2],
     "kinds": {

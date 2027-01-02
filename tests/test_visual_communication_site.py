@@ -565,12 +565,13 @@ def scaled(sizes: Iterable[tuple[float, float]], scale: float = 1.0) -> list[tup
     return [(round(width * scale, 2), round(height * scale, 2)) for width, height in sizes]
 
 
-def test_a_site_at_two_sizes_exports_a_page_file_and_a_pdf_file_for_each_size(
+def test_a_site_at_two_sizes_exports_one_page_file_of_both_and_a_pdf_file_for_each(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """`pkit visual export` writes the portal, which declares `html` and `pdf`, as one page
-    file and one PDF file at each size, under one number (DEC-023 point 1). Each holds the
-    three pages in order, each as wide as the site at that size and as tall as its scene
+    file of both sizes, named by the desktop's key, and one PDF file at each, under one number
+    (DEC-023 point 1, DEC-102 point 1). Each size's drawing and each PDF file holds the three
+    pages in order, each as wide as the site at that size and as tall as its scene
     gives it from its own content, a PDF page at 0.75 pt to the px (DEC-022 point 3)."""
     importable(monkeypatch, pdf, html)
     root = site_location(project(tmp_path))
@@ -584,12 +585,18 @@ def test_a_site_at_two_sizes_exports_a_page_file_and_a_pdf_file_for_each_size(
     shown = run_main(export_script, "portal", cwd=root)
     assert shown.returncode == 0, shown.stderr
     folder = root / EXPORTED
-    names = {key: (f"portal.v1.en.{key}.html", f"portal.v1.en.{key}.pdf") for key in WIDTHS}
+    page_file = "portal.v1.en.default.html"
+    documents = {key: f"portal.v1.en.{key}.pdf" for key in WIDTHS}
     assert sorted(path.name for path in folder.iterdir()) == sorted(
-        name for pair in names.values() for name in pair
+        [page_file, *documents.values()]
     )
-    for key, (page_file, document) in names.items():
-        pages = page_sizes((folder / page_file).read_text(encoding="utf-8"))
+    drawings = re.split(
+        r'<div data-drawing="([^"]+)">', (folder / page_file).read_text(encoding="utf-8")
+    )
+    at_size = dict(zip(drawings[1::2], drawings[2::2], strict=True))
+    assert list(at_size) == list(WIDTHS)
+    for key, document in documents.items():
+        pages = page_sizes(at_size[key])
         assert list(pages) == list(sizes[key]), key
         assert scaled(pages.values()) == scaled(sizes[key].values()), key
         boxes = media_boxes((folder / document).read_bytes())

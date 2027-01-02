@@ -16,8 +16,9 @@ combination of modes it names, from the scene, under the lock its `piece.yaml` h
 `svg`, one file for each page, `svg-modes`, one switching file for each page that holds each
 combination that shares it and follows the reader's colour scheme as an image (DEC-018
 point 1), `pdf`, one file that holds every page in order, and `html`, one page file that
-holds every page in order and each combination that shares it: those at one key over the
-size axes that differ only in modes a reader's signal names (DEC-023 point 1). The run
+holds every page in order and each combination that shares it: those that differ only in
+modes a reader's signal names, or in sizes a window's width tells apart (DEC-023 point 1,
+DEC-102 point 1). The run
 takes the piece's next number, past every version its `exports.yaml` records and every file
 of the piece in any folder of the exports folder, and every file it makes carries it:
 `<piece>.v<N>.<language>.<key>.<format>`, a page file or a switching file under the first

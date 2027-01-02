@@ -35,9 +35,13 @@ is read, and none is used up (DEC-016 point 5).
   images apart from the pages' (`FIRST_SCREENS`), and gives each page that has a screen, at
   each key, its screen's height and whether it holds the page whole (`SCREENS`).
 - **The HTML renderer's pages.** `viewing_browser` draws each page file as the renderer wrote
-  it, in one browser start, its pages at one device scale, the largest any of them asks, as
-  far as the widest fits `LONG_EDGE` (`device_scale`). A file holds every key its group gives
-  it, whichever keys the caller picks, and the start draws each key picked out of it, with no
+  it. A file may hold several sizes, of which a window shows one (DEC-102 point 2). So each
+  size the caller picks a key of takes a browser start of its own, in a window as wide as that
+  size with the gutter, its pages at one device scale, the largest any of them asks, as
+  far as the widest fits `LONG_EDGE` (`device_scale`). Where a larger size lies so close that
+  this window would show it, the run stops and names both (`_too_close`, DEC-102 point 5).
+  A file holds every key its group gives it, whichever keys the caller picks, save those of a
+  size whose scene could not be computed, and a start draws each key picked of its size, with no
   reload: the step takes each key's signals from the renderer's declaration (`signals_of`)
   and the browser's module sets them (DEC-023 point 6). Its `dropped` names too each span the
   page does not show in full, cut by its page's edge or covered on it, with the share of its
@@ -102,10 +106,13 @@ from _lib import (
     layout,
     libraries,
     location,
+    page_drawings,
     pictures,
+    shared_files,
     tokens,
     viewing_browser,
     viewing_tool,
+    window_sizes,
 )
 from _lib import pipeline as pl
 from _lib.browser_choice import browser_named
@@ -286,12 +293,15 @@ class Measured:
     """What the scene checks found over the scenes a run computes for them (DEC-062 point 1):
     each finding as its check gives it, scene by scene; each scene that could not be
     computed, by its language and its key over the size axes, with why; each scene the
-    checks' code stopped on, the same way; and the capability's version that ran."""
+    checks' code stopped on, the same way; the capability's version that ran; and each scene
+    computed of a language drawn, at every size, since one page file may hold them all
+    (DEC-102 point 1)."""
 
     found: tuple[Found, ...]
     uncomputed: Mapping[tuple[str, str], str]
     stopped: Mapping[tuple[str, str], str]
     version: str
+    scenes: Results = ()
 
 
 def measured(
@@ -332,7 +342,8 @@ def measured(
         if language in wanted.languages and result.scene.size_key in drawn_sizes
     ]
     version = ".".join(str(part) for part in libraries.installed_release())
-    return drawn, Measured(tuple(found), uncomputed, stopped, version)
+    held = tuple(each for each in results if each[0] in wanted.languages)
+    return drawn, Measured(tuple(found), uncomputed, stopped, version, held)
 
 
 def first_key(project: pl.Project) -> str:
@@ -470,7 +481,7 @@ def view(project: pl.Project, results: Results, wanted: Asked, found: Measured) 
     }
     local = project.root / LOCAL
     if wanted.renderer == HTML:
-        return _through_a_browser(project, results, wanted, shown, local, found)
+        return _through_a_browser(project, wanted, shown, local, found)
     local.mkdir(parents=True, exist_ok=True)
     made = _Made(project, SVG, found)
     with tempfile.TemporaryDirectory(prefix="faces-", dir=local) as faces:
@@ -490,8 +501,9 @@ _Shown = Mapping[tuple[str, str], tuple[Mapping[str, Any], list[int]]]
 
 @dataclass(frozen=True)
 class _PageFile:
-    """A page file a run draws: its name, its language, the keys it holds, the first naming
-    it, the renderer's bytes, its scene with the numbers of the pages drawn of it, the device
+    """One size of a page file a run draws: the file's name, its language, the size's keys in
+    it, the renderer's bytes, the width of the size's widest page, the size's scene with the
+    numbers of the pages drawn of it, the device
     scale they share, the regions of each page drawn, by its number, the regions of the first
     screen of each page drawn, by its number, none where it has no image of its own (DEC-080
     point 4), each key drawn out of it with its signals, in the order of its keys, and the key
@@ -501,6 +513,7 @@ class _PageFile:
     language: str
     keys: tuple[str, ...]
     document: bytes
+    width: float
     scene: Mapping[str, Any]
     numbers: list[int]
     scale: float
@@ -512,67 +525,48 @@ class _PageFile:
 
 def _through_a_browser(
     project: pl.Project,
-    results: Results,
     wanted: Asked,
     shown: _Shown,
     local: Path,
     found: Measured,
 ) -> Viewed:
-    """The HTML renderer's page files, each drawn as it was written, in one browser start, and
-    where the caller asks, in a second start in the browser's forced palettes (DEC-020 points 5
-    and 8, DEC-027 point 3). Every refusal comes before a file is written. A stop of either
-    start gives the page files and a report that says what stopped it, and no image."""
+    """The HTML renderer's page files, each drawn as it was written, in one browser start for
+    each size drawn of it, and where the caller asks, in a second start in the browser's forced
+    palettes (DEC-020 points 5 and 8, DEC-027 point 3, DEC-102 point 5). Every refusal
+    comes before a file is written. A stop of any start gives the page files and a report that
+    says what stopped it, and no image."""
     made = _Made(project, HTML, found, wanted.forced)
-    declared = seam.declaration(HTML, seam.RENDERER)
-    combinations = dict(zip(project.keys, project.combinations, strict=True))
     planned = []
-    for language, held, drawn in pl.drawn(project, results, HTML, wanted.keys):
-        scene, numbers = shown[language, project.size_key(held[0])]
-        every = pages_of(scene)
-        scale = device_scale([every[number - 1] for number in numbers])
-        regions = {number: bands(every[number - 1], scale) for number in numbers}
-        for number in numbers:
-            _refuse_a_size(project, every[number - 1], scale, regions[number])
+    close: list[str] = []
+    for language, held, drawn in pl.drawn(project, found.scenes, HTML, wanted.keys):
         name = f"{project.piece.name}.{language}.{held[0]}.html"
-        modes = {
-            key: signals_of(declared, HTML, combinations[key]) for key in held if key in wanted.keys
-        }
-        forced = {
-            palette.name: key_shown(
-                declared, HTML, {key: combinations[key] for key in held}, palette.signals
-            )
-            for palette in (viewing_browser.PALETTES if wanted.forced else ())
-        }
-        screens = {}
-        for number in numbers:
-            heights = [made.screen(scene, language, key, number) for key in modes]
-            height = heights[0] if heights else None
-            page = every[number - 1]
-            screens[number] = () if height is None else first_screen(page, scale, height)
-        planned.append(
-            _PageFile(
-                name,
-                language,
-                held,
-                drawn.document,
-                scene,
-                numbers,
-                scale,
-                regions,
-                screens,
-                modes,
-                forced,
-            )
-        )
         made.page_file(language, held, name, drawn.document)
-        drawn_in = [*((key, "") for key in modes), *((key, p) for p, key in forced.items())]
-        for key, palette in drawn_in:
-            lost = [loss for loss in drawn.losses if loss.key in (None, key)]
-            made.lost(scene, language, key, numbers, lost, palette)
+        scenes = {
+            result.scene.size_key: result.scene.to_dict()
+            for at, result in found.scenes
+            if at == language
+        }
+        sizes = page_drawings.by_size({key: scenes[project.size_key(key)] for key in held}, held)
+        close += _too_close({size: scenes[size] for size in sizes}, language, wanted, sizes)
+        for size, of_size in sizes.items():
+            if not any(key in wanted.keys for key in of_size):
+                continue
+            scene, numbers = shown[language, size]
+            each = _planned(project, made, wanted, name, language, of_size, drawn, scene, numbers)
+            planned.append(each)
+            drawn_in = [
+                *((key, "") for key in each.modes),
+                *((key, palette) for palette, key in each.forced.items()),
+            ]
+            for key, palette in drawn_in:
+                lost = [loss for loss in drawn.losses if loss.key in (None, key)]
+                made.lost(scene, language, key, numbers, lost, palette)
     named = browser_named(project.root)
     local.mkdir(parents=True, exist_ok=True)
     forcing = False
     try:
+        if close:
+            raise viewing_browser.Stopped("; ".join(close))
         program = viewing_browser.find(named)
         drawings = []
         with tempfile.TemporaryDirectory(prefix="page-files-", dir=local) as held:
@@ -589,6 +583,82 @@ def _through_a_browser(
         if forced_drawing is not None:
             made.through(each, forced_drawing, program)
     return made.viewed()
+
+
+def _planned(
+    project: pl.Project,
+    made: _Made,
+    wanted: Asked,
+    name: str,
+    language: str,
+    held: Sequence[str],
+    drawn: Any,
+    scene: Mapping[str, Any],
+    numbers: list[int],
+) -> _PageFile:
+    """The size `scene` is drawn at in the page file `name`, as a run draws it: `held` its keys
+    there, and `numbers` the pages drawn of it. Raises Refused for a page that cannot be
+    drawn."""
+    declared = seam.declaration(HTML, seam.RENDERER)
+    combinations = dict(zip(project.keys, project.combinations, strict=True))
+    every = pages_of(scene)
+    scale = device_scale([every[number - 1] for number in numbers])
+    regions = {number: bands(every[number - 1], scale) for number in numbers}
+    for number in numbers:
+        _refuse_a_size(project, every[number - 1], scale, regions[number])
+    modes = {
+        key: signals_of(declared, HTML, combinations[key]) for key in held if key in wanted.keys
+    }
+    forced = {
+        palette.name: key_shown(
+            declared, HTML, {key: combinations[key] for key in held}, palette.signals
+        )
+        for palette in (viewing_browser.PALETTES if wanted.forced else ())
+    }
+    screens = {}
+    for number in numbers:
+        heights = [made.screen(scene, language, key, number) for key in modes]
+        height = heights[0] if heights else None
+        screens[number] = () if height is None else first_screen(every[number - 1], scale, height)
+    width = max(float(page["width"]) for page in every)
+    return _PageFile(
+        name,
+        language,
+        tuple(held),
+        drawn.document,
+        width,
+        scene,
+        numbers,
+        scale,
+        regions,
+        screens,
+        modes,
+        forced,
+    )
+
+
+def _too_close(
+    scenes: Mapping[str, Mapping[str, Any]],
+    language: str,
+    wanted: Asked,
+    sizes: Mapping[str, Sequence[str]],
+) -> Iterator[str]:
+    """Each size a run draws out of the page file that holds `scenes`, by their keys over the
+    size axes, that the window it is drawn in would not show, since a larger lies too close
+    above it (DEC-102 point 5). `sizes` gives the keys the file holds of each."""
+    shown = page_drawings.windows(scenes)
+    for size, held in sizes.items():
+        width = shared_files.page_width(scenes[size])
+        if width is None or not any(key in wanted.keys for key in held):
+            continue
+        window = viewing_browser.window_width(width)
+        other = window_sizes.shown_at(shown, window)
+        if other != size:
+            yield (
+                f"in `{language}`, the sizes `{size}` and `{other}` lie too close: the window "
+                f"that draws `{size}`, {window:g} px wide, shows `{other}`, whose pages are "
+                f"{shared_files.page_width(scenes[other]):g} px wide, so no image shows `{size}`"
+            )
 
 
 def _drawn(
@@ -612,11 +682,18 @@ def _drawn(
     signals = signals_read(seam.declaration(HTML, seam.RENDERER), HTML)
     if forced:
         return viewing_browser.draw_forced(
-            file, pages, planned.scale, program, local, signals=signals
+            file, pages, planned.scale, program, local, signals=signals, width=planned.width
         )
     modes = list(planned.modes.values())
     return viewing_browser.draw(
-        file, pages, planned.scale, program, local, signals=signals, modes=modes
+        file,
+        pages,
+        planned.scale,
+        program,
+        local,
+        signals=signals,
+        modes=modes,
+        width=planned.width,
     )
 
 

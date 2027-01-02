@@ -159,13 +159,23 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from html import escape
 from pathlib import Path
 from typing import Any
 
 from fontTools.ttLib import TTFont
 
-from _lib import colour_steps, drawn_titles, glass, gradient_laying, gradients
+from _lib import (
+    colour_steps,
+    drawn_titles,
+    glass,
+    gradient_laying,
+    gradients,
+    page_drawings,
+    page_ground,
+    page_scaling,
+)
 from _lib.canvas import (
     ANCHORED,
     ENDS,
@@ -255,7 +265,7 @@ SHEET = "".join(
     (
         "body{margin:0}",
         f"[{MARKS['page']}]{{position:relative;container-type:inline-size;margin:0 auto}}",
-        f"[{MARKS['page']}]+[{MARKS['page']}]{{margin-top:{DECLARATION['pages']['gap']}px}}",
+        f"[{MARKS['page']}]~[{MARKS['page']}]{{margin-top:{DECLARATION['pages']['gap']}px}}",
         f"[{MARKS['layer']}]{{position:absolute;left:0;top:0;width:100%;height:100%;"
         "pointer-events:none}",
         f"[{MARKS['text']}]{{position:absolute;top:0;isolation:isolate}}",
@@ -267,6 +277,7 @@ SHEET = "".join(
         f"border-radius:inherit;background:var({RUN_GROUND})}}",
         f"[{MARKS['ground']}]{{position:absolute;top:0;display:none;pointer-events:none}}",
         f"[{INSET}]{{display:none}}",
+        page_scaling.SCALED_SHEET,
     )
 )
 
@@ -388,8 +399,8 @@ class Drawn:
 
 
 def render(
-    scene: Mapping[str, Any],
     *,
+    scenes: Mapping[str, Mapping[str, Any]],
     form: str,
     keys: Mapping[str, Mapping[str, str]],
     colours: Mapping[str, Mapping[str, Mapping[str, Any]]],
@@ -397,22 +408,85 @@ def render(
     pictures: Mapping[str, Mapping[str, seam.Shown]],
     shadows: Mapping[str, Mapping[str, Layers]] | None = None,
 ) -> Drawn:
-    """`scene` (`Scene.to_dict()`) drawn as one page file of the format `form`, holding each of
-    `keys`: each key with its combination, every axis's mode, in key order, the first naming
-    the file. By key, `colours` gives each colour role's value, in canonical form, and
+    """One page file of the format `form`, holding each of `keys`: each key with its combination,
+    every axis's mode, in key order, the first naming the file. By key, `scenes` gives the scene
+    that serves it (`Scene.to_dict()`), one for all the keys of a size, `colours` gives each
+    colour role's value, in canonical form, and
     `pictures` the picture each image shows there, by the image's trace id (`seam.Shown`),
     whatever its source, and `shadows` the layers of each shadow role the brand gives there, none
     by default; `font_file` gives
     the committed file of a font family. Raises ValueError for a format the declaration does
-    not name, or keys that differ in a mode it pairs with no signal."""
-    file = PageFile(DECLARATION, scene, form, keys, colours, font_file, pictures, shadows)
-    traces, pages = [], []
-    for trace in scene.get("pages", []):
-        element = find(scene.get("children", []), trace)
-        if element is not None:
-            traces.append(trace)
-            pages.append(file.page(element))
-    return Drawn(file.document("".join(pages)), traces, file.losses)
+    not name, keys of one size that differ in a mode it pairs with no signal, or sizes no
+    window's width tells apart."""
+    if not keys:
+        raise ValueError(f"a file of the format `{form}` holds at least one key")
+    sizes = page_drawings.by_size(scenes, keys)
+    by_name = {size: scenes[held[0]] for size, held in sizes.items()}
+    places = page_drawings.placed(by_name)
+    shared = page_drawings.Shared()
+    drawings, traces = [], []
+    for size, held in sizes.items():
+        scene = by_name[size]
+        drawing = PageFile(
+            shared,
+            places[size],
+            DECLARATION,
+            scene,
+            form,
+            {key: keys[key] for key in held},
+            colours,
+            font_file,
+            pictures,
+            shadows,
+        )
+        for trace in scene.get("pages", []):
+            element = find(scene.get("children", []), trace)
+            if element is not None:
+                drawing.add(element)
+                traces.append(trace)
+        drawings.append(drawing)
+    lost = page_drawings.losses([(list(each.keys), each.losses) for each in drawings])
+    return Drawn(_document(drawings, shared), list(dict.fromkeys(traces)), lost)
+
+
+def _document(drawings: Sequence[PageFile], shared: page_drawings.Shared) -> bytes:
+    """The page file that holds `drawings`, the first's first key naming it. Its faces, its
+    arrowheads and what else they share are those their pages recorded, so it is written after
+    every page."""
+    first = drawings[0]
+    head = attribute_text(
+        [
+            ("lang", first.scene.get("language")),
+            ("data-piece", first.scene.get("piece")),
+            ("data-key", first.key),
+            ("data-renderer", f"{NAME} {VERSION}"),
+        ]
+    )
+    pictures, pages = shared.pictures.written("".join(each.held_pages() for each in drawings))
+    title = escape(str(first.scene.get("piece", "")), quote=False)
+    sheets = [
+        first.font_faces(),
+        *(each.place.rules(f"{each.modes()}{each.place.hiding()}") for each in drawings),
+        SHEET,
+        GLASS_SHEET if any(each.glazed for each in drawings) else "",
+        PRINT_SHEET,
+        fixed_sheet(DECLARATION["pages"]["fixed"]) if first.fixed() else "",
+        WIDE_SHEET if any(each.wide for each in drawings) else "",
+        page_ground.GROUND_SHEET if any(each.grounded for each in drawings) else "",
+        *(each.place.rules(each.forced()) for each in drawings),
+    ]
+    return (
+        "<!DOCTYPE html>\n"
+        f"<html {head}>\n"
+        "<head>\n"
+        '<meta charset="utf-8"/>\n'
+        f'<meta name="viewport" content="{VIEWPORT}"/>\n'
+        f"<title>{title}</title>\n"
+        f"<style>{''.join(sheets)}</style>\n"
+        "</head>\n"
+        f"<body>{first.definitions(pictures)}{pages}</body>\n"
+        "</html>\n"
+    ).encode()
 
 
 def _style(pairs: list[tuple[str, Any]]) -> str:
@@ -485,15 +559,27 @@ class _Fill:
 
 
 class PageFile(ModeCanvas):
-    """The pages of one scene in the combinations `keys` holds, as one page file. The faces,
-    the arrowheads and the roles painted gather over every page, since the file holds each
-    once. The canvas draws in the first key."""
+    """The pages of one scene in the combinations `keys` holds, as one drawing of a page file,
+    which holds one for each of its sizes. The roles painted gather over the drawing's pages,
+    and the faces, the arrowheads and what else a file holds once over every drawing, in
+    `shared`. The canvas draws in the first key."""
 
     #: The width of the page being written, of which every length on it is a share.
     _page_width: float = 1.0
 
-    def __init__(self, *held: Any) -> None:
+    def __init__(
+        self, shared: page_drawings.Shared, place: page_drawings.Placed, *held: Any
+    ) -> None:
         super().__init__(*held)
+        self.place = place
+        self._faces = shared.faces
+        self._arrows = shared.arrows
+        self._gradients = shared.gradients
+        self._shown = shared.pictures
+        self._cast = shared.shadows
+        # Each page added, as it is written, and as its scene holds it.
+        self._pages: list[str] = []
+        self._elements: list[Mapping[str, Any]] = []
         # The roles the file paints, those a shape fills, and those a run's sign fills, by
         # their names.
         self._painted: set[str] = set()
@@ -512,12 +598,13 @@ class PageFile(ModeCanvas):
         # Each image whose picture draws a title, and whether the file shows a picture past the
         # page's sides (DEC-099 points 3 and 4).
         self._titled: set[str] = set()
-        self._wide = False
-        # How many shapes the file clips under forced colours, each numbered in the order the
-        # file writes it (DEC-039 point 4).
-        self._clips = 0
+        self.wide = False
+        # The number of each shape the drawing clips under forced colours, numbered in the order
+        # the file writes it (DEC-039 point 4).
+        self._clips: list[int] = []
+        self._clip_numbers = shared.clips
         # Whether the file draws a box of glass.
-        self._glazed = False
+        self.glazed = False
 
     # -- paint
 
@@ -656,48 +743,47 @@ class PageFile(ModeCanvas):
             ("padding-top", _percent(height, self._page_width) if height is not None else None),
         ]
 
-    # -- the file
+    # -- the drawing
 
-    def document(self, pages: str) -> bytes:
-        """The page file that holds `pages`. Its faces, arrowheads and paints are those `page`
-        recorded, so it is written after every page."""
-        head = attribute_text(
-            [
-                ("lang", self.scene.get("language")),
-                ("data-piece", self.scene.get("piece")),
-                ("data-key", self.key),
-                ("data-renderer", f"{NAME} {VERSION}"),
-            ]
-        )
-        pictures, pages = self._shown.written(pages)
-        title = escape(str(self.scene.get("piece", "")), quote=False)
-        fixed = fixed_sheet(self.declaration["pages"]["fixed"]) if self._fixed() else ""
-        return (
-            "<!DOCTYPE html>\n"
-            f"<html {head}>\n"
-            "<head>\n"
-            '<meta charset="utf-8"/>\n'
-            f'<meta name="viewport" content="{VIEWPORT}"/>\n'
-            f"<title>{title}</title>\n"
-            f"<style>{self._font_faces()}{self._modes()}{SHEET}"
-            f"{GLASS_SHEET if self._glazed else ''}{PRINT_SHEET}{fixed}"
-            f"{WIDE_SHEET if self._wide else ''}"
-            f"{self._forced()}</style>\n"
-            "</head>\n"
-            f"<body>{self._arrowheads(pictures)}{pages}</body>\n"
-            "</html>\n"
-        ).encode()
+    def add(self, page: Mapping[str, Any]) -> None:
+        """Write `page` as the drawing's next."""
+        self._pages.append(self.page(page))
+        self._elements.append(page)
 
-    def _fixed(self) -> bool:
+    def held_pages(self) -> str:
+        """The drawing as the file holds it, its pages in order, with what stands between two
+        that carry their ground on."""
+        return self.place.held((page_ground.GAP if self.grounded else "").join(self._pages))
+
+    @property
+    def grounded(self) -> bool:
+        """Whether the drawing carries its pages' ground on in some key (DEC-102 point 4). Asked
+        once every page is added."""
+        return any(ground is not None for ground in self._grounds_around.values())
+
+    @cached_property
+    def _grounds_around(self) -> dict[str, Mapping[str, Any] | None]:
+        """The ground the drawing's pages share in each key, None where the browser's stays. A
+        file of fixed pages keeps its backdrop."""
+        return {
+            key: None if self.fixed() else page_ground.ground(self._elements, self.colours_of[key])
+            for key in self.keys
+        }
+
+    def font_faces(self) -> str:
+        """The faces the file's drawings draw in, each once."""
+        return self._font_faces()
+
+    def fixed(self) -> bool:
         """Whether the scene's root says its pages are fixed pages (DEC-031 point 2). A root
         that does not say so holds none."""
         return self.scene.get("fixed-pages") is True
 
-    def _modes(self) -> str:
-        """The values of every role the file paints in each key it holds: the plain rule the
-        first key's, with the schemes of the file, and each other key's under the signals
+    def modes(self) -> str:
+        """The values of every role the drawing paints in each key it holds: the plain rule the
+        first key's, with the schemes of the drawing, and each other key's under the signals
         that part it from the first, fewer signals first, so the rule of a reader's own key
-        comes after every other they meet. Nothing where the file paints nothing and names no
+        comes after every other they meet. Nothing where the drawing paints nothing and names no
         scheme."""
         roles = sorted(self._painted)
         schemes = self._schemes()
@@ -719,13 +805,19 @@ class PageFile(ModeCanvas):
     def _values(self, key: str, roles: list[str], first: list[str] | None = None) -> str:
         """A rule of the root holding `first`, then each of `roles` at its value in `key`, then
         each paint of a custom property of its own, such as one with a gradient in some key, as
-        `key` writes it."""
+        `key` writes it, then the ground the file carries on around its pages there."""
         colours = self.colours_of[key]
         place = list(self.keys).index(key)
+        around = self._grounds_around[key]
         held = [
             *(first or []),
             *(f"{self._property(role)}:{_value(colours.get(role))}" for role in roles),
             *(f"{own}:{values[place]}" for values, own in self._own.items()),
+            *(
+                [f"{page_ground.AROUND}:{GROUND_COLOUR if around is None else _value(around)}"]
+                if self.grounded
+                else []
+            ),
         ]
         return f":root{{{';'.join(held)}}}"
 
@@ -739,7 +831,7 @@ class PageFile(ModeCanvas):
                     found[pair["pairs"][mode]] = None
         return list(found)
 
-    def _forced(self) -> str:
+    def forced(self) -> str:
         """What the file gives its shapes and its texts under forced colours, as the declaration
         names it: each line, stroke and arrowhead the reader's text colour, and each fill opaque
         in every key the reader's background colour, with an edge inside it where it has no
@@ -807,8 +899,7 @@ class PageFile(ModeCanvas):
             twice = number(2 * float(edge["width"]))
             rules.append(f"[{CLIP}]{{stroke:{edge['colour']};stroke-width:{twice}px}}")
             rules += [
-                f'[{CLIP}="{each}"]{{clip-path:url(#{CLIP_ID}{each})}}'
-                for each in range(1, self._clips + 1)
+                f'[{CLIP}="{each}"]{{clip-path:url(#{CLIP_ID}{each})}}' for each in self._clips
             ]
         return f"@media (forced-colors:active){{{''.join(rules)}}}"
 
@@ -838,8 +929,8 @@ class PageFile(ModeCanvas):
             stroke is None or all(self.colours_of[key].get(stroke) is None for key in self.keys)
         )
 
-    def _arrowheads(self, pictures: str) -> str:
-        """The arrowheads, the gradients and what the shadows every layer of the file draws point
+    def definitions(self, pictures: str) -> str:
+        """The arrowheads, the gradients and what the shadows every drawing of the file draws point
         at, and `pictures`, the
         definitions of those it shows more than once, in an `svg` of no size. A layer reaches
         them by their ids, so each is defined once. Nothing where none is drawn."""
@@ -892,7 +983,7 @@ class PageFile(ModeCanvas):
                 shapes.append(_moved(self._element(leaf), x, y))
         written += [*grounds, *texts, self._layer(element, shapes)]
         head = attribute_text([(MARKS["page"], element["id"]), ("style", size)])
-        return f"<div {head}>{''.join(written)}</div>"
+        return f"<div {head}>{page_scaling.scaled(width, height, ''.join(written))}</div>"
 
     # -- a box of glass (DEC-100 point 3)
 
@@ -907,7 +998,7 @@ class PageFile(ModeCanvas):
         """The pane of a box of glass, which the groups around it move by (`x`, `y`): over what the
         box's fill covers, its corners rounded as that is, blurring what lies behind it and
         tinting it in each key as that key's glass says."""
-        self._glazed = True
+        self.glazed = True
         left, top, width, height = box_frame(element)
         corner = float(element.get("rx") or 0)
         rounded = [
@@ -944,7 +1035,7 @@ class PageFile(ModeCanvas):
         if not drawn:
             return ""
         view = f"0 0 {number(page['width'])} {number(page['height'])}"
-        self._wide = self._wide or wide
+        self.wide = self.wide or wide
         marks = [(MARKS["layer"], ""), (MARKS["wide"], "" if wide else None)]
         return f"<svg {attribute_text([*marks, ('viewBox', view)])}>{drawn}</svg>"
 
@@ -1215,16 +1306,17 @@ class PageFile(ModeCanvas):
         a clip that holds a `use` of it, its `clip-rule` the shape's fill rule, and the `use`
         that draws it in `fill`, marked with the clip's number, which a rule under forced
         colours alone clips by (`_forced`)."""
-        self._clips += 1
-        shape = f"{SHAPE_ID}{self._clips}"
+        number_of = next(self._clip_numbers)
+        self._clips.append(number_of)
+        shape = f"{SHAPE_ID}{number_of}"
         geometry = attribute_text([("id", shape), ("d", outline), ("fill-rule", rule)])
         clip = attribute_text([("href", f"#{shape}"), ("clip-rule", rule)])
         drawn = attribute_text(
-            [("data-id", trace), (CLIP, self._clips), ("href", f"#{shape}"), *fill]
+            [("data-id", trace), (CLIP, number_of), ("href", f"#{shape}"), *fill]
         )
         return (
             f"<defs><path {geometry}/>"
-            f'<clipPath id="{CLIP_ID}{self._clips}"><use {clip}/></clipPath></defs>'
+            f'<clipPath id="{CLIP_ID}{number_of}"><use {clip}/></clipPath></defs>'
             f"<use {drawn}/>"
         )
 

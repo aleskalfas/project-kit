@@ -490,7 +490,7 @@ KEYS = {"default": {"colour-scheme": "light"}, "colour-scheme.dark": {"colour-sc
 
 def test_a_switching_file_marks_a_step_and_its_arrowhead_takes_an_id_of_its_own() -> None:
     drawn = svg.render(
-        STEPPED_SCENE,
+        scenes=dict.fromkeys(KEYS, STEPPED_SCENE),
         form="svg-modes",
         keys=KEYS,
         colours={"default": LIGHT, "colour-scheme.dark": DARK},
@@ -506,7 +506,7 @@ def test_a_switching_file_marks_a_step_and_its_arrowhead_takes_an_id_of_its_own(
 
 def test_the_html_renderer_paints_each_step_with_a_custom_property_of_its_own() -> None:
     drawn = html.render(
-        STEPPED_SCENE,
+        scenes=dict.fromkeys(KEYS, STEPPED_SCENE),
         form="html",
         keys=KEYS,
         colours={"default": LIGHT, "colour-scheme.dark": DARK},
@@ -532,7 +532,8 @@ def test_a_file_of_both_keys_draws_a_step_with_no_colour_in_one_as_nothing_there
     """Each renderer of a file that holds several keys reads a step with no colour in one of
     them as it reads such a role: it draws nothing there, and reports the loss there."""
     switching = svg.render(
-        STEPPED_SCENE, form="svg-modes", keys=KEYS, colours=UNLIT, font_file=lambda _f: FONT,
+        scenes=dict.fromkeys(KEYS, STEPPED_SCENE), form="svg-modes", keys=KEYS, colours=UNLIT,
+        font_file=lambda _f: FONT,
         pictures={key: {} for key in KEYS},
     )  # fmt: skip
     [page] = switching.pages
@@ -541,7 +542,8 @@ def test_a_file_of_both_keys_draws_a_step_with_no_colour_in_one_as_nothing_there
     assert f'[data-stroke="{step("1")}"]{{stroke:none}}' in page.svg
 
     page_file = html.render(
-        STEPPED_SCENE, form="html", keys=KEYS, colours=UNLIT, font_file=lambda _f: FONT,
+        scenes=dict.fromkeys(KEYS, STEPPED_SCENE), form="html", keys=KEYS, colours=UNLIT,
+        font_file=lambda _f: FONT,
         pictures={key: {} for key in KEYS},
     )  # fmt: skip
     dark = "@media (prefers-color-scheme:dark){:root{--_step-2:transparent;--_step-1:transparent}}"

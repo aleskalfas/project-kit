@@ -1,9 +1,9 @@
 """What the HTML renderer draws: its declaration, plain data (visual-communication DEC-005
 points 9 and 10, DEC-020 points 1 to 4, DEC-023 points 2, 5 and 7, DEC-031 points 3 and 5,
-DEC-026 point 6, DEC-039 points 1 to 4, DEC-078 points 1 and 2, DEC-100 point 3).
+DEC-026 point 6, DEC-039 points 1 to 4, DEC-078 points 1 and 2, DEC-100 point 3, DEC-102).
 
-The HTML renderer writes one page file for each language and each key over the size axes,
-its pages in order, holding the modes a reader's signal names. So it draws, and only draws:
+The HTML renderer writes one page file for each language, its pages in order at each size a
+window's width tells apart, holding the modes a reader's signal names. So it draws, and only draws:
 it updates nothing in place and reads nothing back. It names each drawn property. What no
 element draws, such as which component drew a group, the check's list holds
 (`checks.NOT_DRAWN`), and it declares none of it drawn. A primitive or a drawn property it
@@ -17,6 +17,10 @@ browser.
   its modes, a CSS media feature, and the value of that signal each of its modes pairs with.
   The first pair of each is the signal's value for a reader who names no preference. What
   hands the renderer its keys groups them by these pairs, and holds none of its own.
+- `holds-sizes`: each format of the renderer that holds several sizes in one file, with the
+  sizes it tells apart by the window's width, under their axis (DEC-102 point 1). What hands
+  the renderer its keys groups them by these too, with each scene's width and whether its
+  pages are fixed, and any other size takes a file of its own.
 - `forced-colours`: what the file gives its shapes and its texts where a reader forces their
   own colours (DEC-023 point 7, DEC-039). Each line, stroke and arrowhead takes the reader's
   text colour. A fill opaque in every key the file holds takes the reader's background
@@ -30,7 +34,10 @@ browser.
   browser's own widths (DEC-039 points 1 and 2).
   Each colour is a system colour of CSS, the reader's, so the file adds none of its own.
 - `pages`: each choice a scene leaves open that the medium needs (DEC-001 point 2): how
-  pages lie, the gap between two of them, in px of the window, and how a page scales.
+  pages lie, the gap between two of them, in px of the window, how a page scales,
+  `shows-from`, the share of its own width a size shows from, where the file holds several
+  (DEC-102 point 2), and what lies `around` the pages of a file whose pages are no fixed
+  pages (DEC-102 point 4).
   Under `fixed`, how a file whose scene's root says its pages are fixed pages shows them
   (DEC-031 points 1 to 4): each inside a keyline, on a backdrop that fills the window around
   and between them. The keyline's `width` is in px of the window. Each `share` is the
@@ -64,7 +71,9 @@ browser.
   draws a title and the title it draws (DEC-099 points 3 and 4). A shape keeps the canvas's
   `data-id`, so a text takes a mark of its own. A run's sign is marked within its span (DEC-036
   point 3). A line's ground holds its text's trace id (DEC-039 point 1), and a pane of glass its
-  box's (DEC-100 point 3).
+  box's (DEC-100 point 3). One size's pages in a file of several are marked with their key over
+  the size axes, the element a screen scales within each page is marked, and so is what stands
+  between two pages that carry their ground on (DEC-102 points 1, 3 and 4).
 
 Standard library only: the check and the viewing step read it without importing the
 renderer.
@@ -106,6 +115,9 @@ MARKS = {
     "sign": "data-sign",
     "ground": "data-ground",
     "glass": "data-glass",
+    "drawing": "data-drawing",
+    "scaled": "data-scaled",
+    "gap": "data-gap",
 }
 
 #: The format of the renderer that holds several modes in one file, and its signal pairs.
@@ -122,20 +134,24 @@ HOLDS_MODES = {
     },
 }
 
+#: The sizes one file of that format tells apart by the window's width, by their axis.
+HOLDS_SIZES = {"html": {"device": ("desktop", "tablet", "phone")}}
+
 DECLARATION = {
     "name": "html",
     "kind": "renderer",
-    "version": "1.14.0",
-    "seam": 12,
+    "version": "1.15.0",
+    "seam": 13,
     "module": "html",
     "about": (
-        "A page file for each language and each key over the size axes, holding the modes a "
-        "reader's signal names: real text over SVG shapes."
+        "A page file for each language, holding the sizes a window's width tells apart and the "
+        "modes a reader's signal names: real text over SVG shapes."
     ),
     "profile": "default",
     "programs": [],
     "services": [],
     "holds-modes": HOLDS_MODES,
+    "holds-sizes": HOLDS_SIZES,
     "forced-colours": {
         "lines": "CanvasText",
         "opaque-fills": "Canvas",
@@ -146,7 +162,9 @@ DECLARATION = {
     "pages": {
         "lie": "one under another, each in the middle of the window",
         "gap": 24,
-        "scale": "shrinks with a narrower window and never grows",
+        "scale": "shrinks whole with a narrower window and never grows",
+        "shows-from": 0.75,
+        "around": "the pages' own ground, on a screen, where they share one opaque ground",
         "fixed": {
             "keyline": {"width": 1, "share": 48},
             "backdrop": {"share": 7},

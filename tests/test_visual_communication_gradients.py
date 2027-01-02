@@ -614,7 +614,7 @@ def by_key(
 ) -> Any:
     """A file of `form` that holds both schemes, each with its own colours."""
     return render(
-        drawn,
+        scenes=dict.fromkeys(HELD, drawn),
         form=form,
         keys=HELD,
         colours={"default": handed(light), DARK: handed(dark)},

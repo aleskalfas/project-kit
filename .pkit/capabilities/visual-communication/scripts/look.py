@@ -35,9 +35,10 @@ wide for its smallest text to read among it. See `_lib/viewing.py`.
 - **The HTML renderer's pages** are drawn by a browser of the Chromium family: the one the
   capability's configuration names under `browser`, or else the first found where Chrome
   and Chromium install themselves. No flag and no environment variable names one. A page
-  file holds the modes a reader's signal names, and each key picked is drawn out of the file
-  that holds it, its signals set through the browser. Each page file lies beside the images,
-  for a person to open in their own browser.
+  file holds the modes a reader's signal names, at each size a window's width tells apart. Each
+  key picked is drawn out of the file that holds it, its signals set through the browser, in a
+  start for each size, whose window shows that size (DEC-102 point 5). Each page
+  file lies beside the images, for a person to open in their own browser.
 - **Under forced colours,** with `--forced-colours`, the browser also draws each page file
   in its two forced palettes, light and dark, in a second start under its own flag that
   forces its colours. Each palette shows the key the file holds for the signals the browser

@@ -256,7 +256,7 @@ def test_the_svg_html_and_pdf_renderers_draw_each_slides_number() -> None:
         scene, key="default", colours=COLOURS, font_file=lambda _: FONT, pictures={}
     )
     drawn_html = html.render(
-        scene,
+        scenes={"default": scene},
         form="html",
         keys={"default": {}},
         colours={"default": COLOURS},

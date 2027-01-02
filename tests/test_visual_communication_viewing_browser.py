@@ -337,6 +337,7 @@ def test_the_module_imports_the_standard_library_and_the_renderers_declaration_a
         "_lib.chromium",
         "_lib.islands",
         "_lib.meets",
+        "_lib.page_scaling",
         "_lib.plugins.html_declaration",
     }
 
@@ -435,8 +436,7 @@ def test_the_gutter_is_the_one_the_renderer_declares() -> None:
     widens the window by it on each side (DEC-031 point 5)."""
     declared = viewing_browser.html_declaration.DECLARATION["pages"]["fixed"]["gutter"]
     assert viewing_browser.GUTTER == declared["width"] == 32
-    held = [viewing_browser.Page("one", 400.5, 300.0, ()), viewing_browser.Page("two", 90, 9, ())]
-    assert viewing_browser.window_width(held) == 400.5 + 2 * 32
+    assert viewing_browser.window_width(400.5) == 400.5 + 2 * 32
 
 
 def test_a_program_whose_path_holds_spaces_starts(tmp_path: Path) -> None:
@@ -1077,7 +1077,7 @@ def test_the_read_gives_each_page_room_past_its_edges_and_keeps_its_size(tmp_pat
     assert room == (
         "body{width:400.0px!important;padding:56px!important;margin:0!important}"
         f"{page_mark}{{margin:0 auto!important;outline:none!important}}"
-        f"{page_mark}+{page_mark}{{margin-top:112px!important}}"
+        f"{page_mark}~{page_mark}{{margin-top:112px!important}}"
     )
 
 
@@ -1227,7 +1227,8 @@ def test_the_span_under_another_text_is_covered_by_that_texts_run_ground() -> No
 
 def test_the_planted_page_is_in_the_renderers_form() -> None:
     """It holds every mark but a pane of glass, which holds no text to read: a box of glass is
-    drawn by its own tests."""
+    drawn by its own tests. It holds one size on no ground of its own, so no mark of a size's
+    drawing, or of the gap between two pages on a ground."""
     (html,) = load("visual-communication", "plugins.html")
     assert viewing_browser.PLANTED_SHEET == html.SHEET
     planted_html = viewing_browser._planted_html(b"a face")
@@ -1235,7 +1236,7 @@ def test_the_planted_page_is_in_the_renderers_form() -> None:
     # (`test_a_real_browser_reads_no_ink_of_a_title_a_picture_draws`), and a pane of glass holds
     # nothing the step reads.
     for thing, mark in viewing_browser.MARKS.items():
-        left_out = thing in {"wide", "titled", "drawn", "glass"}
+        left_out = thing in {"wide", "titled", "drawn", "glass", "drawing", "gap"}
         assert (f" {mark}" in planted_html) != left_out, thing
     assert viewing_browser.LACKED in planted_html
     assert "swal<lowed" in planted_html

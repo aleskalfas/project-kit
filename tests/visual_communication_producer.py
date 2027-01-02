@@ -43,7 +43,7 @@ DECLARATION: dict[str, Any] = {
     "name": NAME,
     "kind": "producer",
     "version": VERSION,
-    "seam": 12,
+    "seam": 13,
     "inputs": {
         "type": "object",
         "description": "What the square is painted with.",

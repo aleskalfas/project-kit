@@ -422,7 +422,7 @@ def page_file(
     file = tmp_path / "meets.html"
     file.write_bytes(
         html.render(
-            drawn,
+            scenes=dict.fromkeys(keys, drawn),
             form="html",
             keys={key: modes for key, (modes, _) in keys.items()},
             colours={key: colours for key, (_, colours) in keys.items()},
