@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-labelledby="name">
+  <title id="name">Chrome reads the 3D scene, one three.js file with its models, is given the brand's colours and the title's letters, and draws one picture. On the page that picture lies behind and runs past the page's sides, with the title drawn in it. The title as real text, not painted while the picture shows, lies over it, and the library's parts lie in front.</title>
+  <style>
+    text { font: 15px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #4a5260; text-anchor: middle; }
+    .name { font-size: 18px; font-weight: 600; fill: #16191f; }
+    .box { fill: #ffffff; stroke: #16191f; stroke-width: 1.5; }
+    .main { fill: #e8f0fc; stroke: #1f5fbf; stroke-width: 2.5; }
+    .line { fill: none; stroke: #16191f; stroke-width: 1.5; marker-end: url(#arrow); }
+    .side { stroke: #4a5260; stroke-width: 1.5; stroke-dasharray: 3 5; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#16191f"/>
+    </marker>
+  </defs>
+  <rect width="760" height="440" fill="#ffffff"/>
+
+  <!-- How the picture is made -->
+  <rect class="box" x="20" y="16" width="200" height="74" rx="8"/>
+  <text class="name" x="120" y="48">The 3D scene</text>
+  <text x="120" y="71">one file, with its models</text>
+  <line class="line" x1="220" y1="53" x2="306" y2="53"/>
+  <text x="263" y="44">read by</text>
+
+  <rect class="box" x="310" y="16" width="140" height="74" rx="8"/>
+  <text class="name" x="380" y="48">Chrome</text>
+  <text x="380" y="71">draws it once</text>
+
+  <rect class="box" x="540" y="16" width="200" height="74" rx="8"/>
+  <text class="name" x="640" y="48">Brand and title</text>
+  <text x="640" y="71">colours and letters</text>
+  <line class="line" x1="540" y1="53" x2="454" y2="53"/>
+  <text x="497" y="44">given to</text>
+
+  <line class="line" x1="380" y1="90" x2="380" y2="152"/>
+  <text x="438" y="126">one picture</text>
+
+  <!-- The page, from the back to the front -->
+  <rect class="main" x="20" y="156" width="720" height="74" rx="8"/>
+  <text class="name" x="380" y="188">Picture of the 3D scene, title in it</text>
+  <text x="380" y="211">behind, and past the page's sides</text>
+
+  <rect class="box" x="200" y="248" width="360" height="74" rx="8"/>
+  <text class="name" x="380" y="280">Title as real text</text>
+  <text x="380" y="303">not painted while the picture shows</text>
+
+  <rect class="box" x="200" y="340" width="360" height="74" rx="8"/>
+  <text class="name" x="380" y="372">Library's parts</text>
+  <text x="380" y="395">in front, such as a button</text>
+
+  <!-- The page's two sides -->
+  <line class="side" x1="190" y1="146" x2="190" y2="428"/>
+  <line class="side" x1="570" y1="146" x2="570" y2="428"/>
+  <text x="100" y="262">a wider window</text>
+  <text x="100" y="284">shows more here</text>
+  <text x="660" y="262">a wider window</text>
+  <text x="660" y="284">shows more here</text>
+</svg>

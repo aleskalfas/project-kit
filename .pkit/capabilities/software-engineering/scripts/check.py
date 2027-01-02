@@ -251,7 +251,9 @@ def _run_bundles(
         return
     checkouts = change.checkouts(root)
     folders = [plan.bundle.packages_folder for plan in running if plan.bundle.packages_folder]
-    packages = installed.find(root, checkouts, folders, {*every_head, *every_base})
+    renamed = {t.path: t.origin for t in touched if t.status == "R" and t.origin}
+    held = installed.Change(frozenset(every_head), frozenset(every_base), renamed)
+    packages = installed.find(root, checkouts, folders, held)
     for plan in running:
         judge.report_unlinked(report, plan, packages)
     environment = sorted({p for plan in running for p in plan.bundle.environment})
@@ -264,9 +266,11 @@ def _run_bundles(
         base_tree = workspace.copy_of(root, base_commit, "base")
         texts = _read(scope, head_tree, base_tree, {*head_environment, *base_environment})
         traced = origins.trace(texts.head, texts.base, scope.renamed)
-        change.overlay(base_tree, head_tree, head_environment, base_environment)
-        for copy in {head_tree, base_tree} - {root}:
-            packages.lay(copy)
+        moved = packages.moved()
+        change.overlay(base_tree, head_tree, head_environment, base_environment, moved)
+        if head_tree != root:
+            packages.lay(head_tree)
+        packages.lay(base_tree, base=True)
         active = bundles_mod.active_environment()
         sides = contract.Sides(root, head_tree, base_tree, checkouts, active, packages)
         copying = copy_step.Context(sides, scope, texts, traced, floor, workspace)

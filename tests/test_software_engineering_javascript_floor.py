@@ -2,15 +2,17 @@
 software-engineering-javascript DEC-001; software-engineering DEC-005 points 6 to 10).
 
 The check runs as a process over an adopter with the capability installed, its bundle's
-command run by the backbone's means, with the Biome the lock in `tests/javascript_tools`
-pins: a small TypeScript app a change brings to the floor, what the base already has, what a
-change moves and what it makes worse, a frontend in a subfolder, a missing tool, settings that
-do not extend the bundle's, a loosening, and an exception.
+command run by the backbone's means, with the Biome and the TypeScript the lock in
+`tests/javascript_tools` pins, installed in the adopter's own `node_modules`: a small
+TypeScript app a change brings to the floor, what the base already has, what a change moves
+and what it makes worse, a frontend in a subfolder, a missing tool, settings that do not
+extend the bundle's, a loosening, and an exception.
 """
 
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -21,10 +23,13 @@ from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
 from tests.software_engineering_floor_support import run_check
 from tests.software_engineering_javascript_support import (
     CAPABILITY,
+    CHECKER_FLOOR,
     FLOOR,
-    MODULES,
+    checker_configuration,
     configuration,
+    install,
     need_biome,
+    need_typescript,
     only,
 )
 
@@ -51,22 +56,25 @@ def no_check_base_or_head(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def adopter(make_adopter_repo: MakeAdopterRepo) -> AdopterRepo:
     need_biome()
+    need_typescript()
     return make_adopter_repo(capabilities=CAPABILITIES)
 
 
 def _base(repo: AdopterRepo, files: dict[str, str], *, folder: str = "") -> None:
-    """`files` committed as the base, Biome installed in `folder`, and its settings there
-    extending the bundle's, where `files` gives none."""
+    """`files` committed as the base, Biome and TypeScript installed in `folder`, and the
+    settings of both there extending the bundle's, where `files` gives none."""
     depth = "../" * len(Path(folder).parts)
-    settings = {f"{folder}/biome.json".lstrip("/"): configuration(depth + FLOOR)}
+    settings = {
+        f"{folder}/biome.json".lstrip("/"): configuration(depth + FLOOR),
+        f"{folder}/tsconfig.json".lstrip("/"): checker_configuration(depth),
+    }
     repo.write({".gitignore": "node_modules\n", **settings, **files})
     repo.commit("base", files=None)
     _install(repo, folder)
 
 
 def _install(repo: AdopterRepo, folder: str = "") -> None:
-    (repo.root / folder).mkdir(parents=True, exist_ok=True)
-    (repo.root / folder / "node_modules").symlink_to(MODULES)
+    install(repo.root, folder)
 
 
 def _judged(document: dict[str, Any], *standings: str) -> list[tuple[Any, ...]]:
@@ -108,11 +116,31 @@ def test_a_small_typescript_app_comes_under_the_floor(adopter: AdopterRepo) -> N
     _install(adopter)
     code, document, _ = run_check(adopter)
     assert code == 1
-    assert {f["rule"] for f in document["findings"] if f["standing"] == "new"} == {"settings"}
+    new = {f["rule"] for f in document["findings"] if f["standing"] == "new"}
+    assert new == {"settings", "no-program"}
     line = only(document["lines"])
     assert FLOOR in line["text"]
 
     adopter.write({"biome.json": f"{{\n\t{line['text']}\n}}\n"})
+    code, document, _ = run_check(adopter)
+    assert code == 1
+    assert sorted(_judged(document, "new")) == [
+        ("no-program", "src/runs.ts", None),
+        ("no-program", "src/view.tsx", None),
+    ]
+    unread = [f for f in document["findings"] if f["rule"] == "no-program"]
+    assert CHECKER_FLOOR in unread[0]["message"]
+
+    jsx = (
+        "declare namespace JSX {\n"
+        "\tinterface IntrinsicElements {\n\t\t[name: string]: unknown;\n\t}\n}\n"
+    )
+    adopter.write(
+        {
+            "tsconfig.json": checker_configuration(compilerOptions={"jsx": "preserve"}),
+            "src/jsx.d.ts": jsx,
+        }
+    )
     code, document, _ = run_check(adopter)
     assert (code, _judged(document, "new")) == (0, []), document
 
@@ -168,7 +196,7 @@ def test_a_frontend_in_a_subfolder_is_checked_by_its_own_settings(adopter: Adopt
         {"frontend/package.json": json.dumps(own) + "\n", "frontend/src/a.ts": lines},
         folder="frontend",
     )
-    adopter.write({"frontend/src/a.ts": "export const a = 1;\n" + "go();\n" * 4})
+    adopter.write({"frontend/src/a.ts": "export const a = 1;\n" + "a.toFixed();\n" * 4})
     code, document, _ = run_check(adopter)
     assert code == 1
     assert _judged(document, "new") == [("file-lines", "frontend/src/a.ts", 1)]
@@ -178,15 +206,19 @@ def test_a_frontend_in_a_subfolder_is_checked_by_its_own_settings(adopter: Adopt
 
 
 def test_packages_not_installed_fail_the_check(adopter: AdopterRepo) -> None:
-    lock = '{\n\t"packages": { "node_modules/@biomejs/biome": {} }\n}\n'
+    packages = '"node_modules/@biomejs/biome": {}, "node_modules/typescript": {}'
+    lock = f'{{\n\t"packages": {{ {packages} }}\n}}\n'
     _base(adopter, {"package-lock.json": lock, "src/a.ts": "export const a = 1;\n"})
-    (adopter.root / "node_modules").unlink()
+    shutil.rmtree(adopter.root / "node_modules")
     adopter.write({"src/a.ts": "export const a = 2;\n"})
     code, document, _ = run_check(adopter)
     assert code == 1
-    finding = only([f for f in document["findings"] if f["standing"] == "new"])
-    assert finding["rule"] == "missing-tool"
-    assert "npm ci --ignore-scripts" in finding["message"]
+    new = [f for f in document["findings"] if f["standing"] == "new"]
+    assert sorted((f["rule"], f["tool"]) for f in new) == [
+        ("missing-tool", "biome"),
+        ("missing-tool", "tsc"),
+    ]
+    assert all("npm ci --ignore-scripts" in f["message"] for f in new)
 
 
 def test_a_loosening_needs_its_reason(adopter: AdopterRepo) -> None:

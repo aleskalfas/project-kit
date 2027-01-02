@@ -22,6 +22,7 @@ from tests.machine_note_scan import (
     composed,
     literals,
     opened_in,
+    permission_asked,
     scanned,
 )
 
@@ -259,3 +260,31 @@ def test_the_guard_finds_a_kind_composed_outside_its_seam(
 ) -> None:
     held = literals(Path(module), source)
     assert composed_outside(module, held, composed(source)) == kinds
+
+
+# ---- an account's permission on the repository -------------------------------------------
+
+
+def test_only_the_write_check_asks_github_for_an_accounts_permission() -> None:
+    """Every reader that asks whether an account may write asks the one check of it
+    (ADR-119 point 6)."""
+    asking = {_where(path) for path in scanned() if permission_asked(path)}
+    assert asking == {_where(LIBRARY / "write_check.py")}
+
+
+@pytest.mark.parametrize(
+    ("name", "source", "asks"),
+    [
+        ("new.py", 'argv = ["gh", "api", f"repos/o/r/collaborators/{login}/permission"]', True),
+        ("new.py", 'url = "repos/o/r/collaborators/" + login + "/permission"', True),
+        ("new.py", 'url = "repos/o/r/collaborators/%s/permission" % login', True),
+        ("new.sh", 'gh api "repos/$repo/collaborators/$login/permission"', True),
+        ("new.md", "Run `gh api repos/{owner}/{repo}/collaborators/<login>/permission`.", True),
+        ("new.py", '"""It never asks `repos/o/r/collaborators/x/permission`."""', False),
+        ("new.py", 'said = "a repository\'s collaborators may comment"', False),
+    ],
+)
+def test_the_guard_finds_a_call_of_the_permission_endpoint(
+    name: str, source: str, asks: bool
+) -> None:
+    assert permission_asked(Path(name), source) is asks

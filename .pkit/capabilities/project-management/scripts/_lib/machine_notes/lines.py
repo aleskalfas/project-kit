@@ -21,10 +21,13 @@ class Line:
     fenced: bool
 
 
-def read_lines(text: str) -> tuple[Line, ...]:
+def read_lines(text: str, *, in_list_items: bool = False) -> tuple[Line, ...]:
     """Every line of ``text`` in order. A fence never closed holds nothing, as
-    ``body_rules.lines_outside_fences`` reads it."""
-    outside = {index for index, _line in numbered_lines_outside_fences(text)}
+    ``body_rules.lines_outside_fences`` reads it. With ``in_list_items``, a fence nested
+    in a list item is read as ``body_rules.numbered_lines_outside_fences`` reads it."""
+    outside = {
+        index for index, _line in numbered_lines_outside_fences(text, in_list_items=in_list_items)
+    }
     return tuple(
         Line(index, line, index not in outside) for index, line in enumerate(text.splitlines())
     )

@@ -19,19 +19,19 @@ What stands in the way:
 - **No command changes a brand.** A person edits a field of the piece's file, so the report at a change of brand has no moment yet.
 
 Terms:
-- A *picture file* is a PNG or a JPEG file that a person puts in a piece or in a library's version. A produced picture is none ([visual-communication:DEC-006-work-outside-the-engine-and-outputs] point 1).
+- A *picture file* is a PNG or a JPEG file that a person puts in a piece or in a library's version or an asset folder (refinement per [visual-communication:DEC-101-assets] point 2). A produced picture is none ([visual-communication:DEC-006-work-outside-the-engine-and-outputs] point 1).
 - A picture file's *encoding* is how it stores its pixels and says how to show them, such as a palette PNG, a progressive JPEG or an orientation tag.
 - A picture file's *bare name* is its file name alone, with no folder in it.
 - A *picture role* is a role whose value is a picture file of the brand.
 
 ## Decision
 
-**A part shows a picture file of the piece or of its own library, by its bare name, or the file a brand may give a picture role such as `picture.logo`, and the capability reads such a file only in the encodings every output draws alike.**
+**A part shows a picture file of the piece or of its own library, by its bare name, or one of an asset folder, by the folder's name and its path (refinement per [visual-communication:DEC-101-assets] point 2), or the file a brand may give a picture role such as `picture.logo`, and the capability reads such a file only in the encodings every output draws alike.**
 
 ### 1. Content names a picture file in a field that an `image` part shows
 
 - **What an `image` part shows.** One of four things, each named by one property: `produced`, as format 1 has it, `content`, `file` or `role`. A part names exactly one of them.
-- **`content: <field>`.** The field's value is the name of a picture file of the piece (point 2), held as text. The field's mark may name the field of the picture's text (refinement per [visual-communication:DEC-033-structure-for-readers] point 5).
+- **`content: <field>`.** The field's value is the name of a picture file of the piece (point 2), held as text. The field's mark may name the field of the picture's text (refinement per [visual-communication:DEC-033-structure-for-readers] point 5). An asset folder's file may be named so too (refinement per [visual-communication:DEC-101-assets] point 2).
 - **Each language names its own.** Each content file gives its own, as it gives its own text, and a picture shared by every language is named in each.
 - **An empty field draws nothing.** The part is not drawn, and has zero size at its place ([visual-communication:DEC-005-engine-and-plugins] point 3).
 - **A file, never a produced output, for now.**
@@ -39,7 +39,7 @@ Terms:
 ### 2. A picture file lies in the piece's `pictures/` folder, under a bare name
 
 - **The folder.** A piece's picture files lie in one folder of its own folder, `pictures/`, apart from what a program writes ([visual-communication:DEC-002-files-and-validation] point 5).
-- **A bare name's shape.** Lower-case letters, digits and hyphens, starting with a letter, then a full stop and its extension: `png` for a PNG, `jpg` or `jpeg` for a JPEG. An image part's `file` may also name a drawing, an SVG file, with the extension `svg` (refinement per [visual-communication:DEC-097-svg-drawings] point 1).
+- **A bare name's shape.** Lower-case letters, digits and hyphens, starting with a letter, then a full stop and its extension: `png` for a PNG, `jpg` or `jpeg` for a JPEG. An image part's `file` may also name a drawing, an SVG file, with the extension `svg` (refinement per [visual-communication:DEC-097-svg-drawings] point 1). In a piece it may also name a 3D scene's file, with the extension `js` (refinement per [visual-communication:DEC-099-made-scenes] point 1).
 - **Found by its exact name** among the files of the folder as version control lists them, never by asking the file system. So a file the clone ignores is no picture.
 - **Only a name the content gives is judged.** A file of the folder that nothing names takes no finding.
 - **No symbolic link.**
@@ -51,7 +51,7 @@ Terms:
 
 - **`file: <name>`.** A part of a library's component names a picture file of that library's version, by a bare name, in the version's `pictures/` folder.
 - **A brand's own parts** name the brand's files so (DEC-004 point 1), but show the brand's logo by `role: picture.logo`, never by `file`.
-- **A local component's library is the piece,** so its `file` names a picture file of the piece.
+- **A local component's library is the piece,** so its `file` names a picture file of the piece. An asset folder's file may be named so too (refinement per [visual-communication:DEC-101-assets] point 2).
 - **The component names it, not the content.**
 - **One file in every mode and under every brand.** A picture that must follow a mode is a picture role (point 4). A drawing's file is one too, while its picture takes the colours a brand gives it in each mode (refinement per [visual-communication:DEC-097-svg-drawings] point 2).
 - **Under the lock.** A released version's hash reads every file of its folder, so its pictures change only when a person moves the lock (DEC-001 point 7).
@@ -85,14 +85,14 @@ Terms:
 
 ### 6. A size shows the same file, fitted to its frame
 
-- **The same file,** drawn whole, centred, as large as its frame allows, as every image is. The part's formulas size the frame from the width it gets, and its height may come from the picture's proportions ([visual-communication:DEC-021-size-and-shape] point 6).
+- **The same file,** drawn whole, centred, as large as its frame allows, as every image is. The part's formulas size the frame from the width it gets, and its height may come from the picture's proportions ([visual-communication:DEC-021-size-and-shape] point 6). A 3D scene's picture fills its frame and its overhang together (refinement per [visual-communication:DEC-099-made-scenes] point 4).
 - **Another file at a size** takes a component's switch or a `when` by the size, which names another field, another file of the library or another role (DEC-021 point 3).
 - **A picture role may also take another file at a size,** from the brand (point 4).
 - **A file has one pixel size.** Shown larger than its pixels, it blurs, and no check reads that yet.
 
 ### 7. Each renderer is handed the file each image shows, and the seam's version rises once
 
-- **The scene's image names what it shows.** A produced output keeps its variants by key and its exposed points (DEC-005 point 5). A picture file is named by where it lies, the piece or a library's version, and its name, and has no points.
+- **The scene's image names what it shows.** A produced output keeps its variants by key and its exposed points (DEC-005 point 5). A picture file is named by where it lies, the piece or a library's version or an asset folder (refinement per [visual-communication:DEC-101-assets] point 2), and its name, and has no points.
 - **A picture role stays a role,** as a colour does (DEC-005 point 5). Its value in each combination comes from the document of values (DEC-005 point 7).
 - **Each property names its source.** `content` takes the file from the content's field, `file` from the component, as a library's default, and `role` from the brand's value (DEC-005 point 5).
 - **The engine resolves every image to a file.** For each combination drawn, it takes a produced output's variant from the scene, and a picture role's file from the document of values. No renderer reads that document for a picture.
@@ -104,7 +104,7 @@ Terms:
 
 - **The moment.** A lock names the brand's version (DEC-001 point 7), so a change of brand is a move of the lock. The render of a draft that is not pinned makes that move, and a pinned or a published piece's lock moves by the command that moves it, or by hand.
 - **Who says it.** Each command that moves a piece's lock off one brand and onto another says it in its output.
-- **What it says, in each language.** Each picture file of the piece that a scene shows, whoever names it, and each picture role a part shows that the new brand gives no value, each with its trace id.
+- **What it says, in each language.** Each picture file of the piece that a scene shows, whoever names it, and each picture role a part shows that the new brand gives no value, each with its trace id. A picture from an asset folder is named too (refinement per [visual-communication:DEC-101-assets] point 4).
 - **Said, never kept.** No record keeps it, and the check is silent on it.
 - **The before-and-after says it too,** wherever its two locks name different brands ([visual-communication:DEC-019-lock-moves-and-pruning] point 5). A reviewer of a published piece's move reads that command and the change, not the run's output.
 - **A lock a person writes by hand** moves with no command, under the brand its writer chose. The before-and-after's look back says it to a reviewer of the change.
@@ -116,13 +116,14 @@ Each finding below fails validation where it lies in a file the project can corr
 - **Where each lies.** A finding on a picture of the piece lies at the piece, and one on a library's picture in that version. A fault that only a lock's combination of a base and a brand built on it shows lies at that lock.
 - **Fails validation:**
   - an `image` part that names none of `produced`, `content`, `file` and `role`, or more than one
-  - a picture's name not of point 2's shape, a name its folder does not hold, or one that names a symbolic link
+  - a picture's bare name not of point 2's shape (refinement per [visual-communication:DEC-101-assets] point 2), a name its folder does not hold, or one that names a symbolic link
   - a picture file that cannot be read, that a large-file store holds, of an encoding point 5 refuses, or whose bytes are not what its extension says
+  - a name with a `/` that names no asset folder, or holds what no path in content may (refinement per [visual-communication:DEC-101-assets] point 2)
   - a `role` that names no picture role, or a picture role's value that names a file its brand's version does not hold
   - a picture role given in some value combinations of a key and not in others, or given files of two proportions there
   - a role of the type `picture` that a library other than the foundations declares
 - **Stated as a fact, in a brand's version:** each shared picture role it gives no value, once. No piece states it.
-- **An export refuses** a piece whose picture file, the piece's or a library's, is missing or cannot be read, as it refuses a missing produced picture.
+- **An export refuses** a piece whose picture file, the piece's or a library's or an asset folder's (refinement per [visual-communication:DEC-101-assets] point 2), is missing or cannot be read, as it refuses a missing produced picture.
 - **A release refuses** a version whose picture fails, as it refuses any finding that fails ([visual-communication:DEC-003-change-over-time] point 6).
 - **A final piece's pictures are not judged,** as its content is not (DEC-002 point 7).
 
