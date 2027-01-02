@@ -25,6 +25,7 @@ from _lib.sketches.drawn_on import Known
 from _lib.sketches.kept_views import kept_view_page, kept_views
 from _lib.sketches.kept_views.kept_views import View
 from _lib.sketches.opening import sketch_alone
+from _lib.sketches.requests import sketch_element_words
 from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.saving import sketch_folder, sketch_saved
 from _lib.sketches.sketch_marks import Marks
@@ -148,7 +149,7 @@ def _kept(
         sketches.PARTS: [each.as_data(tree[each.element or 0]) for each in parts],
         shaping.STATES: [shaping_writes.stamped(ctx, {shaping.STATE: kept_views.KEPT})],
     }
-    data[fingerprint.RESTS_ON] = _rests_on(sketch.data, data, known)
+    data[fingerprint.RESTS_ON] = _rests_on(held, sketch.data, data, known)
     rel = layout.product_record_path(files.location, product, view_id)
     return Made(Record(rel, data), page, first.get(sketches.OPENED) is False)
 
@@ -176,10 +177,15 @@ def _undescribed(told: Mapping[str, Any]) -> dict[str, Any]:
     return {sketch_folder.UNDESCRIBED: list(found)} if found else {}
 
 
-def _rests_on(sketch: Mapping[str, Any], data: Mapping[str, Any], known: Known) -> dict[str, Any]:
+def _rests_on(
+    held: Holdings, sketch: Mapping[str, Any], data: Mapping[str, Any], known: Known
+) -> dict[str, Any]:
     """The fingerprints the kept view `data` starts with, those `sketch` keeps of what it shows and
     followed, so that what changed since the sketch was drawn or confirmed asks for a look at once.
-    A view kept later than the sketch has none there, and gets none here."""
+    Of a real element of a sketch of how something was, which keeps none of its words, one is taken
+    of its own as they stand now, since a view may be placed in any sketch. A view kept later than
+    the sketch has none there, and gets none here."""
+    tree = elements.by_number(held, drawn_on.product_of(sketch))
     rests = as_mapping(sketch.get(fingerprint.RESTS_ON))
     drawn = drawn_on.drawing(data)
     shown = {part.element for part in drawn.parts}
@@ -191,12 +197,25 @@ def _rests_on(sketch: Mapping[str, Any], data: Mapping[str, Any], known: Known) 
     ]
     return {
         sketches.ELEMENTS: [
-            dict(each)
+            _with_its_words(held, each, tree)
             for each in map(as_mapping, as_list(rests.get(sketches.ELEMENTS)))
             if each.get(requests.NUMBER) in shown
         ],
         **({sketches.VIEWS: views} if views else {}),
     }
+
+
+def _with_its_words(
+    held: Holdings, entry: Mapping[str, Any], tree: Mapping[int, Record]
+) -> dict[str, Any]:
+    """What a sketch keeps of one element, `entry`, with the fingerprint of the element's own words
+    where it has none."""
+    taken = as_mapping(entry.get(requests.FINGERPRINTS))
+    element = tree.get(entry.get(requests.NUMBER, 0))
+    if requests.WORDS in taken or element is None:
+        return dict(entry)
+    words = sketch_element_words.of(held, None, element.data).fingerprint().as_data()
+    return {**entry, requests.FINGERPRINTS: {requests.WORDS: words, **taken}}
 
 
 def put(files: Files, made: Made) -> None:

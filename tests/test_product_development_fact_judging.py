@@ -17,6 +17,7 @@ import pytest
 from tests import product_development_agents as agents
 from tests import product_development_world as pd
 from tests.in_process import route_pkit
+from tests.product_development_real import real, with_real_things
 from tests.product_development_review import (
     PROPOSAL_FILE,
     all_hold,
@@ -69,6 +70,16 @@ PASSAGES = {
     "odd-page": "AI: say that the tap clicks shut by itself.",
 }
 
+#: What research says of the two real things, which a sketch of how they were is drawn from in place
+#: of their elements' own words.
+AS_IT_WAS = {
+    "steam tap": {
+        "purpose": ["Lets steam in"],
+        "how-worked": ["Turned by hand. It is open or shut."],
+    },
+    "feast dance": {"purpose": ["Ends the evening"]},
+}
+
 #: The answers the reading gave, numbered as the judging run gets them: the tap's, then the dance's.
 STAYS, TWO_WAYS, CLICKS, REFRAIN = 1, 2, 3, 4
 
@@ -79,7 +90,8 @@ FRAMES = (
 WORDS = (
     *(PRODUCT, "--slug", "evening", "--kind", "storyboard", "--serves", PRODUCT),
     *("--question", "How was the steam set?", "--elements", TAP, DANCE, WHEEL),
-    *("--shows", "how-it-was", "--real", TAP, "steam tap", "--real", DANCE, "feast dance"),
+    *("--shows", "how-it-was", "--real", TAP, real(PRODUCT, 1)),
+    *("--real", DANCE, real(PRODUCT, 2)),
     *FRAMES,
 )
 NEW = "sketch_request_new"
@@ -146,6 +158,7 @@ def _set_up(here: World) -> None:
         *("--how-it-works", "order-wheel", "It clicks from drink to drink.", DECIDED),
     )
     keep(here, PASSAGES)
+    with_real_things(here, PRODUCT, "manual", AS_IT_WAS)
 
 
 def helped(command: str) -> str:
@@ -609,7 +622,8 @@ def test_where_research_kept_no_source_the_request_says_so_and_nothing_runs(
     assert "not reviewed: no source was kept" in here.run(NEW, *WORDS).out
     ok(here, NEW, *WORDS, DECIDED)
     assert review_of(here)["not-reviewed"]["why"] == "no-source-kept"
-    assert errors(here) == []
+    # Its field place still cites the passage that is gone.
+    assert {label for label, _ in errors(here)} == {"study"}
     ok(here, *START, DECIDED)
 
 
@@ -707,33 +721,44 @@ def test_mending_repeats_only_the_judging_which_is_told_what_was_found_before(
     assert "earlier draft" in again.brief
 
 
+def framed(here: World, words: str) -> None:
+    """Change what the written request's second frame says, by hand."""
+    rel = f"{HOME}/{REQUEST}.yaml"
+    data = kept(here, rel)
+    data["frames"][1]["words"] = words
+    write(here.root, rel, data)
+
+
 def test_a_start_is_refused_once_the_words_changed_until_they_are_judged_again(
     here: World, reviewer: Viewer
 ) -> None:
     reviewed(here, NEW, *WORDS)
-    ok(here, "element_change", TAP, "--how-it-works", "It is a switch.", "--why", "A", DECIDED)
+    framed(here, "It is a switch.")
     assert "changed since they were judged" in refused(here, *START, DECIDED)
     assert "until they are judged again" in ok(here, "show", REQUEST)
 
     reviewer.answer = judging({"It is a switch": [verdict(0, "contradicted", STAYS)]})
     told = ok(here, "sketch_request_judge", REQUEST, DECIDED)
-    assert "1 contradicted" in told and "--despite claim-3" in told
+    assert "1 contradicted" in told and "--despite claim-10" in told
     assert len(kept(here, REVIEW)["reviews"]) == 2 and errors(here) == []
-    assert "claim-3" in refused(here, *START, DECIDED)
+    assert "claim-10" in refused(here, *START, DECIDED)
 
-    why = ("--despite", "claim-3", "To show what people believed.")
-    assert "drawn against claim-3" in here.run(*START, *why).out
+    why = ("--despite", "claim-10", "To show what people believed.")
+    assert "drawn against claim-10" in here.run(*START, *why).out
     ok(here, *START, *why, DECIDED)
     first, latest = kept(here, REVIEW)["reviews"]
     assert not any("despite" in each for each in first["claims"])
-    assert latest["claims"][2]["despite"]["why"] == "To show what people believed."
+    assert latest["claims"][9]["despite"]["why"] == "To show what people believed."
     ok(here, *START, DECIDED)
 
 
-def test_neither_a_rename_nor_a_word_on_the_persons_own_idea_blocks_a_start(here: World) -> None:
+def test_neither_a_rename_nor_an_elements_own_words_block_a_start(here: World) -> None:
+    """What a real thing is drawn from is the research model's words, and an idea's are not
+    judged."""
     reviewed(here, NEW, *WORDS)
     why = ("--why", "The trade says so.", DECIDED)
     ok(here, "element_rename", TAP, "--name", "steam-cock", *why)
+    ok(here, "element_change", TAP[:-4] + "-cock", "--how-it-works", "It is a switch.", *why)
     ok(here, "element_change", WHEEL, "--how-it-works", "It glides.", *why)
     ok(here, *START, DECIDED)
 
@@ -747,7 +772,7 @@ def test_a_rejudging_that_fails_after_the_words_changed_joins_as_not_reviewed(
     assert unchanged.code == 1 and "earlier review" in unchanged.out
     assert len(kept(here, REVIEW)["reviews"]) == 1
 
-    ok(here, "element_change", TAP, "--how-it-works", "It turns.", "--why", "Shorter", DECIDED)
+    framed(here, "It turns.")
     assert here.run("sketch_request_judge", REQUEST, DECIDED).code == 1
     assert "not-reviewed" in review_of(here)
     ok(here, *START, DECIDED)

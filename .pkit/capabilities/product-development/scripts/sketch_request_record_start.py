@@ -25,7 +25,9 @@ whose sketch needs a look for a reason that came after it was written (DEC-008 p
 something real was with no fact review of its words as they stand, or with a finding that asks for
 the person's why, which --despite gives (DEC-015 point 5), one that brings of a real thing an
 element takes after what changed, needs a look or rests on a passage that addresses an AI, by a
-reading made since (DEC-016 point 2), one naming a field picture whose file is not in this checkout,
+reading made since (DEC-016 point 2), one of how something was where a line it brings of a real
+thing was changed, taken away or contested since, or which brings none (DEC-020 point 5), one
+naming a field picture whose file is not in this checkout,
 that was removed, or that waits for the person's word, and a name of another form than an agent's.
 The person's word: asked at a terminal, needed off one."""
 
@@ -44,6 +46,7 @@ from _lib.records.acting import Context
 from _lib.records.shaping.shaping_writes import quoted
 from _lib.sketches import sketch_style
 from _lib.sketches.brings import sketch_brings_start
+from _lib.sketches.real_words import real_word_since
 from _lib.sketches.requests import (
     sketch_anew_writes,
     sketch_drawable,
@@ -102,10 +105,11 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         sketch_drawable.still_open(acted.id, data)
         sketch_drawable.still_drawable(acted.held, acted.product, acted.id, data)
         sketch_drawable.all_answered(acted.held, acted.product, acted.id, data)
+        sketch_brings_start.still_given(ctx.root, acted.held, acted.product, acted.record)
+        real_word_since.still_given(ctx.root, acted.held, acted.product, acted.record)
         sketch_review_writes.for_start(
             ctx, acted.files, acted.held, acted.product, acted.record, args.despite
         )
-        sketch_brings_start.still_given(ctx.root, acted.held, acted.product, acted.record)
         style = sketch_style.ensured(ctx, acted.files, acted.product)
         wrote = sketch_style.started(acted.files, acted.product)
         offered = sketch_anew_writes.offered(acted.held, acted.product, data)

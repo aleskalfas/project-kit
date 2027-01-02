@@ -47,7 +47,7 @@ from tests.test_product_development_takes_after import (
 WHEEL_LEVER = f"{WHEEL}:{LEVER}"
 WHEEL_MOVED = f"{WHEEL}:{MOVED}"
 PULLED = "It was pulled down, and a spring drove it back up."
-UNREAD = "its sketcher did not say that it read what the elements take after"
+UNREAD = "its sketcher did not say that it read what its request brings of real things"
 
 LONG_LEVER = said_of("A long lever was pulled down.", "gaggia-page", GAGGIA)
 
@@ -102,7 +102,9 @@ def test_a_sketch_whose_hand_back_does_not_say_so_is_shown_so_and_saved_all_the_
     wheel_brings(here, PULLED)
     out = saves(here)
     assert version(here)["takes-after-read"] is False
-    assert "Its hand-back does not say that the sketcher read what the elements take after" in out
+    assert (
+        "Its hand-back does not say that the sketcher read what the request brings of real" in out
+    )
     for shown in (
         *(ok(here, "show", each) for each in (SKETCH, PRODUCT, WHEEL)),
         ok(here, "status"),

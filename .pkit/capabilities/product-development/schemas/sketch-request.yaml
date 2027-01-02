@@ -28,19 +28,20 @@
 # - `shows` — `how-it-was`, how something real was, or `an-idea`, the person's (DEC-015 point 1).
 #   In a sketch drawn again, what the request before it says. None in one written before the
 #   capability asked, which reads *not asked*.
-# - `real` — for how it was, each `element` that is real, with the real thing it shows: `thing`, a
-#   plain name such as steam knob, or, once a field place holds it, `used-thing`, its id there; and
-#   the `models` meant, by their ids, or `not-said`, where the product has models. In a sketch
-#   drawn again, those of the request before it that this one brings and the person kept, and those
-#   given anew.
+# - `real` — for how it was, each `element` that is real, with the real thing it shows:
+#   `used-thing`, its id in a field place, or, in one written before each was there, `thing`, a
+#   plain name such as steam knob; and the `models` meant, by their ids, or `not-said`, where the
+#   product has models. In a sketch drawn again, those of the request before it that this one brings
+#   and the person kept, and those given anew.
 # - `field-pictures` — the field pictures the sketcher is given, and no other (DEC-010 point 9): each
 #   `picture`, by its id, with the person's `words` for what to take from it, and, for one nobody
 #   looked at or that holds words addressing whoever looks, their word once they had seen it that it
 #   may be used, `may-be-used`, with who and the moment, `by` and `at`. In a sketch drawn again,
 #   those of the request before it that the person kept, and those added.
 # - `takes-after` — the name of the file beside it, `<request>.takes-after.yaml`, that holds what it
-#   brings of the real things its elements take after (DEC-016 point 2), bound to
-#   `takes-after-brought`. Left out where it brings nothing of them.
+#   brings of the real things its elements take after (DEC-016 point 2) and of those it shows as
+#   they were (DEC-020 point 5), bound to `takes-after-brought`. Left out where it brings nothing of
+#   them.
 # - `annotations` — the marks asked for that explain the drawing and show no element, each with its
 #   `number` and its `words`. In a sketch drawn again, those kept keep their numbers.
 # - `behaviour-notes` — how something in the sketch should work, each with its `number`, its
@@ -59,8 +60,12 @@
 #   whole; under `style`, the fingerprint of the style the sketcher draws in (DEC-008 point 4);
 #   under `brought`, by its `number`, each element the request brought: its `purpose` and
 #   `how-it-works` as they stood, and the `fingerprints` of its `words` and of its `place` (DEC-008
-#   point 7); and under `views`, each kept `view` the sketcher was offered, by its code, with its
-#   `use`: to `place` unchanged where it fits, or only to `draw-from`.
+#   point 7). Where the words are not all its own, `said` has each by itself: its `part`, its
+#   `words` and its `source`, `own`, `taken-over`, with `whose`, the other element's number, or
+#   `research`, with the `level` it is of and what that leaves `known`. Words of the research model
+#   have no fingerprint, since nothing is asked once they change (DEC-020 point 5). And under
+#   `views`, each kept `view` the sketcher was offered, by its code, with its `use`: to `place`
+#   unchanged where it fits, or only to `draw-from`.
 #
 # `pkit product sketch request new` or `redraw` writes it, `withdraw` withdraws it and
 # `record-start` adds a start, each on the person's yes, and `pkit product sketch add` fulfils it.
@@ -82,7 +87,7 @@ elements:
 shows: how-it-was
 real:
   - element: "[element:bike-repair--el-005-stranded-rider]"
-    thing: rider with a broken chain
+    used-thing: bike-repair--fp-001-village-road--ut-001
 field-pictures:
   - picture: bike-repair--ex-002-battery-failures--01-roadside-repairs--pic-003
     words: The bent pin, and which way it leans

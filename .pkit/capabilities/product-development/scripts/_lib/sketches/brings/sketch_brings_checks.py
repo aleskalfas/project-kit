@@ -13,10 +13,12 @@ from pathlib import Path
 from _lib.common import ids
 from _lib.common.findings import ERROR, Finding
 from _lib.common.model import Holdings, Record
+from _lib.common.reading import as_list
 from _lib.real_use.models import field_model_checks, field_models
 from _lib.real_use.takes_after import field_said, takes_after_brought, takes_after_checks
 from _lib.real_use.takes_after.field_said import Field
 from _lib.records.elements import elements
+from _lib.sketches.real_words import real_word_file
 from _lib.sketches.requests import sketch_requests as requests
 
 
@@ -31,6 +33,7 @@ def findings(root: Path, held: Holdings) -> list[Finding]:
         if named.product not in fields:
             fields[named.product] = field_said.of_product(root, held, named.product)
         found += _named(held, fields[named.product], record)
+        found += _real(held, fields[named.product], record)
     return found
 
 
@@ -80,6 +83,30 @@ def _named(held: Holdings, field: Field, record: Record) -> Iterator[Finding]:
                 place = f"{at}/{takes_after_brought.USED_THING}"
                 yield Finding(ERROR, place, f"it brings what is said of {wrong.said}", wrong.label)
         for model in dict.fromkeys((*each.models, *_models(each))):
+            wrong = field_model_checks.wrong(field.models, field.product, model)
+            if wrong is not None:
+                place = f"{at}/{field_models.MODELS}"
+                yield Finding(ERROR, place, f"it brings what is said of {wrong.said}", wrong.label)
+
+
+def _real(held: Holdings, field: Field, record: Record) -> Iterator[Finding]:
+    """Each element, used thing and model the file `record` names of a real thing that its product
+    does not hold."""
+    present = elements.by_number(held, field.product)
+    for each in real_word_file.read(record):
+        at = f"{record.rel}#{each.at}"
+        if each.number not in present:
+            message = (
+                f"it brings what the element {each.number} shows, and the product "
+                f"`{field.product}` holds no element of that number"
+            )
+            yield Finding(ERROR, f"{at}/{takes_after_brought.ELEMENT}", message, "refers")
+        for thing in dict.fromkeys((each.thing, *(line.thing for line in each.lines))):
+            wrong = takes_after_checks.wrong_thing(field, thing)
+            if wrong is not None:
+                place = f"{at}/{takes_after_brought.USED_THING}"
+                yield Finding(ERROR, place, f"it brings what is said of {wrong.said}", wrong.label)
+        for model in dict.fromkeys(map(str, as_list(each.models))):
             wrong = field_model_checks.wrong(field.models, field.product, model)
             if wrong is not None:
                 place = f"{at}/{field_models.MODELS}"

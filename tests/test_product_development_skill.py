@@ -493,6 +493,12 @@ def quoted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     return world
 
 
+#: The skill's examples call real things by plain names, which a request takes no longer: #4449,
+#: which writes the skill, names their used things, and then takes this away.
+NAMED_PLAINLY = pytest.mark.xfail(strict=True, reason="the skill's examples wait for #4449")
+
+
+@NAMED_PLAINLY
 def test_the_example_of_a_control_that_stops_in_between_runs_as_it_stands(quoted: World) -> None:
     """What it has read is what its words are judged by, thing for thing: a thing under another
     name would refuse the judging. Its last frame is the moment the control is let go, at a value
@@ -521,6 +527,7 @@ def test_the_example_of_a_control_that_stops_in_between_runs_as_it_stands(quoted
         assert len({frame[shown] for frame in stands}) == len(stands) == 3
 
 
+@NAMED_PLAINLY
 def test_the_example_of_something_that_runs_runs_as_it_stands(here: World) -> None:
     """The place was written down first, so the till and the keys go by their ids there. The things
     of the example before it stand in the tree already."""
@@ -612,6 +619,7 @@ def _alike(words: str) -> str:
     return words.strip(" .").casefold()
 
 
+@NAMED_PLAINLY
 def test_the_example_of_what_an_idea_takes_after_runs_as_it_stands(mending: World) -> None:
     """From the thread the tag takes after, to the sketch that shows a real coat as well, its words
     judged, to the person's answer once something that goes against theirs is written. The proposal

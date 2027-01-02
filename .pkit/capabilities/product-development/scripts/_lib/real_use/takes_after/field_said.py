@@ -23,7 +23,7 @@ from _lib.real_use.persons_yes import SetAside
 from _lib.real_use.places import field_place_pieces, field_place_sureness, field_places
 from _lib.real_use.places.field_place_kept import LeftOut
 from _lib.real_use.places.field_place_sureness import Sure, Sureness
-from _lib.real_use.places.field_places import FieldPlace, UsedThing
+from _lib.real_use.places.field_places import FieldPlace, Statement, UsedThing
 
 #: The key a file names a used thing under, beside its parts.
 USED_THING = "used-thing"
@@ -126,24 +126,30 @@ class Field:
 
     def _of(self, place: FieldPlace, thing: UsedThing) -> OfAThing:
         parts = {
-            key: tuple(
-                replace(
-                    self._said(each.words, each.holds_for, each.of),
-                    sources=tuple(one.slug for one in each.sources),
-                    sure=self.sureness.at(place.id, each.at),
-                )
-                for each in field_places.statements_of(part)
-            )
+            key: tuple(self.said(place, each) for each in field_places.statements_of(part))
             for key, part in thing.parts.items()
         }
-        steps = tuple(
+        steps = self.steps(place, thing)
+        return of_a_thing(Mention(thing.id, thing.name), {**parts, WORKED_TOGETHER: steps})
+
+    def said(self, place: FieldPlace, statement: Statement) -> Said:
+        """The `statement` of `place` as the field says it now: with the passages it rests on and
+        how sure it is."""
+        return replace(
+            self._said(statement.words, statement.holds_for, statement.of),
+            sources=tuple(one.slug for one in statement.sources),
+            sure=self.sureness.at(place.id, statement.at),
+        )
+
+    def steps(self, place: FieldPlace, thing: UsedThing) -> tuple[Said, ...]:
+        """How the pieces of `thing`, a used thing of `place`, worked together, step by step."""
+        return tuple(
             replace(
                 self._said(words, None, None),
                 sure=self.sureness.at(place.id, f"{thing.at}/{WORKED_TOGETHER}/{index}"),
             )
             for index, words in enumerate(thing.worked_together)
         )
-        return of_a_thing(Mention(thing.id, thing.name), {**parts, WORKED_TOGETHER: steps})
 
     def _kept(self, entry: Mapping[str, Any]) -> OfAThing:
         parts = {

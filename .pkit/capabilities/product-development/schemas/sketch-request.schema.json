@@ -279,11 +279,11 @@
             "$ref": "product-shapes.schema.json#/$defs/element-ref"
           },
           "thing": {
-            "description": "The real thing it shows, by a plain name, such as steam knob. Once a field place holds the thing, it is named there instead.",
+            "description": "The real thing it shows, by a plain name, such as steam knob, in a request of before each was a used thing. No command writes it any more (DEC-020 point 5).",
             "$ref": "product-shapes.schema.json#/$defs/text"
           },
           "used-thing": {
-            "description": "The real thing it shows, as the used thing of a field place, by its id.",
+            "description": "The real thing it shows, as the used thing of a field place, by its id. What the sketch says of it comes from there, through the file `takes-after` names (DEC-020 point 5).",
             "$ref": "product-shapes.schema.json#/$defs/used-thing-id"
           },
           "models": {
@@ -347,7 +347,7 @@
       }
     },
     "takes-after": {
-      "description": "The file beside the request that holds what it brings of the real things its elements take after, by its name, `<request>.takes-after.yaml` (DEC-016 point 2): what the person said to take from each, and the few lines on it they let through. Its sketcher opens that one and no other of its kind. Left out where the request brings nothing of it. That the file is there is the capability's check's to hold.",
+      "description": "The file beside the request that holds what it brings of the real things its elements take after, by its name, `<request>.takes-after.yaml` (DEC-016 point 2): what the person said to take from each, and the few lines on it they let through; and, of each real thing a sketch of how it was shows, what it brings of the research model (DEC-020 point 5). Its sketcher opens that one and no other of its kind. Left out where the request brings nothing of it. That the file is there is the capability's check's to hold.",
       "type": "string",
       "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--rq-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\.takes-after\\.yaml$(?!\\n)"
     },
@@ -587,7 +587,6 @@
               "type": "object",
               "required": [
                 "number",
-                "purpose",
                 "fingerprints"
               ],
               "additionalProperties": false,
@@ -598,18 +597,79 @@
                   "minimum": 1
                 },
                 "purpose": {
-                  "description": "What it was for, which the page's outline shows (DEC-007 point 2).",
+                  "description": "What it was for, which the page's outline shows (DEC-007 point 2); of a real thing, what the research model says of that, with whose it is, or that there was none (DEC-020 point 5).",
                   "$ref": "product-shapes.schema.json#/$defs/text"
                 },
                 "how-it-works": {
-                  "description": "How it worked, where that was written, which the page's outline shows.",
+                  "description": "How it worked, where that was written, which the page's outline shows; of a real thing, all else the request brought of the research model.",
                   "$ref": "product-shapes.schema.json#/$defs/text"
                 },
+                "said": {
+                  "description": "Where those words are not all the element's own, or it acts on another the request brought: each by itself, in order, with where it is from (DEC-021 point 4). The words above are made of them, save what it acts on.",
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "part",
+                      "words",
+                      "source"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "part": {
+                        "description": "What it says of the element: that there was none, what it is for, how it works, what it acts on, or, of a real thing, what it acted on, what showed the effect, what went wrong, or how its pieces worked together.",
+                        "enum": [
+                          "had-none",
+                          "purpose",
+                          "how-it-works",
+                          "acts-on",
+                          "acted-on",
+                          "showed-effect",
+                          "went-wrong",
+                          "worked-together"
+                        ]
+                      },
+                      "words": {
+                        "description": "The words, as the sketcher was given them.",
+                        "$ref": "product-shapes.schema.json#/$defs/text"
+                      },
+                      "source": {
+                        "description": "`own`, from the element's own file; `taken-over`, from a more general element; or `research`, from the research model.",
+                        "enum": [
+                          "own",
+                          "taken-over",
+                          "research"
+                        ]
+                      },
+                      "whose": {
+                        "description": "For words taken over, the more general element, by its number.",
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "level": {
+                        "description": "For words the research model says of a more general level than the models meant, the name of that level (DEC-021 point 4).",
+                        "$ref": "product-shapes.schema.json#/$defs/text"
+                      },
+                      "known": {
+                        "description": "What that leaves open, such as that nobody knows whether this one had it.",
+                        "$ref": "product-shapes.schema.json#/$defs/text"
+                      }
+                    },
+                    "dependentRequired": {
+                      "level": [
+                        "known"
+                      ],
+                      "known": [
+                        "level"
+                      ]
+                    }
+                  }
+                },
                 "fingerprints": {
-                  "description": "The element's two fingerprints (DEC-008 point 7).",
+                  "description": "The element's two fingerprints (DEC-008 point 7); of one whose words came from the research model, that of its place alone (DEC-020 point 5).",
                   "type": "object",
                   "required": [
-                    "words",
                     "place"
                   ],
                   "additionalProperties": false,
@@ -624,7 +684,19 @@
                     }
                   }
                 }
-              }
+              },
+              "anyOf": [
+                {
+                  "required": [
+                    "purpose"
+                  ]
+                },
+                {
+                  "required": [
+                    "how-it-works"
+                  ]
+                }
+              ]
             }
           },
           "views": {

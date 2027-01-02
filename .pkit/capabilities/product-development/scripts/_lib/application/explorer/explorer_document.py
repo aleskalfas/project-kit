@@ -30,6 +30,7 @@ from _lib.application.explorer import (
     explorer_history,
     explorer_names,
     explorer_product_model,
+    explorer_real_words,
     explorer_sketches,
     explorer_taken_after,
     explorer_views,
@@ -49,6 +50,8 @@ from _lib.records.elements import elements
 from _lib.records.shaping import shaping
 from _lib.sketches import sketch_versions
 from _lib.sketches.brings import sketch_brings_shown
+from _lib.sketches.real_words import real_word_file, real_word_offers, real_word_since
+from _lib.sketches.real_words.real_word_offers import Research
 from _lib.sketches.requests import sketch_element_words, sketch_real_things
 from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.reviews import sketch_review_lines
@@ -72,8 +75,9 @@ def of(root: Path, held: Holdings, product: str, pictures_page: str | None) -> d
     keeps = origins.kept(root, held, product)
     every = _elements(held, product, drawn.sketches, placed.views, keeps)
     read_by = field_places.around(root, held, product)
+    research = real_word_offers.of_product(root, held, product)
     asked = {
-        request_id: _request(held, product, record, read_by)
+        request_id: _request(held, product, record, read_by, research)
         for request_id, record in requests.of_product(held, product).items()
     }
     needing = _looks(root, held, product, keeps.links)
@@ -237,13 +241,18 @@ def _showing(drawn: Things) -> ByElement:
 # --- the requests, and whatever else is named --------------------------------------------------
 
 
-def _request(held: Holdings, product: str, record: Record, read_by: Around) -> dict[str, Any]:
+def _request(
+    held: Holdings, product: str, record: Record, read_by: Around, research: Research
+) -> dict[str, Any]:
     """What the page shows of the request `record` of `product`, each real thing named by what the
-    product keeps of its field, `read_by`."""
+    product keeps of its field, `read_by`, with what the request brought of it, and what `research`
+    says otherwise since."""
     data = record.data
     asked = _present(held, kinds.DRAWS.ids(data))
     brought = requests.brought(held, product, data)
     purpose = sketch_versions.purpose(held, data)
+    kept = real_word_file.of_request(held, data)
+    since = real_word_since.of_request(research, held, data) if kept else {}
     return {
         "slug": as_text(data.get(requests.SKETCH_SLUG)) or ids.slug_of(str(data["id"])),
         "kind": purpose.get(requests.KIND, requests.SKETCH),
@@ -257,6 +266,7 @@ def _request(held: Holdings, product: str, record: Record, read_by: Around) -> d
                 "thing": each.name,
                 "used_thing": each.used_thing,
                 "models": each.models,
+                **explorer_real_words.of_element(each.element, kept, since),
             }
             for each in sketch_real_things.of_request(data, read_by)
         ],

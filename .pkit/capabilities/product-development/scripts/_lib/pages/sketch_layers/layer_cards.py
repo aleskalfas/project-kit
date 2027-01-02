@@ -77,6 +77,7 @@ def _of_thing(thing: Thing, frame: int | None, *, evidence: bool) -> str:
             layer_evidence.origin(thing, quotes=False),
             _acts(thing.acts),
             _changed(thing),
+            layer_evidence.research(thing),
             layer_evidence.made_up(thing),
             _to_the_section(thing.key, evidence=evidence),
         ]
@@ -85,10 +86,11 @@ def _of_thing(thing: Thing, frame: int | None, *, evidence: bool) -> str:
 
 
 def _does(thing: Thing) -> Iterator[str]:
-    """How the thing works, the person's notes on it, and a button for each state it can be shown
-    in."""
+    """How the thing works, whose words these are where it takes them over, the person's notes on
+    it, and a button for each state it can be shown in."""
     if thing.how:
         yield f'<p dir="auto">{text(thing.how)}</p>'
+    yield layer_evidence.whose(thing)
     yield from (f'<p dir="auto">Your note: {text(each)}</p>' for each in thing.notes)
     if thing.states:
         buttons = "".join(

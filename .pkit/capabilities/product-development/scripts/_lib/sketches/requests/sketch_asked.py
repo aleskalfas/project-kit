@@ -113,7 +113,7 @@ def _asked(
         number=number,
         storyboard=sketch_versions.purpose(held, data).get(requests.KIND) == requests.STORYBOARD,
         named=named,
-        brought=frozenset().union(*(tree[each].branch for each in named if each in tree)),
+        brought=frozenset().union(*(tree[each].may_show for each in named if each in tree)),
         annotations=tuple(_given(each) for each in requests.annotations(data)),
         notes=tuple(
             Note(

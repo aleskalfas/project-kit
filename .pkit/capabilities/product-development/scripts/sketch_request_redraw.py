@@ -10,8 +10,9 @@
 <view>...]... [--afresh <id>...] [--annotation <text>]... [--drop-annotation <number>...] [--note
 <text> <element>...]... [--frame <number> <text> [<element> <state>]...]... [--drop-frame
 <number>...] [--field-picture <picture> <text>]... [--drop-field-picture <picture>...] [--shows
-how-it-was|an-idea] [--real <element> <thing> [<model>...]]... [--drop-real <element>...] [--brings
-<link> <line>...]... [--brings-nothing-of <link>...] [--goes-against <link> <statement>...]...
+how-it-was|an-idea] [--real <element> [<thing> [<model>...]]]... [--drop-real <element>...]
+[--real-also <element> <line>...]... [--real-without <element> <line>...]... [--brings <link>
+<line>...]... [--brings-nothing-of <link>...] [--goes-against <link> <statement>...]...
 [--otherwise <link> <statement> <text>]... [--changes-for <reason>...] [--still-holds <reason>...]
 [--new-style] [--judge | --findings | --despite <finding> <text>...] [--again] [--person-decided]`:
 write a request to draw a sketch again as its next version, on the person's yes (DEC-007 point 5;
@@ -24,7 +25,10 @@ shows how something real was or an idea, and each real element that request name
 brings, unless one is dropped or given again; --shows says which only where no request of the sketch
 did (DEC-015 point 1). One of how it was is written only with a fact review of its words, all it
 brings along among them, which --judge has made, --findings tells in full and --despite answers, as
-for `sketch request new` (point 5). Of a real thing an element takes after it proposes the lines the
+for `sketch request new` (point 5). Of each real thing it shows it brings
+what the research model says now, with the lines that request named beside what comes by itself and
+without those the person dropped; --real-also and --real-without change that (DEC-020 point 5). Of a
+real thing an element takes after it proposes the lines the
 request before it brought, as the field then stands, unless --brings names others or
 --brings-nothing-of leaves the link out (DEC-016 point 2). What the sketch serves, its question and
 its kind stay those of its first request. Every view of the version redrawn stays unchanged, but for
@@ -68,8 +72,11 @@ from _lib.sketches.brings import (
 )
 from _lib.sketches.brings.sketch_brings import Brings
 from _lib.sketches.kept_views import kept_views
+from _lib.sketches.real_words import real_word_lines, real_word_settling
+from _lib.sketches.real_words.real_word import OfElement
 from _lib.sketches.requests import (
     sketch_anew_writes,
+    sketch_element_words,
     sketch_field_pictures,
     sketch_frame_words,
     sketch_real_writes,
@@ -130,6 +137,7 @@ def parser() -> argparse.ArgumentParser:
         help="Each field picture the request before this one named to leave out, by its id.",
     )
     sketch_real_writes.flags(made, again=True)
+    real_word_settling.flags(made, again=True)
     sketch_brings_flags.flags(made, again=True)
     for answer, says in (
         (requests.CHANGES, "the drawing changes for"),
@@ -164,17 +172,24 @@ def run(args: argparse.Namespace, ctx: Context) -> int | None:
             )
             _is_restyled(ctx, args, acted, version)
             content = _content(ctx, args, acted, version)
+            real = _real(ctx, args, acted, version, content)
             if args.judge:  # What refuses the request does so before a judging that costs.
                 _brings(ctx, args, acted, version, content)
         waits_as = sketch_review_writes.waits_as(slug, acted.id)
+        words = sketch_element_words.of_research(real)
         if args.findings:
-            return sketch_review_writes.tell(ctx, acted.held, acted.product, content, waits_as)
+            return sketch_review_writes.tell(
+                ctx, acted.held, acted.product, content, waits_as, words
+            )
+        for line in real_word_lines.asked(real):
+            ctx.say(line)
         return sketch_review_writes.judge(
             ctx,
             acted.held,
             acted.product,
             content,
             waits_as,
+            words,
             decided=args.person_decided,
             again=args.again,
         )
@@ -183,15 +198,17 @@ def run(args: argparse.Namespace, ctx: Context) -> int | None:
         restyled = _is_restyled(ctx, args, acted, version)
         content = _content(ctx, args, acted, version)
         brings = _brings(ctx, args, acted, version, content)
+        real = _real(ctx, args, acted, version, content)
+        words = sketch_element_words.of_research(real)
         waits_as = sketch_review_writes.waits_as(slug, acted.id)
         review = sketch_review_writes.taken(
-            ctx, acted.held, acted.product, content, waits_as, args.despite
+            ctx, acted.held, acted.product, content, waits_as, words, args.despite
         )
         wrote = sketch_style.started(acted.files, acted.product)
         written = sketch_request_writes.put_open(
             ctx, acted.files, acted.held, acted.product, slug, content
         )
-        written = sketch_brings_writes.put(acted.files, acted.held, written, brings)
+        written = sketch_brings_writes.put(acted.files, acted.held, written, brings, real)
         sketch_review_writes.put(acted.files, written, review)
         warned = sketch_real_writes.warning(ctx.root, acted.held, acted.product, written.data)
         waits = sketch_brings_writes.waits(ctx.root, acted.held, acted.product, written, brings)
@@ -209,6 +226,7 @@ def run(args: argparse.Namespace, ctx: Context) -> int | None:
                 args,
                 beside=[
                     *(review.asked if review is not None else []),
+                    *real_word_lines.asked(real),
                     *sketch_brings_lines.asked(brings),
                 ],
                 restyled=restyled,
@@ -235,6 +253,19 @@ def _brings(
     return sketch_brings_settling.settled(
         ctx.root, acted.held, acted.product, content, args, before
     )
+
+
+def _real(
+    ctx: Context,
+    args: argparse.Namespace,
+    acted: Acted,
+    version: Mapping[str, Any],
+    content: Mapping[str, Any],
+) -> tuple[OfElement, ...]:
+    """What the request `content` brings of each real thing it shows, over what the request the
+    `version` was drawn for brought."""
+    before = sketches.request_of(acted.held, version)
+    return real_word_settling.settled(ctx.root, acted.held, acted.product, content, args, before)
 
 
 def _is_restyled(
@@ -332,6 +363,7 @@ def _question(
         ),
         *beside,
         sketch_request_asking.drawing(acted.held, acted.product, data),
+        *sketch_request_asking.in_others_words(acted.held, acted.product, data),
         *sketch_request_asking.drawn_anew(data),
         "every other view of that version unchanged",
         *_answers(data),

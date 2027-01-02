@@ -7,23 +7,27 @@
 # ///
 """product-development capability — sketch request new, `pkit product sketch request new <product>
 --slug --kind sketch|storyboard --serves <id> --question --elements <id>... --shows
-how-it-was|an-idea [--real <element> <thing> [<model>...]]... [--change <element> <text>
-<view>...]... [--afresh <id>...] [--annotation <text>]... [--note <text> <element>...]... [--frame
-<number> <text> [<element> <state>]...]... [--field-picture <picture> <text>]... [--sketch-slug]
-[--brings <link> <line>...]... [--brings-nothing-of <link>...] [--goes-against <link>
-<statement>...]... [--otherwise <link> <statement> <text>]... [--judge | --findings | --despite
-<finding> <text>...] [--again] [--person-decided]`: write a request for a new sketch or storyboard
-of a product on the person's yes (DEC-007 point 5): the elements to draw, each bringing all it
-contains, what the sketch serves, the one question it answers, and the annotations and behaviour
-notes asked for, each numbered within the request, with who gave them and the moment. An element is
-drawn as its kept views show it, unless --change says what changes of it and which kept views,
-retired or not, to start from, or --afresh has it drawn without looking at them (DEC-008 point 4).
-For a storyboard, --frame says what happens in a frame and the state of each element that matters
-there. A field picture named with what to take from it is one the sketcher sees, and it sees no
-other (DEC-010 point 9). --shows says whether the sketch shows how something real was or an idea,
-and --real gives each element that is real in the first, with the real thing it shows, by a plain
-name or, once a field place holds it, by its id there, and the models meant, where the field has any
-(DEC-015 point 1). It warns where an idea names a model or a field picture. With --judge it writes
+how-it-was|an-idea [--real <element> [<thing> [<model>...]]]... [--real-also <element> <line>...]...
+[--real-without <element> <line>...]... [--change <element> <text> <view>...]... [--afresh <id>...]
+[--annotation <text>]... [--note <text> <element>...]... [--frame <number> <text> [<element>
+<state>]...]... [--field-picture <picture> <text>]... [--sketch-slug] [--brings <link> <line>...]...
+[--brings-nothing-of <link>...] [--goes-against <link> <statement>...]... [--otherwise <link>
+<statement> <text>]... [--judge | --findings | --despite <finding> <text>...] [--again]
+[--person-decided]`: write a request for a new sketch or storyboard of a product on the person's yes
+(DEC-007 point 5): the elements to draw, each bringing all it contains, what the sketch serves, the
+one question it answers, and the annotations and behaviour notes asked for, each numbered within the
+request, with who gave them and the moment. An element is drawn as its kept views show it, unless
+--change says what changes of it and which kept views, retired or not, to start from, or --afresh
+has it drawn without looking at them (DEC-008 point 4). For a storyboard, --frame says what happens
+in a frame and the state of each element that matters there. A field picture named with what to take
+from it is one the sketcher sees, and it sees no other (DEC-010 point 9). --shows says whether the
+sketch shows how something real was or an idea, and --real gives each element that is real in the
+first, with the real thing it shows, as the used thing of a field place, and the models meant, where
+the field has any (DEC-015 point 1); given alone, the one thing the element takes after. What the
+sketch says of it comes from the field place, in place of the element's own words: what it was for,
+how it was worked, and what it acted on where both are drawn. --real-also names lines beside those,
+which answer the question, and --real-without drops one, which is kept and told (DEC-020 point 5;
+DEC-021 point 4). It warns where an idea names a model or a field picture. With --judge it writes
 nothing, and has an agent hold the words of a sketch of how it was against what was read of the real
 things, on the person's yes to what that may cost. The review waits in the agent workspace, and such
 a request is written only with a review of its very words, or with why none could be made.
@@ -41,11 +45,12 @@ of another form, a shaping point, a variation or an element of another product, 
 or not held, a note naming no element or one the request does not bring, an element to change with
 no words or no kept view that shows it, a field picture of another product, one no record holds or
 one removed, an element to draw each kept view of which is retired, of which the request says
-nothing, how it was with no real element, an idea with one, a real thing a field place holds, named
-in words, or with no model where the field has some, how it was with no review of its words as they
-stand, or with a finding that asks for the person's why and has none, and an element that takes
-after a thing nobody said what is brought of, with what the field says of it to pick from. The
-person's word: asked at a terminal, needed off one.
+nothing, how it was with no real element, an idea with one, a real thing no field place holds, or
+with no model where the field has some, one of which the research model says too little, with what
+is missing there, how it was with no review of its words as they stand, or with a finding that asks
+for the person's why and has none, and an element that takes after a thing nobody said what is
+brought of, with what the field says of it to pick from. The person's word: asked at a terminal,
+needed off one.
 
 With --judge it exits 0 once the words were judged, whatever was found, and 1 where they could not
 be, with why. Words a review stands of are judged once more only with --again."""
@@ -72,8 +77,10 @@ from _lib.sketches.brings import (
     sketch_brings_writes,
 )
 from _lib.sketches.kept_views import kept_views
+from _lib.sketches.real_words import real_word_lines, real_word_settling
 from _lib.sketches.requests import (
     sketch_anew_writes,
+    sketch_element_words,
     sketch_field_pictures,
     sketch_frame_words,
     sketch_real_writes,
@@ -112,6 +119,7 @@ def parser() -> argparse.ArgumentParser:
     kinds.SKETCH_REQUEST.add_flags(made, required=True)
     kinds.DRAWS.add_flag(made, required=True)
     sketch_real_writes.flags(made)
+    real_word_settling.flags(made)
     sketch_request_asking.anew_flags(made, "kept, retired ones among them")
     sketch_request_asking.mark_flags(made)
     sketch_frame_words.flag(made)
@@ -131,27 +139,43 @@ def run(args: argparse.Namespace, ctx: Context) -> int | None:
         with numbering.locked(ctx.root):
             held = recording.held(writes.Files(ctx.root, writes.for_writing(ctx.root)))
             content = _content(ctx, args, held)
+            real = real_word_settling.settled(ctx.root, held, product, content, args)
             if args.judge:  # What refuses the request does so before a judging that costs.
                 sketch_brings_settling.settled(ctx.root, held, product, content, args)
+        words = sketch_element_words.of_research(real)
         if args.findings:
-            return sketch_review_writes.tell(ctx, held, product, content, waits_as)
+            return sketch_review_writes.tell(ctx, held, product, content, waits_as, words)
+        for line in real_word_lines.asked(real):
+            ctx.say(line)
         return sketch_review_writes.judge(
-            ctx, held, product, content, waits_as, decided=args.person_decided, again=args.again
+            ctx,
+            held,
+            product,
+            content,
+            waits_as,
+            words,
+            decided=args.person_decided,
+            again=args.again,
         )
     with numbering.locked(ctx.root):
         files = writes.Files(ctx.root, writes.for_writing(ctx.root))
         held = recording.held(files)
         content = _content(ctx, args, held)
         brings = sketch_brings_settling.settled(ctx.root, held, product, content, args)
-        review = sketch_review_writes.taken(ctx, held, product, content, waits_as, args.despite)
+        real = real_word_settling.settled(ctx.root, held, product, content, args)
+        words = sketch_element_words.of_research(real)
+        review = sketch_review_writes.taken(
+            ctx, held, product, content, waits_as, words, args.despite
+        )
         written = sketch_request_writes.put_open(ctx, files, held, product, slug, content)
-        written = sketch_brings_writes.put(files, held, written, brings)
+        written = sketch_brings_writes.put(files, held, written, brings, real)
         sketch_review_writes.put(files, written, review)
         sketch_style.ensured(ctx, files, product)
         wrote = sketch_style.started(files, product)
         warned = sketch_real_writes.warning(ctx.root, held, product, written.data)
         beside = [
             *(review.asked if review is not None else []),
+            *real_word_lines.asked(real),
             *sketch_brings_lines.asked(brings),
         ]
         waits = sketch_brings_writes.waits(ctx.root, held, product, written, brings)
@@ -215,6 +239,7 @@ def _question(
         *sketch_real_writes.asked(ctx.root, held, product, data),
         *beside,
         sketch_request_asking.drawing(held, product, data),
+        *sketch_request_asking.in_others_words(held, product, data),
         *sketch_request_asking.drawn_anew(data),
         *sketch_request_asking.annotated(requests.annotations(data)),
         *sketch_request_asking.noted(requests.notes(data)),

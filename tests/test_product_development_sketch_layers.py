@@ -39,6 +39,7 @@ PICKS = "Picks the drink"
 SKETCH, REQUEST = storyboard.SKETCH, storyboard.REQUEST
 SAVED = f"{storyboard.HOME}/{SKETCH}/{SKETCH}"
 REQUEST_FILE = f"{storyboard.HOME}/{REQUEST}.yaml"
+PLACE_FILE = f"{storyboard.HOME}/{PRODUCT}--fp-001-as-it-was.yaml"
 OPEN = f".agent-workspace/product-development/sketch-layers/{SKETCH}.html"
 
 
@@ -275,11 +276,36 @@ def test_words_changed_since_the_drawing_are_told_and_those_it_was_drawn_from_st
     here: World,
 ) -> None:
     judged(here)
+    ok(here, "element_change", LAMP, "--purpose", "Scares birds", "--why", "To see", DECIDED)
+    document = shown(here)
+    lamp = thing(document, "Ready lamp")
+    assert lamp.changed and lamp.purpose != "Scares birds"
+    assert "ready lamp" in document.opens[0] and "Scares birds" not in page_of(here)
+
+
+def test_a_real_things_own_element_changes_nothing_and_what_research_says_since_is_told(
+    here: World,
+) -> None:
+    judged(here)
     ok(here, "element_change", BELL, "--purpose", "Scares birds", "--why", "To see", DECIDED)
+    assert not thing(shown(here), "Table bell").changed
+    assert "Scares birds" not in page_of(here)
+    assert "drawn from words" not in ok(here, "status")
+
+    place = kept(here, PLACE_FILE)
+    place["used-things"][1]["purpose"][0]["words"] = "Calls the guest to the bar"
+    write(here.root, PLACE_FILE, place)
     document = shown(here)
     bell = thing(document, "Table bell")
-    assert bell.changed and bell.purpose == "Says that the drink stands ready"
-    assert "table bell" in document.opens[0] and "Scares birds" not in page_of(here)
+    assert bell.purpose == "Says that the drink stands ready"
+    assert "is said there no longer" in bell.since and "Calls the guest to the bar" in bell.since
+    assert any("research says of the table bell" in each for each in document.opens)
+    page = page_of(here)
+    assert "What research says of it changed since" in page
+    status = ok(here, "status")
+    assert "1 sketch drawn from words the research model has changed since:" in status
+    assert f"{storyboard.SKETCH}  table bell" in status
+    assert "needs a look" not in ok(here, "show", storyboard.SKETCH)
 
 
 # --- a sketch of an idea --------------------------------------------------------------------------

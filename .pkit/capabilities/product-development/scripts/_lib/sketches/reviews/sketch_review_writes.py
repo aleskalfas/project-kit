@@ -22,6 +22,7 @@ from _lib.records import acting
 from _lib.records.acting import Context
 from _lib.records.shaping import shaping_writes
 from _lib.research.facts import fact_limits, fact_reviews, fact_whys
+from _lib.sketches.requests.sketch_element_words import ElementWords
 from _lib.sketches.reviews import (
     sketch_judging,
     sketch_proposal,
@@ -97,11 +98,16 @@ def despite_flag(parser: argparse._ActionsContainer) -> None:
 
 
 def proposal_of(
-    root: Path, held: Holdings, product: str, data: Mapping[str, Any]
+    root: Path,
+    held: Holdings,
+    product: str,
+    data: Mapping[str, Any],
+    words: Mapping[int, ElementWords] | None = None,
 ) -> Proposal | None:
-    """The proposal of the request `data` of `product`, None where it does not show how it was."""
+    """The proposal of the request `data` of `product`, None where it does not show how it was.
+    `words` are those each real element would have in a request not written yet, by its number."""
     read_by = field_places.around(root, held, product)
-    return sketch_proposal.of(held, product, data, read_by)
+    return sketch_proposal.of(held, product, data, read_by, words)
 
 
 # --- a request not written yet --------------------------------------------------------------------
@@ -119,15 +125,17 @@ def judge(
     product: str,
     content: Mapping[str, Any],
     name: str,
+    words: Mapping[int, ElementWords],
     *,
     decided: bool,
     again: bool,
 ) -> int:
-    """Have the words of the request `content`, not written yet, judged, given what an earlier
+    """Have the words of the request `content`, not written yet, whose real elements would have
+    `words`, judged, given what an earlier
     review of them under `name` found, and keep the review there. Where that is of these very words,
     it starts nothing, unless they are to be judged `again`. Says what was found, and returns the
     command's exit code. Raises Refused for one that does not show how it was."""
-    proposal = proposal_of(ctx.root, held, product, content)
+    proposal = proposal_of(ctx.root, held, product, content, words)
     if proposal is None:
         raise Refused(f"only a sketch of how something real was is judged: leave `{JUDGE}` out")
     listed_by = f"the same command with `{FINDINGS}` lists them"
@@ -154,10 +162,18 @@ def judge(
     return code_of(review)
 
 
-def tell(ctx: Context, held: Holdings, product: str, content: Mapping[str, Any], name: str) -> int:
+def tell(
+    ctx: Context,
+    held: Holdings,
+    product: str,
+    content: Mapping[str, Any],
+    name: str,
+    words: Mapping[int, ElementWords],
+) -> int:
     """Tell all that the review waiting under `name` found of the words of the request `content`,
-    not written yet, and whether they changed since. Raises Refused where none waits."""
-    proposal = proposal_of(ctx.root, held, product, content)
+    not written yet, whose real elements would have `words`, and whether they changed since. Raises
+    Refused where none waits."""
+    proposal = proposal_of(ctx.root, held, product, content, words)
     if proposal is None:
         raise Refused(f"only a sketch of how something real was is judged: leave `{FINDINGS}` out")
     review = _waiting(ctx, product, name)
@@ -231,13 +247,14 @@ def taken(
     product: str,
     content: Mapping[str, Any],
     name: str,
+    words: Mapping[int, ElementWords],
     despite: Sequence[Sequence[str]],
 ) -> Taken | None:
-    """The review the request `content` is written with, the one that waits under `name`, with the
-    person's whys, `despite`; None where it shows no real thing. Raises Refused where no review
-    waits, where its words are others, where a finding that takes a why has none, and as `_whys`
-    does."""
-    proposal = proposal_of(ctx.root, held, product, content)
+    """The review the request `content`, whose real elements have `words`, is written with, the one
+    that waits under `name`, with the person's whys, `despite`; None where it shows no real thing.
+    Raises Refused where no review waits, where its words are others, where a finding that takes a
+    why has none, and as `_whys` does."""
+    proposal = proposal_of(ctx.root, held, product, content, words)
     if proposal is None:
         _none_given(despite)
         return None

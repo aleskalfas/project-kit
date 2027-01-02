@@ -1,10 +1,12 @@
 """What a request says it shows, as the person gives it (product-development DEC-015 point 1): how
 it was, with each element that is real, the real thing it shows and the models meant, or an idea,
-which names none. A request that draws a sketch again keeps what the sketch shows, with the real
-elements of the request before it that it still brings, but those dropped, and those given anew in
-place of theirs. A thing a field place holds is named there, by its id, and never in words. Each
-refusal is made here, when it is written. And how the question that takes the person's yes says it,
-with the warning where an idea names something of the field."""
+which names none. A real thing is a used thing of a field place, given by its id, or the one the
+element takes after where it is given alone: what a sketch says of it comes from there (DEC-020
+point 5), so one that no place holds is written there first. A request that draws a sketch again
+keeps what the sketch shows, with the real elements of the request before it that it still brings,
+but those dropped, and those given anew in place of theirs. Each refusal is made here, when it is
+written. And how the question that takes the person's yes says it, with the warning where an idea
+names something of the field."""
 
 from __future__ import annotations
 
@@ -13,7 +15,7 @@ import re
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 from _lib.common import ids
 from _lib.common.model import Holdings
@@ -24,6 +26,7 @@ from _lib.real_use.models import field_model_writes, field_models
 from _lib.real_use.models.field_models import FieldModels
 from _lib.real_use.places import field_places, used_thing_named
 from _lib.real_use.places.field_places import FieldPlace
+from _lib.real_use.takes_after import takes_after
 from _lib.sketches.requests import sketch_drawable, sketch_real_things, sketch_request_writes
 from _lib.sketches.requests import sketch_requests as requests
 
@@ -32,6 +35,11 @@ from _lib.sketches.requests import sketch_requests as requests
 SHOWS_FLAG = "--shows"
 FLAG = "--real"
 DROP_FLAG = "--drop-real"
+
+#: What is to be done of a real thing no field place holds.
+_WRITE_IT_FIRST = (
+    "One that no place holds is written there first, in this sitting: `pkit product place draft`"
+)
 
 Entry = dict[str, Any]
 
@@ -53,11 +61,13 @@ def flags(parser: argparse.ArgumentParser, *, again: bool = False) -> None:
         nargs="+",
         default=[],
         metavar=("ELEMENT", "THING"),
-        help="For how it was, an element that shows a real thing, by its id, then that thing, by a "
-        "plain name or, once a field place holds it, by its id there, then, where the field has "
-        "models, each one meant, by its id or its name, or `not-said`, such as "
-        "`cafe--el-002-steam-knob 'steam knob' cafe--mo-002-faema-e61`; give it once for each "
-        "real element.",
+        help="For how it was, an element that shows a real thing, by its id, then that thing, by "
+        "the id of its used thing at a field place, then, where the field has models, each one "
+        "meant, by its id or its name, or `not-said`, such as `cafe--el-002-steam-knob "
+        "cafe--fp-001-baristas-side--ut-001 cafe--mo-002-faema-e61`. Given alone, the element "
+        "shows the one thing it takes after, of the models that link means. What the sketch says "
+        "of the thing comes from the field place, and the element's own words do not. Give it once "
+        "for each real element.",
     )
     if again:
         parser.add_argument(
@@ -103,14 +113,14 @@ def content(
                 f"for a sketch of how it was"
             )
         return {requests.SHOWS: shows}
-    anew = _given(held, product, given, brought)
+    anew = _given(root, held, product, given, brought)
     entries = {**_carried(held, before or {}, dropped, brought), **anew}
     if both := [each for each in dropped if each in anew]:
         raise Refused(f"`{both[0]}` is both given to `{FLAG}` and to `{DROP_FLAG}`: do one")
     if not entries:
         raise Refused(
-            f"a sketch of how it was says what in it is real: give each such element with the real "
-            f"thing it shows, `{FLAG} <element> <thing>`"
+            f"a sketch of how it was says what in it is real: give each such element with the used "
+            f"thing of a field place it shows, `{FLAG} <element> <thing>`"
         )
     field = _Field(
         product,
@@ -122,10 +132,15 @@ def content(
 
 
 def _given(
-    held: Holdings, product: str, given: Sequence[Sequence[str]], brought: Collection[str]
+    root: Path,
+    held: Holdings,
+    product: str,
+    given: Sequence[Sequence[str]],
+    brought: Collection[str],
 ) -> dict[str, Entry]:
     """The real elements `given`, by their ids, each with its thing and its models as they were
-    typed. Raises Refused for one with no thing or given twice, one the product does not hold or
+    typed, or those of the one thing it takes after. Raises Refused for one with no thing that
+    takes after none or several, one given twice, one the product does not hold or
     that is retired, and one not among `brought`."""
     found: dict[str, Entry] = {}
     for element_id, *words in given:
@@ -139,15 +154,34 @@ def _given(
         [present] = requests.IS_REAL.ids(named)
         if present in found:
             raise Refused(f"`{element_id}` is given twice to `{FLAG}`: say in one what it shows")
-        thing, *models = [one_line(each) for each in words] or [""]
-        if not thing:
-            raise Refused(
-                f"`{FLAG}` names `{element_id}` and no real thing: say after it which it shows, "
-                f"such as `steam knob`"
-            )
+        thing, *models = [one_line(each) for each in words] or _taken_after(
+            root, held, product, present
+        )
         key = requests.THING if ids.read_used_thing(thing) is None else requests.USED_THING
         found[present] = {**named, key: thing, **({field_models.MODELS: models} if models else {})}
     return found
+
+
+def _taken_after(root: Path, held: Holdings, product: str, element_id: str) -> list[str]:
+    """The used thing the element `element_id` of `product` takes after, and the models its link
+    means, each by its id. Raises Refused where it takes after none, or several."""
+    links = [
+        each
+        for each in takes_after.standing(takes_after.of_product(root, held, product))
+        if each.element_id == element_id
+    ]
+    if len(links) == 1:
+        [link] = links
+        meant = [each.id for each in link.models]
+        if not meant and field_models.of_product(root, held, product).in_use:
+            meant = [field_models.NOT_SAID]
+        return [link.thing.id, *meant]
+    things = ", ".join(f"`{each.thing.id}`" for each in links)
+    after = f"takes after {things}" if links else "takes after nothing"
+    raise Refused(
+        f"`{FLAG}` names `{element_id}` and no real thing, and it {after}: say after it which used "
+        f"thing of a field place it shows, by its id. {_WRITE_IT_FIRST}"
+    )
 
 
 def _carried(
@@ -200,13 +234,13 @@ class _Field:
         thing = {key: value for key, value in entry.items() if key != field_models.MODELS}
         return {**thing, **self._meant(element_id, entry.get(field_models.MODELS))}
 
-    def _name(self, element_id: str, name: str) -> None:
-        """Refuse a plain name that is an id gone wrong, and one a field place knows a used thing
-        by, which is then named there."""
+    def _name(self, element_id: str, name: str) -> NoReturn:
+        """Refuse a plain name: one a field place knows a used thing by is named there, and any
+        other is written at one first."""
         if "--" in name and " " not in name:
             raise Refused(
-                f"`{name}`, given for `{element_id}`, is no plain name, such as `steam knob`, and "
-                f"no used thing's id, such as `cafe--fp-001-baristas-side--ut-003`"
+                f"`{name}`, given for `{element_id}`, is no used thing's id, such as "
+                f"`cafe--fp-001-baristas-side--ut-003`"
             )
         known = [
             thing.id
@@ -220,8 +254,13 @@ class _Field:
             listed = " or ".join(f"`{each}`" for each in dict.fromkeys(known))
             raise Refused(
                 f"a field place holds the `{name}` given for `{element_id}`: name it there, "
-                f"`{FLAG} {element_id} <id>`, by {listed}, or say in its name how it is another"
+                f"`{FLAG} {element_id} <id>`, by {listed}"
             )
+        raise Refused(
+            f"no field place holds the `{name}` that `{element_id}` is to show, and what a sketch "
+            f"of how it was says comes from there. {_WRITE_IT_FIRST}. Then name it, `{FLAG} "
+            f"{element_id} <id>`"
+        )
 
     def _meant(self, element_id: str, given: object) -> Entry:
         """The models meant, of those `given`, as the request keeps them. Raises Refused for one the

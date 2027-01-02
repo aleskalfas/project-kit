@@ -20,9 +20,10 @@
 #   `undescribed`, a view carried from the version before keeping the words it had.
 # - `rests-on` — the fingerprints of what the latest version rests on, taken when the sketcher was
 #   started: under `served`, that of the shaping point or the variation it serves, none for the
-#   product as a whole; under `elements`, those of each element it shows, by its `number`; and under
-#   `views`, that of each kept view it rests on, by its code. Under `marks-answered`, the numbers of
-#   the marks below that the person answered.
+#   product as a whole; under `elements`, those of each element it shows, by its `number`, of its
+#   place alone where its words came from the research model; and under `views`, that of each kept
+#   view it rests on, by its code. Under `marks-answered`, the numbers of the marks below that the
+#   person answered.
 # - `broken` — each mark of the person's that a change broke it, by its `number`, with `why`, `by`
 #   and `at`.
 # - `notes-set-aside` — each behaviour note the person set aside, with `why`, `by` and `at`.

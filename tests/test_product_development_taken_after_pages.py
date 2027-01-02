@@ -51,7 +51,7 @@ from tests.test_product_development_takes_after import (
 from tests.test_product_development_takes_after_looks import aside, drafts_a_gap, model_aside
 
 BUILT = ".agent-workspace/product-development/{}/" + f"{PRODUCT}.html"
-UNREAD = "Its sketcher did not say that it read what the elements take after."
+UNREAD = "Its sketcher did not say that it read what its request brings of real things."
 
 #: The windows both pages are read in here: those every page is held to, and a phone narrower still.
 NARROW = Window(320, 640, True, 0)

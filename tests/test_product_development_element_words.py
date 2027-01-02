@@ -1,8 +1,10 @@
 """Which words an element has in a sketch request (product-development DEC-007 points 5 and 6): one
-module answers it, `sketch_element_words`, with the element's own words, as they stand or as a start
-kept them. Everything that reads them on behalf of a request or a sketch takes that answer, which a
-stand-in that answers otherwise shows, and no code goes round it. The café, with an old machine, its
-steam knob and an order called out, is that of the tests of what a request says it shows."""
+module answers it, `sketch_element_words`, with the element's own words, those of the element it is
+a kind of, or, for a real thing of a sketch of how it was, those of the research model (DEC-020
+point 5), as they stand or as a start kept them. Everything that reads them on behalf of a request
+or a sketch takes that answer, which a stand-in that answers otherwise shows, and no code goes round
+it. The café, with an old machine, its steam knob and an order called out, is that of the tests of
+what a request says it shows."""
 
 from __future__ import annotations
 
@@ -45,7 +47,9 @@ ElementWords, Said = answer.ElementWords, answer.Said
 
 #: What each element's own file says it is for, and what the stand-in says in place of it.
 OWN_WORDS, OTHER_WORDS = "Makes coffee", "Hisses when it is turned"
-ELSEWHERE = "elsewhere"
+ELSEWHERE = answer.RESEARCH
+
+_SAID_ELSEWHERE = Said("purpose", OTHER_WORDS, ELSEWHERE)
 
 Answers = Callable[[Any, Mapping[str, Any] | None, Mapping[str, Any]], Any]
 
@@ -86,6 +90,8 @@ def test_every_reader_takes_the_words_the_one_answer_gives(
     cafe: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(answer, "of", saying(OTHER_WORDS))
+    of_real = {number: ElementWords(number, (_SAID_ELSEWHERE,)) for number in (2, 4)}
+    monkeypatch.setattr(answer, "of_research", lambda every: of_real)
 
     reviewed(cafe, "sketch_request_new", *asking(*HOW, *KNOB_REAL, *CALL_REAL))
     handed = cafe.pkit.handed[-1]
@@ -99,9 +105,8 @@ def test_every_reader_takes_the_words_the_one_answer_gives(
     ok(cafe, "sketch_request_record_start", REQUEST, "--sketcher", "product-sketcher", DECIDED)
     [start] = data_of(cafe, REQUEST)["starts"]
     assert {each["purpose"] for each in start["brought"]} == {OTHER_WORDS}
-    for each in start["brought"]:
-        taken = fingerprint.of_record("element-words", {"purpose": OTHER_WORDS})
-        assert each["fingerprints"]["words"] == taken.as_data()
+    # No drawing rests on words from elsewhere, so none of their fingerprints is kept.
+    assert {tuple(each["fingerprints"]) for each in start["brought"]} == {("place",)}
 
     _saved(cafe)
     outline = (cafe.root / _page()).read_text(encoding="utf-8")
@@ -172,22 +177,26 @@ def test_changed_words_ask_for_a_look_where_a_drawing_rests_on_their_source(
 def test_an_element_has_its_own_words_as_they_stand_or_as_a_start_kept_them(cafe: World) -> None:
     sketched(cafe, *HOW, *KNOB_REAL, *CALL_REAL)
     change = ("--purpose", "Lets the steam out", "--how-it-works", "Turns both ways")
-    ok(cafe, "element_change", KNOB, *change, *WHY, DECIDED)
+    for each in (MACHINE, KNOB):
+        ok(cafe, "element_change", each, *change, *WHY, DECIDED)
     held = pd.LIB["model"].read(cafe.root, pd.LOCATION)
     request = data_of(cafe, REQUEST)
     [start] = request["starts"]
 
-    now = answer.of(held, request, held.element(KNOB).data)
-    before = answer.brought(start)[2]
+    now = answer.of(held, request, held.element(MACHINE).data)
+    before = answer.brought(start)[1]
 
     assert now.said == (
         Said("purpose", "Lets the steam out", "own"),
         Said("how-it-works", "Turns both ways", "own"),
     )
     assert before.said == (Said("purpose", OWN_WORDS, "own"),)
-    kept = {each["number"]: each["fingerprints"]["words"] for each in start["brought"]}
-    assert before.fingerprint().as_data() == kept[2] != now.fingerprint().as_data()
-    assert answer.of(held, request, held.element(MACHINE).data).fingerprint().as_data() == kept[1]
+    kept = {each["number"]: each["fingerprints"] for each in start["brought"]}
+    assert before.fingerprint().as_data() == kept[1]["words"] != now.fingerprint().as_data()
+    # The knob is real there, so neither its own words nor a change to them reach the sketch.
+    knob = answer.of(held, request, held.element(KNOB).data)
+    assert {each.source for each in knob.said} == {answer.RESEARCH} and "words" not in kept[2]
+    assert knob == answer.brought(start)[2]
 
 
 def test_a_kind_has_the_words_it_takes_over_with_whose_they_are(cafe: World) -> None:
@@ -201,7 +210,7 @@ def test_a_kind_has_the_words_it_takes_over_with_whose_they_are(cafe: World) -> 
     [small] = [v.data for k, v in held.of_product(PRODUCT, "element").items() if "small-knob" in k]
     kind = answer.of(held, None, small)
     assert kind.purpose == general.purpose
-    assert {(each.source, each.whose) for each in kind.said} == {(answer.TAKEN_OVER, KNOB)}
+    assert {(each.source, each.whose) for each in kind.said} == {(answer.TAKEN_OVER, 2)}
     assert {(each.source, each.whose) for each in general.said} == {(answer.OWN, None)}
     assert kind.rested_on, "a change of the general one's words asks for a look at its drawing"
     assert kind.fingerprint() == general.fingerprint()
@@ -216,7 +225,7 @@ def test_a_part_said_by_several_sources_keeps_each_and_reads_as_one() -> None:
             Said("how-it-works", "It is pulled.", ELSEWHERE),
         ),
     )
-    assert several.by_part["how-it-works"] == "It turns. It is pulled."
+    assert several.outlined["how-it-works"] == "It turns. It is pulled."
     assert several.placed == (
         ("what el-002 is for", "Lets steam out."),
         ("how el-002 works", "It turns."),

@@ -165,13 +165,15 @@ def _as_it_stands(
     held: Holdings, request: Mapping[str, Any], element: Mapping[str, Any]
 ) -> dict[str, Any]:
     """The element `element` as a start on `request` keeps it: its number and the words it has
-    there, its own or taken over, which the page's outline shows (DEC-007 point 2), and its two
-    fingerprints."""
+    there, its own, taken over or of the research model, which the page's outline shows (DEC-007
+    point 2), and its fingerprints: of its place, and, where a drawing rests on them, of its
+    words."""
     words = sketch_element_words.of(held, request, element)
+    taken = {requests.WORDS: words.fingerprint().as_data()} if words.rested_on else {}
     return {
         **words.as_brought(),
         requests.FINGERPRINTS: {
-            requests.WORDS: words.fingerprint().as_data(),
+            **taken,
             requests.PLACE: element_fingerprints.of_place(element).as_data(),
         },
     }

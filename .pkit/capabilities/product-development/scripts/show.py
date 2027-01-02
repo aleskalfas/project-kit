@@ -81,6 +81,7 @@ from _lib.research import notes
 from _lib.sketches import sketch_lines, sketches
 from _lib.sketches.brings import sketch_brings_shown
 from _lib.sketches.kept_views import kept_view_lines
+from _lib.sketches.real_words import real_word_file, real_word_offers, real_word_since
 from _lib.sketches.requests import sketch_request_lines
 from _lib.sketches.reviews import sketch_picture_lines, sketch_review_lines
 
@@ -244,6 +245,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             _reviewed(ctx, found.held, request)
             for line in sketch_brings_shown.request_lines(found.held, request):
                 ctx.say(line)
+            _since(ctx, found.held, request)
     elif hit.kind in _LINES:
         for line in _LINES[hit.kind](found.held, record_id, hit.record):
             ctx.say(line)
@@ -260,6 +262,16 @@ def _request_of(held: Holdings, kind: str, record: Record) -> Record | None:
     if kind == ids.SKETCH_NAMESPACE:
         return sketches.request_of(held, sketches.latest(record.data))
     return record
+
+
+def _since(ctx: Context, held: Holdings, request: Record) -> None:
+    """What the research model says since of each real thing the sketch request `request` brought
+    words of (DEC-020 point 5)."""
+    if not (kept := real_word_file.of_request(held, request.data)):
+        return
+    research = real_word_offers.of_product(ctx.root, held, field_places.product_of(request))
+    for number, since in real_word_since.of_request(research, held, request.data).items():
+        ctx.say(f"  research says otherwise since of {kept[number].name}: {since.said}")
 
 
 def _reviewed(ctx: Context, held: Holdings, request: Record) -> None:

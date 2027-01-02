@@ -15,9 +15,11 @@ const annotations = given => items(given.map(each => item({ name: `Annotation ${
 const framesTold = given => items(given.map(each => [item({ name: `Frame ${each.number}` }, whole(each.words)),
   each.states.length > 0 && inside(items(each.states.map(({ element, words }) => thing(element, {}, whole(words)))))]));
 
-/* the elements a request calls real, each with the real thing it shows and the models meant */
-const realThings = given => items(given.map(each => thing(each.element, {}, whole(capital([each.thing, each.models].filter(Boolean).join(', '))),
-  each.used_thing && fieldTells(each.used_thing))));
+/* the elements a request calls real, each with the real thing it shows and the models meant, what the sketcher was given of the research model, and what that says otherwise since */
+const realThings = given => items(given.map(each => [thing(each.element, {}, whole(capital([each.thing, each.models].filter(Boolean).join(', '))),
+  each.used_thing && fieldTells(each.used_thing), each.since && note(`Research says otherwise since: ${each.since}`)),
+  each.lines.length > 0 && inside(items(each.lines.map(givenLine))),
+  each.dropped.length > 0 && inside(items(each.dropped.map(line => item({ name: 'Dropped by you' }, whole(capital(line.says))))))]));
 
 /* what a fact review left open, of the words or of the pictures, the worst first, each with the words of the sources it rests on */
 const leftOpen = given => items(given.map(each => [item({ name: capital(each.said) }, whole(each.words), each.why && note(each.why), each.despite && note('Drawn all the same: ', each.despite)),

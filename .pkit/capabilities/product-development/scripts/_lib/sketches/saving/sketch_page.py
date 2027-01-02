@@ -142,6 +142,6 @@ def outline_words(start: Mapping[str, Any]) -> dict[str, dict[str, str]]:
     """The words of each element that the start of a sketcher `start` brought, as they stood then,
     by its number as the page writes it (DEC-007 point 2)."""
     return {
-        ids.drawn_number(number): words.by_part
+        ids.drawn_number(number): words.outlined
         for number, words in sketch_element_words.brought(start).items()
     }

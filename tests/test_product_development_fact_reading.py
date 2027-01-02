@@ -45,6 +45,7 @@ from tests.product_development_reading import (
     read_out,
     said,
 )
+from tests.product_development_real import real, with_real_things
 from tests.product_development_review import reviewed
 from tests.product_development_viewer import FINISHED, Handed, Viewer
 from tests.product_development_world import DECIDED, World, check_findings, ok, snapshot
@@ -140,13 +141,15 @@ def a_request(here: World) -> str:
         *("--element", "barista", "scene", "Makes the coffee", DECIDED),
     )
     knob, barista = (f"{PRODUCT}--el-{each}" for each in ("001-steam-knob", "002-barista"))
+    things = {"Steam knob": {"purpose": ["Lets steam in"]}, "barista": {"purpose": ["Serves"]}}
+    with_real_things(here, PRODUCT, "manual", things)
     keep(here, {})
     reviewed(
         here,
         *("sketch_request_new", PRODUCT, "--slug", "knob", "--kind", "storyboard"),
         *("--serves", PRODUCT, "--question", "How was the steam set?"),
         *("--elements", knob, barista, "--shows", "how-it-was"),
-        *("--real", knob, "Steam knob", "--real", barista, "barista"),
+        *("--real", knob, real(PRODUCT, 1), "--real", barista, real(PRODUCT, 2)),
         *("--frame", "1", "It snaps open or shut", knob, "clicked shut"),
     )
     keep(here, PASSAGES)

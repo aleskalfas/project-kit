@@ -33,13 +33,18 @@ from _lib.real_use.places import field_places
 from _lib.records import kinds
 from _lib.records.elements import element_values, elements
 from _lib.records.shaping import shaping
+from _lib.research import sentences
 from _lib.research.facts import fact_passages, fact_reviews
 from _lib.research.facts.fact_findings import Quote
 from _lib.research.facts.fact_passages import Passage
 from _lib.research.facts.fact_verdicts import Claim
 from _lib.sketches import sketch_marks, sketch_versions, sketches
+from _lib.sketches.real_words import real_word_file, real_word_offers, real_word_since
+from _lib.sketches.real_words.real_word_file import KeptOf
+from _lib.sketches.real_words.real_word_since import Since
 from _lib.sketches.requests import sketch_element_words, sketch_real_things
 from _lib.sketches.requests import sketch_requests as requests
+from _lib.sketches.requests.sketch_element_words import ElementWords
 from _lib.sketches.reviews import (
     sketch_picture_reviews,
     sketch_proposal,
@@ -76,8 +81,10 @@ class Thing:
     that draw it, None among them for a drawing with none; what is `said` of it, and whether that
     was `reviewed`; what was `made_up`; whether it `is_an_idea` in a sketch of something real;
     whether its words `changed` since; its `origin`, None for one that has none to tell; what it
-    `acts` on and is acted on by, in a sketch of an idea; and whether it stands `inside`
-    another."""
+    `acts` on and is acted on by, in a sketch of an idea; whether it stands `inside`
+    another; `whose` words these are, where it takes them over from an element it is a kind of;
+    and, of a real thing whose words came from the research model, the lines the person `dropped`,
+    and what research says otherwise `since`, empty where it says the same."""
 
     number: int
     name: str
@@ -94,6 +101,9 @@ class Thing:
     origin: Origin | None
     acts: Acts
     inside: bool
+    whose: str = ""
+    dropped: tuple[str, ...] = ()
+    since: str = ""
 
     @property
     def key(self) -> str:
@@ -299,10 +309,23 @@ class _Reading:
             for each in (*self._notes, *requests.notes(self._request))
             if isinstance(number := each.get(requests.NUMBER), int)
         }
-        placed = layer_statements.of(proposal.claims, review, self._passages(), notes, real)
+        placed = layer_statements.of(
+            proposal.claims, review, self._passages(), notes, real, self._levels()
+        )
         return [
             (Stands(of.elements & real.keys(), of.frame), statement) for of, statement in placed
         ]
+
+    def _levels(self) -> dict[tuple[str, str], str]:
+        """What is open of each sentence the sketch has of a more general level, by its place and
+        its words."""
+        return {
+            (words.place(each), one_line(sentence)): each.known
+            for words in self._drawn_from.values()
+            for each in words.said
+            if each.level
+            for sentence in sentences.split(one_line(each.words))
+        }
 
     def _passages(self) -> dict[str, Passage]:
         try:
@@ -330,6 +353,7 @@ class _Reading:
             if rests is Rests.ORIGIN
             else {}
         )
+        kept, since = self._of_research()
         for number in dict.fromkeys(each.element for each in parts if each.element is not None):
             if number not in records:
                 continue
@@ -362,7 +386,27 @@ class _Reading:
                 else None,
                 acts=acts.get(number, Acts()),
                 inside=all(each.within for each in showing),
+                whose=self._whose(drawn, records),
+                dropped=tuple(one_line(each.says) for each in kept[number].dropped)
+                if number in kept
+                else (),
+                since=since[number].said if number in since else "",
             )
+
+    def _of_research(self) -> tuple[Mapping[int, KeptOf], Mapping[int, Since]]:
+        """What the sketch's request brought of each real thing, by its element's number, and what
+        the research model says otherwise since."""
+        kept = real_word_file.of_request(self._held, self._request)
+        if not kept:
+            return {}, {}
+        research = real_word_offers.of_product(self._root, self._held, self._product)
+        return kept, real_word_since.of_request(research, self._held, self._request)
+
+    def _whose(self, drawn: ElementWords, records: Mapping[int, Record]) -> str:
+        """The elements the words `drawn` are taken over from, by their names."""
+        numbers = dict.fromkeys(each.whose for each in drawn.said if each.whose in records)
+        named = (layer_acts.called(records[each].data) for each in numbers if each is not None)
+        return " and ".join(one_line(each).lower() for each in named)
 
     def _notes_on(self, number: int) -> Iterable[str]:
         for each in self._notes:
@@ -426,6 +470,8 @@ class _Reading:
         changed = [each.name.lower() for each in things if each.changed]
         if changed:
             yield f"The words of the {joined(changed)} changed since the sketch was drawn."
+        if since := [each.name.lower() for each in things if each.since]:
+            yield f"What research says of the {joined(since)} changed since the sketch was drawn."
         if rests is Rests.ORIGIN:
             yield from self._opens_on_origins(things, held_back)
             return

@@ -50,6 +50,9 @@ def to_pick_from(unsaid: Sequence[Offers]) -> str:
             f"    to take: {one_line(link.take)}",
             *(f"    {each.name}  {_statement(link, each)}" for each in offers.meant),
         ]
+        if offers.in_general:
+            lines.append("    of a more general level, each of which may be brought as it is:")
+        lines += [f"    {each.name}  {_statement(link, each)}" for each in offers.in_general]
         if offers.of_others:
             lines.append(
                 "    of other models, each only for a question those above leave open, "
@@ -214,7 +217,9 @@ def of_models(link: Link, offered: Offered) -> str | None:
         return None
     if of.models:
         named = "; ".join(map(one_line, of.names))
-        return named if offered.meant else f"{named}{_ANOTHER}"
+        if offered.meant:
+            return named
+        return f"{named}, {offered.known}" if offered.known else f"{named}{_ANOTHER}"
     return of.missing if of.asked else f"model {field_models.NOT_ASKED}"
 
 

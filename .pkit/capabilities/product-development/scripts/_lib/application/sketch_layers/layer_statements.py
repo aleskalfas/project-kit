@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Any
 
@@ -27,11 +27,12 @@ from _lib.sketches.reviews.sketch_reviews import Review
 
 #: The places of words in a proposal, as `sketch_proposal` writes them, that tell of which element,
 #: in which frame, or by which behaviour note they stand.
-_OF_AN_ELEMENT = re.compile(r"\b(?:what|how|of) el-0*(\d+)\b|^el-0*(\d+) in frame ")
+_OF_AN_ELEMENT = re.compile(r"\b(?:what|how|of|with) el-0*(\d+)\b|^el-0*(\d+) in frame ")
 _IN_A_FRAME = re.compile(r"(?:^| in )frame (\d+)$")
 _A_NOTE = re.compile(r"note (\d+)$")
-#: The places of the words a signal stands beside: what a thing is for, and what a frame says.
-_BESIDE = re.compile(r"(?:what el-\d+ is for|frame \d+)$")
+#: The places of the words a signal stands beside: what a thing is for, or that there was none of
+#: it, and what a frame says.
+_BESIDE = re.compile(r"(?:what el-\d+ is for|that there was none of el-\d+|frame \d+)$")
 
 #: Words that claim nothing: the sketch's question, and what a redraw was asked to change.
 _ASKS = re.compile(r"the question$|what to change(?: of el-\d+)?$")
@@ -95,6 +96,10 @@ class Stands:
 
 Placed = tuple[Stands, Statement]
 
+#: Of a sentence of the research model on a more general level, by where it stands and its words,
+#: what that leaves open, in prose.
+Levels = Mapping[tuple[str, str], str]
+
 
 def signal(said: Sequence[Statement], *, reviewed: bool) -> Signal:
     """The signal of a thing or a frame of which all of `said` is said: the bars of the words it
@@ -124,18 +129,31 @@ def of(
     passages: Mapping[str, Passage],
     notes: Mapping[int, frozenset[int]],
     things: Mapping[int, str],
+    levels: Levels | None = None,
 ) -> list[Placed]:
     """Each sentence of `claims`, the words a sketch was drawn from, that claims something, and
     each thing `review` says was left out and would mislead, with what it is of. `passages` are
     what research keeps, `notes` the elements each behaviour note involves, and `things` the name
-    of each real thing, by the number of the element that shows it."""
+    of each real thing, by the number of the element that shows it. A sentence of `levels` keeps its
+    signal and is in doubt, since it is known of no more than a more general level (DEC-021 point
+    4)."""
     judged = _Judged(review, passages)
+    general = levels or {}
     told: list[Placed] = [
-        (_stands(each.place, notes), judged.statement(each))
+        (_stands(each.place, notes), _of_its_level(judged.statement(each), each, general))
         for each in claims
         if not _ASKS.match(each.place)
     ]
     return [*told, *judged.left_out(things)]
+
+
+def _of_its_level(said: Statement, claim: Claim, levels: Levels) -> Statement:
+    """`said`, of `claim`, in doubt with what its level leaves open where that is a more general
+    one."""
+    known = levels.get((claim.place, said.words))
+    if known is None:
+        return said
+    return replace(said, doubtful=True, found=f"{said.found}. {capital(known)}")
 
 
 def _stands(place: str, notes: Mapping[int, frozenset[int]]) -> Stands:

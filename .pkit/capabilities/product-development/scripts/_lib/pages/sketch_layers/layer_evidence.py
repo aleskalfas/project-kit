@@ -86,7 +86,15 @@ def _of_thing(thing: Thing) -> str:
         else layer_signs.of_signal(thing.signal(None))
     )
     more = "".join(
-        [_words(thing), origin(thing, quotes=True), _acts(thing.acts), *said, made_up(thing)]
+        [
+            _words(thing),
+            whose(thing),
+            origin(thing, quotes=True),
+            _acts(thing.acts),
+            *said,
+            research(thing),
+            made_up(thing),
+        ]
     )
     back = (
         f'<a class="sketch-layers-way" href="#{DRAWING}" data-back="{thing.key}">'
@@ -105,6 +113,26 @@ def _words(thing: Thing) -> str:
     if thing.said or not thing.purpose:
         return ""
     return f'<p class="sketch-layers-said" dir="auto">{text(thing.purpose)}</p>'
+
+
+def whose(thing: Thing) -> str:
+    """Whose words `thing` has, where it takes them over from an element it is a kind of."""
+    if not thing.whose:
+        return ""
+    return _quiet(f"In the words of the {thing.whose}, which it is a kind of.")
+
+
+def research(thing: Thing) -> str:
+    """What the research model says of the real `thing` otherwise since the sketch was drawn, and
+    each line of it that the person left out."""
+    ends = "" if thing.since.endswith(".”") else "."
+    since = f"What research says of it changed since the sketch was drawn: {thing.since}{ends}"
+    return "".join(
+        [
+            _quiet(since) if thing.since else "",
+            *(_quiet(f"Left out by you: {each}") for each in thing.dropped),
+        ]
+    )
 
 
 def origin(thing: Thing, *, quotes: bool) -> str:
