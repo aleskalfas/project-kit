@@ -62,14 +62,15 @@ WITHHELD = {
 }
 
 #: The commands that start an agent and that point 6 lets the guide run on the person's yes: the
-#: second look at kept pictures, and the review of a sketch of a real thing (DEC-015) or of what is
-#: written of one (DEC-017).
+#: second look at kept pictures, and the review of a sketch of a real thing (DEC-015), of what is
+#: written of one (DEC-017), or of which model is one of which (DEC-021 point 2).
 STARTS_AN_AGENT = (
     "research look-again",
     "research read-passages",
     "sketch request judge",
     "sketch judge",
     "place judge",
+    "models judge",
 )
 
 #: A title the definition quotes, in straight or curly double quotes.

@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from tests import product_development_agents as agents
 from tests import product_development_world as pd
 from tests.in_process import route_pkit
 from tests.product_development_field_place import EVIDENCE, lay
@@ -374,3 +375,18 @@ def test_a_review_named_other_than_its_list_is_an_error(here: World) -> None:
     judged(here)
     (here.root / REVIEW).rename(here.root / REVIEW.replace(LIST, "odd"))
     assert [label for label, _ in errors(here)] == ["name"]
+
+
+def test_the_definition_says_how_to_judge_ties_in_the_form_the_command_reads() -> None:
+    """The brief sends the reviewer to that section, which names each verdict there is and the file
+    it opens, and shows an answer whose every key the command reads."""
+    section = agents.definition("product-fact-reviewer").split("## Judging ties\n")[1]
+    verdicts = pd.LIB["tie_reviews"].ON_A_TIE
+    assert [each for each in verdicts if f"`{each}`" not in section] == []
+    assert f"`{pd.LIB['tie_case'].FILE}`" in section
+    shown = json.loads(section.split("```json")[1].split("```")[0])
+    assert set(shown) == {"code", "ties", "addressing"}
+    for each in shown["ties"]:
+        assert set(each) == {"number", "verdict", "said-by", "why"}
+        assert each["verdict"] in verdicts
+        assert bool(each["said-by"]) == (each["verdict"] == "holds") != bool(each["why"])

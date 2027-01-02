@@ -666,6 +666,31 @@
                     }
                   }
                 },
+                "taken-over-by": {
+                  "description": "Where a brought kind of a more general element takes this part over from it: each such kind, in which the part is drawn too (DEC-021 point 4). The part's own file names the general element as what contains it.",
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "number",
+                      "from"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "number": {
+                        "description": "The kind, by its number.",
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "from": {
+                        "description": "The more general element that contains the part, by its number.",
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
+                  }
+                },
                 "fingerprints": {
                   "description": "The element's two fingerprints (DEC-008 point 7); of one whose words came from the research model, that of its place alone (DEC-020 point 5).",
                   "type": "object",

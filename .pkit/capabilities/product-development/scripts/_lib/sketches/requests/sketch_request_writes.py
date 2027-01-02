@@ -19,7 +19,7 @@ from _lib.common.reading import as_mapping
 from _lib.common.writes import Files, Refused
 from _lib.records import fingerprint, kinds, recording
 from _lib.records.acting import Context
-from _lib.records.elements import element_fingerprints, elements
+from _lib.records.elements import element_fingerprints, element_values, elements, taken_over
 from _lib.records.references import Refs
 from _lib.records.shaping import shaping, shaping_writes
 from _lib.records.shaping.shaping_writes import quoted
@@ -130,13 +130,17 @@ def started(
     and the kept views it is `offered`, each with its use. Raises Refused where the location no
     longer holds what it serves."""
     brought = requests.brought(held, product, data)
+    takers = taken_over.takers(held, product, brought)
     return shaping_writes.stamped(
         ctx,
         {
             requests.SKETCHER: sketcher,
             **_served_as_it_stands(held, data),
             requests.STYLE: _style(held, data) or style.fingerprint(),
-            requests.BROUGHT: [_as_it_stands(held, data, each.data) for each in brought.values()],
+            requests.BROUGHT: [
+                {**_as_it_stands(held, data, each.data), **_taken_over_by(takers.get(element_id))}
+                for element_id, each in brought.items()
+            ],
             **({requests.OFFERED: list(offered)} if offered else {}),
         },
     )
@@ -159,6 +163,20 @@ def _served_as_it_stands(held: Holdings, data: Mapping[str, Any]) -> dict[str, A
     hit = recording.found(held, named[0], kinds.SERVES.kinds)
     taken = fingerprint.of_record(shaping.SERVED_OF[hit.kind], hit.record.data)
     return {requests.SERVED: taken.as_data()}
+
+
+def _taken_over_by(takers: Iterable[tuple[str, str]] | None) -> dict[str, Any]:
+    """The elements that take over a part the start brings, each with the general one it is taken
+    over from, by their numbers; nothing where there are none. The sketcher draws the part inside
+    each (DEC-021 point 4)."""
+    named = [
+        {
+            requests.NUMBER: element_values.number(kind),
+            requests.TAKEN_FROM: element_values.number(general),
+        }
+        for kind, general in takers or ()
+    ]
+    return {requests.TAKEN_OVER_BY: named} if named else {}
 
 
 def _as_it_stands(

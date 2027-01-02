@@ -251,8 +251,12 @@ def test_each_word_of_a_file_the_definition_names_is_one_the_files_use() -> None
     assert "differs-from-pictures" in named & handed_back
     assert {"frames", "states"} <= named & asked
     marks = {pd.LIB["sketch_marks"].ELEMENT, pd.LIB["explorer_frames"].STATE}
+    of_an_element = words_of("element")
+    assert {"kind-of", "leaves-out"} <= named & of_an_element
+    assert {"said", "whose", "taken-over", "taken-over-by", "from"} <= named & asked
     of_the_page = {*marks, pd.LIB["sketch_faults"].REDRAWN}
-    assert named - asked - handed_back - brought - of_the_start - of_the_page == {"location"}
+    of_files = asked | handed_back | brought | of_an_element
+    assert named - of_files - of_the_start - of_the_page == {"location"}
 
 
 def test_the_time_the_definition_gives_a_save_covers_a_wait_for_another() -> None:

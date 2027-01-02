@@ -174,7 +174,7 @@ def test_dropping_says_what_it_changes_of_a_kind_too(here: World) -> None:
     invent(here, home)
     full = "takes after a real thing, nothing new named"
     whose = f"as {WHEEL}, which it is a kind of"
-    assert (f"Where `{home}` comes from then reads: {full}, {whose}, (after Brewing lever).") in ok(
+    assert (f"Where `{home}` comes from then reads: {full}, {whose} (after Brewing lever).") in ok(
         here, "element_invented_drop", home, *WHY, DECIDED
     )
     done = ok(here, "element_takes_after_drop", WHEEL, LEVER, *WHY, DECIDED)

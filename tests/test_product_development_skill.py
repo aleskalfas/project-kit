@@ -16,9 +16,10 @@ Held here:
 - **the most a review may cost, as the guide says it,** is what the commands say, and the sum
   its example names follows from that;
 - **the examples of `sketching.md` run as they stand,** those of a control that stops in between and
-  of something that runs among them, the first with the reading its words are judged by. So does the
-  one of `takes-after.md`, whose proposal shows all that its command has the sketcher given, and
-  stays as short as that part asks.
+  of something that runs among them, the first with the draft of what it writes down first and the
+  reading that its words are judged by. So do those of `two-models.md`, and so does the one of
+  `takes-after.md`, whose proposal shows all that its command has the sketcher given, and stays as
+  short as that part asks.
 
 How the guide speaks, and what it recommends, are words an agent follows, and no test holds them.
 """
@@ -51,6 +52,7 @@ DEPLOYED = REPO / ".claude" / "skills" / "product-development"
 SKETCHING = "sketching.md"
 REVIEWING = "fact-review.md"
 TAKING_AFTER = "takes-after.md"
+TWO_MODELS = "two-models.md"
 QUESTIONS = "questions-of-a-thing.md"
 #: The examples of `sketching.md` that show how something was, by their headings.
 STOPS_IN_BETWEEN = "Example: a control that stops in between"
@@ -66,13 +68,19 @@ APPOINT = "pkit agents appoint"
 
 #: The parts whose commands are held to what each takes, and the section of `fact-review.md` that
 #: says what a review costs.
-WALKED = (SKETCHING, REVIEWING, TAKING_AFTER)
+WALKED = (SKETCHING, REVIEWING, TAKING_AFTER, TWO_MODELS)
 COSTS = "What it costs"
 
-#: The commands of `sketching.md` that take no word of the person's: the pictures and the
-#: explorer, which write nothing of the product, and the end of a save, which judges nothing
-#: (DEC-007 point 8).
-WITHOUT_A_WORD = {("pictures",), ("explore",), ("sketch", "add")}
+#: The commands of these parts that take no word of the person's: the pictures, the explorer, the
+#: page with layers and a draft, which write nothing of the product, and the end of a save, which
+#: judges nothing (DEC-007 point 8).
+WITHOUT_A_WORD = {
+    ("pictures",),
+    ("explore",),
+    ("sketch", "show"),
+    ("place", "draft"),
+    ("sketch", "add"),
+}
 
 #: The section of the main file whose table says what may be sent, the command that builds a page of
 #: field pictures, and what it builds one of, by its arguments (DEC-010 points 6 and 10).
@@ -80,6 +88,8 @@ SENDING = "Sending the person a page"
 PICTURES_PAGE = ("research", "show-pictures")
 PICTURES_OF = ("report", "product", "exploration")
 
+#: A document a command of a fence is handed on its standard input.
+DRAFT = re.compile(r"<<'DRAFT'\n(.*?)^DRAFT$", re.MULTILINE | re.DOTALL)
 FENCE = re.compile(r"^ *```\n(?P<block>.*?)^ *```$", re.MULTILINE | re.DOTALL)
 SPAN = re.compile(r"`([^`\n]+)`")
 OPTION = re.compile(r"(?<![\w-])--[a-z][a-z-]*")
@@ -323,6 +333,16 @@ def test_the_most_the_question_for_a_place_names_is_the_sum_of_its_parts() -> No
     assert 100 * dollars + cents == reading + 2 * judging.cents
 
 
+def test_the_most_a_part_costs_is_that_of_its_runs_each_twice() -> None:
+    """The one place the sum stands at that the guide names with an outline."""
+    [asked] = re.findall(
+        r"takes two or three runs, each twice.*?: (\d+) dollars and (\d+) cents at the most",
+        _section(_text(REVIEWING), COSTS),
+    )
+    dollars, cents = map(int, asked)
+    assert 100 * dollars + cents == 3 * 2 * pd.LIB["fact_limits"].read().place_judging.cents
+
+
 # --- what is said of a field place ------------------------------------------------------------
 
 
@@ -449,6 +469,20 @@ def test_the_example_of_sketching_runs_as_it_stands(here: World) -> None:
     assert request.stem in (here.root / explorer).read_text(encoding="utf-8")
 
 
+def _quoted(**excerpts: str) -> dict[str, Any]:
+    """An evidence file whose records quote these `excerpts`, each by its source's slug."""
+    records = [
+        {
+            "id": slug.replace("_", "-"),
+            "source_url": f"https://{slug.replace('_', '-')}.example/page",
+            "fetched_at": "2026-12-01",
+            "excerpt": words,
+        }
+        for slug, words in excerpts.items()
+    ]
+    return {"schema_version": 1, "records": records}
+
+
 def _asked_in(heading: str) -> tuple[list[str], list[str]]:
     """What the last command under the example's `heading`, a request, is given, and the elements it
     names."""
@@ -471,52 +505,56 @@ def _requested(here: World, given: Sequence[str]) -> dict[str, Any]:
     assert given[-1] == DECIDED
     reviewed(here, "sketch_request_new", *given[:-1])
     home = f"{pd.LOCATION}/products/cafe"
-    [request] = (here.root / home).glob("cafe--rq-*[!w].yaml")
-    return kept(here, f"{home}/{request.name}")
+    slug = given[given.index("--slug") + 1]
+    return kept(here, f"{home}/cafe--rq-001-{slug}.yaml")
 
 
 @pytest.fixture
 def quoted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
-    """The café, with a passage that research quoted for it, and a stand-in for the agent that
+    """The café, with the passages that research quoted for it, and a stand-in for the agent that
     reads it."""
     root = pd.project(tmp_path / "repo")
     world = World(root, route_pkit(monkeypatch, pd.LIB["backbone"], Viewer(reads)))
     pd.started(world, "cafe")
-    manual = {
-        "id": "makers-manual",
-        "source_url": "https://example.org/manual",
-        "fetched_at": "2026-12-01",
-        "excerpt": "The knob stays at any opening you give it, half open too.",
-    }
-    evidence = {"schema_version": 1, "records": [manual]}
+    evidence = _quoted(
+        makers_manual="The knob stays at any opening you give it, half open too. Left opens it.",
+        restorers_page="The gauge shows the steam's strength. Stop at the red mark.",
+    )
     write(root, f"{pd.LOCATION}/products/cafe/evidence.yaml", evidence)
     return world
 
 
-#: The skill's examples call real things by plain names, which a request takes no longer: #4449,
-#: which writes the skill, names their used things, and then takes this away.
-NAMED_PLAINLY = pytest.mark.xfail(strict=True, reason="the skill's examples wait for #4449")
+def _written_first(here: World) -> str:
+    """Write down what the example of a control writes first, and give that place's id."""
+    example = _section(_text(SKETCHING), STOPS_IN_BETWEEN)
+    line = next(_fenced(example))
+    _, rest = _run(line)
+    [document] = DRAFT.findall(example)
+    ok(here, "place_draft", *shlex.split(rest.partition("<<")[0]), given=document)
+    return "cafe--fp-001-at-the-steam-knob"
 
 
-@NAMED_PLAINLY
 def test_the_example_of_a_control_that_stops_in_between_runs_as_it_stands(quoted: World) -> None:
-    """What it has read is what its words are judged by, thing for thing: a thing under another
-    name would refuse the judging. Its last frame is the moment the control is let go, at a value
-    neither frame before it shows, and says how what shows that value then stands."""
+    """Its real things are written down first, from the draft it shows, and what was read for that
+    place is what its words are judged by. Its last frame is the moment the control is let go, at a
+    value neither frame before it shows, and says how what shows that value then stands."""
     here = quoted
+    place = _written_first(here)
     given, named = _asked_in(STOPS_IN_BETWEEN)
     _in_the_tree(here, named)
-    reading, _ = _fenced(_section(_text(SKETCHING), STOPS_IN_BETWEEN))
+    _, reading, _ = _fenced(_section(_text(SKETCHING), STOPS_IN_BETWEEN))
     command, _ = _run(reading)
     words = shlex.split(reading)[len(PRODUCT.split()) + len(command) :]
     asked = here.run(REGISTERED[command], *words[:-1])
     assert (asked.code, words[-1]) == (3, DECIDED), "the yes answers the question that names a sum"
     ok(here, REGISTERED[command], *words)
+    ok(here, "place_write", "--unreviewed", place, DECIDED)
     assert isinstance(here.pkit, Viewer)
     here.pkit.answer = all_hold
     ok(here, "sketch_request_new", *given, "--judge")
     ok(here, "sketch_request_new", *given)
-    held = kept(here, f"{pd.LOCATION}/products/cafe/cafe--rq-001-steam-knob.yaml")
+    home = f"{pd.LOCATION}/products/cafe"
+    held = kept(here, f"{home}/cafe--rq-001-steam-knob.yaml")
     assert held["elements"] == [f"[element:{each}]" for each in named]
     assert held["shows"] == "how-it-was"
     stands = [
@@ -526,29 +564,86 @@ def test_the_example_of_a_control_that_stops_in_between_runs_as_it_stands(quoted
     for shown in (knob, gauge):
         assert len({frame[shown] for frame in stands}) == len(stands) == 3
 
+    _shown_all_that_is_given(here, held, STOPS_IN_BETWEEN)
 
-@NAMED_PLAINLY
-def test_the_example_of_something_that_runs_runs_as_it_stands(here: World) -> None:
-    """The place was written down first, so the till and the keys go by their ids there. The things
-    of the example before it stand in the tree already."""
+
+def _shown_all_that_is_given(here: World, held: Mapping[str, Any], heading: str) -> None:
+    """Each real thing of the request `held` brings a line, and the proposal under `heading` shows
+    the person each (DEC-020 point 5)."""
+    brought = kept(here, f"{pd.LOCATION}/products/cafe/{held['takes-after']}")["real"]
+    proposal = _said_to_them(_section(_text(SKETCHING), heading))[0]
+    given = [[_alike(line["words"]) for line in each["lines"]] for each in brought]
+    assert len(given) == len(held["real"]) and all(given)
+    assert [each for lines in given for each in lines if each not in _alike(proposal)] == []
+
+
+def test_the_example_of_something_that_runs_runs_as_it_stands(quoted: World) -> None:
+    """The place was written down first, so the till and the keys go by their ids there. What the
+    example before it wrote stands already."""
+    here = quoted
+    ok(here, "place_write", "--unreviewed", _written_first(here), DECIDED)
     given, named = _asked_in(RUNS)
     _in_the_tree(here, [*_asked_in(STOPS_IN_BETWEEN)[1], *named])
-    place = "cafe--fp-001-counter-at-closing"
-    things = [{"name": name, "purpose": "not-found"} for name in ("Till", "Keys")]
+    was_for = {"Till": "It held the money of the day.", "Keys": "They locked the café."}
+    things = [
+        {"name": name, "purpose": [{"words": words, "sources": ["makers-manual"]}]}
+        for name, words in was_for.items()
+    ]
     draft = json.dumps({"name": "The counter, at closing", "used-things": things})
     ok(here, "place_draft", "cafe", "--slug", "counter-at-closing", given=draft)
+    place = "cafe--fp-002-counter-at-closing"
     ok(here, "place_write", "--unreviewed", place, DECIDED)
 
     held = _requested(here, given)
     assert held["shows"] == "how-it-was"
-    till, keys, *baristas = (f"[element:{each}]" for each in named)
+    till, keys, *_ = (f"[element:{each}]" for each in named)
     assert held["real"] == [
         {"element": till, "used-thing": f"{place}--ut-001"},
         {"element": keys, "used-thing": f"{place}--ut-002"},
-        {"element": baristas[0], "thing": "evening barista"},
-        {"element": baristas[1], "thing": "night barista"},
     ]
     assert [each["number"] for each in held["frames"]] == [1, 2, 3]
+    _shown_all_that_is_given(here, held, RUNS)
+
+
+# --- the examples of both models --------------------------------------------------------------
+
+
+def test_the_examples_of_both_models_run_as_they_stand(here: World) -> None:
+    """From the outline of an old lamp, one part of it and the person's own, to a kind of that,
+    with the models the part names written between, as the text says."""
+    home = f"{pd.LOCATION}/products/lamp"
+    pd.started(here, "lamp")
+    evidence = _quoted(
+        repair_book="Turning the knob raised the wick.", makers_list="The small lamp has no knob."
+    )
+    write(here.root, f"{home}/evidence.yaml", evidence)
+    text = _text(TWO_MODELS)
+    documents = iter(DRAFT.findall(text))
+    for line in _fenced(text):
+        command, rest = _run(line)
+        if "<<" in rest:
+            if "models: [" in (document := next(documents)):
+                sorts = {"Lamps with a wick": "group", "Tall lamp": "type", "Small lamp": "type"}
+                models = [
+                    {"name": name, "slug": name.lower().replace(" ", "-"), "kind": kind}
+                    for name, kind in sorts.items()
+                ]
+                ok(here, "models_draft", "lamp", given=json.dumps({"models": models}))
+                ok(here, "models_write", "lamp", DECIDED)
+            ok(here, REGISTERED[command], *rest.partition(" <<")[0].split(), given=document)
+            if command == ("place", "draft") and "models: [" in document:
+                place = "lamp--fp-001-on-the-table"
+                ok(here, "place_write", "--unreviewed", place, DECIDED)
+        else:
+            ok(here, REGISTERED[command], *shlex.split(rest))
+
+    lamp, knob, _, plug, clip, _ = sorted((here.root / home).glob("lamp--el-*.yaml"))
+    assert kept(here, f"{home}/{knob.name}")["acts-on"]
+    kind = kept(here, f"{home}/{clip.name}")
+    assert kind["kind-of"] == f"[element:{lamp.stem}]"
+    assert kind["leaves-out"] == [f"[element:{plug.stem}]"]
+    came_from = kept(here, f"{home}/lamp--takes-after.yaml")
+    assert [len(came_from[key]) for key in ("links", "invented", "left-out")] == [3, 4, 1]
 
 
 # --- the example of what an idea takes after ------------------------------------------------------
@@ -567,9 +662,14 @@ _WRITTEN = {
     ],
     "went-wrong": [("It lost its colour in the wash.", "guild-rules")],
 }
+#: What is written of the coat, whose own lines its sketch is drawn from.
+_COAT = (
+    "She turned up the mended sleeve, and the owner felt the seam.",
+    "The owner paid once the seam lay flat.",
+)
 _QUOTED = {
-    "tailors-diary": "I sew red over the tear, outside, so that they see where it was mended.",
-    "guild-rules": "A fine coat takes thread of its hue, that none see it. Red runs in a wash.",
+    "tailors_diary": "I sew red over the tear, outside, so that they see where it was mended.",
+    "guild_rules": "A fine coat takes thread of its hue, that none see it. Red runs in a wash.",
 }
 
 
@@ -580,22 +680,14 @@ def mending(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     root = pd.project(tmp_path / "repo")
     world = World(root, route_pkit(monkeypatch, pd.LIB["backbone"], Viewer(reads)))
     pd.started(world, "bike-repair")
-    records = [
-        {
-            "id": slug,
-            "source_url": f"https://example.org/{slug}",
-            "fetched_at": "2026-12-01",
-            "excerpt": words,
-        }
-        for slug, words in _QUOTED.items()
-    ]
-    evidence = {"schema_version": 1, "records": records}
-    write(root, f"{pd.LOCATION}/products/bike-repair/evidence.yaml", evidence)
+    write(root, f"{pd.LOCATION}/products/bike-repair/evidence.yaml", _quoted(**_QUOTED))
     parts = {
         part: [{"words": words, "sources": [source]} for words, source in said]
         for part, said in _WRITTEN.items()
     }
-    draft = {"name": "The mender's table", "used-things": [{"name": "Red thread", **parts}]}
+    shown = [{"words": words, "sources": ["tailors-diary"]} for words in _COAT]
+    things = [{"name": "Red thread", **parts}, {"name": "Mended coat", "how-worked": shown}]
+    draft = {"name": "The mender's table", "used-things": things}
     slug = ("--slug", "menders-table")
     ok(world, "place_draft", "bike-repair", *slug, given=json.dumps(draft))
     ok(world, "place_write", "--unreviewed", MENDERS_TABLE, DECIDED)
@@ -619,7 +711,6 @@ def _alike(words: str) -> str:
     return words.strip(" .").casefold()
 
 
-@NAMED_PLAINLY
 def test_the_example_of_what_an_idea_takes_after_runs_as_it_stands(mending: World) -> None:
     """From the thread the tag takes after, to the sketch that shows a real coat as well, its words
     judged, to the person's answer once something that goes against theirs is written. The proposal
@@ -638,7 +729,7 @@ def test_the_example_of_what_an_idea_takes_after_runs_as_it_stands(mending: Worl
 
     home = f"{pd.LOCATION}/products/bike-repair"
     held = kept(here, f"{home}/bike-repair--rq-001-handing-back.yaml")
-    assert held["shows"] == "how-it-was" and len(held["real"]) == 3
+    assert held["shows"] == "how-it-was" and len(held["real"]) == 1
     [brought] = kept(here, f"{home}/{held['takes-after']}")["takes-after"]
     proposal = _proposed()
     said, _, rest = proposal.partition(GIVEN)
@@ -649,6 +740,7 @@ def test_the_example_of_what_an_idea_takes_after_runs_as_it_stands(mending: Worl
     [unanswered] = [each for each in brought["lines"] if "nothing" in each]
     assert len(shown) == len(given) + 1
     assert shown[-1].endswith(unanswered["nothing"].replace("-", " "))
+    assert [each for each in _COAT if _alike(each) not in _alike(proposal)] == []
     against = _WRITTEN["how-worked"][1][0]
     assert _alike(against) in rest.casefold() and _alike(against) not in given
 

@@ -20,7 +20,9 @@ The one place that holds the numbers you say:
 | All that research quoted is read for the real things, once | 10 to 30 cents up to a hundred quotes, and then about 20 cents and half a minute for each hundred | what the command prints |
 | The words of a sketch are judged, mostly twice | 10 cents and half a minute for a small sketch, 40 cents and a minute and a half for a storyboard of 50 sentences, each time | 65 cents each time |
 | Its finished pictures are judged | 12 cents and 20 seconds | 70 cents, and 6 more for each picture |
-| A place you wrote down is judged, mostly twice | not measured yet: say so, and name the most | 65 cents for each run, and the command says how many runs |
+| A place you wrote down is judged, mostly twice; or which model is one of which (`field-models.md`, step 1) | not measured yet: say so, and name the most | 65 cents for each run, and the command says how many runs |
+
+**A part of about a dozen things** takes two or three runs, each twice, since you mend once: 3 dollars and 90 cents at the most, and the reading beside it.
 
 **Give each command its time.** Its question names how many minutes it may take, and the reading's names those of all its calls. Give it as many, since a harness may end a command nobody watches sooner, or have it go on by itself:
 
@@ -39,7 +41,7 @@ Ask once the missing things are written, before the first review of the session:
 
    With 60 quotes, that sentence says about 50 cents, and two or three minutes.
 
-**For a place you wrote down,** ask the same way. Add up the most for the reading, and for the runs that judge it, each twice, since you mend once. A small place takes one run, and a dozen things take two or three. With 45 cents at the most for the reading, and one run that judges, say:
+**For a place you wrote down,** ask the same way. Add up the most for the reading, and for the runs that judge it, each twice, since you mend once. A small place takes one run. With 45 cents at the most for the reading, and one run that judges, say:
 
 > Before you keep this, I would have another agent hold it against the 60 quotes your research kept. It can cost 1 dollar and 75 cents at the most, and takes a few minutes. The quotes and my words go to the model's provider again. Your yes holds for this whole session, for sketches too, but for reading more later, or for a place that costs more. Shall I?
 
@@ -57,7 +59,7 @@ The sketch waits, and a later yes takes it up. Offer the pictures only where res
 pkit product research read-passages <product> --thing "<real thing>" "<what it is for>" worked|runs|neither [--thing ...]... --person-decided
 ```
 
-- **Name each real thing of the sketch** as its request will: by the plain name `--real` gives, or by the name of the used thing it stands for. The command without `--thing` lists the names read before. Take one of those where it is the same thing, since another name costs another reading.
+- **Name each real thing of the sketch** by the name of the used thing it stands for. What was read for its field place serves the sketch too. The command without `--thing` lists the names read before. Take one of those where it is the same thing, since another name costs another reading.
 - **What it is for claims nothing** of how it was. The agent must not learn what you mean to say.
 - **The questions that fit it,** one set or more, as `questions-of-a-thing.md` says.
 - **Where it prints a line to run again,** run that word for word if it carries `--goes-on`. Else it takes a new yes: go on without, and offer it where a gap matters.
@@ -76,7 +78,8 @@ Open the passage behind each thing it found, in the product's `evidence.yaml`, b
 
 - **Something left out that would mislead:** show it, such as a frame where the tap stands half open, or the call that has the dancers change partners.
 - **More than the source says, or something else:** say what the passage says.
-- **Known of another model alone:** name that model in the words.
+- **Known of another model alone,** or only of a wider sort: say so in the words, as in "lamps with a wick in general".
+- **What the research model says,** which the sketcher is given of a real thing, is mended at its field place, by a change to it, and then asked again. Or have the line dropped, on their word.
 - **No source:** leave it out, and name it as not found.
 - **Two sources that disagree:** leave it for the person, who says which one the sketch follows.
 - **The passage does not say what was found:** keep your words, and tell the person why.
@@ -133,6 +136,8 @@ pkit product place judge <place> --person-decided
 | You say more than the source | Say what the passage says, such as "on damp days" for "every day" |
 | The source says something else | Say what it says |
 | It is known of another model, or another place | Name that one, by its model or under `holds-for` |
+| Its source speaks of one, and you said it of all such things, or the other way round | Move it to the model its source speaks of |
+| No passage you cite means a thing you named | Take that name off under `used-things`. The line stays |
 | You left something out | Write it down, where it belongs |
 | You marked as *not found* what a passage says | Write it down in place of the mark |
 | Two sources disagree | Write down both, each with its source, and choose neither |
@@ -152,6 +157,7 @@ pkit product place judge <place> --as-it-stands --person-decided
 ```
 
 - **Offer it before something rests on the place,** a sketch or an idea that takes after one of its things, where `pkit product status` says that something there was not reviewed, or `show` names passages added since: "Nobody has checked what we wrote of the mender's table. I would have that done before I draw from it. Shall I?" Recommend it, once for each place. A no holds.
+- **It judges only what nobody judged yet,** such as which sort a line is of, in a place written before that was asked. What was judged stays.
 - **Nothing changes by it** but how sure each line is said to be. Show what it found as for a draft. What you mend is a change to the place (`field-places.md`, step 7). What they keep all the same takes their why, by `place write` with no draft.
 
 **They want no review.** Say once what they give up, and do not press them. Then show each statement beside its passage, as `field-places.md` says in its step 4 under "Where nobody reviewed it". Their word goes into `place write` as `--unreviewed`. It holds for that place as it now stands, and each line then reads *not reviewed*.

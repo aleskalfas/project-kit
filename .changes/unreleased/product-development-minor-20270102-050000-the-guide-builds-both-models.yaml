@@ -1,0 +1,29 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  The product guide now builds your own thing with you from a real one (#4449).
+  Say you own an old oil lamp and want a lamp of your own. The guide first lists
+  the old lamp's parts by name, and you pick one. It writes down how that part
+  was, with its sources, such as that turning the knob raised the wick. Then it
+  asks about yours: what you take over, what is new, and what you leave out on
+  purpose. You see it all as one list and say one yes. Where you did not say
+  where something comes from, it reads *not said yet*, and is never guessed.
+
+
+  A real thing is now always written down before a sketch shows how it was. Say
+  no to that, and the guide gives you the sources in words, and asks for no such
+  sketch. What an agent wrote is checked by another: also whether a line speaks
+  of a whole kind or of one, which things it means, and, with `pkit product
+  models judge`, which model is one of which. On a phone, a sketch comes with
+  boxes that say what each thing rests on.
+
+
+  Ask for a sketch of a lamp that is a kind of your table lamp, and the request
+  now tells the sketcher which parts it takes over, and that they are drawn
+  inside it.
+
+
+  The README tells all of it in "The two models" and "A sketch with its layers",
+  with what none of it secures. A product from before goes on as it was.

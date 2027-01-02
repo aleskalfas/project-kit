@@ -63,6 +63,8 @@ Each is the person's judgement, asked one at a time, with your recommendation, a
 
 A *variation* is one way of carrying the product's idea out, in a sentence or two (point 4). It shares every skeleton point, adds shaping points of its own, and may replace a skeleton point by one of its own. Propose a variation where the person weighs two ways of doing the product that differ in more than one answer; one differing answer is a shaping point's options.
 
+**Ask first whether both will exist in the finished product,** as `two-models.md` says under "Two alike: kinds, or variations". Where they will, they are kinds of one thing, and no variations.
+
 ```
 pkit product shaping variation new <product> --slug <slug> --idea "<idea>" --person-decided
 ```
@@ -106,8 +108,8 @@ pkit product shaping variation split-off <id> --product <new product> --why "<wh
 
 Before you ask, tell the person what the new product takes and what it leaves:
 
-- **It takes** the variation's whole skeleton, renumbered as its own skeleton points, each naming the one it came from; copies of the intended experience, the qualities and the factors as they stand; copies of every element as it stands, those only the original's other variations use included, which the person may retire in the new product; and a record of where it came from.
-- **It leaves** the principle uses, the product choices, the research notes, the explorations and their reports, the field places with their reviews, and the list of its field's models with the original.
+- **It takes** the variation's whole skeleton, renumbered as its own skeleton points, each naming the one it came from; copies of the intended experience, the qualities and the factors as they stand; copies of every element as it stands, those only the original's other variations use included, which the person may retire in the new product; what was said to be invented, or new in something; the name of each real thing its elements take after, as text; and a record of where it came from.
+- **It leaves** the principle uses, the product choices, the research notes, the explorations and their reports, the field places with their reviews, the list of its field's models, and what was left out on purpose, with the original.
 - **Its factors start again as assumed:** the person judges each study again for the new product, as `context-and-experience.md` says.
 - **A variation set aside splits as it stood when it was set aside,** so nothing the product settled or set aside since reaches the new product.
 
