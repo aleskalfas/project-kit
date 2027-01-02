@@ -54,7 +54,7 @@ The check's reach says so ([visual-communication:DEC-063-where-a-check-measures]
 
 **Why a path among the families.** A new top group would break the foundations, which are released ([visual-communication:DEC-025-picture-files] point 10).
 
-**Why contrast is measured on the plain colour.** What lies behind glass is often a picture, over which no check measures a text, and no check computes a blur. The plain colour is what print and a browser that cannot blur show, so a text must read on it in any case. The cost: a text that reads there and fades on the glass passes the check, and is left to the reviewer.
+**Why contrast is measured on the plain colour.** What lies behind glass is often a picture, over which no check measures a text, and no check computes a blur. The plain colour is what print and a browser that cannot blur show, so a text must read on it in any case. The cost: a text that fades on the glass passes the check.
 
 **Why an option of the button.** A component token cannot stand for a part painted from its colour family ([visual-communication:DEC-035-component-tokens] point 3), and a family of glass would join those that tell concepts apart.
 
@@ -75,7 +75,7 @@ The check's reach says so ([visual-communication:DEC-063-where-a-check-measures]
   - **[visual-communication:DEC-091-written-token-files] point 5** gains a bullet: "**The blur and the tint of glass** are left out, reported as approximated by the plain colour" (point 3).
   - **DEC-095's Implications,** "Left to later records", adds after the sentence on a box's shadow: "So is the blur of glass" (point 1).
   - **[visual-communication:DEC-097-svg-drawings]'s Alternatives considered,** "The engine learns masks, noise, blur and blending", adds: "So does glass" (point 3).
-- **Read, and left as they stand:** DEC-020 points 4 and 6, and [visual-communication:DEC-037-text-the-page-hides], since they read a box of glass as they read any layer. So is DEC-001 point 6, which already gives a state its look through roles of any kind.
+- **Read, and left as they stand:** DEC-020 points 4 and 6, and [visual-communication:DEC-037-text-the-page-hides], since they read a box of glass as they read any layer. So are DEC-001 point 6, which gives a state its look through roles of any kind, and [visual-communication:DEC-098-box-shadow]'s Context, which tells what stood before glass.
 - **The seam's version rises once** (DEC-005 point 8), together with [visual-communication:DEC-099-made-scenes] where both ship in one release.
 - **The Task that builds the first 3D scene's page builds it,** with the two options, the capability's pages and a `minor` changeset.
 - **Revisit this record** if a brand needs a second glass, or a design with glass is handed to code.
