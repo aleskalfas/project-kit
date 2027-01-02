@@ -18,9 +18,11 @@ as it now stands, which the question shows. It says so where the file names an e
 or a model that no commit holds yet, since it is then committed no earlier than they are.
 
 Refused, writing nothing: an element or a used thing the product does not hold, an element retired,
-a used thing set aside or whose place is, a model the product's list lacks or that is set aside, and
-a second link of the element to the thing. The element's id is read by its number. The person's
-word: asked at a terminal, needed off one."""
+a used thing set aside or whose place is, a model the product's list lacks or that is set aside, a
+second link of the element to the thing, and, for an element of the product, a used thing the
+product leaves out on purpose, and an element said to be invented, with nothing new named (DEC-020
+point 3). The element's id is read by its number. The person's word: asked at a terminal, needed off
+one."""
 
 from __future__ import annotations
 
@@ -68,9 +70,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     take = takes_after_writes.WORDS.given(args)["take"]
     with element_writes.acting_on(ctx, args.element) as acted:
         planned = takes_after_writes.new(ctx, acted, str(args.thing), args.models, take)
-        waits = takes_after_commits.lines(
-            ctx.root, acted.held, acted.product, planned.record.rel, planned.links
-        )
+        waits = takes_after_commits.of_file(ctx.root, acted.held, acted.product, planned.record)
         acting.act(
             ctx,
             acted.files,

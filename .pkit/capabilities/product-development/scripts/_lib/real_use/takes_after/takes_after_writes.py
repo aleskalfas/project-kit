@@ -17,16 +17,19 @@ from _lib.common.model import Holdings, Record
 from _lib.common.reading import as_list, as_mapping
 from _lib.common.writes import Files, Refused
 from _lib.real_use.models import field_model_writes
+from _lib.real_use.origins import origin_clash, origins
 from _lib.real_use.places import used_thing_named
 from _lib.real_use.takes_after import (
     field_open,
     field_said,
+    links_file,
     takes_after,
     takes_after_answers,
     takes_after_contested,
 )
 from _lib.real_use.takes_after.field_open import OpenQuestion
 from _lib.real_use.takes_after.field_said import Field, OfAThing, Said
+from _lib.real_use.takes_after.links_file import LinksFile
 from _lib.real_use.takes_after.takes_after import Differs, Link
 from _lib.records import words
 from _lib.records.acting import Context
@@ -70,21 +73,20 @@ class _Kept:
     """The file of links of the product acted on, as it stands, or as it starts, with its links and
     what the product keeps of its field."""
 
-    record: Record
-    started: bool
+    file: LinksFile
     links: tuple[Link, ...]
     field: Field
 
     @property
     def entries(self) -> list[Mapping[str, Any]]:
-        return [as_mapping(each) for each in as_list(self.record.data.get(takes_after.LINKS))]
+        return self.file.entries(takes_after.LINKS)
 
 
 def new(ctx: Context, acted: Acted, thing_id: str, models: Sequence[str], take: str) -> Planned:
     """The new link of the element `acted` to the used thing `thing_id`, of `models`, each given by
     its id or its name, or of the thing in general. Raises Refused for an element retired, a used
-    thing or a model the product does not hold, or that is set aside, and a second link of the
-    element to the thing."""
+    thing or a model the product does not hold, or that is set aside, a second link of the element
+    to the thing, and as `origin_clash.a_link` does."""
     if elements.is_retired(acted.record.data):
         raise Refused(f"the element `{acted.id}` is retired, and no new link names one")
     kept = _kept(acted)
@@ -94,6 +96,8 @@ def new(ctx: Context, acted: Acted, thing_id: str, models: Sequence[str], take: 
             f"the element `{acted.id}` takes after `{thing.id}` already: change what to take, "
             f"`pkit product element takes-after change`"
         )
+    keeps = origins.read(acted.held, kept.file.record.data, kept.field)
+    origin_clash.a_link(keeps, acted.id, _number(acted), acted.record.data, thing.id)
     meant = _models(kept.field, models)
     says = kept.field.says(thing.id)
     entry = {
@@ -149,32 +153,20 @@ def dropped(ctx: Context, acted: Acted, thing_id: str, why: str) -> Planned:
 def _kept(acted: Acted) -> _Kept:
     held, product = acted.held, acted.product
     field = field_said.of_product(acted.files.root, held, product)
-    list_id = ids.takes_after_id(product)
-    record = held.of_kind(ids.TAKES_AFTER_NAMESPACE).get(list_id)
-    if record is not None:
-        return _Kept(record, False, takes_after.read(held, record.data, field), field)
-    started = {"pkit_schema": layout.TAKES_AFTER, "schema_version": 1, "id": list_id}
-    rel = layout.product_record_path(acted.files.location, product, list_id)
-    return _Kept(Record(rel, started), True, (), field)
+    file = links_file.of(held, product)
+    return _Kept(file, takes_after.read(held, file.record.data, field), field)
 
 
 def _planned(acted: Acted, kept: _Kept, index: int, entry: Mapping[str, Any]) -> Planned:
     """The file of links with `entry` as its link at `index`, a new one after the last, put into the
     write."""
-    entries = kept.entries
-    entries[index : index + 1] = [entry]
-    data = {**kept.record.data, takes_after.LINKS: entries}
-    rel = kept.record.rel
-    if kept.started:
-        acted.files.put_new(rel, data)
-    else:
-        acted.files.put(rel, data)
-    links = takes_after.read(acted.held, data, kept.field)
+    record = kept.file.put(acted.files, takes_after.LINKS, index, entry)
+    links = takes_after.read(acted.held, record.data, kept.field)
     before = kept.links[index] if index < len(kept.links) else None
     after = links[index]
     thing_id = after.thing.id
     says, kept_open = kept.field.says(thing_id), field_open.questions(kept.field, thing_id)
-    return Planned(Record(rel, data), links, before, after, says, kept_open)
+    return Planned(record, links, before, after, says, kept_open)
 
 
 def _index(links: Sequence[Link], acted: Acted, thing_id: str) -> int | None:

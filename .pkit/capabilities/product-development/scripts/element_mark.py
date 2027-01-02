@@ -14,7 +14,9 @@ product clears what the element stood for, which its history keeps, with the mar
 and the moment; a move to scene may say what it stands for, and its question names what it stood for
 before. No fingerprint covers a mark, so nothing needs a look, and the command lists the sketches
 that show the element. Refused for an element the location
-does not hold, a mark it has already, and a move to product given what it stands for. The person's
+does not hold, a mark it has already, a move to product given what it stands for, and one of an
+element that takes after what the product leaves out, or that is said to be invented, with nothing
+new named, and takes after something (DEC-020 point 3). The person's
 word: asked at a terminal, needed off one."""
 
 from __future__ import annotations
@@ -26,8 +28,10 @@ from datetime import date, datetime
 from typing import Any
 
 from _lib.application import running
+from _lib.common import ids
 from _lib.common.reading import as_mapping
 from _lib.common.writes import Refused
+from _lib.real_use.origins import origin_clash, origins
 from _lib.records import acting, kinds
 from _lib.records.acting import Context
 from _lib.records.elements import element_writes, elements
@@ -67,6 +71,10 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         element_writes.scene_only(args.mark, stood)
         fields = {elements.MARK: args.mark, elements.STANDS_FOR: stood}
         changed = element_writes.changed(ctx, before, fields, why)
+        number = ids.read_numbered(acted.id)
+        assert number is not None
+        keeps = origins.kept(ctx.root, acted.held, acted.product)
+        origin_clash.marked_product(keeps, acted.id, number.number, changed)
         element_writes.write(
             ctx,
             acted,

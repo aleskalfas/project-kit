@@ -15,8 +15,10 @@ matched before the split is taken again over the copies, so the split makes noth
 did not before. Principle uses, product choices, research notes, explorations and their reports,
 field places (DEC-012 point 4), the list of its field's models (DEC-014), what its elements take
 after, which names them (DEC-016 point 4), and sketch requests and sketches, which serve the
-original's shaping points, stay with the original. How its sketches look and the page of a kept
-view are no records, and the command that splits copies them (`sketch_style`, `view_writes`)."""
+original's shaping points, stay with the original, and so does what was left out on purpose
+(DEC-020). The name of each real thing an element takes after, and what is invented, the command
+that splits writes (`kept_name_writes`). How its sketches look and the page of a kept view are no
+records, and it copies them (`sketch_style`, `view_writes`)."""
 
 from __future__ import annotations
 

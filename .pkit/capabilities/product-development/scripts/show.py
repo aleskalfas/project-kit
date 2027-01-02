@@ -16,22 +16,27 @@ from the choices that name it; a product choice, with what it rests on and wheth
 exploration, with its task, its purpose, what it follows from and its reports, each waiting or not;
 a field place, with its account, its used things and its questions, each statement with how sure it
 is, worked out from the place's fact review (DEC-017 point 5), and the passages it rests on, or one
-used thing of it (DEC-012 points 1 and 2), with what it is a piece of and what acted on it (DEC-020
-points 1 and 2); the list of a field's models, or one of them, with its ties, all that is known of
-it, control by control, what is known of other models and whose it is, and what is missing (DEC-014
-points 1 to 4; DEC-021 points 1 and 2); what the elements of a product take after,
-each link with what it keeps of the field, an element listing its own and a used thing those that
-take after it (DEC-016 point 1); or a research note or a report, with
+used thing of it (DEC-012 points 1 and 2), with what it is a piece of, what acted on it and whether
+the product leaves it out on purpose (DEC-020 points 1 to 3); the list of a field's models, or one
+of them, with its ties, all that is known of it, control by control, what is known of other models
+and whose it is, and what is missing (DEC-014 points 1 to 4; DEC-021 points 1 and 2); what the
+elements of a product take after, each link with what it keeps of the field, an element listing its
+own and a used thing those that take after it (DEC-016 point 1), and what is invented, left out on
+purpose, or kept by name since a split (DEC-020 point 3); or a research note or a report, with
 its findings, and a report's leads and pictures, each it keeps with all that is said of it, whose
 word that is, its file, whether opening it waits for the person's word, and whether it is in the
 project (DEC-005 points 1 to 3; DEC-010 points 6 and 8); a shaping point, with its question,
 options, states and what informs it; a variation, with its states and its whole skeleton, each
 shaping point marked shared, replaced or its own; the record of where a product split off from a
 variation came from (DEC-006 points 2 to 6); an element, with its former names, its mark and what it
-stands for, its purpose, how it works, its container and what it contains, its history, the shaping
-points and product choices that name it, and the sketch requests that do, each with its behaviour
+stands for, its purpose, how it works, what it acts on and what acts on it, where it comes from
+(DEC-020 point 3), its container and what it contains, what it is a kind of, whose each of its words
+and parts is, and its own kinds (DEC-021 point 3), its history, the shaping points and product
+choices that name it, and the sketch requests that do, each with its behaviour
 notes naming it, found by its number whatever name the id gives, and each sketch and part that shows
-it (DEC-007 points 3 and 4), a product showing its element tree; a sketch request, with what it asks
+it (DEC-007 points 3 and 4), a product showing its element tree, what
+acts on what, each kind with what differs, where each element comes from and what it leaves out on
+purpose; a sketch request, with what it asks
 for, the version it redraws among it, whether it shows how it was, with each real thing, or an
 idea (DEC-015 point 1), what it brings of the real things its elements take after (DEC-016 point
 2), its states and each start of a sketcher on it (DEC-007 point 5), a product showing its open
@@ -63,13 +68,14 @@ from _lib.common.writes import Refused
 from _lib.pictures import labelled_picture, project_picture_lines
 from _lib.real_use import field_picture_lines, kept_pictures
 from _lib.real_use.models import field_comparison, field_model_lines, field_models
+from _lib.real_use.origins import origin_lines, origins
 from _lib.real_use.places import (
     field_place_lines,
     field_place_sureness,
     field_places,
     used_thing_ends,
 )
-from _lib.real_use.takes_after import takes_after, takes_after_lines, takes_after_look_lines
+from _lib.real_use.takes_after import takes_after_lines, takes_after_look_lines
 from _lib.records import confirmation, fingerprint, kinds, support, uses
 from _lib.records.acting import Context
 from _lib.records.elements import element_lines
@@ -109,11 +115,13 @@ def _element_lines(root: Path, held: Holdings, element_id: str, record: Record) 
     name it, its kept views and the sketches that show it."""
     current = str(record.data["id"])
     product, number = field_places.product_of(record), ids.read_numbered(current)
-    links = takes_after.of_product(root, held, product)
+    keeps = origins.kept(root, held, product)
     asked = takes_after_look_lines.of_product(root, held, product)
+    own = number.number if number is not None else 0
     return [
         *element_lines.element_lines(held, element_id, record),
-        *takes_after_lines.of_element(links, number.number if number is not None else 0, asked),
+        *origin_lines.of_element(held, keeps, record),
+        *takes_after_lines.of_element(keeps.links, own, asked),
         *sketch_request_lines.naming_lines(held, current),
         *kept_view_lines.of_element(held, current, "  "),
         *sketch_lines.showing_lines(held, current, "  "),
@@ -225,9 +233,11 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             ctx.say(line)
     elif hit.kind == ids.TAKES_AFTER_NAMESPACE:
         product = field_places.product_of(hit.record)
-        links = takes_after.of_product(ctx.root, found.held, product)
+        keeps = origins.kept(ctx.root, found.held, product)
         asked = takes_after_look_lines.of_product(ctx.root, found.held, product)
-        for line in takes_after_lines.of_file(record_id, links, asked):
+        for line in takes_after_lines.of_file(record_id, keeps.links, asked):
+            ctx.say(line)
+        for line in origin_lines.of_file(keeps):
             ctx.say(line)
     elif hit.kind in _WITH_THE_FIELD:
         read_by = field_places.around(ctx.root, found.held, field_places.product_of(hit.record))
@@ -338,6 +348,9 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     for line in field_model_lines.product_lines(models, "  "):
         ctx.say(line)
     for line in element_lines.product_lines(held, product, "  "):
+        ctx.say(line)
+    keeps = origins.kept(ctx.root, held, product)
+    for line in origin_lines.of_product(held, product, keeps, "  "):
         ctx.say(line)
     for line in sketch_request_lines.open_lines(held, product, "  "):
         ctx.say(line)
@@ -451,10 +464,11 @@ def _used_thing(ctx: Context, found: record_lines.Seen, used: ids.UsedThing) -> 
     if place is None or not lines:
         raise Refused(f"`{found.where.path}/` holds no used thing `{used_id}`")
     comparison = field_comparison.of_product(ctx.root, found.held, used.product)
-    links = takes_after.of_product(ctx.root, found.held, used.product)
+    keeps = origins.kept(ctx.root, found.held, used.product)
     lines += used_thing_ends.lines(places, sureness, used_id, "  ")
     lines += field_model_lines.control_lines(comparison, used_id, "  ")
-    lines += takes_after_lines.of_used_thing(links, used_id, "  ")
+    lines += takes_after_lines.of_used_thing(keeps.links, used_id, "  ")
+    lines += origin_lines.of_used_thing(keeps, used_id, "  ")
     for line in lines:
         ctx.say(line)
     ctx.say(f"  file: {place.rel}")

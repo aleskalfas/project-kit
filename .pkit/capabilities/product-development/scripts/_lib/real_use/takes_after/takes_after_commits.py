@@ -1,4 +1,5 @@
-"""What a product's file of links names that another file holds: elements, used things and models.
+"""What a product's file of links names that another file holds: elements, used things and models,
+those named by what is invented and what is left out on purpose among them (DEC-020 point 3).
 The commands that write it say where such a file is not committed yet, since the file of links then
 waits with it (product-development DEC-016 point 1)."""
 
@@ -8,10 +9,13 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from _lib.common import ids
-from _lib.common.model import Holdings
+from _lib.common.model import Holdings, Record
 from _lib.common.plain_text import one_line
 from _lib.real_use.models.field_models import Mention
+from _lib.real_use.origins import origins
+from _lib.real_use.origins.origins import Kept
 from _lib.real_use.places import uncommitted
+from _lib.real_use.takes_after import field_said
 from _lib.real_use.takes_after.takes_after import Link
 
 
@@ -29,15 +33,25 @@ def lines(
     return uncommitted.lines(root, rel, _named(held, product, tuple(links)), beside)
 
 
-def _named(held: Holdings, product: str, links: tuple[Link, ...]) -> dict[str, dict[str, str]]:
-    """What `links` name: by the file that holds it, each id with its name."""
+def of_file(root: Path, held: Holdings, product: str, record: Record) -> list[str]:
+    """What to say of the files that `record`, the file of links of `product` as a command leaves
+    it, goes into one commit with, by all it names. Raises Refused as `lines` does."""
+    keeps = origins.read(held, record.data, field_said.of_product(root, held, product))
+    return uncommitted.lines(root, record.rel, _named(held, product, keeps.links, keeps))
+
+
+def _named(
+    held: Holdings, product: str, links: tuple[Link, ...], keeps: Kept | None = None
+) -> dict[str, dict[str, str]]:
+    """What `links`, and the rest of what the file of links `keeps`, name: by the file that holds
+    it, each id with its name."""
     named: dict[str, dict[str, str]] = {}
-    for each in links:
-        element = held.element(each.element_id) if each.element_id is not None else None
-        if element is not None and each.element_id is not None:
-            named.setdefault(element.rel, {})[each.element_id] = each.element_id
+    for element_id in _elements(links, keeps or Kept()):
+        element = held.element(element_id)
+        if element is not None:
+            named.setdefault(element.rel, {})[element_id] = element_id
     places = held.of_kind(ids.FIELD_PLACE_NAMESPACE)
-    for thing in _things(links):
+    for thing in _things(links, keeps or Kept()):
         used = ids.read_used_thing(thing.id)
         if used is not None and used.place in places:
             found = named.setdefault(places[used.place].rel, {})
@@ -49,9 +63,17 @@ def _named(held: Holdings, product: str, links: tuple[Link, ...]) -> dict[str, d
     return named
 
 
-def _things(links: tuple[Link, ...]) -> list[Mention]:
-    """Each used thing `links` name, and each whose statements they keep."""
-    return [each for link in links for each in (link.thing, *(of.thing for of in link.said))]
+def _elements(links: tuple[Link, ...], keeps: Kept) -> list[str]:
+    """The present id of each element `links`, and the rest the file `keeps`, name."""
+    found = (*links, *keeps.names, *keeps.invented)
+    return [each.element_id for each in found if each.element_id is not None]
+
+
+def _things(links: tuple[Link, ...], keeps: Kept) -> list[Mention]:
+    """Each used thing `links` name, each whose statements they keep, and each the file `keeps` as
+    left out."""
+    linked = [each for link in links for each in (link.thing, *(of.thing for of in link.said))]
+    return [*linked, *(each.thing for each in keeps.left_out)]
 
 
 def _models(links: tuple[Link, ...]) -> list[Mention]:

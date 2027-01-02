@@ -29,6 +29,19 @@
 #   Where a change of the element's words answered the link instead, `changed` names
 #   `element-words`, with that change's `why`, and the element's own history says what stood before.
 #
+# Beside its links, the file keeps, each list left out where it holds nothing (DEC-020 point 3):
+#
+# - `invented` — each `element` the person said is invented, or has something new or different in it,
+#   with what that is, `new`, where they said so; needed of one that takes after a real thing.
+# - `by-name` — in a product split off, each `element` that took after a real thing in the original,
+#   with what that thing was called, `name`, since its field place stayed there (DEC-006 point 6).
+# - `left-out` — each `used-thing` the product leaves out on purpose, with why, `because`, where the
+#   person gave it.
+#
+# Each has its own `states` and, but for a name, its `history`, as a link has. `pkit product element
+# invented` and `pkit product left-out` write them, each with `new`, `change` and `drop`, and `pkit
+# product element new-together` may write them with new elements. A split writes the names.
+#
 # Each state and each change keeps who said so and the moment, under `by` and `at`. `pkit product
 # element takes-after new`, `change` and `drop` write it, and so do `pkit product confirm` and `pkit
 # product element change --answers`, each on the person's yes. The body below is the reference
@@ -113,3 +126,37 @@ links:
         why: The cup shows no repair any more
         by: A. Person
         at: "2026-12-31T11:30:00+01:00"
+invented:
+  - element: 4
+    new: The mend can be felt with a finger
+    states:
+      - state: active
+        by: A. Person
+        at: "2027-01-02T09:00:00+01:00"
+    history:
+      - changed:
+          - new
+        before:
+          new: The mend is raised
+        why: It is the finger that finds it
+        by: A. Person
+        at: "2027-01-02T09:20:00+01:00"
+  - element: 5
+    states:
+      - state: active
+        by: A. Person
+        at: "2027-01-02T09:00:00+01:00"
+by-name:
+  - element: 6
+    name: The first turn
+    states:
+      - state: active
+        by: A. Person
+        at: "2026-12-30T09:00:00+01:00"
+left-out:
+  - used-thing: cafe--fp-001-baristas-side--ut-002
+    because: Nobody is to wait for steam
+    states:
+      - state: active
+        by: A. Person
+        at: "2027-01-02T09:00:00+01:00"

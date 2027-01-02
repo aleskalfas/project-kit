@@ -81,9 +81,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             ctx.say(f"The link of `{acted.id}` to `{args.thing}` says that already.")
             return
         assert planned.before is not None
-        waits = takes_after_commits.lines(
-            ctx.root, acted.held, acted.product, planned.record.rel, planned.links
-        )
+        waits = takes_after_commits.of_file(ctx.root, acted.held, acted.product, planned.record)
         acting.act(
             ctx,
             acted.files,

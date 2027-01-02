@@ -13,8 +13,8 @@
 #   that it read that (DEC-016 point 3); under `style`,
 #   the fingerprint of the style it was drawn in; the `annotations` it draws, each by its request's
 #   `number`; and its `parts`, each with its `name`, the `element` it shows, `[element:<id>]`, the
-#   part or parts it lies `within`, inside a view, its storyboard's `frame`, the code of the `view`
-#   it holds and, where it holds marks of its own beside that view, `marks-beside`. Under `views`,
+#   part or parts it lies `within`, inside a view, those around it that only group it, `grouped-in`,
+#   its storyboard's `frame`, the code of the `view` it holds and, where it holds marks of its own beside that view, `marks-beside`. Under `views`,
 #   by its code, what each view nobody kept `shows`, in the
 #   sketcher's words, the views it `follows` or was `changed-from`, and what it shows that is
 #   `undescribed`, a view carried from the version before keeping the words it had.

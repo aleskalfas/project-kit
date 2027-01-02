@@ -1,8 +1,9 @@
 """Whether a drawing, a sketch or a kept view, needs a look, and why, worked out each time it is
 asked and in this one place (product-development DEC-007 point 6; DEC-008 point 7):
 
-- an element it shows was retired or moved to another container, or changed its words where it is
-  asked about them;
+- an element it shows was retired or moved to another container, or a kind it is drawn as a part of
+  takes it over no longer, or its words changed, those it takes over among them, where it is asked
+  about them (DEC-021 point 3);
 - a kept view it rests on was retired;
 - the shaping point or the variation a sketch serves changed its question or its idea, or was set
   aside or taken up;
@@ -26,10 +27,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from _lib.common import ids
-from _lib.common.model import Holdings, Record
+from _lib.common.model import Holdings
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.records import fingerprint, kinds, look
-from _lib.records.elements import elements
+from _lib.records.elements import element_fingerprints, elements, given_up
 from _lib.records.fingerprint import Fingerprint
 from _lib.records.look import Look
 from _lib.records.shaping import shaping
@@ -38,9 +39,6 @@ from _lib.sketches.drawn_on import Known
 from _lib.sketches.kept_views import kept_views
 from _lib.sketches.kept_views.kept_views import View
 from _lib.sketches.requests import sketch_requests as requests
-
-#: What each of the two fingerprints a drawing keeps of an element is taken of, by its key.
-_TAKEN_OF = {requests.WORDS: elements.WORDS_OF, requests.PLACE: elements.PLACE_OF}
 
 #: Takes a fingerprint of something as it now stands, under the form it is given.
 _Taker = Callable[..., Fingerprint]
@@ -164,10 +162,44 @@ def _served(held: Holdings, data: Mapping[str, Any]) -> tuple[str, _Taker | None
 # --- the elements it shows ------------------------------------------------------------------------
 
 
+@dataclass(frozen=True)
+class _Shown:
+    """An element a drawing shows, as it now stands, `element`, with its `number`, the fingerprints
+    the drawing `kept` of it and where they lie, `at`; and, of the elements it is drawn as a part
+    of, each kind that gave it up, `given_up_by`, its id by its number, and the numbers of all that
+    take it over or did, `taken_by`."""
+
+    element: Mapping[str, Any]
+    number: int
+    kept: Mapping[str, Any]
+    at: str
+    given_up_by: Mapping[int, str]
+    taken_by: frozenset[int]
+
+    @property
+    def may_have_given_it_up(self) -> Iterator[frozenset[int]]:
+        """Each set of kinds that may have given it up when the drawing was last held to it: as
+        things stand now, none, all, and one more or one fewer than now."""
+        now = frozenset(self.given_up_by)
+        yield from (now, frozenset[int](), self.taken_by)
+        yield from (now ^ {each} for each in self.taken_by | now)
+
+    def reason(self, of: str, now: _Taker, changed: str, detail: str = "") -> Iterator[Reason]:
+        """The reason `of`, its words or its place, which `now` takes the fingerprint of, `changed`
+        naming a change; none where it stands as it did."""
+        why = _why(self.kept.get(of), now, changed)
+        if why is not None:
+            asks = Look(str(self.element["id"]), why, f"{self.at}/{of}", detail=detail)
+            yield Reason(of, self.number, asks, now().as_data())
+
+
 def _of_elements(held: Holdings, data: Mapping[str, Any], worded: set[int]) -> Iterator[Reason]:
     """Each element the drawing shows whose place changed, or, of those numbered in `worded`, whose
     words did."""
-    tree = elements.by_number(held, drawn_on.product_of(data))
+    product = drawn_on.product_of(data)
+    tree = elements.by_number(held, product)
+    gave_up = given_up.of_product(held, product)
+    parts = drawn_on.drawing(data).parts
     shown = as_list(as_mapping(data.get(fingerprint.RESTS_ON)).get(sketches.ELEMENTS))
     for index, entry in enumerate(map(as_mapping, shown)):
         number = entry.get(requests.NUMBER)
@@ -179,23 +211,42 @@ def _of_elements(held: Holdings, data: Mapping[str, Any], worded: set[int]) -> I
             gone = Look(ids.drawn_number(number), look.GONE, at)
             yield Reason(requests.PLACE, number, gone)
             continue
-        yield from _of_element(record, number, entry, at, worded)
+        around = sketches.drawn_within(parts, number)
+        stands = _Shown(
+            element=record.data,
+            number=number,
+            kept=as_mapping(entry.get(requests.FINGERPRINTS)),
+            at=f"{at}/{requests.FINGERPRINTS}",
+            given_up_by={
+                each: str(tree[each].data["id"]) for each in sorted(gave_up.by(around, number))
+            },
+            taken_by=gave_up.ever_by(around, number),
+        )
+        if number in worded:
+            now = functools.partial(element_fingerprints.of_words, held, record.data)
+            yield from stands.reason(requests.WORDS, now, look.WORDS_CHANGED)
+        yield from _of_place(stands)
 
 
-def _of_element(
-    record: Record, number: int, entry: Mapping[str, Any], at: str, worded: set[int]
-) -> Iterator[Reason]:
-    kept, element = as_mapping(entry.get(requests.FINGERPRINTS)), record.data
-    moved = look.RETIRED if elements.is_retired(element) else look.MOVED
-    asked = ((requests.WORDS, look.WORDS_CHANGED), (requests.PLACE, moved))
-    for of, changed in asked:
-        if of == requests.WORDS and number not in worded:
-            continue
-        now = functools.partial(fingerprint.of_record, _TAKEN_OF[of], element)
-        why = _why(kept.get(of), now, changed)
-        if why is not None:
-            asks = Look(str(element["id"]), why, f"{at}/{requests.FINGERPRINTS}/{of}")
-            yield Reason(of, number, asks, now().as_data())
+def _of_place(shown: _Shown) -> Iterator[Reason]:
+    """That the element `shown` was retired or moved, or, where it stands itself as it did, that
+    whether those it is drawn as a part of take it over changed."""
+    taken = functools.partial(element_fingerprints.of_place, shown.element)
+    now = functools.partial(taken, given_up_by=shown.given_up_by)
+    stands_itself = any(
+        fingerprint.compare(
+            shown.kept.get(requests.PLACE), functools.partial(taken, given_up_by=by)
+        )
+        == fingerprint.MATCHES
+        for by in shown.may_have_given_it_up
+    )
+    if not stands_itself:
+        moved = look.RETIRED if elements.is_retired(shown.element) else look.MOVED
+        yield from shown.reason(requests.PLACE, now, moved)
+        return
+    by = ", ".join(f"`{each}`" for each in shown.given_up_by.values())
+    detail = f"not taken over now by {by}" if by else ""
+    yield from shown.reason(requests.PLACE, now, look.TAKEN_OVER, detail)
 
 
 def _why(kept: object, now: _Taker | None, changed: str) -> str | None:

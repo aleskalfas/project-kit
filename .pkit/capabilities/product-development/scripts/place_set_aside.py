@@ -13,7 +13,8 @@ place, where something does (product-development DEC-012 point 3): a state added
 before, with who set it aside and the moment. It stays, with all it says, its number is never given
 again, and every reference to it resolves. A step that names a used thing set aside still does, at
 whatever place, and so does a used thing that is made of it (DEC-014 point 3) and an element that
-takes after it (DEC-016 point 1), and the command names each. It says too where the place waits to
+takes after it (DEC-016 point 1), and the product still leaves out on purpose what it did (DEC-020
+point 3), and the command names each. It says too where the place waits to
 be committed, as `place write` does.
 
 A used thing that says something is judged first, for what the place then leaves out
@@ -45,6 +46,7 @@ from _lib.common import ids
 from _lib.common.model import Record
 from _lib.common.reading import as_list
 from _lib.common.writes import Refused
+from _lib.real_use.origins import origin_lines, origins
 from _lib.real_use.places import (
     field_place_commits,
     field_place_namers,
@@ -218,6 +220,7 @@ def _set_aside(
     naming = [
         *field_place_namers.lines(places, place, thing),
         *takes_after_lines.still(links, gone),
+        *origin_lines.still(origins.kept(ctx.root, acted.held, acted.product), gone),
     ]
     still = "".join(f" {each}" for each in naming)
     told = "".join(f"{line}\n" for line in taken.told)

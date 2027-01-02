@@ -1,7 +1,8 @@
 """What is wrong with a view on a sketch's page, and with what stands in it (DEC-008 points 1, 2, 5
 and 8): a view that is not right inside its part, or not of its part's element; a code that is not
 made of the request's number and its own element's; one code on two drawings; what is the page's and
-stands in a view; a part in it that shows an element neither its own nor contained by it; and a view
+stands in a view; a part in it that shows an element neither its own, nor contained
+nor taken over by it (DEC-021 point 3); and a view
 that is not flat inside one that says it is. A view that is kept, or carried from the version
 redrawn, keeps its code, and `sketch_carried_checks` holds it to its drawing there. How a view names
 its classes and animations is `sketch_view_names`'."""
@@ -120,14 +121,27 @@ def _one_drawing_a_code(marked: Marks) -> Iterator[Fault]:
 
 
 def _contained(part: Tag, asked: Asked) -> Iterator[Fault]:
-    """Where `part` stands in a view and shows an element neither the view's own nor contained by
-    it."""
+    """Where `part` stands in a view and shows an element neither the view's own, nor contained nor
+    taken over by it; or is drawn, at any depth, as a part of an element that is a kind of another,
+    or holds one, and does not have it."""
+    element = asked.held.get(marks.shown(part) or 0)
+    if element is None:
+        return
+    drawn_here = (asked.held.get(number) for number in _drawn_as_a_part_of(part, asked))
+    given_up = next((each for each in drawn_here if each and element.number in each.without), None)
+    if given_up is not None:
+        yield Fault(
+            part,
+            f"the part `{called(part)}` shows `{element}`, which `{given_up}`, which it is "
+            f"drawn in, does not take over: draw what that has in place of it, or leave it out",
+            INSIDE,
+        )
+        return
     view = part.around(marks.VIEW)
     if view is None or asked.carries(view.get(marks.VIEW)):
         return
-    own, shows = marks.element_of(view), marks.shown(part)
-    holder, element = asked.held.get(own or 0), asked.held.get(shows or 0)
-    if holder is None or element is None or element.number in holder.branch:
+    holder = asked.held.get(marks.element_of(view) or 0)
+    if holder is None or element.number in holder.may_show:
         return
     yield Fault(
         part,
@@ -135,3 +149,21 @@ def _contained(part: Tag, asked: Asked) -> Iterator[Fault]:
         f"does not contain: draw it as a view of its own, on the page",
         INSIDE,
     )
+
+
+def _drawn_as_a_part_of(part: Tag, asked: Asked) -> Iterator[int]:
+    """The number of each element `part` is drawn as a part of, the nearest first: by a view around
+    it, or by a part that only groups it, save in a view that is carried."""
+    inside: Tag | None = None
+    for holder in part.holders():
+        if holder.has(marks.VIEW):
+            inside = holder
+            number = marks.element_of(holder)
+            view = holder
+        elif holder.has(marks.PART) and (inside is None or marks.view_in(holder) is not inside):
+            number = marks.shown(holder)
+            view = holder.around(marks.VIEW)
+        else:
+            continue
+        if number is not None and (view is None or not asked.carries(view.get(marks.VIEW))):
+            yield number

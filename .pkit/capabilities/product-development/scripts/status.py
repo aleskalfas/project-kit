@@ -19,7 +19,10 @@ keep that nobody looked at, and each report whose pictures wait for the person's
 project, each field place with one line for what in it is contested, left out or not reviewed
 (DEC-017 point 7) and its open questions under it, the models of its field, how much is
 known of each compared one, and the statements, marks and field pictures nobody was asked about,
-which model they are of, its element tree, each element with its mark and what it is for, its open
+which model they are of, its element tree, each element with its mark and what it is for, what acts
+on what in it, which elements are a kind of another and what differs in each (DEC-021 point 3),
+where each element of the product comes from, and what the product leaves out on
+purpose (DEC-020 point 3), its open
 sketch requests, each with its question, what it serves and the latest start of a sketcher on it,
 its sketches, those set aside marked, and apart those saved unopened, each with why, and those of
 how something real was that no fact review judged (DEC-015 point 7), its shaping,
@@ -44,6 +47,7 @@ from _lib.common.phrasing import count
 from _lib.pictures import project_picture_lines
 from _lib.real_use import field_picture_lines
 from _lib.real_use.models import field_comparison, field_model_lines, field_models, picture_models
+from _lib.real_use.origins import origin_lines, origins
 from _lib.real_use.places import field_place_lines, field_place_sureness, field_places
 from _lib.records.acting import Context
 from _lib.records.elements import element_lines
@@ -139,6 +143,9 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     ):
         ctx.say(line)
     for line in element_lines.status_lines(held, product, "    "):
+        ctx.say(line)
+    keeps = origins.kept(ctx.root, held, product)
+    for line in origin_lines.summary(held, product, keeps, "    "):
         ctx.say(line)
     for line in sketch_request_lines.open_lines(held, product, "    "):
         ctx.say(line)

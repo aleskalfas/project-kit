@@ -3,13 +3,34 @@
   "$id": "takes-after.schema.json",
   "x-pkit-entry-id": "/id",
   "title": "What a product's elements take after — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<product>--takes-after.yaml`, the product's file of links (product-development DEC-016 point 1): each link says that an element of the product was thought up from one used thing of its field places, a lever, a repair, a dance or a garment, of which models, or of the thing in general, and in the person's words what to take from it. It keeps its history, and what the field said of the thing and its pieces as it stood when the link was written or last answered, so that whether it needs a look is worked out from the two (point 4). The file stands apart from the elements, so whoever opens an element's file meets no link, and no fingerprint of an element covers one. That the element, the used thing and the models named are there and are the product's own, that no element has two links to one thing, neither dropped, and that the file's name repeats its id, are the capability's check's to hold. What a link keeps of the field stands as it was, whatever the field says since. Document-shaped schema: the file IS the resource, and owns the `takes-after` namespace, each file one entry named by its `id`. Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/<product>--takes-after.yaml`, the product's file of links (product-development DEC-016 point 1): each link says that an element of the product was thought up from one used thing of its field places, a lever, a repair, a dance or a garment, of which models, or of the thing in general, and in the person's words what to take from it. It keeps its history, and what the field said of the thing and its pieces as it stood when the link was written or last answered, so that whether it needs a look is worked out from the two (point 4). Beside its links it keeps which elements are invented, or what in them is new, the real things a split kept by name, and which used things the product leaves out on purpose (DEC-020 point 3). The file stands apart from the elements, so whoever opens an element's file meets no link, and no fingerprint of an element covers one. That the element, the used thing and the models named are there and are the product's own, that no element has two links to one thing, neither dropped, and that the file's name repeats its id, are the capability's check's to hold. What a link keeps of the field stands as it was, whatever the field says since. Document-shaped schema: the file IS the resource, and owns the `takes-after` namespace, each file one entry named by its `id`. Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
     "schema_version",
-    "id",
-    "links"
+    "id"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "links"
+      ]
+    },
+    {
+      "required": [
+        "invented"
+      ]
+    },
+    {
+      "required": [
+        "by-name"
+      ]
+    },
+    {
+      "required": [
+        "left-out"
+      ]
+    }
   ],
   "additionalProperties": false,
   "properties": {
@@ -31,6 +52,30 @@
       "minItems": 1,
       "items": {
         "$ref": "#/$defs/link"
+      }
+    },
+    "invented": {
+      "description": "Which elements are invented, or, of one that takes after a real thing, have something new or different in them (DEC-020 point 3), in the order they were written, those dropped among them. An element that takes after a thing and stands in none of these comes from it in full, and one with neither reads *not said yet*.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/invented"
+      }
+    },
+    "by-name": {
+      "description": "In a product split off, the real things its elements took after in the original, whose field places stayed there, each by its name as text (DEC-006 point 6).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/by-name"
+      }
+    },
+    "left-out": {
+      "description": "The used things the product leaves out on purpose (DEC-020 point 3), in the order they were written, those dropped among them.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/left-out"
       }
     }
   },
@@ -394,6 +439,237 @@
           },
           "models": {
             "$ref": "product-shapes.schema.json#/$defs/models-of"
+          }
+        }
+      }
+    },
+    "states": {
+      "description": "The states of an entry, in the order they were set; the latest is its state. One dropped stays, with its history.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "description": "Active: written, on the person's yes.",
+            "type": "object",
+            "required": [
+              "state",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "active"
+              },
+              "by": {
+                "description": "Who said so.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they said so.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          },
+          {
+            "description": "Dropped: it no longer holds.",
+            "type": "object",
+            "required": [
+              "state",
+              "why",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "dropped"
+              },
+              "why": {
+                "description": "Why it is dropped.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "by": {
+                "description": "Who said so.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they said so.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "invented": {
+      "description": "One element said to be invented, or to have something new in it.",
+      "type": "object",
+      "required": [
+        "element",
+        "states"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "element": {
+          "description": "The element, by its number within the product, which alone says which is meant.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "new": {
+          "description": "What is new or different in it, in the person's words, such as that a patch comes off. Left out where they named nothing.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "states": {
+          "$ref": "#/$defs/states"
+        },
+        "history": {
+          "description": "Each change of what is new or different in it, in order.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "changed",
+              "why",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "changed": {
+                "description": "What changed, by its key.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "new"
+                  ]
+                }
+              },
+              "before": {
+                "description": "What stood there before; left out where nothing did.",
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": false,
+                "properties": {
+                  "new": {
+                    "$ref": "product-shapes.schema.json#/$defs/text"
+                  }
+                }
+              },
+              "why": {
+                "description": "Why it changed.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "by": {
+                "description": "Who changed it.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they did.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          }
+        }
+      }
+    },
+    "by-name": {
+      "description": "One element that takes after a real thing known by its name alone.",
+      "type": "object",
+      "required": [
+        "element",
+        "name",
+        "states"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "element": {
+          "description": "The element, by its number within the product, which alone says which is meant.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "description": "What the thing was called in the original product as it was split.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "states": {
+          "$ref": "#/$defs/states"
+        }
+      }
+    },
+    "left-out": {
+      "description": "One used thing left out on purpose.",
+      "type": "object",
+      "required": [
+        "used-thing",
+        "states"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "used-thing": {
+          "description": "The used thing, by its id.",
+          "$ref": "product-shapes.schema.json#/$defs/used-thing-id"
+        },
+        "because": {
+          "description": "Why the product leaves it out, in the person's words. Left out where they gave no reason.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "states": {
+          "$ref": "#/$defs/states"
+        },
+        "history": {
+          "description": "Each change of why it is left out, in order.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "changed",
+              "why",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "changed": {
+                "description": "What changed, by its key.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "because"
+                  ]
+                }
+              },
+              "before": {
+                "description": "What stood there before; left out where nothing did.",
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": false,
+                "properties": {
+                  "because": {
+                    "$ref": "product-shapes.schema.json#/$defs/text"
+                  }
+                }
+              },
+              "why": {
+                "description": "Why it changed.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "by": {
+                "description": "Who changed it.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they did.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
           }
         }
       }

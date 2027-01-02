@@ -10,9 +10,9 @@ const historyPage = () => (events.length ? [title('History'), read(h('div', { cl
 const count = (many, one, several) => `${many || 'no'} ${many === 1 ? one : several}`;
 function elementItem(id) {
   const it = elements[id];
-  return thing(id, {}, about(id), note(`${capital(count(it.views.length, 'view', 'views'))} · ${count(it.shown_in.filter(each => each.latest).length, 'sketch', 'sketches')}`));
+  return thing(id, {}, about(id), it.kind_of && note('A kind of ', link(it.kind_of)), comesBriefly(it.origin), note(`${capital(count(it.views.length, 'view', 'views'))} · ${count(it.shown_in.filter(each => each.latest).length, 'sketch', 'sketches')}`));
 }
-const sketchCard = id => h('article', { class: 'explorer-card' }, thing(id, {}, about(id), unread(sketches[id].versions.at(-1))), sketches[id].versions.length ? sketchFrame(sketches[id].versions.at(-1).id) : lacking('It holds no version.'));
+const sketchCard = id => h('article', { class: 'explorer-card' }, thing(id, {}, about(id), isAlone(sketches[id].versions.at(-1)), unread(sketches[id].versions.at(-1))), sketches[id].versions.length ? sketchFrame(sketches[id].versions.at(-1).id) : lacking('It holds no version.'));
 /* the pictures the research kept, none of which is here: how many, and how to see them on the computer and away from it */
 function picturesKept({ many, page }) {
   const command = h('code', {}, 'pkit product research show-pictures ', h('span', { class: 'explorer-option' }, `--product ${product}`));
@@ -32,6 +32,7 @@ function startPage() {
     data.looks.length > 0 && read(marked(block('way-as-held', { address: '#looks', words: 'Needs a look' }), items(data.looks.map(needing)))),
     drawn.length > 0 && wide('Sketches', h('div', { class: 'explorer-cards' }, drawn.map(sketchCard))),
     section('Elements', data.tree.length ? nested(data.tree, elementItem) : note('No element is written yet.')),
+    data.left_out.length > 0 && section('Left out on purpose', leftOut(data.left_out)),
     section('Requests', Object.keys(requests).length ? items(Object.keys(requests).map(id => thing(id, {}, about(id)))) : note('No sketch has been asked for yet.')),
   ];
 }

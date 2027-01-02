@@ -298,7 +298,7 @@ def _link(
             Confirmed(as_text(each.get(BECAUSE)) or "", *_who(each))
             for each in map(as_mapping, as_list(entry.get(CONFIRMATIONS)))
         ),
-        dropped=_dropped(entry),
+        dropped=dropped_in(entry),
         set_aside=field.set_aside(thing_id),
     )
 
@@ -329,7 +329,9 @@ def _change(entry: Mapping[str, Any], field: Field) -> Change:
     )
 
 
-def _dropped(entry: Mapping[str, Any]) -> Dropped | None:
+def dropped_in(entry: Mapping[str, Any]) -> Dropped | None:
+    """That `entry`, of the file of links, is dropped, by its latest state; None where it
+    stands."""
     latest = shaping.latest(entry)
     if latest is None or latest.name != DROPPED:
         return None

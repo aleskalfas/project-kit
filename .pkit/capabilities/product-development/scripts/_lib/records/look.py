@@ -19,13 +19,15 @@ UNKNOWN_FORM = fingerprint.UNKNOWN_FORM
 UNREADABLE = fingerprint.UNREADABLE
 
 #: Why one asks for a look at a sketch: an element's words changed, it was retired, or moved to
-#: another container, or the question or the idea of what the sketch serves changed, or whether that
+#: another container, or a kind it is drawn as a part of takes it over no longer, or does again
+#: (DEC-021 point 3), or the question or the idea of what the sketch serves changed, or whether that
 #: is set aside (DEC-007 point 6). Why one asks for a look at a sketch or a kept view alike: beside
-#: the first three, a kept view it rests on was retired, said as an element is, and the person
+#: the first four, a kept view it rests on was retired, said as an element is, and the person
 #: marked it as broken by a change (DEC-008 point 7).
 WORDS_CHANGED = "words-changed"
 RETIRED = "retired"
 MOVED = "moved"
+TAKEN_OVER = "taken-over"
 SERVED_CHANGED = "served-changed"
 BROKEN = "broken"
 
@@ -49,9 +51,10 @@ _SAID = {
     NEW: "`{}` was written after this was last written or confirmed",
     UNKNOWN_FORM: "the fingerprint kept of `{}` is of a form this version does not know",
     UNREADABLE: "no fingerprint of `{}` can be read",
-    WORDS_CHANGED: f"what `{{}}` is for, or how it works, changed {_SINCE_DRAWN}",
+    WORDS_CHANGED: f"what `{{}}` is for, how it works or what it acts on changed {_SINCE_DRAWN}",
     RETIRED: f"`{{}}` was retired {_SINCE_DRAWN}",
     MOVED: f"`{{}}` moved to another place in the element tree {_SINCE_DRAWN}",
+    TAKEN_OVER: f"whether what `{{}}` is drawn as a part of takes it over changed {_SINCE_DRAWN}",
     SERVED_CHANGED: f"what `{{}}` asks, or whether it is set aside, changed {_SINCE_DRAWN}",
     BROKEN: "you marked `{}` as broken by a change",
     SAYS_OTHERWISE: "the field says otherwise of `{}` than when you last answered",

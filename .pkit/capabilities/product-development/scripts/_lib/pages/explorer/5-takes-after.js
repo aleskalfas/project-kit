@@ -1,10 +1,11 @@
 /* ---- what an element takes after, and what of that a sketcher was given ---- */
 const toTake = words => whole(`To take: “${words}”`);
+const fieldTells = id => note('A field place tells of it: ', h('code', {}, `pkit product show ${id}`));
 /* the real things an element takes after, each with the person's words on what to take from it */
 const takenAfter = given => items(given.map(each => item(
   { to: has(each.link) ? each.link : undefined, name: capital(each.thing), marks: [each.set_aside && [' ', tag('set aside')], has(each.link) && tags(each.link)] },
   toTake(each.take), each.meant !== 'in general' && note(capital(each.meant)),
-  note('A field place tells of it: ', h('code', {}, `pkit product show ${each.used_thing}`)))));
+  fieldTells(each.used_thing))));
 
 /* why such a thing needs a look: a part of it the field says otherwise of, or that is contested since, or that it was set aside, by its short name */
 const ofField = ({ name, part, aside: gone }) => capital(`${name}, ${gone ? 'set aside' : part}`);

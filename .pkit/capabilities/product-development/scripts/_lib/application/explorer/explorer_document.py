@@ -1,14 +1,15 @@
 """Everything the sketch explorer shows of a product, as one document of plain values
 (product-development DEC-007 points 3 to 6; DEC-008 point 1): its elements as a tree, its sketch
 requests, its sketches with each version, the views those place or the person kept, each other
-record one of them names, what the elements take after and what of that a request brought, what
-happened and what needs a look. It is gathered through the modules
-`show` and `status` read the product by, so the page never says otherwise than they do, and it is
-never stored.
+record one of them names, what the elements take after and what of that a request brought, the
+product model they make (`explorer_product_model`), what happened and what needs a look. It is
+gathered through the modules `show` and `status` read the product by, so the page never says
+otherwise than they do, and it is never stored.
 
 What the page shows, it finds here by its id, a view by its code. `elements`, `requests`, `sketches`
 and `views` hold their own by it, `others` the shaping points, product choices and other records
-named. `tree` holds the elements as `status` lists them, each with those it contains `inside`, and
+named, and `left_out` the real things the product leaves out on purpose (DEC-020 point 3). `tree`
+holds the elements as `status` lists them, each with those it contains `inside`, and
 once even where a broken file has some contain each other. `events` holds what happened, in order,
 and `looks` what needs a look, in the order `status` gives. `frames` holds the page each version and
 each view is shown by, in pieces, between which `shipped` stands: every page holds that same style
@@ -28,6 +29,7 @@ from _lib.application.explorer import (
     explorer_field_looks,
     explorer_history,
     explorer_names,
+    explorer_product_model,
     explorer_sketches,
     explorer_taken_after,
     explorer_views,
@@ -36,9 +38,11 @@ from _lib.application.status import looks
 from _lib.common import ids
 from _lib.common.model import Holdings, Record
 from _lib.common.reading import as_list, as_mapping, as_text
+from _lib.real_use.origins import origins
+from _lib.real_use.origins.origins import Kept
 from _lib.real_use.places import field_places
 from _lib.real_use.places.field_places import Around
-from _lib.real_use.takes_after import field_said, takes_after
+from _lib.real_use.takes_after import field_said
 from _lib.real_use.takes_after.takes_after import Link
 from _lib.records import kinds
 from _lib.records.elements import elements
@@ -65,14 +69,14 @@ def of(root: Path, held: Holdings, product: str, pictures_page: str | None) -> d
     page at the address `pictures_page` shows, None where no such page is built."""
     drawn = explorer_sketches.of_product(root, held, product)
     placed = explorer_views.of_product(root, held, product, drawn.versions)
-    links = takes_after.of_product(root, held, product)
-    every = _elements(held, product, drawn.sketches, placed.views, links)
+    keeps = origins.kept(root, held, product)
+    every = _elements(held, product, drawn.sketches, placed.views, keeps)
     read_by = field_places.around(root, held, product)
     asked = {
         request_id: _request(held, product, record, read_by)
         for request_id, record in requests.of_product(held, product).items()
     }
-    needing = _looks(root, held, product, links)
+    needing = _looks(root, held, product, keeps.links)
     shipped = sketch_page.shipped()
     saved = {each.cited: each.page for each in drawn.versions if each.page is not None}
     return {
@@ -84,8 +88,9 @@ def of(root: Path, held: Holdings, product: str, pictures_page: str | None) -> d
         "views": placed.views,
         "others": {
             **_others(held, every, asked, needing),
-            **explorer_taken_after.needing_a_look(links, (each["id"] for each in needing)),
+            **explorer_taken_after.needing_a_look(keeps.links, (each["id"] for each in needing)),
         },
+        "left_out": explorer_product_model.left_out_on_purpose(keeps),
         "events": explorer_history.of_product(held, product),
         "looks": needing,
         "pictures": {"many": all_pictures.how_many(held, product), "page": pictures_page},
@@ -135,11 +140,12 @@ def _tree(held: Holdings, product: str) -> list[dict[str, Any]]:
 
 
 def _elements(
-    held: Holdings, product: str, drawn: Things, placed: Things, links: Iterable[Link]
+    held: Holdings, product: str, drawn: Things, placed: Things, keeps: Kept
 ) -> dict[str, dict[str, Any]]:
-    """The elements of `product`, each with what it contains, what it takes after by `links` and
-    everything that names or shows it, the sketches `drawn` and the views `placed` among them,
-    gathered in one pass over what does rather than one for each element."""
+    """The elements of `product`, each with what it contains, what it takes after and where it comes
+    from by what the file of links `keeps`, and everything that names or shows it, the sketches
+    `drawn` and the views `placed` among them, gathered in one pass over what does rather than one
+    for each element."""
     found = elements.of_product(held, product)
     containers = {each: elements.container_of(held, record.data) for each, record in found.items()}
     contains: dict[str, list[str]] = defaultdict(list)
@@ -150,10 +156,12 @@ def _elements(
         views[view["element"] or ""].append(code)
     naming, asked_in = _naming(held, product), _asked_in(held, product)
     notes, showing = _notes(held, product), _showing(drawn)
-    after = explorer_taken_after.by_element(links)
+    after = explorer_taken_after.by_element(keeps.links)
+    modelled = explorer_product_model.by_element(held, product, keeps)
     return {
         element_id: {
-            **_words(record.data),
+            **_named(record.data),
+            **modelled[element_id],
             "container": containers[element_id],
             "contains": contains[element_id],
             "takes_after": after.get(element_id, []),
@@ -167,8 +175,8 @@ def _elements(
     }
 
 
-def _words(data: Mapping[str, Any]) -> dict[str, Any]:
-    """What the file of the element `data` says of it alone."""
+def _named(data: Mapping[str, Any]) -> dict[str, Any]:
+    """What the file of the element `data` says of its names, its mark and what it stands for."""
     stood = as_mapping(data.get(elements.STANDS_FOR))
     return {
         "name": elements.name_of(data),
@@ -177,8 +185,6 @@ def _words(data: Mapping[str, Any]) -> dict[str, Any]:
         "retired": elements.is_retired(data),
         "stands_for": elements.stood_said(stood) if stood else None,
         "stands_for_id": next(iter(kinds.STANDS_FOR.ids(stood)), None),
-        "purpose": as_text(data.get(elements.PURPOSE)),
-        "how_it_works": as_text(data.get(elements.HOW_IT_WORKS)),
     }
 
 
@@ -244,6 +250,7 @@ def _request(held: Holdings, product: str, record: Record, read_by: Around) -> d
         "question": as_text(purpose.get(requests.QUESTION)),
         "serves": requests.served(purpose),
         "shows": sketch_real_things.shown(data),
+        "how_it_was": requests.shows(data) == requests.HOW_IT_WAS,
         "real": [
             {
                 "element": next(iter(_present(held, [each.element])), None),
