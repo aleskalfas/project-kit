@@ -38,13 +38,13 @@ suite in one process. The two passes by hand:
 A plain `uv run pytest -q` still runs everything in one process, the `serial`
 tests included.
 
-**CI splits a full run across six machines** (ADR-078). The hook runs the
-aggregator whole, on one machine. CI runs it as six parts side by side, each
+**CI splits a full run across seven machines** (ADR-078). The hook runs the
+aggregator whole, on one machine. CI runs it as seven parts side by side, each
 a job of its own, which the aggregator defines:
 
-- **four slices,** `./scripts/check.sh --shard 1/4`, `--shard 2/4`,
-  `--shard 3/4` and `--shard 4/4`. Each runs its share of the parallel pass, in
-  parallel workers, and nothing else;
+- **five slices,** `./scripts/check.sh --shard 1/5`, `--shard 2/5`,
+  `--shard 3/5`, `--shard 4/5` and `--shard 5/5`. Each runs its share of the
+  parallel pass, in parallel workers, and nothing else;
 - **the quick checks,** `./scripts/check.sh --quick`: every line of the
   aggregator but the test step and the console fences. They end within a few
   minutes;
@@ -54,7 +54,7 @@ a job of its own, which the aggregator defines:
 
 **How the suite is cut.** A slice reads the tests left after the `serial` mark's
 filter, in the order pytest collects them. It cuts them into runs of
-consecutive tests, where the running time crosses each quarter of the total
+consecutive tests, where the running time crosses each fifth of the total
 (`tests/slices.py`). So every module stays in one slice, but those a cut falls
 in.
 
@@ -77,7 +77,7 @@ in.
   one digest and one count, and their shares add up to it.
 - **An empty share fails.** A slice whose share holds no test fails, where the
   aggregator's passes of the tests marked `serial` and `answers` pass with none.
-- **By hand:** `uv run pytest -n auto -m "not serial" --shard=1/4` runs a slice's
+- **By hand:** `uv run pytest -n auto -m "not serial" --shard=1/5` runs a slice's
   tests alone. The option takes one token.
 
 **When a slice is added.** A slice is stopped at 45 minutes. The maintainer adds
@@ -104,7 +104,7 @@ the hook always do.
   its processes ran, read, looked for, listed or copied, and what a fixture of a
   wider scope, its module's collection or an adopter template did once for it. A
   process the trace loses, such as a Python one started without the recorder in
-  its environment, makes its test reach every file. Only a run whose five parts
+  its environment, makes its test reach every file. Only a run whose six parts
   all passed keeps a map, the artifact `test-reach-map`, never in the tree. By
   hand: `uv run python -m tests.reach run --out DIR -- <pytest arguments>`, then
   `uv run python -m tests.reach map --records DIR --parts 1 --out FILE`.
