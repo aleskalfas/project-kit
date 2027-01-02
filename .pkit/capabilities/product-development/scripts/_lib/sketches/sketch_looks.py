@@ -4,17 +4,19 @@ asked and in this one place (product-development DEC-007 point 6; DEC-008 point 
 - an element it shows was retired or moved to another container, or a kind it is drawn as a part of
   takes it over no longer, or its words changed, those it takes over among them, where it is asked
   about them (DEC-021 point 3);
+- the file is missing that held what its request brought of a real thing it shows, so nobody can
+  tell what it was drawn from;
 - a kept view it rests on was retired;
 - the shaping point or the variation a sketch serves changed its question or its idea, or was set
   aside or taken up;
 - the person marked it as broken by a change, and answered that mark neither by a confirmation nor
   by a request that drew it again.
 
-The first three are told by comparing the fingerprint it keeps, taken as things stood when its
-sketcher was started or when the person last confirmed it. What it rests on is `drawn_on`'s. A
-rename, a move of an element's mark, a new element inside one it shows, a settled shaping point, a
-new view and a new drawing style ask for none, nor does a view taken up again; and a sketch set
-aside and a retired view need none.
+All but that file and the mark are told by comparing the fingerprint it keeps, taken as things stood
+when its sketcher was started or when the person last confirmed it. What it rests on is
+`drawn_on`'s. A rename, a move of an element's mark, a new element inside one it shows, a settled
+shaping point, a new view and a new drawing style ask for none, nor does a view taken up again; and
+a sketch set aside and a retired view need none.
 
 A reason has a name, such as `el-003:words`, by which the person says of it, in a request that draws
 the sketch again, whether the drawing changes for it or still holds."""
@@ -224,11 +226,27 @@ def _of_elements(held: Holdings, data: Mapping[str, Any], worded: set[int]) -> I
             },
             taken_by=gave_up.ever_by(around, number),
         )
-        if number in worded:
+        if (missing := _missing_file(held, request, record.data)) is not None:
+            asks = Look(str(record.data["id"]), look.BROUGHT_MISSING, at, detail=missing)
+            yield Reason(requests.WORDS, number, asks)
+        elif number in worded:
             words = sketch_element_words.of(held, request, record.data)
             if words.rested_on:
                 yield from stands.reason(requests.WORDS, words.fingerprint, look.WORDS_CHANGED)
         yield from _of_place(stands)
+
+
+def _missing_file(
+    held: Holdings, request: Mapping[str, Any] | None, element: Mapping[str, Any]
+) -> str | None:
+    """What to do about the file that `request` names and the location lacks, where it held what was
+    brought of the real thing the `element` shows; None where nothing is missing."""
+    named = requests.takes_after(request) if request is not None else None
+    if request is None or named is None or str(request.get("id")) in held.brought:
+        return None
+    if not requests.real_as(request, str(element["id"])):
+        return None
+    return f"restore `{named}` from version control"
 
 
 def _drawn_for(held: Holdings, data: Mapping[str, Any]) -> Mapping[str, Any] | None:

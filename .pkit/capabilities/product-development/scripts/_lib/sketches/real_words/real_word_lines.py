@@ -40,6 +40,7 @@ def too_little(of: OfElement) -> str:
             f"draw it from: {_missing(of.offers) or 'nothing that counts for the models meant'}"
         )
     back = f". {_held_back(of.offers)}" if of.offers.held_back else ""
+    back += f". {_barred(of.offers)}" if of.offers.barred else ""
     may = "".join(f"\n  {each.name}  {_told(each)}" for each in of.not_given)
     named = f"\nOr name one of these, `{ALSO_FLAG} {of.element_id} <line>...`:{may}" if may else ""
     return f"{opens}{back}. Write it there first, {_WRITE_IT}, and ask again{named}"
@@ -73,8 +74,8 @@ def asked(every: Iterable[OfElement]) -> Iterator[str]:
             yield f"{_told(each)}, named `{each.name}`"
         for each in of.dropped:
             yield f"dropped by you, and kept as that: {_told(each)}, named `{each.name}`"
-        for words in of.no_longer:
-            yield f"given before, and offered there no longer: {quoted(words)}"
+        for why in of.no_longer:
+            yield f"given before, and not again: {why}"
         for each in of.not_given:
             yield f"not given, and may be, by `{ALSO_FLAG}`: {_told(each)}, named `{each.name}`"
         if of.offers.barred:

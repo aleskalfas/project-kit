@@ -232,12 +232,42 @@ def test_a_caption_in_other_words_than_those_judged_is_not_checked(here: World) 
         ("1890. The wheel is new", 1, "1890. The wheel is new"),
         ("2. 1890. The wheel is new", 2, "1890. The wheel is new"),
         ("2.5 turns are enough", 2, "2.5 turns are enough"),
+        ("2) The thumb rests", 2, "The thumb rests"),
+        ("2: The thumb rests", 2, "The thumb rests"),
+        ("Frame 2. The thumb rests", 2, "The thumb rests"),
+        ("2:30 in the morning", 2, "2:30 in the morning"),
     ],
 )
 def test_a_caption_loses_its_frames_own_number_and_no_other(
     caption: str, number: int, told: str
 ) -> None:
     assert pd.LIB["layer_captions"].without_its_number(caption, number) == told
+
+
+@pytest.mark.parametrize(
+    ("caption", "same"),
+    [
+        ("The barista calls “ready!”", True),
+        ("The barista calls 'ready'", False),
+        ('The barista calls "ready"…', True),
+        ('The barista calls "ready".', True),
+        ('The barista calls "ready"?', False),
+    ],
+)
+def test_the_form_of_quotes_and_a_closing_sign_make_no_other_words(
+    caption: str, same: bool
+) -> None:
+    says_the_same = pd.LIB["layer_captions"].says_the_same
+    assert says_the_same(caption, 'The barista calls "ready"') is same
+
+
+def test_a_general_line_says_to_look_without_a_review_too() -> None:
+    claim = pd.LIB["fact_verdicts"].Claim(1, "what el-002 is for", "In general: it turns.", True)
+    levels = {(claim.place, claim.words): "known of wheels in general"}
+    [(_, general)] = statements.of([claim], None, {}, {}, {}, levels)
+    [(_, plain)] = statements.of([claim], None, {}, {}, {})
+    assert statements.signal([general], reviewed=False) == Signal(ASKED, True)
+    assert statements.signal([plain], reviewed=False) == Signal(ASKED, False)
 
 
 # --- once the product changed ---------------------------------------------------------------------

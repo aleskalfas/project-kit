@@ -374,12 +374,16 @@
           ]
         },
         "used-thing": {
-          "description": "The piece of the thing it is said of, by its id; left out where it is said of the thing itself.",
+          "description": "The other thing it is said of, by its id: a piece of the one shown, or the thing of an other side; left out where it is said of the thing itself.",
           "$ref": "product-shapes.schema.json#/$defs/used-thing-id"
         },
         "name": {
-          "description": "The name of that piece, as it then read.",
+          "description": "The name of that other thing, as it then read.",
           "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "other-side": {
+          "description": "Where it is said of a thing that is neither the one shown nor a piece of it, and comes since a review names it against a line brought here (DEC-020 point 5).",
+          "const": true
         },
         "words": {
           "description": "What the field place says.",
@@ -392,6 +396,15 @@
         "models": {
           "$ref": "product-shapes.schema.json#/$defs/models-of"
         },
+        "used-things": {
+          "description": "Of what the thing acted on, or what showed the effect, the used things it says so of, by their ids, but those its review went against. Once one is gone, the line no longer stands as it was let through.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "product-shapes.schema.json#/$defs/used-thing-id"
+          }
+        },
         "level": {
           "description": "Where it is said of a more general level than the models meant, the name of that level (DEC-021 point 4).",
           "$ref": "product-shapes.schema.json#/$defs/text"
@@ -403,6 +416,14 @@
         "says": {
           "description": "The words the sketch has, and the review judges: what the field place says, each sentence after the level it is of, the piece and the limit, where it has one.",
           "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "disagrees-with": {
+          "description": "The words of each statement a review named against it, as the person let it through; one named since is told.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "product-shapes.schema.json#/$defs/text"
+          }
         },
         "sure": {
           "description": "How sure it was as the person let it through.",
@@ -421,6 +442,9 @@
         ],
         "known": [
           "level"
+        ],
+        "other-side": [
+          "used-thing"
         ]
       }
     }

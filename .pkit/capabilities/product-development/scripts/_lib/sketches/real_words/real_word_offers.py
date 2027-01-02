@@ -9,10 +9,11 @@ after (DEC-016 point 2)."""
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from _lib.common import levels
+from _lib.common.levels import Stands
 from _lib.common.model import Holdings
 from _lib.common.plain_text import one_line
 from _lib.real_use.models import field_level_words, field_models, thing_at_level
@@ -45,6 +46,7 @@ _SAYS_ITS_OWN = "the models meant say their own there"
 _HAD_NONE = "the models meant had none"
 _A_PIECE_OF_ITS_OWN = "the models meant have a piece of their own"
 _ASIDE = "a nearer level says its own in its place"
+_DOES_NOT_APPLY = "that does not apply to the models meant"
 
 #: Why a part is missing though something is said there.
 _NOTHING_COUNTS = "what is said there is contested, or of another model"
@@ -60,8 +62,43 @@ class Research:
     addressing: frozenset[str]
 
     def of(self, thing_id: str, meant: Of | None) -> Offers:
-        """What it offers of the used thing `thing_id`, for the models `meant`. Nothing of one it
-        does not hold, or one set aside."""
+        """What it offers of the used thing `thing_id`, for the models `meant`, with what other
+        things say against it. Nothing of one it does not hold, or one set aside."""
+        offers = self._of_itself(thing_id, meant)
+        return replace(offers, other_sides=tuple(self._other_sides(offers, meant)))
+
+    def _other_sides(self, offers: Offers, meant: Of | None) -> Iterator[Line]:
+        """What a review names, at a thing that is no piece of the one of `offers`, against a line
+        of it, or against another of these. None that is itself contested, or may not be brought."""
+        every = (*offers.lines, *(each for each, _ in offers.barred))
+        met = {each.at for each in every}
+        waiting = list(offers.lines)
+        while waiting:
+            for at in sorted(waiting.pop(0).against - met):
+                met.add(at)
+                other = self._at(at, meant)
+                if other is not None and not other.contested:
+                    yield other
+                    waiting.append(other)
+
+    def _at(self, at: tuple[str, str], meant: Of | None) -> Line | None:
+        """What lies `at` in a place, offered there for the models `meant`, as another side; None
+        for what is said of no used thing, and what may not be brought."""
+        place_id, pointer = at
+        of = next(
+            (
+                thing.id
+                for place, thing in self.field.things.values()
+                if place.id == place_id and pointer.startswith(f"{thing.at}/")
+            ),
+            None,
+        )
+        lines = self._of_itself(of, meant).lines if of is not None else ()
+        found = next((each for each in lines if each.at == at), None)
+        return replace(found, other_side=True) if found is not None else None
+
+    def _of_itself(self, thing_id: str, meant: Of | None) -> Offers:
+        """What is said of the used thing `thing_id` and of its pieces, for the models `meant`."""
         mention = self.field.mention(thing_id)
         found = self.field.things.get(thing_id)
         if found is None or self.field.set_aside(thing_id) is not None:
@@ -139,14 +176,16 @@ class _Looked:
         said = field_said.shown(self._field.said(place, statement))
         mention = Mention(thing.id, thing.name)
         how, whose, level, known = stands
-        on = (
-            each.id
-            for each in statement.used_things
-            if self._field.sureness.named(place.id, statement.at, each.id).sure.state
-            != field_place_sureness.CONTESTED
+        on = frozenset(each.id for each in statement.used_things)
+        contested_on = frozenset(
+            each
+            for each in on
+            if self._field.sureness.named(place.id, statement.at, each).sure.state
+            == field_place_sureness.CONTESTED
         )
         return Line(
             name=takes_after_offers.name_of(mention, part, said),
+            at=(place.id, statement.at),
             thing=mention,
             piece=thing.id != self._thing.id,
             part=part,
@@ -155,7 +194,9 @@ class _Looked:
             whose=whose,
             level=level,
             known=known,
-            on=frozenset(on),
+            on=on - contested_on,
+            contested_on=contested_on,
+            against=self._field.sureness.against(place.id, statement.at),
         )
 
     def _stands(
@@ -176,45 +217,72 @@ class _Looked:
             every = len(own) == len(self._models)
             return real_word.OWN, None if every else _listed(own), "", ""
         seen = [
-            each
+            (_standing(at, part, each), each)
             for at in self._at[thing.id]
             for each in at.parts[part].said.stands
             if each.what.at == statement.at and each.relation == levels.GENERAL
         ]
         if not seen:
             return None
-        general = min(seen, key=lambda each: _GENERAL.index(each.standing))
+        standing, general = min(seen, key=lambda each: _GENERAL.index(each[0]))
         level = one_line(general.whose[0].name)
         limited = statement.holds_for is not None
         known = field_level_words.whose(general, lambda one: one_line(one.name), limited=limited)
-        return _STANDS[general.standing], _in_general(level), level, known
+        stands = _STANDS[standing]
+        if (whole := self._whole_it_had_not(thing)) is not None:
+            known = f"{known}; the models meant had none of {one_line(whole.name)}, which holds it"
+            # So they may not have had the thing, and what it was for does not come by itself.
+            stands = real_word.IN_GENERAL if stands == real_word.COMES_DOWN else stands
+        return stands, _in_general(level), level, known
+
+    def _whole_it_had_not(self, thing: UsedThing) -> UsedThing | None:
+        """What `thing` is a piece of, beyond the thing looked at, that one of the models meant had
+        none of."""
+        within = {one.id for _, one in self._every}
+        return next(
+            (
+                whole
+                for whole in self._field.wholes(thing.id)
+                if whole.id not in within
+                for model in self._models
+                if self._seen(self._field.things[whole.id][0], whole, model).had_none
+            ),
+            None,
+        )
 
     def _steps(self, place: FieldPlace, thing: UsedThing) -> Iterator[Line]:
         """How the pieces of `thing` worked together, which names no model, and so comes only where
         none is meant (DEC-016 point 2)."""
         mention = Mention(thing.id, thing.name)
-        for said in map(field_said.shown, self._field.steps(place, thing)):
+        for index, said in enumerate(map(field_said.shown, self._field.steps(place, thing))):
+            at = f"{thing.at}/{field_said.WORKED_TOGETHER}/{index}"
             yield Line(
                 name=takes_after_offers.name_of(mention, field_said.WORKED_TOGETHER, said),
+                at=(place.id, at),
                 thing=mention,
                 piece=thing.id != self._thing.id,
                 part=field_said.WORKED_TOGETHER,
                 said=said,
                 stands=real_word.OWN,
+                against=self._field.sureness.against(place.id, at),
             )
 
     # --- what may not be brought, and what is missing -------------------------------------------
 
     def barred(self, line: Line) -> str | None:
         """Why the `line`, of a more general level, may not be brought; None where it may."""
-        if line.stands not in (real_word.IN_GENERAL, real_word.ASIDE):
+        if line.stands not in (real_word.IN_GENERAL, real_word.COMES_DOWN, real_word.ASIDE):
             return None
         around = [one for one in self._every if self._holds(one[1], line.thing.id)]
         if any(at.had_none for _, one in around for at in self._at[one.id]):
             return _HAD_NONE
+        if line.stands == real_word.COMES_DOWN:
+            return None
         here = self._at[line.thing.id]
         if any(at.parts[line.part].known for at in here):
             return _SAYS_ITS_OWN
+        if any(not at.parts[line.part].applies for at in here):
+            return _DOES_NOT_APPLY
         if line.stands == real_word.ASIDE:
             return _ASIDE
         others = (one for _, one in self._every if one.id not in (self._thing.id, line.thing.id))
@@ -244,6 +312,7 @@ class _Looked:
             and not each.contested
             and each.stands not in (real_word.IN_GENERAL, real_word.ANOTHER)
         }
+        contested = {each.part for each in offered if not each.piece and each.contested}
         _, thing = self._every[0]
         if field_places.HAD_NONE in counts:
             return
@@ -255,7 +324,26 @@ class _Looked:
             if part.mark == field_places.DOES_NOT_APPLY or any(not each.applies for each in seen):
                 continue
             why = next((each.missing for each in seen if each.missing), part.missing)
+            why = thing_at_level.CONTESTED if key in contested else why
             yield key, why or _NOTHING_COUNTS
+
+
+def _standing(at: ThingAt, part: str, each: Stands[Statement]) -> str:
+    """How `each`, of a more general level, stands in the `part` of a thing `at` a model. One its
+    review goes against is aside for that alone where the model says nothing of its own there and no
+    nearer level does: it stands as it would without, and may be named as a contested one of the
+    model's own may."""
+    if each.standing != levels.STANDS_ASIDE or not each.contested:
+        return each.standing
+    here = at.parts[part]
+    nearer = any(
+        other.relation == levels.GENERAL
+        and not other.contested
+        and other.whose[0].away < each.whose[0].away
+        for other in here.said.stands
+    )
+    alone = not (at.had_none or here.known or nearer) and here.applies
+    return levels.COMES_DOWN if alone else each.standing
 
 
 def _own_first(line: Line | None) -> int:

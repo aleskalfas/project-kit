@@ -11,13 +11,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from _lib.common import model
 from _lib.common.model import Holdings, Record
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.real_use.places import field_place_lines, field_place_sureness
 from _lib.real_use.takes_after import field_said
 from _lib.real_use.takes_after import takes_after_brought as brought
 from _lib.real_use.takes_after.field_said import Field, Said
-from _lib.sketches.real_words.real_word import PARTS, Line, OfElement
+from _lib.sketches.real_words.real_word import PARTS, Line, OfElement, Offers
 
 #: The keys of the real elements in the file, and of a line of one beside those of a statement.
 REAL = "real"
@@ -25,13 +26,18 @@ DROPPED = "dropped"
 SAYS = "says"
 LEVEL = "level"
 KNOWN = "known"
+ON = model.USED_THINGS
+DISAGREES_WITH = "disagrees-with"
+OTHER_SIDE = "other-side"
 
 
 @dataclass(frozen=True)
 class Kept:
-    """A line as the file keeps it: the used thing it is of, with its name where that is a piece;
-    its `part`; the words the sketch `says`; its more general `level` and what that leaves open,
-    `known`, both empty where it is of none; and the `entry` itself."""
+    """A line as the file keeps it: the used thing it is of, with its name where that is another
+    than the one shown, a piece of it or the `other_side` of a line; its `part`; the words the
+    sketch `says`; its more general `level` and what that leaves open, `known`, both empty where it
+    is of none; the used things it said so of, `on`; the words of each statement that a review named
+    against it, `disagrees_with`; and the `entry` itself."""
 
     thing: str
     piece: str
@@ -39,6 +45,9 @@ class Kept:
     says: str
     level: str
     known: str
+    on: frozenset[str]
+    disagrees_with: frozenset[str]
+    other_side: bool
     entry: Mapping[str, Any]
 
     def said(self, field: Field) -> Said:
@@ -77,26 +86,30 @@ def data(of: OfElement) -> dict[str, Any]:
         brought.USED_THING: of.thing.id,
         brought.NAME: field_place_lines.called(of.thing),
         **({brought.MODELS: models, brought.OF: named} if models else {}),
-        brought.LINES: [_line(each) for each in of.lines],
-        **({DROPPED: [_line(each) for each in of.dropped]} if of.dropped else {}),
+        brought.LINES: [_line(each, of.offers) for each in of.lines],
+        **({DROPPED: [_line(each, of.offers) for each in of.dropped]} if of.dropped else {}),
     }
 
 
-def _line(line: Line) -> dict[str, Any]:
-    piece = {
+def _line(line: Line, offers: Offers) -> dict[str, Any]:
+    other = {
         brought.USED_THING: line.thing.id,
         brought.NAME: field_place_lines.called(line.thing),
+        **({OTHER_SIDE: True} if line.other_side else {}),
     }
+    against = list(dict.fromkeys(each.said.words for each in offers.against(line)))
     statement = field_said.statement_data(line.said)
     # One set aside is told by the model that takes its place, as the question told it.
     models = {brought.MODELS: sorted(line.said.models)} if line.said.models else {}
     return {
         brought.PART: line.part,
-        **(piece if line.piece else {}),
+        **(other if line.of_another else {}),
         **statement,
         **models,
+        **({ON: sorted(line.on)} if line.on else {}),
         **({LEVEL: line.level, KNOWN: line.known} if line.level else {}),
         SAYS: line.words,
+        **({DISAGREES_WITH: against} if against else {}),
         **({brought.SURE: brought.sure_data(line.said.sure)} if line.said.sure else {}),
     }
 
@@ -140,6 +153,9 @@ def _lines(value: object, thing: str) -> tuple[Kept, ...]:
             says=_text(each, SAYS),
             level=_text(each, LEVEL),
             known=_text(each, KNOWN),
+            on=frozenset(map(str, as_list(each.get(ON)))),
+            disagrees_with=frozenset(map(str, as_list(each.get(DISAGREES_WITH)))),
+            other_side=each.get(OTHER_SIDE) is True,
             entry=each,
         )
         for each in entries

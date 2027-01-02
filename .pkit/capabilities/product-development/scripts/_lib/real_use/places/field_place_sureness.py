@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from pathlib import Path
 
 from _lib.common.model import Holdings
@@ -112,14 +113,17 @@ class Meant:
 class _AtPlace:
     """What is worked out of one field place: how sure what lies at each JSON Pointer is, what the
     person left out of it, by the used thing's number, None for the account; its counts; what the
-    review says of the level of each statement it judged that has one, by where that lies; and of
-    each used thing a statement names, by where the statement lies and the thing's id."""
+    review says of the level of each statement it judged that has one, by where that lies; of
+    each used thing a statement names, by where the statement lies and the thing's id; the digest
+    of what lies at each pointer; and which digests the review says disagree, two by two."""
 
     sure: Mapping[str, Sure]
     left_out: Mapping[int | None, tuple[LeftOut, ...]]
     counts: Counts
     level: Mapping[str, str]
     named: Mapping[tuple[str, str], Meant]
+    digests: Mapping[str, str]
+    pairs: frozenset[tuple[str, str]]
 
 
 @dataclass(frozen=True)
@@ -148,6 +152,34 @@ class Sureness:
         place `place_id` names."""
         found = self._places.get(place_id)
         return found.named.get((at, thing_id), _NOT_JUDGED) if found is not None else _NOT_JUDGED
+
+    def against(self, place_id: str, at: str) -> frozenset[tuple[str, str]]:
+        """What a review names against what lies `at` in the field place `place_id`, or the other
+        way round, as both now stand: each by its place's id and where it lies there."""
+        found = self._places.get(place_id)
+        own = found.digests.get(at) if found is not None else None
+        return frozenset(
+            where for other in self._opposed.get(own or "", ()) for where in self._lying[other]
+        )
+
+    @cached_property
+    def _opposed(self) -> Mapping[str, frozenset[str]]:
+        """The digests each digest is said to disagree with, those alone that something now has."""
+        found: dict[str, set[str]] = {}
+        for one, other in (each for of in self._places.values() for each in of.pairs):
+            if one in self._lying and other in self._lying:
+                found.setdefault(one, set()).add(other)
+                found.setdefault(other, set()).add(one)
+        return {digest: frozenset(others) for digest, others in found.items()}
+
+    @cached_property
+    def _lying(self) -> Mapping[str, tuple[tuple[str, str], ...]]:
+        """Where each digest lies."""
+        found: dict[str, tuple[tuple[str, str], ...]] = {}
+        for place_id, of in self._places.items():
+            for at, digest in of.digests.items():
+                found[digest] = (*found.get(digest, ()), (place_id, at))
+        return found
 
     def left_out(self, place_id: str, thing: int | None, part: str) -> tuple[LeftOut, ...]:
         """What the person left out of the `part` of the used thing numbered `thing`, or of the
@@ -244,6 +276,8 @@ def _at_place(
         ),
         level=level,
         named=named,
+        digests={each.at: each.key.sha256 for each in said},
+        pairs=review.pairs if review is not None else frozenset(),
     )
 
 
@@ -283,10 +317,15 @@ class _Review:
         }
         verdicts = [each for one in self.found.values() for each in one.found.verdicts]
         self._verdicts = {each.judged: each for each in verdicts if each.judged is not None}
+        self.pairs = frozenset(
+            (each.judged.sha256, digest)
+            for each in verdicts
+            if each.judged is not None
+            for digest in each.disagrees_with
+        )
         # Two that disagree each read so, whichever of them the review names the other at.
         named = {digest for each in verdicts for digest in each.disagrees_with}
-        naming = {each.judged.sha256 for each in verdicts if each.disagrees_with and each.judged}
-        self._disagree = named | naming
+        self._disagree = named | {naming for naming, _ in self.pairs}
 
     def verdict(self, each: Judgeable) -> Verdict | None:
         """The verdict that counts for `each` as it stands, None where none does."""

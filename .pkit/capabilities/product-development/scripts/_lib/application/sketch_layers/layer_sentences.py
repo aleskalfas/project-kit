@@ -24,6 +24,7 @@ from _lib.research.facts import fact_reviews
 from _lib.research.facts.fact_passages import Passage
 from _lib.research.facts.fact_verdicts import Claim
 from _lib.sketches import sketch_versions, sketches
+from _lib.sketches.real_words import real_word_file
 from _lib.sketches.requests import sketch_real_things
 from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.requests.sketch_element_words import ElementWords
@@ -59,10 +60,13 @@ def of_sketch(
     proposal = sketch_proposal.of(held, product, request, read_by, drawn_from)
     if proposal is None:
         return []
+    # The review tells a thing by the name it had, which the request's file kept.
+    kept = real_word_file.of_request(held, request)
     real = {
-        element_values.number(each.element): each.name
+        number: {each.name, *({kept[number].name} if number in kept else ())}
         for each in sketch_real_things.of_request(request, read_by)
         if each.element
+        for number in (element_values.number(each.element),)
     }
     claims = [*proposal.claims, *_judged_alone(proposal.claims, drawn_from, review)]
     notes = _notes(held, sketch, request)

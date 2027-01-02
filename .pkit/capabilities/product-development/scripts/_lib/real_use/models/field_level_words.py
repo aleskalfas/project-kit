@@ -47,6 +47,11 @@ def each_said(
     ]
 
 
+def goes_against_a_tie(known: str) -> bool:
+    """Whether `known`, which `whose` wrote, says that the review goes against a tie."""
+    return _TIE_AGAINST in known
+
+
 def placed(models: FieldModels, each: Model) -> str:
     """Which level the model `each` of `models` is: its name, what it is, and which it is one of, or
     was built into, as `Tall lamp: a type; is one of Lamps with a wick`."""

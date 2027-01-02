@@ -1,8 +1,9 @@
 """What the research model says of a real thing otherwise than it did when a sketch request brought
 its lines (product-development DEC-020 point 5; DEC-007 point 5). No sketcher is started once a line
-was changed, taken away or contested, or rests on a passage that a reading says addresses an AI: the
-person withdraws the request and asks again. Of a sketch drawn already, the page and the status say
-what changed, a new line that would come by itself among it, and nothing is asked."""
+no longer stands as it was given (`real_word_standing`): the person withdraws the request and asks
+again. Of a sketch drawn already, the page and the status say what changed, and nothing is asked. A
+new line that would come by itself is told too, and so is what a review since names against a line.
+Neither holds back a start."""
 
 from __future__ import annotations
 
@@ -16,10 +17,11 @@ from _lib.common.model import Holdings, Record
 from _lib.common.plain_text import one_line
 from _lib.common.writes import Refused
 from _lib.real_use.takes_after.field_said import Field
-from _lib.sketches.real_words import real_word_file, real_word_offers, real_word_settling
+from _lib.sketches.real_words import real_word_file, real_word_offers, real_word_standing
 from _lib.sketches.real_words.real_word import Offers
 from _lib.sketches.real_words.real_word_file import Kept
 from _lib.sketches.real_words.real_word_offers import Research
+from _lib.sketches.real_words.real_word_standing import quoted
 from _lib.sketches.requests import sketch_drawable
 from _lib.sketches.requests import sketch_requests as requests
 
@@ -27,16 +29,18 @@ from _lib.sketches.requests import sketch_requests as requests
 @dataclass(frozen=True)
 class Since:
     """What of a real thing the research model says otherwise than a request brought: each line it
-    `lost`, in prose, with why; and each it `gained`, which nobody dropped."""
+    `lost`, in prose, with why; each it `gained`, which nobody dropped; and what is now
+    `said_against` a line that stands."""
 
     lost: tuple[str, ...]
     gained: tuple[str, ...]
+    said_against: tuple[str, ...] = ()
 
     @property
     def said(self) -> str:
         """It in one sentence, without its stop."""
         gained = [f"it says now {each}" for each in self.gained]
-        return "; ".join([*self.lost, *gained])
+        return "; ".join([*self.lost, *self.said_against, *gained])
 
 
 def of_request(research: Research, held: Holdings, request: Mapping[str, Any]) -> dict[int, Since]:
@@ -47,17 +51,28 @@ def of_request(research: Research, held: Holdings, request: Mapping[str, Any]) -
     drawn = {each.thing for each in every.values()}
     found: dict[int, Since] = {}
     for number, of in every.items():
-        offers = research.of(of.thing, field.models.of(of.models))
-        known = {real_word_settling.name_of(each, field) for each in (*of.lines, *of.dropped)}
+        meant = field.models.of(of.models)
+        offers = research.of(of.thing, meant)
+        known = {real_word_standing.name_of(each, field) for each in (*of.lines, *of.dropped)}
+        lost: list[str] = []
+        against: dict[str, str] = {}
+        for each in of.lines:
+            among = real_word_standing.offering(research, each, meant, offers)
+            why = real_word_standing.lost(each, among, field)
+            if why is None:
+                against |= _against(each, among, field)
+            else:
+                lost.append(why)
         since = Since(
-            lost=tuple(why for each in of.lines if (why := _lost(each, offers, field)) is not None),
+            lost=tuple(lost),
             gained=tuple(
-                f"“{one_line(each.words)}”"
+                quoted(each.words)
                 for each in offers.by_itself(drawn)
-                if each.name not in known
+                if each.name not in known and each.name not in against
             ),
+            said_against=tuple(against.values()),
         )
-        if since.lost or since.gained:
+        if since != Since((), ()):
             found[number] = since
     return found
 
@@ -70,21 +85,15 @@ def named(
     return tuple(dict.fromkeys(one_line(every[number].name) for number in since))
 
 
-def _lost(kept: Kept, offers: Offers, field: Field) -> str | None:
-    """Why the line `kept` may be given no longer, None where it may. Another name of a level or a
-    piece changes nothing."""
-    said, name = f"“{one_line(kept.says)}”", real_word_settling.name_of(kept, field)
-    if name in offers.held_back:
-        return f"{said} rests on a passage that a reading says addresses an AI"
-    why = next((why for each, why in offers.barred if each.name == name), None)
-    if why is not None:
-        return f"{said} may be brought no longer, since {why}"
-    line = offers.named(name)
-    if line is None or bool(line.level) != bool(kept.level):
-        return f"{said} is said there no longer"
-    if line.contested and not kept.contested:
-        return f"{said} is contested now"
-    return None
+def _against(kept: Kept, offers: Offers, field: Field) -> dict[str, str]:
+    """Each line of `offers` that a review names against the line `kept`, which stands there, and
+    did not when that was let through: by its name, in prose, with the words of both."""
+    line = offers.named(real_word_standing.name_of(kept, field))
+    return {
+        other.name: f"sources disagree now on {quoted(kept.says)}: {quoted(other.words)}"
+        for other in (offers.against(line) if line is not None else ())
+        if other.said.words not in kept.disagrees_with
+    }
 
 
 # --- a start --------------------------------------------------------------------------------------

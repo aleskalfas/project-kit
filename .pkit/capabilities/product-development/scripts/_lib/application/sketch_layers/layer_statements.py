@@ -10,7 +10,7 @@ draws them can show them."""
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Any
@@ -72,7 +72,8 @@ class Statement:
     claims nothing or was left out; whether it is `doubtful`; what the review `found`; the
     reviewer's `reason`; why the person went on, `despite` it; its `quotes`; and how many quotes
     and reasons were `held_back`. `beside` says whether its signal stands beside these very words:
-    what a thing is for, or what a frame says."""
+    what a thing is for, or what a frame says; and `in_general`, that it is known of no more than a
+    more general level."""
 
     words: str
     backed: Backed | None
@@ -83,6 +84,7 @@ class Statement:
     quotes: tuple[Quote, ...] = ()
     held_back: int = 0
     beside: bool = False
+    in_general: bool = False
 
 
 @dataclass(frozen=True)
@@ -104,10 +106,12 @@ Levels = Mapping[tuple[str, str], str]
 def signal(said: Sequence[Statement], *, reviewed: bool) -> Signal:
     """The signal of a thing or a frame of which all of `said` is said: the bars of the words it
     stands beside, by the sentence fewest websites say, and whether anything said of it is in doubt.
-    Without a review all would be, so that is said once, at the title."""
+    Without a review all would be, so that is said once, at the title; but what is known of a more
+    general level alone has its sign whether or not one was made (DEC-021 point 4)."""
     backed = {each.backed for each in said if each.beside}
     least = next((each for each in _LEAST_FIRST if each in backed), None)
-    return Signal(least, reviewed and any(each.doubtful for each in said))
+    look = any(each.in_general or (reviewed and each.doubtful) for each in said)
+    return Signal(least, look)
 
 
 def least_sure_first(said: Iterable[Statement]) -> list[Statement]:
@@ -128,15 +132,15 @@ def of(
     review: Review | None,
     passages: Mapping[str, Passage],
     notes: Mapping[int, frozenset[int]],
-    things: Mapping[int, str],
+    things: Mapping[int, Collection[str]],
     levels: Levels | None = None,
 ) -> list[Placed]:
-    """Each sentence of `claims`, the words a sketch was drawn from, that claims something, and
-    each thing `review` says was left out and would mislead, with what it is of. `passages` are
-    what research keeps, `notes` the elements each behaviour note involves, and `things` the name
-    of each real thing, by the number of the element that shows it. A sentence of `levels` keeps its
-    signal and is in doubt, since it is known of no more than a more general level (DEC-021 point
-    4)."""
+    """Each sentence of `claims`, the words a sketch was drawn from, that claims something, and each
+    thing `review` says was left out and would mislead, with what it is of. `passages` are what
+    research keeps, `notes` the elements each behaviour note involves, and `things` the names each
+    real thing has or had, by the number of the element that shows it. A sentence of `levels` keeps
+    its signal and is in doubt, since it is known of no more than a more general level (DEC-021
+    point 4)."""
     judged = _Judged(review, passages)
     general = levels or {}
     told: list[Placed] = [
@@ -153,7 +157,8 @@ def _of_its_level(said: Statement, claim: Claim, levels: Levels) -> Statement:
     known = levels.get((claim.place, said.words))
     if known is None:
         return said
-    return replace(said, doubtful=True, found=f"{said.found}. {capital(known)}")
+    found = f"{said.found}. {capital(known)}"
+    return replace(said, doubtful=True, found=found, in_general=True)
 
 
 def stands(place: str, notes: Mapping[int, frozenset[int]]) -> Stands:
@@ -223,7 +228,7 @@ class _Judged:
             beside=beside,
         )
 
-    def left_out(self, things: Mapping[int, str]) -> list[Placed]:
+    def left_out(self, things: Mapping[int, Collection[str]]) -> list[Placed]:
         """Each thing left out that would mislead, with the real things its answers are about."""
         found: list[Placed] = []
         for entry in map(as_mapping, as_list(self._data.get(fact_reviews.LEFT_OUT))):
@@ -232,7 +237,9 @@ class _Judged:
             numbers = as_list(entry.get(fact_reviews.ANSWERS))
             about = {fact_questions.key_of(self._about.get(n, "")) for n in numbers}
             of = frozenset(
-                number for number, name in things.items() if fact_questions.key_of(name) in about
+                number
+                for number, names in things.items()
+                if not about.isdisjoint(map(fact_questions.key_of, names))
             )
             quotes, held_back = self._quotes(numbers)
             hidden = self._addressing(numbers)

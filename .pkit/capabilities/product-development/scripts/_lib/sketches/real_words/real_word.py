@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from _lib.common.plain_text import capital, one_line
 from _lib.real_use.models.field_models import Mention, Of
-from _lib.real_use.places import field_place_sureness, field_places
+from _lib.real_use.places import field_places
 from _lib.real_use.takes_after import field_said
 from _lib.real_use.takes_after.field_said import Said
 from _lib.research import sentences
@@ -37,13 +37,17 @@ ASIDE = "aside"
 
 @dataclass(frozen=True)
 class Line:
-    """A line of the research model on a used thing, or on a `piece` of it: its name, the `part`
-    that holds it, what it `said`, and how it `stands`. `whose` names, in its words, the level or
+    """A line of the research model on a used thing, or on a `piece` of it: its name, where it lies,
+    `at`, by its place's id and its JSON Pointer there, the `part` that holds it, what it `said`,
+    and how it `stands`. `whose` names, in its words, the level or
     the model it is of, None where that is plain. `level` is the name of the more general level it
     is of, and `known` what that leaves open; both empty for any other. `on` are the used things it
-    says so of, but those its review goes against."""
+    says so of, but those its review goes against, which are `contested_on`. `against` is where
+    each statement lies that a review names against it. An `other_side` is of a thing that is
+    neither the one shown nor a piece of it, and may come since it stands against a line that is."""
 
     name: str
+    at: tuple[str, str]
     thing: Mention
     piece: bool
     part: str
@@ -53,14 +57,22 @@ class Line:
     level: str = ""
     known: str = ""
     on: frozenset[str] = frozenset()
+    contested_on: frozenset[str] = frozenset()
+    against: frozenset[tuple[str, str]] = frozenset()
+    other_side: bool = False
+
+    @property
+    def of_another(self) -> bool:
+        """Whether it is said of another thing than the one shown, and so names that one."""
+        return self.piece or self.other_side
 
     @property
     def words(self) -> str:
-        """The line as a sketch says it, each sentence of it after whose it is, of which piece and
-        for which limit, so that none reads as known of the thing where it is not."""
-        of_piece = one_line(self.thing.name or self.thing.id) if self.piece else None
+        """The line as a sketch says it, each sentence of it after whose it is, of which other
+        thing and for which limit, so that none reads as known of the thing where it is not."""
+        of_thing = one_line(self.thing.name or self.thing.id) if self.of_another else None
         limit = f"only for {self.said.holds_for}" if self.said.holds_for else None
-        opens = capital(", ".join(each for each in (self.whose, of_piece, limit) if each))
+        opens = capital(", ".join(each for each in (self.whose, of_thing, limit) if each))
         if not opens:
             return self.said.words
         return " ".join(f"{opens}: {each}" for each in sentences.split(self.said.words))
@@ -69,26 +81,33 @@ class Line:
     def contested(self) -> bool:
         return self.said.contested
 
-    @property
-    def disagrees(self) -> bool:
-        """Whether its review names another statement against it."""
-        return self.said.sure is not None and self.said.sure.state == field_place_sureness.DISAGREE
-
 
 @dataclass(frozen=True)
 class Offers:
     """What the research model says of the used `thing` for the models meant: the `lines` that may
     be brought; those `barred`, each with why; the names of those `held_back`, since a passage they
-    rest on addresses an AI; and each part with nothing that counts, with why, `missing`."""
+    rest on addresses an AI; each part with nothing that counts, with why, `missing`; and the
+    `other_sides`, of things that are no piece of it, of those that are disagreed with."""
 
     thing: Mention
     lines: tuple[Line, ...]
     barred: tuple[tuple[Line, str], ...] = ()
     held_back: tuple[str, ...] = ()
     missing: Mapping[str, str] = field(default_factory=dict)
+    other_sides: tuple[Line, ...] = ()
+
+    @property
+    def every(self) -> tuple[Line, ...]:
+        """Each line that may be brought, the other sides last."""
+        return (*self.lines, *self.other_sides)
 
     def named(self, name: str) -> Line | None:
-        return next((each for each in self.lines if each.name == name), None)
+        return next((each for each in self.every if each.name == name), None)
+
+    def against(self, line: Line) -> tuple[Line, ...]:
+        """Those of these that a review names against the `line`, or the other way round; none that
+        is itself contested, which comes only where it is named."""
+        return tuple(each for each in self.every if each.at in line.against and not each.contested)
 
     def by_itself(self, drawn: Iterable[str]) -> tuple[Line, ...]:
         """The lines that come with nobody naming them, where the used things `drawn` are drawn as
@@ -121,7 +140,8 @@ class Offers:
 class OfElement:
     """What a request brings for one real element, by its `number`: of its used thing, and the
     models meant, `of`, the `lines` the sketcher is given, those the person `dropped`, and what the
-    request before this one brought that is said `no_longer`; beside all that is offered."""
+    request before this one brought that this one does not, since it is given `no_longer`, each with
+    why; beside all that is offered."""
 
     number: int
     element_id: str

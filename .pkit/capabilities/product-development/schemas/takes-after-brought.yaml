@@ -28,7 +28,10 @@
 #     field place says them; the piece it is said of, `used-thing` and `name`; what it `holds-for`;
 #     its `models`, or `not-said`; and how `sure` it was. `says` is the line as the sketch has it,
 #     each sentence after the level it is of, the piece and the limit. Of a more general level than
-#     the models meant, `level` names it, and `known` says what that leaves open.
+#     the models meant, `level` names it, and `known` says what that leaves open. `used-things` are
+#     the things it says it acted on. `disagrees-with` has the words of each statement a review named
+#     against it. One of these that is of a thing neither shown there nor a piece of it comes too,
+#     under that thing's `used-thing` and `name`, with `other-side`.
 #   - `dropped` — the lines the person dropped, kept and told. Nothing is drawn from them. No
 #     sketcher is started once a line brought was changed, taken away or contested, or rests on a
 #     passage that addresses an AI. Of a sketch drawn already, that is told and asks nothing.
@@ -125,7 +128,21 @@ real:
         words: Turning it raised the wick.
         models:
           - bike-repair--mo-004-tall-lamp
+        used-things:
+          - bike-repair--fp-003-menders-table--ut-003
         says: "The knob: Turning it raised the wick."
+        disagrees-with:
+          - It sank as the knob was turned.
+      - part: went-wrong
+        used-thing: bike-repair--fp-003-menders-table--ut-003
+        name: The wick
+        other-side: true
+        words: It sank as the knob was turned.
+        models:
+          - bike-repair--mo-004-tall-lamp
+        says: "The wick: It sank as the knob was turned."
+        disagrees-with:
+          - Turning it raised the wick.
     dropped:
       - part: went-wrong
         words: It smoked.

@@ -14,6 +14,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
+from _lib.common import walks
 from _lib.common.model import Holdings
 from _lib.common.plain_text import one_line
 from _lib.common.reading import as_list, as_mapping, as_text
@@ -100,6 +101,18 @@ class Field:
         depth, each with its place; none that is set aside."""
         beneath = field_place_pieces.beneath(self.things[thing_id][1], self._standing)
         return tuple(self.things[each.id] for each in beneath)
+
+    def wholes(self, thing_id: str) -> tuple[UsedThing, ...]:
+        """What the used thing `thing_id` is a piece of, at any depth, the nearest first; none that
+        is set aside."""
+        above = walks.ways(
+            thing_id, lambda each: [whole.id for whole in self._wholes.get(each, ())]
+        )
+        return tuple(self._standing[each] for each in above)
+
+    @cached_property
+    def _wholes(self) -> Mapping[str, tuple[UsedThing, ...]]:
+        return field_place_pieces.wholes(self._standing)
 
     @cached_property
     def _standing(self) -> Mapping[str, UsedThing]:

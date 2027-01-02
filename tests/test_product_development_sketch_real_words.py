@@ -8,7 +8,6 @@ of its own that no sketch of how it was may use."""
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -16,152 +15,54 @@ import pytest
 
 from tests import product_development_lamp as lamp
 from tests import product_development_world as pd
-from tests.in_process import route_pkit
 from tests.product_development_brings import reads
-from tests.product_development_drawings import hand_back, page, part
 from tests.product_development_field_place import lay
-from tests.product_development_lamp import SMALL, TALL, WICKED, said, with_a_lamp
+from tests.product_development_lamp import SMALL, TALL, WICKED, said
 from tests.product_development_layers import Backed, Signal, page_of, shown, thing
 from tests.product_development_place_review import judgeable
 from tests.product_development_place_review import reviewed as reviewed_place
-from tests.product_development_review import claims, judge, place_of, reviewed
-from tests.product_development_viewer import FOLDER, PRODUCT, Viewer
-from tests.product_development_world import DECIDED, World, kept, ok, set_up_once, write
-from tests.test_product_development_sketch_check import FOLDER as HANDED
-from tests.test_product_development_sketch_check import WHY
-from tests.test_product_development_sketch_check import drawn as handed_in
-from tests.test_product_development_sketch_requests import errors, refused
-
-NEW = "sketch_request_new"
-TRUE_KNOB, TRUE_WICK = lamp.KNOB, lamp.WICK
-KNOB, WICK, LIGHT, HAND = (
-    f"{PRODUCT}--el-{number:03d}-{name}"
-    for number, name in enumerate(("dial", "glow-strip", "light", "sitter"), 1)
+from tests.product_development_real_words import (
+    AGAIN,
+    BROUGHT,
+    HAND,
+    KNOB,
+    LIGHT,
+    NEW,
+    OWN_WORDS,
+    RAISED,
+    REQUEST,
+    SET_THE_LIGHT,
+    SKETCH,
+    STUCK,
+    TRUE_KNOB,
+    TRUE_WICK,
+    TURNED,
+    WICK,
+    a_lamp_to_draw,
+    asking,
+    drawn,
+    name_of,
+    of_file,
+    place,
+    question,
+    real,
+    requested,
+    says,
+    start,
+    taken,
 )
-REQUEST, AGAIN = f"{PRODUCT}--rq-001-evening", f"{PRODUCT}--rq-002-again"
-SKETCH = f"{PRODUCT}--sk-001-evening"
-BROUGHT = f"{FOLDER}/{REQUEST}.takes-after.yaml"
-
-#: The dial's own words, which are of the new product.
-OWN_WORDS = "Dims the glow by a tap"
-
-RAISED = said("Turning it raised the wick.", TALL, **{"used-things": [TRUE_WICK]})
-SET_THE_LIGHT = said("It set how bright the lamp burned.", TALL)
-TURNED = said("It was turned between two fingers.", TALL)
-STUCK = said("It stuck when soot got in.", TALL)
-
-
-@pytest.fixture(autouse=True)
-def no_browser(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A page is read from its text alone, as where no browser is found."""
-    monkeypatch.setattr(pd.LIB["browser"], "KNOWN", ())
+from tests.product_development_review import claims, place_of, reviewed
+from tests.product_development_viewer import FOLDER, PRODUCT
+from tests.product_development_world import DECIDED, World, kept, ok, write
+from tests.test_product_development_sketch_check import WHY
+from tests.test_product_development_sketch_requests import errors, refused
 
 
 @pytest.fixture
 def here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     """The lamp, with what its knob was for, how it was worked, what it acted on and what went wrong
     with it, and the new product's own dial, strip, light and sitter."""
-    monkeypatch.setattr(pd.LIB["redrawing"], "INSTALL", ("true",))
-    root = pd.project(tmp_path / "repo")
-    monkeypatch.chdir(root)
-    world = World(root, route_pkit(monkeypatch, pd.LIB["backbone"], Viewer()))
-    with_a_lamp(world)
-    with_the_product(world)
-    return world
-
-
-@set_up_once
-def with_the_product(here: World) -> None:
-    lay(here, place())
-    for name, mark, purpose in (
-        ("dial", "product", OWN_WORDS),
-        ("glow-strip", "product", "Glows behind the glass"),
-        ("light", "product", "Fills the room"),
-        ("sitter", "scene", "Reads by it"),
-    ):
-        words = ("--name", name, "--mark", mark, "--purpose", purpose)
-        ok(here, "element_new", PRODUCT, *words, DECIDED)
-
-
-def place(wick: Mapping[str, Any] | None = None, **knob: Any) -> dict[str, Any]:
-    """The lamp's place, whose knob has those parts in place of its own, and whose `wick` has those
-    given, or what it was for."""
-    parts = {
-        "purpose": [SET_THE_LIGHT],
-        "how_worked": [TURNED],
-        "acted_on": [RAISED],
-        "went_wrong": [STUCK],
-        **knob,
-    }
-    return lamp.table(
-        lamp.thing(3, "The knob", **{k: v for k, v in parts.items() if v is not None}),
-        lamp.thing(4, "The wick", **(wick or {"purpose": [said("It drew the oil up.", TALL)]})),
-    )
-
-
-def real(element: str = KNOB, thing: str = TRUE_KNOB, *models: str) -> tuple[str, ...]:
-    return ("--real", element, thing, *(models or (TALL,)))
-
-
-def asking(*more: str, elements: tuple[str, ...] = (KNOB, HAND)) -> tuple[str, ...]:
-    """A request of how it was, whose knob is real unless `more` says what is."""
-    of = () if "--real" in more else real()
-    return (
-        *(PRODUCT, "--slug", "evening", "--kind", "sketch", "--serves", PRODUCT),
-        *("--question", "How was the light set?", "--elements", *elements),
-        *("--shows", "how-it-was", *of, *more),
-    )
-
-
-def question(here: World, *argv: str, command: str = NEW) -> str:
-    """What the person is asked before their yes."""
-    judge(here, command, *argv)
-    asked = here.run(command, *argv)
-    assert asked.code == 3, asked.err
-    return asked.out
-
-
-def requested(here: World, *argv: str) -> Any:
-    """What the request written keeps of its real things, each by its element's number."""
-    reviewed(here, NEW, *argv)
-    assert errors(here) == []
-    return of_file(here, BROUGHT)
-
-
-def of_file(here: World, rel: str) -> dict[int, Any]:
-    return {each["element"]: each for each in kept(here, rel)["real"]}
-
-
-def says(brought: Mapping[str, Any], key: str = "lines") -> list[str]:
-    return [each["says"] for each in brought.get(key, ())]
-
-
-def name_of(told: str, words: str) -> str:
-    """The name by which the question lists the line of these `words`."""
-    [found] = re.findall(rf"{re.escape(words)}[^\n]*?named `([a-z0-9-]+)`", told)
-    return found
-
-
-def taken(here: World, element: str, thing: str, *models: str) -> None:
-    """Keep, as the person's yes, that `element` takes after `thing`."""
-    of = ("--models", *models) if models else ()
-    take = ("--take", "That it is turned")
-    ok(here, "element_takes_after_new", element, thing, *take, *of, DECIDED)
-
-
-def drawn(here: World, request: str = REQUEST) -> None:
-    """Draw the dial and the sitter for `request`, and save the sketch."""
-    ok(here, "sketch_request_record_start", request, "--sketcher", "product-sketcher", DECIDED)
-    dial, sitter = "vw-001-el-001-a", "vw-001-el-004-a"
-    told = {each: {"shows": "It"} for each in (dial, sitter)}
-    whole = page(part("dial", dial), part("sitter", sitter))
-    handed_in(here, whole, hand_back(request, told))
-    saved = here.run("sketch_add", request, "--from", str(here.root / HANDED))
-    assert saved.code == 0, saved.out + saved.err
-
-
-def start(here: World, request: str = REQUEST) -> tuple[str, ...]:
-    return ("sketch_request_record_start", request, "--sketcher", "product-sketcher", DECIDED)
+    return a_lamp_to_draw(tmp_path / "repo", monkeypatch)
 
 
 # --- what a real element shows --------------------------------------------------------------------
@@ -453,7 +354,7 @@ def test_a_sketch_drawn_again_brings_what_research_says_now_and_keeps_what_was_d
     redraw = (SKETCH, "--version", "1", "--slug", "again", "--asks", "Make it wider")
 
     said_now = question(here, *redraw, command="sketch_request_redraw")
-    assert "given before, and offered there no longer" in said_now
+    assert "given before, and not again" in said_now
     reviewed(here, "sketch_request_redraw", *redraw)
 
     of = of_file(here, f"{FOLDER}/{AGAIN}.takes-after.yaml")[1]

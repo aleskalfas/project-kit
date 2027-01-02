@@ -2,9 +2,10 @@
 real thing in it (product-development DEC-020 point 5; DEC-021 point 4). What comes by itself needs
 no naming, and the guide names beside it what answers the sketch's question. The person may drop any
 line, which is kept and told. Where sources disagree, both sides come. A sketch drawn again brings
-what the request before it did, as the research model then stands, and keeps dropped what was. Where
-that model says neither what a thing was for nor anything of how it was, the request is refused with
-what is missing, which is written there first."""
+what the request before it did of that which still stands as it was given, says why the rest does
+not come, and keeps dropped what was. Where that model says neither what a thing was for nor
+anything of how it was, the request is refused with what is missing, which is written there
+first."""
 
 from __future__ import annotations
 
@@ -19,15 +20,21 @@ from _lib.common.model import Holdings, Record
 from _lib.common.reading import as_text
 from _lib.common.writes import Refused
 from _lib.real_use.models import field_models
+from _lib.real_use.models.field_models import Of
 from _lib.real_use.places import field_places
-from _lib.real_use.takes_after import field_said, takes_after_offers
-from _lib.real_use.takes_after.field_said import Field
 from _lib.records.elements import element_values
-from _lib.sketches.real_words import real_word, real_word_file, real_word_lines, real_word_offers
-from _lib.sketches.real_words.real_word import Line, OfElement
-from _lib.sketches.real_words.real_word_file import Kept, KeptOf
+from _lib.sketches.real_words import (
+    real_word,
+    real_word_file,
+    real_word_lines,
+    real_word_offers,
+    real_word_standing,
+)
+from _lib.sketches.real_words.real_word import Line, OfElement, Offers
+from _lib.sketches.real_words.real_word_file import KeptOf
 from _lib.sketches.real_words.real_word_lines import ALSO_FLAG, WITHOUT_FLAG
 from _lib.sketches.real_words.real_word_offers import Research
+from _lib.sketches.real_words.real_word_standing import quoted
 from _lib.sketches.requests import sketch_requests as requests
 
 
@@ -88,10 +95,13 @@ def settled(
     research = real_word_offers.of_product(root, held, product)
     drawn = {str(entry.get(requests.USED_THING)) for entry in real}
     earlier = real_word_file.of_request(held, before.data if before is not None else None)
-    return tuple(
-        _of_element(research, entry, number, drawn, given.get(number, _Given()), earlier)
+    every = [
+        _chosen(research, entry, number, drawn, given.get(number, _Given()), earlier)
         for entry, number in zip(real, numbers, strict=True)
-    )
+    ]
+    _bring_other_sides(every)
+    brought = {name for each in every for name in each.wanted}
+    return tuple(_of_element(each, brought) for each in every)
 
 
 def _by_element(
@@ -123,14 +133,30 @@ def _number(entry: Mapping[str, Any]) -> int:
     return element_values.number(requests.IS_REAL.ids(entry)[0])
 
 
-def _of_element(
+@dataclass
+class _Chosen:
+    """What is chosen for the element numbered `number`, of all that is offered of its real thing
+    for the models meant, `of`: the names of the lines `wanted` and `dropped`; and of each line the
+    request before this one brought that does not come again for itself, by its name, why."""
+
+    number: int
+    element_id: str
+    of: Of | None
+    offers: Offers
+    wanted: set[str]
+    dropped: frozenset[str]
+    not_again: dict[str, str]
+
+
+def _chosen(
     research: Research,
     entry: Mapping[str, Any],
     number: int,
     drawn: Collection[str],
     given: _Given,
     earlier: Mapping[int, KeptOf],
-) -> OfElement:
+) -> _Chosen:
+    """What comes by itself, what is `given`, and what was brought `earlier` and still stands."""
     element_id = requests.IS_REAL.ids(entry)[0]
     thing_id = as_text(entry.get(requests.USED_THING)) or ""
     meant = research.field.models.of(entry.get(field_models.MODELS))
@@ -142,55 +168,76 @@ def _of_element(
     was = earlier.get(number)
     if was is not None and was.thing != thing_id:
         was = None
-    kept = _names(was.lines, research.field) if was is not None else {}
-    gone = _names(was.dropped, research.field) if was is not None else {}
-    dropped = {*given.without, *(gone.keys() - set(given.also))}
-    again = {each.name for each in offers.lines if each.name in kept and _still_drawn(each, drawn)}
+    gone = {real_word_standing.name_of(each, research.field) for each in was.dropped} if was else ()
+    dropped = {*given.without, *gone} - set(given.also)
+    again, not_again = _again(research, was, offers, meant, drawn) if was else (set[str](), {})
     wanted = {*(each.name for each in offers.by_itself(drawn)), *given.also, *again} - dropped
-    wanted |= _other_sides(offers.lines, wanted)
+    return _Chosen(number, element_id, meant, offers, wanted, frozenset(dropped), not_again)
+
+
+def _again(
+    research: Research, was: KeptOf, offers: Offers, meant: Of | None, drawn: Collection[str]
+) -> tuple[set[str], dict[str, str]]:
+    """Which of the lines the element `was` given come again, by their names, and why each other
+    does not. What a thing acted on comes only where both are still `drawn`, and an other side only
+    with the line it stands against, which is the review's to say anew."""
+    again: set[str] = set()
+    not_again: dict[str, str] = {}
+    for each in was.lines:
+        name = real_word_standing.name_of(each, research.field)
+        found = real_word_standing.offering(research, each, meant, offers)
+        line, why = found.named(name), real_word_standing.lost(each, found, research.field)
+        if why is not None or line is None:
+            not_again[name] = why or ""
+        elif each.other_side:
+            not_again[name] = f"{quoted(each.says)} stands against no line given now"
+        elif not line.on or not line.on.isdisjoint(drawn):
+            again.add(name)
+    return again, not_again
+
+
+def _bring_other_sides(every: Sequence[_Chosen]) -> None:
+    """Add to what each of `every` is given what a review names against a line of it, wherever that
+    stands: at the element that shows the very thing it is of, or else beside the line, under the
+    name of that thing. Nothing the person dropped."""
+    waiting = [(each, name) for each in every for name in sorted(each.wanted)]
+    while waiting:
+        chosen, name = waiting.pop(0)
+        line = chosen.offers.named(name)
+        for other in chosen.offers.against(line) if line is not None else ():
+            home = next((each for each in every if _shows(each, other)), chosen)
+            settled = any(other.name in (*each.wanted, *each.dropped) for each in (home, chosen))
+            if not settled:
+                home.wanted.add(other.name)
+                waiting.append((home, other.name))
+
+
+def _shows(chosen: _Chosen, line: Line) -> bool:
+    """Whether the element of `chosen` shows the thing the `line` is of, which is offered there."""
+    offers = chosen.offers
+    return offers.thing.id == line.thing.id and any(each.at == line.at for each in offers.lines)
+
+
+def _of_element(chosen: _Chosen, brought: Collection[str]) -> OfElement:
+    """What is `chosen` as the request brings it, where its elements are given the lines `brought`,
+    by their names. Raises Refused where that says too little of the thing to draw it."""
+    offers = chosen.offers
     brings = OfElement(
-        number=number,
-        element_id=element_id,
-        of=meant,
+        number=chosen.number,
+        element_id=chosen.element_id,
+        of=chosen.of,
         offers=offers,
-        lines=_in_order(each for each in offers.lines if each.name in wanted - dropped),
-        dropped=_in_order(each for each in offers.lines if each.name in dropped),
-        no_longer=tuple(says for name, says in kept.items() if offers.named(name) is None),
+        lines=_in_order(each for each in offers.every if each.name in chosen.wanted),
+        dropped=_in_order(each for each in offers.every if each.name in chosen.dropped),
+        no_longer=tuple(
+            why
+            for name, why in chosen.not_again.items()
+            if name not in brought and name not in chosen.dropped
+        ),
     )
-    if all(each.part in field_places.NAMING_PARTS for each in brings.lines):
+    if all(each.other_side or each.part in field_places.NAMING_PARTS for each in brings.lines):
         raise Refused(real_word_lines.too_little(brings))
     return brings
-
-
-def _names(lines: Sequence[Kept], field: Field) -> dict[str, str]:
-    """The name each of `lines`, which a request brought, now goes by, with the words it had."""
-    return {name_of(each, field): each.says for each in lines}
-
-
-def name_of(kept: Kept, field: Field) -> str:
-    """The name of the line `kept` beside a request, as the field would now offer it."""
-    return takes_after_offers.name_of(
-        field.mention(kept.thing), kept.part, field_said.shown(kept.said(field))
-    )
-
-
-def _still_drawn(line: Line, drawn: Collection[str]) -> bool:
-    """Whether the `line` acts on nothing, or on one of the used things `drawn`: what a thing acted
-    on comes again only where both still are."""
-    return not line.on or not line.on.isdisjoint(drawn)
-
-
-def _other_sides(lines: Sequence[Line], wanted: Collection[str]) -> set[str]:
-    """The names of those of `lines` that other sources say where one `wanted` is disagreed with, in
-    the same part of the same thing."""
-    disputed = {(each.thing.id, each.part) for each in lines if _disputed(each, wanted)}
-    return {
-        each.name for each in lines if each.disagrees and (each.thing.id, each.part) in disputed
-    }
-
-
-def _disputed(line: Line, wanted: Collection[str]) -> bool:
-    return line.disagrees and line.name in wanted
 
 
 def _in_order(lines: Iterable[Line]) -> tuple[Line, ...]:

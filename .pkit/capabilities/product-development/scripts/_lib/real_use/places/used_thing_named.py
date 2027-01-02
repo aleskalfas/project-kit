@@ -25,12 +25,20 @@ def in_use(
     found = next(((place, thing) for place, thing in there if thing.id == used_id), None)
     if found is None:
         raise Refused(f"{named}, which no field place of `{product}` holds")
-    place, thing = found
+    aside = said_aside(*found)
+    if aside is not None:
+        raise Refused(f"{named}, {aside}")
+    return found
+
+
+def said_aside(place: FieldPlace, thing: UsedThing) -> str | None:
+    """How prose says, after its name, that `thing`, a used thing of `place`, or that place is set
+    aside, and what takes its place; None where neither is."""
     for what, aside in (
         ("which", thing.set_aside),
         (f"whose place `{place.id}`", place.set_aside),
     ):
         if aside is not None:
             instead = f": `{aside.replaced_by}` takes its place" if aside.replaced_by else ""
-            raise Refused(f"{named}, {what} is set aside{instead}")
-    return place, thing
+            return f"{what} is set aside{instead}"
+    return None

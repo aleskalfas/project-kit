@@ -272,7 +272,8 @@ def _kept(number: int, data: Mapping[str, Any]) -> ElementWords:
 
 
 def _is_said(entry: Mapping[str, Any]) -> bool:
-    return entry.get(PART) in _PARTS and bool(as_text(entry.get(requests.WORDS)))
+    """Whether a hand edit left `entry` a part there is, and words."""
+    return as_text(entry.get(PART)) in _PARTS and bool(as_text(entry.get(requests.WORDS)))
 
 
 def _read(entry: Mapping[str, Any]) -> Said:
