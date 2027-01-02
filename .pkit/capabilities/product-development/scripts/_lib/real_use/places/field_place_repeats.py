@@ -1,16 +1,16 @@
-"""What a used thing and a piece it was made of seem to say alike (product-development DEC-014 point
-3): what is said at a piece is not said again at the control. Whether two statements say the same is
-the person's to judge, so this only finds where they may: the same words, in whatever part; or, in
-one part, the same passage. What each was for is left out of the second, since one passage often
-says what the whole was for and what a piece of it did. Two statements of other models never say
-the same."""
+"""What a used thing and a piece it was made of, at any depth, seem to say alike
+(product-development DEC-014 point 3): what is said at a piece is not said again at the control.
+Whether two statements say the same is the person's to judge, so this only finds where they may: the
+same words, in whatever part; or, in one part, the same passage. What each was for is left out of
+the second, since one passage often says what the whole was for and what a piece of it did. Two
+statements of other models never say the same."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 
-from _lib.real_use.places import field_places
+from _lib.real_use.places import field_place_pieces, field_places
 from _lib.real_use.places.field_places import FieldPlace, Statement, UsedThing
 
 
@@ -31,17 +31,15 @@ def found(
     written by the change of a place from `before` to `after`. `others` are the product's places,
     this one, as it stands, among them or not."""
     places = [after, *(each for each in others if each.id != after.id)]
-    in_use = {
-        thing.id: thing for place in places if place.set_aside is None for thing in place.in_use
-    }
+    in_use = field_place_pieces.standing(places)
     stood = {thing.id: thing for thing in before.used_things} if before is not None else {}
     written = {each.id for each in after.used_things if stood.get(each.id) != each}
     return tuple(
         repeat
         for whole in in_use.values()
-        for named in whole.pieces
-        if named.id in in_use and written & {whole.id, named.id}
-        for repeat in _between(whole, in_use[named.id])
+        for piece in field_place_pieces.beneath(whole, in_use)
+        if written & {whole.id, piece.id}
+        for repeat in _between(whole, piece)
     )
 
 

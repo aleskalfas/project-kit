@@ -1,7 +1,8 @@
 """The table on top of the page of a product's field places (DEC-014 point 4): a line for each
-control, a column for each compared model, and in each cell how much is known, in words and with a
-colour. Each cell and each control's name leads to the control, and each model's name to the
-model."""
+used thing that has pieces or is no piece of another, those that are pieces set in under the
+first they are a piece of, a column for each compared model, and in each
+cell how much is known, in words and with a colour. Each cell and each control's name leads to the
+control, and each model's name to the model."""
 
 from __future__ import annotations
 
@@ -26,7 +27,12 @@ _LEGEND = (
 
 def anchor(control: Control) -> str:
     """The name the section of the control has on the page, whose card at its place has its id."""
-    return f"compared-{control.whole.thing.id}"
+    return anchor_of(control.whole.thing.id)
+
+
+def anchor_of(thing_id: str) -> str:
+    """The name the section has where the used thing `thing_id` is compared as a control."""
+    return f"compared-{thing_id}"
 
 
 def of(comparison: Comparison, compared: Sequence[Compared]) -> str:
@@ -63,8 +69,16 @@ def _line(control: Control, compared: Sequence[Compared]) -> str:
     name = line(control.whole.thing.name)
     return (
         '<tr><th scope="row" class="places-table-edge places-table-line">'
-        f'<a class="places-table-way" {where} dir="auto">{name}</a></th>{cells}</tr>'
+        f'<div class="places-table-deep" style="--places-deep:{control.deep}">'
+        f'<a class="places-table-way" {where} dir="auto">{name}</a>{_within(control)}</div></th>'
+        f"{cells}</tr>"
     )
+
+
+def _within(control: Control) -> str:
+    """What the control is a piece of, in words, since a line is set in only so far."""
+    of = ", ".join(f"<bdi>{line(each.name or each.id)}</bdi>" for each in control.piece_of)
+    return f'<p class="places-table-within">In {of}</p>' if of else ""
 
 
 def _colour(counted: Counted) -> str:
@@ -76,7 +90,7 @@ def _colour(counted: Counted) -> str:
 
 
 def _said(counted: Counted) -> str:
-    """How much is known, what comes through a tie on a line of its own."""
+    """How much is known, what is known of other models on a line of its own."""
     if not counted.rows:
         return line(field_places.MARKS[field_places.DOES_NOT_APPLY])
     known, _, beside = str(counted).partition(", ")

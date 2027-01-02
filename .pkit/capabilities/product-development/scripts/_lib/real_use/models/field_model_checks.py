@@ -3,20 +3,21 @@ field picture shows, as errors, whether a command or a hand edit wrote it (produ
 DEC-002 point 11; DEC-014 points 1 and 2): a source of a tie the product's evidence file does not
 hold; a model a tie, a picture or what is set aside names that the product's list lacks; a tie set
 aside for one its model lacks; a model whose id is another product's; and a number two models, or
-two ties of one model, share, so neither can be told by it. A tie with no source is no shape of the
-list, and the backbone's data validation says so. Each finding's label is listed in the README's
-"The check"."""
+two ties of one model, share, so neither can be told by it; and ties by which a model would be one
+of itself (DEC-021 point 1). A tie with no source is no shape of the list, and the backbone's data
+validation says so. Each finding's label is listed in the README's "The check"."""
 
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from _lib.common import ids, layout, model
+from _lib.common import ids, layout, model, walks
 from _lib.common.findings import ERROR, Finding
 from _lib.common.model import Holdings
+from _lib.common.plain_text import one_line
 from _lib.pictures import field_pictures
 from _lib.real_use.models import field_models, picture_models
 from _lib.real_use.models.field_models import FieldModels, Model, Tie
@@ -75,6 +76,7 @@ class _Checking:
             yield from self._model(each)
             for tie in each.ties:
                 yield from self._tie(each, tie)
+        yield from self._circles()
 
     def _found(self, at: str, message: str, label: str) -> Finding:
         return Finding(ERROR, f"{self.models.rel}#{at}", f"`{self.id}` {message}", label)
@@ -121,6 +123,73 @@ class _Checking:
         if aside is not None and aside.replaced_by is not None and not numbers[aside.replaced_by]:
             message = f"{says} is set aside for the tie {aside.replaced_by}, which the model lacks"
             yield self._found(f"{aside.at}/{field_models.REPLACED_BY}", message, "refers")
+
+    def _circles(self) -> Iterator[Finding]:
+        """Each circle of *is one of* ties, once, at the first of its ties in the list."""
+        told: set[str] = set()
+        for each in self.models.in_use:
+            circle = self._circle(each)
+            if circle is None or told & {*circle}:
+                continue
+            told |= {*circle}
+            links = zip((each.id, *circle), circle, strict=False)
+            ties = [self._first_tie(one, other) for one, other in links]
+            holder, tie = ties[0]
+            passed = ", which is one of ".join(
+                [self._as_named(tie.to), *(self._as_named(one) for one in circle[1:])]
+            )
+            message = (
+                f"has {self._as_named(holder.id)} be one of {passed}, so each would be more "
+                f"general than itself: {self._mend(ties)}"
+            )
+            yield self._found(f"{tie.at}/{field_models.MODEL}", message, "one-of")
+
+    def _circle(self, each: Model) -> tuple[str, ...] | None:
+        """The shortest way from `each` by what it is one of back to itself, by the ids of the
+        models passed and its own; None where there is none."""
+        if any(self._is_read_as(tie.to, each.id) for tie in self._is_one_of(each)):
+            return (each.id,)
+        return walks.circle(each.id, lambda one: self.models.more_general[one])
+
+    def _first_tie(self, one: str, other: str) -> tuple[Model, Tie]:
+        """The first tie in use, with the model that holds it, by which the model in use `one` is
+        one of `other`: one that `one` holds itself before one of a model it took the place of."""
+        found = [
+            (holder, tie)
+            for holder in self.models.models
+            for tie in self._is_one_of(holder)
+            if self._is_read_as(holder.id, one) and self._is_read_as(tie.to, other)
+        ]
+        return min(found, key=lambda each: each[0].id != one)
+
+    def _mend(self, ties: Sequence[tuple[Model, Tie]]) -> str:
+        """How one of `ties`, a circle's, is set aside: by a draft, which writes to no model set
+        aside, and so by hand where only such models hold them."""
+        drafted = [(holder, tie) for holder, tie in ties if holder.set_aside is None]
+        holder, tie = (drafted or ties)[0]
+        such_as = f"such as the tie {tie.number} of `{holder.id}`"
+        if drafted:
+            command = f"`pkit product models draft {self.product}`"
+            return f"set one of these ties aside with {command}, {such_as}"
+        return f"only models set aside hold these ties, so take one out of the file, {such_as}"
+
+    def _is_read_as(self, named: str, model_id: str) -> bool:
+        read = self.models.read_as(named)
+        return read is not None and read.id == model_id
+
+    def _as_named(self, model_id: str) -> str:
+        """The name of the model a tie names, and, where that is set aside, of the one it is read
+        as."""
+        named, read = self.models.by_id[model_id], self.models.read_as(model_id)
+        if read is None or read.id == model_id:
+            return one_line(named.name)
+        return f"{one_line(named.name)} (set aside, read as {one_line(read.name)})"
+
+    def _is_one_of(self, each: Model) -> Iterator[Tie]:
+        """The ties in use that say what `each` is one of."""
+        for tie in each.ties:
+            if tie.set_aside is None and tie.tie == field_models.IS_ONE_OF:
+                yield tie
 
     def _first(self, each: Model, number: int) -> Tie:
         return next(tie for tie in each.ties if tie.number == number)

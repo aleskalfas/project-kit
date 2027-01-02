@@ -93,12 +93,14 @@ def _entries(
 def _still_against(
     against: Sequence[KeptAgainst], subject: Subject, whole: Whole
 ) -> Iterator[KeptAgainst]:
-    """Those of `against` whose words stand, but for what the review now finds good."""
+    """Those of `against` whose words stand, but for what the review now finds good, each used thing
+    they name among it."""
     found = next((each.found for each in whole.review.of if each.thing == subject.number), None)
+    still = {*field_place_sureness.GOES_AGAINST, fact_verdicts.NOT_JUDGED}
     not_against = {
         each.judged
         for each in (found.verdicts if found is not None else ())
-        if each.verdict not in (*field_place_sureness.GOES_AGAINST, fact_verdicts.NOT_JUDGED)
+        if not {each.verdict, *(one.verdict for one in each.named)} & still
     }
     stand = [each for each in subject.said if each.key not in not_against]
     for each in against:
@@ -124,7 +126,11 @@ def _written_anew(subject: Subject, part: str, before: FieldPlace | None) -> boo
 
 def _says(said: Iterable[Judgeable], subject: Subject, part: str) -> set[tuple[Any, ...]]:
     return {
-        (*(each.kind, each.words, each.holds_for, each.models), frozenset(_slugs(each)))
+        (
+            *(each.kind, each.words, each.holds_for, each.models),
+            frozenset(_slugs(each)),
+            frozenset(each.used_things),
+        )
         for each in said
         if each.thing == subject.number and each.part == part
     }
@@ -142,6 +148,7 @@ def _said_data(said: Judgeable) -> dict[str, Any]:
         key: said.words,
         **({field_place_kept.HOLDS_FOR: said.holds_for} if said.holds_for else {}),
         **({field_place_kept.MODELS: list(said.models)} if said.models else {}),
+        **({field_place_kept.USED_THINGS: list(said.used_things)} if said.used_things else {}),
         **({field_place_kept.SOURCES: _slugs(said)} if said.sources else {}),
     }
 
@@ -151,6 +158,7 @@ def _against_data(each: KeptAgainst) -> dict[str, Any]:
     beside = {
         field_place_kept.HOLDS_FOR: each.holds_for,
         field_place_kept.MODELS: list(each.models),
+        field_place_kept.USED_THINGS: list(each.used_things),
         field_place_kept.SOURCES: list(each.sources),
     }
     return {

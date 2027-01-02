@@ -24,8 +24,8 @@ class WrittenSince:
 
 def of(whole: UsedThing, pieces: Iterable[UsedThing]) -> tuple[WrittenSince, ...]:
     """What the explanation of how the pieces of `whole` worked together draws on that was written
-    anew since it was: a statement at the control or at one of its `pieces`, or which pieces it
-    has."""
+    anew since it was: a statement at the control or at one of its `pieces`, theirs among them, or
+    which pieces one of them has."""
     if not whole.worked_together or not whole.given:
         return ()
     explained = max(
@@ -33,17 +33,18 @@ def of(whole: UsedThing, pieces: Iterable[UsedThing]) -> tuple[WrittenSince, ...
         for index, yes in enumerate(whole.given)
         if index == 0 or field_places.WORKED_TOGETHER in yes.changed
     )
-    drawn_on = (*field_places.THING_PARTS, field_places.PIECES)
+    drawn_on = (field_places.HAD_NONE, *field_places.THING_PARTS, field_places.PIECES)
     found = [_since(whole, [yes.changed for yes in whole.given[explained + 1 :]], drawn_on)]
     moment = shaping.moment(whole.given[explained].moment)
     for piece in pieces:
-        written = tuple(key for key, part in piece.parts.items() if part.holds)
+        written = [part.key for part in piece.all_said if part.holds]
+        written += [field_places.PIECES] if piece.pieces else []
         since = [
             yes.changed or written
             for yes in piece.given
             if moment is not None and (at := shaping.moment(yes.moment)) is not None and at > moment
         ]
-        found.append(_since(piece, since, field_places.THING_PARTS))
+        found.append(_since(piece, since, drawn_on))
     return tuple(each for each in found if each.parts)
 
 

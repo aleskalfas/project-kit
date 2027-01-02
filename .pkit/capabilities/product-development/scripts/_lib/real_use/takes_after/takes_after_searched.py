@@ -108,13 +108,13 @@ def of_product(root: Path, location: str, product: str) -> Searched:
 
 def _marked_not_found(link: Link, field: Field, key: str) -> Sure | None:
     """How sure the field place is where it marks the part `key` of the thing not found, at it and
-    at each of its pieces the part is written at, for every model `link` means: as sure as the least
-    of those marks; None where it does not mark it so."""
+    at each of its pieces, at any depth, the part is written at, for every model `link` means: as
+    sure as the least of those marks; None where it does not mark it so."""
     place, thing = field.things[link.thing.id]
     pieces = [
-        field.things[each.id]
-        for each in thing.pieces
-        if each.id in field.things and field.set_aside(each.id) is None
+        (at, each)
+        for at, each in field.pieces(link.thing.id)
+        if each.parts[key].written or not each.pieces or key in field_places.WHOLE_PARTS
     ]
     said_at_pieces = bool(pieces) and key not in field_places.WHOLE_PARTS
     own = [(place, thing)] if thing.parts[key].written or not said_at_pieces else []

@@ -3,7 +3,8 @@ told whether that changed since. A *subject* is the place's account, or one of i
 whole: none is ever split. A change is judged where it writes a statement or a mark, takes one away,
 or gives a thing a new name, since the key of each (`field_place_keys`) then differs. A thing set
 aside is judged with the account, for what the place then leaves out. A place as it stands is judged
-where something in it was not reviewed, or where passages were added since."""
+where something in it was not reviewed, the level of a statement or a used thing it names among
+that, or where passages were added since."""
 
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 
 from _lib.real_use.models.field_models import FieldModels
-from _lib.real_use.places import field_place_keys
+from _lib.real_use.places import field_place_covered, field_place_keys
 from _lib.real_use.places.field_place_keys import Judgeable
 from _lib.real_use.places.field_place_reviews import PlaceReview
 from _lib.real_use.places.field_places import FieldPlace, UsedThing
@@ -126,9 +127,14 @@ def as_it_stands(scope: Scope, review: PlaceReview | None, *, again: bool) -> Sc
         if held is None or held.found is None or held.instead is not None:
             return True
         counts = {
-            each.judged for each in held.found.verdicts if each.verdict != fact_verdicts.NOT_JUDGED
+            each.judged: each
+            for each in held.found.verdicts
+            if each.verdict != fact_verdicts.NOT_JUDGED
         }
-        return held.found.kept != kept or any(each.key not in counts for each in subject.said)
+        return held.found.kept != kept or any(
+            each.key not in counts or not field_place_covered.whole(each, counts[each.key])
+            for each in subject.said
+        )
 
     return replace(scope, subjects=tuple(each for each in scope.of_all() if again or is_open(each)))
 
@@ -159,8 +165,8 @@ def _gone(before: FieldPlace | None, after: FieldPlace) -> tuple[UsedThing, ...]
 
 
 def _says_something(thing: UsedThing) -> bool:
-    parts = (each for each in thing.parts.values())
-    return bool(thing.other_names or thing.worked_together) or any(each.written for each in parts)
+    beside = bool(thing.other_names or thing.worked_together)
+    return beside or any(each.written for each in thing.all_said)
 
 
 def _emptied(

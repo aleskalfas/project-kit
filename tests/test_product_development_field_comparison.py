@@ -1,6 +1,6 @@
 """product-development's one reader of what is known of each control in each compared model (DEC-014
-points 1 to 4): what is the model's own, what comes across a tie and whose it is, one tie and never
-two, each in the directions it may; the rows counted, those that do not apply left out; the marks;
+points 1 to 4): what is the model's own, what is said of another and whose it is, from a device and
+up one tie and never two; the rows counted, those that do not apply left out; the marks;
 what is missing, down to each part of each piece; what is of no named model, of nobody asked and of
 models not compared; the pictures likewise; a model set aside read as the one in its place; pieces
 that are set aside or not held; and what an explanation draws on that was written anew since."""
@@ -81,8 +81,8 @@ def piece(here: World, thing_id: str) -> Any:
 
 
 def said(at: Any) -> tuple[list[str], list[tuple[str, list[str]]]]:
-    """The words of a model's own statements, and of those across a tie, each with whose it is."""
-    through = [(one.what.words, [each.model.id for each in one.whose]) for one in at.said.through]
+    """The words of a model's own statements, and of those of others, each with whose it is."""
+    through = [(one.what.words, [each.id for each in one.whose]) for one in at.said.through]
     return [each.words for each in at.said.own], through
 
 
@@ -127,8 +127,8 @@ def test_a_control_counts_a_row_for_each_piece_and_one_for_what_went_wrong_with_
     counted = {each: str(control(here).counted(each)) for each in COMPARED}
     assert counted == {
         GAGGIA: "1 of 3",
-        FAEMA: "2 of 4, and 1 through a tie",
-        MUSEUM: "1 of 4, and 2 through a tie",
+        FAEMA: "2 of 4",
+        MUSEUM: "1 of 4, 2 in general",
     }
 
 
@@ -141,7 +141,7 @@ def test_a_picture_makes_no_row_known(here: World) -> None:
     assert control(here).counted(GAGGIA).known == 0
 
 
-# --- one tie, never two -------------------------------------------------------------------------
+# --- whose each fact is -------------------------------------------------------------------------
 
 
 def test_a_fact_crosses_from_a_single_thing_to_its_type_and_back_always_with_whose_it_is(
@@ -279,7 +279,7 @@ def test_what_is_missing_is_named_down_to_each_part_of_each_piece(here: World) -
         (PUMP, "went-wrong", "not written yet", False),
         (SHOWED, "showed-effect", "not asked yet", False),
         (SHOWED, "went-wrong", "not written yet", False),
-        (None, "went-wrong", "not written yet", True),
+        (None, "went-wrong", "not written yet", False),
     ]
 
 
@@ -300,7 +300,7 @@ def test_a_piece_set_aside_stays_a_row_nobody_knows_until_the_control_is_written
     (place if whole_place else place["used-things"][0])["states"].append(aside())
     lay(here, place)
     found = control(here)
-    assert str(found.counted(FAEMA)) == "1 of 4, and 1 through a tie"
+    assert str(found.counted(FAEMA)) == "1 of 4"
     [missing] = [each for each in found.missing(FAEMA) if each.piece and each.piece.id == PUMP]
     assert (missing.part, missing.why) == (None, "set aside")
 
@@ -351,7 +351,7 @@ def test_a_picture_stands_at_its_piece_under_each_model_it_shows(here: World) ->
     assert [each.picture for each in shown.at[GAGGIA].own] == [BAR]
     assert [each.picture for each in shown.at[FAEMA].own] == [BAR]
     [museum] = shown.at[MUSEUM].through
-    assert (museum.what.picture, [each.model.id for each in museum.whose]) == (BAR, [FAEMA])
+    assert (museum.what.picture, [each.id for each in museum.whose]) == (BAR, [FAEMA])
 
 
 def test_a_picture_not_said_and_one_nobody_was_asked_about_stand_apart(here: World) -> None:

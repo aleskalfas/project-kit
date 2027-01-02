@@ -191,6 +191,7 @@ def _names(held: model.Holdings) -> list[Finding]:
         (held.pictures_yes, "pictures' yes", layout.PICTURES_YES_SUFFIX),
         (held.fact_reviews, "fact review", layout.FACT_REVIEW_SUFFIX),
         (held.place_reviews, "fact review", layout.FACT_REVIEW_SUFFIX),
+        (held.models_reviews, "fact review", layout.FACT_REVIEW_SUFFIX),
         (held.brought, "takes-after", layout.BROUGHT_SUFFIX),
     ):
         for served_id, record in files.items():
@@ -215,6 +216,7 @@ def _products(held: model.Holdings) -> list[Finding]:
     placed.extend(held.pictures_yes.items())
     placed.extend(held.fact_reviews.items())
     placed.extend(held.place_reviews.items())
+    placed.extend(held.models_reviews.items())
     placed.extend(held.brought.items())
     for record_id, record in placed:
         named = ids.named(record_id)

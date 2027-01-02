@@ -8,6 +8,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from _lib.real_use.places import field_place_pieces
 from _lib.real_use.places.field_place_kept import LeftOut
 from _lib.real_use.places.field_place_reviews import (
     Found,
@@ -103,12 +104,14 @@ def _of_subject(case: Case, of: Of, came: Came, at: str) -> Tried:
 
 def _names_alone(case: Case) -> int:
     """Of how many used things of the place the run was told nothing but the name: neither judged in
-    it, nor made of one it judged, or the other way round."""
+    it, nor made of one it judged, at any depth, or the other way round."""
     judged = [each.ready.subject.thing for each in case.of if each.ready.subject.thing is not None]
-    told = {each.id for each in judged} | {piece.id for each in judged for piece in each.pieces}
+    things = field_place_pieces.standing(case.scope.places)
     ids = {each.id for each in judged}
+    told = ids | {piece.id for each in judged for piece in field_place_pieces.beneath(each, things)}
     return sum(
-        each.id not in told and not ids & {piece.id for piece in each.pieces}
+        each.id not in told
+        and ids.isdisjoint(one.id for one in field_place_pieces.beneath(each, things))
         for each in case.scope.place.in_use
     )
 
@@ -125,6 +128,8 @@ def _new(line: Line, judged: Judged, answers: _Answers, digests: Mapping[int, st
         disagrees_with=tuple(dict.fromkeys(digests[each] for each in judged.disagrees_with)),
         questions=judged.questions,
         why=judged.why,
+        level=judged.level,
+        named=judged.named,
     )
 
 
@@ -139,6 +144,8 @@ def _stood(line: Line, stood: Verdict, answers: _Answers) -> Verdict:
         disagrees_with=stood.disagrees_with,
         questions=stood.questions,
         why=stood.why,
+        level=stood.level,
+        named=stood.named,
     )
 
 

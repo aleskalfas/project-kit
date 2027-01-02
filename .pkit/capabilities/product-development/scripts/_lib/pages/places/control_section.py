@@ -20,6 +20,7 @@ from _lib.pages.places import (
 from _lib.pages.places.compared_models import Compared
 from _lib.pages.places.place_pictures import Placed
 from _lib.real_use.models.field_comparison import SET_ASIDE, Control, Piece, ThingCompared
+from _lib.real_use.models.thing_at_level import PARTS
 from _lib.real_use.places import field_places
 
 _PURPOSE = field_places.PURPOSE
@@ -35,7 +36,7 @@ def of(control: Control, compared: Sequence[Compared], pictures: Mapping[str, Pl
         _piece(number, each, control, compared, pictures)
         for number, each in enumerate(control.pieces, 1)
     )
-    under = f"{_kept_at(whole)}{thing_markup.names(whole.thing, beside)}"
+    under = f"{_kept_at(whole)}{_piece_of(control)}{thing_markup.names(whole.thing, beside)}"
     return comparison_board.of(
         comparison_table.anchor(control),
         f"{comparison_board.top(whole.thing.name, under)}"
@@ -48,6 +49,17 @@ def _kept_at(thing: ThingCompared) -> str:
     """The way to the card of the thing at its place."""
     return page_base.note(
         f'At <a href="#{text(thing.thing.id)}"><bdi>{line(thing.place.name)}</bdi></a>'
+    )
+
+
+def _piece_of(control: Control) -> str:
+    """The ways to the sections of what the control is a piece of itself."""
+    ways = [
+        page_base.way(f"#{comparison_table.anchor_of(each.id)}", line(each.name or each.id))
+        for each in control.piece_of
+    ]
+    return (
+        f"{page_base.note('A piece of')}{page_base.listed(ways, page_base.CLOSE)}" if ways else ""
     )
 
 
@@ -78,11 +90,16 @@ def _piece(
         )
         return f'<div class="places-piece">{head}{page_base.warning(why)}</div>'
     elsewhere = _kept_at(found) if found.place.id != control.whole.place.id else ""
+    own = (
+        page_base.way(f"#{comparison_table.anchor_of(found.thing.id)}", "Its own pieces")
+        if found.thing.pieces
+        else ""
+    )
     return (
-        f'<div class="places-piece">{head}{elsewhere}'
+        f'<div class="places-piece">{head}{elsewhere}{own}'
         f"{thing_markup.names(found.thing, thing_markup.beside(found))}"
-        f"{_general(found)}{known_at_model.left_out(found, field_places.THING_PARTS)}"
-        f"{_beside(found, control, compared, pictures, field_places.THING_PARTS)}</div>"
+        f"{_general(found)}{known_at_model.left_out(found, PARTS)}"
+        f"{_beside(found, control, compared, pictures, PARTS)}</div>"
     )
 
 

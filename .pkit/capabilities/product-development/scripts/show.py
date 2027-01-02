@@ -16,9 +16,10 @@ from the choices that name it; a product choice, with what it rests on and wheth
 exploration, with its task, its purpose, what it follows from and its reports, each waiting or not;
 a field place, with its account, its used things and its questions, each statement with how sure it
 is, worked out from the place's fact review (DEC-017 point 5), and the passages it rests on, or one
-used thing of it (DEC-012 points 1 and 2); the list of a field's models, or one
-of them, with its ties, all that is known of it, control by control, what comes across a tie and
-whose it is, and what is missing (DEC-014 points 1 to 4); what the elements of a product take after,
+used thing of it (DEC-012 points 1 and 2), with what it is a piece of and what acted on it (DEC-020
+points 1 and 2); the list of a field's models, or one of them, with its ties, all that is known of
+it, control by control, what is known of other models and whose it is, and what is missing (DEC-014
+points 1 to 4; DEC-021 points 1 and 2); what the elements of a product take after,
 each link with what it keeps of the field, an element listing its own and a used thing those that
 take after it (DEC-016 point 1); or a research note or a report, with
 its findings, and a report's leads and pictures, each it keeps with all that is said of it, whose
@@ -64,7 +65,12 @@ from _lib.pictures import labelled_picture, project_picture_lines
 from _lib.real_use import field_picture_lines, kept_pictures
 from _lib.real_use.models import field_comparison, field_model_lines, field_models
 from _lib.real_use.origins import origin_lines, origins
-from _lib.real_use.places import field_place_lines, field_place_sureness, field_places
+from _lib.real_use.places import (
+    field_place_lines,
+    field_place_sureness,
+    field_places,
+    used_thing_ends,
+)
 from _lib.real_use.takes_after import takes_after_lines, takes_after_look_lines
 from _lib.records import confirmation, fingerprint, kinds, support, uses
 from _lib.records.acting import Context
@@ -443,26 +449,25 @@ def _exploration(ctx: Context, held: Holdings, exploration_id: str, record: Reco
 
 
 def _used_thing(ctx: Context, found: record_lines.Seen, used: ids.UsedThing) -> None:
-    """The used thing `used` of a field place, with its place, how much of it is known of each
-    compared model, and the elements that take after it. Raises Refused where the location holds no
-    such thing."""
-    record = found.held.of_kind(ids.FIELD_PLACE_NAMESPACE).get(used.place)
-    lines: list[str] = []
-    if record is not None:
-        place = field_places.read(ctx.root, found.held, record)
-        sureness = field_place_sureness.of_product(ctx.root, found.held, used.product)
-        lines = field_place_lines.thing_lines(place, used.number, sureness)
+    """The used thing `used` of a field place, with its place, what it is a piece of and what acted
+    on it, how much of it is known of each compared model, and the elements that take after it.
+    Raises Refused where the location holds no such thing."""
+    places = field_places.of_product(ctx.root, found.held, used.product)
+    place = next((each for each in places if each.id == used.place), None)
+    sureness = field_place_sureness.of_product(ctx.root, found.held, used.product)
+    lines = field_place_lines.thing_lines(place, used.number, sureness) if place is not None else []
     used_id = ids.used_thing_id(used.place, used.number)
-    if record is None or not lines:
+    if place is None or not lines:
         raise Refused(f"`{found.where.path}/` holds no used thing `{used_id}`")
     comparison = field_comparison.of_product(ctx.root, found.held, used.product)
     keeps = origins.kept(ctx.root, found.held, used.product)
+    lines += used_thing_ends.lines(places, sureness, used_id, "  ")
     lines += field_model_lines.control_lines(comparison, used_id, "  ")
     lines += takes_after_lines.of_used_thing(keeps.links, used_id, "  ")
     lines += origin_lines.of_used_thing(keeps, used_id, "  ")
     for line in lines:
         ctx.say(line)
-    ctx.say(f"  file: {record.rel}")
+    ctx.say(f"  file: {place.rel}")
 
 
 def _models(ctx: Context, held: Holdings, list_id: str) -> None:

@@ -150,7 +150,7 @@ def test_the_table_counts_each_control_in_each_compared_model_and_leads_to_both_
         for each in lines
     ]
     assert counted[0] == ["0 of 4", "0 of 4", "0 of 4"]
-    assert counted[3] == ["1 of 3", "2 of 4, and 1 through a tie", "1 of 4, and 2 through a tie"]
+    assert counted[3] == ["1 of 3", "2 of 4", "1 of 4, 2 in general"]
     looks = [cell.classes[-1] for cell in those(lines[3], "td")]
     assert looks == ["places-known-some"] * 3
     for thing_id, each in zip((LEVER, GAUGE, ORDER, PRESSING), lines, strict=True):
@@ -242,15 +242,17 @@ def test_what_is_known_of_a_related_model_says_of_which_and_what_it_is_to_this_o
 ) -> None:
     root = markup_of(here)
     moved = cells(piece(root, "1. What the barista moved"))
-    assert "A switch was turned. Known of Faema E61 in general" in in_the_open(moved[MUSEUM])
-    assert "The switch clicked. Known of Pump switch , which was built in" in in_the_open(
+    assert (
+        "Known of Faema E61 in general Not known whether this one had it "
+        "The tie between them is not judged A switch was turned." in in_the_open(moved[MUSEUM])
+    )
+    assert "Known of Pump switch , which was built in The switch clicked." in in_the_open(
         moved[FAEMA]
     )
     assert "Known of" not in in_the_open(moved[FAEMA]).partition("What it acted on")[0]
     whole = cells(piece(root, "The whole of it"))
-    assert "Its seal leaked. Known of The E61 in the museum , one of these" in in_the_open(
-        whole[FAEMA]
-    )
+    seen = "Seen in one of them, The E61 in the museum Its seal leaked."
+    assert seen in in_the_open(whole[FAEMA])
 
 
 def test_what_is_missing_beside_what_is_known_is_one_folded_line_with_each_reason(
@@ -420,8 +422,8 @@ def test_a_model_holds_all_its_controls_with_what_is_said_and_what_is_still_miss
         "Pressing the water",
     ]
     pressing = by_control["Pressing the water"]
-    assert "2 of 4, and 1 through a tie" in pressing
-    assert "Its seal leaked. Known of The E61 in the museum , one of these" in pressing
+    assert "2 of 4." not in pressing and "2 of 4" in pressing
+    assert "Seen in one of them, The E61 in the museum Its seal leaked." in pressing
     assert "1. What the barista moved How it was worked or ran A switch was turned." in pressing
     assert "2. The pump What it was for It pushed the water." in pressing
     assert by_control["The called order"].endswith("Nothing is said of it here.")
@@ -432,16 +434,15 @@ def test_a_model_holds_all_its_controls_with_what_is_said_and_what_is_still_miss
     )
     assert "Known only of related models" in in_the_open(faema)
     assert related == [
-        "Pressing the water "
-        "What the barista moved What it acted on, what showed the effect "
-        "The whole of it What went wrong"
+        "Pressing the water What the barista moved What it acted on, what showed the effect"
     ]
     assert missing == [
         "Pressing the water "
         "What the barista moved Not found what went wrong "
         "The pump Not written yet what it acted on, what showed the effect, what went wrong "
         "What showed the pressure Not asked yet what showed the effect "
-        "Not written yet what went wrong"
+        "Not written yet what went wrong "
+        "The whole of it Not written yet what went wrong"
     ]
 
 
