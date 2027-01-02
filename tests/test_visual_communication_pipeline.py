@@ -2155,7 +2155,7 @@ def test_a_renderer_of_one_key_at_a_time_is_handed_each_key_alone(
 
     assert [keys for _, keys, _ in drawn] == [("default",), (DARK_KEY,)]
     assert [sorted(call) for call in spy.calls] == [
-        ["colours", "font_file", "key", "pictures", "size-key"]
+        ["colours", "font_file", "key", "pictures", "shadows", "size-key"]
     ] * 2
     assert [call["key"] for call in spy.calls] == ["default", DARK_KEY]
 

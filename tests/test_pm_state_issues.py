@@ -791,10 +791,15 @@ def test_construction_every_write_comes_from_the_seams_constructors() -> None:
         assert body.rstrip().endswith("</sub>") or provenance.FILING_MARKER in body
 
 
-# Each literal names a piece of a state issue that only the seam and the shared
-# builder construct: the marker, the event stamp, and the description's region.
+# Each literal names a piece of a state issue that only the seam, the shared
+# builder and the library of machine-read notes construct: the marker, the event
+# stamp, and the description's region.
 _SIGNATURES = ("pkit:state-issue", "pkit:state-view", "pkit:audit ", "pkit:audit\\s")
-_BUILDERS = {"_lib/state_issues.py", "_lib/audit_log.py"}
+_BUILDERS = {
+    "_lib/state_issues.py",
+    "_lib/audit_log.py",
+    "_lib/machine_notes/spellings.py",
+}
 
 
 def _scripts() -> list[Path]:
@@ -803,8 +808,8 @@ def _scripts() -> list[Path]:
 
 @pytest.mark.parametrize("path", _scripts(), ids=lambda p: p.relative_to(SCRIPTS).as_posix())
 def test_scan_no_script_builds_a_state_issues_marker_event_or_region(path: Path) -> None:
-    """No script outside the seam and the shared builder holds the marker's,
-    the event stamp's or the region's signature (ADR-071 point 1)."""
+    """No script outside the seam, the shared builder and the library holds the
+    marker's, the event stamp's or the region's signature (ADR-071 point 1)."""
     if path.relative_to(SCRIPTS).as_posix() in _BUILDERS:
         return
     source = path.read_text(encoding="utf-8")

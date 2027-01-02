@@ -20,7 +20,8 @@ released version says is meant, which validation states as a fact (below).
   the parts of one component. Each pair is compared once, in drawing order, in the frame
   they share. Left out: a line, whose ends and arrowheads meet or cross what they join; a
   group that draws nothing but lines, such as a tie's; an element of no area, which shows
-  nothing to line up; and a page, which shares no drawing with the pages beside it.
+  nothing to line up; a page, which shares no drawing with the pages beside it; and a box that
+  holds only a shadow, which takes no room (DEC-098 point 6).
 - **A pixel of rounding** (`ROUNDING`): two values no further apart are one value. The brand's
   smallest step of space (`Step`) is the least value it gives a shared step of space at the
   scene's key, `space.1` and its like (`smallest_step`).
@@ -101,6 +102,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from _lib import shadow_laying
 from _lib.findings import ATTENTION, FACT, Finding
 from _lib.scene import IDS, LIBRARY, LIES_OVER, fills_width, stands
 from _lib.scene_checks import Reach, SceneCheck
@@ -125,6 +127,7 @@ _BOTH_LEAVE_OUT = (
     "such as a tie's (DEC-046 point 3)",
     "an element of no area (DEC-046 point 3)",
     "a page (DEC-046 point 3)",
+    "a box that holds only a shadow, neither a fill nor a stroke (DEC-098 point 6)",
 )
 
 #: The check of edges that nearly line up, with its reach (DEC-046 point 3, DEC-063 points 1
@@ -471,13 +474,15 @@ def _groups(root: _Part) -> Iterator[_Part]:
 
 def _compared(element: Mapping[str, Any]) -> bool:
     """Whether the checks compare `element` with its siblings: it draws something that is no
-    line, has an area, and is no page."""
+    line, has an area, is no page, and is no box that holds only a shadow."""
     if element.get("page") is True:
         return False
     if float(element.get("width", 0)) <= 0 or float(element.get("height", 0)) <= 0:
         return False
     if element.get("type") == "group":
         return _draws_more_than_lines(element)
+    if shadow_laying.alone(element):
+        return False
     return element.get("type") != "line"
 
 

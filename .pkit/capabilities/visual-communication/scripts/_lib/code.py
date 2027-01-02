@@ -27,7 +27,8 @@
   a picture role in CSS or in form 1 of JSON (DEC-025 point 4), and each other token an
   axis of another kind changes, such as a size, is written at that axis's default
   (DEC-021 point 8), and so is each colour with a gradient in its plain colour, a loss found
-  in the brand, since the document holds no gradient (DEC-095 point 7). Each is reported unless the
+  in the brand, since the document holds no gradient (DEC-095 point 7). A box's shadow is left
+  out by every writer, a loss found in the brand too (DEC-098 point 5). Each is reported unless the
   declaration accepts it. The writer gets the rest. The command writes the code, then its
   record: the fingerprint, form 1, over the declaration file, each value written in each
   combination, and the writer's version (`fingerprint.code_record_inputs`); the hash of
@@ -72,6 +73,7 @@ from _lib import (
     libraries,
     records,
     series,
+    shadows,
     tokens,
     values,
     written_files,
@@ -382,6 +384,7 @@ def plan(
         )
         + _files_left_out(writer, form, written)
         + _gradients_left_out(writer, form, brand, combinations, written)
+        + _shadows_left_out(writer, form, brand)
     )
     handed = {**document, "tokens": written}
     layered = _layers(declaration, brand, handed) if writer.get("layers") else None
@@ -454,6 +457,18 @@ def _gradients_left_out(
         )
         for path in written
         if any(brand.gradients_of(path, combination) for combination in every)
+    )
+
+
+def _shadows_left_out(
+    writer: Mapping[str, Any], form: str, brand: tokens.Brand
+) -> tuple[seam.Loss, ...]:
+    """A loss for each shadow the brand gives: the document of values holds none, so the brand
+    says which every code writer leaves out (DEC-098 point 5)."""
+    return tuple(
+        seam.Loss(writer["name"], path, seam.LEFT_OUT, f"{form} writes no box's shadow")
+        for path in brand.roles
+        if brand.type_of(path) == shadows.SHADOW
     )
 
 

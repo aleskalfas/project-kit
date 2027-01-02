@@ -4,6 +4,8 @@ name (visual-communication DEC-018 point 1, DEC-023 points 1, 4 and 8, DEC-097 p
 What both renderers of such a file share, the SVG renderer's switching files (`plugins.svg`) and
 the HTML renderer's page files (`plugins.html`): the keys the file holds, the first naming it;
 the signals that part each other key from the first; a loss in one of them; and the pictures.
+A shadow lies alike in every key, so the file draws the first key's, in each key's colours
+(DEC-098 point 2).
 
 **A picture** every key shows alike is drawn once in its place. Any other is drawn once for each
 picture the keys show there, each marked `data-shown-in` with the keys it shows in, and hidden
@@ -19,6 +21,7 @@ from typing import Any
 
 from _lib.canvas import Canvas, css_string, unshown
 from _lib.plugins import seam
+from _lib.shadows import Layers
 
 #: The mark of a picture a file shows in some keys alone: those keys, a space apart.
 SHOWN_IN = "data-shown-in"
@@ -36,13 +39,18 @@ class ModeCanvas(Canvas):
         colours: Mapping[str, Mapping[str, Mapping[str, Any]]],
         font_file: Callable[[str], Path],
         pictures: Mapping[str, Mapping[str, seam.Shown]],
+        shadows: Mapping[str, Mapping[str, Layers]] | None = None,
     ) -> None:
         if form not in declaration.get("holds-modes", {}):
             raise ValueError(f"the {declaration['name']} renderer writes no format `{form}`")
         if not keys:
             raise ValueError(f"a file of the format `{form}` holds at least one key")
         first = next(iter(keys))
-        super().__init__(declaration, scene, first, colours[first], font_file, pictures[first])
+        shadows = shadows or {key: {} for key in keys}
+        super().__init__(
+            declaration, scene, first, colours[first], font_file, pictures[first], shadows[first]
+        )
+        self.shadows_of = shadows
         self.pairs: Mapping[str, Mapping[str, Any]] = declaration["holds-modes"][form]
         self.keys = dict(keys)
         self.colours_of = colours

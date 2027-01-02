@@ -2037,7 +2037,8 @@ def drawn(
     each combination, the picture each image of that language's scene shows there
     (`ProjectEnv.handed`), and among its colours the value of each step of an order the
     scene paints, spread from that combination's ends (`colours_at`, DEC-032 point 5), and each
-    colour's gradients, cut into plain sRGB stops (`gradients.handed`, DEC-095 point 7).
+    colour's gradients, cut into plain sRGB stops (`gradients.handed`, DEC-095 point 7). Beside
+    them it is handed the layers of each shadow the brand gives there (DEC-098 point 5).
 
     A format the renderer's declaration names under `holds-modes` takes its keys in one call
     for each file, grouped by the signal pairs it names there (`files_of`, DEC-023 points 1
@@ -2076,6 +2077,7 @@ def drawn(
                     colours=gradients.handed(colours_at(document, group[0], scene, lit)),
                     font_file=project.brand.font_file,
                     pictures=project.env.handed(scene, group[0]),
+                    shadows=project.brand.shadows_at(combinations[group[0]]),
                     **marked,
                 )
             else:
@@ -2089,6 +2091,7 @@ def drawn(
                     },
                     font_file=project.brand.font_file,
                     pictures={key: project.env.handed(scene, key) for key in group},
+                    shadows={key: project.brand.shadows_at(combinations[key]) for key in group},
                 )
             yield language, group, made
 
