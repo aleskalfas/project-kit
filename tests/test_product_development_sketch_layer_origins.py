@@ -153,7 +153,7 @@ def test_a_kind_shows_the_acts_and_the_origin_of_its_general_one(here: World) ->
     )
     held = pd.LIB["model"].read(here.root, pd.LOCATION)
     small = held.element(f"{PRODUCT}--el-006-small-wheel").data
-    passages = pd.LIB["fact_passages"].of_product(here.root, pd.LOCATION, PRODUCT)
+    passages = pd.LIB["layer_passages"].of_product(here.root, pd.LOCATION, PRODUCT)
     origins = pd.LIB["layer_origins"].Origins(here.root, held, PRODUCT, passages, "", None)
     of = origins.of(small)
     assert (of.extent, of.whose) == (Extent.FULL, "Order wheel")

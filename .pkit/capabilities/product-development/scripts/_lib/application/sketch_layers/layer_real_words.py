@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cached_property
 
+from _lib.application.sketch_layers.layer_passages import Passages
 from _lib.application.sketch_layers.layer_statements import Backed, Statement
 from _lib.common.model import Holdings
 from _lib.common.phrasing import count
@@ -35,7 +36,7 @@ from _lib.real_use.takes_after.takes_after import Link
 from _lib.records.fingerprint import Fingerprint
 from _lib.research.facts import fact_findings, fact_sites
 from _lib.research.facts.fact_findings import Quote
-from _lib.research.facts.fact_passages import Passage
+from _lib.research.facts.fact_quoted import Quoted
 
 #: What was found of a statement, by how sure it is; one that is contested has its verdict told too.
 _FOUND = {
@@ -66,7 +67,7 @@ class RealThings:
 
     held: Holdings
     field: Field
-    passages: Mapping[str, Passage]
+    passages: Passages
 
     def meant_by(self, link: Link, without: frozenset[str]) -> tuple[RealWords, ...]:
         """Each statement of the thing `link` names, and of its pieces, that it means, but for the
@@ -82,7 +83,7 @@ class RealThings:
 
     def _at(self, place: FieldPlace) -> _Place:
         if place.id not in self._judged:
-            every = field_place_keys.judgeable(place, self.field.places, self.passages)
+            every = field_place_keys.judgeable(place, self.field.places, self.passages.kept)
             by_key = field_place_reviews.verdicts(self.held, place.id)
             self._judged[place.id] = _Place(place, {each.at: each for each in every}, by_key)
         return self._judged[place.id]
@@ -95,7 +96,7 @@ class RealThings:
         verdict = self._at(self._places[each.place]).verdicts.get(each.key)
         if verdict is None:
             return 0
-        stands = field_place_sureness.backings(each, verdict, self.passages)
+        stands = field_place_sureness.backings(each, verdict, self.passages.kept)
         return fact_sites.counted((backing for _, backing in stands), each.models)
 
     @cached_property
@@ -165,10 +166,11 @@ class _Told:
         sure = said.sure or Sure(field_place_sureness.NOT_REVIEWED)
         judged = self.at.judgeable.get(at)
         verdict = self._verdict(judged, sure)
-        shown = (
-            tuple(each for each in verdict.said_by if not each.addresses_an_ai) if verdict else ()
+        passages = self.every.passages
+        hidden = sum(
+            each.addresses_an_ai or passages.holds_back((each.passage,))
+            for each in (verdict.said_by if verdict is not None else ())
         )
-        hidden = len(verdict.said_by) - len(shown) if verdict else 0
         why = verdict.why if verdict is not None else ""
         quotes = self._quotes(judged, verdict) if verdict is not None and judged else ()
         against = beside.against(part, kept)
@@ -200,11 +202,11 @@ class _Told:
             sites = self.every.sites(judged)
         return Backed.TWO if sites > 1 else Backed.ONE if sites else Backed.NONE
 
-    def _quotes(self, judged: Judgeable, verdict: Verdict) -> tuple[Quote, ...]:
-        """What the passages that say it quote, each with the page it is from."""
+    def _quotes(self, judged: Judgeable, verdict: Verdict) -> tuple[Quoted, ...]:
+        """The passages that say it, with what was quoted of each."""
         cited = {each.slug: each for each in judged.sources}
-        models = self.every.field.models
-        return tuple(
+        models, kept = self.every.field.models, self.every.passages.kept
+        quotes = (
             Quote(
                 says="",
                 quote=one_line(each.quote),
@@ -213,16 +215,15 @@ class _Told:
                 model=fact_findings.of_model(
                     ", ".join(
                         field_place_lines.called(models.mention(model))
-                        for model in field_place_of_models.said_of(
-                            each, self.every.passages[each.passage]
-                        )
+                        for model in field_place_of_models.said_of(each, kept[each.passage])
                     ),
                     by_title=each.by_title,
                 ),
                 addresses_an_ai=False,
             )
-            for each in field_place_of_models.backing(judged, verdict, self.every.passages)
+            for each in field_place_of_models.backing(judged, verdict, kept)
         )
+        return self.every.passages.shown(quotes)[0]
 
     def _not_meant(self, at: str, part: str, index: int) -> list[str]:
         """That no passage means a thing the statement names, for each of those."""

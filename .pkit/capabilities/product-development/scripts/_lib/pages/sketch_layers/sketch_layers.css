@@ -94,7 +94,8 @@
 .sketch-layers-group{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .sketch-layers-group-name{color:inherit;font-size:18px}
 .sketch-layers-picture-fault{display:grid;gap:3px}
-.sketch-layers-quote{margin-top:6px;padding-inline-start:12px;border-inline-start:3px solid var(--sketch-layers-edge);font-size:16px}
+.sketch-layers-passage{display:grid;grid-template-columns:minmax(0,1fr);margin-top:8px;font-size:16px}
+.sketch-layers-of{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
 .sketch-layers-way{display:block;width:fit-content;min-width:44px;max-width:100%;padding:11px 0;font-size:15px;line-height:1.45}
 
 /* A picture of the page sent by itself, and the page on paper: nothing to press. */
@@ -102,6 +103,8 @@
 @media print{
 .sketch-layers-works :is(.sketch-layers-layers,.sketch-layers-steps),.sketch-layers-card,.sketch-layers-way[data-back]{display:none}
 .sketch-layers-stage,.sketch-layers-statement,.sketch-layers-key{break-inside:avoid}
+/* A link leads nowhere on paper, so its address stands there. */
+.sketch-layers-site::after{content:" (" attr(href) ")"}
 /* A heading, and the words that open a list, stay with what they are of. Inside a grid they would not. */
 .sketch-layers-evidence,.sketch-layers-group{display:flex;flex-direction:column}
 .sketch-layers-group-name,.sketch-layers-made-up>.sketch-layers-said{break-after:avoid}

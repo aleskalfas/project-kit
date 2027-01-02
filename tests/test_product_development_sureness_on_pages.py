@@ -80,6 +80,15 @@ def test_each_statement_says_how_sure_it_is_and_opens_its_passages(here: World) 
     assert [each.words for each in those(fold, "blockquote")] == [PASSAGES["repair-notes"]]
 
 
+def test_what_the_review_quoted_is_marked_in_its_passage_and_nothing_where_it_quoted_none(
+    here: World,
+) -> None:
+    lever = parts(at(markup_of(here), LEVER))
+    marked = those(lever["What it was for"], "mark")
+    assert marked and all(each.words in " ".join(PASSAGES.values()) for each in marked)
+    assert those(lever["What went wrong"], "mark") == []
+
+
 def test_a_statement_says_how_many_passages_were_not_read_for_it(here: World) -> None:
     worked = parts(at(markup_of(here), MOVED))["How it was worked or ran"]
     assert sure(worked) == [*[f"On one site {UNREAD}"] * 2, f"Contested {UNREAD}"]

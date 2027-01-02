@@ -78,6 +78,7 @@ def sureness_beside(place_id: str, sureness: Sureness, kept: Kept = NOTHING) -> 
         level=lambda at: sureness.level(place_id, at),
         meant=lambda at, thing_id: sureness.named(place_id, at, thing_id),
         of_models=lambda at: sureness.of_models(place_id, at),
+        quoted=lambda at: sureness.quoted(place_id, at),
     )
 
 

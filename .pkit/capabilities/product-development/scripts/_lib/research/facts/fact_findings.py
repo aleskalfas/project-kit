@@ -5,7 +5,7 @@ take the person's why is the caller's to say, since it hangs on what the words a
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -42,6 +42,9 @@ SAID_OF = {
 }
 _ORDER = tuple(SAID_OF)
 
+#: What stands between the slugs of several passages. No slug holds it.
+_BETWEEN = ", "
+
 
 @dataclass(frozen=True)
 class Quote:
@@ -56,6 +59,11 @@ class Quote:
     source: str
     model: str | None
     addresses_an_ai: bool
+
+    @property
+    def passages(self) -> tuple[str, ...]:
+        """Each passage named, by its slug."""
+        return tuple(self.passage.split(_BETWEEN))
 
 
 @dataclass(frozen=True)
@@ -174,8 +182,8 @@ def _as_one(alike: Sequence[Quote]) -> Quote:
     """Quotes of the same words of one page as one, with each passage and each model they name."""
     return replace(
         alike[0],
-        passage=", ".join(dict.fromkeys(each.passage for each in alike)),
-        model=", ".join(dict.fromkeys(each.model for each in alike if each.model)) or None,
+        passage=_BETWEEN.join(dict.fromkeys(each.passage for each in alike)),
+        model=models_of(each.model for each in alike),
         addresses_an_ai=any(each.addresses_an_ai for each in alike),
     )
 
@@ -201,6 +209,14 @@ def of_model(named: str, *, by_title: bool) -> str | None:
     """The model `named` as a quote's reader is told it, None where none is: where the title of its
     page alone says so, `by_title`, with that."""
     return f"{named}, {fact_passages.BY_TITLE}" if named and by_title else named or None
+
+
+def models_of(named: Iterable[str | None]) -> str | None:
+    """The models `named` by several quotes, each once, None where there is none. One that a passage
+    names is not told as known by a page's title too."""
+    found = dict.fromkeys(each for each in named if each)
+    by_title = {of_model(each, by_title=True) for each in found}
+    return ", ".join(each for each in found if each not in by_title) or None
 
 
 def _despite(entry: Mapping[str, Any]) -> str | None:

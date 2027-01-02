@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from _lib.application.sketch_layers import layer_statements
+from _lib.application.sketch_layers.layer_passages import Passages
 from _lib.application.sketch_layers.layer_statements import (
     AtPlace,
     AtPlaces,
@@ -27,7 +28,6 @@ from _lib.records import kinds
 from _lib.records.elements import element_values
 from _lib.research import sentences
 from _lib.research.facts import fact_reviews
-from _lib.research.facts.fact_passages import Passage
 from _lib.research.facts.fact_verdicts import Claim
 from _lib.sketches import sketch_versions, sketches
 from _lib.sketches.real_words import real_word_file
@@ -48,7 +48,7 @@ def unasked(drawn_from: DrawnFrom) -> list[Placed]:
     claims = [
         Claim(0, place, words, True) for each in drawn_from.values() for place, words in each.placed
     ]
-    return layer_statements.of(claims, None, {}, {}, {})
+    return layer_statements.of(claims, None, Passages(), {}, {})
 
 
 def of_sketch(
@@ -59,7 +59,7 @@ def of_sketch(
     request: Mapping[str, Any],
     drawn_from: DrawnFrom,
     review: Review | None,
-    passages: Mapping[str, Passage],
+    passages: Passages,
 ) -> list[Placed]:
     """What is said of `sketch`, one of `product`, and of its real things, drawn for `request` with
     the words `drawn_from`, as `review` judged it, by the `passages` research keeps."""

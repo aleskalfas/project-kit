@@ -623,7 +623,7 @@ Say you want to know, on a train, what went wrong with the brewing lever. `pkit 
 - **What you left out of a part stands beside it,** in the guide's words, with your reason.
 - **What nobody checked.** The page says once, on top, that nobody checked the passages against their pages.
 - **The pictures.** Each is small beside the things it shows, and leads to its card at the page's end. The card shows it large under its title, with its owner, its licence and any warning, and with the same numbers beside it as on the page of its report's pictures, or the line that says why it has none, as "Going through the pictures" below says. A thing's line there leads back to what it was for. One you removed, or whose file is not in this checkout, says so on both.
-- **What is folded away:** the passages, what was set aside, with why and what takes its place, and the questions answered or dropped.
+- **What is folded away:** the passages, in which what the agent quoted is underlined, what was set aside, with why and what takes its place, and the questions answered or dropped.
 - **What it does not tell:** who said yes to what, and when. `show` does.
 - **What it does not do.** Like the page of a report's pictures, below, it loads nothing, runs no script and holds every word as plain text.
 - **Where it lies.** In `.agent-workspace/product-development/places/` on your computer, never in the project. It shows the files as they stood when it was built.
@@ -870,7 +870,7 @@ pkit product element new-together lamp --element clip-lamp product '' --element 
 - **A level or a tie is judged by an agent.** It can miss a fault, or see one where there is none.
 - **What acted on what is only as sure as the passages** the line cites. A source can be wrong.
 - **Nobody checks your own model** against anything. It is yours to decide.
-- **No trial with a person has run yet** from a real thing to a sketch of their own.
+- **No person has tried it yet.** It was tried on one thing of a real project with 900 passages, a stand-in answering for the person: from research, over what was written and judged, and the product's own version, to a sketch of how the real thing was. Not tried are a person themself, and a sketch of their own version.
 
 ## The element tree
 
@@ -1335,7 +1335,11 @@ The drawing stands clean. Over it lie three layers, and you choose one at a time
 | ! | Something said of it is less sure. | The same. |
 
 - **Tap a box,** and a card opens: what the thing is for, where each of its words comes from, and what it acts on and is acted on by. For an idea, it has the real thing's own words, what is new, and what was left out on purpose. A thing it acts on that is drawn too is lit with a dashed line, and is a tap away.
-- **Under the drawing** stands all of it, with every quote and its page, but for a passage that addresses an AI and a reason that rests on one. Those are held back, and it says how many.
+- **Under the drawing** stands all of it, each line with the passages it rests on. Say the knob's line rests on a maker's manual: you see the title of the manual's page, its website as a link, and the passage, with what was quoted underlined in it.
+  - Each passage stands once at a line, however often it was quoted. Of a long one you see the sentences around the quote, and *Show the whole passage* opens the rest.
+  - Where only the title of its page names the model, it says "by its page's title".
+  - Where research no longer keeps the quoted words in that passage, the quote stands alone, and says so.
+  - A passage that addresses an AI, its title, and a reason that rests on one are held back, and it says how many.
 - **It tells what changed since:** a thing's words, its origin, the research behind it, or that an element was retired or moved.
 - **A caption drawn in other words** than you asked for shows "?", since nobody checked those.
 - **On a phone:** `pkit product pictures <sketch> --layers` makes pictures with the same signs, one for each frame. Without scripts the page still shows the drawing and its evidence.

@@ -121,7 +121,8 @@ class _AtPlace:
     person left out of it, by the used thing's number, None for the account; its counts; what the
     review says of the level of each statement it judged that has one, by where that lies; of each
     used thing a statement names, by where the statement lies and the thing's id; of which models
-    its passages say what lies at each pointer, `of_models`; the digest of what lies there; and
+    its passages say what lies at each pointer, `of_models`; what the review quoted of each of them
+    that says so, by its slug, `quoted`; the digest of what lies there; and
     which digests the review says disagree, two by two."""
 
     sure: Mapping[str, Sure]
@@ -130,6 +131,7 @@ class _AtPlace:
     level: Mapping[str, str]
     named: Mapping[tuple[str, str], Meant]
     of_models: Mapping[str, OfModels]
+    quoted: Mapping[str, Mapping[str, str]]
     digests: Mapping[str, str]
     pairs: frozenset[tuple[str, str]]
 
@@ -167,6 +169,12 @@ class Sureness:
         found = self._places.get(place_id)
         unknown = field_place_of_models.UNKNOWN
         return found.of_models.get(at, unknown) if found is not None else unknown
+
+    def quoted(self, place_id: str, at: str) -> Mapping[str, str]:
+        """What its review quoted of each passage that says what lies `at` in the field place
+        `place_id`, by the passage's slug."""
+        found = self._places.get(place_id)
+        return found.quoted.get(at, {}) if found is not None else {}
 
     def against(self, place_id: str, at: str) -> frozenset[tuple[str, str]]:
         """What a review names against what lies `at` in the field place `place_id`, or the other
@@ -295,6 +303,14 @@ def _at_place(
         level=level,
         named=named,
         of_models=of_models,
+        quoted={
+            each.at: {
+                one.passage: one.quote
+                for one in field_place_of_models.backing(each, verdict, passages)
+            }
+            for each in said
+            if (verdict := verdicts[each.at]) is not None
+        },
         digests={each.at: each.key.sha256 for each in said},
         pairs=review.pairs if review is not None else frozenset(),
     )

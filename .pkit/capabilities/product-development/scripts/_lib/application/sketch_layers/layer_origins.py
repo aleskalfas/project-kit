@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from _lib.application.sketch_layers import layer_acts
+from _lib.application.sketch_layers.layer_passages import Passages
 from _lib.application.sketch_layers.layer_real_words import RealThings, RealWords
 from _lib.common.model import Holdings
 from _lib.common.plain_text import one_line
@@ -34,7 +35,6 @@ from _lib.real_use.takes_after.takes_after import Link
 from _lib.records import look
 from _lib.records.elements import element_values
 from _lib.records.shaping import shaping
-from _lib.research.facts.fact_passages import Passage
 
 #: What the page says of research that reads otherwise than it did.
 _SINCE_DRAWN = "What research says of it changed since the sketch was drawn."
@@ -90,7 +90,7 @@ class Origins:
     root: Path
     held: Holdings
     product: str
-    passages: Mapping[str, Passage]
+    passages: Passages
     request_id: str
     drawn: datetime | None
 

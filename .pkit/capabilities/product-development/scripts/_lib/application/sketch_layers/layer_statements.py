@@ -16,13 +16,14 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Any
 
+from _lib.application.sketch_layers.layer_passages import Passages
 from _lib.common.plain_text import capital, one_line
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.real_use.takes_after import said_alike
 from _lib.research.facts import fact_findings, fact_questions, fact_reviews, fact_sites
 from _lib.research.facts import fact_verdicts as verdicts
 from _lib.research.facts.fact_findings import Quote
-from _lib.research.facts.fact_passages import Passage
+from _lib.research.facts.fact_quoted import Quoted
 from _lib.research.facts.fact_sites import Backing
 from _lib.research.facts.fact_verdicts import Claim
 from _lib.sketches.reviews.sketch_reviews import Review
@@ -73,10 +74,11 @@ class Signal:
 class Statement:
     """A sentence, or something left out that would mislead: how it is `backed`, None where it
     claims nothing or was left out; whether it is `doubtful`; what the review `found`; the
-    reviewer's `reason`; why the person went on, `despite` it; its `quotes`; and how many quotes
-    and reasons were `held_back`. `beside` says whether its signal stands beside these very words:
-    what a thing is for, or what a frame says; `in_general`, that it is known of no more than a
-    more general level; and `contested`, that the review of its field place goes against it."""
+    reviewer's `reason`; why the person went on, `despite` it; its `quotes`, in their passages; and
+    how many quotes and reasons were `held_back`. `beside` says whether its signal stands beside
+    these very words: what a thing is for, or what a frame says; `in_general`, that it is known of
+    no more than a more general level; and `contested`, that the review of its field place goes
+    against it."""
 
     words: str
     backed: Backed | None
@@ -84,7 +86,7 @@ class Statement:
     found: str
     reason: str = ""
     despite: str | None = None
-    quotes: tuple[Quote, ...] = ()
+    quotes: tuple[Quoted, ...] = ()
     held_back: int = 0
     beside: bool = False
     in_general: bool = False
@@ -149,7 +151,7 @@ def least_sure_first(said: Iterable[Statement]) -> list[Statement]:
 def of(
     claims: Iterable[Claim],
     review: Review | None,
-    passages: Mapping[str, Passage],
+    passages: Passages,
     notes: Mapping[int, frozenset[int]],
     things: Mapping[int, Collection[str]],
     levels: Levels | None = None,
@@ -221,7 +223,7 @@ class _Judged:
     """What a review says of each sentence it judged, found by where it stood and its words; and
     nothing, where there is none."""
 
-    def __init__(self, review: Review | None, passages: Mapping[str, Passage]) -> None:
+    def __init__(self, review: Review | None, passages: Passages) -> None:
         data = review.data if review is not None and review.not_reviewed is None else {}
         self._data = data
         self._passages = passages
@@ -314,17 +316,18 @@ class _Judged:
     def _words_of(self, quote: Quote) -> str:
         """The passage `quote` is from, as research keeps it, or the quote where it no longer
         does."""
-        passage = self._passages.get(quote.passage)
+        passage = self._passages.kept.get(quote.passage)
         return passage.words if passage is not None else quote.quote
 
-    def _quotes(self, numbers: Sequence[Any]) -> tuple[tuple[Quote, ...], int]:
+    def _quotes(self, numbers: Sequence[Any]) -> tuple[tuple[Quoted, ...], int]:
         """What the answers `numbers` quote, but what addresses an AI, and how many do that."""
-        every = fact_findings.quotes(numbers, self._answers)
-        shown = tuple(each for each in every if not each.addresses_an_ai)
-        return shown, len(every) - len(shown)
+        return self._passages.shown(fact_findings.quotes(numbers, self._answers))
 
     def _addressing(self, numbers: Iterable[Any]) -> bool:
-        return any(self._answers[n].addresses_an_ai for n in numbers if n in self._answers)
+        named = (self._answers[n] for n in numbers if n in self._answers)
+        return any(
+            each.addresses_an_ai or self._passages.holds_back(each.passages) for each in named
+        )
 
 
 def _text(entry: Mapping[str, Any], key: str) -> str:

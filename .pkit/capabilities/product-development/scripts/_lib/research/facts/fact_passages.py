@@ -112,12 +112,18 @@ class Passage:
 
 
 def _standing_in(text: str, quote: str) -> str | None:
-    """The words of `text` that `quote` gives, from one whole word to another, as `text` writes
-    them."""
+    """The words of `text` that `quote` gives, as `text` writes them."""
+    place = place_of(text, quote)
+    return text[slice(*place)] if place is not None else None
+
+
+def place_of(text: str, quote: str) -> tuple[int, int] | None:
+    """Where in `text` the words that `quote` gives first stand, from one whole word to another: its
+    start and its end. None where they do not."""
     asked = composed(one_line(quote)).translate(_MARKS)
     whole = rf"(?<!{_SPACED}){re.escape(asked)}(?!{_SPACED})"
     found = re.search(whole, text.translate(_MARKS))
-    return text[found.start() : found.end()] if found else None
+    return found.span() if found else None
 
 
 def composed(text: str) -> str:

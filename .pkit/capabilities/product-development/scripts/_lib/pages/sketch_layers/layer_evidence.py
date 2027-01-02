@@ -1,8 +1,8 @@
 """The section under a sketch's drawing that holds all its layers rest on (product-development
 DEC-018 points 5 and 7): what the review of the whole knew and did not; each sentence judged, by the
-frame or the thing it is of, with its quotes; what the sketcher made up; and what was found in the
-finished pictures. It stands in the page before any script runs. Every word on it is written as
-text, and only an address of the web can be tapped."""
+frame or the thing it is of, with the passages it rests on, what was quoted marked in them; what the
+sketcher made up; and what was found in the finished pictures. It stands in the page before any
+script runs. Every word on it is written as text, and only an address of the web can be tapped."""
 
 from __future__ import annotations
 
@@ -23,9 +23,10 @@ from _lib.application.sketch_layers.layer_since import Gone, Went
 from _lib.application.sketch_layers.layer_statements import Signal, Statement
 from _lib.pages.base import page_base
 from _lib.pages.base.page_text import line, text
+from _lib.pages.blocks import passage_markup
 from _lib.pages.sketch_layers import layer_signs
 from _lib.research.facts import fact_sites
-from _lib.research.facts.fact_findings import Quote
+from _lib.research.facts.fact_quoted import Quoted
 
 #: Where the drawing stands, and what the address of each part of the section begins with.
 DRAWING = "sketch-layers-drawing"
@@ -43,6 +44,9 @@ _GONE = {
     "drawn.",
 }
 _REWORDED = "This caption is in other words than those asked for, so nobody checked it."
+_NOT_AS_KEPT = (
+    "Only the quote stands here: the passage, as research keeps it now, does not hold these words."
+)
 _AN_IDEA = "It is an idea, and nothing real, so there is nothing to check."
 
 
@@ -257,7 +261,7 @@ def statement(said: Statement, *, quotes: bool, at: str = "") -> str:
         if said.despite
         else ""
     )
-    held = "".join(map(_quote, said.quotes)) if quotes else ""
+    held = "".join(map(_passage, said.quotes)) if quotes else ""
     back = (
         _quiet("A passage that addresses an AI, or a reason that rests on one, is held back here.")
         if said.held_back
@@ -272,28 +276,34 @@ def statement(said: Statement, *, quotes: bool, at: str = "") -> str:
     )
 
 
-def _quote(quote: Quote) -> str:
-    site = fact_sites.site_of(quote.source) if fact_sites.is_website(quote.source) else ""
-    whose = ", ".join(each for each in (site, quote.model and f"of {quote.model}") if each)
+def _passage(passage: Quoted) -> str:
+    """The `passage`: its page's title, its site to tap, the model it is of, and its words."""
+    title = (
+        f'<p class="sketch-layers-said" dir="auto">{text(passage.title)}</p>'
+        if passage.title
+        else ""
+    )
     return (
-        f'<blockquote class="sketch-layers-quote" dir="auto">“{text(quote.quote)}”'
-        f'<span class="sketch-layers-quiet">{text(whose)}</span>{_address(quote.source)}'
-        "</blockquote>"
+        f'<div class="sketch-layers-passage"><div class="sketch-layers-of">{title}'
+        f"{_address(passage.source)}{_quiet(f'Of {passage.model}') if passage.model else ''}</div>"
+        f"{passage_markup.of(passage.pieces)}{'' if passage.as_kept else _quiet(_NOT_AS_KEPT)}"
+        "</div>"
     )
 
 
 def _address(address: str) -> str:
-    """`address`, to tap where it is one of the web, and as words where it is not."""
+    """The site of `address`, to tap where that is one of the web, and `address` as words where it
+    is not."""
     try:
         parts = urlsplit(address)
         leads = parts.scheme in ("https", "http") and bool(parts.hostname)
     except ValueError:
         leads = False
     if not leads:
-        return f'<span class="sketch-layers-quiet">{text(address)}</span>'
+        return _quiet(address) if address else ""
     return (
-        f'<a class="sketch-layers-way" href="{escape(address)}" target="_blank" '
-        f'rel="noopener noreferrer">{text(address)}</a>'
+        f'<a class="sketch-layers-way sketch-layers-site" href="{escape(address)}" '
+        f'target="_blank" rel="noopener noreferrer">{text(fact_sites.site_of(address))}</a>'
     )
 
 
@@ -305,7 +315,7 @@ def _of_pictures(found: Iterable[SeenInPictures]) -> str:
         entries.append(
             '<div class="sketch-layers-picture-fault"><p class="sketch-layers-strong" dir="auto">'
             f'{line(each.where)}: {text(each.words)}</p><p class="sketch-layers-said" dir="auto">'
-            f"{line(each.found)}.{why}</p>{''.join(map(_quote, each.quotes))}</div>"
+            f"{line(each.found)}.{why}</p>{''.join(map(_passage, each.quotes))}</div>"
         )
     return page_base.box(
         '<div class="sketch-layers-group"><h3 class="sketch-layers-group-name">'

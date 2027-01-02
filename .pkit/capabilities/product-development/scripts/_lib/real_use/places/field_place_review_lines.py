@@ -6,7 +6,7 @@ mislead, in the guide's words; and, for the status, what of a place is open, in 
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
 from _lib.common.plain_text import one_line
@@ -27,13 +27,15 @@ class Beside:
     """What stands beside what an account or a used thing says: how `sure` what lies at a JSON
     Pointer is, None where nobody asks, as in a draft, and the person's whys; what its review says
     of the `level` of a statement; whether the passages `meant` a used thing it names, by where the
-    statement lies and the thing's id; and `of_models`, of which of its models they say it."""
+    statement lies and the thing's id; `of_models`, of which of its models they say it; and what
+    was `quoted` of each passage that says it, by its slug."""
 
     sure: Callable[[str], Sure] | None = None
     kept: Kept = NOTHING
     level: Callable[[str], str | None] | None = None
     meant: Callable[[str, str], Meant] | None = None
     of_models: Callable[[str], OfModels] | None = None
+    quoted: Callable[[str], Mapping[str, str]] | None = None
 
     def told(self, at: str) -> str:
         """How sure what lies `at` is, and what is wrong with its level, after two spaces and in
@@ -68,6 +70,11 @@ class Beside:
         mentions = said.of.models if said.of is not None else ()
         named = [one_line(each.name or each.id) for each in mentions if each.id in models]
         return f"of {', '.join(named)}, {fact_passages.BY_TITLE}" if named else ""
+
+    def quote(self, said: Statement | OtherName, slug: str) -> str:
+        """What its review quoted of the passage `slug`, which says what is `said`; empty where
+        there is none."""
+        return self.quoted(said.at).get(slug, "") if self.quoted is not None else ""
 
     def named(self, at: str, thing_id: str) -> Meant | None:
         """What its review says of the used thing `thing_id`, which the statement `at` names; None

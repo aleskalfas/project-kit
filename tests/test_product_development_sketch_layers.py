@@ -31,6 +31,7 @@ from tests.product_development_layers import (
 from tests.product_development_storyboard import BELL, LAMP, PRODUCT, WHEEL
 from tests.product_development_world import DECIDED, World, kept, ok, snapshot, write
 
+Passages = pd.LIB["layer_passages"].Passages
 markup = pd.LIB["markup"]
 origins, documents = pd.LIB["layer_origins"], pd.LIB["layer_document"]
 TWO, ONE, NONE, ASKED = Backed.TWO, Backed.ONE, Backed.NONE, Backed.NOT_CHECKED
@@ -165,14 +166,14 @@ def test_what_the_person_made_up_themselves_says_it_is_an_idea_and_has_no_signal
 )
 def test_each_sentence_goes_to_what_it_is_of(place: str, of: set[int], frame: int | None) -> None:
     claim = pd.LIB["fact_verdicts"].Claim(1, place, "Words", True)
-    [(stands, _)] = statements.of([claim], None, {}, {2: frozenset({1, 3})}, {})
+    [(stands, _)] = statements.of([claim], None, Passages(), {2: frozenset({1, 3})}, {})
     assert (set(stands.elements), stands.frame) == (of, frame)
 
 
 @pytest.mark.parametrize("place", ["the question", "what to change", "what to change of el-001"])
 def test_a_question_and_an_order_to_the_sketcher_claim_nothing(place: str) -> None:
     claim = pd.LIB["fact_verdicts"].Claim(1, place, "Words", True)
-    assert statements.of([claim], None, {}, {}, {}) == []
+    assert statements.of([claim], None, Passages(), {}, {}) == []
 
 
 def test_what_was_left_out_stands_at_the_thing_it_is_about_and_else_at_the_whole(
@@ -264,8 +265,8 @@ def test_the_form_of_quotes_and_a_closing_sign_make_no_other_words(
 def test_a_general_line_says_to_look_without_a_review_too() -> None:
     claim = pd.LIB["fact_verdicts"].Claim(1, "what el-002 is for", "In general: it turns.", True)
     levels = {(claim.place, claim.words): "known of wheels in general"}
-    [(_, general)] = statements.of([claim], None, {}, {}, {}, levels)
-    [(_, plain)] = statements.of([claim], None, {}, {}, {})
+    [(_, general)] = statements.of([claim], None, Passages(), {}, {}, levels)
+    [(_, plain)] = statements.of([claim], None, Passages(), {}, {})
     assert statements.signal([general], reviewed=False) == Signal(ASKED, True)
     assert statements.signal([plain], reviewed=False) == Signal(ASKED, False)
 
