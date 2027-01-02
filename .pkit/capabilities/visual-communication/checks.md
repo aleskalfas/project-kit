@@ -78,6 +78,8 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/drawing_outputs.py
         - .pkit/capabilities/visual-communication/scripts/_lib/shown_drawings.py
         - .pkit/capabilities/visual-communication/scripts/_lib/made_scene_outputs.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scenes.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/title_letters.py
         - .pkit/capabilities/visual-communication/scripts/_lib/assets.py
         - .pkit/capabilities/visual-communication/scripts/_lib/asset_files.py
         - .pkit/capabilities/visual-communication/scripts/_lib/asset_inputs.py

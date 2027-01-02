@@ -83,6 +83,7 @@ pkit:
         - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue.yaml
         - .pkit/capabilities/visual-communication/scripts/fetch-three.py
         - .pkit/capabilities/visual-communication/scripts/save-model.py
+        - tests/test_visual_communication_made_scene_browser.py
       record:
         - visual-communication:DEC-001#1
         - visual-communication:DEC-001#3

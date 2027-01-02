@@ -147,6 +147,8 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/pins/three-187.json
         - .pkit/capabilities/visual-communication/scripts/_lib/plugins/made_scene.py
         - .pkit/capabilities/visual-communication/scripts/_lib/title_letters.py
+        - tests/test_visual_communication_made_scene_browser.py
+        - tests/test_visual_communication_assets.py
       record:
         - visual-communication:DEC-001#3
         - visual-communication:DEC-001#5
@@ -339,6 +341,7 @@ pkit:
         - visual-communication:DEC-100#1
         - visual-communication:DEC-100#2
         - visual-communication:DEC-100#3
+        - visual-communication:DEC-100#4
       artefact:
         - .pkit/cli/README.md#validate
         - .pkit/permissions/README.md#the-agent-workspace
