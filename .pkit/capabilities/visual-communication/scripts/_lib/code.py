@@ -24,18 +24,19 @@
   each other axis at its default (the values document, version 2), and each picture role
   the brand gives a file. It knows its losses before the writer runs: each token of a type
   the writer's declaration has no form for in the declaration's form is left out, such as
-  a picture role in CSS or in form 1 of JSON (DEC-025 point 4), and each other token an
-  axis of another kind changes, such as a size, is written at that axis's default
-  (DEC-021 point 8), and so is each colour with a gradient in its plain colour, a loss found
-  in the brand, since the document holds no gradient (DEC-095 point 7). A box's shadow is left
-  out by every writer, a loss found in the brand too (DEC-098 point 5). Each is reported unless the
-  declaration accepts it. The writer gets the rest. The command writes the code, then its
-  record: the fingerprint, form 1, over the declaration file, each value written in each
-  combination, and the writer's version (`fingerprint.code_record_inputs`); the hash of
-  the code; and what is only recorded. It writes the two as one change: where a write
-  fails, both are as they were before the run, or each file the run could not put back is
-  named, so the check never reads new code beside its old record as code edited by hand.
-  Where the record verifies and the code is what it would write, nothing is written.
+  a picture role in CSS or in form 1 of JSON (DEC-025 point 4), and each other token an axis
+  of another kind changes, such as a size, is written at that axis's default (DEC-021 point
+  8), and so is each colour with a gradient in its plain colour, a loss found in the brand,
+  since the document holds no gradient (DEC-095 point 7), and the brand's glass alike
+  (DEC-100 point 3). A box's shadow is left out by every writer, a loss found in the brand
+  too (DEC-098 point 5). Each is reported unless the declaration accepts it. The writer gets
+  the rest. The command writes the code, then its record: the fingerprint, form 1, over the
+  declaration file, each value written in each combination, and the writer's version
+  (`fingerprint.code_record_inputs`); the hash of the code; and what is only recorded. It
+  writes the two as one change: where a write fails, both are as they were before the run,
+  or each file the run could not put back is named, so the check never reads new code beside
+  its old record as code edited by hand. Where the record verifies and the code is what it
+  would write, nothing is written.
 - **A writer of a brand's layers** (DEC-091), whose declaration says it reads them, is
   handed them beside the document of values (`layers`), once the engine has checked that,
   merged, they resolve to exactly that document in every combination; where one token does
@@ -384,6 +385,7 @@ def plan(
         )
         + _files_left_out(writer, form, written)
         + _gradients_left_out(writer, form, brand, combinations, written)
+        + _glass_left_out(writer, form, brand, combinations, written)
         + _shadows_left_out(writer, form, brand)
     )
     handed = {**document, "tokens": written}
@@ -457,6 +459,29 @@ def _gradients_left_out(
         )
         for path in written
         if any(brand.gradients_of(path, combination) for combination in every)
+    )
+
+
+def _glass_left_out(
+    writer: Mapping[str, Any],
+    form: str,
+    brand: tokens.Brand,
+    combinations: Iterable[Mapping[str, str]],
+    written: Mapping[str, Mapping[str, Any]],
+) -> tuple[seam.Loss, ...]:
+    """A loss for each colour written that is glass in one of `combinations`: every code writer
+    writes the plain colour, which the document of values holds alone (DEC-100 point 3)."""
+    every = list(combinations)
+    return tuple(
+        seam.Loss(
+            writer["name"],
+            path,
+            seam.APPROXIMATED,
+            f"{form} writes a colour's plain value, and the brand gives this one as glass, whose "
+            f"blur and tint it leaves out",
+        )
+        for path in written
+        if any(brand.glass_of(path, combination) is not None for combination in every)
     )
 
 

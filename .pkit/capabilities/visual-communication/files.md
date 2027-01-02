@@ -56,6 +56,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/comparison.py
         - .pkit/capabilities/visual-communication/scripts/_lib/tokens.py
         - .pkit/capabilities/visual-communication/scripts/_lib/gradients.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/glass.py
         - .pkit/capabilities/visual-communication/scripts/_lib/shadows.py
         - .pkit/capabilities/visual-communication/scripts/_lib/shadow_laying.py
         - .pkit/capabilities/visual-communication/scripts/_lib/pictures.py
@@ -327,6 +328,8 @@ pkit:
         - visual-communication:DEC-101#4
         - visual-communication:DEC-101#5
         - visual-communication:DEC-101#6
+        - visual-communication:DEC-100#1
+        - visual-communication:DEC-100#2
       artefact:
         - .pkit/cli/README.md#validate
         - .pkit/permissions/README.md#the-agent-workspace
@@ -1245,7 +1248,7 @@ A site of one page is a single web page. The layout `standard` has one slot, `ma
 
 The top components the capability ships are the foundations' (DEC-007 point 1).
 
-Their shared roles are the colours `background`, `surface`, `text-primary`, `text-secondary`, `accent` and `line`. The dimensions are `space.1` to `space.4`, `size.figure`, `size.slide`, a slide's width, and `size.site`, the width of a site's pages. Its default, `{size.slide}`, draws a site as wide as a slide where a brand gives it no value, so no released brand owes it one (DEC-004 point 7). `size.line` is the length of a line of text at most. Its default, `{size.figure}`, caps a line at a figure's width where a brand gives it no value. `space.sign-gap` is the gap between a run's sign and its first character, `space.ground-room` the room a run's ground leaves at each end of its span, and `space.ground-corner` the radius of the ground's corners there (DEC-036 point 3; [Text](components.md#text)). Each defaults to `{space.1}`, so no released brand owes them a value. The strokes are `stroke.thin`, an edge's width, and `stroke.thick`, the width of a line drawn on its own. The font families are `font.body` and `font.heading`. The typographies are `type.body`, `type.heading`, `type.strong`, the body's size and line height in a heavier weight, and `type.code`, a monospace type for code. Their version being built adds `type.title`, the type of a page's title, which names the whole page, so a brand can set it apart from the heads of the page's parts. Its default, `{type.heading}`, sets a page's title as a heading where a brand gives it no value, so no released brand owes it one (DEC-004 point 7). It adds `type.lead` too, the type of running text read before the body, such as a page's opening paragraph or the line under a slide's title, which any component may name, a piece's own among them. It names a use of running text, not which text is a page's lead ([The brief](#the-brief)), and its default, `{type.body}`, sets it as the body where a brand gives it no value, so no released brand owes it one (DEC-072 points 1, 2 and 5). The one picture role is `picture.logo`, the brand's logo, which no brand owes a value ([Picture roles](#picture-roles)). The version being built adds the one shadow role, `stroke.shadow`, the shadow a box casts, which no brand owes a value either ([Shadows](#shadows)).
+Their shared roles are the colours `background`, `surface`, `text-primary`, `text-secondary`, `accent` and `line`. The dimensions are `space.1` to `space.4`, `size.figure`, `size.slide`, a slide's width, and `size.site`, the width of a site's pages. Its default, `{size.slide}`, draws a site as wide as a slide where a brand gives it no value, so no released brand owes it one (DEC-004 point 7). `size.line` is the length of a line of text at most. Its default, `{size.figure}`, caps a line at a figure's width where a brand gives it no value. `space.sign-gap` is the gap between a run's sign and its first character, `space.ground-room` the room a run's ground leaves at each end of its span, and `space.ground-corner` the radius of the ground's corners there (DEC-036 point 3; [Text](components.md#text)). Each defaults to `{space.1}`, so no released brand owes them a value. The strokes are `stroke.thin`, an edge's width, and `stroke.thick`, the width of a line drawn on its own. The font families are `font.body` and `font.heading`. The typographies are `type.body`, `type.heading`, `type.strong`, the body's size and line height in a heavier weight, and `type.code`, a monospace type for code. Their version being built adds `type.title`, the type of a page's title, which names the whole page, so a brand can set it apart from the heads of the page's parts. Its default, `{type.heading}`, sets a page's title as a heading where a brand gives it no value, so no released brand owes it one (DEC-004 point 7). It adds `type.lead` too, the type of running text read before the body, such as a page's opening paragraph or the line under a slide's title, which any component may name, a piece's own among them. It names a use of running text, not which text is a page's lead ([The brief](#the-brief)), and its default, `{type.body}`, sets it as the body where a brand gives it no value, so no released brand owes it one (DEC-072 points 1, 2 and 5). It adds the colour `family.glass` too, the brand's one glass, whose default, `{surface}`, draws what takes it as any surface ([Glass](#glass)). The one picture role is `picture.logo`, the brand's logo, which no brand owes a value ([Picture roles](#picture-roles)). The version being built adds the one shadow role, `stroke.shadow`, the shadow a box casts, which no brand owes a value either ([Shadows](#shadows)).
 
 They declare six colour families: `neutral`, `blue`, `green`, `orange`, `purple` and `red` (DEC-004 point 10). Each has three members: `fill`, the colour of what it paints; `line`, its edge; and `text`, the text on its fill. Each member is a shared colour role of the family's own, `family.<family>.<member>`, such as `family.blue.fill`, with no default, so a brand gives each a value. Each family's text and fill are a pair at the level `text`.
 
@@ -1475,7 +1478,7 @@ A token file is a JSON file of the brand's version folder. It holds groups and t
 - **A token** has `$value`, and may have `$type`, `$description`, `$extensions` and `$deprecated`. A group may have the same keys but `$value`. The file's top may also have `$schema`.
 - **A group's `$type`** passes to the tokens below it, in the same file only.
 - **Each key** of a group is a segment of a token path.
-- **The types:** `color` is sRGB, `{colorSpace: srgb, components, alpha, hex}`: three `components` and an `alpha`, each from 0 to 1. `alpha` and `hex` (`#rrggbb`) may be left out. A colour may also hold [gradients](#gradients). `dimension` is `{value, unit: px}`. `fontFamily` is a name, or a list of names. `fontWeight` is a number from 1 to 1000. `number` is a number. `shadow` is [a shadow](#shadows). `typography` holds exactly `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing` and `lineHeight`.
+- **The types:** `color` is sRGB, `{colorSpace: srgb, components, alpha, hex}`: three `components` and an `alpha`, each from 0 to 1. `alpha` and `hex` (`#rrggbb`) may be left out. A colour may also hold [gradients](#gradients), and one role [a glass](#glass). `dimension` is `{value, unit: px}`. `fontFamily` is a name, or a list of names. `fontWeight` is a number from 1 to 1000. `number` is a number. `shadow` is [a shadow](#shadows). `typography` holds exactly `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing` and `lineHeight`.
 - **An alias**, `{a.b}`, takes another token's value, of the same type. A typography's member may alias too, and a shadow's. An alias that leads nowhere, or a loop of aliases, fails.
 - **One path,** a token in one file, is never a group that holds tokens in another.
 
@@ -1538,7 +1541,42 @@ A brand may give any of its colours a *gradient* beside the plain colour, in the
 - **A gradient is never written alone.** A mode's file that changes only a colour's gradient still writes the token whole, its plain colour beside the gradient. With no `$value` beside it, the gradient reaches no colour, which the check reports as `gradient-alone` ([Brands, tokens and contrast](checks.md#brands-tokens-and-contrast)).
 - **Nothing compares the plain colour with the gradient.** Every text, code and program that reads the brand reads the plain colour, so choose one that stands for the whole.
 
-A gradient of another shape is `token-value`, and any other key beside the two, or either on a token of another type, is `tokens-shape`, but on a font family's token it is `font-shape`. What the check measures over a gradient is under [Brands, tokens and contrast](checks.md#brands-tokens-and-contrast) and [Scenes](checks.md#scenes).
+A gradient of another shape is `token-value`, and any other key beside the two, but the glass of the one role that takes it ([Glass](#glass)), or either on a token of another type, is `tokens-shape`, but on a font family's token it is `font-shape`. What the check measures over a gradient is under [Brands, tokens and contrast](checks.md#brands-tokens-and-contrast) and [Scenes](checks.md#scenes).
+
+### Glass
+
+A brand may give one of its colours as *glass*: a box painted with it lets what lies behind show through, blurred and tinted ([visual-communication:DEC-100-glass-role] points 1 and 2). That colour is the shared role `family.glass`. It lies in the group of the colour families and belongs to none, so no concept maps to it. Its glass lies beside its plain colour, in the capability's extension key:
+
+```json
+{
+  "family": {
+    "glass": {
+      "$type": "color",
+      "$value": {"colorSpace": "srgb", "components": [0.86, 0.82, 0.97]},
+      "$extensions": {
+        "pkit.visual-communication": {
+          "glass": {
+            "blur": {"value": 10, "unit": "px"},
+            "tint": {"colorSpace": "srgb", "components": [0.93, 0.9, 1], "alpha": 0.45}
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+- **A brand that gives none** takes the role's default, `{surface}`, so what names it is drawn as any surface. The neutral brand gives none.
+- **The `glass` key holds both,** and nothing more. The `blur` is a length, never below 0, as CSS's `blur` takes it. The `tint` is a see-through colour. Either may alias another token.
+- **The plain colour is opaque.** It stands wherever nothing blurs, and a text on the glass is measured on it ([Brands, tokens and contrast](checks.md#brands-tokens-and-contrast)). So choose one near what the glass shows over the page's own ground.
+- **No other token holds the key,** and the token that holds it holds no gradient. Nor does it take one from a colour it aliases.
+- **An alias carries it.** Where a brand gives a colour family's fill, a library's role or a component token as an alias of `family.glass`, what that paints is glass too. A token that aliases it and holds a `gradient` of its own takes the gradient instead. A step of an order is a mix of its two ends, and never glass.
+- **A mode that gives the role a value replaces it whole.** So write the glass again in dark's file, and give high contrast a plain colour.
+- **A glass is never written alone.** With no `$value` beside it, it reaches no colour, which the check reports as `glass-alone`.
+
+The starter's `button` and `card` take it by their option `fill`. Any component names the role as a box's fill. Anything else it paints takes the plain colour ([Primitives](components.md#primitives)). Which outputs draw the glass is under [The HTML renderer](outputs.md#the-html-renderer) and [The loss report](outputs.md#the-loss-report).
+
+A glass of another shape is `token-value`, and the key on another token, or beside a gradient, is `tokens-shape`.
 
 ### Fonts
 

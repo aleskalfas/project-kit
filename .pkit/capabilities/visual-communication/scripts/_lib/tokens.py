@@ -101,6 +101,11 @@ format may add:
   `Brand.gradients_of` the gradients. Either key with no `$value` beside it, as where a
   mode's file gives a token its gradient alone, lies in a group's `$extensions`, where it
   says nothing: it asks the brand's releaser for attention, `gradient-alone`.
+- *The brand's glass* (DEC-100 points 1 and 2): the shared role `family.glass` alone may hold
+  `glass` there, a blur and a see-through tint beside an opaque plain colour, and then no
+  gradient (`glass.resolved`). A token that aliases it is glass too, save one that holds a
+  `gradient` of its own, which its fill takes instead. `Brand.glass_of` gives it. Alone, with no
+  `$value` beside it, it says nothing, which `glass-alone` reports.
 - *A shadow* (DEC-098 points 1 and 2) is a token of the type `shadow`, one layer or a list
   (`shadows.resolved`). Only the foundations declare a role of it, which no brand owes a
   value, and `Brand.shadows_at` gives. A value axis changes its colours alone.
@@ -232,7 +237,16 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from _lib import component_drawings, gradient_contrast, gradients, keys, pictures, places, shadows
+from _lib import (
+    component_drawings,
+    glass,
+    gradient_contrast,
+    gradients,
+    keys,
+    pictures,
+    places,
+    shadows,
+)
 from _lib.env import MissingFont, UnvaluedRole
 from _lib.files import FileError, read_bound
 from _lib.findings import ATTENTION, FACT, FAILS, Finding
@@ -329,6 +343,10 @@ TIGHT_LINES_REFUSED = "tight-lines-refused"
 #: The call for attention on a gradient with no `$value` beside it, which lies in a group's
 #: `$extensions`, where it says nothing.
 GRADIENT_ALONE = "gradient-alone"
+
+#: The call for attention on a glass with no `$value` beside it, which says nothing there either
+#: (DEC-100 point 1).
+GLASS_ALONE = "glass-alone"
 
 _ALIAS = re.compile(r"^\{([^{}]+)\}$")
 _HASH = re.compile(r"^sha256:[0-9a-f]{64}$")
@@ -1455,6 +1473,8 @@ class _Token:
     deprecated: Any = None
     #: The gradients it holds beside its plain colour, by their key (DEC-095 point 1).
     gradients: Mapping[str, gradients.Written] = field(default_factory=dict)
+    #: The glass it holds beside its plain colour, as written; None for none (DEC-100 point 1).
+    glass: Any = None
 
     @property
     def shown(self) -> str:
@@ -1508,11 +1528,13 @@ class _View:
 @dataclass(frozen=True)
 class _Resolved:
     """A token resolved: its type, its value and, of a colour, the gradients beside its plain
-    colour, by their key, its own and those its aliases lead to (DEC-095 point 1)."""
+    colour, by their key, its own and those its aliases lead to (DEC-095 point 1), and the glass,
+    found alike (DEC-100 point 2)."""
 
     type: str
     value: Any
     gradients: Mapping[str, gradients.Gradient] = field(default_factory=dict)
+    glass: glass.Glass | None = None
 
     @property
     def colour(self) -> gradients.Colour:
@@ -1709,6 +1731,20 @@ class Brand:
         the axes do not hold."""
         found = self._resolved[keys.key_of(combination, self.axes)].get(token_path)
         return {} if found is None else found.gradients
+
+    def glass_of(self, token_path: str, combination: Mapping[str, str]) -> glass.Glass | None:
+        """The glass beside the plain colour of the role at `token_path` in `combination` (an axis
+        left out takes its default); None where it is none, or no colour (DEC-100 points 1 and 2).
+        Raises keys.BadKey for a combination the axes do not hold."""
+        found = self._resolved[keys.key_of(combination, self.axes)].get(token_path)
+        return None if found is None else found.glass
+
+    def beside(self, token_path: str, combination: Mapping[str, str]) -> Mapping[str, Any]:
+        """All a renderer draws that lies beside the plain colour of the role at `token_path` in
+        `combination`, by its key: its gradients (`gradients_of`) and its glass (`glass_of`)."""
+        held = self.glass_of(token_path, combination)
+        lit = self.gradients_of(token_path, combination)
+        return lit if held is None else {**lit, glass.KEY: held}
 
     def shadows_at(self, combination: Mapping[str, str]) -> dict[str, shadows.Layers]:
         """The layers of each shadow role the brand, or a base below it, gives in `combination` (an
@@ -2744,6 +2780,7 @@ class _BrandReader:
             return
         self._group_word(node, prefix, file)
         self._lone_gradient(node, prefix, file)
+        self._lone_glass(node, prefix, file)
         for key, child in node.items():
             if key.startswith("$"):
                 if key not in _GROUP_KEYS and not (top and key == "$schema"):
@@ -2803,7 +2840,7 @@ class _BrandReader:
         `$extensions` but a picture role's (DEC-053 point 4)."""
         extensions = node.get("$extensions")
         given = extensions.get(EXTENSION) if isinstance(extensions, Mapping) else None
-        if not _holds_gradients(given):
+        if not isinstance(given, Mapping) or not set(given) & set(gradients.KEYS):
             return
         held = [key for key in gradients.KEYS if key in given]
         it, named = ("it", "the gradient") if len(held) == 1 else ("them", "the gradients")
@@ -2823,6 +2860,25 @@ class _BrandReader:
             prefix,
             ATTENTION,
             fix=f"{fix}; or take {named} out",
+            who=f"the releaser of the brand {self.scope.said(self.name)}",
+        )
+
+    def _lone_glass(self, node: Mapping[str, Any], prefix: str, file: str) -> None:
+        """A glass in a group's `$extensions` reaches no colour, as a gradient there reaches none
+        (`_lone_gradient`)."""
+        extensions = node.get("$extensions")
+        given = extensions.get(EXTENSION) if isinstance(extensions, Mapping) else None
+        if not isinstance(given, Mapping) or glass.KEY not in given:
+            return
+        self._keep(
+            GLASS_ALONE,
+            f"{f'`{prefix}`' if prefix else 'the top of the file'} gives a `{glass.KEY}` with no "
+            f"`$value` beside it, so it is read as a group, and no colour is glass by it",
+            file,
+            prefix,
+            ATTENTION,
+            fix=f"write the token `{glass.ROLE}` whole in this file, `$type: color`, its opaque "
+            f"plain colour as its `$value`, and the glass beside it; or take the glass out",
             who=f"the releaser of the brand {self.scope.said(self.name)}",
         )
 
@@ -2862,19 +2918,24 @@ class _BrandReader:
                 path,
             )
             return
-        lit = type_ == "color" or (type_ is None and _holds_gradients(given))
+        lit = type_ == "color" or (type_ is None and _holds_beside_a_colour(given))
         if EXTENSION in extensions and not lit and type_ not in ("fontFamily", "typography"):
             self._fail(
                 "tokens-shape",
                 f"`{path}` carries `{EXTENSION}`, which only a `fontFamily` token takes in "
-                f"format 1, a `color` token for its gradients, and a `typography` token as "
-                f"`{TIGHT_LINES}: true` alone",
+                f"format 1, a `color` token for its gradients or its glass, and a `typography` "
+                f"token as `{TIGHT_LINES}: true` alone",
                 file,
                 path,
             )
             return
+        pane = given.get(glass.KEY) if lit and isinstance(given, Mapping) else None
+        if pane is not None and not self._takes_glass(given, path, file):
+            return
         written = (
-            self._written_gradients(given, path, file) if lit and EXTENSION in extensions else {}
+            self._written_gradients(given, path, file)
+            if lit and EXTENSION in extensions and pane is None
+            else {}
         )
         if written is None:
             return
@@ -2898,7 +2959,22 @@ class _BrandReader:
             description=node.get("$description"),
             deprecated=node.get("$deprecated"),
             gradients=written,
+            glass=pane,
         )
+
+    def _takes_glass(self, given: Mapping[str, Any], path: str, file: str) -> bool:
+        """Whether the token at `path`, which holds a glass in the capability's extension key,
+        `given`, may: the brand's one glass, with nothing else there (DEC-100 point 1). Where not,
+        it fails."""
+        if path != glass.ROLE:
+            said = f"holding `{glass.KEY}`, which the role `{glass.ROLE}` alone may hold"
+        elif set(given) != {glass.KEY}:
+            stray = min(set(given) - {glass.KEY})
+            said = f"holding `{stray}` beside `{glass.KEY}`, which stands there alone"
+        else:
+            return True
+        self._fail("tokens-shape", f"`{path}` carries `{EXTENSION}` {said}", file, path)
+        return False
 
     def _written_gradients(
         self, given: Any, path: str, file: str
@@ -3239,10 +3315,38 @@ class _BrandReader:
         done: dict[tuple[str, str], _Resolved],
         lit: dict[tuple[str, str], dict[str, gradients.Gradient]],
     ) -> _Resolved:
-        """The value of the token `ref` names (`_resolve`), with the gradients beside it."""
+        """The value of the token `ref` names (`_resolve`), with the gradients and the glass beside
+        it."""
         found = self._resolve(ref, view, done, ())
         held = self._gradients(ref, view, done, lit)
-        return replace(found, gradients=held) if held else found
+        pane = self._glass(ref, view, done)
+        return replace(found, gradients=held, glass=pane) if held or pane else found
+
+    def _glass(
+        self, ref: tuple[str, str], view: _View, done: dict[tuple[str, str], _Resolved]
+    ) -> glass.Glass | None:
+        """The glass of the token `ref` names, which resolves: its own, or that of the token it
+        aliases, unless its fill takes a gradient of its own (DEC-100 point 2)."""
+        scope, path = ref
+        token = view.private[scope][path] if scope else view.roles[path]
+        if token.glass is None:
+            target = self._alias(token.value)
+            if target is None or gradients.FILL in token.gradients:
+                return None
+            return self._glass(self._target(token, target, path, view), view, done)
+
+        def value_of(type_: str, raw: Any, member: str) -> Any:
+            return self._member(token, type_, raw, f"{glass.KEY}.{member}", view, done, ())
+
+        plain = self._resolve(ref, view, done, ())
+        try:
+            if plain.type == "color" and plain.value["alpha"] < 1:
+                raise ValueError("lies beside a see-through colour, and its plain colour is opaque")
+            return glass.resolved(token.glass, value_of)
+        except ValueError as exc:
+            raise _Problem(
+                "token-value", f"the `{glass.KEY}` of `{path}` {exc}", token.shown, path
+            ) from exc
 
     def _gradients(
         self,
@@ -3260,7 +3364,7 @@ class _BrandReader:
         token = view.private[scope][path] if scope else view.roles[path]
         target = self._alias(token.value)
         found: dict[str, gradients.Gradient] = {}
-        if target is not None:
+        if target is not None and token.glass is None:  # glass holds no gradient, its own or not
             found.update(self._gradients(self._target(token, target, path, view), view, done, lit))
         if token.gradients and self._resolve(ref, view, done, ()).type != "color":
             raise _Problem(
@@ -4097,10 +4201,10 @@ def _followed(
     return view.private[library][path] if library else view.roles[path]
 
 
-def _holds_gradients(given: Any) -> bool:
+def _holds_beside_a_colour(given: Any) -> bool:
     """Whether the capability's extension on a token of no type of its own, `given`, holds a
-    gradient, which only a colour takes: resolution finds the type it aliases."""
-    return isinstance(given, Mapping) and bool(set(given) & set(gradients.KEYS))
+    gradient or a glass, which only a colour takes: resolution finds the type it aliases."""
+    return isinstance(given, Mapping) and bool(set(given) & {*gradients.KEYS, glass.KEY})
 
 
 def _tight(given: Any) -> bool:

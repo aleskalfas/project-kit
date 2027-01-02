@@ -39,8 +39,9 @@ and to switch pictures with the reader's mode (DEC-097 point 5): a file that sho
 once, alike in every key, draws as 1.11.0 drew it, but for the version it names. Version 1.13.0
 came to draw a box's shadow, at seam 11 (DEC-098 point 5): a scene of none draws as 1.12.0 drew
 it, but for the version it names. Version 1.14.0 came to show a 3D scene's picture past the
-page's sides, and to leave a title that picture draws unpainted, at seam 12 (DEC-099 points 3
-and 4): a scene of neither draws as 1.13.0 drew it, but for the version it names.
+page's sides, to leave a title that picture draws unpainted, and to draw a box of glass, at seam
+12 (DEC-099 points 3 and 4, DEC-100 point 3): a scene of none of them draws as 1.13.0 drew it,
+but for the version it names.
 """
 
 from __future__ import annotations
@@ -350,6 +351,7 @@ def test_its_module_holds_the_marks_as_data() -> None:
         "wide": "data-wide",
         "titled": "data-titled",
         "drawn": "data-drawn-by",
+        "glass": "data-glass",
     }
     assert html_declaration.DECLARATION["marks"] == html_declaration.MARKS
 

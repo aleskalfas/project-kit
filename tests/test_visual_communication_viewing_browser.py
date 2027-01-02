@@ -1213,13 +1213,17 @@ def test_the_span_under_another_text_is_covered_by_that_texts_run_ground() -> No
 
 
 def test_the_planted_page_is_in_the_renderers_form() -> None:
+    """It holds every mark but a pane of glass, which holds no text to read: a box of glass is
+    drawn by its own tests."""
     (html,) = load("visual-communication", "plugins.html")
     assert viewing_browser.PLANTED_SHEET == html.SHEET
     planted_html = viewing_browser._planted_html(b"a face")
     # A 3D scene's picture and its title are read on a page the renderer wrote
-    # (`test_a_real_browser_reads_no_ink_of_a_title_a_picture_draws`).
-    for name in viewing_browser.MARKS.keys() - {"wide", "titled", "drawn"}:
-        assert f" {viewing_browser.MARKS[name]}" in planted_html
+    # (`test_a_real_browser_reads_no_ink_of_a_title_a_picture_draws`), and a pane of glass holds
+    # nothing the step reads.
+    for thing, mark in viewing_browser.MARKS.items():
+        left_out = thing in {"wide", "titled", "drawn", "glass"}
+        assert (f" {mark}" in planted_html) != left_out, thing
     assert viewing_browser.LACKED in planted_html
     assert "swal<lowed" in planted_html
 

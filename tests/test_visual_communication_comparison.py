@@ -1128,17 +1128,17 @@ def compared_foundations(tmp: Path, later: Change, earlier: Change | None = None
 def test_the_foundations_being_built_only_add_to_their_release_1_0_0(
     tmp_path: Path,
 ) -> None:
-    """The version being built of the foundations, compared with their release 1.0.0, adds
-    the shared size axis `device`, the top `site` and its role `size.site`, the top
-    `catalogue` and the two components its drawing places (DEC-092 point 1), the length of a
-    line, `size.line`, the shapes a notation maps a concept to, the lengths of a run's sign
-    and ground, an order's roles with their pairs, the type of a page's title,
-    `type.title`, the type of running text read before the body, `type.lead`, and the shadow
-    role `stroke.shadow`, which no brand owes a value (DEC-098 point 2), and changes nothing
-    else. Each is an addition: a new shared axis with its default, whose name
-    no brand's own axis can meet (DEC-057 point 3), a new component, a new role with a default
-    (DEC-003 point 1, DEC-022 point 8, DEC-036 point 3, DEC-032 point 8), a new shape
-    (DEC-036 point 7) and a new pair (DEC-008 point 7)."""
+    """The version being built of the foundations, compared with their release 1.0.0, adds the
+    shared size axis `device`, the top `site` and its role `size.site`, the top `catalogue` and
+    the two components its drawing places (DEC-092 point 1), the length of a line, `size.line`,
+    the shapes a notation maps a concept to, the lengths of a run's sign and ground, an order's
+    roles with their pairs, the type of a page's title, `type.title`, the type of running text
+    read before the body, `type.lead`, the shadow role `stroke.shadow`, which no brand owes
+    a value (DEC-098 point 2), and the brand's one glass, `family.glass` (DEC-100 point 1), and
+    changes nothing else. Each is an addition: a new shared axis with its default, whose name no
+    brand's own axis can meet (DEC-057 point 3), a new component, a new role with a default
+    (DEC-003 point 1, DEC-022 point 8, DEC-036 point 3, DEC-032 point 8), a new shape (DEC-036
+    point 7) and a new pair (DEC-008 point 7)."""
     root = project(tmp_path)
     copy_library(root, RELEASED_FOUNDATIONS, "foundations", "1.0.0")
     built = str(libraries.read_library(FOUNDATIONS).version)
@@ -1152,6 +1152,7 @@ def test_the_foundations_being_built_only_add_to_their_release_1_0_0(
         "`foundations/catalogue-case`: is new (DEC-003 point 1)",
         "`foundations/catalogue-entry`: is new (DEC-003 point 1)",
         "`foundations/site`: is new (DEC-003 point 1)",
+        "shared role `family.glass`: is new, with a default (DEC-004 point 5)",
         "shared role `family.order.first`: is new, with a default (DEC-004 point 5)",
         "shared role `family.order.last`: is new, with a default (DEC-004 point 5)",
         "shared role `family.order.text`: is new, with a default (DEC-004 point 5)",

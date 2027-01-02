@@ -49,7 +49,9 @@ from typing import Any
 #: and 7). 11 since a box may name the role of its shadow, `shadow`, and a renderer is handed the
 #: layers of each such role in each combination, `shadows` (visual-communication DEC-098 point 5).
 #: 12 since an image's picture may run past each side of its frame, `overhang`, and a text may name
-#: the image whose picture draws it, `drawn-by` (visual-communication DEC-099 points 3 and 4).
+#: the image whose picture draws it, `drawn-by` (visual-communication DEC-099 points 3 and 4); and
+#: since a colour may hold the brand's glass beside its plain colour, `glass`, a blur in px and a
+#: tint (visual-communication DEC-100 point 3).
 SEAM_VERSION = 12
 
 RENDERER = "renderer"

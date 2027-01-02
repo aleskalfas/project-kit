@@ -21,3 +21,26 @@ pages:
       buttons:
         - {id: ask, concept: test-notation/person, label: Eine Benutzerin fragen}
         - {id: wait, concept: test-notation/person, state: disabled, label: Warten}
+
+  - id: glass
+    layout: standard
+    main:
+      use: starter/form
+      fields:
+        - {id: reply, label: Ihre Antwort, value: Wir pflegen sie gemeinsam.}
+      buttons:
+        - {id: reply-send, fill: glass, label: Absenden}
+        - {id: reply-ask, fill: glass, concept: test-notation/person, label: Eine Benutzerin fragen}
+
+  - id: glass-cards
+    layout: standard
+    main:
+      use: starter/list
+      item: {use: starter/card, fill: glass}
+      items:
+        - id: glass-plain
+          head: Auf Glas
+          text:
+            - {text: Kräftig, style: strong}
+            - ", wo es zählt, sonst schlicht."
+        - {id: glass-bar, bar: top, concept: test-notation/person, head: Mit einem Balken, text: Sein Balken in der Linienfarbe der Familie.}
