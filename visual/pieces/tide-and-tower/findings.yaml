@@ -1,0 +1,343 @@
+# The findings record of the piece (visual-communication DEC-005 point 13): what
+# computing its scenes found, keyed by a fingerprint of every file they were computed
+# from. `pkit visual render` rewrites it; commit it, so the check reads it.
+
+pkit_schema: visual-communication:findings
+schema_version: 1
+key:
+  form: 1
+  hash: sha256
+  format: 1
+  value: 1884425f5303bba849cb8ff899987f64ab8a90442ebc0c1ff074f27ae26d42e0
+  inputs:
+    - file: components/first-screen.yaml
+      sha256: a96e1df9f19ed3cb152ba7bac83cb85e731f5f89eeb59d4a991387485c0be24a
+    - file: content.en.yaml
+      sha256: 0874e00de6d17d3401659a065480604273c3be016756b98e38be427508c00c74
+    - file: pictures/tide-and-tower.js
+      sha256: 984d8f22af2c563fa055533b657f403b2977406659947231f87dae01e938000e
+    - file: piece.yaml
+      sha256: 5fa9c855fe0c90c285447f9a4f6263f566a47636860fa9091278f35c3272f52c
+    - file: produced/piece.first-screen.view@en/record.yaml
+      sha256: 5ef35e6f2d021d806afbd52daee5e1a4daf11642936fb6cea67bf37f12f8dffb
+    - file: produced/tide-and-tower-brand.mark.lantern/record.yaml
+      sha256: f0709d01cab2a2f0ede6bb3bb119185d6e1919996d96a4702d3f35a5477a01ee
+    - library: foundations
+      version: 1.2.0
+      path: components/catalogue-case.yaml
+      sha256: ac158728cb3cbfe8e3d8565ce777f92c6b04c7759a0213ef9392b96ef46b83fe
+    - library: foundations
+      version: 1.2.0
+      path: components/catalogue-entry.yaml
+      sha256: 621f93e13a93ae30f83dbc306b9b2d49fa36eaa57a58670b5acd1bbff06175c0
+    - library: foundations
+      version: 1.2.0
+      path: components/catalogue.yaml
+      sha256: 41f4e7cccbdea4cb3c1245adb9d933aa06344c11abab0d412e7b5574276a05fb
+    - library: foundations
+      version: 1.2.0
+      path: components/deck.yaml
+      sha256: 1a8d5c8ed939b5500cc6c8a7140a571dbba9e296cbed7710139a32135e352a21
+    - library: foundations
+      version: 1.2.0
+      path: components/figure.yaml
+      sha256: 7e449a784a9eb5760ff1dd26ace60698f9b0bd4c705d6dd34740efd9781e8d9f
+    - library: foundations
+      version: 1.2.0
+      path: components/site.yaml
+      sha256: c27bdb94fb3ff1b84abba7f265f9718ffffddd6171f85a013e2ed18bdde05342
+    - library: foundations
+      version: 1.2.0
+      path: library.yaml
+      sha256: 5cc6876906d13ece00cefc7accaed17dcc5a5fac52dd88b8a71a16f666cf22ca
+    - library: foundations
+      version: 1.2.0
+      path: roles.yaml
+      sha256: fd6d4978763120d526e48d8efa76cfed8606248071b8e470260450f48e85bb43
+    - library: starter
+      version: 1.1.0
+      path: README.md
+      sha256: 2d22e3a28197cf91290d3107c1812482b40dd74da71430e26d15e468e55f9f8b
+    - library: starter
+      version: 1.1.0
+      path: components/aside.yaml
+      sha256: db7291d91a518c9cb11ae2628cb32645939a9e4e83e79089463852912b482fb2
+    - library: starter
+      version: 1.1.0
+      path: components/button.yaml
+      sha256: 66c393762f75f7f64cdf340f1fdc44826901a514fc2c95007b32217ca1065c80
+    - library: starter
+      version: 1.1.0
+      path: components/card.yaml
+      sha256: 0c143b95d78c3194dababafe9da7a976a1a128768f7d47aacafe8c113ac1fb93
+    - library: starter
+      version: 1.1.0
+      path: components/cell.yaml
+      sha256: aa0f67ca77a61dafb5054191e9669b5900989642c702cb70d5fd985c5b147b57
+    - library: starter
+      version: 1.1.0
+      path: components/code.yaml
+      sha256: e0ac757ab6d7ef35ebc0c0c523cf9fc260eb09c66e6a97224ecaba90ad6d973a
+    - library: starter
+      version: 1.1.0
+      path: components/connector.yaml
+      sha256: a439aaf28f8c816cf8a3cac38b7a6c77e68cce2472aa4876900c073843c531da
+    - library: starter
+      version: 1.1.0
+      path: components/field.yaml
+      sha256: f8f793968a2ad26dac7ef1001bcb712a55a5756a953dc5e19435b83207c0ec47
+    - library: starter
+      version: 1.1.0
+      path: components/form.yaml
+      sha256: 1527833e38694cc6c0ba70ab022c045432996561bbdc05689bffe90803177027
+    - library: starter
+      version: 1.1.0
+      path: components/group.yaml
+      sha256: fb69bbb14c6c4f102a4a476d379e4fae332d4ac5dda478e4f895aa608064a736
+    - library: starter
+      version: 1.1.0
+      path: components/groups.yaml
+      sha256: 185c57fd4a23c0c0ecf0cf003d8ce541682b47753a7e568d68cb2b857c536ca0
+    - library: starter
+      version: 1.1.0
+      path: components/header.yaml
+      sha256: 52d3e5738ee391eb095cd483168c6c4b21cca4259c7feb1939462a80c7acf085
+    - library: starter
+      version: 1.1.0
+      path: components/layers.yaml
+      sha256: 0aaff4cff00034209d5c414409e251ac0cf2726959459cbc8ac634368765414b
+    - library: starter
+      version: 1.1.0
+      path: components/legend.yaml
+      sha256: 04a839254a5548115b1a7ee69f3184b7c4e434ffe7650c5584ddcc26f1c6307d
+    - library: starter
+      version: 1.1.0
+      path: components/level.yaml
+      sha256: d37170a88b1a29821b426b6bd54b8accc6f7f90f2d721d35a89cb234a4dab20e
+    - library: starter
+      version: 1.1.0
+      path: components/link.yaml
+      sha256: bb5a52162987ea7af9ae4ffbdd1dd0a2900bbe753e4fbb3aefd2d63c95998e79
+    - library: starter
+      version: 1.1.0
+      path: components/list.yaml
+      sha256: edde107e8f1600bdea6dccab77ec2e0e20f4da1e746441319b2fd46c3cdb91f7
+    - library: starter
+      version: 1.1.0
+      path: components/navigation.yaml
+      sha256: a4631213b1569855d284b2e8e9628754530139f3cebd961cf3cd068c56dea454
+    - library: starter
+      version: 1.1.0
+      path: components/network.yaml
+      sha256: 574d764434208251df9d59f6a0bb1215722603debb0c7f21c222ab4ba0db47f0
+    - library: starter
+      version: 1.1.0
+      path: components/panels.yaml
+      sha256: e69eacf30582338572ac3329e1c9bf433f479960982f85380a8821e5ebc6e35a
+    - library: starter
+      version: 1.1.0
+      path: components/row.yaml
+      sha256: bf145c33bb63015ff403540f884a0b1cc50e4643f7d34686f4b3cf074d1a8e3c
+    - library: starter
+      version: 1.1.0
+      path: components/section.yaml
+      sha256: 653d0f6cadf02fb120175f22c8bcd5a94e8e57d08740f17855870ddb5feee1dc
+    - library: starter
+      version: 1.1.0
+      path: components/sections.yaml
+      sha256: e170684f6819f0ea993065a127ca9784274ae51dac764d7efa8d48301acb4ea1
+    - library: starter
+      version: 1.1.0
+      path: components/table.yaml
+      sha256: dca1cef275ae4826bec65697c9707bdd885a3ff685691e9c4f3fe0dc83045d5a
+    - library: starter
+      version: 1.1.0
+      path: components/tag.yaml
+      sha256: 869eebf4dd39a3cdda0523d2d21d801a0885d6b3810c50f40bad20ff7f73bf3f
+    - library: starter
+      version: 1.1.0
+      path: components/title.yaml
+      sha256: 4b56795e784c59ce8b8ffc8722324ad733e1a954e171aeb6ca5ebd1b04dc672c
+    - library: starter
+      version: 1.1.0
+      path: library.yaml
+      sha256: f0199e2c8f8f78046a1f9a46cb95be0588555afc42ff3b3fe5e17b1da29364f7
+    - library: starter
+      version: 1.1.0
+      path: roles.yaml
+      sha256: c8166929a7b094b1db6e86396b63981b8ac73a6651cbb7f81a11bef2b2f54a4a
+    - library: tide-and-tower-brand
+      version: 1.0.0
+      path: components/mark.yaml
+      sha256: c33162a75ce9d49586a47802b9186409b3baa4f21dde7441c1328d0c69a8129a
+    - library: tide-and-tower-brand
+      version: 1.0.0
+      path: components/sheen.yaml
+      sha256: d9ca6b596e1f024ce013734e4c74b79798aedf6fb4bc4bc517444cf5aae20a1d
+    - library: tide-and-tower-brand
+      version: 1.0.0
+      path: components/ways.yaml
+      sha256: 9236aa6e5caace9adeb7715b359bb206c56a3df3a81401f31ad1d176e5dd4cc5
+    - library: tide-and-tower-brand
+      version: 1.0.0
+      path: fonts/alegreyasans/AlegreyaSans-Bold.ttf
+      sha256: a3055a1893759bdbd7504bb22abc583769e7974c49353176eac0b03792c9fb8e
+    - library: tide-and-tower-brand
+      version: 1.0.0
+      path: fonts/alegreyasans/AlegreyaSans-Medium.ttf
+      sha256: 4b89fe7804fd1485ec2757795a53ffdb66e1206dd56f844c2d72b3c944815b43
+    - library: tide-and-tower-brand
+      version: 1.0.0
+      path: fonts/alegreyasans/OFL.txt
+      sha256: 0677891e6a143f297350d260ad766ad33bfc18ed5fa4f213acf648d6b597ec1a
+    - library: tide-and-tower-brand
+      version: 1.0.0
+      path: fonts/youngserif/OFL.txt
+      sha256: 737d8d343b674c6894f373de71a044b6782c130f2aebf180933d63ddf7a3dc19
+    - library: tide-and-tower-brand
+      version: 1.0.0
+      path: fonts/youngserif/YoungSerif-Regular.ttf
+      sha256: 42bb2602364b28569fdce5eeb6ab3d81cf8090ba81b211f1229ed69f33155523
+    - library: tide-and-tower-brand
+      version: 1.0.0
+      path: library.yaml
+      sha256: 43495905c4fc79082c9749a18f5b8f57a208b56b01cccc9ef1ad9a7af6c59b26
+    - library: tide-and-tower-brand
+      version: 1.0.0
+      path: pictures/lantern.svg
+      sha256: 6791364b06bc9d7f333677a0734d6fb90b5b9f634e8f4e494cb7c1137d9e1538
+    - library: tide-and-tower-brand
+      version: 1.0.0
+      path: tide-and-tower-brand.resolver.json
+      sha256: 9e911ed9a6929b813bde780d9ea7a231f900cc8d33d3479107e812e19a23ecaf
+    - library: tide-and-tower-brand
+      version: 1.0.0
+      path: tokens/base.tokens.json
+      sha256: c63e1621caad466d51b94a129b4faafdc132a1005a51983573c7ab31b58a2b3f
+    - library: tide-and-tower-brand
+      version: 1.0.0
+      path: tokens/high-contrast.tokens.json
+      sha256: 731f485c46ba4421663b57893b6d71d92ff0ee2d5aa9f28c49543411f9cf42bb
+    - library: tide-and-tower-brand
+      version: 1.0.0
+      path: tokens/phone.tokens.json
+      sha256: 48adff8343160dc68dec56945d4be54e692322b700cc1ccf77f8470a6cc2137d
+findings:
+  - code: size-hidden
+    level: fact
+    message: '`device.phone`: `pages[home].main.ways.first` is drawn at `default`, and not at this size'
+    file: content.en.yaml
+    where: pages[home].main.ways.first
+  - code: size-hidden
+    level: fact
+    message: '`device.phone`: `pages[home].main.ways.second` is drawn at `default`, and not at this size'
+    file: content.en.yaml
+    where: pages[home].main.ways.second
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `foundations/site`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: site
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `piece/first-screen`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: site/pages[home]/main
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `tide-and-tower-brand/sheen`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: site/pages[home]/main/join-sheen
+  - code: loss
+    level: attention
+    message: 'the pdf renderer approximates `site/pages[home]/main/join/box`: the pdf renderer draws no glass, so the fill `family.glass` is drawn in its plain colour'
+    file: piece.yaml
+    where: site/pages[home]/main/join/box
+    fix: 'accept it under `accept-losses` with `plugin: pdf`, `what: site/pages[home]/main/join/box` and a reason, or change what draws it'
+    who: the piece's author
+  - code: loss
+    level: attention
+    message: 'the svg renderer approximates `site/pages[home]/main/join/box`: the svg renderer draws no glass, so the fill `family.glass` is drawn in its plain colour'
+    file: piece.yaml
+    where: site/pages[home]/main/join/box
+    fix: 'accept it under `accept-losses` with `plugin: svg`, `what: site/pages[home]/main/join/box` and a reason, or change what draws it'
+    who: the piece's author
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `tide-and-tower-brand/mark`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: site/pages[home]/main/mark
+  - code: loss
+    level: attention
+    message: 'the pdf renderer approximates `site/pages[home]/main/mark/glass`: the pdf renderer draws no glass, so the fill `family.glass` is drawn in its plain colour'
+    file: piece.yaml
+    where: site/pages[home]/main/mark/glass
+    fix: 'accept it under `accept-losses` with `plugin: pdf`, `what: site/pages[home]/main/mark/glass` and a reason, or change what draws it'
+    who: the piece's author
+  - code: loss
+    level: attention
+    message: 'the svg renderer approximates `site/pages[home]/main/mark/glass`: the svg renderer draws no glass, so the fill `family.glass` is drawn in its plain colour'
+    file: piece.yaml
+    where: site/pages[home]/main/mark/glass
+    fix: 'accept it under `accept-losses` with `plugin: svg`, `what: site/pages[home]/main/mark/glass` and a reason, or change what draws it'
+    who: the piece's author
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `starter/button`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: site/pages[home]/main/start
+  - code: component-experimental
+    level: fact
+    message: '`default`: the piece uses `tide-and-tower-brand/ways`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: site/pages[home]/main/ways
+  - code: loss
+    level: attention
+    message: '`default`: the pdf renderer approximates `site/pages[home]/main/ways/glass`: the pdf renderer draws no glass, so the fill `family.glass` is drawn in its plain colour'
+    file: piece.yaml
+    where: site/pages[home]/main/ways/glass
+    fix: 'accept it under `accept-losses` with `plugin: pdf`, `what: site/pages[home]/main/ways/glass` and a reason, or change what draws it'
+    who: the piece's author
+  - code: loss
+    level: attention
+    message: '`default`: the svg renderer approximates `site/pages[home]/main/ways/glass`: the svg renderer draws no glass, so the fill `family.glass` is drawn in its plain colour'
+    file: piece.yaml
+    where: site/pages[home]/main/ways/glass
+    fix: 'accept it under `accept-losses` with `plugin: svg`, `what: site/pages[home]/main/ways/glass` and a reason, or change what draws it'
+    who: the piece's author
+drawings:
+  tide-and-tower-brand.mark.lantern:
+    file: lantern.svg
+    pixels:
+      width: 256
+      height: 256
+made-scenes:
+  piece.first-screen.view@en:
+    file: tide-and-tower.js
+    roles:
+      - background
+      - text-primary
+      - accent
+      - family.blue.fill
+      - family.green.line
+      - family.red.fill
+    models:
+      - shared/lighthouse/lighthouse.glb
+      - shared/ship/ship.glb
+    sizes:
+      default:
+        frame:
+          width: 1440.0
+          height: 1080.0
+        overhang: 672.0
+        title:
+          words: Tide and Tower
+          letters: 03a839224ed781f8ae168286bd65749b3004f9bd39027acc8aa7f285de6ab10a
+      device.phone:
+        frame:
+          width: 390.0
+          height: 975.0
+        overhang: 448.0
+        title:
+          words: Tide and Tower
+          letters: bc84139517c71b297021dc44aa0946a2c992f29904ed760b11d3fc48bc35238a

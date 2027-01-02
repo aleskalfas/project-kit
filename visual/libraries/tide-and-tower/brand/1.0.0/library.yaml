@@ -1,0 +1,17 @@
+pkit_schema: visual-communication:library
+schema_version: 1
+
+# The brand of "Tide and Tower", an invented board game: its first page is the first this
+# repository draws with a 3D scene and glass, at the finish `full` its house style names.
+# Night sea, lamp gold, plum and cream, in Young Serif and Alegreya Sans. It builds on no
+# brand, and names the starter to round its buttons and give their labels room.
+name: tide-and-tower-brand
+version: 1.0.0
+kind: brand
+needs-release: 0.4.0
+builds-on:
+  - {name: foundations, major: 1}
+  - {name: starter, major: 1}
+dtcg: '2025.10'
+resolver: tide-and-tower-brand.resolver.json
+open: []

@@ -1,0 +1,114 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+status: experimental
+about: >-
+  The first screen of the game's page: the lighthouse by night, with the title's letters
+  standing in the water before it, and over the picture the game's one sentence, its facts,
+  the two ways to a table, and whose site it is. The picture runs past the page's sides and on
+  under its foot, so a larger window shows more sea and no edge.
+
+fields:
+  type: object
+  required: [title, lead, facts, start, join, mark]
+  properties:
+    title: {type: string, description: The game's name., x-pkit-prose: true}
+    lead: {type: string, description: What the players do together., x-pkit-prose: true}
+    facts: {type: string, description: "How many play, how long, and from what age.", x-pkit-prose: true}
+    start: {type: object, description: The button that starts a table.}
+    join: {type: object, description: The button that joins one.}
+    mark: {type: object, description: Whose site it is.}
+    ways: {type: object, description: The ways on. A phone shows none.}
+
+layouts:
+  page:
+    slots: {}
+
+values:
+  # The one inset that the words, the mark and the ways keep from the page's sides.
+  margin: {by: ":device", desktop: "=@space.4 + @space.2", phone: "=@space.3"}
+  # Where the words start: under the title the picture draws.
+  words: {by: ":device", desktop: "=:width / 2 + @space.2", phone: "=:width * 1.3"}
+  actions:
+    by: ":device"
+    desktop: "=words + (facts.bottom - words - start.height) / 2"
+    phone: "=facts.bottom + @space.3"
+
+parts:
+  view:
+    image:
+      file: tide-and-tower.js
+      roles:
+        - background
+        - text-primary
+        - accent
+        - family.blue.fill
+        - family.green.line
+        - family.red.fill
+      models: [shared/lighthouse/lighthouse.glb, shared/ship/ship.glb]
+      overhang: "=14 * @space.4"
+    width: "=:width"
+    height: {by: ":device", desktop: "=:width * 0.75", phone: "=:width * 2.5"}
+  title:
+    text: {content: title, style: type.title, fill: text-primary, drawn-by: view}
+    x: "=margin"
+    y: {by: ":device", desktop: "=3 * @space.4", phone: "=:width / 2"}
+    width: {by: ":device", desktop: "=:width * 0.65", phone: "=:width - 2 * margin"}
+    lies-over: [view]
+  lead:
+    text: {content: lead, style: type.lead, fill: text-primary}
+    x: "=margin"
+    y: "=words"
+    width: {by: ":device", desktop: "=@size.line + @space.4", phone: "=:width - 2 * margin"}
+    lies-over: [view]
+  facts:
+    text: {content: facts, style: type.body, fill: text-primary}
+    x: "=margin"
+    y: "=lead.bottom + @space.1"
+    width: "=lead.width"
+    lies-over: [view]
+  start-shadow:
+    box: {shadow: stroke.shadow, rx: "=start.height / 2"}
+    x: "=start.x"
+    y: "=actions"
+    width: "=start.width"
+    height: "=start.height"
+    lies-over: [view]
+  start:
+    slot: start
+    x: {by: ":device", desktop: "=lead.right + @space.3", phone: "=margin"}
+    y: "=actions"
+    lies-over: [view]
+  join-shadow:
+    box: {shadow: stroke.shadow, rx: "=join.height / 2"}
+    x: "=join.x"
+    y: "=actions"
+    width: "=join.width"
+    height: "=join.height"
+    lies-over: [view]
+  join:
+    slot: join
+    x: "=start.right + @space.2"
+    y: "=actions"
+    lies-over: [view]
+  join-sheen:
+    use: tide-and-tower-brand/sheen
+    x: "=join.x"
+    y: "=actions"
+    width: "=join.width"
+    height: "=join.height"
+    lies-over: [join]
+  mark:
+    slot: mark
+    x: "=margin"
+    y: "=@space.3"
+    lies-over: [view]
+  ways:
+    slot: ways
+    when: {by: ":device", desktop: ways, phone: false}
+    x: "=:width - margin - ways.width"
+    y: "=@space.3"
+    lies-over: [view]
+
+preferred:
+  height: "=view.height"

@@ -1,0 +1,27 @@
+pkit_schema: visual-communication:house-style
+schema_version: 1
+
+# Read from what the person said of three trial pages, below, and not their answer to the
+# question which finish: each of the three shows imitated materials, glass and modelled light.
+finish: full
+wishes:
+  - words: "yes it is. B and C looks great but A isnt so bad too"
+    said-of: >-
+      whether three trial pages drawn outside our tools, A, B and C, are at the level to reach;
+      C is this game as a modelled 3D table
+  - words: What I think that we dont use much is blending like blur transparent or reflections
+    said-of: our own earlier pages
+  - words: I think that for 3d we would need to create 3d scene in three.js
+    said-of: how a scene such as C's is made
+way-of-drawing: |
+  The game's things are modelled, and seen from above, as a player sees the board. Two lights,
+  always the same: a low sun from the upper left, whose soft shadows fall to the lower right and
+  into the water, and the lighthouse's lamp, which is the only gold light and the brightest spot.
+  The sea is a board too: shelves of flat colour under clear water, from sand by the rock through
+  teal to the brand's night. Sky shows in the water at the right alone, so the left and the foot
+  stay calm, and words may lie there with nothing behind them.
+  Letters that stand in a scene are thick blocks, face up, sunk to a different depth each word.
+  What lies under the surface takes the water's colour, the more the deeper it lies.
+  Foam is cool and letters are warm, so a cream letter never melts into the foam at its foot.
+  What lies over a scene is a round pill of glass with a lit upper rim and a soft shade below.
+  One pill at most is gold, the one the page asks for.

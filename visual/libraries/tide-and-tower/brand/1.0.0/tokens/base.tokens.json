@@ -1,0 +1,728 @@
+{
+  "$description": "Tide and Tower's brand: the game's table by night, lit by the lighthouse's lamp. One look serves both colour schemes.",
+  "palette": {
+    "$description": "The game's colours: a night sea, lamp gold, plum stripes and cream.",
+    "$type": "color",
+    "deep": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.0824,
+          0.1569,
+          0.4941
+        ],
+        "hex": "#15287e"
+      }
+    },
+    "night": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.0627,
+          0.1098,
+          0.3333
+        ],
+        "hex": "#101c55"
+      }
+    },
+    "swell": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1137,
+          0.3098,
+          0.651
+        ],
+        "hex": "#1d4fa6"
+      }
+    },
+    "shoal": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.2471,
+          0.6039,
+          0.6275
+        ],
+        "hex": "#3f9aa0"
+      }
+    },
+    "shoal-deep": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1059,
+          0.4157,
+          0.4863
+        ],
+        "hex": "#1b6a7c"
+      }
+    },
+    "plum": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.4863,
+          0.1843,
+          0.3059
+        ],
+        "hex": "#7c2f4e"
+      }
+    },
+    "dusk": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.3294,
+          0.2667,
+          0.498
+        ],
+        "hex": "#54447f"
+      }
+    },
+    "cream": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1.0,
+          0.9451,
+          0.8471
+        ],
+        "hex": "#fff1d8"
+      }
+    },
+    "mist": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.8627,
+          0.8627,
+          0.949
+        ],
+        "hex": "#dcdcf2"
+      }
+    },
+    "ink": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1647,
+          0.1059,
+          0.2275
+        ],
+        "hex": "#2a1b3a"
+      }
+    },
+    "gold": {
+      "100": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            1.0,
+            0.9059,
+            0.6784
+          ],
+          "hex": "#ffe7ad"
+        }
+      },
+      "300": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            1.0,
+            0.7961,
+            0.4196
+          ],
+          "hex": "#ffcb6b"
+        }
+      },
+      "500": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9529,
+            0.6627,
+            0.2078
+          ],
+          "hex": "#f3a935"
+        }
+      },
+      "700": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.8667,
+            0.5294,
+            0.1333
+          ],
+          "hex": "#dd8722"
+        }
+      }
+    },
+    "rim": {
+      "$description": "The light on the edge of what lies over the scene.",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "alpha": 0.38
+      }
+    },
+    "shade": {
+      "contact": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.051,
+            0.0392,
+            0.1882
+          ],
+          "alpha": 0.55
+        }
+      },
+      "cast": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.051,
+            0.0392,
+            0.1882
+          ],
+          "alpha": 0.5
+        }
+      }
+    }
+  },
+  "background": {
+    "$type": "color",
+    "$description": "The open sea by night, the ground of every page.",
+    "$value": "{palette.deep}"
+  },
+  "surface": {
+    "$type": "color",
+    "$description": "What lies on the page where no glass does.",
+    "$value": "{palette.night}"
+  },
+  "text-primary": {
+    "$type": "color",
+    "$description": "The cream of the lighthouse's pale stripes and of the title's letters.",
+    "$value": "{palette.cream}"
+  },
+  "text-secondary": {
+    "$type": "color",
+    "$description": "Cool and only a little dimmer than the first text, since it is often read over a picture.",
+    "$value": "{palette.mist}"
+  },
+  "accent": {
+    "$type": "color",
+    "$description": "Lamp gold.",
+    "$value": "{palette.gold.500}"
+  },
+  "line": {
+    "$type": "color",
+    "$description": "A rim of light.",
+    "$value": "{palette.rim}"
+  },
+  "family": {
+    "$type": "color",
+    "glass": {
+      "$description": "The brand's one glass: violet, as the water is where the sky falls on it. Its plain colour stands where nothing blurs.",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.2471,
+          0.2275,
+          0.4706
+        ],
+        "hex": "#3f3a78"
+      },
+      "$extensions": {
+        "pkit.visual-communication": {
+          "glass": {
+            "blur": {
+              "value": 12,
+              "unit": "px"
+            },
+            "tint": {
+              "colorSpace": "srgb",
+              "components": [
+                0.1725,
+                0.1451,
+                0.3765
+              ],
+              "alpha": 0.44
+            }
+          }
+        }
+      }
+    },
+    "neutral": {
+      "fill": {
+        "$value": "{palette.night}"
+      },
+      "line": {
+        "$value": "{palette.rim}"
+      },
+      "text": {
+        "$value": "{palette.cream}"
+      }
+    },
+    "blue": {
+      "fill": {
+        "$value": "{palette.swell}"
+      },
+      "line": {
+        "$description": "The rim of a button too, whatever fills it.",
+        "$value": "{palette.rim}"
+      },
+      "text": {
+        "$value": "{palette.cream}"
+      }
+    },
+    "green": {
+      "fill": {
+        "$value": "{palette.shoal-deep}"
+      },
+      "line": {
+        "$value": "{palette.shoal}"
+      },
+      "text": {
+        "$value": "{palette.cream}"
+      }
+    },
+    "orange": {
+      "fill": {
+        "$description": "The lamp: brightest at the top, where its light falls from.",
+        "$value": "{palette.gold.500}",
+        "$extensions": {
+          "pkit.visual-communication": {
+            "gradient": {
+              "center": [
+                0.5,
+                -0.35
+              ],
+              "stops": [
+                {
+                  "color": "{palette.gold.100}",
+                  "position": 0
+                },
+                {
+                  "color": "{palette.gold.300}",
+                  "position": 0.42
+                },
+                {
+                  "color": "{palette.gold.500}",
+                  "position": 0.76
+                },
+                {
+                  "color": "{palette.gold.700}",
+                  "position": 1
+                }
+              ]
+            }
+          }
+        }
+      },
+      "line": {
+        "$value": "{palette.gold.300}"
+      },
+      "text": {
+        "$value": "{palette.ink}"
+      }
+    },
+    "purple": {
+      "fill": {
+        "$value": "{palette.dusk}"
+      },
+      "line": {
+        "$value": "{palette.rim}"
+      },
+      "text": {
+        "$value": "{palette.cream}"
+      }
+    },
+    "red": {
+      "fill": {
+        "$value": "{palette.plum}"
+      },
+      "line": {
+        "$value": "{palette.rim}"
+      },
+      "text": {
+        "$value": "{palette.cream}"
+      }
+    },
+    "order": {
+      "first": {
+        "$value": "{palette.swell}"
+      },
+      "last": {
+        "$value": "{palette.night}"
+      },
+      "text": {
+        "$value": "{palette.cream}"
+      }
+    }
+  },
+  "space": {
+    "$type": "dimension",
+    "$description": "Four steps, each about twice the one before.",
+    "1": {
+      "$value": {
+        "value": 6,
+        "unit": "px"
+      }
+    },
+    "2": {
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      }
+    },
+    "3": {
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      }
+    },
+    "4": {
+      "$value": {
+        "value": 48,
+        "unit": "px"
+      }
+    }
+  },
+  "size": {
+    "$type": "dimension",
+    "figure": {
+      "$value": {
+        "value": 960,
+        "unit": "px"
+      }
+    },
+    "slide": {
+      "$value": {
+        "value": 1440,
+        "unit": "px"
+      }
+    },
+    "site": {
+      "$description": "A desktop's page.",
+      "$value": {
+        "value": 1440,
+        "unit": "px"
+      }
+    },
+    "line": {
+      "$value": {
+        "value": 640,
+        "unit": "px"
+      }
+    }
+  },
+  "stroke": {
+    "$type": "dimension",
+    "thin": {
+      "$value": {
+        "value": 1,
+        "unit": "px"
+      }
+    },
+    "thick": {
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      }
+    },
+    "shadow": {
+      "$type": "shadow",
+      "$description": "What floats over the scene stands off it: a dark line where it touches, and a wide soft shade below.",
+      "$value": [
+        {
+          "color": "{palette.shade.contact}",
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 1,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 3,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 0,
+            "unit": "px"
+          }
+        },
+        {
+          "color": "{palette.shade.cast}",
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 14,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 30,
+            "unit": "px"
+          },
+          "spread": {
+            "value": -8,
+            "unit": "px"
+          }
+        }
+      ]
+    }
+  },
+  "font": {
+    "$type": "fontFamily",
+    "$description": "Alegreya Sans, a warm humanist sans, for reading.",
+    "body": {
+      "$value": [
+        "Alegreya Sans Medium"
+      ],
+      "$extensions": {
+        "pkit.visual-communication": {
+          "files": {
+            "Alegreya Sans Medium": "fonts/alegreyasans/AlegreyaSans-Medium.ttf"
+          },
+          "measure": "file"
+        }
+      }
+    },
+    "heading": {
+      "$value": [
+        "Young Serif"
+      ],
+      "$extensions": {
+        "pkit.visual-communication": {
+          "files": {
+            "Young Serif": "fonts/youngserif/YoungSerif-Regular.ttf"
+          },
+          "measure": "file"
+        }
+      }
+    }
+  },
+  "typeface": {
+    "$type": "fontFamily",
+    "strong": {
+      "$value": [
+        "Alegreya Sans Bold"
+      ],
+      "$extensions": {
+        "pkit.visual-communication": {
+          "files": {
+            "Alegreya Sans Bold": "fonts/alegreyasans/AlegreyaSans-Bold.ttf"
+          },
+          "measure": "file"
+        }
+      }
+    }
+  },
+  "type": {
+    "$type": "typography",
+    "body": {
+      "$value": {
+        "fontFamily": "{font.body}",
+        "fontSize": {
+          "value": 21,
+          "unit": "px"
+        },
+        "fontWeight": 500,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1.4
+      }
+    },
+    "strong": {
+      "$description": "A button's label, and a strong phrase.",
+      "$value": {
+        "fontFamily": "{typeface.strong}",
+        "fontSize": {
+          "value": 21,
+          "unit": "px"
+        },
+        "fontWeight": 700,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1.4
+      }
+    },
+    "code": {
+      "$description": "The brand shows no code yet, so it has no face of its own for it.",
+      "$value": {
+        "fontFamily": "{font.body}",
+        "fontSize": {
+          "value": 19,
+          "unit": "px"
+        },
+        "fontWeight": 500,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1.5
+      }
+    },
+    "heading": {
+      "$value": {
+        "fontFamily": "{font.heading}",
+        "fontSize": {
+          "value": 21,
+          "unit": "px"
+        },
+        "fontWeight": 400,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1.2
+      }
+    },
+    "lead": {
+      "$description": "The one sentence under a title, in the title's own face.",
+      "$value": {
+        "fontFamily": "{font.heading}",
+        "fontSize": {
+          "value": 32,
+          "unit": "px"
+        },
+        "fontWeight": 400,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1.16
+      }
+    },
+    "title": {
+      "$description": "A page's title, as large as the picture it stands in.",
+      "$value": {
+        "fontFamily": "{font.heading}",
+        "fontSize": {
+          "value": 200,
+          "unit": "px"
+        },
+        "fontWeight": 400,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1
+      }
+    }
+  },
+  "starter": {
+    "$description": "How the starter's parts are drawn: round as a counter, with room around their words.",
+    "$type": "dimension",
+    "inset": {
+      "$value": {
+        "value": 30,
+        "unit": "px"
+      }
+    },
+    "button": {
+      "corner": {
+        "$value": {
+          "value": 26,
+          "unit": "px"
+        }
+      }
+    },
+    "corner": {
+      "$value": {
+        "value": 28,
+        "unit": "px"
+      }
+    }
+  },
+  "component": {
+    "tide-and-tower-brand": {
+      "sheen": {
+        "$type": "color",
+        "light": {
+          "$description": "Light along the upper rim of what floats, fading before the words, and a trace of the lamp under them.",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "alpha": 0.0
+          },
+          "$extensions": {
+            "pkit.visual-communication": {
+              "gradient": {
+                "angle": 180,
+                "stops": [
+                  {
+                    "color": {
+                      "colorSpace": "srgb",
+                      "components": [
+                        1.0,
+                        1.0,
+                        1.0
+                      ],
+                      "alpha": 0.34
+                    },
+                    "position": 0
+                  },
+                  {
+                    "color": {
+                      "colorSpace": "srgb",
+                      "components": [
+                        1.0,
+                        1.0,
+                        1.0
+                      ],
+                      "alpha": 0.07
+                    },
+                    "position": 0.3
+                  },
+                  {
+                    "color": {
+                      "colorSpace": "srgb",
+                      "components": [
+                        1.0,
+                        1.0,
+                        1.0
+                      ],
+                      "alpha": 0
+                    },
+                    "position": 0.62
+                  },
+                  {
+                    "color": {
+                      "colorSpace": "srgb",
+                      "components": [
+                        1.0,
+                        0.8118,
+                        0.5412
+                      ],
+                      "alpha": 0.2
+                    },
+                    "position": 1
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
