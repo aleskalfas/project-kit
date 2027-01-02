@@ -143,6 +143,15 @@ def test_pieces_that_many_things_share_are_opened_once_and_lead_on_after(here: W
     assert len(those(made_of, "li")) < 2 * 24
 
 
+def test_a_piece_met_a_second_time_says_that_it_has_pieces(here: World) -> None:
+    both = thing(1, "The oil lamp", pieces=[SETTING, KNOB])
+    knob = thing(3, "The knob", pieces=[WICK, FLAME])
+    lay(here, table(both, thing(2, "Setting the light", pieces=[KNOB, WICK]), knob))
+    made_of = parts(at(markup_of(here), LAMP))[MADE_OF]
+    assert "The knob , made of 2 things, listed on its own card" in in_the_open(made_of)
+    assert read(made_of).count("listed on its own card") == 1
+
+
 def test_a_piece_set_aside_or_not_held_is_named_so_and_leads_nowhere(here: World) -> None:
     place = table(thing(1, "The oil lamp", pieces=[SETTING, FLAME, f"{TABLE}--ut-009"]))
     place["used-things"][4]["states"].append(ASIDE)

@@ -49,9 +49,14 @@ def _piece(piece: Nested) -> str:
         return f'<li dir="auto">{line(piece.named.name or piece.named.id)}, {gone}</li>'
     own = ""
     if piece.pieces:
-        many = count(len(piece.pieces), "thing", "things")
-        own = page_base.fold(f"Made of {many}", _pieces(piece.pieces), quiet=True)
+        own = page_base.fold(_made_of(len(piece.pieces)), _pieces(piece.pieces), quiet=True)
+    elif piece.not_repeated:
+        own = f", {_made_of(piece.not_repeated).lower()}, listed on its own card"
     return f"<li>{_way(piece.named)}{own}</li>"
+
+
+def _made_of(many: int) -> str:
+    return f"Made of {count(many, 'thing', 'things')}"
 
 
 def _acts(what: str, done: Iterable[Act]) -> list[str]:
