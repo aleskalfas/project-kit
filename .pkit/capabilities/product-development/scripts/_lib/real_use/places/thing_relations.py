@@ -18,12 +18,14 @@ from _lib.real_use.places.field_places import FieldPlace, UsedThing
 @dataclass(frozen=True)
 class Nested:
     """A piece as what it is a piece of names it; whether it stands, neither set aside nor missing
-    from the product; and, where it does, its own pieces, in the order they worked, but for one that
-    is among the pieces of the same thing twice, which has them only the first time."""
+    from the product; and, where it does, its own pieces, in the order they worked. One that is
+    among the pieces of the same thing twice has them only the first time, and after that only how
+    many they are, `not_repeated`."""
 
     named: Mention
     stands: bool
     pieces: tuple[Nested, ...]
+    not_repeated: int = 0
 
 
 @dataclass(frozen=True)
@@ -66,13 +68,18 @@ def _pieces(
     thing: UsedThing, things: Mapping[str, UsedThing], opened: set[str]
 ) -> tuple[Nested, ...]:
     """The pieces of `thing`, at any depth, each added to those `opened`. One opened before is told
-    without its pieces: several wholes that share pieces, layer under layer, would else double what
-    is told at each layer, and a circle, which only a hand edit makes, would never end."""
+    with only how many they are: several wholes that share pieces, layer under layer, would else
+    double what is told at each layer, and a circle, which only a hand edit makes, would never
+    end."""
     found: list[Nested] = []
     for each in thing.pieces:
-        own: tuple[Nested, ...] = ()
-        if each.id in things and each.id not in opened:
+        if each.id not in things:
+            found.append(Nested(each, stands=False, pieces=()))
+        elif each.id in opened:
+            many = len(things[each.id].pieces)
+            found.append(Nested(each, stands=True, pieces=(), not_repeated=many))
+        else:
             opened.add(each.id)
             own = _pieces(things[each.id], things, opened)
-        found.append(Nested(each, each.id in things, own))
+            found.append(Nested(each, stands=True, pieces=own))
     return tuple(found)

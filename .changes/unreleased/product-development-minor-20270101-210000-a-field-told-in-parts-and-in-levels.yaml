@@ -16,7 +16,7 @@ body: >
   5, 1 in general, 1 from a device built in", where it read "and 2 through a
   tie", and what was seen in one single thing is an example that no longer
   counts for its type. Each used thing that has pieces has a line of its own
-  there. The check names a circle of *is one of* ties, and how to mend it. Your
-  files stay valid as they are.
+  there. A circle of *is one of* ties is now an error, and the check says how to
+  mend it. Every other file stays valid as it is.
 custom:
   category: Added
