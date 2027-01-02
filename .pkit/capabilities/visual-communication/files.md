@@ -1048,7 +1048,7 @@ export default async function build({ frame, overhang, title, colour, model }) {
 |---|---|
 | `frame` | the image's `width` and `height` on the page, in px |
 | `overhang` | how far the picture runs past each side of the frame, in px |
-| `colour(role)` | the brand's colour of a role the component names; any other role stops the drawing. A colour of three.js is opaque, so the check fails a role whose colour is see-through: name an opaque one, and give the material its `opacity` |
+| `colour(role)` | the brand's colour of a role the component names; any other role stops the drawing. A colour of three.js is opaque, so name a role of an opaque colour, and give the material its `opacity` |
 | `model(name, roles)` | a model the component names, loaded, with no light and no camera of its own. `roles`, if given, paints a material, by its name, in the brand's colour of a role |
 | `title` | the title the picture draws, or `null`: its `text`, how many `lines` it takes, and its `letters` |
 
@@ -1581,7 +1581,7 @@ A brand may give one of its colours as *glass*: a box painted with it lets what 
 - **No other token holds the key,** and the token that holds it holds no gradient. Nor does it take one from a colour it aliases.
 - **An alias carries it.** Where a brand gives a colour family's fill, a library's role or a component token as an alias of `family.glass`, what that paints is glass too. A token that aliases it and holds a `gradient` of its own takes the gradient instead. A step of an order is a mix of its two ends, and never glass.
 - **A mode that gives the role a value replaces it whole.** So write the glass again in dark's file, and give high contrast a plain colour.
-- **A glass is never written alone.** With no `$value` beside it, it reaches no colour, which the check reports as `glass-alone`.
+- **A glass is never written alone.** With no `$value` beside it, it reaches no colour, which the check reports as `glass-alone` ([Brands, tokens and contrast](checks.md#brands-tokens-and-contrast)).
 
 The starter's `button` and `card` take it by their option `fill`. Any component names the role as a box's fill. Anything else it paints takes the plain colour ([Primitives](components.md#primitives)). Which outputs draw the glass is under [The HTML renderer](outputs.md#the-html-renderer) and [The loss report](outputs.md#the-loss-report).
 
