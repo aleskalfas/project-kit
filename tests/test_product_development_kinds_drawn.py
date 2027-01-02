@@ -183,6 +183,88 @@ def test_a_redraw_cannot_say_that_a_part_given_up_still_holds(here: World) -> No
     assert "no new version may show it as it stands" in done.err, done.err
 
 
+# --- a kind that another element holds ------------------------------------------------------------
+
+DESK = f"{PRODUCT}--el-006-desk"
+DESK_A, DIAL_ON_DESK = "vw-002-el-006-a", "vw-002-el-002-a"
+DESK_KEPT = f"{DESK}--vw-002-a-front"
+ON_THE_DESK = {DESK_A: {"shows": "From the front"}, DIAL_ON_DESK: {"shows": "At rest"}}
+_DIAL_ON_DESK = part("dial", DIAL_ON_DESK, plain("knob", 3))
+
+#: The desk, the small panel drawn in it with no view of its own, and the dial in that.
+WITH_A_SMALL_PANEL = part("desk", DESK_A, plain("small-panel", 5, _DIAL_ON_DESK))
+
+
+def _with_a_desk(here: World, *on_it: str) -> str:
+    """A desk that contains the small panel and each of `on_it`; the request for a sketch of it."""
+    with_a_small_panel(here)
+    words = ("--name", "desk", "--mark", "product", "--purpose", "Holds the panels")
+    ok(here, "element_new", PRODUCT, *words, DECIDED)
+    for each in (SMALL, *on_it):
+        ok(here, "element_move", each, "--container", DESK, *WHY, DECIDED)
+    return pdd.asks(here, "second", [DESK, DIAL])
+
+
+@pytest.fixture(params=[(), (PANEL,)], ids=["the small panel alone", "both panels"])
+def desk(request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
+    """The desk drawn, with the small panel in it, which has no view of its own, and kept."""
+    world = pd.world(tmp_path, monkeypatch)
+    asked = _with_a_desk(world, *request.param)
+    pdd.saves(world, asked, pdd.page(WITH_A_SMALL_PANEL), ON_THE_DESK)
+    pdd.keeps(world, SECOND, (DESK_A, "front"), (DIAL_ON_DESK, "at-rest"))
+    if request.param:
+        ok(world, "confirm", FIRST, "--because", "It fits", DECIDED)
+    assert looks(world) == {}
+    return world
+
+
+@pytest.mark.parametrize(
+    "gives_up", [lambda here: leaves_out(here, DIAL), _in_its_place], ids=["left out", "replaced"]
+)
+def test_a_part_a_held_kind_gives_up_asks_where_that_kind_has_no_view(
+    desk: World, gives_up: Any
+) -> None:
+    gives_up(desk)
+    found = looks(desk)
+    assert set(found) == {DESK_KEPT, SECOND}
+    assert all(PLACE in each for each in found.values()), found
+    assert f"not taken over now by `{SMALL}`" in ok(desk, "show", SECOND)
+    assert "no new sketch may place it" in ok(desk, "show", DESK)
+    assert errors(desk) == []
+
+
+def test_it_asks_once_and_again_once_the_kind_takes_the_part_back(desk: World) -> None:
+    leaves_out(desk, DIAL)
+    ok(desk, "confirm", DESK_KEPT, SECOND, "--because", "It fits", DECIDED)
+    assert looks(desk) == {}
+    takes_back(desk, DIAL)
+    assert PLACE in looks(desk)[SECOND]
+    assert "moved to another place" not in ok(desk, "show", SECOND)
+
+
+def test_a_new_drawing_shows_nothing_in_a_held_kind_that_it_leaves_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world = pd.world(tmp_path, monkeypatch)
+    asked = _with_a_desk(world, PANEL)
+    leaves_out(world, DIAL)
+    [*_, (_, why)] = pdd.found(world, asked, pdd.page(WITH_A_SMALL_PANEL), ON_THE_DESK)
+    assert "`el-005-small-panel`, which it is drawn in, does not take over" in why
+    beside = part("desk", DESK_A, plain("small-panel", 5), plain("panel", 1, _DIAL_ON_DESK))
+    assert pdd.found(world, asked, pdd.page(beside), ON_THE_DESK) == []
+
+
+def test_a_sketch_saved_before_it_kept_what_groups_a_part_stays_valid(desk: World) -> None:
+    """Of what such a file says, a desk that holds the small panel alone is still told."""
+    for record in (SECOND, DESK_KEPT):
+        data = data_of(desk, record)
+        drawn = [*data.get("versions", [data])][-1]["parts"]
+        assert any(each.pop("grouped-in", None) == "small-panel" for each in drawn)
+        pd.write(desk.root, pdd.file_of(record), data)
+    assert errors(desk) == []
+    assert looks(desk) == {}
+
+
 # --- an element that is a kind of nothing ---------------------------------------------------------
 
 

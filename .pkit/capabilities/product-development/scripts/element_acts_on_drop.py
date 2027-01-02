@@ -8,7 +8,9 @@
 """product-development capability — element acts-on drop, `pkit product element acts-on drop
 <element> <other> --why [--person-decided]`: have an element act on another no longer, on the
 person's yes (product-development DEC-020 point 3). The history of the element that acted keeps what
-stood before, why, who and the moment.
+stood before, why, who and the moment. Where it is a kind of another and says nothing else of what
+it acts on, it takes that over from the general one again, and the question and the answer say what
+(DEC-021 point 3).
 
 Refused for an element that does not act on the other. Ids are read by their numbers. The person's
 word: asked at a terminal, needed off one."""
@@ -46,14 +48,19 @@ def parser() -> argparse.ArgumentParser:
 def run(args: argparse.Namespace, ctx: Context) -> None:
     why = kinds.WHY.given(args)["why"]
     with element_writes.acting_on(ctx, args.element) as acted:
+        after = acts_on_writes.dropped(ctx, acted, str(args.other), why)
+        again = acts_on_writes.again(acted, after)
         element_writes.write(
             ctx,
             acted,
-            acts_on_writes.dropped(ctx, acted, str(args.other), why),
+            after,
             f"Dropped that `{acted.id}` acts on `{args.other}`",
-            question=f"Drop that `{acted.id}` acts on `{args.other}`, because {quoted(why)}?",
+            question=f"Drop that `{acted.id}` acts on `{args.other}`, because {quoted(why)}?"
+            f"{f' {again}.' if again else ''}",
             decided=args.person_decided,
         )
+        if again:
+            ctx.say(f"{again}.")
 
 
 def main() -> int:

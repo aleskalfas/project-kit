@@ -55,6 +55,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     with element_writes.acting_on(ctx, args.element) as acted:
         named = kept_name_writes.dropped(ctx, acted, str(args.thing), why)
         if named is not None:
+            waits = takes_after_commits.of_file(ctx.root, acted.held, acted.product, named)
             acting.act(
                 ctx,
                 acted.files,
@@ -63,6 +64,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
                 f"{quoted(why)}?",
                 decided=args.person_decided,
             )
+            for line in waits:
+                ctx.say(line)
             return
         planned = takes_after_writes.dropped(ctx, acted, str(args.thing), why)
         waits = takes_after_commits.of_file(ctx.root, acted.held, acted.product, planned.record)

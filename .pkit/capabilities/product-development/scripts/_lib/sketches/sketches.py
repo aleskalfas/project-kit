@@ -7,8 +7,8 @@ asked to show stays with its requests (`sketch_requests`, `sketch_versions`)."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import Any
 
 from _lib.common import ids
@@ -28,6 +28,7 @@ READ_TAKES_AFTER = "takes-after-read"
 PARTS = "parts"
 NAME = "name"
 WITHIN = "within"
+GROUPED_IN = "grouped-in"
 FRAME = "frame"
 VIEW = "view"
 MARKS_BESIDE = "marks-beside"
@@ -61,8 +62,9 @@ _APART = "--"
 class Part:
     """A part of a sketch: its `name`; the `element` it shows, by its number; the names of the parts
     whose views hold it, the outermost first, `within`; its storyboard's `frame`; the code of the
-    `view` it holds, each None or empty where there is none; and whether it holds marks of its
-    element `beside` that view (DEC-008 point 2)."""
+    `view` it holds, each None or empty where there is none; whether it holds marks of its element
+    `beside` that view (DEC-008 point 2); and the names of those around it that only group it, in
+    the same view or on the page, the outermost first, `grouped_in`."""
 
     name: str
     element: int | None
@@ -70,6 +72,7 @@ class Part:
     frame: int | None = None
     view: str | None = None
     beside: bool = False
+    grouped_in: tuple[str, ...] = ()
 
     @property
     def cited(self) -> str:
@@ -83,6 +86,7 @@ class Part:
             NAME: self.name,
             **SHOWS.content({ids.ELEMENT_NAMESPACE: [element_id]}),
             **({WITHIN: _APART.join(self.within)} if self.within else {}),
+            **({GROUPED_IN: _APART.join(self.grouped_in)} if self.grouped_in else {}),
             **({FRAME: self.frame} if self.frame is not None else {}),
             **({VIEW: self.view} if self.view is not None else {}),
             **({MARKS_BESIDE: True} if self.beside else {}),
@@ -135,15 +139,31 @@ def parts(version: Mapping[str, Any]) -> list[Part]:
 def _part(entry: Mapping[str, Any]) -> Part:
     shown = ids.read_numbered(next(iter(SHOWS.ids(entry)), None))
     frame = entry.get(FRAME)
-    within = as_text(entry.get(WITHIN))
     return Part(
         name=as_text(entry.get(NAME)) or "",
         element=shown.number if shown is not None else None,
-        within=tuple(within.split(_APART)) if within else (),
+        within=_names(entry.get(WITHIN)),
         frame=frame if isinstance(frame, int) else None,
         view=as_text(entry.get(VIEW)),
         beside=entry.get(MARKS_BESIDE) is True,
+        grouped_in=_names(entry.get(GROUPED_IN)),
     )
+
+
+def _names(joined: object) -> tuple[str, ...]:
+    given = as_text(joined)
+    return tuple(given.split(_APART)) if given else ()
+
+
+def as_kept(kept: Sequence[Part], drawn: Sequence[Part]) -> list[Part]:
+    """The parts `drawn`, as their page has them, to compare with those `kept`: what groups a part
+    is left out where the file says nothing of it, as one kept before that was."""
+    says = [bool(each.grouped_in) for each in kept[: len(drawn)]]
+    says += [True] * (len(drawn) - len(says))
+    return [
+        each if told else replace(each, grouped_in=())
+        for each, told in zip(drawn, says, strict=True)
+    ]
 
 
 def views_around(drawn: Sequence[Part]) -> list[tuple[str, ...]]:
@@ -155,6 +175,26 @@ def views_around(drawn: Sequence[Part]) -> list[tuple[str, ...]]:
         for part in drawn
     )
     return [tuple(code for code in codes if code is not None) for codes in around]
+
+
+def parts_around(drawn: Sequence[Part]) -> list[tuple[Part, ...]]:
+    """For each of the parts `drawn`, in their order, those it is drawn as a part of, the nearest
+    first: each whose view holds it, and each that only groups it, where its file says so, without
+    the view that one may hold beside it."""
+    named = {(part.frame, *part.within, part.name): part for part in drawn}
+
+    def around(part: Part) -> Iterator[Part]:
+        at: Part | None = part
+        for deep in range(len(part.within), -1, -1):
+            view = (part.frame, *part.within[:deep])
+            for name in reversed(at.grouped_in if at is not None else ()):
+                if (group := named.get((*view, name))) is not None:
+                    yield replace(group, view=None, beside=False)
+            at = named.get(view) if deep else None
+            if at is not None:
+                yield at
+
+    return [tuple(around(part)) for part in drawn]
 
 
 def showing_views(drawn: Sequence[Part], number: int) -> list[str]:
@@ -172,18 +212,24 @@ def showing_views(drawn: Sequence[Part], number: int) -> list[str]:
 def held_in(drawn: Sequence[Part], view: str) -> list[tuple[int | None, Part]]:
     """Each of the parts `drawn` that stands in the view whose code is `view`, at any depth, after
     the number of the element whose view stands right around it."""
-    return [(around[0], part) for around, part in standing_in(drawn, view)]
-
-
-def standing_in(drawn: Sequence[Part], view: str) -> list[tuple[tuple[int | None, ...], Part]]:
-    """Each of the parts `drawn` that stands in the view whose code is `view`, at any depth, after
-    the numbers of the elements whose views it stands in, from the one right around it out to that
-    view's own."""
     return [
-        (tuple(map(_element_of, around[: around.index(view) + 1])), part)
+        (_element_of(around[0]), part)
         for part, around in zip(drawn, views_around(drawn), strict=True)
         if view in around
     ]
+
+
+def drawn_as_parts_in(drawn: Sequence[Part], view: str) -> list[tuple[int, ...]]:
+    """For each that `held_in` gives of the view whose code is `view`, in the same order, the
+    numbers of the elements it is drawn as a part of there, the nearest first, that view's own the
+    last."""
+    found: list[tuple[int, ...]] = []
+    for around in parts_around(drawn):
+        codes = [each.view for each in around]
+        if view in codes:
+            inside = around[: codes.index(view) + 1]
+            found.append(tuple(each.element for each in inside if each.element is not None))
+    return found
 
 
 def holders(drawn: Sequence[Part], number: int) -> set[int]:
@@ -198,14 +244,14 @@ def holders(drawn: Sequence[Part], number: int) -> set[int]:
 
 
 def drawn_within(drawn: Sequence[Part], number: int) -> set[int]:
-    """The numbers of the elements in whose views, at any depth, those of the parts `drawn` that
-    show the element numbered `number` stand."""
+    """The numbers of the elements that those of the parts `drawn` that show the element numbered
+    `number` are drawn as a part of, at any depth."""
     return {
-        each
-        for part, around in zip(drawn, views_around(drawn), strict=True)
+        each.element
+        for part, around in zip(drawn, parts_around(drawn), strict=True)
         if part.element == number
-        for each in map(_element_of, around)
-        if each is not None
+        for each in around
+        if each.element is not None
     }
 
 

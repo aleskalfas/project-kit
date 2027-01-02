@@ -30,7 +30,7 @@ from _lib.common import ids
 from _lib.common.model import Holdings
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.records import fingerprint, kinds, look
-from _lib.records.elements import element_fingerprints, elements, taken_over
+from _lib.records.elements import element_fingerprints, elements, given_up
 from _lib.records.fingerprint import Fingerprint
 from _lib.records.look import Look
 from _lib.records.shaping import shaping
@@ -165,16 +165,24 @@ def _served(held: Holdings, data: Mapping[str, Any]) -> tuple[str, _Taker | None
 @dataclass(frozen=True)
 class _Shown:
     """An element a drawing shows, as it now stands, `element`, with its `number`, the fingerprints
-    the drawing `kept` of it and where they lie, `at`; the elements it is drawn as a part of that
-    are or were a kind of another, `around`, by their numbers; and, of those, each that does not
-    take it over now, `given_up_by`, its id by its number."""
+    the drawing `kept` of it and where they lie, `at`; and, of the elements it is drawn as a part
+    of, each kind that gave it up, `given_up_by`, its id by its number, and the numbers of all that
+    take it over or did, `taken_by`."""
 
     element: Mapping[str, Any]
     number: int
     kept: Mapping[str, Any]
     at: str
-    around: frozenset[int]
     given_up_by: Mapping[int, str]
+    taken_by: frozenset[int]
+
+    @property
+    def may_have_given_it_up(self) -> Iterator[frozenset[int]]:
+        """Each set of kinds that may have given it up when the drawing was last held to it: as
+        things stand now, none, all, and one more or one fewer than now."""
+        now = frozenset(self.given_up_by)
+        yield from (now, frozenset[int](), self.taken_by)
+        yield from (now ^ {each} for each in self.taken_by | now)
 
     def reason(self, of: str, now: _Taker, changed: str, detail: str = "") -> Iterator[Reason]:
         """The reason `of`, its words or its place, which `now` takes the fingerprint of, `changed`
@@ -190,7 +198,7 @@ def _of_elements(held: Holdings, data: Mapping[str, Any], worded: set[int]) -> I
     words did."""
     product = drawn_on.product_of(data)
     tree = elements.by_number(held, product)
-    without = taken_over.given_up(held, product)
+    gave_up = given_up.of_product(held, product)
     parts = drawn_on.drawing(data).parts
     shown = as_list(as_mapping(data.get(fingerprint.RESTS_ON)).get(sketches.ELEMENTS))
     for index, entry in enumerate(map(as_mapping, shown)):
@@ -203,18 +211,16 @@ def _of_elements(held: Holdings, data: Mapping[str, Any], worded: set[int]) -> I
             gone = Look(ids.drawn_number(number), look.GONE, at)
             yield Reason(requests.PLACE, number, gone)
             continue
-        around = without.keys() & sketches.drawn_within(parts, number)
+        around = sketches.drawn_within(parts, number)
         stands = _Shown(
             element=record.data,
             number=number,
             kept=as_mapping(entry.get(requests.FINGERPRINTS)),
             at=f"{at}/{requests.FINGERPRINTS}",
-            around=frozenset(around),
             given_up_by={
-                each: str(tree[each].data["id"])
-                for each in sorted(around)
-                if number in without[each]
+                each: str(tree[each].data["id"]) for each in sorted(gave_up.by(around, number))
             },
+            taken_by=gave_up.ever_by(around, number),
         )
         if number in worded:
             now = functools.partial(element_fingerprints.of_words, held, record.data)
@@ -232,7 +238,7 @@ def _of_place(shown: _Shown) -> Iterator[Reason]:
             shown.kept.get(requests.PLACE), functools.partial(taken, given_up_by=by)
         )
         == fingerprint.MATCHES
-        for by in ((), shown.given_up_by, shown.around)
+        for by in shown.may_have_given_it_up
     )
     if not stands_itself:
         moved = look.RETIRED if elements.is_retired(shown.element) else look.MOVED

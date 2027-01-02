@@ -23,6 +23,7 @@ from _lib.application import running
 from _lib.common import numbering, writes
 from _lib.common.writes import Files
 from _lib.real_use.origins import left_out, left_out_writes
+from _lib.real_use.takes_after import takes_after_commits
 from _lib.records import acting, kinds, recording
 from _lib.records.acting import Context
 from _lib.records.shaping.shaping_writes import quoted
@@ -56,6 +57,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             ctx.say(f"Why `{thing}` is left out says that already; nothing changed.")
             return
         now = f"to read {quoted(because)}" if because else "to give no reason"
+        product = left_out_writes.product_of(thing)
+        waits = takes_after_commits.of_file(ctx.root, held, product, record)
         acting.act(
             ctx,
             files,
@@ -63,6 +66,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             question=f"Change why the product leaves out `{thing}` {now}, because {quoted(why)}?",
             decided=args.person_decided,
         )
+        for line in waits:
+            ctx.say(line)
 
 
 def main() -> int:

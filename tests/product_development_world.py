@@ -61,6 +61,7 @@ LIB_NAMES = (
     *("sketch_picture_judging", "sketch_picture_reviews"),
     *("sketch_review_lines", "sketch_proposal", "sketch_readings"),
     *("fact_reviewer", "fingerprint", "holding", "ids", "looking_run", "markup", "model"),
+    "listing",
     "numbering",
     "origins",
     *("place_file", "place_judging", "place_open_lines", "place_verdicts"),

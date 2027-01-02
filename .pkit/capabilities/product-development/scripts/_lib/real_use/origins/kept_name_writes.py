@@ -1,7 +1,7 @@
 """The real things' names a product split off keeps, written and dropped (product-development
 DEC-006 point 6; DEC-020 point 3). The field places stay with the original, so the copy of an
-element keeps of each thing it takes after its name alone, as text. What is invented stays so, and
-what was left out on purpose does not come along."""
+element keeps of each thing it takes after its name alone, as text, once where two things share one.
+What is invented stays so, and what was left out on purpose does not come along."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def split_off(files: Files, held: Holdings, product: str, new: str) -> bool:
     there was."""
     keeps = origins.kept(files.root, held, product)
     file = links_file.of(held, product)
-    names = [
+    names = _each_once(
         *(
             _named(each.element, each.thing.name or each.thing.id, each.given)
             for each in takes_after.standing(keeps.links)
@@ -39,7 +39,7 @@ def split_off(files: Files, held: Holdings, product: str, new: str) -> bool:
             for index, each in enumerate(keeps.names)
             if each.word.dropped is None
         ),
-    ]
+    )
     said = [
         file.entries(INVENTED)[index]
         for index, each in enumerate(keeps.invented)
@@ -68,6 +68,14 @@ def dropped(ctx: Context, acted: Acted, name: str, why: str) -> Record | None:
             after = shaping_writes.with_entry(ctx, entry, shaping.STATES, state)
             return file.put(acted.files, BY_NAME, index, after)
     return None
+
+
+def _each_once(*names: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Each of `names`, the first of those that say of one element that it takes after one name."""
+    found: dict[tuple[object, object], Mapping[str, Any]] = {}
+    for each in names:
+        found.setdefault((each.get(kept_names.ELEMENT), each.get(kept_names.NAME)), each)
+    return list(found.values())
 
 
 def _named(element: int, name: str, given: Yes | None) -> Mapping[str, Any]:

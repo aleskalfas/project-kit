@@ -126,7 +126,8 @@ def _page(
 
 def _data(place: str, rel: str, version: Mapping[str, Any], saved: Saved) -> Iterator[Finding]:
     """Where what the data file keeps of `version`, at `place`, differs from its page, `rel`."""
-    kept, drawn = sketches.parts(version), sketch_saved.parts(saved.marked)
+    kept = sketches.parts(version)
+    drawn = sketches.as_kept(kept, sketch_saved.parts(saved.marked))
     if kept != drawn:
         named = _differing(kept, drawn)
         why = f"the parts of `{rel}` are kept otherwise than the page draws them: {named}"

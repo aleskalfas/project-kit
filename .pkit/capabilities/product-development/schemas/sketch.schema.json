@@ -122,6 +122,11 @@
                   "type": "string",
                   "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:--[a-z][a-z0-9]*(?:-[a-z0-9]+)*)*$(?!\\n)"
                 },
+                "grouped-in": {
+                  "description": "The names of the parts around it that only group it, in the same view or on the page, the outermost first, joined by two hyphens, so that a part drawn as a kind's is known as its (DEC-021 point 3). A file saved before this was kept says nothing of them.",
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:--[a-z][a-z0-9]*(?:-[a-z0-9]+)*)*$(?!\\n)"
+                },
                 "frame": {
                   "description": "In a storyboard, the number of its frame.",
                   "type": "integer",

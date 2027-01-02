@@ -2,7 +2,7 @@
 point 3): a used thing left out on purpose that an element of the product takes after, and an
 element said to be invented, with nothing said of what is new in it, that takes after a real thing.
 Each is refused as it would be written, with how to go on. What only sets the scene is no part of
-the product, so it takes after what it likes."""
+the product, so it takes after what it likes, until it is marked as a part of the product."""
 
 from __future__ import annotations
 
@@ -32,6 +32,19 @@ def a_link(keeps: Kept, element_id: str, element: int, data: Mapping[str, Any], 
             f"the element `{element_id}` is said to be invented: say first what is new in it, "
             f"`pkit product element invented change --new`, or drop that, `drop`"
         )
+
+
+def marked_product(keeps: Kept, element_id: str, element: int, data: Mapping[str, Any]) -> None:
+    """Refuse that the element `data`, numbered `element`, becomes a part of the product where what
+    it took after as it only set the scene would be refused of one that is."""
+    if not elements.in_the_product_model(data):
+        return
+    for each in takes_after.standing(keeps.links):
+        if each.element == element:
+            a_link(keeps, element_id, element, data, each.thing.id)
+    said = (each for each in invented.standing(keeps.invented) if each.element == element)
+    if any(each.new is None for each in said):
+        nothing_new(keeps, element_id, element)
 
 
 def nothing_new(keeps: Kept, element_id: str, element: int) -> None:

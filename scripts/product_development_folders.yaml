@@ -76,6 +76,7 @@ folders:
       - element_values
       - element_writes
       - elements
+      - given_up
       - kind_of
       - kind_of_checks
       - kind_of_lines

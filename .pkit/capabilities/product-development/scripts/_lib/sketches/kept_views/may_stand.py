@@ -28,11 +28,12 @@ def why_not(
     element = tree.get(own.element) if own is not None else None
     if element is not None and element.retired:
         return f"it draws `{element}`, which is retired"
-    for around, part in sketches.standing_in(drawn, code):
-        shown, holder = tree.get(part.element or 0), tree.get(around[0] or 0)
+    drawn_as = sketches.drawn_as_parts_in(drawn, code)
+    for (right_around, part), around in zip(sketches.held_in(drawn, code), drawn_as, strict=True):
+        shown, holder = tree.get(part.element or 0), tree.get(right_around or 0)
         if shown is None or shown.retired:
             return f"it shows `{shown or ids.drawn_number(part.element or 0)}`, which is retired"
-        above = (tree.get(each or 0) for each in around)
+        above = (tree.get(each) for each in around)
         given_up = next((each for each in above if each and shown.number in each.without), None)
         if given_up is not None:
             return f"it shows `{shown}`, which `{given_up}` does not take over"
