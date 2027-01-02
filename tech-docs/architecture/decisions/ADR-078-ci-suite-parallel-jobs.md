@@ -11,7 +11,7 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 ## Summary
 
 **In plain terms:** a full run of the required check runs the check aggregator as parallel jobs, instead of whole on one machine:
-- **the slices**, four today, each an equal share of the test suite's parallel pass, cut where the tests' measured times balance them;
+- **the slices**, five today, each an equal share of the test suite's parallel pass, cut where the tests' measured times balance them;
 - **the quick checks**, which end within a few minutes and start the review: every line of the aggregator but the test step and the console fences;
 - **the remainder**, the console fences, with the tests that must run alone.
 

@@ -43,7 +43,7 @@ The parts (#2308, #2715, ADR-078):
   part, and names the short form only while `main` is green; the slices and the
   remainder read it on a pull request alone; after a push to `main` whose tests did
   not pass, a job looks for a miss, its second step alone holding the token. The
-  traced workflow's five parts make the map once every part passed.
+  traced workflow's six parts make the map once every part passed.
 
 `test_short_check.py` holds the decision.
 """
@@ -77,7 +77,7 @@ PM_CONFIG = (
 )
 
 #: The jobs of the workflow, the slices among them, and the parts `checks` judges.
-SLICES = 4
+SLICES = 5
 SLICE_JOBS = [f"slice-{i}" for i in range(1, SLICES + 1)]
 JOBS = ["decide", "quick", "rest", *SLICE_JOBS, "checks"]
 DRAWINGS = "drawings"
@@ -1624,7 +1624,7 @@ def test_the_traced_run_runs_on_each_push_to_main_one_at_a_time(traced) -> None:
 def test_the_traced_run_keeps_a_map_only_once_every_part_passed(traced) -> None:
     trace, built = traced["jobs"]["trace"], traced["jobs"]["map"]
     parts = trace["strategy"]["matrix"]["part"]
-    assert parts == ["1/4", "2/4", "3/4", "4/4", "serial"]
+    assert parts == ["1/5", "2/5", "3/5", "4/5", "5/5", "serial"]
     assert trace["strategy"]["fail-fast"] is False
     assert built["needs"] == "trace"
     assert "if" not in built
@@ -1658,8 +1658,8 @@ def test_the_traced_parts_run_the_suite_as_the_slices_cut_it_and_the_serial_test
     records = f"--out {tmp_path}/records"
     assert ran == [
         *(
-            f"run python -m tests.reach run {records} -- -q -n auto -m not serial --shard={i}/4"
-            for i in range(1, 5)
+            f"run python -m tests.reach run {records} -- -q -n auto -m not serial --shard={i}/5"
+            for i in range(1, 6)
         ),
         f"run python -m tests.reach run {records} --allow-empty -- -q -m serial",
     ]
