@@ -18,9 +18,10 @@ command runs it in Chrome, shut off from the network as a 3D scene is, and write
 
 It writes only in the asset folder named `shared`, which the configuration names under `assets:`,
 or `assets/` in the location where it names none. It writes over no file unless `--replace` says so.
-A colour a material makes in code, by a node, has no place in such a file: the command names each
-material that lost one, so you give it a plain colour or a picture, or let the 3D scene give it a
-brand's role.
+Such a file holds three.js's standard, physical and unlit materials, and not all they can set. What
+a material makes in code, by a node, has no place in it. The command names each material that lost
+something, with what it lost. So you give it a plain value or a picture, or let the 3D scene give it
+a brand's role.
 
 Usage:
   pkit visual save-model <source.js> shared/<path>.glb [--replace] [--location <path>]
@@ -86,8 +87,8 @@ def main() -> int:
     if said is not None:
         print(said)
     print(f"saved {target.relative_to(root).as_posix()}, {len(model.data)} bytes")
-    for material in model.lost:
-        print(f"lost: {material}: its colour is made in code, which the file cannot hold")
+    for each in model.lost:
+        print(f"lost: {each.material}: the file does not hold {', '.join(each.parts)}")
     return 0
 
 

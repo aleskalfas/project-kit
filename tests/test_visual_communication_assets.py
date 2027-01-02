@@ -313,7 +313,7 @@ class Page:
         if "save.js" not in code:
             return True
         data = base64.b64encode(BEACON.read_bytes()).decode("ascii")
-        return {"data": data, "lost": ["`sail`"]}
+        return {"data": data, "lost": [{"material": "sail", "parts": ["`colorNode`", "`sheen`"]}]}
 
 
 @pytest.fixture
@@ -344,7 +344,7 @@ def test_save_model_writes_in_the_shared_folder_and_names_what_the_file_cannot_h
 
     assert shown.returncode == 0, shown.stderr
     assert (root / "src/assets/ship/ship.glb").read_bytes() == BEACON.read_bytes()
-    assert "lost: `sail`" in shown.stdout
+    assert "lost: sail: the file does not hold `colorNode`, `sheen`\n" in shown.stdout
 
 
 def test_save_model_writes_over_a_file_only_where_it_is_told_to(

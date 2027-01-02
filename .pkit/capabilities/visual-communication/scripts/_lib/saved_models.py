@@ -29,11 +29,20 @@ class Refused(Exception):
 
 
 @dataclass(frozen=True)
+class Lost:
+    """A material the file does not hold whole, by its name, and each part of it that is lost: its
+    kind, a node, or a setting, as three.js names it."""
+
+    material: str
+    parts: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Saved:
-    """A model as its file holds it, and each material whose colour was lost."""
+    """A model as its file holds it, and each material that lost a part of its look."""
 
     data: bytes
-    lost: tuple[str, ...]
+    lost: tuple[Lost, ...]
 
 
 def target(root: Path, location: str, name: str, *, replace: bool) -> Path:
@@ -87,4 +96,5 @@ def made(root: Path, browser: Path, source: Path) -> Saved:
         models.check(data)
     except models.Unreadable as exc:
         raise Refused(f"drawing could not read the model {source} makes: {exc.why}") from exc
-    return Saved(data, tuple(given["lost"]))
+    lost = tuple(Lost(each["material"], tuple(each["parts"])) for each in given["lost"])
+    return Saved(data, lost)

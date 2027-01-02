@@ -9,6 +9,9 @@
   beside its model. It needs a graphics card and the pin's files in the clone, which
   `pkit visual fetch-three` fetches, and skips without either, saying which: no test fetches. A
   machine without a card shows the rest alone.
+- **A saved model names what it loses.** Materials of each kind three.js has, and what each sets,
+  are saved by the page and read back from the file. It needs the pin's files too, and no graphics
+  card.
 - **The pin's files are fetched whole or not at all,** read from archives the tests make, where the
   registry would be.
 """
@@ -20,6 +23,7 @@ import hashlib
 import io
 import json
 import socket
+import struct
 import tarfile
 import threading
 import time
@@ -34,13 +38,14 @@ from tests.test_visual_communication_viewing_browser import found_browser, real_
 from tests.visual_communication_made_scenes import MADE, MODEL
 from tests.visual_communication_project import REPO, project
 
-shut_browser, chromium, three_pins, runtime, made_scene, pictures, fetch_three = load(
+shut_browser, chromium, three_pins, runtime, made_scene, saved_models, pictures, fetch_three = load(
     "visual-communication",
     "shut_browser",
     "chromium",
     "three_pins",
     "made_scene.runtime",
     "plugins.made_scene",
+    "saved_models",
     "pictures",
     "fetch-three.py",
 )
@@ -280,6 +285,96 @@ LIT = """async (data) => {
   const at = (x, y) => [...held.getImageData(x, y, 1, 1).data].slice(0, 3);
   return {letter: at(35, 45), sea: at(60, 90), tower: at(124, 50)};
 }"""
+
+
+# --- saving a model ------------------------------------------------------------------------------
+
+#: A model of one ball for each material written in it, each named by its key, for the pin it names.
+BALLS = """import * as THREE from "three";
+import { color, float, vec3 } from "three/tsl";
+export const pin = "%s";
+const materials = {%s};
+export default function build() {
+  const model = new THREE.Group();
+  for (const [name, material] of Object.entries(materials)) {
+    material.name = name;
+    model.add(new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), material));
+  }
+  return model;
+}
+"""
+
+
+@pytest.fixture
+def saving(tmp_path: Path) -> Callable[[dict[str, str]], tuple[dict[str, Any], dict[str, Any]]]:
+    """Saves a model of the materials given, each as three.js's code, and gives each material as the
+    file holds it, and what each is said to lose, both by its name."""
+    if three_pins.wanting(REPO, three_pins.pin(three_pins.NEWEST)):
+        pytest.skip(f"this clone lacks the pin's files: run `{three_pins.FETCH}`")
+
+    def save(made: dict[str, str]) -> tuple[dict[str, Any], dict[str, Any]]:
+        source = tmp_path / "balls.js"
+        written = ", ".join(f'"{name}": {code}' for name, code in made.items())
+        source.write_text(BALLS % (three_pins.NEWEST, written), "utf-8")
+        try:
+            saved = saved_models.made(REPO, browser(), source)
+        except chromium.Stopped as stop:
+            if stop.sandbox:
+                pytest.skip(f"a sandbox stopped the browser: {stop}")
+            raise
+        size = struct.unpack_from("<I", saved.data, 12)[0]
+        held = {each["name"]: each for each in json.loads(saved.data[20 : 20 + size])["materials"]}
+        return held, {each.material: each.parts for each in saved.lost}
+
+    return save
+
+
+@real_browser
+def test_a_material_made_with_nodes_saves_its_plain_settings_as_the_plain_one_does(
+    saving: Callable[[dict[str, str]], tuple[dict[str, Any], dict[str, Any]]],
+) -> None:
+    physical = """{ color: "#aa3322", roughness: 0.3, clearcoat: 0.4, sheen: 1,
+      sheenColor: "#3366ff", iridescence: 0.7, specularIntensity: 0.2, transmission: 0.5,
+      thickness: 2, attenuationColor: "#00ff00", attenuationDistance: 3, alphaTest: 0.4 }"""
+    held, lost = saving(
+        {
+            "physical": f"new THREE.MeshPhysicalMaterial({physical})",
+            "physical-node": f"new THREE.MeshPhysicalNodeMaterial({physical})",
+            "standard-node": "new THREE.MeshStandardNodeMaterial({ metalness: 1, roughness: 0.2 })",
+            "unlit-node": 'new THREE.MeshBasicNodeMaterial({ color: "#00ff00" })',
+        }
+    )
+
+    assert lost == {}
+    assert {**held["physical-node"], "name": "physical"} == held["physical"]
+    assert len(held["physical"]["extensions"]) == 6
+    assert held["standard-node"]["pbrMetallicRoughness"]["roughnessFactor"] == 0.2
+    assert "KHR_materials_unlit" in held["unlit-node"]["extensions"]
+
+
+@real_browser
+def test_a_saved_model_names_every_part_of_a_material_the_file_does_not_hold(
+    saving: Callable[[dict[str, str]], tuple[dict[str, Any], dict[str, Any]]],
+) -> None:
+    node = "Object.assign(new THREE.MeshPhysicalNodeMaterial(), {%s})"
+    cases = {
+        "painted": (node % "colorNode: color('#ff0000')", ("`colorNode`",)),
+        "clear": (node % "opacityNode: float(0.2)", ("`opacityNode`",)),
+        "glossy": (node % "roughnessNode: float(0.05)", ("`roughnessNode`",)),
+        "moved": (node % "positionNode: vec3(0, 1, 0)", ("`positionNode`",)),
+        "faint": ("new THREE.MeshPhysicalMaterial({ sheen: 0.5 })", ("`sheen`",)),
+        "facets": ("new THREE.MeshStandardMaterial({ flatShading: true })", ("`flatShading`",)),
+        "inside": ("new THREE.MeshStandardMaterial({ side: THREE.BackSide })", ("`side`",)),
+        "toon": ("new THREE.MeshToonMaterial()", ("its kind `MeshToonMaterial`",)),
+        "toon-node": ("new THREE.MeshToonNodeMaterial()", ("its kind `MeshToonNodeMaterial`",)),
+        "normals": ("new THREE.MeshNormalMaterial()", ("its kind `MeshNormalMaterial`",)),
+        "whole": ("new THREE.MeshStandardMaterial({ side: THREE.DoubleSide })", ()),
+    }
+
+    held, lost = saving({name: code for name, (code, _) in cases.items()})
+
+    assert lost == {name: parts for name, (_, parts) in cases.items() if parts}
+    assert set(held) == set(cases)
 
 
 # --- fetching a pin ------------------------------------------------------------------------------
