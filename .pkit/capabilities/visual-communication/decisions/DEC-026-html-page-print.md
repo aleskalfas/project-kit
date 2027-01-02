@@ -67,7 +67,7 @@ Terms:
 - **The file asks the browser to print each page, that ground and a fixed page's keyline in their own colours,** never adjusted for paper, even where the reader turned backgrounds off.
 - **The sheet around and between the pages** prints as the reader's setting for backgrounds says, and stays bare where that setting is off.
 - **No mode is picked for print.** The modes stay under the reader's signals, as the browser sets them when it prints (DEC-023 point 4). A file of one mode prints that mode.
-- **The rest is as on screen:** the faces, the text as text, the draw order, and the rule for forced colours (DEC-023 point 7).
+- **The rest is as on screen:** the faces, the text as text, the draw order, and the rule for forced colours (DEC-023 point 7). Glass is not, and prints as its plain colour (refinement per [visual-communication:DEC-100-glass-role] point 3).
 
 ### 6. The renderer declares these choices
 

@@ -22,6 +22,8 @@ pkit:
         - visual-communication:DEC-006#4
         - visual-communication:DEC-006#5
         - visual-communication:DEC-097#2
+        - visual-communication:DEC-099#1
+        - visual-communication:DEC-099#3
         - COR-017
         - COR-013
 ---
@@ -74,4 +76,6 @@ pkit:
   - **Variant 2a:** a command that needs an outside program checks for it, and names what is missing ([DEC-002 point 8](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-002-files-and-validation.md#8-python-run-as-the-methodologys-own-code-and-no-network-to-draw)).
   - **Variant 2b, and the size in step 2:** a picture is made once for each set of values it reads, at a pixel size fixed before the program runs. Each is named by the brand's key ([DEC-006 point 3](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-006-work-outside-the-engine-and-outputs.md#3-one-picture-for-each-set-of-values-it-reads-at-a-fixed-pixel-size) and [DEC-004 point 3](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-004-brands-and-notations.md#3-one-key-names-a-combination-of-modes)).
   - **Variant 4a:** a fingerprint of what the program read says when the picture is stale ([DEC-006 point 5](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-006-work-outside-the-engine-and-outputs.md#5-a-fingerprint-says-when-output-is-stale-and-the-rest-is-only-recorded)).
-- **Left to a later slice:** the form in which step 1 describes a 3D scene. The first producer draws drawings, so the change that builds one for 3D scenes decides it, a later slice of EPIC #2423 ([DEC-006](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-006-work-outside-the-engine-and-outputs.md), Implications).
+- **Left to a later slice:** a 3D scene, which nothing the capability ships draws yet.
+  - **Made for one page:** it is a three.js file, and Chrome draws its picture while the piece is prepared. It may name colours of its own for what no role stands for, and may draw the page's title, which the page keeps as text (DEC-099 points [1](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-099-made-scenes.md#1-the-designer-writes-the-3d-scene-and-a-producer-has-chrome-draw-it) and [3](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-099-made-scenes.md#3-the-title-is-drawn-in-the-3d-scene-and-stays-in-the-page)). The Task that builds it brings both into steps 1, 3 and 4 ([project-kit#4454](https://github.com/aleskalfas/project-kit/issues/4454)).
+  - **Any other,** such as a 3D figure with labels: the change that builds a producer for it decides the form in which step 1 describes it ([DEC-006](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-006-work-outside-the-engine-and-outputs.md), Implications; [project-kit#2575](https://github.com/aleskalfas/project-kit/issues/2575)).

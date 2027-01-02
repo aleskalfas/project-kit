@@ -51,6 +51,7 @@ A brand keeps its tokens as DTCG token files and its modes as one Resolver docum
 - **A font family** gives its names. Leaving its files out is reported the same way.
 - **A colour's gradient** is left out, reported as approximated by its plain colour (refinement per [visual-communication:DEC-095-brand-gradients] point 7).
 - **A box's shadow** is left out for now, though DTCG has a type for it (refinement per [visual-communication:DEC-098-box-shadow] point 5).
+- **The blur and the tint of glass** are left out, reported as approximated by the plain colour (refinement per [visual-communication:DEC-100-glass-role] point 3).
 
 ### 6. The files the writer owns
 
