@@ -82,8 +82,8 @@ That test used a flag [visual-communication:DEC-024-outside-programs-sandbox] po
 
 ### 4. A 3D scene runs past the page's sides
 
-- **The component gives this overhang,** and the picture is made for its frame and overhang together, at two pixels to one of the page's. At most 5632 wide, it fills windows up to 2816, and beyond lies the page's own ground, or the browser's (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 4).
-- **The page still never grows,** and nothing scrolls sideways. A slide takes no overhang.
+- **The component gives this overhang,** and the picture is made for its frame and overhang, at two pixels to one of the page's. At most 5632 wide, it fills windows up to 2816, and beyond lies the page's own ground, or the browser's (refinement per [visual-communication:DEC-102-page-sizes-by-window] point 4).
+- **The page never grows** or scrolls sideways. A slide takes none.
 
 | | The picture | The title |
 |---|---|---|
