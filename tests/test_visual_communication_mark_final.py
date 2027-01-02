@@ -182,7 +182,7 @@ def test_no_fingerprint_reads_what_the_mark_writes_and_the_check_passes(tmp_path
     assert record_of(root)["versions"][0]["fingerprint"] == kept
     held = pl.Held(root, "visual")
     piece = pl.read_piece_file(root, "visual", PIECE)
-    sources = pl.findings_key_sources(root, held, piece, piece.lock, [])
+    sources = pl.findings_key_sources(root, held, piece, piece.lock, [], {})
     assert fingerprint.verify(kept, "export", **sources) == []
     done = run_main(check_script, PIECE, cwd=root, env={"PKIT_COMMAND_DEADLINE": None})
     assert done.returncode == 0, done.stdout

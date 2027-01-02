@@ -55,7 +55,12 @@ def record(
     piece = project.piece
     written = {piece.folder / pl.PIECE_FILE: locked} if locked is not None else {}
     sources = pl.findings_key_sources(
-        project.root, project.held, piece, project.lock, sorted(project.env.fonts_read)
+        project.root,
+        project.held,
+        piece,
+        project.lock,
+        sorted(project.env.fonts_read),
+        project.assets.hashes(project.assets.asked),
     )
     return {
         "pkit_schema": "visual-communication:findings",

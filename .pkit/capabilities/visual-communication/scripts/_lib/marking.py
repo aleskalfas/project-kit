@@ -53,6 +53,7 @@ from pathlib import Path
 from typing import Any
 
 from _lib import (
+    asset_inputs,
     checks,
     copies,
     current_copy,
@@ -354,7 +355,8 @@ def _changed(
     `piece.yaml` as `locked` holds it, its state as it stood: a version that read the whole
     file read that too."""
     fonts = pl.recorded_fonts(piece.root, piece.location, kept)
-    sources = pl.findings_key_sources(piece.root, held, piece, lock, fonts)
+    shown = asset_inputs.recorded(piece.root, piece.location, kept)
+    sources = pl.findings_key_sources(piece.root, held, piece, lock, fonts, shown)
     written = {piece.folder / pl.PIECE_FILE: locked}
     return fingerprint.verify(kept, "export", said=held.said, **sources, written=written)
 
