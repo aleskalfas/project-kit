@@ -1050,6 +1050,19 @@ def test_each_batch_is_read_in_its_letters_alone_then_in_the_page_drawn_whole(
     assert unground == [list(viewing_browser.READ_STYLES), list(viewing_browser.READ_MARKS)]
 
 
+def test_each_strength_draw_is_pictured_only_once_the_page_has_painted_it(tmp_path: Path) -> None:
+    """A picture taken before the paint shows the draw before it, and hides what a part
+    covers."""
+    _, program = drawn(tmp_path, documents={FILE: one_page(span("one", 0))})
+    steps = []
+    for each in logged(program):
+        said = each.get("params", {}).get("expression", "")
+        steps += [name for name, source in FUNCTIONS.items() if said.startswith(f"({source})")]
+        steps += ["picture"] if each.get("method") == "Page.captureScreenshot" else []
+    tally = len(steps) - 1 - steps[::-1].index("tally")
+    assert steps[tally - 12 : tally] == ["style", "settle", "picture"] * 4
+
+
 def test_the_read_gives_each_page_room_past_its_edges_and_keeps_its_size(tmp_path: Path) -> None:
     """As far as a span's box, widened by its em, reaches past an edge: here 56 px past the
     right edge of a page 400 px wide. The keyline is hidden there, and the pages lie apart by

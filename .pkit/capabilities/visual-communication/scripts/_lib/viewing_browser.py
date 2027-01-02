@@ -1090,6 +1090,8 @@ def _lost(
         images: dict[str, list[str]] = {held: [] for held in pages}
         for draw in draws:
             started.ask(STYLE, DRAW_STYLE, draw)
+            # A picture taken before the page paints the draw shows the draw before it.
+            started.ask(SETTLE)
             for held, clip in clips.items():
                 images[held].append(base64.b64encode(started.picture(clip)).decode("ascii"))
         for held, spans in pages.items():
