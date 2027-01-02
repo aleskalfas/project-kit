@@ -30,7 +30,8 @@
 #     each sentence after the level it is of, the piece and the limit. Of a more general level than
 #     the models meant, `level` names it, and `known` says what that leaves open. `used-things` are
 #     the things it says it acted on. `disagrees-with` has the words of each statement a review named
-#     against it. One of these that is of a thing neither shown there nor a piece of it comes too,
+#     against it, and `also-contested` is `true` where another that says the same was contested. One
+#     of those named against it that is of a thing neither shown there nor a piece of it comes too,
 #     under that thing's `used-thing` and `name`, with `other-side`.
 #   - `dropped` — the lines the person dropped, kept and told. Nothing is drawn from them. No
 #     sketcher is started once a line brought was changed, taken away or contested, or rests on a

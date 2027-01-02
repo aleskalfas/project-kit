@@ -84,7 +84,7 @@ Open the passage behind each thing it found, in the product's `evidence.yaml`, b
 - **Two sources that disagree:** leave it for the person, who says which one the sketch follows.
 - **The passage does not say what was found:** keep your words, and tell the person why.
 
-What a thing is for and how it works are words the person agreed to. Where those are wrong, show them the new ones, and write them on their yes with `element change`.
+What an element of the person's own is for and how it works are words they agreed to. Where those are wrong, show them the new ones, and write them on their yes with `element change`. Of an element that shows a real thing, that changes nothing in the sketch.
 
 Then run the same command once more. Mend no further yourself: what is still found is for the person to see. Once they change a word, have it judged again before you write the request.
 

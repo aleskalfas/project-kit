@@ -21,6 +21,9 @@ from _lib.sketches.real_words.real_word_file import Kept, KeptOf
 ALSO_FLAG = "--real-also"
 WITHOUT_FLAG = "--real-without"
 
+#: What stands beside a line where another statement that says the same is contested.
+_ALSO_CONTESTED = "another statement that says the same is contested"
+
 #: What writes the field place a real thing stands at.
 _WRITE_IT = "`pkit product place draft`"
 
@@ -76,6 +79,8 @@ def asked(every: Iterable[OfElement]) -> Iterator[str]:
             yield f"dropped by you, and kept as that: {_told(each)}, named `{each.name}`"
         for why in of.no_longer:
             yield f"given before, and not again: {why}"
+        for why in of.undropped:
+            yield f"dropped by you before, and that holds no longer: {why}"
         for each in of.not_given:
             yield f"not given, and may be, by `{ALSO_FLAG}`: {_told(each)}, named `{each.name}`"
         if of.offers.barred:
@@ -106,8 +111,12 @@ def _thing(offers: Offers) -> str:
 
 
 def _told(line: Line) -> str:
-    beside = [*_sure(line.said), *([line.known] if line.known else [])]
+    beside = _beside(_sure(line.said), line.also_contested, line.known)
     return _with(line.part, line.words, beside)
+
+
+def _beside(sure: Sequence[str], also_contested: bool, known: str) -> list[str]:
+    return [*sure, *([_ALSO_CONTESTED] if also_contested else []), *([known] if known else [])]
 
 
 def _sure(said: Said) -> list[str]:
@@ -138,6 +147,7 @@ def kept(line: Kept) -> str:
 
 
 def beside(line: Kept) -> list[str]:
-    """What stands beside a line kept: how sure it was, and what its level leaves open."""
+    """What stands beside a line kept: how sure it was, that another which says the same
+    was contested, and what its level leaves open."""
     sure = brought.sure_of(line.entry)
-    return [*([sure.told] if sure is not None else []), *([line.known] if line.known else [])]
+    return _beside([sure.told] if sure is not None else [], line.also_contested, line.known)

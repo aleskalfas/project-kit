@@ -4,7 +4,8 @@ its pieces that stands at the models meant, or whose source names none. What is 
 general level may be picked, save where the models meant say their own in that part, name a piece of
 their own, or had none. What is of a device built in, or was seen in one of them, is never offered,
 and neither is what rests on a passage a reading says addresses an AI, as for what an element takes
-after (DEC-016 point 2)."""
+after (DEC-016 point 2). Each statement is held to this by itself, before those that say the same
+become one line (`real_word_same`)."""
 
 from __future__ import annotations
 
@@ -23,7 +24,7 @@ from _lib.real_use.places import field_place_pieces, field_place_sureness, field
 from _lib.real_use.places.field_places import FieldPlace, Statement, UsedThing
 from _lib.real_use.takes_after import field_said, takes_after_offers, takes_after_searched
 from _lib.real_use.takes_after.field_said import Field
-from _lib.sketches.real_words import real_word
+from _lib.sketches.real_words import real_word, real_word_same
 from _lib.sketches.real_words.real_word import Line, Offers
 
 #: How a level's name ends where the name does not say it is one.
@@ -71,13 +72,16 @@ class Research:
         """What a review names, at a thing that is no piece of the one of `offers`, against a line
         of it, or against another of these. None that is itself contested, or may not be brought."""
         every = (*offers.lines, *(each for each, _ in offers.barred))
-        met = {each.at for each in every}
+        met = {at for each in every for at in each.at}
         waiting = list(offers.lines)
         while waiting:
             for at in sorted(waiting.pop(0).against - met):
+                if at in met:
+                    continue  # It says the same as one just met.
                 met.add(at)
                 other = self._at(at, meant)
                 if other is not None and not other.contested:
+                    met |= other.at
                     yield other
                     waiting.append(other)
 
@@ -94,7 +98,7 @@ class Research:
             None,
         )
         lines = self._of_itself(of, meant).lines if of is not None else ()
-        found = next((each for each in lines if each.at == at), None)
+        found = next((each for each in lines if at in each.at), None)
         return replace(found, other_side=True) if found is not None else None
 
     def _of_itself(self, thing_id: str, meant: Of | None) -> Offers:
@@ -110,16 +114,23 @@ class Research:
         ]
         every = (found, *self.field.pieces(thing_id))
         looked = _Looked(self, mention, every, models)
-        lines = list({each.name: each for each in looked.lines()}.values())
-        held_back = [each for each in lines if not self.addressing.isdisjoint(each.said.sources)]
-        may = [each for each in lines if each not in held_back]
-        why = {each.name: looked.barred(each) for each in may}
-        offered = tuple(each for each in may if why[each.name] is None)
+        held_back: list[str] = []
+        may: list[Line] = []
+        barred: dict[str, tuple[Line, str]] = {}
+        for each in looked.lines():
+            if not self.addressing.isdisjoint(each.said.sources):
+                held_back.append(each.name)
+            elif (why := looked.barred(each)) is not None:
+                barred[each.name] = each, why
+            else:
+                may.append(each)
+        offered = real_word_same.joined(may)
+        names = {each.name for each in offered}
         return Offers(
             thing=mention,
             lines=offered,
-            barred=tuple((each, said) for each in may if (said := why[each.name]) is not None),
-            held_back=tuple(each.name for each in held_back),
+            barred=tuple(each for name, each in barred.items() if name not in names),
+            held_back=tuple(dict.fromkeys(held_back)),
             missing=dict(looked.missing(offered)),
         )
 
@@ -185,7 +196,7 @@ class _Looked:
         )
         return Line(
             name=takes_after_offers.name_of(mention, part, said),
-            at=(place.id, statement.at),
+            at=frozenset({(place.id, statement.at)}),
             thing=mention,
             piece=thing.id != self._thing.id,
             part=part,
@@ -258,7 +269,7 @@ class _Looked:
             at = f"{thing.at}/{field_said.WORKED_TOGETHER}/{index}"
             yield Line(
                 name=takes_after_offers.name_of(mention, field_said.WORKED_TOGETHER, said),
-                at=(place.id, at),
+                at=frozenset({(place.id, at)}),
                 thing=mention,
                 piece=thing.id != self._thing.id,
                 part=field_said.WORKED_TOGETHER,

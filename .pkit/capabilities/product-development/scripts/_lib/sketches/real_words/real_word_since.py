@@ -87,9 +87,15 @@ def named(
 
 def _against(kept: Kept, offers: Offers, field: Field) -> dict[str, str]:
     """Each line of `offers` that a review names against the line `kept`, which stands there, and
-    did not when that was let through: by its name, in prose, with the words of both."""
+    did not when that was let through: by its name, in prose, with the words of both. So too where
+    one that says the same is contested since."""
     line = offers.named(real_word_standing.name_of(kept, field))
-    return {
+    same = (
+        {line.name: f"another statement that says {quoted(kept.says)} is contested now"}
+        if line is not None and line.also_contested and not kept.also_contested
+        else {}
+    )
+    return same | {
         other.name: f"sources disagree now on {quoted(kept.says)}: {quoted(other.words)}"
         for other in (offers.against(line) if line is not None else ())
         if other.said.words not in kept.disagrees_with

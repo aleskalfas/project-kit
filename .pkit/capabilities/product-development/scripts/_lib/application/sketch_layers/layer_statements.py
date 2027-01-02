@@ -40,6 +40,7 @@ _ASKS = re.compile(r"the question$|what to change(?: of el-\d+)?$")
 #: What is said where the review did not judge the words.
 NOT_CHECKED = "Not checked: the review did not judge these words"
 _HOLDS = "Its sources say so"
+_CONTESTED = "The review of its field place goes against it"
 _OF_NOTHING_REAL = "It says nothing of a real thing, so there was nothing to check"
 
 
@@ -72,8 +73,8 @@ class Statement:
     claims nothing or was left out; whether it is `doubtful`; what the review `found`; the
     reviewer's `reason`; why the person went on, `despite` it; its `quotes`; and how many quotes
     and reasons were `held_back`. `beside` says whether its signal stands beside these very words:
-    what a thing is for, or what a frame says; and `in_general`, that it is known of no more than a
-    more general level."""
+    what a thing is for, or what a frame says; `in_general`, that it is known of no more than a
+    more general level; and `contested`, that the review of its field place goes against it."""
 
     words: str
     backed: Backed | None
@@ -85,6 +86,7 @@ class Statement:
     held_back: int = 0
     beside: bool = False
     in_general: bool = False
+    contested: bool = False
 
 
 @dataclass(frozen=True)
@@ -102,15 +104,20 @@ Placed = tuple[Stands, Statement]
 #: what that leaves open, in prose.
 Levels = Mapping[tuple[str, str], str]
 
+#: The sentences of the research model that the review of their field place went against as they
+#: were brought, each by where it stands and its words.
+Contested = Collection[tuple[str, str]]
+
 
 def signal(said: Sequence[Statement], *, reviewed: bool) -> Signal:
     """The signal of a thing or a frame of which all of `said` is said: the bars of the words it
     stands beside, by the sentence fewest websites say, and whether anything said of it is in doubt.
     Without a review all would be, so that is said once, at the title; but what is known of a more
-    general level alone has its sign whether or not one was made (DEC-021 point 4)."""
+    general level alone has its sign whether or not one was made (DEC-021 point 4), and so has what
+    its field place contests."""
     backed = {each.backed for each in said if each.beside}
     least = next((each for each in _LEAST_FIRST if each in backed), None)
-    look = any(each.in_general or (reviewed and each.doubtful) for each in said)
+    look = any(each.in_general or each.contested or (reviewed and each.doubtful) for each in said)
     return Signal(least, look)
 
 
@@ -134,17 +141,21 @@ def of(
     notes: Mapping[int, frozenset[int]],
     things: Mapping[int, Collection[str]],
     levels: Levels | None = None,
+    contested: Contested = (),
 ) -> list[Placed]:
     """Each sentence of `claims`, the words a sketch was drawn from, that claims something, and each
     thing `review` says was left out and would mislead, with what it is of. `passages` are what
     research keeps, `notes` the elements each behaviour note involves, and `things` the names each
     real thing has or had, by the number of the element that shows it. A sentence of `levels` keeps
     its signal and is in doubt, since it is known of no more than a more general level (DEC-021
-    point 4)."""
+    point 4), and so is one `contested`, whatever `review` says of it."""
     judged = _Judged(review, passages)
     general = levels or {}
     told: list[Placed] = [
-        (stands(each.place, notes), _of_its_level(judged.statement(each), each, general))
+        (
+            stands(each.place, notes),
+            _of_its_place(_of_its_level(judged.statement(each), each, general), each, contested),
+        )
         for each in claims
         if not _ASKS.match(each.place)
     ]
@@ -159,6 +170,13 @@ def _of_its_level(said: Statement, claim: Claim, levels: Levels) -> Statement:
         return said
     found = f"{said.found}. {capital(known)}"
     return replace(said, doubtful=True, found=found, in_general=True)
+
+
+def _of_its_place(said: Statement, claim: Claim, contested: Contested) -> Statement:
+    """`said`, of `claim`, in doubt with that where its field place contests it."""
+    if (claim.place, said.words) not in contested:
+        return said
+    return replace(said, doubtful=True, found=f"{said.found}. {_CONTESTED}", contested=True)
 
 
 def stands(place: str, notes: Mapping[int, frozenset[int]]) -> Stands:

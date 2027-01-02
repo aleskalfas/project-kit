@@ -38,16 +38,18 @@ ASIDE = "aside"
 @dataclass(frozen=True)
 class Line:
     """A line of the research model on a used thing, or on a `piece` of it: its name, where it lies,
-    `at`, by its place's id and its JSON Pointer there, the `part` that holds it, what it `said`,
-    and how it `stands`. `whose` names, in its words, the level or
-    the model it is of, None where that is plain. `level` is the name of the more general level it
-    is of, and `known` what that leaves open; both empty for any other. `on` are the used things it
-    says so of, but those its review goes against, which are `contested_on`. `against` is where
-    each statement lies that a review names against it. An `other_side` is of a thing that is
-    neither the one shown nor a piece of it, and may come since it stands against a line that is."""
+    `at`, by its place's id and its JSON Pointer there, more than one where several statements say
+    the same, the `part` that holds it, what it `said`, and how it `stands`. `whose` names, in its
+    words, the level or the model it is of, None where that is plain. `level` is the name of the
+    more general level it is of, and `known` what that leaves open; both empty for any other. `on`
+    are the used things it says so of, but those its review goes against, which are `contested_on`.
+    `against` is where each statement lies that a review names against it, and `also_contested` that
+    another statement which says the same is contested, while this one is not. An `other_side` is of
+    a thing that is neither the one shown nor a piece of it, and may come since it stands against a
+    line that is."""
 
     name: str
-    at: tuple[str, str]
+    at: frozenset[tuple[str, str]]
     thing: Mention
     piece: bool
     part: str
@@ -59,6 +61,7 @@ class Line:
     on: frozenset[str] = frozenset()
     contested_on: frozenset[str] = frozenset()
     against: frozenset[tuple[str, str]] = frozenset()
+    also_contested: bool = False
     other_side: bool = False
 
     @property
@@ -86,8 +89,9 @@ class Line:
 class Offers:
     """What the research model says of the used `thing` for the models meant: the `lines` that may
     be brought; those `barred`, each with why; the names of those `held_back`, since a passage they
-    rest on addresses an AI; each part with nothing that counts, with why, `missing`; and the
-    `other_sides`, of things that are no piece of it, of those that are disagreed with."""
+    rest on addresses an AI, though another that says the same may be brought; each part with
+    nothing that counts, with why, `missing`; and the `other_sides`, of things that are no piece of
+    it, of those that are disagreed with."""
 
     thing: Mention
     lines: tuple[Line, ...]
@@ -107,7 +111,11 @@ class Offers:
     def against(self, line: Line) -> tuple[Line, ...]:
         """Those of these that a review names against the `line`, or the other way round; none that
         is itself contested, which comes only where it is named."""
-        return tuple(each for each in self.every if each.at in line.against and not each.contested)
+        return tuple(
+            each
+            for each in self.every
+            if not each.contested and not each.at.isdisjoint(line.against)
+        )
 
     def by_itself(self, drawn: Iterable[str]) -> tuple[Line, ...]:
         """The lines that come with nobody naming them, where the used things `drawn` are drawn as
@@ -141,7 +149,8 @@ class OfElement:
     """What a request brings for one real element, by its `number`: of its used thing, and the
     models meant, `of`, the `lines` the sketcher is given, those the person `dropped`, and what the
     request before this one brought that this one does not, since it is given `no_longer`, each with
-    why; beside all that is offered."""
+    why; and of each line dropped before, whose drop holds no longer since it is not offered as it
+    was, why, `undropped`; beside all that is offered."""
 
     number: int
     element_id: str
@@ -150,6 +159,7 @@ class OfElement:
     lines: tuple[Line, ...]
     dropped: tuple[Line, ...] = ()
     no_longer: tuple[str, ...] = ()
+    undropped: tuple[str, ...] = ()
 
     @property
     def thing(self) -> Mention:

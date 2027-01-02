@@ -7,7 +7,7 @@ the product's tree says now is not asked."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -25,9 +25,10 @@ from _lib.research.facts.fact_passages import Passage
 from _lib.research.facts.fact_verdicts import Claim
 from _lib.sketches import sketch_versions, sketches
 from _lib.sketches.real_words import real_word_file
-from _lib.sketches.requests import sketch_real_things
+from _lib.sketches.real_words.real_word_file import KeptOf
+from _lib.sketches.requests import sketch_element_words, sketch_real_things
 from _lib.sketches.requests import sketch_requests as requests
-from _lib.sketches.requests.sketch_element_words import ElementWords
+from _lib.sketches.requests.sketch_element_words import ElementWords, Said
 from _lib.sketches.reviews import sketch_proposal
 from _lib.sketches.reviews.sketch_reviews import Review
 
@@ -70,7 +71,9 @@ def of_sketch(
     }
     claims = [*proposal.claims, *_judged_alone(proposal.claims, drawn_from, review)]
     notes = _notes(held, sketch, request)
-    placed = layer_statements.of(claims, review, passages, notes, real, _levels(drawn_from))
+    placed = layer_statements.of(
+        claims, review, passages, notes, real, _levels(drawn_from), _contested(kept)
+    )
     return [(Stands(of.elements & real.keys(), of.frame), said) for of, said in placed]
 
 
@@ -108,9 +111,25 @@ def _levels(drawn_from: DrawnFrom) -> Levels:
     """What is open of each sentence of `drawn_from` that is of a more general level, by its place
     and its words."""
     return {
-        (words.place(each), one_line(sentence)): each.known
+        at: each.known
         for words in drawn_from.values()
         for each in words.said
         if each.level
-        for sentence in sentences.split(one_line(each.words))
+        for at in _sentences(words, each)
     }
+
+
+def _contested(kept: Mapping[int, KeptOf]) -> set[tuple[str, str]]:
+    """Each sentence of the lines `kept` beside the request that their field place contested as the
+    person let them through, by its place and its words."""
+    brought = (
+        sketch_element_words.of_lines(number, (each for each in of.lines if each.contested))
+        for number, of in kept.items()
+    )
+    return {at for words in brought for each in words.said for at in _sentences(words, each)}
+
+
+def _sentences(words: ElementWords, said: Said) -> Iterator[tuple[str, str]]:
+    """Each sentence `said` in `words`, by its place among those of a request."""
+    for sentence in sentences.split(one_line(said.words)):
+        yield words.place(said), one_line(sentence)

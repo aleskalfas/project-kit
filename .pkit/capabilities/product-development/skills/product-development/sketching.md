@@ -247,7 +247,7 @@ Its `--help` gives the options that drop or change what comes along. One of how 
 `pkit product status` lists each open request, with the latest start on it. Name each in the briefing, with its question. Offer to start its sketcher, and on the person's yes go on from step 5, with recording the start.
 
 - **One started a short while ago** may still be drawn in another session. Ask before you start a second.
-- **One of how something was:** take their yes to a review first, as `fact-review.md` says in its step 1, since its pictures are judged once drawn. On their no it may still be drawn. Where the start is refused, since its words changed or were never judged, run the command below, and show what is left, as step 4 there says. Their why goes into `sketch request record-start`, by `--despite`.
+- **One of how something was:** take their yes to a review first, as `fact-review.md` says in its step 1, since its pictures are judged once drawn. On their no it may still be drawn. Where the start is refused, since no review judged its words as they stand, run the command below, and show what is left, as step 4 there says. Their why goes into `sketch request record-start`, by `--despite`.
 
   ```
   pkit product sketch request judge <request> --person-decided

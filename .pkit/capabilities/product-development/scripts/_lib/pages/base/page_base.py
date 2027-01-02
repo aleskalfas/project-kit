@@ -47,17 +47,18 @@ SHOWS = (
 #: digest this names, and no other (DEC-010 point 10).
 _FINDS = "{shows}; script-src {digest}"
 
-#: What it holds a page that works to, by the capability's own scripts. A sketch plays inside such a
-#: page, so this is the policy of a saved sketch's page (`sketch_page`).
-WORKS = (
-    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; "
+#: What it holds a page that works to, by the scripts it may run.
+_WORKS = (
+    "default-src 'none'; style-src 'unsafe-inline'; script-src {scripts}; img-src data:; "
     "font-src data:; form-action 'none'; base-uri 'none'"
 )
 
-#: The scripts such a page is held to where it is told which those of its frame are: only those
-#: whose digests are named. One in an attribute needs more than its digest, which is asked for only
-#: where there is one.
-_ANY_SCRIPT = "script-src 'unsafe-inline'"
+#: The same where it may run any script written in it, which are the capability's own. A sketch
+#: plays inside such a page, so this is the policy of a saved sketch's page (`sketch_page`).
+WORKS = _WORKS.format(scripts="'unsafe-inline'")
+
+#: Where a page is told which scripts its frame holds, only those whose digests are named may run.
+#: One in an attribute needs more than its digest, which is asked for only where there is one.
 _IN_ATTRIBUTES = "'unsafe-hashes'"
 
 #: The looks of a list: a dot before each entry, a line between two, room alone, or a line between
@@ -108,7 +109,7 @@ def works(
         in_attributes = [*map(_digest, framed.in_attributes)]
         digests = dict.fromkeys([_digest(own), *map(_digest, framed.scripts), *in_attributes])
         admitted = " ".join([*([_IN_ATTRIBUTES] if in_attributes else []), *digests])
-        policy = WORKS.replace(_ANY_SCRIPT, f"script-src {admitted}")
+        policy = _WORKS.format(scripts=admitted)
     return _page(title, policy, f"{body}\n{_templates()}\n<script>{own}</script>", style)
 
 

@@ -183,7 +183,7 @@ def of(
     number = element_values.number(str(element["id"]))
     real = real_word_file.of_request(held, request).get(number)
     if real is not None:
-        return ElementWords(number, tuple(_of_research(each) for each in real.lines))
+        return of_lines(number, real.lines)
     words = taken_over.words(held, element)
     acts = words.get(ACTS)
     its_own = (
@@ -196,6 +196,11 @@ def of(
     return ElementWords(
         number, (*its_own, *acting), tuple(as_list(acts.value)) if acts is not None else ()
     )
+
+
+def of_lines(number: int, lines: Iterable[real_word_file.Kept]) -> ElementWords:
+    """The words the `lines` a request keeps of a real thing give the element numbered `number`."""
+    return ElementWords(number, tuple(_of_research(each) for each in lines))
 
 
 def of_research(every: Iterable[OfElement]) -> dict[int, ElementWords]:

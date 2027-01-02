@@ -369,6 +369,13 @@ def _sure(each: Judgeable, reviews: Mapping[str, _Review]) -> Sure:
     return Sure(SITES, sites, unread) if sites else Sure(NO_SOURCE, unread=unread)
 
 
+def of_the_same(every: Iterable[Sure]) -> Sure:
+    """How sure what several statements say alike is, each as sure as `every` says: that sources
+    disagree where they do on one of them, and else as sure as the surest. It counts no sites
+    together, since two may stand on one."""
+    return max(every, key=lambda each: (each.state == DISAGREE, *_how_sure(each)))
+
+
 def _how_sure(sure: Sure) -> tuple[int, int]:
     return _LEAST_FIRST.index(sure.state), sure.sites
 

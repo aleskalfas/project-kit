@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from datetime import date
 from pathlib import Path
 
@@ -99,6 +99,8 @@ def run(args: argparse.Namespace, ctx: Context) -> int:
     if seen is None:
         raise Refused("the location holds no sketch and no kept view")
     named = [recording.found(seen.held, each, drawing_decided.KINDS) for each in args.ids]
+    if args.layers:
+        _only_sketches(named)
     whole = True
     for hit in {str(each.record.data["id"]): each for each in named}.values():
         whole = _picture(ctx, seen.held, hit, args) and whole
@@ -131,10 +133,15 @@ def _picture(
     return len(opened.pictures) == opened.states > 0 and not stopped
 
 
+def _only_sketches(named: Iterable[model.Found]) -> None:
+    """Raises Refused where one of `named` is a kept view, which has no layers."""
+    for hit in named:
+        if hit.kind != ids.SKETCH_NAMESPACE:
+            raise Refused(f"`{hit.record.data['id']}` is a kept view, and only a sketch has layers")
+
+
 def _with_layers(root: Path, held: model.Holdings, hit: model.Found) -> Opened:
-    """The sketch `hit` pictured with its layers. Raises Refused for a kept view, which has none."""
-    if hit.kind != ids.SKETCH_NAMESPACE:
-        raise Refused(f"`{hit.record.data['id']}` is a kept view, and only a sketch has layers")
+    """The sketch `hit` pictured with its layers."""
     layered = sketch_layered.of(root, held, hit.record)
     page = sketch_layers_page.of(layered.document, layered.framed)
     return sketch_layer_pictures.pictured(root, page, len(layered.document.frames))

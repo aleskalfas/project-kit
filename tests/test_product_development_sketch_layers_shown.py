@@ -32,7 +32,7 @@ from tests.product_development_layers import (
 )
 from tests.product_development_origins_drawn import an_idea_at
 from tests.product_development_pages import WINDOWS, amiss_in
-from tests.product_development_world import snapshot
+from tests.product_development_world import DECIDED, ok, snapshot
 from tests.test_product_development_browser import shared_browser_in
 from tests.test_product_development_explore_phone import Explorer
 from tests.test_product_development_sketch_layers import with_a_state_in_the_second_picture
@@ -500,3 +500,18 @@ def test_only_who_asks_for_the_layers_gets_them_in_a_picture(
     assert given["states"] == given["frames"] == before[saved].decode("utf-8")
     assert "sketch-layers-boxes" not in given["states"] and "sketch-layers-stage" in given["layers"]
     assert snapshot(here.root)[saved] == before[saved]
+
+
+def test_a_kept_view_among_those_asked_for_with_layers_is_refused_before_any_picture_is_made(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    here = with_a_storyboard(tmp_path / "repo", monkeypatch)
+    ok(here, "view_keep", storyboard.SKETCH, "--view", "vw-001-el-001-a", "front", DECIDED)
+    [view] = pd.LIB["model"].read(here.root, pd.LOCATION).of_product(storyboard.PRODUCT, "view")
+    asked: list[str] = []
+    module = pd.SCRIPT["pictures"]
+    monkeypatch.setattr(module.sketch_layer_pictures, "pictured", lambda *_: asked.append("one"))
+    before = snapshot(here.root)
+    done = here.run("pictures", storyboard.SKETCH, view, "--layers")
+    assert done.code == 1 and "only a sketch has layers" in done.err
+    assert not asked and snapshot(here.root) == before

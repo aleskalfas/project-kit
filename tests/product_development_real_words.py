@@ -136,12 +136,14 @@ def taken(here: World, element: str, thing: str, *models: str) -> None:
     ok(here, "element_takes_after_new", element, thing, *take, *of, DECIDED)
 
 
-def drawn(here: World, request: str = REQUEST) -> None:
-    """Draw the dial and the sitter for `request`, and save the sketch."""
+def drawn(here: World, request: str = REQUEST, numbers: tuple[int, ...] = (1, 4)) -> None:
+    """Draw for `request` the elements of these `numbers`, the dial and the sitter unless others are
+    given, and save the sketch."""
     ok(here, "sketch_request_record_start", request, "--sketcher", "product-sketcher", DECIDED)
-    dial, sitter = "vw-001-el-001-a", "vw-001-el-004-a"
-    told = {each: {"shows": "It"} for each in (dial, sitter)}
-    whole = page(part("dial", dial), part("sitter", sitter))
+    views = {number: f"vw-001-el-{number:03d}-a" for number in numbers}
+    told = {each: {"shows": "It"} for each in views.values()}
+    names = {1: "dial", 2: "glow-strip", 3: "light", 4: "sitter"}
+    whole = page(*(part(names[number], view) for number, view in views.items()))
     handed_in(here, whole, hand_back(request, told))
     saved = here.run("sketch_add", request, "--from", str(here.root / HANDED))
     assert saved.code == 0, saved.out + saved.err

@@ -28,6 +28,7 @@ LEVEL = "level"
 KNOWN = "known"
 ON = model.USED_THINGS
 DISAGREES_WITH = "disagrees-with"
+ALSO_CONTESTED = "also-contested"
 OTHER_SIDE = "other-side"
 
 
@@ -37,7 +38,8 @@ class Kept:
     than the one shown, a piece of it or the `other_side` of a line; its `part`; the words the
     sketch `says`; its more general `level` and what that leaves open, `known`, both empty where it
     is of none; the used things it said so of, `on`; the words of each statement that a review named
-    against it, `disagrees_with`; and the `entry` itself."""
+    against it, `disagrees_with`; whether another that says the same was contested; and the `entry`
+    itself."""
 
     thing: str
     piece: str
@@ -47,6 +49,7 @@ class Kept:
     known: str
     on: frozenset[str]
     disagrees_with: frozenset[str]
+    also_contested: bool
     other_side: bool
     entry: Mapping[str, Any]
 
@@ -110,6 +113,7 @@ def _line(line: Line, offers: Offers) -> dict[str, Any]:
         **({LEVEL: line.level, KNOWN: line.known} if line.level else {}),
         SAYS: line.words,
         **({DISAGREES_WITH: against} if against else {}),
+        **({ALSO_CONTESTED: True} if line.also_contested else {}),
         **({brought.SURE: brought.sure_data(line.said.sure)} if line.said.sure else {}),
     }
 
@@ -155,6 +159,7 @@ def _lines(value: object, thing: str) -> tuple[Kept, ...]:
             known=_text(each, KNOWN),
             on=frozenset(map(str, as_list(each.get(ON)))),
             disagrees_with=frozenset(map(str, as_list(each.get(DISAGREES_WITH)))),
+            also_contested=each.get(ALSO_CONTESTED) is True,
             other_side=each.get(OTHER_SIDE) is True,
             entry=each,
         )

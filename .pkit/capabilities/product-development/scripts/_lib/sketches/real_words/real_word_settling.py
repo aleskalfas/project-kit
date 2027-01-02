@@ -3,9 +3,9 @@ real thing in it (product-development DEC-020 point 5; DEC-021 point 4). What co
 no naming, and the guide names beside it what answers the sketch's question. The person may drop any
 line, which is kept and told. Where sources disagree, both sides come. A sketch drawn again brings
 what the request before it did of that which still stands as it was given, says why the rest does
-not come, and keeps dropped what was. Where that model says neither what a thing was for nor
-anything of how it was, the request is refused with what is missing, which is written there
-first."""
+not come, and keeps dropped what was, where it is still offered as it was. Where that model says
+neither what a thing was for nor anything of how it was, the request is refused with what is
+missing, which is written there first."""
 
 from __future__ import annotations
 
@@ -136,8 +136,9 @@ def _number(entry: Mapping[str, Any]) -> int:
 @dataclass
 class _Chosen:
     """What is chosen for the element numbered `number`, of all that is offered of its real thing
-    for the models meant, `of`: the names of the lines `wanted` and `dropped`; and of each line the
-    request before this one brought that does not come again for itself, by its name, why."""
+    for the models meant, `of`: the names of the lines `wanted` and `dropped`; of each line the
+    request before this one brought that does not come again for itself, by its name, why; and of
+    each dropped before that is not offered as it was, why, `undropped`."""
 
     number: int
     element_id: str
@@ -146,6 +147,7 @@ class _Chosen:
     wanted: set[str]
     dropped: frozenset[str]
     not_again: dict[str, str]
+    undropped: tuple[str, ...]
 
 
 def _chosen(
@@ -170,17 +172,39 @@ def _chosen(
         was = None
     gone = {real_word_standing.name_of(each, research.field) for each in was.dropped} if was else ()
     dropped = {*given.without, *gone} - set(given.also)
-    again, not_again = _again(research, was, offers, meant, drawn) if was else (set[str](), {})
+    before = {each.thing for each in earlier.values()} - {thing_id}
+    again, not_again = (
+        _again(research, was, offers, meant, drawn, before) if was else (set[str](), {})
+    )
+    undropped = tuple(_undropped(research, was, offers, meant)) if was else ()
     wanted = {*(each.name for each in offers.by_itself(drawn)), *given.also, *again} - dropped
-    return _Chosen(number, element_id, meant, offers, wanted, frozenset(dropped), not_again)
+    return _Chosen(
+        number, element_id, meant, offers, wanted, frozenset(dropped), not_again, undropped
+    )
+
+
+def _undropped(research: Research, was: KeptOf, offers: Offers, meant: Of | None) -> Iterable[str]:
+    """Of each line the person dropped of the element `was`, that is not offered now as it was, why.
+    So what the field says in its stead is not taken for what they dropped."""
+    for each in was.dropped:
+        found = real_word_standing.offering(research, each, meant, offers)
+        if found.named(real_word_standing.name_of(each, research.field)) is None:
+            yield real_word_standing.lost(each, found, research.field) or ""
 
 
 def _again(
-    research: Research, was: KeptOf, offers: Offers, meant: Of | None, drawn: Collection[str]
+    research: Research,
+    was: KeptOf,
+    offers: Offers,
+    meant: Of | None,
+    drawn: Collection[str],
+    before: Collection[str],
 ) -> tuple[set[str], dict[str, str]]:
     """Which of the lines the element `was` given come again, by their names, and why each other
-    does not. What a thing acted on comes only where both are still `drawn`, and an other side only
-    with the line it stands against, which is the review's to say anew."""
+    does not. What a thing acted on, which came by itself since both were drawn as real `before`,
+    comes only where both are still `drawn` so; one the person named comes again all the same. An
+    other side comes only with the line it stands against, which is the review's to say anew."""
+    by_itself = {each.name for each in offers.by_itself(before)}
     again: set[str] = set()
     not_again: dict[str, str] = {}
     for each in was.lines:
@@ -191,8 +215,14 @@ def _again(
             not_again[name] = why or ""
         elif each.other_side:
             not_again[name] = f"{quoted(each.says)} stands against no line given now"
-        elif not line.on or not line.on.isdisjoint(drawn):
+        elif each.contested or name not in by_itself or not line.on or line.on & set(drawn):
             again.add(name)
+        else:
+            other = real_word_standing.named_things(line.on & set(before), research.field)
+            not_again[name] = (
+                f"{quoted(each.says)} came since the sketch showed {other} as real too, and it no "
+                f"longer does"
+            )
     return again, not_again
 
 
@@ -215,7 +245,9 @@ def _bring_other_sides(every: Sequence[_Chosen]) -> None:
 def _shows(chosen: _Chosen, line: Line) -> bool:
     """Whether the element of `chosen` shows the thing the `line` is of, which is offered there."""
     offers = chosen.offers
-    return offers.thing.id == line.thing.id and any(each.at == line.at for each in offers.lines)
+    return offers.thing.id == line.thing.id and any(
+        not each.at.isdisjoint(line.at) for each in offers.lines
+    )
 
 
 def _of_element(chosen: _Chosen, brought: Collection[str]) -> OfElement:
@@ -234,6 +266,7 @@ def _of_element(chosen: _Chosen, brought: Collection[str]) -> OfElement:
             for name, why in chosen.not_again.items()
             if name not in brought and name not in chosen.dropped
         ),
+        undropped=chosen.undropped,
     )
     if all(each.other_side or each.part in field_places.NAMING_PARTS for each in brings.lines):
         raise Refused(real_word_lines.too_little(brings))

@@ -543,6 +543,7 @@ def test_the_page_is_built_each_time_and_nothing_of_the_product_changes(
 ) -> None:
     opened: list[str] = []
     monkeypatch.setattr(webbrowser, "open", lambda at: bool(opened.append(at)) or True)
+    monkeypatch.setenv("BROWSER", "the-persons-own")  # Without a screen or one, none is opened.
     judged(here)
     before = snapshot(here.root)
     told = ok(here, "sketch_show", SKETCH, "--no-open")

@@ -37,12 +37,12 @@ def offering(research: Research, kept: Kept, meant: Of | None, offers: Offers) -
 def lost(kept: Kept, offers: Offers, field: Field) -> str | None:
     """Why the line `kept` does not stand among `offers` as it was given, None where it does."""
     said, name = quoted(kept.says), name_of(kept, field)
-    if name in offers.held_back:
+    line = offers.named(name)
+    if line is None and name in offers.held_back:
         return f"{said} rests on a passage that a reading says addresses an AI"
     why = next((why for each, why in offers.barred if each.name == name), None)
     if why is not None:
         return f"{said} may be brought no longer, since {why}"
-    line = offers.named(name)
     if line is None or bool(line.level) != bool(kept.level):
         return f"{said} is said there no longer"
     if line.contested and not kept.contested:
@@ -55,8 +55,8 @@ def _naming_lost(said: str, kept: Kept, line: Line, field: Field) -> str | None:
     `kept`, or that its review goes against that."""
     gone = kept.on - line.on
     if against := gone & line.contested_on:
-        return f"that {said} is said of {_named(against, field)} is contested now"
-    return f"{said} names {_named(gone, field)} no longer" if gone else None
+        return f"that {said} is said of {named_things(against, field)} is contested now"
+    return f"{said} names {named_things(gone, field)} no longer" if gone else None
 
 
 def _tie_lost(said: str, kept: Kept, line: Line) -> str | None:
@@ -67,7 +67,8 @@ def _tie_lost(said: str, kept: Kept, line: Line) -> str | None:
     return f"{said} is of {line.level}, and the tie to that is contested now"
 
 
-def _named(things: Iterable[str], field: Field) -> str:
+def named_things(things: Iterable[str], field: Field) -> str:
+    """The used `things`, each by its id, as prose names them."""
     return joined([field_place_lines.called(field.mention(each)) for each in sorted(things)])
 
 
