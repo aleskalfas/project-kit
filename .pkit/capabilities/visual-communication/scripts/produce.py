@@ -9,20 +9,25 @@
 # ]
 # ///
 """visual-communication capability — produce: make the pictures a program makes for a piece, and
-keep them (DEC-006 points 1 to 5, DEC-097 points 4 and 8).
+keep them (DEC-006 points 1 to 5, DEC-097 points 4 and 8, DEC-099 points 2 to 5).
 
-Two kinds of output are made so. The piece's `piece.yaml` declares one under
+Three kinds of output are made so. The piece's `piece.yaml` declares one under
 `produced.<output>`: the producer, the role each of its inputs reads, and the pixel size of
 each variant. And a component declares the picture of each drawing it shows, an SVG file whose
 colours a brand may change: the output is named by library, component and part, as
 `games.cover.scene`, its colours are the component's tokens, and its size follows from the
-widest frame the piece shows the drawing in.
+widest frame the piece shows the drawing in. So does a component of the piece that shows a 3D
+scene, a file of three.js code: its picture, `piece.home.view`, is made for each size the piece
+draws, and for each language where it draws a title, as `piece.home.view@en`.
 
 - **With the piece alone,** the command makes every picture the piece lacks or holds stale. It
   reads what the piece shows from its findings record, or computes its scenes where that is out
   of date. One it cannot make stops no other: it makes the rest, then names each it could
   not make. Render the piece again to see them.
 - **With an output too,** it makes that one, whether or not it is stale.
+- **With `--small`,** it draws the piece's 3D scenes, or the one the output names, small and
+  coarse, in seconds rather than minutes, into the clone's local folder `small/<piece>/`, for
+  whoever draws one to look at. It keeps nothing in the piece, so no page shows them.
 - **With `--drawing <file>`,** it shows a drawing alone, large and small, on a light ground and
   on a dark one, in the clone's local folder, and says what in the file breaks a rule. It needs
   no piece.
@@ -38,9 +43,11 @@ the producer's own output lie under the capability's local folder, never committ
 What the producer lost is kept in the record, in the seam's one form of loss (DEC-005
 point 9). The command prints each loss the piece does not accept under `accept-losses`,
 as a render prints a renderer's. A producer that reaches a service, or calls an outside
-program this machine lacks, is refused before it runs. Chrome draws the drawings: the one the
-configuration names under `browser`, or the first found. Where it cannot start, as inside some
-sandboxes, the command stops and says how to go on (DEC-024 points 6 and 8).
+program this machine lacks, is refused before it runs. Chrome draws the drawings and the 3D
+scenes: the one the configuration names under `browser`, or the first found. It draws a 3D scene
+on the graphics card, shut off from the network, with the files of three.js that `pkit visual
+fetch-three` keeps in the clone. Where it cannot start, as inside some sandboxes, the command
+stops and says how to go on (DEC-024 points 6 and 8).
 
 A final piece is refused (DEC-017 point 3). A draft with no lock yet is refused: run
 `pkit visual render <piece>` first. So is a published piece with no lock: set it back to
@@ -52,7 +59,7 @@ record and the configuration as they were before that output. Running it again g
 outputs not yet made.
 
 Usage:
-  pkit visual produce <piece> [<output>] [--location <path>]
+  pkit visual produce <piece> [<output>] [--small] [--location <path>]
   pkit visual produce --drawing <file>
 
 Exit codes:
@@ -76,6 +83,7 @@ sys.path.insert(0, str(_HERE))
 
 from _lib import (
     browser_choice,
+    browser_stop,
     checks,
     chromium,
     component_drawings,
@@ -84,6 +92,8 @@ from _lib import (
     drawing_sheet,
     framing,
     libraries,
+    made_scenes,
+    small_pictures,
     tokens,
 )
 from _lib import location as loc
@@ -92,7 +102,7 @@ from _lib.files import WriteFailed
 from _lib.findings import loss_said
 from _lib.plugins import drawing_declaration
 from _lib.root import project_root
-from _lib.shown_drawings import Needed
+from _lib.shown_drawings import Pictured
 
 
 def main() -> int:
@@ -109,6 +119,12 @@ def main() -> int:
         "without it, every picture the piece lacks or holds stale",
     )
     parser.add_argument(
+        "--small",
+        action="store_true",
+        help="draw the piece's 3D scenes small, in seconds, into the clone's local folder, to look "
+        "at while you draw them",
+    )
+    parser.add_argument(
         "--drawing",
         metavar="FILE",
         help="show this SVG drawing alone, large and small, on light and on dark",
@@ -120,6 +136,8 @@ def main() -> int:
     args = parser.parse_args()
     if (args.piece is None) == (args.drawing is None):
         parser.error("name a piece, or a drawing's file with `--drawing`, and not both")
+    if args.small and args.piece is None:
+        parser.error("`--small` draws a piece's 3D scenes: name the piece")
     root = project_root()
     try:
         if args.drawing is not None:
@@ -127,9 +145,10 @@ def main() -> int:
         where = loc.for_writing(root, args.location)
         for line in libraries.unplaced_said(libraries.Held(root, where.path)):
             print(line)
-        return _Run(root, where, args.piece).make(args.output)
+        run = _Run(root, where, args.piece)
+        return run.draw_small(args.output) if args.small else run.make(args.output)
     except chromium.Stopped as stop:
-        _print_stop(stop)
+        browser_stop.say(stop, "the pictures")
         return 1
     except (
         framing.Refused,
@@ -142,7 +161,7 @@ def main() -> int:
         print(f"error: {exc}", file=sys.stderr)
         stop = _stop_of(exc)
         if stop is not None:
-            _print_stop(stop)
+            browser_stop.say(stop, "the pictures")
         return 1
 
 
@@ -165,18 +184,42 @@ class _Run:
         unread = list(project.env.drawings_refused.values())
         if output is None:
             return self._make_wanting(project, shown, unread)
-        if output not in shown:
-            said = ", ".join(f"`{each}`" for each in shown) or "none"
-            raise framing.Refused(
-                f"the piece `{self.piece}` shows no drawing whose picture is `{output}`; those "
-                f"it shows: {'; '.join([said, *unread])}"
-            )
+        self._refuse_unshown(output, shown, unread)
         self._made(self._drawn(shown[output]))
         self._say_render(1)
         return 0
 
+    def draw_small(self, output: str | None) -> int:
+        """Draws the 3D scene whose picture is `output` small, or with none each the piece shows."""
+        project = self._project()
+        held = {
+            name: each
+            for name, each in self._shown(project).items()
+            if isinstance(each, made_scenes.Needed)
+        }
+        if output is not None:
+            self._refuse_unshown(output, held, ())
+        elif not held:
+            raise framing.Refused(f"the piece `{self.piece}` shows no 3D scene")
+        for name in held if output is None else [output]:
+            plan = drawing_outputs.plan(project, held[name])
+            for path in small_pictures.draw(self.root, plan, self._browser()):
+                print(f"drew {path.relative_to(self.root).as_posix()}")
+        return 0
+
+    def _refuse_unshown(
+        self, output: str, shown: Mapping[str, Pictured], unread: Sequence[str]
+    ) -> None:
+        if output in shown:
+            return
+        said = ", ".join(f"`{each}`" for each in shown) or "none"
+        raise framing.Refused(
+            f"the piece `{self.piece}` shows no drawing and no 3D scene whose picture is "
+            f"`{output}`; those it shows: {'; '.join([said, *unread])}"
+        )
+
     def _make_wanting(
-        self, project: pl.Project, shown: Mapping[str, Needed], unread: Sequence[str]
+        self, project: pl.Project, shown: Mapping[str, Pictured], unread: Sequence[str]
     ) -> int:
         """Makes every picture the piece lacks or holds stale. One that cannot be made stops no
         other, and is named at the end, as is each drawing that cannot be read, whose reasons
@@ -209,7 +252,7 @@ class _Run:
         for why in failed:
             print(f"error: {why}", file=sys.stderr)
         if stop is not None:
-            _print_stop(stop)
+            browser_stop.say(stop, "the pictures")
         return 1 if failed else 0
 
     def _say_render(self, made: int) -> None:
@@ -225,25 +268,33 @@ class _Run:
         except tokens.TokenError as exc:
             raise framing.Refused(f"the brand of `{self.piece}` cannot be read: {exc}") from exc
 
-    def _shown(self, project: pl.Project) -> dict[str, Needed]:
-        """Each drawing the piece shows, from its findings record while that holds, else from its
-        scenes computed now. A record names no drawing that cannot be read, so where a finding of
-        it may be on one, the scenes are computed, and the project's `Env` then keeps each
-        (`drawings_refused`)."""
+    def _shown(self, project: pl.Project) -> dict[str, Pictured]:
+        """Each drawing and 3D scene the piece shows, from its findings record while that holds,
+        else from its scenes computed now. A record names no drawing that cannot be read, so where
+        a finding of it may be on one, the scenes are computed, and the project's `Env` then keeps
+        each (`drawings_refused`). It keeps no letter of a title a 3D scene draws, only their hash,
+        so the scenes are computed for those too."""
         kept = checks.read_findings_record(self.root, project.held, project.piece)
-        if kept is None or any(each.code in drawing_files.UNREAD for each in kept.findings):
+        if (
+            kept is None
+            or any(each.code in drawing_files.UNREAD for each in kept.findings)
+            or any(isinstance(each, made_scenes.Needed) for each in kept.drawings.values())
+        ):
             kept = checks.computed_record(project)
         return kept.drawings
 
-    def _drawn(self, needed: Needed) -> framing.Produced:
+    def _drawn(self, needed: Pictured) -> framing.Produced:
         def planned() -> framing.Plan:
             return drawing_outputs.plan(self._project(), needed)
 
-        browser = chromium.find(browser_choice.browser_named(self.root))
-        [program] = drawing_declaration.DECLARATION["programs"]
         return framing.produce(
-            self.root, self.where, self.piece, needed.output, planned, {program: browser}
+            self.root, self.where, self.piece, needed.output, planned, self._browser()
         )
+
+    def _browser(self) -> dict[str, Path]:
+        """The browser that draws, by the name each producer of a component's pictures calls it."""
+        [program] = drawing_declaration.DECLARATION["programs"]
+        return {program: chromium.find(browser_choice.browser_named(self.root))}
 
     def _made(self, done: framing.Produced) -> None:
         """Says what was made of one output."""
@@ -281,31 +332,6 @@ def _show(root: Path, file: Path) -> int:
 def _stop_of(exc: BaseException) -> chromium.Stopped | None:
     """What stopped the browser, where that is why a producer's run was refused."""
     return exc.__cause__ if isinstance(exc.__cause__, chromium.Stopped) else None
-
-
-def _print_stop(stop: chromium.Stopped) -> None:
-    """What stopped the browser, and how to go on: a person runs the command, and an agent never
-    takes it out of a sandbox itself (DEC-024 points 6 and 8)."""
-    print(f"stopped: {stop}", file=sys.stderr)
-    if stop.as_root:
-        print(
-            "stopped: the browser runs as root, where it refuses to start with its own sandbox "
-            "on, and no command turns that sandbox off",
-            file=sys.stderr,
-        )
-    elif stop.sandbox:
-        print("stopped: a sandbox stopped the browser", file=sys.stderr)
-    print(
-        "go on: for a person: run the same command once on a machine with Chrome, outside any "
-        "sandbox, such as in your own terminal. It runs the clone's scripts as they stand, with "
-        "your rights",
-        file=sys.stderr,
-    )
-    print(
-        "for an agent: ask a person to run it, then read the pictures that run leaves. Never take "
-        "this command out of the sandbox yourself",
-        file=sys.stderr,
-    )
 
 
 if __name__ == "__main__":

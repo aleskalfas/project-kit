@@ -209,3 +209,9 @@ libraries:
     versions:
       1.0.0:
         released: false
+  tide-and-tower-brand:
+    source:
+      kind: project
+    versions:
+      1.0.0:
+        released: false

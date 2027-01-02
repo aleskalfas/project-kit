@@ -641,6 +641,13 @@ def _contrast_over_a_picture() -> None:
     assert contrast(PAPER, under_the_first, runs("figure/t", [run("pale"), run("ink")])) == []
 
 
+def _contrast_in_a_picture() -> None:
+    """A title a picture draws is painted in that picture, not in the text's own paint."""
+    title = painted("figure/t", "pale")
+    assert contrast(PAPER, title) != []
+    assert contrast(PAPER, {**title, "drawn-by": "figure/scene"}) == []
+
+
 def _contrast_over_nothing() -> None:
     assert contrast(painted("figure/t", "pale")) == []
     assert contrast(path("figure/sign", fill="pale", stroke="pale")) == []
@@ -724,6 +731,23 @@ def _contrast_on_a_shadow() -> None:
     for ink in ("pale", "ink"):
         word = painted("figure/t", ink)
         assert contrast(PAPER, cast, word) == contrast(PAPER, word)
+
+
+def _contrast_through_glass() -> None:
+    """A word on a box of glass is measured on the glass's plain colour, `paper`, whatever lies
+    behind it: a pale word falls short, and a dark one passes, over `ink` as over nothing."""
+    glass = {"blur": 24, "tint": colour(1, 0.1)}
+    plain_paper = COLOURED["paper"]
+    glazed = {
+        **COLOURED,
+        "paper": {key: {**each, "glass": glass} for key, each in plain_paper.items()},
+    }
+    behind = filled("figure/behind", "ink")
+    for ink in ("pale", "ink"):
+        plain = contrast(PAPER, painted("figure/t", ink))
+        shown = page(behind, PAPER, painted("figure/t", ink))
+        found = checks.drawn_contrast(shown, glazed, BOTH, FACES)
+        assert [tuple(f.extra.get("combinations", ())) for f in found] == plain
 
 
 def _letters_across_lines() -> None:
@@ -813,14 +837,16 @@ PLANTED: dict[tuple[str, str, int], Callable[[], None]] = {
     ("contrast-as-drawn", "measures", 2): _contrast_where_it_measures,
     ("contrast-as-drawn", "measures", 3): _contrast_fills,
     ("contrast-as-drawn", "leaves-out", 0): _contrast_over_a_picture,
-    ("contrast-as-drawn", "leaves-out", 1): _contrast_over_nothing,
-    ("contrast-as-drawn", "leaves-out", 2): _contrast_unknown_role,
-    ("contrast-as-drawn", "leaves-out", 3): _contrast_no_ink,
-    ("contrast-as-drawn", "leaves-out", 4): _contrast_off_the_middle,
-    ("contrast-as-drawn", "leaves-out", 5): _contrast_thin_fills,
-    ("contrast-as-drawn", "leaves-out", 6): _contrast_partly_over_a_picture_or_nothing,
-    ("contrast-as-drawn", "leaves-out", 7): _contrast_draws_nothing,
-    ("contrast-as-drawn", "leaves-out", 8): _contrast_on_a_shadow,
+    ("contrast-as-drawn", "leaves-out", 1): _contrast_in_a_picture,
+    ("contrast-as-drawn", "leaves-out", 2): _contrast_over_nothing,
+    ("contrast-as-drawn", "leaves-out", 3): _contrast_unknown_role,
+    ("contrast-as-drawn", "leaves-out", 4): _contrast_no_ink,
+    ("contrast-as-drawn", "leaves-out", 5): _contrast_off_the_middle,
+    ("contrast-as-drawn", "leaves-out", 6): _contrast_thin_fills,
+    ("contrast-as-drawn", "leaves-out", 7): _contrast_partly_over_a_picture_or_nothing,
+    ("contrast-as-drawn", "leaves-out", 8): _contrast_draws_nothing,
+    ("contrast-as-drawn", "leaves-out", 9): _contrast_on_a_shadow,
+    ("contrast-as-drawn", "leaves-out", 10): _contrast_through_glass,
     ("contrast-as-drawn", "states", 0): _contrast_unmeasured,
     ("letters-across-lines", "measures", 0): _letters_across_lines,
     ("letters-across-lines", "leaves-out", 0): _letters_of_two_texts,

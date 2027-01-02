@@ -21,3 +21,26 @@ pages:
       buttons:
         - {id: ask, concept: test-notation/person, label: Ask a person}
         - {id: wait, concept: test-notation/person, state: disabled, label: Wait}
+
+  - id: glass
+    layout: standard
+    main:
+      use: starter/form
+      fields:
+        - {id: reply, label: Your reply, value: We keep them together.}
+      buttons:
+        - {id: reply-send, fill: glass, label: Send}
+        - {id: reply-ask, fill: glass, concept: test-notation/person, label: Ask a person}
+
+  - id: glass-cards
+    layout: standard
+    main:
+      use: starter/list
+      item: {use: starter/card, fill: glass}
+      items:
+        - id: glass-plain
+          head: On glass
+          text:
+            - {text: Strong, style: strong}
+            - " where it matters, and plain for the rest."
+        - {id: glass-bar, bar: top, concept: test-notation/person, head: With a bar, text: Its bar in the family's line.}

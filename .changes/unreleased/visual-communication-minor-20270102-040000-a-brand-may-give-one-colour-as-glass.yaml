@@ -1,0 +1,17 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  A brand may give one colour as glass, which lets what lies behind a box show
+  through, blurred and tinted (#4454). The new shared role `family.glass` holds a
+  plain colour and, beside it, a `glass` with a `blur` and a see-through `tint`. The
+  starter's button takes it by its new option `fill: glass`, and the card by the new
+  word `glass` of its `fill`. A component of your own names the role as a box's fill.
+  Only the HTML page draws the glass, on a screen whose browser can blur. Print, forced
+  colours, the SVG and PDF files and written code show the plain colour, and the SVG
+  and PDF renderers and each code writer report that as a loss. The previews are SVG
+  files, so a piece that shows glass accepts that loss under `accept-losses`. The check
+  of contrast measures a text on the plain colour, so a reviewer judges it on the glass
+  itself. The check gives one new finding, `glass-alone`. No brand owes the role a
+  value: it defaults to `surface`, so a released brand and a piece draw as before.

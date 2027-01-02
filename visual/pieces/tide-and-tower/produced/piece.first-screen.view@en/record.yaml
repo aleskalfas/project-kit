@@ -1,0 +1,104 @@
+# Written by `pkit visual produce`, never by hand: what the picture was made from, its variants and its exposed points.
+pkit_schema: visual-communication:produced-record
+schema_version: 1
+fingerprint:
+  form: 1
+  hash: sha256
+  format: 1
+  value: 3763728c12b8585e254c36166568976f2c3f88894b0f61dc4fdcdca8595311c9
+  inputs:
+    - room: colour-scheme.dark
+      width: 1440.0
+      height: 1080.0
+      overhang: 672.0
+      sha256: e8ea4436aff1e848eb000f8997670ae1c4df4a363b88f4ac77910f5aaa98a6b3
+    - pixels: colour-scheme.dark+device.phone
+      width: 2572
+      height: 1950
+      sha256: 5c37ebb9efbfaaf5a44fb02878cd61b68cb3df687693cc8f6577579df01e3e3b
+    - pixels: colour-scheme.dark
+      width: 5568
+      height: 2160
+      sha256: 4f53730a681d28162466423dc12e33a106887aff5e9789ba3f40a0ce38110dbf
+    - room: colour-scheme.dark+device.phone
+      width: 390.0
+      height: 975.0
+      overhang: 448.0
+      sha256: 8ac2df1fd812fd3380a465b3634e0eaae281a0b72a9e8fb13cdea95771c6c23c
+    - value: accent
+      key: colour-scheme.dark
+      sha256: 1338a9b91e3b26fd10929fb2f0789bb6108778a15d45ad1519136c9b5c9e6bcb
+    - value: background
+      key: colour-scheme.dark
+      sha256: b7738f6afc8558645241783b78f44f1078cf542537f40a4048661dfa95093703
+    - value: family.blue.fill
+      key: colour-scheme.dark
+      sha256: 29def26df067a309bbc2398b4e405c02f58e42303256cf596c19ea2ad3ac0054
+    - value: family.green.line
+      key: colour-scheme.dark
+      sha256: 02e00d621ebb7d2d42c24a2c7401ce2d12bacb0f6d3dbb739b1c9a4464d5b576
+    - value: family.red.fill
+      key: colour-scheme.dark
+      sha256: 4df2c053b954c8936f1f949ce331bd401eafddcdd72d84578d96a867eec4c2fb
+    - value: text-primary
+      key: colour-scheme.dark
+      sha256: 44f9d98eb70db51779500413c48892b8106f07397bbd713eb313281ab995c7d3
+    - value: accent
+      key: colour-scheme.dark+device.phone
+      sha256: 1338a9b91e3b26fd10929fb2f0789bb6108778a15d45ad1519136c9b5c9e6bcb
+    - value: background
+      key: colour-scheme.dark+device.phone
+      sha256: b7738f6afc8558645241783b78f44f1078cf542537f40a4048661dfa95093703
+    - value: family.blue.fill
+      key: colour-scheme.dark+device.phone
+      sha256: 29def26df067a309bbc2398b4e405c02f58e42303256cf596c19ea2ad3ac0054
+    - value: family.green.line
+      key: colour-scheme.dark+device.phone
+      sha256: 02e00d621ebb7d2d42c24a2c7401ce2d12bacb0f6d3dbb739b1c9a4464d5b576
+    - value: family.red.fill
+      key: colour-scheme.dark+device.phone
+      sha256: 4df2c053b954c8936f1f949ce331bd401eafddcdd72d84578d96a867eec4c2fb
+    - value: text-primary
+      key: colour-scheme.dark+device.phone
+      sha256: 44f9d98eb70db51779500413c48892b8106f07397bbd713eb313281ab995c7d3
+    - model: shared/lighthouse/lighthouse.glb
+      sha256: 50cea5115762a73c56ef439bca5db1e9209972078fed8a0dacf729bdddd067fe
+    - model: shared/ship/ship.glb
+      sha256: 9b33854552452817cbf8b9bd56ce3e3c04413f833049e173aa2fe9c72173bfca
+    - plugin: made-scene
+      version: 1.0.0
+      sha256: 3562eb4b69aca449825c56b09503cf06c61557930e975d8628b0a417acd58ed2
+    - scene: piece.first-screen.view@en
+      sha256: 984d8f22af2c563fa055533b657f403b2977406659947231f87dae01e938000e
+    - title: colour-scheme.dark
+      sha256: 03a839224ed781f8ae168286bd65749b3004f9bd39027acc8aa7f285de6ab10a
+    - title: colour-scheme.dark+device.phone
+      sha256: bc84139517c71b297021dc44aa0946a2c992f29904ed760b11d3fc48bc35238a
+variants:
+  colour-scheme.dark:
+    file: colour-scheme.dark.jpg
+    pixels:
+      width: 5568
+      height: 2160
+    sha256: f8424390bbb33b9758047df11b551e4c46910c7b30f5bb263a130dab63166e14
+    title: Tide and Tower
+  colour-scheme.dark+device.phone:
+    file: colour-scheme.dark+device.phone.jpg
+    pixels:
+      width: 2572
+      height: 1950
+    sha256: 8ff94dad43ba6f96297b3acc92f26b1b631f34043cdc2241feebc8e19e9e7019
+    title: Tide and Tower
+combinations:
+  colour-scheme.dark: colour-scheme.dark
+  colour-scheme.dark+device.phone: colour-scheme.dark+device.phone
+points: {}
+losses: []
+recorded:
+  plugins:
+    made-scene: 1.0.0
+  programs:
+    chrome: Chrome/159.0.8154.113
+  machine: darwin arm64
+  time: '2027-01-02T05:00:07Z'
+  capability: 0.4.0

@@ -38,6 +38,8 @@ step works today, not what the step is, so nothing else of the step reads an SVG
   the island's level. Else it names nothing (DEC-045 point 1). The measure of islands is
   `islands`', which a browser's read takes too (DEC-054 point 2). The reads follow a group's
   move alone, so a page whose group does more fails (`_move_of`).
+- **A title a picture draws** (`drawn_titles`, DEC-099 point 3) paints no letter of its own, so no
+  read asks for its ink, and the caller's report names it.
 - **Strokes that meet.** Where a span's hidden ink lies where its characters drawn to join and
   the next line's both draw, and the next line's shows, it counts as shown for the threshold
   and the share, and as hidden for islands (`meets`, DEC-081). The strokes of each line are
@@ -70,7 +72,7 @@ from typing import Any
 import resvg_py
 from fontTools.ttLib import TTFont
 
-from _lib import meets, png
+from _lib import drawn_titles, meets, png
 from _lib.islands import FAINT, STRONG, Pixel, takes_an_island
 from _lib.viewing_browser import COVERED, CUT, NO_INK, OFF_THE_PAGE
 
@@ -478,7 +480,8 @@ class _Page:
         opacity or another transform on a group would read as a cover (DEC-045 point 1)."""
         for child in node:
             if child.tag == TEXT:
-                yield child, x, y
+                if drawn_titles.MARK not in child.attrib:  # a picture draws it, whatever it holds
+                    yield child, x, y
             elif child.tag == GROUP:
                 dx, dy = self._move_of(child)
                 yield from self._texts(child, x + dx, y + dy)

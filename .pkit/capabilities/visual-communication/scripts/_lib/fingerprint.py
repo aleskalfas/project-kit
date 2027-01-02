@@ -22,6 +22,11 @@ its *inputs*, and its value is the hash of them all:
   - a variant's pixel size: `{pixels: <variant key>, width, height}`;
   - a declaration of written code, by its name: `{code}`;
   - a drawing's file, by the output its picture is kept as: `{drawing}`;
+  - a 3D scene's file, by the output its picture is kept as: `{scene}`; a model it shows, by the
+    name the piece gives it: `{model}`, its `sha256` that of the model's own file, which a
+    large-file store's pointer holds too; the frame and the overhang a variant is made for:
+    `{room: <variant key>, width, height, overhang}`; and the letters of the title it draws:
+    `{title: <variant key>}`;
   - a brand's layers a code writer read, by the brand's name: `{layers}`, its `sha256`
     that of the document of layers' canonical text, aliases included (DEC-091 point 4).
 - **An input's `sha256`** is the hash of what was read: the file's reading, the part's or
@@ -45,6 +50,9 @@ from the fields an input names:
 - `drawing-record`, the record of a drawing's picture: the drawing's file; each colour its
   paints use, as the brand gives it, in each combination it serves; each variant's pixel size;
   and the producer's version. No record before it reads otherwise, so it takes no new form.
+- `scene-record`, the record of a 3D scene's picture (DEC-099 point 5): the 3D scene's file, each
+  model it shows, each role it names, as the brand gives it, in each combination it serves; each
+  variant's pixel size, frame, overhang and title's letters; and the producer's version.
 - `code-record`, written code's record: its declaration file, each value it wrote in each
   combination, the brand's layers where its writer reads them, and the code writer's
   version. A writer that reads no layers reads no such input, so a record it wrote verifies
@@ -297,10 +305,25 @@ def code_input(name: str, path: Path, format: int = FORMAT) -> Input:
 def drawing_input(output: str, path: Path) -> Input:
     """The file of a drawing, by the output its picture is kept as, so neither its library's
     version nor its name counts, only what it holds (DEC-006 point 5, "Values, not versions")."""
+    return _shown_file("drawing", output, path)
+
+
+def scene_input(output: str, path: Path) -> Input:
+    """The file of a 3D scene, by the output its picture is kept as."""
+    return _shown_file("scene", output, path)
+
+
+def _shown_file(kind: str, output: str, path: Path) -> Input:
     try:
-        return Input({"drawing": output}, sha256(path.read_bytes()))
+        return Input({kind: output}, sha256(path.read_bytes()))
     except OSError as exc:
         raise FingerprintError(f"{path} cannot be read: {exc.strerror or exc}") from exc
+
+
+def room_input(key: str, width: float, height: float, overhang: float) -> Input:
+    """The frame, in px, and the overhang at each side a 3D scene's variant is made for."""
+    identity = {"room": key, "width": width, "height": height, "overhang": overhang}
+    return Input(identity, sha256(canonical_bytes(identity)))
 
 
 def layers_input(brand: str, layers: Any) -> Input:
@@ -407,6 +430,14 @@ def describe(text: str, said: Naming = _by_label) -> str:
         return f"the declaration `{identity['code']}`"
     if "drawing" in identity:
         return f"the drawing's file, of `{identity['drawing']}`,"
+    if "scene" in identity:
+        return f"the 3D scene's file, of `{identity['scene']}`,"
+    if "model" in identity:
+        return f"the model `{identity['model']}`"
+    if "room" in identity:
+        return f"the frame or the overhang of the variant `{identity['room']}`"
+    if "title" in identity:
+        return f"the title the variant `{identity['title']}` draws"
     if "layers" in identity:
         return f"the layers of the brand `{identity['layers']}`"
     return text
@@ -564,6 +595,31 @@ def drawing_record_inputs(
     return inputs
 
 
+def scene_record_inputs(
+    *,
+    output: str,
+    scene: Path,
+    models: Mapping[str, str],
+    values: Mapping[tuple[str, str], Any],
+    pixels: Mapping[str, tuple[int, int]],
+    rooms: Mapping[str, tuple[float, float, float]],
+    titles: Mapping[str, str],
+    producer: tuple[str, str],
+    format: int = FORMAT,
+) -> list[Input]:
+    """The record of a 3D scene's picture (DEC-099 point 5). `models` gives each model's hash by
+    its name, and `rooms` and `titles` each variant's frame and overhang, and the hash of the
+    letters of the title it draws."""
+    inputs = [scene_input(output, scene)]
+    inputs.extend(Input({"model": name}, sha256) for name, sha256 in models.items())
+    inputs.extend(value_input(path, key, value) for (path, key), value in values.items())
+    inputs.extend(pixels_input(key, width, height) for key, (width, height) in pixels.items())
+    inputs.extend(room_input(key, *room) for key, room in rooms.items())
+    inputs.extend(Input({"title": key}, letters) for key, letters in titles.items())
+    inputs.append(plugin_input(*producer))
+    return inputs
+
+
 def code_record_inputs(
     *,
     name: str,
@@ -618,6 +674,7 @@ INPUT_SETS: Mapping[int, Mapping[str, Callable[..., list[Input]]]] = {
         "findings-key": findings_key_inputs,
         "produced-record": produced_record_inputs,
         "drawing-record": drawing_record_inputs,
+        "scene-record": scene_record_inputs,
         "code-record": code_record_inputs,
         "export": export_inputs,
         "library-version": library_version_inputs,

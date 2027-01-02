@@ -400,6 +400,7 @@ ADDED_ROLES = {
     "family.order.first": "family.neutral.fill",
     "family.order.last": "family.neutral.fill",
     "family.order.text": "family.neutral.text",
+    "family.glass": "surface",
     "type.title": "type.heading",
     "type.lead": "type.body",
 }
@@ -507,17 +508,17 @@ def test_each_reference_render_draws_on_the_foundations_being_built_as_on_their_
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The foundations being built add the size axis `device`, the roles `size.site`,
-    `size.line`, those of a run's sign and ground and an order's, the type of a page's title,
-    the lead type and their deck's tokens to their release 1.0.0, and the test brand 1.0.0
-    gives no size (DEC-021 points 2 and 9, DEC-022 point 3, DEC-035 point 4, DEC-036 point 3,
-    DEC-072 point 3). Their deck places its lead and its visual otherwise, stands a page's
-    ends by a margin of its own, and numbers its slides, which the comparison takes back
+    `size.line`, those of a run's sign and ground and an order's, the brand's glass, the type of
+    a page's title, the lead type and their deck's tokens to their release 1.0.0, and the test
+    brand 1.0.0 gives no size (DEC-021 points 2 and 9, DEC-022 point 3, DEC-035 point 4, DEC-036
+    point 3, DEC-072 point 3). Their deck places its lead and its visual otherwise, stands a
+    page's ends by a margin of its own, and numbers its slides, which the comparison takes back
     (`DECK_PLACES`, `DECK_NUMBER`; DEC-082 point 1). So each reference piece of a component the
-    starter's release holds, drawn with that release, draws on them as on their release,
-    byte for byte: each preview, but for the foundations' version they name, and its
-    values, but for the roles and the tokens they add. The starter being built reads roles
-    their release does not declare, and its web parts name the sizes, which that release
-    does not declare either."""
+    starter's release holds, drawn with that release, draws on them as on their release, byte
+    for byte: each preview, but for the foundations' version they name, and its values, but for
+    the roles and the tokens they add. The starter being built reads roles their release does
+    not declare, and its web parts name the sizes, which that release does not declare
+    either."""
     importable(monkeypatch, svg)
     root = reference_location(project(tmp_path))
     hold_shipped(root, "foundations", version="1.0.0")
@@ -1606,8 +1607,9 @@ def test_a_component_that_paints_from_its_family_places_one_sign_part(name: str)
     """A starter component whose parts paint from its instance's family takes one sign part,
     painted in the family's text, the member a brand makes legible (DEC-036 point 2). A
     component that shows its concept by its sign alone takes one too, and declares a family
-    of its own, so it draws only the sign of the concept it names. Any other component that
-    paints nothing from a family takes none."""
+    of its own, so it draws only the sign of the concept it names. A button's sign takes its
+    label's paint, which is the page's own text on glass (DEC-100 point 2). Any other component
+    that paints nothing from a family takes none."""
     component = COMPONENTS[name]
     signs = sign_parts(component)
     if name not in SIGNED:
@@ -1617,7 +1619,11 @@ def test_a_component_that_paints_from_its_family_places_one_sign_part(name: str)
         assert not family_paints(component), name
         assert component.get("colour"), name
     assert len(signs) == 1, (name, signs)
-    assert component["parts"][signs[0]]["sign"] == {"fill": ":colour.text"}, name
+    fill = component["parts"][signs[0]]["sign"]["fill"]
+    if name == "button":
+        assert fill == {"by": "fill", "family": ":colour.text", "glass": "text-primary"}
+    else:
+        assert fill == ":colour.text", name
 
 
 @pytest.mark.parametrize("name", sorted(COMPONENTS))

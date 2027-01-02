@@ -83,6 +83,11 @@ smallest-text:
   screen: 11
   room: "=:page-height / 35"
 
+# A deck is opened from its folder and read in order, and no page embeds it, so its current
+# copy carries its position in its series, as its numbered exports do, and a folder of
+# decks sorts in reading order (DEC-085 point 3).
+copy-carries-position: true
+
 # The forms a page takes. Each layout declares the slots a page in it fills, and holds the
 # deck's own drawing of it, the layout's default. Each part that places a slot is named
 # after that slot.

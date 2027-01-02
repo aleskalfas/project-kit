@@ -66,6 +66,10 @@
           },
           "sha256": {
             "$ref": "defs.schema.json#/$defs/sha256"
+          },
+          "title": {
+            "description": "The words of the title the variant draws, where a 3D scene draws one (DEC-099 point 3): a page whose title says other words shows its text in place of the picture.",
+            "type": "string"
           }
         }
       },

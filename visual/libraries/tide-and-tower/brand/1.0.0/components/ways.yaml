@@ -1,0 +1,46 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+status: experimental
+about: >-
+  The ways on from a page that opens on a picture: a few short labels in one row on a pill of
+  the brand's glass. It is as tall as the mark it stands across from, and as wide as its labels.
+
+fields:
+  type: object
+  required: [first, second]
+  properties:
+    first:
+      type: string
+      description: The first way on, in a few words.
+      x-pkit-prose: true
+    second:
+      type: string
+      description: The second way on, in a few words.
+      x-pkit-prose: true
+
+parts:
+  shadow:
+    box: {shadow: stroke.shadow, rx: "=:height / 2"}
+    width: "=:width"
+    height: "=:height"
+  glass:
+    box: {fill: family.glass, stroke: line, stroke-width: "=@stroke.thin", rx: "=:height / 2"}
+    width: "=:width"
+    height: "=:height"
+  sheen:
+    use: tide-and-tower-brand/sheen
+    width: "=:width"
+    height: "=:height"
+  first:
+    text: {content: first, style: type.strong, fill: text-primary}
+    x: "=@space.3"
+    y: "=(:height - first.height) / 2"
+  second:
+    text: {content: second, style: type.strong, fill: text-primary}
+    x: "=first.right + @space.3 + @space.1"
+    y: "=(:height - second.height) / 2"
+
+preferred:
+  width: "=second.right + @space.3"
+  height: "=@space.4 + @space.1"

@@ -55,6 +55,7 @@ from _lib import (
     files,
     layout,
     libraries,
+    made_scenes,
     notations,
     pictures,
     places,
@@ -284,6 +285,8 @@ def _named_findings(
         for part in component.parts.values():
             if part.kind != "image" or "file" not in part.props:
                 continue
+            if made_scenes.names_scene(part.props["file"]):
+                continue  # a library shows none, which the component's own reading says
             judge = reader.judge
             if component_drawings.names_drawing(part.props["file"]):
                 judge = partial(drawing_files.judge, reader)

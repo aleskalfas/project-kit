@@ -8,7 +8,7 @@ about: >-
   A box with rounded corners that holds a head, a tag and a text, each where the content
   gives it, one under another. It is as wide as it is given, and as tall as what it
   holds. Plain, it lies on the surface; tinted, on its colour family's fill, its text in
-  the family's text. A bar along its top or its left side may mark it in the family's
+  the family's text; of glass, on the brand's glass, and the rest as plain. A bar along its top or its left side may mark it in the family's
   line. Where its concept has a sign, the sign stands at the end of its head's row, or of
   its first row where it has no head, and a run of its text that names a concept with a
   sign starts with that sign.
@@ -32,8 +32,9 @@ fields:
       x-pkit-runs: [plain, strong]
 
 options:
-  # What the card lies on: the surface, or its colour family's fill.
-  fill: [plain, tint]
+  # What the card lies on: the surface, its colour family's fill, or the brand's one glass
+  # (DEC-100 point 2), which a brand that gives none draws as any surface.
+  fill: [plain, tint, glass]
   # A bar in the family's line along one side, or none.
   bar: [none, top, left]
 
@@ -80,8 +81,8 @@ parts:
   box:
     lies-over: [bar-left]
     box:
-      fill: {by: fill, plain: surface, tint: ":colour.fill"}
-      stroke: {by: fill, plain: line, tint: ":colour.line"}
+      fill: {by: fill, plain: surface, tint: ":colour.fill", glass: family.glass}
+      stroke: {by: fill, plain: line, tint: ":colour.line", glass: line}
       stroke-width: "=@starter.edge"
       rx: "=@starter.corner"
     x: "=side-bar"
@@ -111,7 +112,7 @@ parts:
     text:
       content: head
       style: starter.type.head
-      fill: {by: fill, plain: text-primary, tint: ":colour.text"}
+      fill: {by: fill, plain: text-primary, tint: ":colour.text", glass: text-primary}
     x: "=left"
     y: "=top"
     width: "=inner - sign.width - min(sign.width, @space.2)"
@@ -131,8 +132,8 @@ parts:
       style: {by: text, plain: type.body, strong: starter.type.strong}
       fill:
         by: text
-        plain: {by: fill, plain: text-secondary, tint: ":colour.text"}
-        strong: {by: fill, plain: text-primary, tint: ":colour.text"}
+        plain: {by: fill, plain: text-secondary, tint: ":colour.text", glass: text-secondary}
+        strong: {by: fill, plain: text-primary, tint: ":colour.text", glass: text-primary}
       sign: true
     x: "=left"
     y: "=tag.bottom + min(max(head.height, tag.height), text.height, @space.2)"

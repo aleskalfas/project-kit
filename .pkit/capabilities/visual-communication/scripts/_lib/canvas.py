@@ -47,6 +47,8 @@ says what it draws.
   brand gives its role in the combination drawn (`svg_shadows`). A box that names one and has
   neither fill nor stroke draws its shadow alone. Under a reader's forced colours a rule hides
   it.
+- **A box of glass** (DEC-100 point 3) is drawn in its plain colour, and reported, by a renderer
+  whose declaration does not say its medium draws glass.
 - **Fonts** are embedded as `@font-face` from the brand's committed files, never the
   machine's: each family's file subset to the characters the page draws in it. A family's
   name is written as a CSS string (`css_string`), so no name a brand gives can end the
@@ -104,7 +106,7 @@ from typing import Any
 from fontTools import subset
 from fontTools.ttLib import TTFont
 
-from _lib import gradient_laying, shadow_laying
+from _lib import drawn_titles, glass_losses, gradient_laying, shadow_laying
 from _lib.env import UnreadableFont
 from _lib.gradient_laying import Laid
 from _lib.held_pictures import Pictures
@@ -134,6 +136,10 @@ KAPPA = 0.5522847498307936
 #: How long an arrowhead is, from its base to its tip, in widths of its line's stroke, and
 #: how wide its base is.
 HEAD = 5.0
+
+#: The start of the id of a clip at the page's edge, which its number ends: a page defines one
+#: where a picture runs past it.
+PAGE_CLIP = "pkit-page-"
 
 #: The scene's own resolution, 1/100 px: the least length a line keeps of a leg its
 #: arrowhead is longer than, so the head still points along the leg, and the least radius
@@ -585,6 +591,15 @@ class Canvas:
         self._shown = Pictures()
         # What the shadows the page draws point at.
         self._cast = Shadows()
+        # Where the group drawn now stands on its page; and the clip at the page's edge a picture
+        # that runs past its frame takes, by where its group stands (DEC-099 point 4).
+        self._origin = (0.0, 0.0)
+        self._clips_at: dict[tuple[float, float], str] = {}
+
+    def _shown_in_each(self) -> Sequence[Mapping[str, seam.Shown]]:
+        """The picture each image shows in each combination the file holds: one here, and each of
+        a subclass's."""
+        return [self.pictures]
 
     def _lose(self, what: str, did: str, why: str) -> None:
         loss = seam.Loss(self.declaration["name"], what, did, why)
@@ -594,6 +609,8 @@ class Canvas:
     # -- a page
 
     def page(self, element: Mapping[str, Any]) -> str:
+        self._clips_at = {}
+        self._origin = (0.0, 0.0)
         self._faces = {}
         self._arrows = {}
         self._gradients = {}
@@ -626,9 +643,27 @@ class Canvas:
         style = f"<style>{self._font_faces()}text{{white-space:pre}}{hidden}</style>"
         defs = f"{style}{self._rules()}{self._arrow_markers()}{self._gradient_definitions()}"
         defs += self._cast.definitions()
+        defs += self._page_clips(width, height)
         often, body = self._shown.written(body)
         defs += often
         return f"<svg {head}><defs>{defs}</defs><g {group}>{body}</g></svg>\n"
+
+    def _clip_at_page(self) -> str | None:
+        """The clip at the page's edge, for a picture of the group drawn now."""
+        held = self._clips_at.setdefault(self._origin, f"{PAGE_CLIP}{len(self._clips_at) + 1}")
+        return f"url(#{held})"
+
+    def _page_clips(self, width: str, height: str) -> str:
+        """Each clip at the edge of a page of `width` and `height` its pictures take, a rectangle
+        in their own group's coordinates."""
+        return "".join(
+            f'<clipPath id="{held}"><rect '
+            + attribute_text(
+                [("x", number(-x)), ("y", number(-y)), ("width", width), ("height", height)]
+            )
+            + "/></clipPath>"
+            for (x, y), held in self._clips_at.items()
+        )
 
     def _rules(self) -> str:
         """What the page's `<defs>` holds after its style, before its arrowheads: nothing here.
@@ -647,8 +682,11 @@ class Canvas:
     # -- the primitives
 
     def _group(self, element: Mapping[str, Any]) -> str:
-        inner = "".join(self._element(child) for child in element.get("children", []))
         x, y = float(element.get("x", 0)), float(element.get("y", 0))
+        around = self._origin
+        self._origin = (around[0] + x, around[1] + y)
+        inner = "".join(self._element(child) for child in element.get("children", []))
+        self._origin = around
         moved = f"translate({number(x)},{number(y)})" if x or y else None
         attributes = attribute_text(
             [
@@ -735,8 +773,13 @@ class Canvas:
 
     def _box(self, element: Mapping[str, Any]) -> str:
         shadow = self._shadow(element)
-        if shadow_laying.alone(element):
-            return shadow
+        return shadow if shadow_laying.alone(element) else f"{shadow}{self._rect(element)}"
+
+    def _rect(self, element: Mapping[str, Any], *marks: tuple[str, Any]) -> str:
+        """A box without its shadow, its element carrying `marks` beside its own attributes."""
+        said = glass_losses.why(element, self.every_colours, self.declaration)
+        if said is not None:
+            self._lose(element["id"], seam.APPROXIMATED, said)
         x, y, width, height = box_frame(element)
         rx = element.get("rx")
         attributes = attribute_text(
@@ -749,9 +792,10 @@ class Canvas:
                 ("rx", number(rx) if rx else None),
                 *self._fill(element),
                 *self._stroke(element, gradient_laying.edge_of),
+                *marks,
             ]
         )
-        return f"{shadow}<rect {attributes}/>"
+        return f"<rect {attributes}/>"
 
     def _ellipse(self, element: Mapping[str, Any]) -> str:
         width, height = float(element["width"]), float(element["height"])
@@ -861,6 +905,11 @@ class Canvas:
         return found
 
     def _text(self, element: Mapping[str, Any]) -> str:
+        """A text, its letters painted unless a picture the page shows draws them (DEC-099 point
+        3)."""
+        picture = drawn_titles.picture_of(element, self._shown_in_each())
+        if picture is not None:
+            element = drawn_titles.unpainted(element)
         x, width = float(element["x"]), float(element["width"])
         anchor = element.get("text-anchor", "start")
         before = ANCHORED.get(anchor, 0.0)
@@ -890,6 +939,7 @@ class Canvas:
         attributes = attribute_text(
             [
                 ("data-id", element["id"]),
+                (drawn_titles.MARK, picture),
                 ("xml:space", "preserve"),
                 ("font-family", font_families(first)),
                 ("font-size", number(first.get("font-size", 0))),
@@ -1001,7 +1051,10 @@ class Canvas:
         self, element: Mapping[str, Any], shown: seam.Shown, *more: tuple[str, Any]
     ) -> str:
         """An image drawn as the picture `shown`, which the file holds whole, once however many
-        places show it (`held_pictures`), with `more` attributes after its trace id."""
+        places show it (`held_pictures`), with `more` attributes after its trace id. One that runs
+        past its frame is drawn as wide as it is, and the page clips it (`drawn_titles`)."""
+        clip = self._clip_at_page() if drawn_titles.runs_past(element) else None
+        element = drawn_titles.spread(element)
         attributes = [
             ("data-id", element["id"]),
             *more,
@@ -1009,6 +1062,7 @@ class Canvas:
             ("y", number(element["y"])),
             ("width", number(element["width"])),
             ("height", number(element["height"])),
+            ("clip-path", clip),
         ]
         return self._shown.placed(shown, attributes, element.get("preserveAspectRatio"))
 
