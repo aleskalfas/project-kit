@@ -289,7 +289,7 @@ Each web part fits every size the brand gives: a desktop, a tablet, a phone and 
 
 - **Form:** a head and a text beside a picture, on the page's background or on its family's fill. On a desktop the words and the picture stand side by side, the picture taking the width the text leaves. On a tablet and a phone the picture stands under the text, across the whole width.
 - **Source:** the U.S. Web Design System's media block, a picture beside a text.
-- **Fields:** `head`, `text` and `picture`, each optional. `picture` names a picture file of the piece, by its bare name, such as `screen.png`, or one of an asset folder, such as `product/Screen.png`. A section that names none draws its words alone, at the start.
+- **Fields:** `head`, `text` and `picture`, each optional. `picture` names a picture file of the piece, by its bare name, such as `screen.png`, or one of an asset folder, such as `product/Screen.png` (the capability's [`files.md`, under *Asset folders*](../../files.md#asset-folders)). A section that names none draws its words alone, at the start.
 - **Options:**
   - `fill`: `plain`, the default, or `tint`, as a header's.
   - `side`: `right`, the default, stands the picture to the right of the text on a desktop; `left` stands it to the left.

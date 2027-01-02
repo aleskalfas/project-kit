@@ -751,7 +751,7 @@ caption: The flow.
 - **A page of a top whose layouts are its pages' forms** is a mapping in the list the top marks as holding its pages, `slides` for the foundations' `deck`. It names one of the top's layouts with `layout`, and holds that layout's slots and the reserved keys, nothing else: `{id: cover, layout: cover, title: Building with AI}`. Or it names the component that draws it with `use`, and its other keys are that component's. Every page names one or the other, and none takes a layout by default (DEC-010 point 5). How a layout declares its slots is in *Components*.
 - **A catalogue's list,** the list the top marks as its catalogue's, `components` for the foundations' `catalogue`, holds the components the catalogue draws. What its items and its component field give is in [A catalogue's cases](#a-catalogues-cases).
 - **`use: piece/<name>`** names a local component, `components/<name>.yaml` in the piece's folder.
-- **A picture file** of the piece is named by its bare name, in a field an image shows, such as `photo: team.jpg` ([Picture files](#picture-files)), and one of an asset folder by its asset's name, such as `photo: product/Logo@2x.png`. Each language names its own file, as it gives its own text. A picture every language shows is named in each content file.
+- **A picture file** of the piece is named by its bare name, in a field an image shows, such as `photo: team.jpg` ([Picture files](#picture-files)), and one of an asset folder by its asset's name ([Asset folders](#asset-folders)). Each language names its own file, as it gives its own text. A picture every language shows is named in each content file.
 - **An option** takes one word from the list the component declares, such as `spacing: wide` on `tests/steps`. An option that names an item takes `{item: <id>}`, or `{item: <id>, point: <name>}` for a point the item exposes.
 - **A tie's ends.** In a list of ties, every item is a tie, and gives both of its list's end fields (DEC-011 points 1 to 3). Each takes the shape of an option that names an item: `{item: <key path>}`, or `{item: <key path>, point: <name>}`. The *key path* starts at a field of the mapping that holds the tie's list. It names each field that leads to the item, joined by `.`, and in each list the item by its id, as `[<id>]`. It writes the keys the content file writes, so a component that passes a list on under another name changes nothing in it. `right[groups].groups[project-management].items[doc-check]` names an item of a list inside a component that the list `right` holds. An end never names a tie, the two ends never name one item, and neither leads through the other. An end's quotes in a flow mapping are in *Components*.
 - **`state`** names a state the component declares, such as `state: marked`.
@@ -918,7 +918,7 @@ What the check finds about a series is in *What the check reports*.
 
 ## Picture files
 
-A *picture file* is a PNG or a JPEG file in the `pictures/` folder of a piece, or of a library's version (DEC-025 point 2). An image shows a piece's file by the name a field of the content gives ([Content files](#content-files)). It shows a version's file by the name its component gives, the same in every mode and under every brand (DEC-025 point 3). A local component's name finds a file of the piece. How an image names either is in *Components*. A brand's picture role names one too ([Picture roles](#picture-roles)). An SVG file there is no picture file but a drawing ([Drawings](#drawings)). What the check and a release report of a picture file is under *Picture files* in *What the check reports*.
+A *picture file* is a PNG or a JPEG file in the `pictures/` folder of a piece, or of a library's version, or in an asset folder (DEC-025 point 2, DEC-101 point 2). An image shows a piece's file by the name a field of the content gives ([Content files](#content-files)). It shows a version's file by the name its component gives, the same in every mode and under every brand (DEC-025 point 3). A local component's name finds a file of the piece, or of an asset folder. How an image names either is in *Components*. A brand's picture role names one too ([Picture roles](#picture-roles)). An SVG file in one of them is no picture file but a drawing ([Drawings](#drawings)). What the check and a release report of a picture file is under *Picture files* in *What the check reports*.
 
 ### How a name finds its file
 
@@ -927,7 +927,7 @@ A *picture file* is a PNG or a JPEG file in the `pictures/` folder of a piece, o
 - **No symbolic link.** A name that finds one fails, since a link may lead out of the folder, or to a file another clone lacks.
 - **Its own bytes, committed.** A file git hands to a large-file store, by the attribute `filter=lfs`, is no picture. Nor is a store's pointer that lies in a picture's place. The engine reads no store.
 
-**From an asset folder** ([Asset folders](#asset-folders)), a field of the content, or an image of the piece's own component, names a picture by its asset's name, which holds a `/`: `product/screens/Logo@2x.png` (DEC-101 point 2). The folders in the name and its capitals are the owner's, an extension in capitals among them. The other rules above hold there too: the exact name, no file git ignores, no link, and no large-file store. So do the encodings below.
+**From an asset folder,** a field of the content, or an image of the piece's own component, names a picture by its asset's name ([Asset folders](#asset-folders)). Its extension may be in capitals, since the name is its owner's (DEC-101 point 2). The other rules above hold there too: the exact name, no file git ignores, no link, and no large-file store. So do the encodings below.
 
 ### The encodings read
 
@@ -957,7 +957,7 @@ A file cut short or damaged cannot be read, and fails too. Save it again as a PN
 A *drawing* is one SVG file of an emblem or a scene, in the `pictures/` folder of a library's version or of a piece, or in an asset folder, that a component shows (DEC-097, DEC-101 point 2). It is drawn once, in colours the file names, and any brand may give one of those colours another value. Chrome makes a picture of it for each set of colours, which every output shows (*A drawing's output* in *What is made from a piece*).
 
 - **A component names it** in an image part, `image: {file: cover.svg}` (*Primitives* in *Components*). A field of the content names none yet, and neither does a brand's picture role.
-- **It is found as a picture file is** ([How a name finds its file](#how-a-name-finds-its-file)), by a bare name that ends `.svg`. A piece's own component may show one of an asset folder too, by its asset's name, such as `product/Emblem.svg` ([Asset folders](#asset-folders)).
+- **It is found as a picture file is** ([How a name finds its file](#how-a-name-finds-its-file)), by a bare name that ends `.svg`. A piece's own component names one of an asset folder by its asset's name ([Asset folders](#asset-folders)).
 - **It is shown whole.** A picture is never cropped, so draw a cover once for each proportion, such as a slide and a poster.
 
 ### What a drawing's file holds
