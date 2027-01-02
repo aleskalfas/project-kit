@@ -4,10 +4,46 @@
     "$description": "The dark scheme: the light scheme's greys read from the other end, a near-black page and near-white text, and each hue a lighter step, so every pair the light scheme keeps legible stays legible.",
     "$type": "color",
     "paper": {
-      "$value": "{palette.grey.900}"
+      "$description": "The dark page: a deep blue beside the window, near-black on its far side.",
+      "$value": "{palette.grey.860}",
+      "$extensions": {
+        "pkit.visual-communication": {
+          "gradient": {
+            "angle": 90,
+            "stops": [
+              {
+                "color": "{palette.grey.830}",
+                "position": 0
+              },
+              {
+                "color": "{palette.grey.890}",
+                "position": 1
+              }
+            ]
+          }
+        }
+      }
     },
     "raised": {
-      "$value": "{palette.grey.800}"
+      "$description": "A card in dark, lit at its near corner: lighter than its page and its tray, since a shadow alone hardly shows on a dark page.",
+      "$value": "{palette.grey.775}",
+      "$extensions": {
+        "pkit.visual-communication": {
+          "gradient": {
+            "angle": 115,
+            "stops": [
+              {
+                "color": "{palette.grey.755}",
+                "position": 0
+              },
+              {
+                "color": "{palette.grey.790}",
+                "position": 1
+              }
+            ]
+          }
+        }
+      }
     },
     "ink": {
       "$value": "{palette.grey.50}"
@@ -16,7 +52,8 @@
       "$value": "{palette.grey.400}"
     },
     "rule": {
-      "$value": "{palette.grey.700}"
+      "$description": "A dim blue-grey edge.",
+      "$value": "{palette.grey.720}"
     },
     "accent": {
       "$value": "{palette.blue.400}"
@@ -34,20 +71,58 @@
       "$value": "{palette.blue.100}"
     },
     "order": {
-      "$description": "The two ends of an order's steps in the dark scheme: a grey lighter than the page, the furthest from it that the near-white text still holds 5 to 1 on, and a grey just above the page, 1.4 to 1 off it.",
+      "$description": "The two ends in dark, each lit from the window's side: a grey well above the page, on which the near-white text holds 5 to 1, and a grey just above it.",
       "first": {
-        "$value": "{palette.grey.550}"
+        "$description": "The first end.",
+        "$value": "{palette.grey.555}",
+        "$extensions": {
+          "pkit.visual-communication": {
+            "gradient": {
+              "angle": 115,
+              "stops": [
+                {
+                  "color": "{palette.grey.555}",
+                  "position": 0
+                },
+                {
+                  "color": "{palette.grey.565}",
+                  "position": 1
+                }
+              ]
+            }
+          }
+        }
       },
       "last": {
-        "$value": "{palette.grey.750}"
+        "$description": "The last end.",
+        "$value": "{palette.grey.740}"
       }
     },
     "blue": {
       "fill": {
-        "$value": "{palette.blue.900}"
+        "$description": "The hue's tint, lit from the window's side as a card is: lighter at its near corner.",
+        "$value": "{palette.blue.860}",
+        "$extensions": {
+          "pkit.visual-communication": {
+            "gradient": {
+              "angle": 115,
+              "stops": [
+                {
+                  "color": "{palette.blue.840}",
+                  "position": 0
+                },
+                {
+                  "color": "{palette.blue.880}",
+                  "position": 1
+                }
+              ]
+            }
+          }
+        }
       },
       "line": {
-        "$value": "{palette.blue.400}"
+        "$description": "The edge of the hue's tint, and a bar or a mark in the hue.",
+        "$value": "{palette.blue.450}"
       },
       "text": {
         "$value": "{palette.blue.100}"
@@ -57,14 +132,37 @@
       },
       "strong-text": {
         "$value": "{palette.blue.50}"
+      },
+      "strong-fill": {
+        "$description": "The hue's fill at high contrast: plain, since no light shows there, and deep enough for the strongest text.",
+        "$value": "{palette.blue.900}"
       }
     },
     "green": {
       "fill": {
-        "$value": "{palette.green.900}"
+        "$description": "The hue's tint, lit from the window's side as a card is: lighter at its near corner.",
+        "$value": "{palette.green.860}",
+        "$extensions": {
+          "pkit.visual-communication": {
+            "gradient": {
+              "angle": 115,
+              "stops": [
+                {
+                  "color": "{palette.green.840}",
+                  "position": 0
+                },
+                {
+                  "color": "{palette.green.880}",
+                  "position": 1
+                }
+              ]
+            }
+          }
+        }
       },
       "line": {
-        "$value": "{palette.green.400}"
+        "$description": "The edge of the hue's tint, and a bar or a mark in the hue.",
+        "$value": "{palette.green.450}"
       },
       "text": {
         "$value": "{palette.green.100}"
@@ -74,14 +172,37 @@
       },
       "strong-text": {
         "$value": "{palette.green.50}"
+      },
+      "strong-fill": {
+        "$description": "The hue's fill at high contrast: plain, since no light shows there, and deep enough for the strongest text.",
+        "$value": "{palette.green.900}"
       }
     },
     "orange": {
       "fill": {
-        "$value": "{palette.orange.900}"
+        "$description": "The hue's tint, lit from the window's side as a card is: lighter at its near corner.",
+        "$value": "{palette.orange.860}",
+        "$extensions": {
+          "pkit.visual-communication": {
+            "gradient": {
+              "angle": 115,
+              "stops": [
+                {
+                  "color": "{palette.orange.840}",
+                  "position": 0
+                },
+                {
+                  "color": "{palette.orange.880}",
+                  "position": 1
+                }
+              ]
+            }
+          }
+        }
       },
       "line": {
-        "$value": "{palette.orange.400}"
+        "$description": "The edge of the hue's tint, and a bar or a mark in the hue.",
+        "$value": "{palette.orange.450}"
       },
       "text": {
         "$value": "{palette.orange.100}"
@@ -91,14 +212,37 @@
       },
       "strong-text": {
         "$value": "{palette.orange.50}"
+      },
+      "strong-fill": {
+        "$description": "The hue's fill at high contrast: plain, since no light shows there, and deep enough for the strongest text.",
+        "$value": "{palette.orange.900}"
       }
     },
     "purple": {
       "fill": {
-        "$value": "{palette.purple.900}"
+        "$description": "The hue's tint, lit from the window's side as a card is: lighter at its near corner.",
+        "$value": "{palette.purple.860}",
+        "$extensions": {
+          "pkit.visual-communication": {
+            "gradient": {
+              "angle": 115,
+              "stops": [
+                {
+                  "color": "{palette.purple.840}",
+                  "position": 0
+                },
+                {
+                  "color": "{palette.purple.880}",
+                  "position": 1
+                }
+              ]
+            }
+          }
+        }
       },
       "line": {
-        "$value": "{palette.purple.400}"
+        "$description": "The edge of the hue's tint, and a bar or a mark in the hue.",
+        "$value": "{palette.purple.450}"
       },
       "text": {
         "$value": "{palette.purple.100}"
@@ -108,14 +252,37 @@
       },
       "strong-text": {
         "$value": "{palette.purple.50}"
+      },
+      "strong-fill": {
+        "$description": "The hue's fill at high contrast: plain, since no light shows there, and deep enough for the strongest text.",
+        "$value": "{palette.purple.900}"
       }
     },
     "red": {
       "fill": {
-        "$value": "{palette.red.900}"
+        "$description": "The hue's tint, lit from the window's side as a card is: lighter at its near corner.",
+        "$value": "{palette.red.860}",
+        "$extensions": {
+          "pkit.visual-communication": {
+            "gradient": {
+              "angle": 115,
+              "stops": [
+                {
+                  "color": "{palette.red.840}",
+                  "position": 0
+                },
+                {
+                  "color": "{palette.red.880}",
+                  "position": 1
+                }
+              ]
+            }
+          }
+        }
       },
       "line": {
-        "$value": "{palette.red.400}"
+        "$description": "The edge of the hue's tint, and a bar or a mark in the hue.",
+        "$value": "{palette.red.450}"
       },
       "text": {
         "$value": "{palette.red.100}"
@@ -125,6 +292,61 @@
       },
       "strong-text": {
         "$value": "{palette.red.50}"
+      },
+      "strong-fill": {
+        "$description": "The hue's fill at high contrast: plain, since no light shows there, and deep enough for the strongest text.",
+        "$value": "{palette.red.900}"
+      }
+    },
+    "well": {
+      "$description": "A tray in dark, lit as each hue's tint is: a step over the page, and a step under a card, so an aside's shadow falls from something that lies over the page.",
+      "$value": "{palette.grey.795}",
+      "$extensions": {
+        "pkit.visual-communication": {
+          "gradient": {
+            "angle": 115,
+            "stops": [
+              {
+                "color": "{palette.grey.785}",
+                "position": 0
+              },
+              {
+                "color": "{palette.grey.830}",
+                "position": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    "well-rule": {
+      "$description": "A tray's edge in dark.",
+      "$value": "{palette.grey.660}"
+    },
+    "strong-raised": {
+      "$description": "The surface and a tray at high contrast: plain, as no light or depth shows there, so their edges alone set them apart.",
+      "$value": "{palette.grey.800}"
+    },
+    "strong-order": {
+      "$description": "An order's two ends at high contrast: plain, with no gradient.",
+      "first": {
+        "$description": "The first end, plain, on which the strongest text holds 5 to 1 or more.",
+        "$value": "{palette.grey.550}"
+      },
+      "last": {
+        "$description": "The last end, plain, still clear of the page.",
+        "$value": "{palette.grey.750}"
+      }
+    },
+    "shade": {
+      "$description": "A near-black blue, and stronger than in light, since a dark page hides a faint shadow.",
+      "contact": {
+        "$description": "The layer that touches the box.",
+        "$value": "{palette.shade.contact-dark}"
+      },
+      "cast": {
+        "$description": "The layer it casts.",
+        "$value": "{palette.shade.cast-dark}"
       }
     }
   }

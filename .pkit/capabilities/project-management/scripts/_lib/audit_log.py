@@ -3,8 +3,9 @@
 [project-management:DEC-044-audit-log-facility] builds every event comment the
 same way, from a structured record: a hidden, versioned **machine stamp** that
 tooling reads, and a line a person reads. This module is that facility's one
-builder and its one parser. Two seams post events through it, and each keeps a
-fold of its own:
+builder and its one parser. The stamp itself is the library of machine-read
+notes' to write and to parse (``_lib/machine_notes``, [pkit:ADR-119] point 2).
+Two seams post events through this module, and each keeps a fold of its own:
 
   * the ownership seam (``_lib/instance_ownership``, [pkit:ADR-041] point 3):
     ``claim``, ``handoff``, ``abandon`` and ``release`` on an issue of work,
@@ -31,9 +32,9 @@ by it (:func:`posted`), and a second act with the same fields never does. The
 stamp carries no time: a fold takes each event's time from GitHub's record of
 the comment, never from a stamp.
 
-The parser reads the stamps written before this facility too: an ownership
-event's ``<!-- pkit:instance-owner v=1 ... -->`` comes back as the same event,
-with ``legacy`` set (DEC-059 Implications: readers still accept the old stamps).
+An ownership event's stamp written before this facility, an earlier form of the
+audit stamp, comes back as the same event, with ``legacy`` set (DEC-059
+Implications: readers still accept the old stamps).
 
 The frame
 ---------
@@ -47,28 +48,23 @@ Pure: no ``gh`` call and no file read, so it is tested with no repository.
 
 from __future__ import annotations
 
-import re
 import secrets
-import string
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import unquote
 
 try:
-    from _lib.body_rules import lines_outside_fences
+    from _lib.machine_notes import Cause, Unreadable, writers
+    from _lib.machine_notes import encode as encode
+    from _lib.machine_notes import parse as parse_notes
+    from _lib.machine_notes.spellings import AUDIT_VERSION
     from _lib.provenance import render_comment_footer
 except ImportError:  # pragma: no cover - a test that puts `_lib` itself on the path
-    from body_rules import lines_outside_fences  # type: ignore[no-redef]
+    from machine_notes import Cause, Unreadable, writers  # type: ignore[no-redef]
+    from machine_notes import encode as encode  # type: ignore[no-redef]
+    from machine_notes import parse as parse_notes  # type: ignore[no-redef]
+    from machine_notes.spellings import AUDIT_VERSION  # type: ignore[no-redef]
     from provenance import render_comment_footer  # type: ignore[no-redef]
-
-#: The stamp's signature and its version. The version changes only with the
-#: grammar, never for how a comment looks.
-STAMP_PREFIX = "pkit:audit"
-STAMP_VERSION = 1
-
-#: The ownership stamp written before this facility, still read.
-LEGACY_OWNERSHIP_PREFIX = "pkit:instance-owner"
 
 #: The families of events, one for each seam that posts them.
 OWNERSHIP = "ownership"
@@ -159,23 +155,6 @@ EVENT_TYPES: dict[str, EventType] = {
 OWNERSHIP_EVENTS = tuple(n for n, t in EVENT_TYPES.items() if t.family == OWNERSHIP)
 STATE_EVENTS = tuple(n for n, t in EVENT_TYPES.items() if t.family == STATE_ISSUE)
 
-# Numbers are ASCII digits of bounded length, so no text a comment carries can
-# make a reader fail on it.
-_STAMP = re.compile(
-    r"<!--\s*pkit:audit\s+v=(?P<v>[0-9]{1,6})\s+event=(?P<event>[a-z][a-z0-9-]*)"
-    r"(?P<fields>(?:\s+[a-z][a-z0-9_]*=[^\s>]*)*)\s*-->"
-)
-_LEGACY = re.compile(
-    r"<!--\s*pkit:instance-owner\s+v=1\s+event=(?P<event>[a-z]+)"
-    r"\s+instance=(?P<instance>[0-9]{1,9})(?:\s+to=(?P<to>[0-9]{1,9}))?"
-    r"\s+ts=(?P<ts>\S+)\s*-->"
-)
-_PAIR = re.compile(r"([a-z][a-z0-9_]*)=([^\s>]*)")
-
-# Kept as they are in a value: letters, digits and a few marks that cannot
-# end an HTML comment. A hyphen that follows a hyphen is encoded.
-_SAFE = frozenset(string.ascii_letters + string.digits + "._~:/@+-")
-
 
 @dataclass(frozen=True)
 class Event:
@@ -187,7 +166,7 @@ class Event:
 
     type: str
     payload: tuple[tuple[str, str], ...] = ()
-    version: int = STAMP_VERSION
+    version: int = AUDIT_VERSION
     legacy: bool = False
 
     def get(self, name: str) -> str | None:
@@ -236,13 +215,12 @@ def event(type_name: str, **payload: Any) -> Event:
 
 def stamp(ev: Event) -> str:
     """The machine stamp of ``ev``: the one line tooling reads."""
-    fields = "".join(f" {name}={encode(value)}" for name, value in ev.payload)
-    return f"<!-- {STAMP_PREFIX} v={STAMP_VERSION} event={ev.type}{fields} -->"
+    return writers.audit(ev.type, ev.payload)
 
 
 def kind_marker(type_name: str) -> str:
     """The marker of an event's kind in DEC-052's roster."""
-    return f"<!-- pkit-{type_name} -->"
+    return writers.comment_marker(type_name)
 
 
 def build(ev: Event, *, versions: Any = None) -> str:
@@ -340,28 +318,19 @@ def parse(body: str) -> Event | None:
     comment that quotes one in a code block records nothing. A stamp of a later
     version than this reader knows reads as None.
     """
-    for line in lines_outside_fences(body or ""):
-        text = line.strip()
-        match = _STAMP.fullmatch(text)
-        if match:
-            if int(match.group("v")) > STAMP_VERSION:
+    for note in parse_notes(body or ""):
+        if note.kind != "audit" or note.place.fenced or not note.place.alone:
+            continue
+        if isinstance(note, Unreadable):
+            if note.cause is Cause.LATER_VERSION:
                 return None
-            pairs: list[tuple[str, str]] = []
-            seen: set[str] = set()
-            for name, value in _PAIR.findall(match.group("fields")):
-                if name not in seen:
-                    seen.add(name)
-                    pairs.append((name, unquote(value)))
-            return Event(
-                type=match.group("event"), payload=tuple(pairs), version=int(match.group("v"))
-            )
-        legacy = _LEGACY.fullmatch(text)
-        if legacy:
-            pairs = [("instance", legacy.group("instance"))]
-            if legacy.group("to"):
-                pairs.append(("to", legacy.group("to")))
-            pairs.append(("ts", legacy.group("ts")))
-            return Event(type=legacy.group("event"), payload=tuple(pairs), version=1, legacy=True)
+            continue
+        return Event(
+            type=note.event or "",
+            payload=note.fields,
+            version=note.version or 0,
+            legacy=note.form == "instance-owner",
+        )
     return None
 
 
@@ -377,18 +346,3 @@ def posted(bodies: Iterable[str], act: str) -> bool:
         if ev is not None and ev.act == act:
             return True
     return False
-
-
-def encode(value: str) -> str:
-    """A value encoded for a stamp or a marker: no space, no ``>`` and no run
-    of two hyphens survive, so no value can end the HTML comment it sits in.
-    ``urllib.parse.unquote`` reads it back."""
-    out: list[str] = []
-    previous = ""
-    for ch in value:
-        if ch in _SAFE and not (ch == "-" and previous == "-"):
-            out.append(ch)
-        else:
-            out.extend(f"%{b:02X}" for b in ch.encode("utf-8"))
-        previous = ch
-    return "".join(out)

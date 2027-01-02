@@ -60,8 +60,8 @@ HOLDS_MODES = {
 DECLARATION = {
     "name": "svg",
     "kind": "renderer",
-    "version": "1.7.0",
-    "seam": 10,
+    "version": "1.8.0",
+    "seam": 11,
     "module": "svg",
     "about": (
         "An SVG file for each page, language and combination of modes, or, as `svg-modes`, "
@@ -75,7 +75,7 @@ DECLARATION = {
     "gradients": True,
     "draws": {
         "group": dict.fromkeys((*_FRAME, "page"), DRAWS),
-        "box": dict.fromkeys((*_FRAME, "fill", "stroke", "stroke-width", "rx"), DRAWS),
+        "box": dict.fromkeys((*_FRAME, "fill", "stroke", "stroke-width", "rx", "shadow"), DRAWS),
         "ellipse": dict.fromkeys((*_FRAME, "fill", "stroke", "stroke-width"), DRAWS),
         "line": dict.fromkeys(
             (

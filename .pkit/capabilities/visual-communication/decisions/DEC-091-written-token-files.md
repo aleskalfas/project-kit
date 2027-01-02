@@ -45,11 +45,12 @@ A brand keeps its tokens as DTCG token files and its modes as one Resolver docum
 - **The writer writes only what it is handed,** and checks no equivalence of its own.
 - **The seam's version does not rise** (DEC-005 point 8): the layers go only to a writer whose declaration asks for them, so no plugin that exists reads anything differently.
 
-### 5. A value DTCG has no type for is left out, and reported
+### 5. A value the writer has no form for is left out, and reported (refinement per [visual-communication:DEC-098-box-shadow] point 5)
 
 - **A picture role,** such as the logo, is left out, reported as a loss known before the writer runs.
 - **A font family** gives its names. Leaving its files out is reported the same way.
 - **A colour's gradient** is left out, reported as approximated by its plain colour (refinement per [visual-communication:DEC-095-brand-gradients] point 7).
+- **A box's shadow** is left out for now, though DTCG has a type for it (refinement per [visual-communication:DEC-098-box-shadow] point 5).
 
 ### 6. The files the writer owns
 

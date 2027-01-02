@@ -43,6 +43,10 @@ says what it draws.
   `linearGradient` or a `radialGradient` in the part's own coordinates, defined once for each
   place it lies. An arrowhead takes the gradient's colour at its end. A line the engine marks
   as one that can carry none draws plain, and is reported.
+- **A box's shadow** (DEC-098 points 4 and 5) is drawn just before its box, from the layers the
+  brand gives its role in the combination drawn (`svg_shadows`). A box that names one and has
+  neither fill nor stroke draws its shadow alone. Under a reader's forced colours a rule hides
+  it.
 - **Fonts** are embedded as `@font-face` from the brand's committed files, never the
   machine's: each family's file subset to the characters the page draws in it. A family's
   name is written as a CSS string (`css_string`), so no name a brand gives can end the
@@ -100,12 +104,15 @@ from typing import Any
 from fontTools import subset
 from fontTools.ttLib import TTFont
 
-from _lib import gradient_laying
+from _lib import gradient_laying, shadow_laying
 from _lib.env import UnreadableFont
 from _lib.gradient_laying import Laid
 from _lib.held_pictures import Pictures
 from _lib.plugins import seam
 from _lib.scene_walk import route
+from _lib.shadow_laying import Cut
+from _lib.shadows import Layers
+from _lib.svg_shadows import HIDDEN, Shade, Shadows
 from _lib.svg_text import attribute_text, number
 
 #: A line's two ends, each of which may carry an arrowhead.
@@ -534,6 +541,16 @@ def find(elements: list[Mapping[str, Any]], trace: str) -> Mapping[str, Any] | N
     return None
 
 
+def shadow_cut(cut: Cut) -> str:
+    """What a box's shadow is cut to as SVG path data, by the even-odd rule: all of its reach but
+    the box's own outline."""
+    pieces = ((cut.around, 0.0), (cut.hole, cut.radius))
+    return " ".join(
+        ground_path(GroundPiece(x, x + width, 0.0, height, radius, None, True, True), y)
+        for (x, y, width, height), radius in pieces
+    )
+
+
 class Canvas:
     """Draws the pages of one scene in one combination for the renderer `declaration`
     declares, collecting the losses."""
@@ -546,6 +563,7 @@ class Canvas:
         colours: Mapping[str, Mapping[str, Any]],
         font_file: Callable[[str], Path],
         pictures: Mapping[str, seam.Shown],
+        shadows: Mapping[str, Layers] | None = None,
     ) -> None:
         self.declaration = declaration
         self.scene = scene
@@ -555,6 +573,8 @@ class Canvas:
         self.every_colours: Sequence[Mapping[str, Any]] = [colours]
         self.font_file = font_file
         self.pictures = pictures
+        # The layers of each shadow role the brand gives in the combination drawn.
+        self.shadows = shadows or {}
         self.losses: list[seam.Loss] = []
         self._faces: dict[tuple[str, int], set[str]] = {}
         # Each arrowhead marker the page draws, by its id: which end, its colour, opacity.
@@ -563,6 +583,8 @@ class Canvas:
         self._gradients: dict[str, tuple[str, Laid]] = {}
         # Each picture the file shows, held once.
         self._shown = Pictures()
+        # What the shadows the page draws point at.
+        self._cast = Shadows()
 
     def _lose(self, what: str, did: str, why: str) -> None:
         loss = seam.Loss(self.declaration["name"], what, did, why)
@@ -576,6 +598,7 @@ class Canvas:
         self._arrows = {}
         self._gradients = {}
         self._shown = Pictures()
+        self._cast = Shadows()
         body = "".join(self._element(child) for child in element.get("children", []))
         width, height = number(element["width"]), number(element["height"])
         renderer = f"{self.declaration['name']} {self.declaration['version']}"
@@ -599,8 +622,10 @@ class Canvas:
                 ("data-version", element.get("version")),
             ]
         )
-        style = f"<style>{self._font_faces()}text{{white-space:pre}}</style>"
+        hidden = f"@media (forced-colors:active){{{HIDDEN}}}" if self._cast.drawn else ""
+        style = f"<style>{self._font_faces()}text{{white-space:pre}}{hidden}</style>"
         defs = f"{style}{self._rules()}{self._arrow_markers()}{self._gradient_definitions()}"
+        defs += self._cast.definitions()
         often, body = self._shown.written(body)
         defs += often
         return f"<svg {head}><defs>{defs}</defs><g {group}>{body}</g></svg>\n"
@@ -692,7 +717,26 @@ class Canvas:
             stroke.append(("stroke-width", number(element["stroke-width"])))
         return stroke
 
+    def _shadow(self, element: Mapping[str, Any]) -> str:
+        """The shadow a box casts; nothing where it names none, or the brand gives it none."""
+        role = element.get("shadow")
+        layers = self.shadows.get(role) if role is not None else None
+        if not layers:
+            return ""
+        return self._cast.before(
+            element, layers, shadow_cut, lambda place, shade: self._shaded(role, place, shade)
+        )
+
+    def _shaded(self, role: str, place: int, shade: Shade) -> list[tuple[str, Any]]:
+        """The paint of a piece of the layer at `place` of the shadow `role`, as `shade` writes it
+        in a colour."""
+        fill, opacity = shade(*colour_text(self.shadows[role][place]["color"]))
+        return [("fill", fill), ("fill-opacity", opacity if opacity != "1" else None)]
+
     def _box(self, element: Mapping[str, Any]) -> str:
+        shadow = self._shadow(element)
+        if shadow_laying.alone(element):
+            return shadow
         x, y, width, height = box_frame(element)
         rx = element.get("rx")
         attributes = attribute_text(
@@ -707,7 +751,7 @@ class Canvas:
                 *self._stroke(element, gradient_laying.edge_of),
             ]
         )
-        return f"<rect {attributes}/>"
+        return f"{shadow}<rect {attributes}/>"
 
     def _ellipse(self, element: Mapping[str, Any]) -> str:
         width, height = float(element["width"]), float(element["height"])

@@ -1,0 +1,7 @@
+component: project-management
+kind: none
+body: >
+  Internal. One library parses and writes every note the commands keep in the
+  tracker, and a registry, `schemas/machine-notes.yaml`, lists each kind. The
+  audit-log facility builds and reads its stamp through it. No command, flag or
+  message changes, and every note already posted reads as it did.

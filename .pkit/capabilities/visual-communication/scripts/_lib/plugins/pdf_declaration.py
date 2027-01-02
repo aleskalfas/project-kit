@@ -39,8 +39,8 @@ IMAGE = ("preserveAspectRatio", "output", "variants", "points", "file", "library
 DECLARATION = {
     "name": "pdf",
     "kind": "renderer",
-    "version": "1.8.0",
-    "seam": 10,
+    "version": "1.9.0",
+    "seam": 11,
     "module": "pdf",
     "about": "A PDF file for each language and combination of modes, its pages in order.",
     "profile": "default",
@@ -52,7 +52,7 @@ DECLARATION = {
     "not-carried": ["alternative text", "reading order", "structure"],
     "draws": {
         "group": dict.fromkeys((*_FRAME, "page"), DRAWS),
-        "box": dict.fromkeys((*_FRAME, "fill", "stroke", "stroke-width", "rx"), DRAWS),
+        "box": dict.fromkeys((*_FRAME, "fill", "stroke", "stroke-width", "rx", "shadow"), DRAWS),
         "ellipse": dict.fromkeys((*_FRAME, "fill", "stroke", "stroke-width"), DRAWS),
         "line": dict.fromkeys(
             (

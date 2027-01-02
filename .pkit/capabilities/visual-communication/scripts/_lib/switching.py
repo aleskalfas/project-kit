@@ -23,7 +23,8 @@ them, so a slip in either shows as a difference.
   paints no opacity or width, so neither counts. A marker is read where it lies, as its
   triangle paints, and one that paints nothing counts as none. A paint that names a gradient
   is read as the gradient the file defines under that name: its kind, its place and its
-  stops. So two files that paint alike compare equal, whatever ids their markers and their
+  stops, its own or those of the gradient it points at. A cut, `clip-path`, is read as its
+  outline. So two files that paint alike compare equal, whatever ids their markers and their
   gradients take. A picture the file holds once and shows by a `use` is read as the `image` it
   draws there, so a file that shows it in more modes than one key does compares equal too.
 - **The styles.** The text of each file's styles, every `@media` rule left out, is compared
@@ -47,6 +48,9 @@ _SVG = "{http://www.w3.org/2000/svg}"
 #: What marks a paint or a picture so a rule can reach it, and what names the first key: none
 #: of it is drawn.
 UNDRAWN = frozenset({"data-fill", "data-stroke", "data-shown-in"})
+
+#: The attribute that cuts an element to an outline of the file's.
+CUT = "clip-path"
 
 #: Each paint an element takes from its parent where it names none, with its value at the
 #: root.
@@ -170,17 +174,19 @@ def painted(text: str, signals: Mapping[str, str]) -> Reading:
         for marker in root.iter(f"{_SVG}marker")
         if marker.get("id") is not None
     }
-    gradients = {
-        str(gradient.get("id")): _gradient(gradient)
+    defined = {
+        str(gradient.get("id")): gradient
         for name in GRADIENTS
         for gradient in root.iter(f"{_SVG}{name}")
     }
+    gradients = {name: _gradient(gradient, defined) for name, gradient in defined.items()}
+    cuts = {str(cut.get("id")): _defined(cut, *cut) for cut in root.iter(f"{_SVG}clipPath")}
     pictures = {
         str(symbol.get("id")): symbol
         for symbol in root.iter(f"{_SVG}symbol")
         if symbol.find(f"{_SVG}image") is not None
     }
-    reader = _Reader(page, rules, markers, gradients, pictures)
+    reader = _Reader(page, rules, markers, gradients, pictures, cuts)
     return Reading(page, "".join(kept), tuple(reader.drawn(root)))
 
 
@@ -194,12 +200,14 @@ class _Reader:
         markers: Mapping[str, ElementTree.Element],
         gradients: Mapping[str, str],
         pictures: Mapping[str, ElementTree.Element],
+        cuts: Mapping[str, str],
     ) -> None:
         self.page = page
         self.rules = rules
         self.markers = markers
         self.gradients = gradients
         self.pictures = pictures
+        self.cuts = cuts
 
     def specified(self, element: ElementTree.Element) -> dict[str, str]:
         """The element's attributes, each property a rule that matches it sets put in its
@@ -232,6 +240,8 @@ class _Reader:
         if name == "use":
             name = "image"
             held.update(self.picture(held.get("href", "")))
+        if CUT in held:
+            held[CUT] = self.cut(held[CUT])
         attributes = tuple(
             sorted((key, value) for key, value in held.items() if key not in UNDRAWN)
         )
@@ -280,6 +290,14 @@ class _Reader:
             **({"preserveAspectRatio": fit} if fit is not None else {}),
         }
 
+    def cut(self, place: str) -> str:
+        """The outline an attribute cuts an element to. Raises Unreadable for one the file does
+        not hold."""
+        found = _URL.match(place)
+        if found is None or found.group(1) not in self.cuts:
+            raise Unreadable(f"a cut `{place}` names no outline of the file")
+        return self.cuts[found.group(1)]
+
     def paint(self, paints: Mapping[str, str]) -> tuple[Any, ...]:
         """A fill and a stroke as they paint, one that names a gradient as what the gradient
         draws. Raises Unreadable for a gradient the file does not hold."""
@@ -294,15 +312,28 @@ class _Reader:
         return _paint(read)
 
 
-def _gradient(element: ElementTree.Element) -> str:
-    """What a gradient draws, in words: its kind, its place, and each of its stops, its name
-    left out."""
+def _gradient(element: ElementTree.Element, defined: Mapping[str, ElementTree.Element]) -> str:
+    """What a gradient draws, in words: its kind, its place, and each of its stops, its own or
+    those of the gradient of `defined` it points at. Raises Unreadable where it points at none."""
+    place = element.get("href")
+    if place is None:
+        return _defined(element, *element)
+    if place.removeprefix("#") not in defined:
+        raise Unreadable(f"a gradient points at `{place}`, which names no gradient of the file")
+    return _defined(element, *defined[place.removeprefix("#")])
+
+
+def _defined(*elements: ElementTree.Element) -> str:
+    """What a definition of the file draws, in words, element by element, what names it, and what
+    it points at, left out."""
 
     def said(each: ElementTree.Element) -> str:
-        held = " ".join(f"{key}={value}" for key, value in sorted(each.items()) if key != "id")
+        held = " ".join(
+            f"{key}={value}" for key, value in sorted(each.items()) if key not in ("id", "href")
+        )
         return f"{each.tag.removeprefix(_SVG)} {held}"
 
-    return f"({'; '.join(said(each) for each in (element, *element))})"
+    return f"({'; '.join(said(each) for each in elements)})"
 
 
 def _paint(paints: Mapping[str, str]) -> tuple[Any, ...]:

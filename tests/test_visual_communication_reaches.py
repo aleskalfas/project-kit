@@ -186,6 +186,14 @@ def _of_no_area(check: Callable[..., list[str]]) -> None:
     assert check(A, element("figure/b", x=2.5, y=10, height=0)) == []
 
 
+def _only_a_shadow(check: Callable[..., list[str]]) -> None:
+    """A box 2.5 px beside another: compared where it has a fill, and not where it holds only the
+    shadow it casts."""
+    beside = element("figure/b", x=2.5, y=10)
+    assert check(A, {**beside, "fill": "card", "shadow": "stroke.shadow"}) != []
+    assert check(A, {**beside, "shadow": "stroke.shadow"}) == []
+
+
 def _pages_beside(measure: Callable[[dict[str, Any]], list[Any]]) -> None:
     first = group("one", element("one/a"), width=400, height=200)
     second = group("two", element("two/a"), x=2.5, y=20, width=400, height=200)
@@ -709,6 +717,15 @@ def _contrast_draws_nothing() -> None:
     assert contrast(PAPER, path("figure/sign", fill="pale", stroke="pale", d="")) == []
 
 
+def _contrast_on_a_shadow() -> None:
+    """A pale word on paper falls short with a box's shadow under it or without, and a dark one
+    passes both ways."""
+    cast = {**filled("figure/card", "ink", x=300), "shadow": "stroke.shadow"}
+    for ink in ("pale", "ink"):
+        word = painted("figure/t", ink)
+        assert contrast(PAPER, cast, word) == contrast(PAPER, word)
+
+
 def _letters_across_lines() -> None:
     [said] = touching(drawn("a\ng\nÁ"))
     assert "lines 2 and 3, `g` over `Á`" in said
@@ -765,27 +782,29 @@ PLANTED: dict[tuple[str, str, int], Callable[[], None]] = {
     ("edges-nearly-in-line", "leaves-out", 2): lambda: _pages_beside(
         lambda given: boxes.near_alignment(given, STEP)
     ),
-    ("edges-nearly-in-line", "leaves-out", 3): _between_pages,
-    ("edges-nearly-in-line", "leaves-out", 4): _group_with_no_sibling,
-    ("edges-nearly-in-line", "leaves-out", 5): _tie_s_part,
-    ("edges-nearly-in-line", "leaves-out", 6): _text_s_lines,
-    ("edges-nearly-in-line", "leaves-out", 7): _text_s_insets,
-    ("edges-nearly-in-line", "leaves-out", 8): _text_s_gaps,
-    ("edges-nearly-in-line", "leaves-out", 9): _other_groups_spacings,
-    ("edges-nearly-in-line", "leaves-out", 10): _gap_between_groups,
-    ("edges-nearly-in-line", "leaves-out", 11): _list_s_own_spacing,
-    ("edges-nearly-in-line", "leaves-out", 12): _near_other_lines,
-    ("edges-nearly-in-line", "leaves-out", 13): _near_centred_on_an_edge,
-    ("edges-nearly-in-line", "leaves-out", 14): _near_held_edges,
-    ("edges-nearly-in-line", "leaves-out", 15): _near_inset_on_an_edge,
-    ("edges-nearly-in-line", "leaves-out", 16): _near_gap_not_beside,
+    ("edges-nearly-in-line", "leaves-out", 3): lambda: _only_a_shadow(near),
+    ("edges-nearly-in-line", "leaves-out", 4): _between_pages,
+    ("edges-nearly-in-line", "leaves-out", 5): _group_with_no_sibling,
+    ("edges-nearly-in-line", "leaves-out", 6): _tie_s_part,
+    ("edges-nearly-in-line", "leaves-out", 7): _text_s_lines,
+    ("edges-nearly-in-line", "leaves-out", 8): _text_s_insets,
+    ("edges-nearly-in-line", "leaves-out", 9): _text_s_gaps,
+    ("edges-nearly-in-line", "leaves-out", 10): _other_groups_spacings,
+    ("edges-nearly-in-line", "leaves-out", 11): _gap_between_groups,
+    ("edges-nearly-in-line", "leaves-out", 12): _list_s_own_spacing,
+    ("edges-nearly-in-line", "leaves-out", 13): _near_other_lines,
+    ("edges-nearly-in-line", "leaves-out", 14): _near_centred_on_an_edge,
+    ("edges-nearly-in-line", "leaves-out", 15): _near_held_edges,
+    ("edges-nearly-in-line", "leaves-out", 16): _near_inset_on_an_edge,
+    ("edges-nearly-in-line", "leaves-out", 17): _near_gap_not_beside,
     ("edges-nearly-in-line", "states", 0): _near_states_no_step,
     ("boxes-that-overlap", "measures", 0): _overlap_pair,
     ("boxes-that-overlap", "leaves-out", 0): lambda: _apart_in_groups(overlap, -20),
     ("boxes-that-overlap", "leaves-out", 1): lambda: _lines_and_ties(overlap),
     ("boxes-that-overlap", "leaves-out", 2): lambda: _of_no_area(overlap),
     ("boxes-that-overlap", "leaves-out", 3): lambda: _pages_beside(boxes.overlaps),
-    ("boxes-that-overlap", "leaves-out", 4): _overlap_held,
+    ("boxes-that-overlap", "leaves-out", 4): lambda: _only_a_shadow(overlap),
+    ("boxes-that-overlap", "leaves-out", 5): _overlap_held,
     ("content-a-size-hides", "measures", 0): _hidden_content,
     ("content-a-size-hides", "leaves-out", 0): _hidden_nowhere,
     ("content-a-size-hides", "leaves-out", 1): _hidden_not_content,
@@ -801,6 +820,7 @@ PLANTED: dict[tuple[str, str, int], Callable[[], None]] = {
     ("contrast-as-drawn", "leaves-out", 5): _contrast_thin_fills,
     ("contrast-as-drawn", "leaves-out", 6): _contrast_partly_over_a_picture_or_nothing,
     ("contrast-as-drawn", "leaves-out", 7): _contrast_draws_nothing,
+    ("contrast-as-drawn", "leaves-out", 8): _contrast_on_a_shadow,
     ("contrast-as-drawn", "states", 0): _contrast_unmeasured,
     ("letters-across-lines", "measures", 0): _letters_across_lines,
     ("letters-across-lines", "leaves-out", 0): _letters_of_two_texts,

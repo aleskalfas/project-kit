@@ -537,15 +537,12 @@ def test_each_text_of_a_state_reaches_its_contrast_in_every_combination(under: P
     measured = 0
     for name in ("field", "button", "site"):
         drawn = drawn_piece(under, name)
-        colours = {
-            path: token["values"]
-            for path, token in drawn.values()["tokens"].items()
-            if token["type"] == "color"
-        }
+        colours = drawn.colours()
+        faces = checks.Faces(drawn.env.font_file)
         for _, result in drawn.scenes(facts=drawn.piece.stand_ins):
             served = [key for key in drawn.keys if drawn.size_key(key) == result.scene.size_key]
             scene = result.scene.to_dict()
-            assert checks.drawn_contrast(scene, colours, served) == [], name
+            assert checks.drawn_contrast(scene, colours, served, faces) == [], name
             measured += len(served)
     assert measured > 0
 

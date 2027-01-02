@@ -51,6 +51,8 @@ TEST_PARTS = FIXTURES / "libraries" / "test-parts" / "1.0.0"
 #: A small picture file of each encoding the capability reads, and of each it refuses
 #: (DEC-025 point 5), each named for what it is.
 TEST_PICTURES = FIXTURES / "pictures"
+#: The keys a colour's token holds its gradients under (DEC-095 point 1).
+GRADIENT_KEYS = ("gradient", "line-gradient")
 
 #: The capability's project configuration, relative to the project root.
 CONFIG = ".pkit/capabilities/visual-communication/project/config.yaml"
@@ -226,6 +228,26 @@ def copy_library(
     target = version_folder(root, name, version, location, kind_in(source))
     shutil.copytree(source, target)
     return target
+
+
+def made_flat(brand: Path) -> Path:
+    """Takes out of a brand's token files, in its folder `brand`, each gradient and the shadow it
+    gives its boxes, so a test draws with the light and depth it gives the brand and no other.
+    Every plain colour stays. Returns `brand`."""
+
+    def flat(held: Any) -> Any:
+        if not isinstance(held, dict):
+            return held
+        kept = {key: flat(each) for key, each in held.items() if key not in GRADIENT_KEYS}
+        if "$extensions" in kept and not any(kept["$extensions"].values()):
+            del kept["$extensions"]
+        return kept
+
+    for file in sorted((brand / "tokens").glob("*.tokens.json")):
+        held = flat(json.loads(file.read_text(encoding="utf-8")))
+        held.get("stroke", {}).pop("shadow", None)
+        file.write_text(json.dumps(held), encoding="utf-8")
+    return brand
 
 
 def built_as_released(target: Path) -> Path:

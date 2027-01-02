@@ -46,8 +46,9 @@ from typing import Any
 #: name (visual-communication DEC-032 point 5). 10 since a colour may hold gradients beside its
 #: plain colour, `gradient` for a fill and `line-gradient` for a line, each as plain sRGB stops,
 #: and a line may say it can carry none, `no-gradient` (visual-communication DEC-095 points 3
-#: and 7).
-SEAM_VERSION = 10
+#: and 7). 11 since a box may name the role of its shadow, `shadow`, and a renderer is handed the
+#: layers of each such role in each combination, `shadows` (visual-communication DEC-098 point 5).
+SEAM_VERSION = 11
 
 RENDERER = "renderer"
 PRODUCER = "producer"

@@ -71,16 +71,19 @@ def declared(script: Path) -> set[str]:
 
 
 class Folder:
-    """A scripts folder: its scripts by file name, and its library's modules by name."""
+    """A scripts folder: its scripts by file name, and its library's modules by name, each
+    with its files: one, or for a package every file it holds, which import each other."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
         self.scripts = {path.name: path for path in root.glob("*.py")}
-        self.library = {
-            path.stem: path for path in (root / LIBRARY).glob("*.py") if path.stem != "__init__"
+        self.library: dict[str, tuple[Path, ...]] = {
+            path.stem: (path,) for path in (root / LIBRARY).glob("*.py") if path.stem != "__init__"
         }
+        for package in (root / LIBRARY).glob("*/__init__.py"):
+            self.library[package.parent.name] = tuple(sorted(package.parent.rglob("*.py")))
 
-    def library_module(self, dotted: str) -> Path | None:
+    def library_module(self, dotted: str) -> tuple[Path, ...] | None:
         """The library module a dotted import names: `_lib.x` as a script imports it, or `x`
         as a library module imports it where `_lib` itself is on the path."""
         parts = dotted.split(".")
@@ -136,7 +139,7 @@ class Folder:
                 module = self.library_module(dotted)
                 top = dotted.partition(".")[0]
                 if module is not None:
-                    todo.append(module)
+                    todo.extend(module)
                 elif top not in sys.stdlib_module_names and top != LIBRARY:
                     found.setdefault(top, set()).add(str(path.relative_to(self.root)))
         return found
@@ -193,6 +196,25 @@ def test_a_library_a_shared_module_needs_is_found_through_each_way_it_is_reached
 
     assert undeclared(folder, folder.scripts["direct.py"]) == {"pathspec": {"_lib/check.py"}}
     assert undeclared(folder, folder.scripts["lands.py"]) == {"pathspec": {"_lib/check.py"}}
+    assert undeclared(folder, folder.scripts["declares.py"]) == {}
+
+
+def test_a_library_package_is_in_the_reach_with_every_file_it_holds(tmp_path: Path) -> None:
+    """Reached as `_lib.notes` or, where `_lib` itself is on the path, as `notes`, and a
+    file only the package's own relative import reaches counts too."""
+    user = (
+        "try:\n    from _lib.notes import read\nexcept ImportError:\n    from notes import read\n"
+    )
+    _write(tmp_path / LIBRARY / "__init__.py", "")
+    _write(tmp_path / LIBRARY / "notes" / "__init__.py", "from .reader import read\n")
+    _write(tmp_path / LIBRARY / "notes" / "reader.py", "import pathspec\n")
+    _write(tmp_path / LIBRARY / "uses.py", user)
+    _write(tmp_path / "reads.py", _header("ruamel.yaml>=0.18") + "from _lib import uses\n")
+    _write(tmp_path / "declares.py", _header("pathspec>=0.12") + "from _lib import uses\n")
+    folder = Folder(tmp_path)
+
+    missing = undeclared(folder, folder.scripts["reads.py"])
+    assert missing == {"pathspec": {"_lib/notes/reader.py"}}
     assert undeclared(folder, folder.scripts["declares.py"]) == {}
 
 

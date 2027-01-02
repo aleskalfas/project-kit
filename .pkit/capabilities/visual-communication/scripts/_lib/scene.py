@@ -578,6 +578,9 @@ class _Emitter:
     def _shape(self, element: Element, instance: Instance, node: Node) -> None:
         self._paints(element, instance, node, ("fill", "stroke"))
         self._lengths(element, instance, node, ("stroke-width", "rx"))
+        shadow = node.part.props.get("shadow")
+        if isinstance(shadow, str):  # a value of another shape was recorded as the part was read
+            element.set("shadow", shadow, f"role:{shadow}")
 
     def _path(self, element: Element, instance: Instance, node: Node) -> None:
         """A sign's path (DEC-036 points 1 and 2): its outline mapped into the frame the
