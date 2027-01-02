@@ -74,7 +74,7 @@
       }
     },
     "drawings": {
-      "description": "Each drawing the piece shows, by the output its picture is kept as, with the bare name of its file and the pixels its picture needs (DEC-097 point 6), so the check judges those pictures without computing a scene. Left out where the piece shows none.",
+      "description": "Each drawing the piece shows, by the output its picture is kept as, with its file as the piece or the component names it, a bare name or an asset's (DEC-101 point 2), and the pixels its picture needs (DEC-097 point 6), so the check judges those pictures without computing a scene. Left out where the piece shows none.",
       "type": "object",
       "propertyNames": {
         "$ref": "defs.schema.json#/$defs/drawing-output"
@@ -90,7 +90,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "pattern": "^[a-z][a-z0-9-]*\\.svg$"
+            "pattern": "^[a-z][a-z0-9-]*\\.svg$|/"
           },
           "pixels": {
             "type": "object",

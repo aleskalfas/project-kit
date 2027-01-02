@@ -196,6 +196,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 
 from _lib import (
+    asset_inputs,
     assets,
     boxes,
     briefs,
@@ -318,6 +319,7 @@ COPY_NONE = "current-copy-none"
 COPY_FILE_MISSING = "current-copy-file-missing"
 COPY_FILE_CHANGED = "current-copy-file-changed"
 COPY_STALE = "current-copy-stale"
+COPY_STALE_BY_ASSET = "current-copy-stale-by-asset"
 COPY_UNREADABLE = "current-copy-unreadable"
 COPY_OVER_STALE = "current-copy-over-stale"
 COPY_LET_THROUGH = "current-copy-let-through"
@@ -1843,16 +1845,16 @@ def published_findings(
         fix = _made_again(held, piece, number, lock)
         kept = current_copy.written_fingerprint(entry, versions)
         fonts = pl.recorded_fonts(piece.root, piece.location, kept)
-        sources = pl.findings_key_sources(piece.root, held, piece, piece.lock, fonts)
+        shown = asset_inputs.recorded(piece.root, piece.location, kept)
+        sources = pl.findings_key_sources(piece.root, held, piece, piece.lock, fonts, shown)
         changes = fingerprint.verify(kept, "export", said=held.said, **sources)
         if changes:
             said = (
                 f"the current copy of `{piece.name}`, which version {number} wrote, is stale: "
                 f"{'; '.join(changes)}"
             )
-            found.append(
-                Finding(COPY_STALE, FAILS, said, file=record, where=current_copy.FIELD, fix=fix)
-            )
+            stale = Finding(COPY_STALE, FAILS, said, file=record, where=current_copy.FIELD, fix=fix)
+            found.append(_asset_changed(stale) if asset_inputs.alone(kept, sources) else stale)
     found.extend(_file_findings(piece, entry, fix))
     for output in current_copy.written_over_stale(entry, versions):
         said = (
@@ -1906,6 +1908,12 @@ def published_findings(
             )
         )
     return found
+
+
+def _asset_changed(stale: Finding) -> Finding:
+    """The finding `stale` on a current copy only an asset folder's file changed for: it asks for
+    attention, since failing would stop the other work that file serves (DEC-101 point 5)."""
+    return dataclasses.replace(stale, code=COPY_STALE_BY_ASSET, level=ATTENTION, who=AUTHOR)
 
 
 def _export(piece: pl.Piece) -> str:
@@ -3028,7 +3036,12 @@ def read_findings_record(root: Path, held: Held, piece: pl.Piece) -> Kept | None
         data = read_bound(path, "findings")
         key = data["key"]
         sources = pl.findings_key_sources(
-            root, held, piece, piece.lock, pl.recorded_fonts(root, piece.location, key)
+            root,
+            held,
+            piece,
+            piece.lock,
+            pl.recorded_fonts(root, piece.location, key),
+            asset_inputs.recorded(root, piece.location, key),
         )
         if fingerprint.verify(key, "findings-key", **sources):
             return None

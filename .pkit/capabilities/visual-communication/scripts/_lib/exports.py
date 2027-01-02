@@ -501,7 +501,12 @@ def plan(
             f"that combination: {said}. {way}"
         )
     sources = pl.findings_key_sources(
-        project.root, project.held, piece, project.lock, sorted(project.env.fonts_read)
+        project.root,
+        project.held,
+        piece,
+        project.lock,
+        sorted(project.env.fonts_read),
+        project.assets.hashes(project.assets.asked),
     )
     try:
         taken = fingerprint.fingerprint(fingerprint.export_inputs(**sources, written=written))

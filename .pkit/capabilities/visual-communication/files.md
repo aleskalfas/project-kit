@@ -134,6 +134,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/fetch-three.py
         - .pkit/capabilities/visual-communication/scripts/save-model.py
         - .pkit/capabilities/visual-communication/scripts/_lib/assets.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/asset_files.py
         - .pkit/capabilities/visual-communication/scripts/_lib/models.py
         - .pkit/capabilities/visual-communication/scripts/_lib/saved_models.py
         - .pkit/capabilities/visual-communication/scripts/_lib/three_pins.py
@@ -422,7 +423,8 @@ assets:
 - **Where a folder may lie.** Anywhere a location may, or in a folder of its own in the location. It may not hold the location, lie inside another asset folder, or lie in `libraries/`, `pieces/`, `series/`, `code/` or `fonts/` there. Two names may give one folder.
 - **`shared` outside the location** needs a line in the designer's grant. Until it has one, the check names the line to add, and fails nothing.
 - **How you arrange a folder is yours.** No rule says how to name or sort its files, nor which of two densities a piece shows: a piece shows the file it names.
-- **Only 3D models for now.** A later release shows a picture or a drawing from an asset folder too ([project-kit#4459](https://github.com/aleskalfas/project-kit/issues/4459)).
+- **What a piece shows from one.** A PNG or a JPEG, which its content or its own component names ([Picture files](#picture-files)); an SVG, which its own component names ([Drawings](#drawings)); and a 3D model ([3D models](#3d-models)). A library's component names none, since a library's version holds all it shows.
+- **Your product may change one.** A published page that shows a changed picture or drawing is named, asks for attention and fails nothing. A page that no longer draws right fails, and so does a file that is missing (DEC-101 point 5).
 
 ## What the location holds
 
@@ -695,7 +697,7 @@ A library moves no lower than the version the lock names while versions at or ab
 - **Nothing to move.** It would propose the lock the piece holds, and the version that wrote the copy was made under that lock. It says so and writes nothing.
 - **An edit since the copy.** It compares the piece with the version that wrote its copy, reading "changed" as marking final does. It also leaves out the files of the lock's library versions, so a version gone from the project stops nothing. It stops, naming each input that changed.
   - The plain way on is an export under the lock the copy holds. The run then finds no edit.
-  - Where the edit needs the move, `--edited <input>` names each input. A file goes by its path in the piece's folder, a font as the refusal writes it.
+  - Where the edit needs the move, `--edited <input>` names each input. A file goes by its path in the piece's folder, a font or a file of an asset folder as the refusal writes it, such as `asset:product/logo.png`.
   - An input nobody named still stops, and the run prints the line that names them all.
 - **A stale picture.** Under the moved lock a picture may read other values. The run stops, naming each output and what changed. It runs no program, since a program reads under the lock the piece holds.
   - `--use-stale <output>` carries the picture as it is. The picture and the copy made over it ask for attention until they are made again.
@@ -716,7 +718,7 @@ A library moves no lower than the version the lock names while versions at or ab
 - **Who says it.** The render of a draft that is not pinned says it, and so does `pkit visual upgrade`. An upgrade also says it where the lock its copy was made under names another brand. `pkit visual mark-final` says it where the lock it puts back names another brand than the lock it replaces.
 - **The before-and-after says it too,** looking ahead or back, wherever its two locks name different brands. So a reviewer of a lock written by hand reads it there.
 - **What it names,** in each language, each with its image's trace id (*Trace ids* in *Components*):
-  - each picture file of the piece a scene shows, whether the content or a local component names it ([Picture files](#picture-files));
+  - each picture file of the piece a scene shows, whether the content or a local component names it, and whether it lies in `pictures/` or in an asset folder ([Picture files](#picture-files));
   - each picture role a part shows that the new brand gives no file, though the part is not drawn ([Picture roles](#picture-roles)).
 - **At some sizes alone.** One shown or left out at some keys over the size axes alone names those keys ([Keys of combinations](#keys-of-combinations)).
 - **What it leaves out.** A library's own file is part of the form its releaser chose for every brand. A produced picture is no picture file.
@@ -749,7 +751,7 @@ caption: The flow.
 - **A page of a top whose layouts are its pages' forms** is a mapping in the list the top marks as holding its pages, `slides` for the foundations' `deck`. It names one of the top's layouts with `layout`, and holds that layout's slots and the reserved keys, nothing else: `{id: cover, layout: cover, title: Building with AI}`. Or it names the component that draws it with `use`, and its other keys are that component's. Every page names one or the other, and none takes a layout by default (DEC-010 point 5). How a layout declares its slots is in *Components*.
 - **A catalogue's list,** the list the top marks as its catalogue's, `components` for the foundations' `catalogue`, holds the components the catalogue draws. What its items and its component field give is in [A catalogue's cases](#a-catalogues-cases).
 - **`use: piece/<name>`** names a local component, `components/<name>.yaml` in the piece's folder.
-- **A picture file** of the piece is named by its bare name, in a field an image shows, such as `photo: team.jpg` ([Picture files](#picture-files)). Each language names its own file, as it gives its own text. A picture every language shows is named in each content file.
+- **A picture file** of the piece is named by its bare name, in a field an image shows, such as `photo: team.jpg` ([Picture files](#picture-files)), and one of an asset folder by its asset's name, such as `photo: product/Logo@2x.png`. Each language names its own file, as it gives its own text. A picture every language shows is named in each content file.
 - **An option** takes one word from the list the component declares, such as `spacing: wide` on `tests/steps`. An option that names an item takes `{item: <id>}`, or `{item: <id>, point: <name>}` for a point the item exposes.
 - **A tie's ends.** In a list of ties, every item is a tie, and gives both of its list's end fields (DEC-011 points 1 to 3). Each takes the shape of an option that names an item: `{item: <key path>}`, or `{item: <key path>, point: <name>}`. The *key path* starts at a field of the mapping that holds the tie's list. It names each field that leads to the item, joined by `.`, and in each list the item by its id, as `[<id>]`. It writes the keys the content file writes, so a component that passes a list on under another name changes nothing in it. `right[groups].groups[project-management].items[doc-check]` names an item of a list inside a component that the list `right` holds. An end never names a tie, the two ends never name one item, and neither leads through the other. An end's quotes in a flow mapping are in *Components*.
 - **`state`** names a state the component declares, such as `state: marked`.
@@ -925,6 +927,8 @@ A *picture file* is a PNG or a JPEG file in the `pictures/` folder of a piece, o
 - **No symbolic link.** A name that finds one fails, since a link may lead out of the folder, or to a file another clone lacks.
 - **Its own bytes, committed.** A file git hands to a large-file store, by the attribute `filter=lfs`, is no picture. Nor is a store's pointer that lies in a picture's place. The engine reads no store.
 
+**From an asset folder** ([Asset folders](#asset-folders)), a field of the content, or an image of the piece's own component, names a picture by its asset's name, which holds a `/`: `product/screens/Logo@2x.png` (DEC-101 point 2). The folders in the name and its capitals are the owner's, an extension in capitals among them. The other rules above hold there too: the exact name, no file git ignores, no link, and no large-file store. So do the encodings below.
+
 ### The encodings read
 
 The capability reads a picture stored in a way that every output draws alike (DEC-025 point 5):
@@ -950,10 +954,10 @@ A file cut short or damaged cannot be read, and fails too. Save it again as a PN
 
 ## Drawings
 
-A *drawing* is one SVG file of an emblem or a scene, in the `pictures/` folder of a library's version or of a piece, that a component shows (DEC-097). It is drawn once, in colours the file names, and any brand may give one of those colours another value. Chrome makes a picture of it for each set of colours, which every output shows (*A drawing's output* in *What is made from a piece*).
+A *drawing* is one SVG file of an emblem or a scene, in the `pictures/` folder of a library's version or of a piece, or in an asset folder, that a component shows (DEC-097, DEC-101 point 2). It is drawn once, in colours the file names, and any brand may give one of those colours another value. Chrome makes a picture of it for each set of colours, which every output shows (*A drawing's output* in *What is made from a piece*).
 
 - **A component names it** in an image part, `image: {file: cover.svg}` (*Primitives* in *Components*). A field of the content names none yet, and neither does a brand's picture role.
-- **It is found as a picture file is** ([How a name finds its file](#how-a-name-finds-its-file)), by a bare name that ends `.svg`.
+- **It is found as a picture file is** ([How a name finds its file](#how-a-name-finds-its-file)), by a bare name that ends `.svg`. A piece's own component may show one of an asset folder too, by its asset's name, such as `product/Emblem.svg` ([Asset folders](#asset-folders)).
 - **It is shown whole.** A picture is never cropped, so draw a cover once for each proportion, such as a slide and a poster.
 
 ### What a drawing's file holds

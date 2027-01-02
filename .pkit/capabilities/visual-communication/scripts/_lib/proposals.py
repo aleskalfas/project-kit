@@ -45,6 +45,7 @@ from pathlib import Path
 from typing import Any
 
 from _lib import (
+    asset_inputs,
     before_after,
     checks,
     copies,
@@ -280,7 +281,7 @@ def _edits(piece: pl.Piece, held: Held, writer: Writer) -> list[fingerprint.Edit
     read."""
     locked = pl.locked(piece, writer.lock)
     written = {} if locked is None else {piece.folder / pl.PIECE_FILE: locked}
-    sources = pl.findings_key_sources(piece.root, held, piece, {}, [])
+    sources = pl.findings_key_sources(piece.root, held, piece, {}, [], {})
     fonts = pl.recorded_fonts(piece.root, piece.location, writer.fingerprint)
     try:
         return fingerprint.edits(
@@ -289,6 +290,7 @@ def _edits(piece: pl.Piece, held: Held, writer: Writer) -> list[fingerprint.Edit
             files=sources["files"],
             fonts=fonts,
             written=written,
+            assets=asset_inputs.recorded(piece.root, piece.location, writer.fingerprint),
         )
     except fingerprint.UnreadableFingerprint as exc:
         raise _unread(piece, writer.number, exc) from exc

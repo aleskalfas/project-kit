@@ -171,6 +171,7 @@ Fill `pieces/<piece>/content.<language>.yaml` for each language. The command wro
 - **Ids.** Give each slide and each item an `id`, unique in its list. A second language is a second file of the same shape, with the same ids.
 - **Concepts.** Where the piece names a notation, `concept: <notation>/<concept>` gives a component its colour family.
 - **A picture of the piece's own,** such as a photo, is a PNG or a JPEG in `pieces/<piece>/pictures/`. In each language, the field of the image that shows it gives the file's bare name, with no folder before it ([Picture files](../../files.md#picture-files)).
+- **A picture the product uses too,** such as its logo, stays in the product's folder. The configuration names that folder under `assets`, and the field gives the folder's name, then the file's path in it, such as `product/Logo@2x.png` ([Asset folders](../../files.md#asset-folders)).
 
 The content of a deck, one cover and one slide:
 
