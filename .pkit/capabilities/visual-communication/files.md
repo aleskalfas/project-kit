@@ -140,6 +140,10 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/shut_browser.py
         - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/draw.js
         - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/save.js
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/runtime.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/pins/three-187.json
+        - .pkit/capabilities/visual-communication/scripts/_lib/plugins/made_scene.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/title_letters.py
       record:
         - visual-communication:DEC-001#3
         - visual-communication:DEC-001#5
@@ -1056,7 +1060,7 @@ Beside `scene` and `camera`, the function may return how the picture is finished
 
 - **The camera is set for you** to the frame's proportions, and to draw the overhang at each side too. Place and turn it, and give its angle.
 - **It neither draws nor reads a clock.** `Math.random` gives the same numbers each time, so things scattered by it stay where they were.
-- **It may import** `three`, `three/webgpu`, `three/tsl`, and three.js's add-ons under `three/addons/` in `geometries/`, `utils/`, `math/`, `curves/` and `modifiers/`. Nothing else is there.
+- **It may import** `three`, `three/webgpu`, `three/tsl`, and three.js's add-ons under `three/addons/` in `geometries/`, `utils/`, `math/`, `curves/` and `modifiers/`. The pin's other files, such as its path tracer and its loaders, serve the drawing itself and the saving of a model, and are not promised to a 3D scene.
 - **It reaches nothing else.** Chrome runs it in its sandbox, with no network, no file of the machine and no download. An address it asks for stops the drawing, which names it.
 - **A colour no role stands for,** such as wood, is written in the file, and is the same in every mode.
 - **Its pin stays.** A new release of the capability may ship a newer pin and keeps the old ones, so a 3D scene draws as it did. To move to a newer one, change the line, and make its pictures again.

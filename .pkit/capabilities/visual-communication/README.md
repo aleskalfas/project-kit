@@ -292,6 +292,7 @@ pkit:
         - .pkit/cli/README.md#machine-readable-output
         - .pkit/capabilities/visual-communication/files.md#asset-folders
         - .pkit/capabilities/visual-communication/files.md#3d-scenes
+        - .pkit/capabilities/visual-communication/files.md#glass
         - .pkit/capabilities/visual-communication/files.md#3d-models
         - .pkit/capabilities/visual-communication/outputs.md#a-3d-scenes-output
 ---
@@ -816,16 +817,16 @@ The designer draws an emblem or a cover scene itself, as one SVG file that a com
 - **One drawing first.** In a new style it draws one, and the rest once you agree. A new style is drawn anew, and keeps the old colours' names where it can, so what a brand gave them still holds.
 - **Looked at before you see it.** It looks at each drawing alone, large and small, on light and on dark, then beside those you accepted in the brand, and then in the piece.
 - **Where Chrome cannot start** on its side, it asks you to run [`pkit visual produce --drawing <file>`](#pkit-visual-produce---drawing-file) for a drawing alone, or [`pkit visual produce <piece>`](#pkit-visual-produce-piece-output) for a piece, and reads the pictures that leaves.
+- **Its own work.** It imitates no living artist, and copies or traces no work.
 
 ### Its 3D scenes
 
 For one page, such as a site's first screen, the designer may write a 3D scene in three.js ([visual-communication:DEC-099-made-scenes]; [3D scenes](files.md#3d-scenes)). Chrome draws a picture of it beforehand. The picture may draw the page's title, which stays as text, and may run past the page's sides.
 
-- **Small first.** It looks at the 3D scene small, which takes some ten seconds, until it is right, and makes the full pictures last. Eight of them, for two languages, two modes, a desktop and a phone, take about ten minutes.
+- **Small first.** It looks at the 3D scene small, which takes some ten seconds, until it is right, and makes the full pictures last. Eight of them, for two languages, two modes, a desktop and a phone, take about 11 minutes.
 - **Models others may use.** It makes each thing, such as a ship, as a model of its own in the folder named `shared`, where another page or your product may take it. A model you already have, it reads from the folder you name ([Asset folders](files.md#asset-folders)).
 - **What it needs.** The files of three.js in the clone, by [`pkit visual fetch-three`](#pkit-visual-fetch-three-pin), and a machine with a graphics card. Where it has neither, it asks you to run the command.
 - **Look once yourself** in a window wider than the page, which the viewing step does not draw.
-- **Its own work.** It imitates no living artist, and copies or traces no work.
 
 ### Its releases
 

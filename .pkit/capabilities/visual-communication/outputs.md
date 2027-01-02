@@ -796,7 +796,7 @@ A component of a piece that shows a [3D scene](files.md#3d-scenes) declares its 
 - **Its file** is a JPEG.
 - **What it is handed** beside the values: for each variant, the frame, the overhang, and each letter of the title with its outline, its place and its line.
 - **How it is made.** As a drawing's picture is, but on the graphics card, in a start of Chrome whose network is shut and whose downloads are refused. It needs the files of the 3D scene's pin in the clone, which `pkit visual fetch-three` fetches, and every model itself, not a large-file store's pointer. Where there is no graphics card, no picture is made, and the command says so. Two drawings of one 3D scene differ in grain, which nothing compares.
-- **Seen small first.** `pkit visual produce <piece> --small` draws it at most 720 pixels wide, with more grain, into the clone's local folder `small/<piece>/`. No page shows that picture.
+- **Seen small first.** `pkit visual produce <piece> --small` draws it at most 720 pixels wide, with more grain, into [the clone's local folder](files.md#the-clones-local-folder), under `small/<piece>/`. No page shows that picture.
 - **A title that changed.** A picture that draws other words than the title says now is stale, and the page does not show it: it paints the title as text until the picture is made again.
 
 ### Variants

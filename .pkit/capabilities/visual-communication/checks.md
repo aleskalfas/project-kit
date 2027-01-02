@@ -267,6 +267,7 @@ pkit:
         - visual-communication:DEC-101#3
         - visual-communication:DEC-101#5
         - visual-communication:DEC-100#1
+        - visual-communication:DEC-100#3
         - visual-communication:DEC-100#4
       artefact:
         - .pkit/capabilities/visual-communication/components.md#a-brands-drawing
@@ -333,6 +334,7 @@ pkit:
         - .pkit/capabilities/visual-communication/outputs.md#a-drawings-output
         - .pkit/capabilities/visual-communication/files.md#asset-folders
         - .pkit/capabilities/visual-communication/files.md#3d-scenes
+        - .pkit/capabilities/visual-communication/files.md#glass
         - .pkit/capabilities/visual-communication/files.md#3d-models
 ---
 
