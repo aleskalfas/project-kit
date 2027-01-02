@@ -349,6 +349,7 @@ Where a project's visual work lies, what each of its files holds, and who writes
 - [A series](#a-series)
 - [Picture files](#picture-files)
 - [Drawings](#drawings)
+- [3D scenes](#3d-scenes)
 - [The library folder](#the-library-folder)
 - [Brands](#brands)
 - [Notations](#notations)
