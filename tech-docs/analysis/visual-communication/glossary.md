@@ -614,6 +614,7 @@ The words of the domain and what each means. A term's id is stable, and its name
 **Distinctions:**
 
 - **Permission model:** the core's limits on what an agent may read, write and reach ([COR-028](../../../.pkit/decisions/core/COR-028-permission-model-realization.md)). It shares the word, and is another thing.
+- **3D model:** a file of the shapes of one thing, such as a ship, that a 3D scene may show ([DEC-101 point 3](../../../.pkit/capabilities/visual-communication/decisions/DEC-101-assets.md#3-a-3d-model-is-one-gltf-file-whoever-made-it)). It shares the word, and is another thing.
 - **Content:** what one piece shows. A fact of the model serves every piece that draws it, and no piece holds it.
 
 ## TERM-notation — notation
