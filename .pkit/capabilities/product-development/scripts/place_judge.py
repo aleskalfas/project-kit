@@ -25,8 +25,9 @@ its review is kept beside it at once.
 
 Prints what is open, the worst first: what takes the person's why, always, each with its passages;
 of the rest five lines, and how many more; then how much holds. `--findings` starts nothing, and
-lists all. The person's word to the sum: asked at a terminal, needed off one, and asked again once
-that sum has no room for what is to be judged.
+lists all; of a place as it stands, from the review kept beside it once nothing waits. The person's
+word to the sum: asked at a terminal, needed off one, and asked again once that sum has no room for
+what is to be judged.
 
 Refused for a place no draft waits for, or that the location does not hold, one set aside, and one
 with a thing nothing was read for, with the command that has it read.

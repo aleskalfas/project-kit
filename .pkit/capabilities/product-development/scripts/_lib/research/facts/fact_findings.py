@@ -5,13 +5,13 @@ take the person's why is the caller's to say, since it hangs on what the words a
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
 from _lib.common.plain_text import capital, one_line
 from _lib.common.reading import as_list, as_mapping, as_text
-from _lib.research.facts import fact_reviews, fact_verdicts
+from _lib.research.facts import fact_answers, fact_passages, fact_reviews, fact_verdicts
 
 #: What stands before the number of a claim, or of something left out, in a finding's name.
 CLAIM = "claim"
@@ -24,6 +24,8 @@ DISPUTED = "disputed"
 #: What is left out, where that would mislead, and where it misleads nobody.
 MISLEADING = "misleading"
 HARMLESS = "harmless"
+#: That a source says the words, and none of which model.
+MODEL_UNSAID = "model-unsaid"
 
 #: How prose says each kind, the worst first. A claim that simply holds, and words that say nothing
 #: of a real thing, are no finding.
@@ -35,17 +37,21 @@ SAID_OF = {
     fact_verdicts.ANOTHER_MODEL: "of another model",
     fact_verdicts.NOT_JUDGED: "not judged",
     fact_verdicts.NO_SOURCE: "no source",
+    MODEL_UNSAID: "the words hold, but no source says of which model",
     HARMLESS: "left out, misleading nobody",
 }
 _ORDER = tuple(SAID_OF)
 
+#: What stands between the slugs of several passages. No slug holds it.
+_BETWEEN = ", "
+
 
 @dataclass(frozen=True)
 class Quote:
-    """What a finding rests on: what an answer says, its passage's exact words, that passage, by
-    its slug, the address it is from, the model it is of, None where it names none, and whether the
-    passage addresses an AI. Where several reports kept these words of one page, `passage` names
-    each of theirs."""
+    """What a finding rests on: what an answer says, its passage's exact words, that passage, by its
+    slug, the address it is from, the model it is of, with that its page's title alone says so
+    (`of_model`), None where none is named, and whether the passage addresses an AI. Where several
+    reports kept these words of one page, `passage` names each of theirs."""
 
     says: str
     quote: str
@@ -53,6 +59,11 @@ class Quote:
     source: str
     model: str | None
     addresses_an_ai: bool
+
+    @property
+    def passages(self) -> tuple[str, ...]:
+        """Each passage named, by its slug."""
+        return tuple(self.passage.split(_BETWEEN))
 
 
 @dataclass(frozen=True)
@@ -171,8 +182,8 @@ def _as_one(alike: Sequence[Quote]) -> Quote:
     """Quotes of the same words of one page as one, with each passage and each model they name."""
     return replace(
         alike[0],
-        passage=", ".join(dict.fromkeys(each.passage for each in alike)),
-        model=", ".join(dict.fromkeys(each.model for each in alike if each.model)) or None,
+        passage=_BETWEEN.join(dict.fromkeys(each.passage for each in alike)),
+        model=models_of(each.model for each in alike),
         addresses_an_ai=any(each.addresses_an_ai for each in alike),
     )
 
@@ -186,9 +197,26 @@ def _quote(entry: Mapping[str, Any]) -> Quote:
         quote=text(fact_reviews.QUOTE),
         passage=text(fact_reviews.PASSAGE),
         source=text(fact_reviews.SOURCE),
-        model=text(fact_reviews.MODEL) or None,
+        model=of_model(
+            text(fact_reviews.MODEL),
+            by_title=entry.get(fact_reviews.MODEL_BY) == fact_answers.TITLE,
+        ),
         addresses_an_ai=entry.get(fact_reviews.ADDRESSES_AN_AI) is True,
     )
+
+
+def of_model(named: str, *, by_title: bool) -> str | None:
+    """The model `named` as a quote's reader is told it, None where none is: where the title of its
+    page alone says so, `by_title`, with that."""
+    return f"{named}, {fact_passages.BY_TITLE}" if named and by_title else named or None
+
+
+def models_of(named: Iterable[str | None]) -> str | None:
+    """The models `named` by several quotes, each once, None where there is none. One that a passage
+    names is not told as known by a page's title too."""
+    found = dict.fromkeys(each for each in named if each)
+    by_title = {of_model(each, by_title=True) for each in found}
+    return ", ".join(each for each in found if each not in by_title) or None
 
 
 def _despite(entry: Mapping[str, Any]) -> str | None:

@@ -97,6 +97,15 @@ def judged(
     write(here.root, storyboard.REVIEW, {**file, "reviews": [{**review, **changed}]})
 
 
+def named_since(here: World, *slugs: str) -> None:
+    """Have a reading made since name the passages `slugs` as addressing an AI."""
+    passages = pd.LIB["fact_passages"].of_product(here.root, pd.LOCATION, storyboard.PRODUCT)
+    path = sorted((here.root / storyboard.HOME / "readings").glob("*.yaml"))[0]
+    file = path.relative_to(here.root).as_posix()
+    named = {slug: passages[slug].fingerprint for slug in slugs}
+    write(here.root, file, {**here.read(file), "addressing": named})
+
+
 def _word(number: int) -> str:
     return ("", "one", "two", "three", "four", "five", "six")[number]
 
@@ -129,7 +138,7 @@ DOES = "Holds the lamp oil"
 
 def plain_thing(number: int, **changed: Any) -> Any:
     """The thing numbered `number`, whose words two websites say."""
-    sentence = Statement(f"{DOES}.", Backed.TWO, False, "Its sources say so", beside=True)
+    sentence = Statement(f"{DOES}.", Backed.TWO, False, "2 websites say so", beside=True)
     given = {
         **{"number": number, "name": f"Thing {number}", "purpose": f"{DOES}.", "how": ""},
         **{"notes": (), "states": (), "frames": (None,), "said": ((None, sentence),)},

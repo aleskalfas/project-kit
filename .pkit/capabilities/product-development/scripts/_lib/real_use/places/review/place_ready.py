@@ -1,7 +1,7 @@
 """One subject of a field place made ready to be judged (product-development DEC-017 points 2 and
 3): which of its statements and marks have no verdict yet that counts, and covers the level and the
-used things they name; the answers read for it, what the person left out of it knowingly, and what
-an earlier look found."""
+used things they name, or one to give anew for a title the run was not given; the answers read for
+it, what the person left out of it knowingly, and what an earlier look found."""
 
 from __future__ import annotations
 
@@ -9,11 +9,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from _lib.real_use.places import field_place_covered
 from _lib.real_use.places.field_place_kept import LeftOut
 from _lib.real_use.places.field_place_keys import Judgeable
-from _lib.real_use.places.field_place_reviews import Reviewed
+from _lib.real_use.places.field_place_reviews import Reviewed, Verdict
 from _lib.real_use.places.field_places import SAID
+from _lib.real_use.places.review import place_subjects
 from _lib.real_use.places.review.place_known import Known
 from _lib.real_use.places.review.place_read_for import ReadFor
 from _lib.real_use.places.review.place_subjects import Scope, Subject
@@ -61,11 +61,15 @@ def of(
         root, location, scope.product, things, read.readings, scope.passages, answers_bytes
     )
     asked = read.readings[fact_questions.key_of(subject.name)].asked
+
+    def stays(each: Judgeable, verdict: Verdict) -> bool:
+        return place_subjects.stays(each, verdict, scope.passages)
+
     kept = subject.thing.kept if subject.thing is not None else scope.place.account.kept
     counting = {
         each.key: known[each.key]
         for each in subject.said
-        if each.key in known and field_place_covered.whole(each, known[each.key].verdict)
+        if each.key in known and stays(each, known[each.key].verdict)
     }
     left_out = before.found.left_out if before is not None and before.found is not None else ()
     return Ready(

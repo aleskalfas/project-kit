@@ -65,7 +65,7 @@ A sketch draws only things the product's element tree holds (point 3). `pkit pro
 
 **For a thing of theirs, say where it comes from,** in the same list: from an old lever, invented, or both, and what it acts on, such as "lights the lamp". Ask it where they did not say, and never guess. Where a part of their product is still to be worked out after a real one, go by `two-models.md` first. One yes writes it all, by the same command: `--takes-after <name> <thing> "<what to take>"`, `--invented <name> "<what is new>"` and `--acts-on <name> <other> "<how>"`. What to take is theirs, as `takes-after.md` says in its step 1.
 
-Where a thing the tree holds already lacks such an answer, or says otherwise, propose its new words in the same list. On the yes, write them with `pkit product element change <element> --how-it-works "<words>" --why "<why>" --person-decided`.
+Where a thing of theirs, which the tree holds already, lacks such an answer, or says otherwise, propose its new words in the same list. On the yes, write them with `pkit product element change <element> --how-it-works "<words>" --why "<why>" --person-decided`.
 
 A thing that looks different in each of two ways is two things, such as `order-buttons` and `order-wheel` ([product-development:DEC-008-element-views] point 3). Ask whether both will exist in the finished product: then they are kinds of a general one, and else two ways of carrying the idea out: variations, or the options of one shaping point (`two-models.md`, "Two alike: kinds, or variations"). The person may change or drop any. Run the command without `--person-decided` first, so that it refuses what cannot hold. One yes to the list as it then stands writes all of it, or none:
 

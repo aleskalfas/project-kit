@@ -13,6 +13,7 @@ from _lib.common.model import Holdings, Record
 from _lib.common.plain_text import one_line
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.real_use.places import field_places
+from _lib.real_use.takes_after import said_alike
 from _lib.real_use.takes_after import takes_after_brought as brought
 from _lib.records.elements import elements
 from _lib.records.shaping.shaping_writes import product_of, quoted
@@ -26,7 +27,8 @@ class Line:
     """A line a sketcher is given, in words: what it is `about`, a part of the thing, of which piece
     where it is of one, or the question nothing answers; what it `says`, that nothing does among it;
     the question it answers, `asked`, where one was named; and what it holds for, whose model it is,
-    that it goes against what to take, how sure it is, and that it was left out, `beside`."""
+    that it goes against what to take, how sure it is, that another which says the same was
+    contested, and that it was left out, `beside`."""
 
     about: str
     says: str
@@ -130,6 +132,7 @@ def _lines(entry: Mapping[str, Any]) -> Iterator[Line]:
             _text(line, brought.OF),
             "goes against what to take" if line.get(brought.GOES_AGAINST) is True else "",
             checked,
+            said_alike.ALSO_CONTESTED if line.get(brought.ALSO_CONTESTED) is True else "",
         )
         yield Line(
             about=about,

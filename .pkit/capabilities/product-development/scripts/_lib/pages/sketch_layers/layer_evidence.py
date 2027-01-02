@@ -1,14 +1,12 @@
 """The section under a sketch's drawing that holds all its layers rest on (product-development
 DEC-018 points 5 and 7): what the review of the whole knew and did not; each sentence judged, by the
-frame or the thing it is of, with its quotes; what the sketcher made up; and what was found in the
-finished pictures. It stands in the page before any script runs. Every word on it is written as
-text, and only an address of the web can be tapped."""
+frame or the thing it is of, with the passages it rests on, what was quoted marked in them; what the
+sketcher made up; and what was found in the finished pictures. It stands in the page before any
+script runs. Every word on it is written as text, and only an address of the web can be tapped."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
-from html import escape
-from urllib.parse import urlsplit
 
 from _lib.application.sketch_layers.layer_acts import Acts, Neighbour
 from _lib.application.sketch_layers.layer_document import (
@@ -23,9 +21,8 @@ from _lib.application.sketch_layers.layer_since import Gone, Went
 from _lib.application.sketch_layers.layer_statements import Signal, Statement
 from _lib.pages.base import page_base
 from _lib.pages.base.page_text import line, text
-from _lib.pages.sketch_layers import layer_signs
-from _lib.research.facts import fact_sites
-from _lib.research.facts.fact_findings import Quote
+from _lib.pages.sketch_layers import layer_signs, layer_words
+from _lib.pages.sketch_layers.layer_passage_markup import BoxOfPassages
 
 #: Where the drawing stands, and what the address of each part of the section begins with.
 DRAWING = "sketch-layers-drawing"
@@ -84,7 +81,8 @@ def section(document: Document) -> str:
 def _group(
     key: str, title: str, said: Iterable[Statement], signal: Signal | None = None, more: str = ""
 ) -> str:
-    held = "".join(statement(each, quotes=True) for each in said)
+    passages = BoxOfPassages(anchor(key))
+    held = "".join(statement(each, passages) for each in said)
     back = (
         f'<a class="sketch-layers-way" href="#{DRAWING}" data-back="{key}">Back to the drawing</a>'
     )
@@ -97,22 +95,23 @@ def _group(
 
 
 def _of_thing(thing: Thing) -> str:
-    said = [
-        statement(each, quotes=True, at=f"In picture {frame}: " if frame is not None else "")
-        for frame, each in thing.said
-    ]
+    passages = BoxOfPassages(anchor(thing.key))
     sign = (
         layer_signs.of_origin(thing.origin)
         if thing.origin is not None
         else layer_signs.of_signal(thing.overall)
     )
+    # In the order the page tells them, since a passage stands whole where it comes first.
     more = "".join(
         [
             _words(thing),
             whose(thing),
-            origin(thing, quotes=True),
+            origin(thing, passages),
             _acts(thing.acts),
-            *said,
+            *(
+                statement(each, passages, at=f"In picture {frame}: " if frame is not None else "")
+                for frame, each in thing.said
+            ),
             gone(thing),
             research(thing),
             made_up(thing),
@@ -141,19 +140,19 @@ def whose(thing: Thing) -> str:
     """Whose words `thing` has, where it takes them over from an element it is a kind of."""
     if not thing.whose:
         return ""
-    return _quiet(f"In the words of the {thing.whose}, which it is a kind of.")
+    return layer_words.quiet(f"In the words of the {thing.whose}, which it is a kind of.")
 
 
 def gone(thing: Thing) -> str:
     """That `thing` was retired, or moved in the product."""
-    return _quiet(_GONE[thing.gone]) if thing.gone in _GONE else ""
+    return layer_words.quiet(_GONE[thing.gone]) if thing.gone in _GONE else ""
 
 
 def reworded(frame: Frame) -> str:
     """That nobody checked the caption of `frame` as drawn, before the words that were."""
     if not frame.reworded:
         return ""
-    return _quiet(f"{_REWORDED}{' What was asked for:' if frame.said else ''}")
+    return layer_words.quiet(f"{_REWORDED}{' What was asked for:' if frame.said else ''}")
 
 
 def research(thing: Thing) -> str:
@@ -163,19 +162,20 @@ def research(thing: Thing) -> str:
     since = f"What research says of it changed since the sketch was drawn: {thing.since}{ends}"
     return "".join(
         [
-            _quiet(since) if thing.since else "",
-            *(_quiet(f"Left out by you: {each}") for each in thing.dropped),
+            layer_words.quiet(since) if thing.since else "",
+            *(layer_words.quiet(f"Left out by you: {each}") for each in thing.dropped),
         ]
     )
 
 
-def origin(thing: Thing, *, quotes: bool) -> str:
+def origin(thing: Thing, passages: BoxOfPassages | None) -> str:
     """Where `thing` comes from: of one of the product, how much of it from real things, which ones,
     what is new and what was left out; of an idea beside what is real, that it is one. Empty for a
-    real one, which its sentences tell of. With `quotes` it is told whole, and without, as a card
-    tells it: what is said of the pieces of a real thing stands in the section alone."""
+    real one, which its sentences tell of. With the `passages` of its box it is told whole, and
+    without, as a card tells it: what is said of the pieces of a real thing stands in the section
+    alone."""
     if thing.is_an_idea:
-        return _quiet(_AN_IDEA)
+        return layer_words.quiet(_AN_IDEA)
     of = thing.origin
     if of is None:
         return ""
@@ -188,26 +188,26 @@ def origin(thing: Thing, *, quotes: bool) -> str:
     )
     return "".join(
         [
-            _quiet(f"{opens}{whose}"),
-            *(_after(each, quotes=quotes) for each in of.after),
-            _said(f"New or different: {of.new}") if of.new else "",
+            layer_words.quiet(f"{opens}{whose}"),
+            *(_after(each, passages) for each in of.after),
+            layer_words.said(f"New or different: {of.new}") if of.new else "",
             _left_out(of.left_out),
         ]
     )
 
 
-def _after(real: RealThing, *, quotes: bool) -> str:
+def _after(real: RealThing, passages: BoxOfPassages | None) -> str:
     """The real thing `real`, what is taken from it, and what research says of it."""
     level = f", {real.level}" if real.level else ""
-    shown = [each for each in real.said if quotes or not each.of_a_piece]
+    shown = [each for each in real.said if passages is not None or not each.of_a_piece]
     return "".join(
         [
             f'<p class="sketch-layers-strong" dir="auto">After a real thing: {text(real.name)}'
             f"{text(level)}</p>",
-            _said(f"What it takes: {real.take}") if real.take else "",
-            _quiet("That real thing was set aside since.") if real.set_aside else "",
-            _quiet(real.changed) if real.changed else "",
-            *(statement(each.statement, quotes=quotes, at=f"{each.at}: ") for each in shown),
+            layer_words.said(f"What it takes: {real.take}") if real.take else "",
+            layer_words.quiet("That real thing was set aside since.") if real.set_aside else "",
+            layer_words.quiet(real.changed) if real.changed else "",
+            *(statement(each.statement, passages, at=f"{each.at}: ") for each in shown),
         ]
     )
 
@@ -220,7 +220,7 @@ def _left_out(found: Iterable[LeftOut]) -> str:
     ]
     if not entries:
         return ""
-    return f"{_said('Left out on purpose:')}{page_base.listed(entries, page_base.DOTS)}"
+    return f"{layer_words.said('Left out on purpose:')}{page_base.listed(entries, page_base.DOTS)}"
 
 
 def _acts(acts: Acts) -> str:
@@ -248,18 +248,20 @@ def made_up(thing: Thing) -> str:
     )
 
 
-def statement(said: Statement, *, quotes: bool, at: str = "") -> str:
+def statement(said: Statement, passages: BoxOfPassages | None, *, at: str = "") -> str:
     """The sentence `said`, after where it was told, `at`: its sign, what was found, whose reason
-    that is, why the person went on, and, where asked, the `quotes` it rests on."""
+    that is, why the person went on, and, in a box of `passages`, those it rests on."""
     reason = f" The reviewer says: {text(said.reason)}" if said.reason else ""
     despite = (
         f'<p class="sketch-layers-said">Why it was drawn all the same: {text(said.despite)}</p>'
         if said.despite
         else ""
     )
-    held = "".join(map(_quote, said.quotes)) if quotes else ""
+    held = "".join(map(passages.told, said.quotes)) if passages is not None else ""
     back = (
-        _quiet("A passage that addresses an AI, or a reason that rests on one, is held back here.")
+        layer_words.quiet(
+            "A passage that addresses an AI, or a reason that rests on one, is held back here."
+        )
         if said.held_back
         else ""
     )
@@ -272,40 +274,16 @@ def statement(said: Statement, *, quotes: bool, at: str = "") -> str:
     )
 
 
-def _quote(quote: Quote) -> str:
-    site = fact_sites.site_of(quote.source) if fact_sites.is_website(quote.source) else ""
-    whose = ", ".join(each for each in (site, quote.model and f"of {quote.model}") if each)
-    return (
-        f'<blockquote class="sketch-layers-quote" dir="auto">“{text(quote.quote)}”'
-        f'<span class="sketch-layers-quiet">{text(whose)}</span>{_address(quote.source)}'
-        "</blockquote>"
-    )
-
-
-def _address(address: str) -> str:
-    """`address`, to tap where it is one of the web, and as words where it is not."""
-    try:
-        parts = urlsplit(address)
-        leads = parts.scheme in ("https", "http") and bool(parts.hostname)
-    except ValueError:
-        leads = False
-    if not leads:
-        return f'<span class="sketch-layers-quiet">{text(address)}</span>'
-    return (
-        f'<a class="sketch-layers-way" href="{escape(address)}" target="_blank" '
-        f'rel="noopener noreferrer">{text(address)}</a>'
-    )
-
-
 def _of_pictures(found: Iterable[SeenInPictures]) -> str:
     """What was found in the finished pictures, by what they are of."""
+    passages = BoxOfPassages(anchor("pictures"))
     entries = []
     for each in found:
         why = f" The reviewer says: {text(each.why)}" if each.why else ""
         entries.append(
             '<div class="sketch-layers-picture-fault"><p class="sketch-layers-strong" dir="auto">'
             f'{line(each.where)}: {text(each.words)}</p><p class="sketch-layers-said" dir="auto">'
-            f"{line(each.found)}.{why}</p>{''.join(map(_quote, each.quotes))}</div>"
+            f"{line(each.found)}.{why}</p>{''.join(map(passages.told, each.quotes))}</div>"
         )
     return page_base.box(
         '<div class="sketch-layers-group"><h3 class="sketch-layers-group-name">'
@@ -323,11 +301,3 @@ def _all_left_out(found: Iterable[LeftOut]) -> str:
         "section",
         anchor("left-out"),
     )
-
-
-def _said(words: str) -> str:
-    return f'<p class="sketch-layers-said" dir="auto">{text(words)}</p>'
-
-
-def _quiet(words: str) -> str:
-    return f'<p class="sketch-layers-quiet" dir="auto">{text(words)}</p>'

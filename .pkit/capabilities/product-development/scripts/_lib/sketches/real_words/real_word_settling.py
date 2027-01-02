@@ -42,6 +42,12 @@ def flags(parser: argparse.ArgumentParser, *, again: bool = False) -> None:
     """Add the flags that name lines beside those that come by themselves, and lines to drop; for a
     sketch drawn `again`, on top of what the request before it brought."""
     same = " It brings what the request before this one did, as it now stands." if again else ""
+    stays = (
+        f" One dropped before stays out while its field place says it as it did, unless "
+        f"`{ALSO_FLAG}` names it. Where that says it no longer, the question says so."
+        if again
+        else ""
+    )
     parser.add_argument(
         ALSO_FLAG,
         action="append",
@@ -60,7 +66,7 @@ def flags(parser: argparse.ArgumentParser, *, again: bool = False) -> None:
         default=[],
         metavar=("ELEMENT", "LINE"),
         help="For a real element, each line on its real thing that you drop, by its name. The "
-        "sketch keeps that you did. Give it once for each element.",
+        f"sketch keeps that you did. Give it once for each element.{stays}",
     )
 
 

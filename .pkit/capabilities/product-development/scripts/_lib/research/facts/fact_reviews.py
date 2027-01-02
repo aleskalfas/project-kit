@@ -11,6 +11,7 @@ from typing import Any
 
 from _lib.common.reading import as_mapping, as_text
 from _lib.records.shaping import shaping
+from _lib.research.facts import fact_answers
 from _lib.research.facts.fact_basis import Basis
 from _lib.research.facts.fact_verdicts import Said, Verdicts
 
@@ -44,6 +45,7 @@ QUESTION = "question"
 QUOTE = "quote"
 PASSAGE = "passage"
 MODEL = "model"
+MODEL_BY = fact_answers.MODEL_BY
 SOURCE = "source"
 ADDRESSES_AN_AI = "addresses-an-ai"
 
@@ -105,6 +107,7 @@ def rested_on(basis: Basis, named: Container[int]) -> list[dict[str, Any]]:
             PASSAGE: each.answer.passage,
             QUOTE: each.answer.quote,
             **({MODEL: each.answer.model} if each.answer.model else {}),
+            **({MODEL_BY: fact_answers.TITLE} if each.answer.by_title else {}),
             SOURCE: basis.sources.get(each.answer.passage, each.answer.passage),
             **({ADDRESSES_AN_AI: True} if each.addresses_an_ai else {}),
         }

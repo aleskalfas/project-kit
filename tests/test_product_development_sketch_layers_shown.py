@@ -229,7 +229,7 @@ def test_a_box_far_from_its_thing_gives_way_to_a_smaller_one_beside_it(opens: Op
 
 def test_a_box_holds_four_lines_of_its_words_and_the_card_all_of_them(opens: Opens) -> None:
     purpose = " ".join(f"Word{number}" for number in range(80))
-    long = Statement(purpose, Backed.TWO, False, "Its sources say so", beside=True)
+    long = Statement(purpose, Backed.TWO, False, "2 websites say so", beside=True)
     shown = opens(
         plain_page([(1, 360, 260)], lambda _: {"purpose": purpose, "said": ((None, long),)})
     )

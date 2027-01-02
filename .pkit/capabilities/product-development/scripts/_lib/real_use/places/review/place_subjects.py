@@ -4,7 +4,8 @@ whole: none is ever split. A change is judged where it writes a statement or a m
 or gives a thing a new name, since the key of each (`field_place_keys`) then differs. A thing set
 aside is judged with the account, for what the place then leaves out. A place as it stands is judged
 where something in it was not reviewed, the level of a statement or a used thing it names among
-that, or where passages were added since."""
+that, where only its models were at fault and the run was not given a page's title, or where
+passages were added since."""
 
 from __future__ import annotations
 
@@ -15,9 +16,9 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 
 from _lib.real_use.models.field_models import FieldModels
-from _lib.real_use.places import field_place_covered, field_place_keys
+from _lib.real_use.places import field_place_covered, field_place_keys, field_place_of_models
 from _lib.real_use.places.field_place_keys import Judgeable
-from _lib.real_use.places.field_place_reviews import PlaceReview
+from _lib.real_use.places.field_place_reviews import PlaceReview, Verdict
 from _lib.real_use.places.field_places import FieldPlace, UsedThing
 from _lib.research.facts import fact_verdicts
 from _lib.research.facts.fact_passages import Passage
@@ -132,11 +133,20 @@ def as_it_stands(scope: Scope, review: PlaceReview | None, *, again: bool) -> Sc
             if each.verdict != fact_verdicts.NOT_JUDGED
         }
         return held.found.kept != kept or any(
-            each.key not in counts or not field_place_covered.whole(each, counts[each.key])
+            each.key not in counts or not stays(each, counts[each.key], scope.passages)
             for each in subject.said
         )
 
     return replace(scope, subjects=tuple(each for each in scope.of_all() if again or is_open(each)))
+
+
+def stays(each: Judgeable, verdict: Verdict, passages: Mapping[str, Passage]) -> bool:
+    """Whether `verdict`, which counts for `each`, stays as it is once the place is judged again: it
+    covers the level and the used things named, and no title of a page it was given without may
+    mend it."""
+    return field_place_covered.whole(each, verdict) and not field_place_of_models.is_to_judge_anew(
+        each, verdict, passages
+    )
 
 
 def _subjects(

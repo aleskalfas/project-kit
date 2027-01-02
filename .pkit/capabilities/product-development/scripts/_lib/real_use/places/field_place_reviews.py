@@ -57,6 +57,11 @@ MODELS = field_place_kept.MODELS
 USED_THINGS = field_place_kept.USED_THINGS
 LEVEL = "level"
 
+#: The title the run was given of a passage's page, and what says that this, not the passage, names
+#: the models.
+TITLE = "title"
+MODELS_BY = "models-by"
+
 #: Whether a statement is said of what its source speaks of (DEC-021 point 2): of just that, of
 #: more, as of all oil lamps where the source speaks of one, or of less.
 RIGHT = "right"
@@ -68,14 +73,18 @@ LEVELS = (RIGHT, TOO_GENERAL, TOO_NARROW)
 @dataclass(frozen=True)
 class SaidBy:
     """A passage that says a statement: its slug, its own words that do, of which of the statement's
-    models it says so, by their ids, whether it addresses an AI, so that it counts for nothing, and
-    which of the used things the statement names it means, by their ids."""
+    models it says so, by their ids, whether it addresses an AI, so that it counts for nothing,
+    which of the used things the statement names it means, by their ids, the `title` the run was
+    given of its page, empty where it was given none, and whether it is that which names the models,
+    `by_title`, and not the passage."""
 
     passage: str
     quote: str
     models: tuple[str, ...] = ()
     addresses_an_ai: bool = False
     used_things: tuple[str, ...] = ()
+    title: str = ""
+    by_title: bool = False
 
 
 @dataclass(frozen=True)
@@ -291,6 +300,8 @@ def _said_by(entry: Mapping[str, Any]) -> SaidBy:
         models=_texts(entry, MODELS),
         addresses_an_ai=entry.get(fact_reviews.ADDRESSES_AN_AI) is True,
         used_things=_texts(entry, USED_THINGS),
+        title=_text(entry, TITLE),
+        by_title=entry.get(MODELS_BY) == TITLE,
     )
 
 
@@ -385,7 +396,9 @@ def _said_by_data(each: SaidBy) -> dict[str, Any]:
         {
             fact_reviews.PASSAGE: each.passage,
             fact_reviews.QUOTE: each.quote,
+            TITLE: each.title,
             MODELS: list(each.models),
+            MODELS_BY: TITLE if each.by_title else None,
             USED_THINGS: list(each.used_things),
             fact_reviews.ADDRESSES_AN_AI: each.addresses_an_ai or None,
         }

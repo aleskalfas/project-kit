@@ -12,6 +12,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cached_property
 
+from _lib.application.sketch_layers import layer_statements
+from _lib.application.sketch_layers.layer_passages import Passages
 from _lib.application.sketch_layers.layer_statements import Backed, Statement
 from _lib.common.model import Holdings
 from _lib.common.phrasing import count
@@ -20,6 +22,7 @@ from _lib.real_use.models.field_models import Of
 from _lib.real_use.places import (
     field_place_keys,
     field_place_lines,
+    field_place_of_models,
     field_place_reviews,
     field_place_sureness,
     field_places,
@@ -34,11 +37,11 @@ from _lib.real_use.takes_after.takes_after import Link
 from _lib.records.fingerprint import Fingerprint
 from _lib.research.facts import fact_findings, fact_sites
 from _lib.research.facts.fact_findings import Quote
-from _lib.research.facts.fact_passages import Passage
+from _lib.research.facts.fact_quoted import Quoted
 
-#: What was found of a statement, by how sure it is; one that is contested has its verdict told too.
+#: What was found of a statement, by how sure it is, but for how many websites one that holds stands
+#: on; one that is contested has its verdict told too.
 _FOUND = {
-    field_place_sureness.SITES: "Its sources say so",
     field_place_sureness.DISAGREE: "Sources disagree",
     field_place_sureness.NO_SOURCE: "No source that counts says it",
     field_place_sureness.CONTESTED: "Contested",
@@ -65,7 +68,7 @@ class RealThings:
 
     held: Holdings
     field: Field
-    passages: Mapping[str, Passage]
+    passages: Passages
 
     def meant_by(self, link: Link, without: frozenset[str]) -> tuple[RealWords, ...]:
         """Each statement of the thing `link` names, and of its pieces, that it means, but for the
@@ -81,21 +84,24 @@ class RealThings:
 
     def _at(self, place: FieldPlace) -> _Place:
         if place.id not in self._judged:
-            every = field_place_keys.judgeable(place, self.field.places, self.passages)
+            every = field_place_keys.judgeable(place, self.field.places, self.passages.kept)
             by_key = field_place_reviews.verdicts(self.held, place.id)
             self._judged[place.id] = _Place(place, {each.at: each for each in every}, by_key)
         return self._judged[place.id]
 
     def sites(self, each: Judgeable) -> int:
-        """On how many websites `each` stands, whether or not others say otherwise; what sums up
-        others, on as many as the least sure of them."""
+        """On how many websites `each` stands, whether or not others say otherwise, but for what is
+        held back; what sums up others, on as many as the least sure of them."""
         if each.kind == field_place_keys.WORKED_TOGETHER:
             return min(map(self.sites, each.rests_on), default=0)
         verdict = self._at(self._places[each.place]).verdicts.get(each.key)
         if verdict is None:
             return 0
-        stands = field_place_sureness.backings(each, verdict, self.passages)
-        return fact_sites.counted((backing for _, backing in stands), each.models)
+        stands = field_place_sureness.backings(each, verdict, self.passages.kept)
+        return fact_sites.counted(
+            (backing for slug, backing in stands if not self.passages.holds_back((slug,))),
+            each.models,
+        )
 
     @cached_property
     def _judged(self) -> dict[str, _Place]:
@@ -164,19 +170,22 @@ class _Told:
         sure = said.sure or Sure(field_place_sureness.NOT_REVIEWED)
         judged = self.at.judgeable.get(at)
         verdict = self._verdict(judged, sure)
-        shown = (
-            tuple(each for each in verdict.said_by if not each.addresses_an_ai) if verdict else ()
+        passages = self.every.passages
+        hidden = sum(
+            each.addresses_an_ai or passages.holds_back((each.passage,))
+            for each in (verdict.said_by if verdict is not None else ())
         )
-        hidden = len(verdict.said_by) - len(shown) if verdict else 0
         why = verdict.why if verdict is not None else ""
         quotes = self._quotes(judged, verdict) if verdict is not None and judged else ()
         against = beside.against(part, kept)
         not_meant = self._not_meant(at, part, index)
-        found = [_found(sure, verdict, part), beside.level_said(at), *not_meant, _unread(sure)]
+        sites = self._sites(sure, judged)
+        told = _found(sure, sites, verdict, part)
+        found = [told, beside.level_said(at), *not_meant, _unread(sure)]
         return Statement(
             words=one_line(said.words),
-            backed=self._backed(sure, judged),
-            doubtful=sure.state != field_place_sureness.SITES or bool(not_meant),
+            backed=_backed(sure, sites),
+            doubtful=sure.state != field_place_sureness.SITES or not sites or bool(not_meant),
             found="; ".join(each for each in found if each),
             reason="" if hidden else capital(one_line(why)),
             despite=one_line(against[0].why) if against else None,
@@ -191,33 +200,34 @@ class _Told:
             return None
         return self.at.verdicts.get(judged.key)
 
-    def _backed(self, sure: Sure, judged: Judgeable | None) -> Backed:
-        if sure.state == field_place_sureness.NOT_REVIEWED:
-            return Backed.NOT_CHECKED
-        sites = sure.sites
-        if sure.state == field_place_sureness.DISAGREE and judged is not None:
-            sites = self.every.sites(judged)
-        return Backed.TWO if sites > 1 else Backed.ONE if sites else Backed.NONE
+    def _sites(self, sure: Sure, judged: Judgeable | None) -> int:
+        """On how many websites what is `judged` stands, as `sure` as its review makes it: none
+        where that says no source holds it."""
+        says_so = sure.state in (field_place_sureness.SITES, field_place_sureness.DISAGREE)
+        return self.every.sites(judged) if says_so and judged is not None else 0
 
-    def _quotes(self, judged: Judgeable, verdict: Verdict) -> tuple[Quote, ...]:
-        """What the passages that say it quote, each with the page it is from."""
+    def _quotes(self, judged: Judgeable, verdict: Verdict) -> tuple[Quoted, ...]:
+        """The passages that say it, with what was quoted of each."""
         cited = {each.slug: each for each in judged.sources}
-        models = self.every.field.models
-        return tuple(
+        models, kept = self.every.field.models, self.every.passages.kept
+        quotes = (
             Quote(
                 says="",
                 quote=one_line(each.quote),
                 passage=each.passage,
-                source=cited[each.passage].address if each.passage in cited else each.passage,
-                model=", ".join(
-                    field_place_lines.called(models.mention(model)) for model in each.models
-                )
-                or None,
+                source=cited[each.passage].address,
+                model=fact_findings.of_model(
+                    ", ".join(
+                        field_place_lines.called(models.mention(model))
+                        for model in field_place_of_models.said_of(each, kept[each.passage])
+                    ),
+                    by_title=each.by_title,
+                ),
                 addresses_an_ai=False,
             )
-            for each in verdict.said_by
-            if not each.addresses_an_ai
+            for each in field_place_of_models.backing(judged, verdict, kept)
         )
+        return self.every.passages.shown(quotes)[0]
 
     def _not_meant(self, at: str, part: str, index: int) -> list[str]:
         """That no passage means a thing the statement names, for each of those."""
@@ -240,10 +250,18 @@ def _level(of: Of | None) -> str:
     return ", ".join(map(one_line, of.names)) or str(of.missing)
 
 
-def _found(sure: Sure, verdict: Verdict | None, part: str) -> str:
-    if part == field_said.WORKED_TOGETHER and sure.state == field_place_sureness.SITES:
-        return _SUMMED_UP
-    found = _FOUND[sure.state]
+def _backed(sure: Sure, sites: int) -> Backed:
+    if sure.state == field_place_sureness.NOT_REVIEWED:
+        return Backed.NOT_CHECKED
+    return layer_statements.bars(sites)
+
+
+def _found(sure: Sure, sites: int, verdict: Verdict | None, part: str) -> str:
+    """What was found of a statement as `sure`, which stands on `sites` websites."""
+    if sure.state == field_place_sureness.SITES:
+        summed_up = part == field_said.WORKED_TOGETHER and sites > 0
+        return _SUMMED_UP if summed_up else layer_statements.say_so(sites)
+    found = capital(sure.model_unsaid) or _FOUND[sure.state]
     if sure.state != field_place_sureness.CONTESTED or verdict is None:
         return found
     return f"{found}: {fact_findings.SAID_OF.get(verdict.verdict, verdict.verdict)}"

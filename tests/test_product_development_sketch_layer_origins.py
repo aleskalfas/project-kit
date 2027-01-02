@@ -14,10 +14,11 @@ import pytest
 from tests import product_development_world as pd
 from tests.product_development_field_place import lay
 from tests.product_development_lamp import KNOB, WICK, said
-from tests.product_development_layers import page_of, shown
+from tests.product_development_layers import named_since, page_of, shown
 from tests.product_development_layers import thing as of_the_page
 from tests.product_development_origins_drawn import (
     BY_HAND,
+    EVIDENCE,
     NEW,
     TO_AN_AI,
     TURNED,
@@ -100,6 +101,8 @@ def test_each_of_its_words_has_bars_of_its_own_and_what_its_review_found(here: W
         "It broke off.": (Backed.ONE, False),
         "It held the knob.": (Backed.ONE, False),
     }
+    assert found["It set how bright the lamp burned."].found.startswith("2 websites say so")
+    assert found["It broke off."].found.startswith("One website says so")
     contested = found["It raised the wick."]
     assert contested.found.startswith("Contested: says more than its source")
     assert contested.reason == "It tells of another lamp"
@@ -120,6 +123,25 @@ def test_no_passage_that_addresses_an_ai_nor_what_rests_on_one_is_shown(here: Wo
     assert TO_AN_AI not in page and "robots.example" not in page
     assert "he robot says so" not in page
     assert "Some passages address an AI" in page
+
+
+def test_a_passage_held_back_counts_as_no_website_of_a_real_things_line(here: World) -> None:
+    named_since(here, "lamp-book")
+    [knob] = of_the_page(shown(here), "Order wheel").origin.after
+    found = {each.statement.words: each.statement for each in knob.said}
+    alone = found["It was turned to the right."]
+    assert (alone.backed, alone.doubtful, alone.quotes) == (Backed.NONE, True, ())
+    assert alone.found.startswith("No website that counts says so") and alone.held_back == 1
+    beside = found["It set how bright the lamp burned."]
+    assert (beside.backed, beside.doubtful) == (Backed.ONE, False)
+    assert beside.found.startswith("One website says so")
+    assert beside.held_back == 1 and len(beside.quotes) == 1
+
+
+def test_no_page_is_built_where_nothing_says_which_passages_address_an_ai(here: World) -> None:
+    (here.root / EVIDENCE).write_text("records: [", encoding="utf-8")
+    with pytest.raises(pd.LIB["writes"].Refused, match="which holds the passages, cannot be read"):
+        page_of(here)
 
 
 def test_all_that_is_left_out_is_named_though_no_thing_takes_after_its_neighbour(
@@ -153,7 +175,7 @@ def test_a_kind_shows_the_acts_and_the_origin_of_its_general_one(here: World) ->
     )
     held = pd.LIB["model"].read(here.root, pd.LOCATION)
     small = held.element(f"{PRODUCT}--el-006-small-wheel").data
-    passages = pd.LIB["fact_passages"].of_product(here.root, pd.LOCATION, PRODUCT)
+    passages = pd.LIB["layer_passages"].of_product(here.root, pd.LOCATION, PRODUCT)
     origins = pd.LIB["layer_origins"].Origins(here.root, held, PRODUCT, passages, "", None)
     of = origins.of(small)
     assert (of.extent, of.whose) == (Extent.FULL, "Order wheel")

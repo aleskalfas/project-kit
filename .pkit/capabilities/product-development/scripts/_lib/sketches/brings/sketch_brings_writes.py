@@ -129,6 +129,7 @@ def _line(link: Link, line: Line) -> dict[str, Any]:
         **field_said.statement_data(statement.said),
         **models,
         **({brought.OF: of} if of else {}),
+        **({brought.ALSO_CONTESTED: True} if statement.also_contested else {}),
         **sure,
     }
 

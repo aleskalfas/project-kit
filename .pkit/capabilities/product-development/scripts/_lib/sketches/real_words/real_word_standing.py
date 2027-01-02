@@ -12,7 +12,7 @@ from _lib.common.phrasing import joined
 from _lib.common.plain_text import one_line
 from _lib.real_use.models import field_level_words
 from _lib.real_use.models.field_models import Of
-from _lib.real_use.places import field_place_lines
+from _lib.real_use.places import field_place_lines, field_places
 from _lib.real_use.takes_after import field_said, takes_after_offers
 from _lib.real_use.takes_after.field_said import Field
 from _lib.sketches.real_words.real_word import Line, Offers
@@ -43,11 +43,30 @@ def lost(kept: Kept, offers: Offers, field: Field) -> str | None:
     why = next((why for each, why in offers.barred if each.name == name), None)
     if why is not None:
         return f"{said} may be brought no longer, since {why}"
-    if line is None or bool(line.level) != bool(kept.level):
-        return f"{said} is said there no longer"
+    if line is None:
+        still = _still_said(kept, name, field)
+        return f"{said} is said there {'of none of the models meant now' if still else 'no longer'}"
+    if bool(line.level) != bool(kept.level):
+        return f"{said} reads there now {quoted(line.words)}"
     if line.contested and not kept.contested:
         return f"{said} is contested now"
     return _naming_lost(said, kept, line, field) or _tie_lost(said, kept, line)
+
+
+def _still_said(kept: Kept, name: str, field: Field) -> bool:
+    """Whether the field says the line `kept`, which goes by `name`, as it did, of whichever
+    models."""
+    found = field.things.get(kept.thing)
+    if found is None or field.set_aside(kept.thing) is not None:
+        return False
+    place, thing = found
+    part = thing.had_none if kept.part == field_places.HAD_NONE else thing.parts.get(kept.part)
+    every = (field.said(place, each) for each in field_places.statements_of(part)) if part else ()
+    mention = field.mention(kept.thing)
+    return any(
+        takes_after_offers.name_of(mention, kept.part, field_said.shown(each)) == name
+        for each in every
+    )
 
 
 def _naming_lost(said: str, kept: Kept, line: Line, field: Field) -> str | None:

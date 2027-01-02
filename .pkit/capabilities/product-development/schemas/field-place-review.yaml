@@ -11,7 +11,8 @@
 #     mark: its `number`, its `part`, the fingerprint of all that was `judged`, its `words` or its
 #     `mark`, and the `verdict`. A verdict counts for what it judged alone. Beside it stand the
 #     passages it cites that say it, `said-by`, each with its `quote` and of which `models` it says
-#     so, and whether it `addresses-an-ai`; those that do not, `not-said-by`; the `answers` it rests
+#     so, `models-by: title` where only the `title` of its page names them, and whether it
+#     `addresses-an-ai`; those that do not, `not-said-by`; the `answers` it rests
 #     on; each statement it `disagrees-with`, by the digest of what was judged of that one; the
 #     skill's `questions` it answers; and `why`. For a statement that names its models, its `level`:
 #     whether it is said of just what its source speaks of, or of more or of less; and, for each
@@ -136,6 +137,7 @@ of:
         said-by:
           - passage: barista-memoir
             quote: then pushed it up by hand
+            title: The Faema E61, a barista's memoir
             addresses-an-ai: true
         disagrees-with:
           - 2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae

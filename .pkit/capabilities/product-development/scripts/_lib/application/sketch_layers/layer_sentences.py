@@ -12,7 +12,14 @@ from pathlib import Path
 from typing import Any
 
 from _lib.application.sketch_layers import layer_statements
-from _lib.application.sketch_layers.layer_statements import Levels, Placed, Stands
+from _lib.application.sketch_layers.layer_passages import Passages
+from _lib.application.sketch_layers.layer_statements import (
+    AtPlace,
+    AtPlaces,
+    Levels,
+    Placed,
+    Stands,
+)
 from _lib.common.model import Holdings
 from _lib.common.plain_text import one_line
 from _lib.common.reading import as_list, as_mapping, as_text
@@ -21,11 +28,10 @@ from _lib.records import kinds
 from _lib.records.elements import element_values
 from _lib.research import sentences
 from _lib.research.facts import fact_reviews
-from _lib.research.facts.fact_passages import Passage
 from _lib.research.facts.fact_verdicts import Claim
 from _lib.sketches import sketch_versions, sketches
 from _lib.sketches.real_words import real_word_file
-from _lib.sketches.real_words.real_word_file import KeptOf
+from _lib.sketches.real_words.real_word_file import Kept, KeptOf
 from _lib.sketches.requests import sketch_element_words, sketch_real_things
 from _lib.sketches.requests import sketch_requests as requests
 from _lib.sketches.requests.sketch_element_words import ElementWords, Said
@@ -42,7 +48,7 @@ def unasked(drawn_from: DrawnFrom) -> list[Placed]:
     claims = [
         Claim(0, place, words, True) for each in drawn_from.values() for place, words in each.placed
     ]
-    return layer_statements.of(claims, None, {}, {}, {})
+    return layer_statements.of(claims, None, Passages(), {}, {})
 
 
 def of_sketch(
@@ -53,7 +59,7 @@ def of_sketch(
     request: Mapping[str, Any],
     drawn_from: DrawnFrom,
     review: Review | None,
-    passages: Mapping[str, Passage],
+    passages: Passages,
 ) -> list[Placed]:
     """What is said of `sketch`, one of `product`, and of its real things, drawn for `request` with
     the words `drawn_from`, as `review` judged it, by the `passages` research keeps."""
@@ -72,7 +78,7 @@ def of_sketch(
     claims = [*proposal.claims, *_judged_alone(proposal.claims, drawn_from, review)]
     notes = _notes(held, sketch, request)
     placed = layer_statements.of(
-        claims, review, passages, notes, real, _levels(drawn_from), _contested(kept)
+        claims, review, passages, notes, real, _levels(drawn_from), _at_places(kept)
     )
     return [(Stands(of.elements & real.keys(), of.frame), said) for of, said in placed]
 
@@ -119,14 +125,23 @@ def _levels(drawn_from: DrawnFrom) -> Levels:
     }
 
 
-def _contested(kept: Mapping[int, KeptOf]) -> set[tuple[str, str]]:
-    """Each sentence of the lines `kept` beside the request that their field place contested as the
-    person let them through, by its place and its words."""
-    brought = (
-        sketch_element_words.of_lines(number, (each for each in of.lines if each.contested))
-        for number, of in kept.items()
-    )
-    return {at for words in brought for each in words.said for at in _sentences(words, each)}
+def _at_places(kept: Mapping[int, KeptOf]) -> AtPlaces:
+    """How each line `kept` beside the request was had at its field place as the person let it
+    through, by the place and the words of each sentence of it."""
+    found: dict[tuple[str, str], list[AtPlace]] = {}
+    for number, of in kept.items():
+        for line in of.lines:
+            words = sketch_element_words.of_lines(number, [line])
+            for each in words.said:
+                for at in _sentences(words, each):
+                    found.setdefault(at, []).append(_at_place(line))
+    return found
+
+
+def _at_place(line: Kept) -> AtPlace:
+    if line.contested:
+        return AtPlace.CONTESTED
+    return AtPlace.ALSO_CONTESTED if line.also_contested else AtPlace.STANDS
 
 
 def _sentences(words: ElementWords, said: Said) -> Iterator[tuple[str, str]]:

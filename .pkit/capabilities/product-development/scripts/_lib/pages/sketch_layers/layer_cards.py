@@ -85,7 +85,7 @@ def _of_thing(thing: Thing, frame: int | None, *, evidence: bool) -> str:
     rests = "".join(
         [
             _said(thing.said_in(frame)) or purpose,
-            layer_evidence.origin(thing, quotes=False),
+            layer_evidence.origin(thing, None),
             _acts(thing.acts),
             layer_evidence.gone(thing),
             _changed(thing),
@@ -197,7 +197,7 @@ def _card(title: str, sign: str, does: str, rests: str) -> str:
 
 
 def _said(said: Iterable[Statement]) -> str:
-    return "".join(layer_evidence.statement(each, quotes=False) for each in least_sure_first(said))
+    return "".join(layer_evidence.statement(each, None) for each in least_sure_first(said))
 
 
 def _changed(thing: Thing) -> str:

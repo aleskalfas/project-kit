@@ -1,0 +1,8 @@
+component: visual-communication
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The reference of components, the table of checks and the component schema now
+  say that a component's token has no type `shadow`, beside `picture`. The
+  check has refused it before, as `component-token-shape`.

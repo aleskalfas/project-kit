@@ -16,6 +16,7 @@ from _lib.application.sketch_layers import (
     layer_acts,
     layer_captions,
     layer_made_up,
+    layer_passages,
     layer_sentences,
     layer_since,
     layer_statements,
@@ -29,13 +30,11 @@ from _lib.common.model import Holdings, Record
 from _lib.common.phrasing import count, joined
 from _lib.common.plain_text import capital, one_line
 from _lib.common.reading import as_text
-from _lib.common.writes import Refused
 from _lib.records import kinds
 from _lib.records.elements import element_values, elements
 from _lib.records.shaping import shaping
-from _lib.research.facts import fact_passages, fact_reviews
-from _lib.research.facts.fact_findings import Quote
-from _lib.research.facts.fact_passages import Passage
+from _lib.research.facts import fact_reviews
+from _lib.research.facts.fact_quoted import Quoted
 from _lib.sketches import sketch_marks, sketch_versions, sketches
 from _lib.sketches.real_words import real_word_file, real_word_offers, real_word_since
 from _lib.sketches.real_words.real_word_file import KeptOf
@@ -48,7 +47,10 @@ from _lib.sketches.reviews.sketch_reviews import Review
 from _lib.sketches.sketch_marks import Marks
 
 #: What the section opens with wherever it has quotes, and where some are held back.
-_READ_BY_A_TOOL = "A tool read the quotes. Nobody compared them with their pages."
+_READ_BY_A_TOOL = (
+    "A tool read the quotes, which are marked in their passages. Nobody compared them with their "
+    "pages."
+)
 _HELD_BACK = (
     "Some passages address an AI. They are held back here, and so is each reason that rests on "
     "them: {} in all."
@@ -167,14 +169,14 @@ class Frame:
 
 @dataclass(frozen=True)
 class SeenInPictures:
-    """What the review of the finished pictures found: where, what, why, its quotes, and how many
-    were held back."""
+    """What the review of the finished pictures found: where, what, why, its quotes in their
+    passages, and how many were held back."""
 
     where: str
     found: str
     words: str
     why: str
-    quotes: tuple[Quote, ...]
+    quotes: tuple[Quoted, ...]
     held_back: int
 
 
@@ -235,11 +237,12 @@ class _Reading:
         saved = shaping.moment(self._version.get(shaping.AT))
         self._start = requests.start_before(self._request, saved) if saved is not None else {}
         self._drawn_from = sketch_element_words.brought(self._start)
+        self._passages = layer_passages.of_product(root, held.location, product)
         self._origins = Origins(
             root,
             held,
             product,
-            self._passages(),
+            self._passages,
             str(self._request.get("id")),
             shaping.moment(self._start.get(shaping.AT)) or saved,
         )
@@ -307,16 +310,8 @@ class _Reading:
             self._request,
             self._drawn_from,
             review,
-            self._passages(),
+            self._passages,
         )
-
-    def _passages(self) -> dict[str, Passage]:
-        try:
-            return fact_passages.of_product(self._root, self._held.location, self._product)
-        except Refused:
-            # The backbone's data validation says what is wrong with the file. The review's own
-            # quotes stand in for its passages.
-            return {}
 
     # --- the things and the frames --------------------------------------------------------------
 
@@ -447,11 +442,11 @@ class _Reading:
                 found=each.said,
                 words="Something a passage that addresses an AI tells" if hidden else each.words,
                 why="" if hidden else each.why,
-                quotes=tuple(quote for quote in each.quotes if not quote.addresses_an_ai),
+                quotes=quotes,
                 held_back=hidden + (1 if hidden else 0),
             )
             for each in review.found
-            for hidden in (sum(1 for quote in each.quotes if quote.addresses_an_ai),)
+            for quotes, hidden in (self._passages.shown(each.quotes),)
         )
 
     def _opens(

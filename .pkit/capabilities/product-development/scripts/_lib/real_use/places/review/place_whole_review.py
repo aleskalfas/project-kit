@@ -68,11 +68,13 @@ def of(
 
 
 def as_kept(scope: Scope, kept: PlaceReview) -> Whole:
-    """The review `kept` of the place of `scope` as it stands, with each subject it judged. Nothing
-    says which of what it found left out the person left out knowingly, so each that they left out
-    of a part is taken for one found there."""
+    """The review `kept` of the place of `scope` as it stands, with each subject it judged, and
+    those its latest try made no review of. Nothing says which of what it found left out the person
+    left out knowingly, so each that they left out of a part is taken for one found there."""
     found = {each.thing: each.found for each in kept.of if each.found is not None}
     judged = tuple(each for each in scope.of_all() if each.number in found)
+    none_made = {each.thing for each in kept.of if each.instead is not None}
+    without = tuple(each for each in scope.of_all() if each.number in none_made)
     still: dict[int, LeftOut] = {}
     for subject in judged:
         thing = subject.thing
@@ -82,7 +84,7 @@ def as_kept(scope: Scope, kept: PlaceReview) -> Whole:
             if one is not None:
                 knowingly.remove(one)
                 still[each.number] = one
-    return Whole(kept, judged, without=(), missing=(), still=still)
+    return Whole(kept, judged, without, missing=(), still=still)
 
 
 def _of_now(earlier: Reviewed | None, subject: Subject) -> Found | None:

@@ -1,0 +1,13 @@
+/* A passage with what was quoted of it marked, a long one folded to the sentences around that. */
+.passage-markup-long{display:grid;grid-template-columns:minmax(0,1fr)}
+.passage-markup-words{max-width:70ch;padding:2px 0;padding-inline-start:12px;border-inline-start:3px solid var(--base-line)}
+.passage-markup-quoted{background:#fdf0c2;color:inherit;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.passage-markup-more{font-size:15px}
+.passage-markup-says{width:fit-content;padding:var(--base-press-room) 0;line-height:1.45}
+.passage-markup-rest,.passage-markup-less{display:none}
+.passage-markup-long:has([open]) :is(.passage-markup-rest,.passage-markup-less){display:inline}
+.passage-markup-long:has([open]) :is(.passage-markup-gap,.passage-markup-all){display:none}
+@media print{
+.passage-markup-rest{display:inline}
+.passage-markup-gap,.passage-markup-more{display:none}
+}

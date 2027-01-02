@@ -22,6 +22,8 @@ The one place that holds the numbers you say:
 | Its finished pictures are judged | 12 cents and 20 seconds | 70 cents, and 6 more for each picture |
 | A place you wrote down is judged, mostly twice; or which model is one of which (`field-models.md`, step 1) | not measured yet: say so, and name the most | 65 cents for each run, and the command says how many runs |
 
+**A sketch that answers to a click** has a picture for each thing it shows then, often ten or so for a single sketch, and every one counts. Say so before it is drawn.
+
 **A part of about a dozen things** takes two or three runs, each twice, since you mend once: 3 dollars and 90 cents at the most, and the reading beside it.
 
 **Give each command its time.** Its question names how many minutes it may take, and the reading's names those of all its calls. Give it as many, since a harness may end a command nobody watches sooner, or have it go on by itself:
@@ -121,6 +123,7 @@ pkit product research read-passages <product> --place <place> --account --thing 
 ```
 
 - **`<place>` is the id `place draft` printed.** Name each used thing as the draft does, and the whole run of the work by `--account`. One call takes six, the account counted as one. The command says which are left.
+- **Fill the six, with the sketch in mind.** A reading costs the same for one thing as for six, and each later one costs it again. Follow the work to its end: for the knob of a lamp, that is the knob, the wick and the flame, since a sketch of how the lamp was turned up needs all three written and judged. Where the things they want to see are more than six, tell them before the first yes how many readings that takes, and what all of them come to at the most.
 - **Say what the thing is, and nothing else:** "a garment", "a small tool", "a tap on a coffee machine". It tells the agent which thing is meant. It says nothing of what your draft claims, so never say what the thing was for, how it was worked or what it did: "a lamp", and not "a lamp that warms the cups".
 
 **Have the draft judged.** Run this without its last word first, each time: it then names the most it may cost, half of that for the second look. Where that is within what they said yes to, run it again with the last word, and ask nothing. Where it is more, ask:
@@ -137,6 +140,7 @@ pkit product place judge <place> --person-decided
 | The source says something else | Say what it says |
 | It is known of another model, or another place | Name that one, by its model or under `holds-for` |
 | Its source speaks of one, and you said it of all such things, or the other way round | Move it to the model its source speaks of |
+| Its words hold, but no source says of which model | Cite a source that names it, in the passage or in its page's title, or write `models: not-said`. It asks for no why. Never name a model the source does not |
 | No passage you cite means a thing you named | Take that name off under `used-things`. The line stays |
 | You left something out | Write it down, where it belongs |
 | You marked as *not found* what a passage says | Write it down in place of the mark |
