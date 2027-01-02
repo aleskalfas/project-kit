@@ -42,7 +42,7 @@ IN_LANGUAGE = "@"
 @dataclass(frozen=True)
 class Shown:
     """A drawing a component's image part names: the part, the layout whose part it is, None for
-    the component's own, the file's bare name, and the key path that names it."""
+    the component's own, the file's name, and the key path that names it."""
 
     part: str
     layout: str | None
@@ -63,9 +63,9 @@ class Colour:
 
 
 def names_drawing(file: object) -> bool:
-    """Whether an image part's `file` names a drawing, by its extension: a name of another shape
-    is refused where the drawing is read."""
-    return isinstance(file, str) and file.endswith(f".{svg_drawings.EXTENSION}")
+    """Whether an image part's `file` names a drawing, by its extension, in capitals or not: a name
+    of another shape is refused where the drawing is read."""
+    return isinstance(file, str) and file.lower().endswith(f".{svg_drawings.EXTENSION}")
 
 
 def shown_by(data: Mapping[str, Any]) -> Iterator[Shown]:

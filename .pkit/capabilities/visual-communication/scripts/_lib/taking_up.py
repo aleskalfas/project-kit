@@ -41,7 +41,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from _lib import copies, current_copy, exports, fingerprint, location, records, series_names
+from _lib import (
+    asset_inputs,
+    copies,
+    current_copy,
+    exports,
+    fingerprint,
+    location,
+    records,
+    series_names,
+)
 from _lib import pipeline as pl
 from _lib.files import Change, FileError, refuse_links
 from _lib.fingerprint import COPY_PLACE, CURRENT_COPY, HANDED_OUT
@@ -244,6 +253,7 @@ def _changed(
             files=list(copied),
             fonts=pl.recorded_fonts(piece.root, piece.location, kept),
             written={piece.folder / pl.PIECE_FILE: piece_file},
+            assets=asset_inputs.recorded(piece.root, piece.location, kept),
         )
     except fingerprint.FingerprintError as exc:
         return [f"not compared with version {number}: {exc}"]

@@ -540,6 +540,23 @@
           }
         },
         {
+          "description": "A picture or a drawing of an asset folder, by the name the piece gives it, so moving the folder changes no input (DEC-101 point 5).",
+          "type": "object",
+          "required": [
+            "asset",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "asset": {
+              "$ref": "#/$defs/asset-name"
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        },
+        {
           "description": "A model a 3D scene shows, by the name the piece gives it, with the hash of the model's own file, which a large-file store's pointer holds too (DEC-101 point 5).",
           "type": "object",
           "required": [
@@ -636,6 +653,11 @@
           "exclusiveMinimum": 0
         }
       }
+    },
+    "asset-name": {
+      "description": "A file of an asset folder as a piece names it: the folder's name, then the file's path in it, such as `product/Logo@2x.png` (DEC-101 point 2). One that finds no file is held so too.",
+      "type": "string",
+      "pattern": "/"
     },
     "drawing-output": {
       "description": "The output the picture of a drawing or of a 3D scene is kept as (DEC-097 point 4, DEC-099): library, component and part, as `games.cover.scene`, `piece` for a piece's own component, and the layout before the part where the component has several. A 3D scene that draws a title has one for each language, named after an `@`, as `piece.home.view@en`.",

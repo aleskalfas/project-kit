@@ -1000,7 +1000,7 @@ def test_the_findings_key_changes_with_the_content_and_not_with_other_files(
 
     def key() -> dict[str, Any]:
         piece = piece_of(root)
-        sources = pl.findings_key_sources(root, pl.Held(root, "visual"), piece, piece.lock, [])
+        sources = pl.findings_key_sources(root, pl.Held(root, "visual"), piece, piece.lock, [], {})
         return fingerprint.fingerprint(fingerprint.findings_key_inputs(**sources))
 
     first = key()

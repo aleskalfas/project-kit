@@ -56,6 +56,7 @@ from tests.visual_communication_project import (
     check,
     export,
     look,
+    before_after,
     svg,
     html,
     pdf,
@@ -69,6 +70,7 @@ from tests.visual_communication_project import (
     "check.py",
     "export.py",
     "look.py",
+    "before-after.py",
     "plugins.svg",
     "plugins.html",
     "plugins.pdf",
@@ -557,3 +559,13 @@ def test_a_library_shows_no_3d_scene(tmp_path: Path) -> None:
     done(render, root, PIECE)
 
     assert "which only a component of the piece's own may" in run_main(check, cwd=root).stdout
+
+
+def test_a_look_at_a_locks_move_reads_the_model_where_it_lies(
+    tmp_path: Path, stand_in: StandIn
+) -> None:
+    """The location a look builds of its own holds no asset folder."""
+    root = ready(made_project(tmp_path))
+    said = done(before_after, root, "--ahead", PIECE, "test-brand@1.1.0")
+    assert "stale" not in said
+    assert "drawn both ways" in said

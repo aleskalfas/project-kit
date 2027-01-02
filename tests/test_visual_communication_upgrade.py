@@ -8,6 +8,7 @@ the import a run makes when it draws."""
 from __future__ import annotations
 
 import re
+import shlex
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
@@ -411,7 +412,7 @@ def test_an_element_that_differs_stops_it_and_names_the_line_that_goes_on(
         "`colour-scheme.dark`: "
     )
     [line] = re.findall(r"`(pkit visual upgrade [^`]*)`\n$", said)
-    named = line.removeprefix("pkit visual upgrade flow ").split(" ")
+    named = shlex.split(line.removeprefix("pkit visual upgrade flow "))
     assert named[:2] == ["--use-differing", "figure/background"]
     assert set(named[0::2]) == {"--use-differing"}
     assert "figure/caption" in named
