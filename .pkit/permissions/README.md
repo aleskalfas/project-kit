@@ -56,6 +56,7 @@ pkit:
         - "ADR-127#2"
         - "ADR-127#3"
         - "ADR-073#2"
+        - "ADR-073#3"
         - "ADR-134#3"
       artefact:
         - .pkit/cli/README.md#surface
