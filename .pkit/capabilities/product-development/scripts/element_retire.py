@@ -10,8 +10,8 @@
 added after the one it started with, with who retired it and the moment. It stays in the tree, never
 removed, every reference to it still resolves, and what it contains stays as it is. Refused for an
 element the location does not hold, one retired already, and one that others, not retired, are a
-kind of (DEC-021 point 3). The person's word: asked at a terminal,
-needed off one."""
+kind of (DEC-021 point 3). Where it stood in place of a general part that a kind then takes over,
+the question and the answer say so. The person's word: asked at a terminal, needed off one."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from _lib.application import running
 from _lib.common.writes import Refused
 from _lib.records import acting, kinds
 from _lib.records.acting import Context
-from _lib.records.elements import element_writes, elements, kind_of, taken_over
+from _lib.records.elements import element_writes, elements, taken_over, taken_over_changes
 from _lib.records.recording import Acted
 from _lib.records.shaping import shaping, shaping_writes
 from _lib.records.shaping.shaping_writes import quoted
@@ -49,15 +49,19 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             raise Refused(f"the element `{acted.id}` is retired already")
         _none_takes_over(acted)
         entry = shaping_writes.stamped(ctx, {shaping.STATE: elements.RETIRED, shaping.WHY: why})
+        after = shaping_writes.with_state(acted.held, data, entry)
+        then = taken_over_changes.told(acted, after)
         element_writes.write(
             ctx,
             acted,
-            shaping_writes.with_state(acted.held, data, entry),
+            after,
             f"Retired the element `{acted.id}`",
             question=f"Retire the element `{acted.id}`, {element_writes.described(data)}, because "
-            f"{quoted(why)}?{_taken_over_again(acted)}",
+            f"{quoted(why)}?{f' {then}' if then else ''}",
             decided=args.person_decided,
         )
+        if then:
+            ctx.say(then)
 
 
 def _none_takes_over(acted: Acted) -> None:
@@ -73,15 +77,6 @@ def _none_takes_over(acted: Acted) -> None:
             f"would take over from what is retired: first have each be a kind of another, `pkit "
             f"product element kind-of change`, or of none, `drop`, or retire it"
         )
-
-
-def _taken_over_again(acted: Acted) -> str:
-    """What the question adds for a part that stands in place of a general one, which a retired part
-    no longer does."""
-    replaced = kind_of.REPLACED.said(acted.record.data)
-    if not kind_of.REPLACED.ids(acted.record.data):
-        return ""
-    return f" {replaced}, in whose place it stands, is then taken over again."
 
 
 def main() -> int:

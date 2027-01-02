@@ -146,6 +146,62 @@ def test_what_is_new_is_changed_cleared_and_dropped_with_what_stood_before(here:
     assert errors(here) == []
 
 
+def test_dropping_what_is_new_or_taken_after_says_where_it_then_comes_from(here: World) -> None:
+    links(here, NOTE, MEND)
+    invent(here, NOTE, NEW)
+    reads = f"Where `{NOTE}` comes from then reads: "
+    drop = ("element_takes_after_drop", NOTE, MEND, *WHY)
+    told = f"{reads}invented (new: {NEW})."
+    assert told in here.run(*drop).out and told in ok(here, *drop, DECIDED)
+    drop = ("element_invented_drop", NOTE, *WHY)
+    told = f"{reads}not said yet."
+    assert told in here.run(*drop).out and told in ok(here, *drop, DECIDED)
+
+
+def test_dropping_one_of_two_things_taken_after_says_nothing_of_it(here: World) -> None:
+    links(here, NOTE, MEND)
+    links(here, NOTE, LEVER)
+    assert "then reads" not in ok(here, "element_takes_after_drop", NOTE, MEND, *WHY, DECIDED)
+
+
+def test_dropping_says_what_it_changes_of_a_kind_too(here: World) -> None:
+    """A wheel for home has no words of its own, so it shows the order wheel's origin, save while
+    it has one itself."""
+    home = f"{PRODUCT}--el-003-home-wheel"
+    given = ("--element", "home-wheel", "product", "", "--kind-of", "home-wheel", WHEEL)
+    ok(here, "element_new_together", PRODUCT, *given, DECIDED)
+    links(here, WHEEL, LEVER)
+    invent(here, home)
+    full = "takes after a real thing, nothing new named"
+    whose = f"as {WHEEL}, which it is a kind of"
+    assert (f"Where `{home}` comes from then reads: {full}, {whose}, (after Brewing lever).") in ok(
+        here, "element_invented_drop", home, *WHY, DECIDED
+    )
+    done = ok(here, "element_takes_after_drop", WHEEL, LEVER, *WHY, DECIDED)
+    for each in (WHEEL, home):
+        assert f"Where `{each}` comes from then reads: not said yet." in done
+
+
+def test_what_others_wrote_reaches_the_terminal_with_no_sign_it_acts_on(here: World) -> None:
+    links(here, NOTE, MEND)
+    invent(here, NOTE, NEW)
+    ok(here, "element_invented_change", NOTE, "--new", "It shines", *WHY, DECIDED)
+    ok(here, "element_invented_drop", NOTE, *WHY, DECIDED)
+    ok(here, "element_acts_on_new", PRODUCT, "--acts-on", WHEEL, NOTE, "turns", *WHY, DECIDED)
+    kept = file(here)
+    [entry] = kept["invented"]
+    for each in (*entry["states"], *entry["history"]):
+        each.update({"by": "Ada\x1b[2J", "at": f"{each['at']}\x1b[2J"})
+    write(here.root, FILE, kept)
+    wheel = f"{pd.LOCATION}/products/{PRODUCT}/{WHEEL}.yaml"
+    data = pd.kept(here, wheel)
+    data["acts-on"][0]["how"] = "turns\x1b[2J"
+    write(here.root, wheel, data)
+    for argv in (("show", NOTE), ("show", WHEEL), ("show", f"{PRODUCT}--takes-after"), ("status",)):
+        out = here.run(*argv).out
+        assert "[2J" in out and "\x1b" not in out, argv
+
+
 def test_no_drawing_is_asked_about_for_where_an_element_comes_from(here: World) -> None:
     before = snapshot(here.root)
     invent(here, WHEEL)
