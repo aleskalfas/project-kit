@@ -61,14 +61,15 @@ class Meant:
 @dataclass(frozen=True)
 class Given:
     """An answer the run is given: its number, the thing it is of, by its place among those meant,
-    the question it answers, in words, None for whatever else is said of the thing, and whether its
-    passage addresses an AI."""
+    the question it answers, in words, None for whatever else is said of the thing, whether its
+    passage addresses an AI, and the title of the page that is from, empty where it has none."""
 
     number: int
     thing: int
     question: str | None
     answer: Answer
     addresses_an_ai: bool
+    title: str = ""
 
 
 @dataclass(frozen=True)
@@ -187,8 +188,17 @@ def answer_block(given: Given) -> str:
         f"Asked: {given.question}" if given.question else "Said besides",
         f"It says: {given.answer.says}",
         f"Its exact words: {given.answer.quote}",
-        *([f"Said of: {given.answer.model}"] if given.answer.model else []),
+        *_of_which_model(given),
     )
+
+
+def _of_which_model(given: Given) -> list[str]:
+    """The model an answer is of, and whether its page's title alone says so; or, where none was
+    named, that title, which may say it."""
+    if given.answer.model:
+        by_title = f", {fact_passages.BY_TITLE}" if given.answer.by_title else ""
+        return [f"Said of{by_title}: {given.answer.model}"]
+    return [f"Names no model. Its page's title: {given.title}"] if given.title else []
 
 
 def _seen(seen: Seen) -> str:

@@ -64,6 +64,7 @@ LIB_NAMES = (
     *("sketch_review_lines", "sketch_proposal", "sketch_readings"),
     *("fact_reviewer", "fingerprint", "holding", "ids", "looking_run", "markup", "model"),
     *("layer_acts", "layer_captions", "layer_document", "layer_frame", "layer_origins"),
+    "layer_passages",
     *("layer_real_words", "layer_statements", "sketch_looks"),
     "listing",
     "numbering",

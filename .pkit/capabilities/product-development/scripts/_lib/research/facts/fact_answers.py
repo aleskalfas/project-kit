@@ -10,7 +10,9 @@ shows that the file was opened to its end:
 
 An answer is kept only where its quote stands in the passage it names, and is long enough to show
 something. Each that is not is counted under why, so that none goes in silence. Where the quote
-alone was at fault, the passage may still answer, so it is named too, to be read again. The words
+alone was at fault, the passage may still answer, so it is named too, to be read again. A model
+counts where the passage names it or, where that does not, its page's title, and which of the two
+it was is kept. The words
 are an agent's, on a stranger's text, so why an answer was dropped is said here in words of the
 command's own."""
 
@@ -38,18 +40,24 @@ NOT_ASKED = "of a thing or a question that was not asked about"
 NO_FORM = "that lack a part of their form"
 TOO_MANY = "past the most one run may give"
 
+#: The key a file says under what names the model of an answer, where that is not its passage but
+#: the title of its page.
+MODEL_BY = "model-by"
+TITLE = "title"
+
 
 @dataclass(frozen=True)
 class Answer:
     """An answer: the question it answers, such as `worked-2`, None for whatever else a passage says
-    of the thing; what it says, the agent's words; the passage's slug; its exact words; and the
-    model they are of, where the passage names one."""
+    of the thing; what it says, the agent's words; the passage's slug; its exact words; the model
+    they are of, where one is named; and whether only its page's title names that, `by_title`."""
 
     question: str | None
     says: str
     passage: str
     quote: str
     model: str | None
+    by_title: bool = False
 
 
 @dataclass
@@ -57,10 +65,10 @@ class Said:
     """What one run said that holds: the answers to each thing, by its key; the passages to read
     again for each, by their slugs, since the quote of an answer from them was at fault; the
     passages that address an AI, by their slugs; how many answers were dropped, by why; how many
-    named a model their passage does not, and are kept without it; how many of its warnings of
-    words to an AI named no passage of its file; and whether it gave as many answers as one run may
-    (`full`), counted before any is dropped, since one dropped took up room all the same, so that
-    its passages may say more."""
+    named a model neither their passage nor its page's title does, and are kept without it; how many
+    of its warnings of words to an AI named no passage of its file; and whether it gave as many
+    answers as one run may (`full`), counted before any is dropped, since one dropped took up room
+    all the same, so that its passages may say more."""
 
     answers: dict[str, list[Answer]] = field(default_factory=dict)
     again: dict[str, set[str]] = field(default_factory=dict)
@@ -145,9 +153,14 @@ def _take(
         said.again.setdefault(key, set()).add(passage.slug)
         return
     named = one_line(as_text(entry.get("model")) or "")
-    model = passage.quoted(named) if named else None
-    said.models_dropped += bool(named) and model is None
-    kept = Answer(question, cut(says, limits.says), passage.slug, words, model)
+    model = passage.names(named) if named else None
+    by_title = passage.titled(named) if named and model is None else None
+    said.models_dropped += bool(named) and model is None and by_title is None
+    kept = Answer(
+        *(question, cut(says, limits.says), passage.slug, words),
+        model=model or by_title,
+        by_title=by_title is not None,
+    )
     answers = said.answers.setdefault(key, [])
     if kept not in answers:
         answers.append(kept)
@@ -171,6 +184,7 @@ def as_entry(answer: Answer) -> dict[str, Any]:
         "passage": answer.passage,
         "quote": answer.quote,
         "model": answer.model,
+        MODEL_BY: TITLE if answer.by_title else None,
     }
     return {key: value for key, value in entry.items() if value is not None}
 
@@ -184,6 +198,7 @@ def of_entries(entries: object) -> tuple[Answer, ...]:
             str(each["passage"]),
             str(each["quote"]),
             as_text(each.get("model")),
+            each.get(MODEL_BY) == TITLE,
         )
         for each in as_list(entries)
     )

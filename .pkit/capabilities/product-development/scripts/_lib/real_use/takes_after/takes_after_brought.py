@@ -42,6 +42,7 @@ NOTHING = "nothing"
 GOES_AGAINST = "goes-against"
 LEFT_OUT = "left-out"
 SURE = "sure"
+ALSO_CONTESTED = "also-contested"
 
 #: The keys of how sure a line is.
 STATE = "state"

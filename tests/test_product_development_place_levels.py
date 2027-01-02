@@ -183,6 +183,16 @@ def test_a_wrong_thing_named_is_found_and_taken_off_its_statement_stays(
     assert acts(here).on(WICK)[0].judged == "holds"
 
 
+def test_one_with_a_wrong_thing_named_counts_neither_as_holding_nor_on_one_site(
+    here: World, reviewer: Reviewer
+) -> None:
+    told = found(
+        here, reviewer, knob(acted_on=[raised(TALL, **NAMES_WICK)]), **HOLDS, **names(False)
+    )
+    assert "It names The wick, which no passage it cites means." in told
+    assert "0 statements and marks hold." in told
+
+
 def test_a_thing_not_meant_takes_the_persons_why(here: World, reviewer: Reviewer) -> None:
     found(here, reviewer, knob(acted_on=[raised(TALL, **NAMES_WICK)]), **HOLDS, **names(False))
     name = f"statement-{kept(here)['number']}"

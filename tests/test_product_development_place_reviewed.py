@@ -17,11 +17,14 @@ import pytest
 from tests import product_development_place_judging as feast
 from tests import product_development_world as pd
 from tests.product_development_place_judging import (
+    COUPLES_PAID,
     EVERY_COUPLE,
     FIDDLE,
+    FROM_THE_LOFT,
     INNKEEPER_PAID,
     LAST_DANCE,
     MOST_COUPLES,
+    OPENED,
     PASSAGES,
     PLACE,
     PLACE_FILE,
@@ -463,6 +466,45 @@ def test_a_kept_place_is_judged_as_it_stands_and_its_review_kept_at_once(here: W
     assert sound(here)
     again = here.run("place_judge", *AS_IT_STANDS)
     assert again.code == 0 and "was judged, and no passage was added since" in again.out
+
+
+def test_the_command_named_lists_all_that_was_found_once_the_review_is_kept(
+    here: World, reviewer: Reviewer
+) -> None:
+    written(here, "--unreviewed")
+    never = here.run("place_judge", *AS_IT_STANDS, "--findings")
+    assert never.code == 1 and "nothing of this was judged" in never.err
+    unsourced = {"verdict": "no-source", "said-by": [], "why": ""}
+    words = ("They danced there.", OPENED, INNKEEPER_PAID, COUPLES_PAID, FROM_THE_LOFT)
+    harmless = left("It had four strings.", 1, thing=3, misleads=False)
+    reviewer.judging = Judge(
+        {EVERY_COUPLE: MORE, **dict.fromkeys(words, unsourced)}, [left(HOME, 1, thing=2), harmless]
+    )
+    done = judged(here, *AS_IT_STANDS)
+    assert f"Kept the review of `{PLACE}`" in done.out and not (here.root / WAITS).exists()
+    [named] = re.findall(r"more, which `pkit product place judge ([^`]*)` lists", done.out)
+    before = judgings(here)
+    told = ok(here, "place_judge", *named.split())
+    assert judgings(here) == before
+    for each in (*words, EVERY_COUPLE, HOME, "It had four strings."):
+        assert each in told
+    assert "not found, Fiddle: " in told
+    assert "has them judged" not in told
+
+
+def test_what_was_found_of_a_kept_place_says_what_is_to_be_judged_since(
+    kept: World, reviewer: Reviewer
+) -> None:
+    keep(kept, {**PASSAGES, "diary": "We danced until dawn that year."})
+    told = ok(kept, "place_judge", *AS_IT_STANDS, "--findings")
+    assert "8 statements and marks hold" in told
+    assert "or passages were added since, of: " in told and "Last dance, Fiddle" in told
+    # A later try that gave nothing is told beside what the earlier review found.
+    reviewer.judging = lambda _: CUT
+    assert judged(kept, *AS_IT_STANDS).code == 1
+    told = ok(kept, "place_judge", *AS_IT_STANDS, "--findings")
+    assert "8 statements and marks hold" in told
+    assert "Not reviewed: Fiddle, since the run did not end in its time." in told
 
 
 def test_passages_added_since_have_a_kept_place_judged_again(kept: World) -> None:

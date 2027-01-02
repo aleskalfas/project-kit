@@ -139,7 +139,8 @@ def test_of_several_models_the_fewest_sites_are_told(here: World) -> None:
     reviewed(here, PLACE, {PRESSED: {"said_by": _said_by(*said)}})
     assert sure(here, PRESSED) == "on one site"
     reviewed(here, PLACE, {PRESSED: {"said_by": _said_by(said[0], said[2])}})
-    assert sure(here, PRESSED) == "no source that counts"
+    lacking = "its words hold, but no source says so of each model it names"
+    assert sure(here, PRESSED).startswith(lacking)
 
 
 @pytest.mark.parametrize("found", ["contradicted", "says-more", "another-model"])

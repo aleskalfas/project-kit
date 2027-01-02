@@ -22,7 +22,8 @@
 # - `addressing`: those that address an AI. Nothing is said to hold on one of them alone.
 # - `answers`: each with the `question` it answers, or none for whatever else is said of the thing;
 #   what it `says`, in the reviewer's words; its `passage`; the exact `quote`, which the command
-#   found there; and the `model`, where the passage names one.
+#   found there; the `model`, where the passage or the title of its page names one; and
+#   `model-by: title`, where only the title does.
 #
 # `pkit product research read-passages` writes it. The body below is the reference instance: valid,
 # the schema's self-test.

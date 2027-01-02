@@ -7,13 +7,14 @@ sure that is. Their look is `statement_markup.css`, and that of how sure they ar
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
 from _lib.common.phrasing import count
+from _lib.common.plain_text import capital, one_line
 from _lib.pages.base import page_base
 from _lib.pages.base.page_text import line, link, text
-from _lib.pages.blocks import sureness_markup
+from _lib.pages.blocks import passage_markup, sureness_markup
 from _lib.real_use.cited import Cited
 from _lib.real_use.models import field_models
 from _lib.real_use.models.field_models import Mention, Of
@@ -22,7 +23,7 @@ from _lib.real_use.places.field_place_review_lines import Beside
 from _lib.real_use.places.field_place_sureness import Meant, Sure
 from _lib.real_use.places.field_places import Marked, OtherName, Part, Statement
 from _lib.research import note_document
-from _lib.research.facts import fact_verdicts
+from _lib.research.facts import fact_passages, fact_quoted, fact_verdicts
 
 #: What each word that stands in place of what a part holds looks like in the style. Any other says
 #: that something waits to be written or asked.
@@ -158,7 +159,12 @@ def judged_entry(said: str, what: Statement | OtherName, part: str, beside: Besi
     """What is `said` of the statement, or the other name, `what` of a `part`, as one of a list,
     with how sure it is, which opens the passages it cites."""
     sure = f"{sureness_markup.of(beside, what.at)}{_lacking(what.sources)}"
-    opened = f"{sureness_markup.whys(beside.against(part, what))}{passages(what.sources)}"
+    cited = passages(
+        what.sources,
+        lambda each: beside.by_title(what, each.slug),
+        lambda each: beside.quote(what, each.slug),
+    )
+    opened = f"{sureness_markup.whys(beside.against(part, what))}{cited}"
     return _entry(f"{said}{page_base.fold(sure, opened, quiet=True)}")
 
 
@@ -212,22 +218,31 @@ def _lacking(cited: Sequence[Cited]) -> str:
     return f" {page_base.warning(f'{without} with no passage', 'span')}" if without else ""
 
 
-def passages(cited: Iterable[Cited]) -> str:
-    """The passage of each source `cited`, with the page it was read on and the day."""
+def passages(
+    cited: Iterable[Cited],
+    by_title: Callable[[Cited], str] = lambda _: "",
+    quote: Callable[[Cited], str] = lambda _: "",
+) -> str:
+    """The passage of each source `cited`, with the page it was read on, the day, the model that
+    only the title of that page names, as `by_title` says it, and what its review quoted of it, as
+    `quote` gives that, marked."""
     told = "".join(
-        f'<div class="statement-markup-passage">{_passage(each)}</div>' for each in cited
+        f'<div class="statement-markup-passage">{_passage(each, by_title(each), quote(each))}</div>'
+        for each in cited
     )
     return f'<div class="statement-markup-passages">{told}</div>'
 
 
-def _passage(source: Cited) -> str:
+def _passage(source: Cited, by_title: str, quote: str) -> str:
     if source.passage is None:
         return page_base.warning(
             f"The product's evidence file holds no record {text(source.slug)}, so there is no "
             "passage."
         )
     quoted = (
-        f'<blockquote class="statement-markup-quote" dir="auto">{text(source.passage)}</blockquote>'
+        passage_markup.of(
+            fact_quoted.pieces(fact_passages.composed(one_line(source.passage)), [quote])
+        )
         if source.passage
         else page_base.warning("Its record quotes no passage.")
     )
@@ -235,4 +250,5 @@ def _passage(source: Cited) -> str:
     note = f" {line(source.note)}" if own else ""
     page = link(source.address, source.title or source.address or source.slug)
     day = f'<span class="statement-markup-day">{text(source.on)}</span>'
-    return quoted + page_base.note(f"{page}, read on {day}.{note}")
+    of_model = f" {capital(line(by_title))}." if by_title else ""
+    return quoted + page_base.note(f"{page}, read on {day}.{of_model}{note}")

@@ -3,8 +3,8 @@ It tells the place by the names of all its things and its account, and the field
 those it is one of, so that the run can tell which level a passage speaks of (DEC-021 point 2); then
 each subject the run judges, with all that is said of it, and what is said at its pieces and theirs,
 and at all it is a piece of, at other places too, so that nothing said there counts as left out;
-then the answers, and each passage cited, whole. Every word of it is somebody's, and stands indented
-under a line of the command's own."""
+then the answers, and each passage cited, whole, with the title of its page. Every word of it is
+somebody's, and stands indented under a line of the command's own."""
 
 from __future__ import annotations
 
@@ -30,7 +30,8 @@ _BESIDE = {
 
 def text(case: Case, code: str) -> str:
     """The file that gives `case`, with `code` on its last line."""
-    return "\n".join([WHOSE_WORDS, *_place(case), of_one(case), f"{fact_passages.CODE}{code}", ""])
+    whose = f"{WHOSE_WORDS} {fact_passages.TITLE_TOLD}"
+    return "\n".join([whose, *_place(case), of_one(case), f"{fact_passages.CODE}{code}", ""])
 
 
 def of_one(case: Case) -> str:

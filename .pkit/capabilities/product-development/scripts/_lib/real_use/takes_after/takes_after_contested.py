@@ -4,7 +4,8 @@ The link records them beside what it keeps and apart from it, so that a review m
 the link is compared by, and a link of before this, which records none, asks for nothing by itself.
 
 A statement is told by the thing, the part and itself, since a part may say the same of two models
-and only one of these be contested. One moved unchanged to a piece is the same statement. How the
+and only one of these be contested. Where the part says the same twice of one model, it is contested
+only once both are (`said_alike`). One moved unchanged to a piece is the same statement. How the
 pieces worked together is told by its part alone: it is one explanation, in steps."""
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from typing import Any
 
 from _lib.common.reading import as_list, as_mapping, as_text
 from _lib.real_use.models.field_models import Mention
-from _lib.real_use.takes_after import field_said
+from _lib.real_use.takes_after import field_said, said_alike
 from _lib.real_use.takes_after.field_said import Field, OfAThing, Said
 
 #: The key of a link that holds them, and of an entry's part.
@@ -89,10 +90,10 @@ def newly(
     stood = frozenset(_every(kept))
     for each in says:
         for part, held in each.parts.items():
-            own = {one: Kept(each.thing.id, part, one) for one in held}
+            own = [(one, Kept(each.thing.id, part, one)) for one in _each_once(part, held)]
             found = tuple(
                 one
-                for one, at in own.items()
+                for one, at in own
                 if _is_contested(at)
                 and _stood(at, stood, stands)
                 and not _stood(_recorded(at), recorded, stands)
@@ -114,7 +115,13 @@ def _stood(one: Kept, then: frozenset[Kept], stands: frozenset[Kept]) -> bool:
 def _every(said: Iterable[OfAThing]) -> Iterator[Kept]:
     for each in said:
         for part, held in each.parts.items():
-            yield from (Kept(each.thing.id, part, one) for one in held)
+            yield from (Kept(each.thing.id, part, one) for one in _each_once(part, held))
+
+
+def _each_once(part: str, held: tuple[Said, ...]) -> tuple[Said, ...]:
+    """The statements `held` in `part`, those that say the same as one; but each step of how the
+    pieces worked together by itself, since the whole explanation is contested once any is."""
+    return held if part == field_said.WORKED_TOGETHER else said_alike.each_once(held)
 
 
 def _recorded(one: Kept) -> Kept:

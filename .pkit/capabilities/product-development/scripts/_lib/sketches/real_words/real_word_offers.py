@@ -51,6 +51,7 @@ _DOES_NOT_APPLY = "that does not apply to the models meant"
 
 #: Why a part is missing though something is said there.
 _NOTHING_COUNTS = "what is said there is contested, or of another model"
+_HELD_BACK = "what is said there rests on a passage that addresses an AI"
 
 
 @dataclass(frozen=True)
@@ -114,12 +115,12 @@ class Research:
         ]
         every = (found, *self.field.pieces(thing_id))
         looked = _Looked(self, mention, every, models)
-        held_back: list[str] = []
+        held_back: list[Line] = []
         may: list[Line] = []
         barred: dict[str, tuple[Line, str]] = {}
         for each in looked.lines():
             if not self.addressing.isdisjoint(each.said.sources):
-                held_back.append(each.name)
+                held_back.append(each)
             elif (why := looked.barred(each)) is not None:
                 barred[each.name] = each, why
             else:
@@ -130,8 +131,8 @@ class Research:
             thing=mention,
             lines=offered,
             barred=tuple(each for name, each in barred.items() if name not in names),
-            held_back=tuple(dict.fromkeys(held_back)),
-            missing=dict(looked.missing(offered)),
+            held_back=tuple(dict.fromkeys(each.name for each in held_back)),
+            missing=dict(looked.missing(offered, held_back)),
         )
 
 
@@ -313,16 +314,14 @@ class _Looked:
             if key != field_places.HAD_NONE
         )
 
-    def missing(self, offered: Iterable[Line]) -> Iterator[tuple[str, str]]:
-        """Each part of the thing itself with nothing that counts among what is `offered`, with why.
-        Of a thing with pieces, only those nobody says at a piece instead (DEC-014 point 3)."""
-        counts = {
-            each.part
-            for each in offered
-            if not each.piece
-            and not each.contested
-            and each.stands not in (real_word.IN_GENERAL, real_word.ANOTHER)
-        }
+    def missing(
+        self, offered: Iterable[Line], held_back: Iterable[Line]
+    ) -> Iterator[tuple[str, str]]:
+        """Each part of the thing itself with nothing that counts among what is `offered`, with why,
+        as that what would count is `held_back`. Of a thing with pieces, only those nobody says at a
+        piece instead (DEC-014 point 3)."""
+        counts = {each.part for each in offered if _counts(each)}
+        would_count = {each.part for each in held_back if _counts(each)}
         contested = {each.part for each in offered if not each.piece and each.contested}
         _, thing = self._every[0]
         if field_places.HAD_NONE in counts:
@@ -335,8 +334,15 @@ class _Looked:
             if part.mark == field_places.DOES_NOT_APPLY or any(not each.applies for each in seen):
                 continue
             why = next((each.missing for each in seen if each.missing), part.missing)
+            why = _HELD_BACK if key in would_count else why
             why = thing_at_level.CONTESTED if key in contested else why
             yield key, why or _NOTHING_COUNTS
+
+
+def _counts(line: Line) -> bool:
+    """Whether the `line` says its part of the thing itself, for the models meant."""
+    general = line.stands in (real_word.IN_GENERAL, real_word.ASIDE, real_word.ANOTHER)
+    return not (line.piece or line.contested or general)
 
 
 def _standing(at: ThingAt, part: str, each: Stands[Statement]) -> str:
