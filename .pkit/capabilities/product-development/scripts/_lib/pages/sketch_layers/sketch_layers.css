@@ -103,8 +103,7 @@
 .sketch-layers-works :is(.sketch-layers-layers,.sketch-layers-steps),.sketch-layers-card,.sketch-layers-way[data-back]{display:none}
 .sketch-layers-stage,.sketch-layers-statement,.sketch-layers-key{break-inside:avoid}
 /* A heading, and the words that open a list, stay with what they are of. Inside a grid they would not. */
-.sketch-layers-evidence,.sketch-layers-group{display:block}
-:is(.sketch-layers-evidence,.sketch-layers-group)>*+*{margin-top:12px}
+.sketch-layers-evidence,.sketch-layers-group{display:flex;flex-direction:column}
 .sketch-layers-group-name,.sketch-layers-made-up>.sketch-layers-said{break-after:avoid}
 .sketch-layers-page,.sketch-layers-drawn,.sketch-layers-box{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }
