@@ -92,6 +92,7 @@ pkit:
         - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue.yaml
         - .pkit/capabilities/visual-communication/scripts/_lib/made_scene_outputs.py
         - .pkit/capabilities/visual-communication/scripts/_lib/made_scenes.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/made_scene/draw.js
         - .pkit/capabilities/visual-communication/scripts/_lib/plugins/made_scene.py
         - .pkit/capabilities/visual-communication/scripts/_lib/plugins/made_scene_declaration.py
         - .pkit/capabilities/visual-communication/scripts/_lib/drawn_titles.py
@@ -111,6 +112,7 @@ pkit:
         - visual-communication:DEC-005#9
         - visual-communication:DEC-005#10
         - visual-communication:DEC-005#12
+        - visual-communication:DEC-006
         - visual-communication:DEC-006#1
         - visual-communication:DEC-006#2
         - visual-communication:DEC-006#3
