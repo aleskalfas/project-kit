@@ -6,7 +6,7 @@ name: test-reach
 # the artifact `test-reach-map`, never in the tree. On a pull request, the selector
 # reads the newest map such a run kept (`scripts/suite_selection/`).
 #
-# The suite runs in five parts side by side: four slices of the parallel pass, cut as
+# The suite runs in six parts side by side: five slices of the parallel pass, cut as
 # `checks` cuts them, and the tests marked `serial`, in one process. A part that fails
 # leaves the run with no map. The map's job runs only once every part passed.
 #
@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ["1/4", "2/4", "3/4", "4/4", "serial"]
+        part: ["1/5", "2/5", "3/5", "4/5", "5/5", "serial"]
     steps:
       - name: Checkout (full history, as the whole run has it)
         uses: actions/checkout@v4
@@ -110,7 +110,7 @@ jobs:
       - name: Build the map
         run: |
           mkdir -p "$RUNNER_TEMP/map"
-          uv run python -m tests.reach map --records "$RUNNER_TEMP"/records/* --parts 5 --out "$RUNNER_TEMP/map/test-reach-map.json.gz"
+          uv run python -m tests.reach map --records "$RUNNER_TEMP"/records/* --parts 6 --out "$RUNNER_TEMP/map/test-reach-map.json.gz"
 
       - name: Keep the map
         uses: actions/upload-artifact@v4

@@ -11,7 +11,7 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 ## Summary
 
 **In plain terms:** a full run of the required check runs the check aggregator as parallel jobs, instead of whole on one machine:
-- **the slices**, four today, each an equal share of the test suite's parallel pass, cut where the tests' measured times balance them;
+- **the slices**, five today, each an equal share of the test suite's parallel pass, cut where the tests' measured times balance them;
 - **the quick checks**, which end within a few minutes and start the review: every line of the aggregator but the test step and the console fences;
 - **the remainder**, the console fences, with the tests that must run alone.
 
@@ -120,7 +120,7 @@ Exactly one of them runs. The short form's step runs only where a pull request's
 
 ### 9. What a run holds, and for how long
 
-- **A runner for each part.** A full run holds one runner for the deciding job, then one for each part side by side, then one for `checks`. With three slices that is five. On a pull request the job that draws the HTML pages takes a runner when the quick checks end. After a merge, the traced run of [ADR-114](ADR-114-ci-test-selection.md) holds up to five more. A short run holds one for the deciding job, then two side by side, then one for `checks`. A landing's two runs come one after the other: its pull request's last run, then the run on `main` after the merge, one after the other.
+- **A runner for each part.** A full run holds one runner for the deciding job, then one for each part side by side, then one for `checks`. With three slices that is five. On a pull request the job that draws the HTML pages takes a runner when the quick checks end. After a merge, the traced run of [ADR-114](ADR-114-ci-test-selection.md) holds up to six more. A short run holds one for the deciding job, then two side by side, then one for `checks`. A landing's two runs come one after the other: its pull request's last run, then the run on `main` after the merge, one after the other.
 - **At the account's limit,** a part that finds no free runner waits for one, and its run ends that much later. Nothing fails. With three slices, four full runs at once fill the 20 or so runners, and with five slices, three do. More wait for each other's parts. Other workflows share the limit.
 - **A new head on a pull request cancels the older run.** The runs on one pull request share a concurrency group. A run for a new head, a `synchronize` event, cancels any run of this workflow still going in it, so a superseded head holds no runner. A cancelled full run leaves the next run full, as an unfinished one would. A cancelled short run is passed over, as any short run is, since the next short check runs again all it ran.
 - **A run for the same head cancels nothing.** A label added or removed, or the pull request reopened, starts a run on the head the pull request still has. It waits for the run going to end, and its decider can then give it the short check. So no cancelled part and no failed `checks` lands on the current head, where the project-management capability's checks of a head would read them as failed. The group holds one waiting run, and a newer run takes the place of a waiting one. A waiting run has started no job, so the one displaced leaves nothing on the head, and the newer one reports for the same head or a newer one.
