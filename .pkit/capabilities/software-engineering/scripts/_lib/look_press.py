@@ -4,12 +4,14 @@
 1. **A fresh page.** The page opens in a tab of its own, whose browser context starts empty, so
    nothing an earlier press stored, such as local storage or a service worker, reaches it.
 2. **The same candidate.** It is found again by its name, its link and its place among those
-   that share both, never by its place in the page alone. Where it does not show at once, it
-   is waited for, as long as the first tab at the size had to draw it, as a page that reads
-   its data first needs. Where it still does not, the page is scrolled down, a window at a
-   time, as a page that adds, shows or unfolds a part once it is scrolled to needs. Where it
-   is still not there, it is listed as gone, and where it is there but does not show, as
-   hidden, or as clipped where the boxes around it still clip it.
+   that share both, never by its place in the page alone. Where it does not show at once, or
+   lies wholly outside the window once scrolled to, as a bar moved off it does, it is waited
+   for, as long as the first tab at the size had to draw it, as a page that reads its data
+   first needs. Where it still does not, the page is scrolled down, a window at a time, as a
+   page that adds, shows or unfolds a part once it is scrolled to needs. Where it is still not
+   there, it is listed as gone, and where it is there but does not show, as
+   hidden, as clipped where the boxes around it still clip it, or as outside the window where
+   it still lies there.
 3. **Checked first.** Scrolled into the window's middle, it is pressed only where it shows,
    what the boxes around it leave of it is more than a pixel across and lies inside the
    window, and it is hit there. Where something else is hit, it is listed as hidden, fails as
@@ -192,12 +194,13 @@ _HIDDEN_AFRESH = "does not show on a freshly opened page, even scrolled down it"
 
 def _found_again(tab: Tab, candidate: page.Candidate, deadline: float) -> str | None:
     """How `candidate` stands on the page, scrolled into the window's middle: `page.SHOWN`,
-    `page.CLIPPED`, `page.HIDDEN`, or None where it is not there. It showed in the first tab,
-    so where it does not show at once, clipped or hidden, it is asked for again until
-    `deadline`, then the page is scrolled down to find it, where the page adds, shows or
-    unfolds it only once its place is scrolled to. What scrolls the page is chosen again at
-    each window, and where the choice changed, the scroll starts again from its top. Where it
-    never shows, the answer is how it stood when last found."""
+    `page.OUTSIDE`, `page.CLIPPED`, `page.HIDDEN`, or None where it is not there. It showed in
+    the first tab, so where it does not show at once, lying outside the window, clipped or
+    hidden, it is asked for again until `deadline`, then the page is scrolled down to find it,
+    where the page adds, shows or unfolds it only once its place is scrolled to. What scrolls
+    the page is chosen again at each window, and where the choice changed, the scroll starts
+    again from its top. Where it never shows in the window, the answer is how it stood when
+    last found."""
     seen = tab.ask(page.bring_into_view(candidate))
     while seen != page.SHOWN and time.monotonic() < deadline:
         tab.settle(AFTER_SCROLL)

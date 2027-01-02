@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en" class="dimmed">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A button under a dimming layer the page's root draws, which nothing removes</title>
+<style>
+  body { margin: 0; padding: 1rem; font: 16px sans-serif; }
+  html.dimmed::after { content: ""; position: fixed; inset: 0; background: #000; z-index: 9; }
+</style>
+</head>
+<body>
+<p>Orders</p>
+<button type="button">Save</button>
+</body>
+</html>

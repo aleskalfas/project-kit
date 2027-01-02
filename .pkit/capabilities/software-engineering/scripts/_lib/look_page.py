@@ -15,13 +15,14 @@ Each looks inside the open shadow roots of the page's web components as in the p
   and whether a phone shrinks it to fit.
 - **Where to press** (`bring_into_view`, `place`): a candidate, found again by its name, its
   link and its place among those that share both, scrolled into the window's middle, with how
-  it stands there; then the middle of what the boxes around it leave of it, where that lies
-  inside the window. Where something else is hit there, the candidate is hidden where it is
-  transparent, takes no press or is cut away by a clip-path. It is covered only where
-  something lies over it there and paints, itself or by its `::before` or `::after`, a box
-  around what is hit among them; a box that holds the candidate counts only by its `::before`
-  and `::after`, and a part a web component or a slot draws inside the candidate counts as
-  its own. Otherwise the look cannot tell whether it shows.
+  it stands there, outside where it shows but lies wholly outside the window; then the middle
+  of what the boxes around it leave of it, where that lies inside the window. Where something
+  else is hit there, the candidate is hidden where it is transparent, takes no press or is cut
+  away by a clip-path. It is covered only where something lies over it there and paints,
+  itself or by its `::before` or `::after`, a box around what is hit among them; a box that
+  holds the candidate, the page's `<html>` and `<body>` among them, counts only by its
+  `::before` and `::after`, and a part a web component or a slot draws inside the candidate
+  counts as its own. Otherwise the look cannot tell whether it shows.
 - **When a part a press moved comes to rest** (`ANIMATIONS_DONE`).
 - **What the page holds** (`STATE`): its content, inside its open shadow roots too, and its
   scroll, so a press that changed the page is told from one that only scrolled, with
@@ -51,10 +52,19 @@ SHOWN = "shown"
 HIDDEN = "hidden"
 CLIPPED = "clipped"
 
+#: How a candidate stands once scrolled into the window's middle, where it shows but what the
+#: boxes around it leave of it lies wholly outside the window, as a bar moved off it does.
+OUTSIDE = "outside"
+
 #: How a candidate stands, as every question may name it.
 _STANDINGS = "".join(
     f"const {name} = {json.dumps(value)};"
-    for name, value in (("SHOWN", SHOWN), ("HIDDEN", HIDDEN), ("CLIPPED", CLIPPED))
+    for name, value in (
+        ("SHOWN", SHOWN),
+        ("HIDDEN", HIDDEN),
+        ("CLIPPED", CLIPPED),
+        ("OUTSIDE", OUTSIDE),
+    )
 )
 
 #: What every question may call: each element matching a selector, inside open shadow roots
@@ -63,9 +73,10 @@ _STANDINGS = "".join(
 #: pressed, in the page's order; a candidate found again; the element a point lands on, and
 #: each element there, inside shadow roots, the topmost first; whether one node is drawn as
 #: part of an element, up through slots and shadow roots; what the boxes around an element
-#: leave of it, a box that scrolls counting only once the element is scrolled into view; how
-#: an element stands; whether an element paints anything, by its `::before` and `::after`
-#: alone where it holds what it lies over; a short description of an element; and the part
+#: leave of it, a box that scrolls counting only once the element is scrolled into view, and
+#: what of that lies inside the window; how an element stands; whether an element paints
+#: anything, by its `::before` and `::after` alone where it holds what it lies over, as the
+#: page's `<html>` and `<body>` always do; a short description of an element; and the part
 #: that scrolls the page, chosen again on asking.
 _HELPERS = """
 const deep = (selector) => {
@@ -175,6 +186,15 @@ const leftShowing = (element, scrolled) => {
   }
   return parts;
 };
+const inWindow = (element) => {
+  const view = visualViewport;
+  return leftShowing(element, true).map((part) => ({
+    left: Math.max(part.x[0], view.offsetLeft),
+    right: Math.min(part.x[1], view.offsetLeft + view.width),
+    top: Math.max(part.y[0], view.offsetTop),
+    bottom: Math.min(part.y[1], view.offsetTop + view.height),
+  })).filter((part) => part.right - part.left >= 1 && part.bottom - part.top >= 1);
+};
 const transparent = (element) => !element.checkVisibility({ opacityProperty: true });
 const takesNoPress = (element) => getComputedStyle(element).pointerEvents === "none";
 const standing = (element) => {
@@ -222,7 +242,6 @@ const pseudoPaints = (element) => ["::before", "::after"].some((which) => {
   return boxPaints(style) || !/^"\\s*"$/.test(style.content);
 });
 const painted = (element, holds) => {
-  if (element === document.body || element === document.documentElement) return false;
   if (transparent(element)) return false;
   if (pseudoPaints(element)) return true;
   if (holds) return false;
@@ -374,12 +393,14 @@ def layout(screen_width: int, phone: bool) -> str:
 
 def bring_into_view(candidate: Candidate) -> str:
     """The script that scrolls `candidate` into the window's middle, where it is found, and
-    answers how it stands, `SHOWN`, `HIDDEN` or `CLIPPED`, or null where it is not found."""
+    answers how it stands, `SHOWN`, `HIDDEN` or `CLIPPED`, or `OUTSIDE` where it shows but lies
+    wholly outside the window; or null where it is not found."""
     return _question(f"""
   const element = locate({_js(candidate.name)}, {_js(candidate.link)}, {candidate.nth});
   if (!element) return null;
   element.scrollIntoView({{ block: "center", inline: "center", behavior: "instant" }});
-  return standing(element);
+  const stands = standing(element);
+  return stands === SHOWN && !inWindow(element).length ? OUTSIDE : stands;
 """)
 
 
@@ -396,12 +417,7 @@ def place(candidate: Candidate) -> str:
   if (stands === HIDDEN) return {{ found: true, hidden: true }};
   if (stands === CLIPPED) return {{ found: true, clipped: true }};
   const view = visualViewport;
-  for (const part of leftShowing(element, true)) {{
-    const left = Math.max(part.x[0], view.offsetLeft);
-    const right = Math.min(part.x[1], view.offsetLeft + view.width);
-    const top = Math.max(part.y[0], view.offsetTop);
-    const bottom = Math.min(part.y[1], view.offsetTop + view.height);
-    if (right - left < 1 || bottom - top < 1) continue;
+  for (const {{ left, right, top, bottom }} of inWindow(element)) {{
     const x = (left + right) / 2, y = (top + bottom) / 2;
     const at = {{ found: true, inside: true, x: x - view.offsetLeft, y: y - view.offsetTop }};
     const hit = hitAt(x, y);

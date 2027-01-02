@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A bar moved off the window until its data is read, whose button throws</title>
+<style>
+  body { margin: 0; padding: 1rem; font: 16px sans-serif; }
+  .tall { height: 3000px; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; transform: translateY(100%); }
+  .bar.open { transform: none; }
+</style>
+</head>
+<body>
+<div class="tall">The orders.</div>
+<div class="bar" id="bar"><button type="button" id="accept">Accept</button></div>
+<script>
+  document.getElementById("accept").addEventListener("click", () => {
+    throw new Error("accept broke");
+  });
+  setTimeout(() => document.getElementById("bar").classList.add("open"), 400);
+</script>
+</body>
+</html>

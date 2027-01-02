@@ -516,15 +516,35 @@ def test_a_button_under_a_cover_that_paints_fails_as_covered(tmp_path: Path):
 
 
 @real_browser
+@pytest.mark.parametrize("page", ["covered-by-body.html", "covered-by-root.html"])
+def test_a_button_under_a_veil_the_body_or_the_root_draws_fails_as_covered(
+    tmp_path: Path, page: str
+):
+    """A loading veil drawn by `body::before`, and a dimming layer drawn by `html::after`, each
+    fixed over the whole window and never removed."""
+    code, document = look(copy_of("planted", tmp_path) / page, tmp_path)
+    assert (code, kinds(document), document["not_pressed"]) == (1, {"covered"}, [])
+    assert [fault["size"] for fault in document["faults"]] == list(SIZES)
+    assert all(fault["text"].startswith("'Save' is covered by ") for fault in document["faults"])
+
+
+@real_browser
 @pytest.mark.parametrize(
     ("page", "name"),
-    [("unfolds-on-scroll.html", "Back to top"), ("unfolds-late.html", "Retry the order")],
+    [
+        ("unfolds-on-scroll.html", "Back to top"),
+        ("unfolds-late.html", "Retry the order"),
+        ("slides-in-on-scroll.html", "Back to top"),
+        ("slides-in-late.html", "Accept"),
+    ],
 )
 def test_a_button_folded_away_until_a_scroll_or_late_data_is_pressed(
     tmp_path: Path, page: str, name: str
 ):
     """A fixed bar that opens once the page is scrolled, and a panel that opens once its data
-    is read: each button is clipped to nothing on a freshly opened page, and throws."""
+    is read: each button is clipped to nothing on a freshly opened page, and throws. Two fixed
+    bars moved off the window, one until the page is scrolled and one until its data is read:
+    each button lies wholly outside the window on a freshly opened page, and throws."""
     code, document = look(copy_of("planted", tmp_path) / page, tmp_path)
     assert (code, kinds(document), document["not_pressed"]) == (1, {"script-error"}, [])
     assert [fault["size"] for fault in document["faults"]] == list(SIZES)

@@ -420,7 +420,7 @@ The software grows in pieces of work, each working end to end when it lands, as 
   - every link whose address differs from the page's own only after the `#`
   - each that shows as the page loads, or once the whole page was taken. So a button a scroll hides, or one a scroll shows, is pressed.
   - each once at each size, on a freshly opened page whose storage starts empty, scrolled into the window's middle and checked for cover first
-  - each found again on that page by its name, never by its place alone. Where it does not show at once, or is clipped, the command waits as long as the first look at that size took. Then it scrolls down the page, for a part added, shown or unfolded only once scrolled to.
+  - each found again on that page by its name, never by its place alone. Where it does not show at once, is clipped or lies outside the window, the command waits. It waits as long as the first look at that size took. Then it scrolls down the page, for a part added, shown or unfolded only once scrolled to.
   - of several links to one address, only the first, the others only checked for cover
   - none that `--leave-out` names, with a reason the report shows
 - **It fails on:**
@@ -436,7 +436,7 @@ The software grows in pieces of work, each working end to end when it lands, as 
   - each outside address the page asked for, refused, without which it was seen
 - **Why one is not pressed:**
   - hidden until another press shows it, such as one that does not show, or is transparent and takes no press. Where something else is hit over it, it is hidden too if it is transparent, takes no press or is cut away by a clip-path. Or it still does not show on a freshly opened page, scrolled down it.
-  - it lies outside the window, as a "Skip to the page" link may until it has the focus
+  - it still lies outside the window once the command waited and scrolled, as a "Skip to the page" link may until it has the focus
   - clipped: what the boxes around it leave of it is a pixel across or less, or nothing. A closed panel's content is clipped, and so is a "Skip to the page" link kept out of sight until it has the focus.
   - the command could not tell whether it shows. Something that paints nothing there, such as a clear pane, is hit over it. Or the page gives it no press there, for a reason the command does not read.
   - it is disabled, left out by name, or a further link to an address already pressed
