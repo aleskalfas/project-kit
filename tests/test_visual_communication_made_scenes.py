@@ -123,7 +123,11 @@ def plugins(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def stand_in(monkeypatch: pytest.MonkeyPatch) -> StandIn:
-    page = StandIn()
+    return standing_in(monkeypatch, StandIn())
+
+
+def standing_in(monkeypatch: pytest.MonkeyPatch, page: StandIn) -> StandIn:
+    """`page`, put where the browser that draws a 3D scene is."""
 
     @contextmanager
     def serving(program: Path, folder: Path, served: Any) -> Iterator[tuple[StandIn, str]]:
