@@ -261,12 +261,7 @@ def test_a_reading_names_a_model_by_the_title_and_says_so(here: World, reviewer:
     text = given[0].files["passages.txt"].decode("utf-8")
     assert f"its page's title\n    {MANUAL}\n" in text
     assert MANUAL not in in_file(given[0])["lamp-book"]
-    [reading] = [
-        held
-        for path in (here.root / f"{FOLDER}/readings").glob("*.yaml")
-        if (held := here.read(path.relative_to(here.root).as_posix()))["name"] == "knob"
-    ]
-    of = [(each.get("model"), each.get("model-by")) for each in reading["answers"]]
+    of = [(each.get("model"), each.get("model-by")) for each in _answered_of_the_knob(here)]
     assert of == [("Tall lamp", "title"), (None, None), ("tall lamp", None)]
     assert errors(here) == []
 
@@ -276,6 +271,30 @@ def test_what_was_read_before_stays_read_once_its_page_has_a_title(here: World) 
     titled(here, "Another title")
     done = here.run(READ, PRODUCT, *READ_FOR)
     assert done.code == 0 and len(here.pkit.handed) == number
+
+
+def test_a_model_the_passage_writes_in_other_capitals_is_the_passages(
+    here: World, reviewer: Reviewer
+) -> None:
+    here.pkit.answer = lambda handed: answers(
+        handed,
+        an_answer("maker-leaflet", "Its knob stands at the side", model="TALL lamp"),
+    )
+    titled(here, "TALL lamp: a leaflet", "maker-leaflet")
+    done = decided(here, "--thing", "knob", "sets the light", "worked")
+    assert done.code == 0, done.err
+    [answer] = _answered_of_the_knob(here)
+    assert answer["model"] == "tall lamp" and "model-by" not in answer
+
+
+def _answered_of_the_knob(here: World) -> list[dict[str, Any]]:
+    """The answers the reading of the knob holds."""
+    [reading] = [
+        held
+        for path in (here.root / f"{FOLDER}/readings").glob("*.yaml")
+        if (held := here.read(path.relative_to(here.root).as_posix()))["name"] == "knob"
+    ]
+    return reading["answers"]
 
 
 # --- what a sketch's card says --------------------------------------------------------------------

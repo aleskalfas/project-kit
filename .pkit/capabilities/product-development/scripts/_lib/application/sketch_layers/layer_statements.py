@@ -280,7 +280,7 @@ class _Judged:
         return Statement(
             words=words,
             backed=bars(sites),
-            doubtful=not holds,
+            doubtful=not holds or not sites,
             found=say_so(sites) if holds else capital(fact_findings.SAID_OF.get(kind, kind)),
             reason=" ".join(capital(why) for why in dict.fromkeys(shown)),
             despite=_despite(entry),
@@ -318,18 +318,21 @@ class _Judged:
             found.append((Stands(of), statement))
         return found
 
-    def _sites(self, numbers: Iterable[Any]) -> int:
-        """On how many websites the answers `numbers` stand, but for one that addresses an AI."""
-        named = (self._answers[n] for n in dict.fromkeys(numbers) if n in self._answers)
+    def _sites(self, numbers: Sequence[Any]) -> int:
+        """On how many websites the answers `numbers` stand, but for what is held back."""
         return fact_sites.counted(
-            Backing(each.source, self._words_of(each)) for each in named if not each.addresses_an_ai
+            Backing(each.source, words)
+            for each in fact_findings.quotes(numbers, self._answers)
+            if not self._passages.holds_back_quote(each)
+            for words in self._words_of(each)
         )
 
-    def _words_of(self, quote: Quote) -> str:
-        """The passage `quote` is from, as research keeps it, or the quote where it no longer
+    def _words_of(self, quote: Quote) -> Iterator[str]:
+        """Each passage `quote` is from, as research keeps it, or the quote where it no longer
         does."""
-        passage = self._passages.kept.get(quote.passage)
-        return passage.words if passage is not None else quote.quote
+        for slug in quote.passages:
+            passage = self._passages.kept.get(slug)
+            yield passage.words if passage is not None else quote.quote
 
     def _quotes(self, numbers: Sequence[Any]) -> tuple[tuple[Quoted, ...], int]:
         """What the answers `numbers` quote, but what addresses an AI, and how many do that."""
@@ -337,9 +340,7 @@ class _Judged:
 
     def _addressing(self, numbers: Iterable[Any]) -> bool:
         named = (self._answers[n] for n in numbers if n in self._answers)
-        return any(
-            each.addresses_an_ai or self._passages.holds_back(each.passages) for each in named
-        )
+        return any(map(self._passages.holds_back_quote, named))
 
 
 def _text(entry: Mapping[str, Any], key: str) -> str:

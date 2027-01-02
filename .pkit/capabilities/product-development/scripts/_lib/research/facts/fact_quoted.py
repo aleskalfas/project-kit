@@ -9,6 +9,7 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
+from _lib.common.plain_text import one_line
 from _lib.research import sentences
 from _lib.research.facts import fact_findings, fact_passages
 from _lib.research.facts.fact_findings import Quote
@@ -74,8 +75,9 @@ def of(quotes: Iterable[Quote], passages: Mapping[str, Passage]) -> tuple[Quoted
 
 def pieces(words: str, quotes: Iterable[str]) -> tuple[Piece, ...]:
     """The `words` of a passage in pieces, by those of `quotes` that stand in them. All of it is
-    near where none does."""
-    marked = _joined(filter(None, (fact_passages.place_of(words, each) for each in quotes)))
+    near where none does. An empty one marks nothing."""
+    given = filter(one_line, quotes)
+    marked = _joined(filter(None, (fact_passages.place_of(words, each) for each in given)))
     near = _near(words, marked)
     edges = sorted({0, len(words), *(edge for span in (*marked, *near) for edge in span)})
     return tuple(

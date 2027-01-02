@@ -98,10 +98,14 @@ class Passage:
         do not stand in it from one whole word to another."""
         return _standing_in(self.words, quote)
 
+    def names(self, name: str) -> str | None:
+        """The name `name` as the passage writes it, whatever its capitals. None where it does not
+        stand in it."""
+        return _standing_in(self.words, name, any_capitals=True)
+
     def titled(self, name: str) -> str | None:
-        """The words of its page's title that `name` gives, as the title writes them, None where
-        they do not stand in it."""
-        return _standing_in(self.title, name)
+        """The same of its page's title."""
+        return _standing_in(self.title, name, any_capitals=True)
 
     @property
     def block(self) -> str:
@@ -111,18 +115,19 @@ class Passage:
         return "\n".join([f"passage {self.slug}", *(f"{_INDENT}{each}" for each in lines), *title])
 
 
-def _standing_in(text: str, quote: str) -> str | None:
+def _standing_in(text: str, quote: str, *, any_capitals: bool = False) -> str | None:
     """The words of `text` that `quote` gives, as `text` writes them."""
-    place = place_of(text, quote)
+    place = place_of(text, quote, any_capitals=any_capitals)
     return text[slice(*place)] if place is not None else None
 
 
-def place_of(text: str, quote: str) -> tuple[int, int] | None:
+def place_of(text: str, quote: str, *, any_capitals: bool = False) -> tuple[int, int] | None:
     """Where in `text` the words that `quote` gives first stand, from one whole word to another: its
-    start and its end. None where they do not."""
+    start and its end. None where they do not. With `any_capitals`, capitals tell no two words
+    apart."""
     asked = composed(one_line(quote)).translate(_MARKS)
     whole = rf"(?<!{_SPACED}){re.escape(asked)}(?!{_SPACED})"
-    found = re.search(whole, text.translate(_MARKS))
+    found = re.search(whole, text.translate(_MARKS), re.IGNORECASE if any_capitals else 0)
     return found.span() if found else None
 
 

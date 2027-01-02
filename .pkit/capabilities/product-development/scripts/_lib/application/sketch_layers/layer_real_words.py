@@ -90,15 +90,18 @@ class RealThings:
         return self._judged[place.id]
 
     def sites(self, each: Judgeable) -> int:
-        """On how many websites `each` stands, whether or not others say otherwise; what sums up
-        others, on as many as the least sure of them."""
+        """On how many websites `each` stands, whether or not others say otherwise, but for what is
+        held back; what sums up others, on as many as the least sure of them."""
         if each.kind == field_place_keys.WORKED_TOGETHER:
             return min(map(self.sites, each.rests_on), default=0)
         verdict = self._at(self._places[each.place]).verdicts.get(each.key)
         if verdict is None:
             return 0
         stands = field_place_sureness.backings(each, verdict, self.passages.kept)
-        return fact_sites.counted((backing for _, backing in stands), each.models)
+        return fact_sites.counted(
+            (backing for slug, backing in stands if not self.passages.holds_back((slug,))),
+            each.models,
+        )
 
     @cached_property
     def _judged(self) -> dict[str, _Place]:
@@ -176,11 +179,13 @@ class _Told:
         quotes = self._quotes(judged, verdict) if verdict is not None and judged else ()
         against = beside.against(part, kept)
         not_meant = self._not_meant(at, part, index)
-        found = [_found(sure, verdict, part), beside.level_said(at), *not_meant, _unread(sure)]
+        sites = self._sites(sure, judged)
+        told = _found(sure, sites, verdict, part)
+        found = [told, beside.level_said(at), *not_meant, _unread(sure)]
         return Statement(
             words=one_line(said.words),
-            backed=self._backed(sure, judged),
-            doubtful=sure.state != field_place_sureness.SITES or bool(not_meant),
+            backed=_backed(sure, sites),
+            doubtful=sure.state != field_place_sureness.SITES or not sites or bool(not_meant),
             found="; ".join(each for each in found if each),
             reason="" if hidden else capital(one_line(why)),
             despite=one_line(against[0].why) if against else None,
@@ -195,13 +200,11 @@ class _Told:
             return None
         return self.at.verdicts.get(judged.key)
 
-    def _backed(self, sure: Sure, judged: Judgeable | None) -> Backed:
-        if sure.state == field_place_sureness.NOT_REVIEWED:
-            return Backed.NOT_CHECKED
-        sites = sure.sites
-        if sure.state == field_place_sureness.DISAGREE and judged is not None:
-            sites = self.every.sites(judged)
-        return layer_statements.bars(sites)
+    def _sites(self, sure: Sure, judged: Judgeable | None) -> int:
+        """On how many websites what is `judged` stands, as `sure` as its review makes it: none
+        where that says no source holds it."""
+        says_so = sure.state in (field_place_sureness.SITES, field_place_sureness.DISAGREE)
+        return self.every.sites(judged) if says_so and judged is not None else 0
 
     def _quotes(self, judged: Judgeable, verdict: Verdict) -> tuple[Quoted, ...]:
         """The passages that say it, with what was quoted of each."""
@@ -247,10 +250,17 @@ def _level(of: Of | None) -> str:
     return ", ".join(map(one_line, of.names)) or str(of.missing)
 
 
-def _found(sure: Sure, verdict: Verdict | None, part: str) -> str:
+def _backed(sure: Sure, sites: int) -> Backed:
+    if sure.state == field_place_sureness.NOT_REVIEWED:
+        return Backed.NOT_CHECKED
+    return layer_statements.bars(sites)
+
+
+def _found(sure: Sure, sites: int, verdict: Verdict | None, part: str) -> str:
+    """What was found of a statement as `sure`, which stands on `sites` websites."""
     if sure.state == field_place_sureness.SITES:
-        summed_up = part == field_said.WORKED_TOGETHER
-        return _SUMMED_UP if summed_up else layer_statements.say_so(sure.sites)
+        summed_up = part == field_said.WORKED_TOGETHER and sites > 0
+        return _SUMMED_UP if summed_up else layer_statements.say_so(sites)
     found = capital(sure.model_unsaid) or _FOUND[sure.state]
     if sure.state != field_place_sureness.CONTESTED or verdict is None:
         return found

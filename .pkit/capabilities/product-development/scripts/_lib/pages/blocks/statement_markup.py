@@ -23,7 +23,7 @@ from _lib.real_use.places.field_place_review_lines import Beside
 from _lib.real_use.places.field_place_sureness import Meant, Sure
 from _lib.real_use.places.field_places import Marked, OtherName, Part, Statement
 from _lib.research import note_document
-from _lib.research.facts import fact_quoted, fact_verdicts
+from _lib.research.facts import fact_passages, fact_quoted, fact_verdicts
 
 #: What each word that stands in place of what a part holds looks like in the style. Any other says
 #: that something waits to be written or asked.
@@ -240,7 +240,9 @@ def _passage(source: Cited, by_title: str, quote: str) -> str:
             "passage."
         )
     quoted = (
-        passage_markup.of(fact_quoted.pieces(one_line(source.passage), [quote] if quote else []))
+        passage_markup.of(
+            fact_quoted.pieces(fact_passages.composed(one_line(source.passage)), [quote])
+        )
         if source.passage
         else page_base.warning("Its record quotes no passage.")
     )

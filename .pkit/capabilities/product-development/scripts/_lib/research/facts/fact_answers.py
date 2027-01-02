@@ -153,7 +153,7 @@ def _take(
         said.again.setdefault(key, set()).add(passage.slug)
         return
     named = one_line(as_text(entry.get("model")) or "")
-    model = passage.quoted(named) if named else None
+    model = passage.names(named) if named else None
     by_title = passage.titled(named) if named and model is None else None
     said.models_dropped += bool(named) and model is None and by_title is None
     kept = Answer(

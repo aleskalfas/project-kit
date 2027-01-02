@@ -97,6 +97,15 @@ def judged(
     write(here.root, storyboard.REVIEW, {**file, "reviews": [{**review, **changed}]})
 
 
+def named_since(here: World, *slugs: str) -> None:
+    """Have a reading made since name the passages `slugs` as addressing an AI."""
+    passages = pd.LIB["fact_passages"].of_product(here.root, pd.LOCATION, storyboard.PRODUCT)
+    path = sorted((here.root / storyboard.HOME / "readings").glob("*.yaml"))[0]
+    file = path.relative_to(here.root).as_posix()
+    named = {slug: passages[slug].fingerprint for slug in slugs}
+    write(here.root, file, {**here.read(file), "addressing": named})
+
+
 def _word(number: int) -> str:
     return ("", "one", "two", "three", "four", "five", "six")[number]
 
