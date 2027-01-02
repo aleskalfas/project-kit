@@ -17,9 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from _lib.common import ids, markup
-from _lib.common.reading import as_list, as_mapping
-from _lib.records import kinds
-from _lib.sketches.requests import sketch_requests as requests
+from _lib.sketches.requests import sketch_element_words
 from _lib.sketches.saving import page_encoding
 
 STYLE = Path(__file__).with_name("page.css")
@@ -144,9 +142,6 @@ def outline_words(start: Mapping[str, Any]) -> dict[str, dict[str, str]]:
     """The words of each element that the start of a sketcher `start` brought, as they stood then,
     by its number as the page writes it (DEC-007 point 2)."""
     return {
-        ids.drawn_number(element[requests.NUMBER]): {
-            key: str(element[key]) for key in kinds.ELEMENT.fields if element.get(key)
-        }
-        for element in map(as_mapping, as_list(start.get(requests.BROUGHT)))
-        if isinstance(element.get(requests.NUMBER), int)
+        ids.drawn_number(number): words.by_part
+        for number, words in sketch_element_words.brought(start).items()
     }

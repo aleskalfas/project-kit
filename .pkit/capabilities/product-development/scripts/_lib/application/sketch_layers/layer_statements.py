@@ -1,0 +1,262 @@
+"""What was said of the things a sketch of how something real was shows, sentence by sentence, as
+the page with its layers tells it (product-development DEC-018 points 3 to 5): each with how many
+websites say it, what the review found, whose reason that is, and the quotes; and the one signal
+that several of them come to. The sentences are those the sketch was drawn from. One the review
+judged in other words, or not at all, is not checked.
+
+A passage that addresses an AI, and a reason that rests on one, are held back here, so nothing that
+draws them can show them."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from enum import Enum
+from typing import Any
+
+from _lib.common.plain_text import capital, one_line
+from _lib.common.reading import as_list, as_mapping, as_text
+from _lib.research.facts import fact_findings, fact_questions, fact_reviews, fact_sites
+from _lib.research.facts import fact_verdicts as verdicts
+from _lib.research.facts.fact_findings import Quote
+from _lib.research.facts.fact_passages import Passage
+from _lib.research.facts.fact_sites import Backing
+from _lib.research.facts.fact_verdicts import Claim
+from _lib.sketches.reviews.sketch_reviews import Review
+
+#: The places of words in a proposal, as `sketch_proposal` writes them, that tell of which element,
+#: in which frame, or by which behaviour note they stand.
+_OF_AN_ELEMENT = re.compile(r"\b(?:what|how|of) el-0*(\d+)\b|^el-0*(\d+) in frame ")
+_IN_A_FRAME = re.compile(r"(?:^| in )frame (\d+)$")
+_A_NOTE = re.compile(r"note (\d+)$")
+#: The places of the words a signal stands beside: what a thing is for, and what a frame says.
+_BESIDE = re.compile(r"(?:what el-\d+ is for|frame \d+)$")
+
+#: Words that claim nothing: the sketch's question, and what a redraw was asked to change.
+_ASKS = re.compile(r"the question$|what to change(?: of el-\d+)?$")
+
+#: What is said where the review did not judge the words.
+NOT_CHECKED = "Not checked: the review did not judge these words"
+_HOLDS = "Its sources say so"
+_OF_NOTHING_REAL = "It says nothing of a real thing, so there was nothing to check"
+
+
+class Backed(Enum):
+    """How many websites say something: two or more, one, or none; or that it was not checked."""
+
+    TWO = "two"
+    ONE = "one"
+    NONE = "none"
+    NOT_CHECKED = "not-checked"
+
+
+#: The one that counts of several sentences, first.
+_LEAST_FIRST = (Backed.NOT_CHECKED, Backed.NONE, Backed.ONE, Backed.TWO)
+
+
+@dataclass(frozen=True)
+class Signal:
+    """What stands beside words: how they are `backed`, None where they claim nothing of a real
+    thing, and whether to `look` at what is said, since some of it does not hold or was not
+    checked."""
+
+    backed: Backed | None
+    look: bool
+
+
+@dataclass(frozen=True)
+class Statement:
+    """A sentence, or something left out that would mislead: how it is `backed`, None where it
+    claims nothing or was left out; whether it is `doubtful`; what the review `found`; the
+    reviewer's `reason`; why the person went on, `despite` it; its `quotes`; and how many quotes
+    and reasons were `held_back`. `beside` says whether its signal stands beside these very words:
+    what a thing is for, or what a frame says."""
+
+    words: str
+    backed: Backed | None
+    doubtful: bool
+    found: str
+    reason: str = ""
+    despite: str | None = None
+    quotes: tuple[Quote, ...] = ()
+    held_back: int = 0
+    beside: bool = False
+
+
+@dataclass(frozen=True)
+class Stands:
+    """What a statement is of: `elements`, by their numbers, none where it is of no one thing; and
+    the `frame` of a storyboard it is told of, None where it holds in general."""
+
+    elements: frozenset[int] = frozenset()
+    frame: int | None = None
+
+
+Placed = tuple[Stands, Statement]
+
+
+def signal(said: Sequence[Statement], *, reviewed: bool) -> Signal:
+    """The signal of a thing or a frame of which all of `said` is said: the bars of the words it
+    stands beside, by the sentence fewest websites say, and whether anything said of it is in doubt.
+    Without a review all would be, so that is said once, at the title."""
+    backed = {each.backed for each in said if each.beside}
+    least = next((each for each in _LEAST_FIRST if each in backed), None)
+    return Signal(least, reviewed and any(each.doubtful for each in said))
+
+
+def least_sure_first(said: Iterable[Statement]) -> list[Statement]:
+    """`said` as a card tells it."""
+
+    def by(each: Statement) -> tuple[bool, int]:
+        backed = len(_LEAST_FIRST) if each.backed is None else _LEAST_FIRST.index(each.backed)
+        return not each.doubtful, backed
+
+    return sorted(said, key=by)
+
+
+# --- the words a sketch was drawn from ------------------------------------------------------------
+
+
+def of(
+    claims: Iterable[Claim],
+    review: Review | None,
+    passages: Mapping[str, Passage],
+    notes: Mapping[int, frozenset[int]],
+    things: Mapping[int, str],
+) -> list[Placed]:
+    """Each sentence of `claims`, the words a sketch was drawn from, that claims something, and
+    each thing `review` says was left out and would mislead, with what it is of. `passages` are
+    what research keeps, `notes` the elements each behaviour note involves, and `things` the name
+    of each real thing, by the number of the element that shows it."""
+    judged = _Judged(review, passages)
+    told: list[Placed] = [
+        (_stands(each.place, notes), judged.statement(each))
+        for each in claims
+        if not _ASKS.match(each.place)
+    ]
+    return [*told, *judged.left_out(things)]
+
+
+def _stands(place: str, notes: Mapping[int, frozenset[int]]) -> Stands:
+    note, frame, element = (form.search(place) for form in (_A_NOTE, _IN_A_FRAME, _OF_AN_ELEMENT))
+    if note is not None:
+        return Stands(notes.get(int(note[1]), frozenset()))
+    of = frozenset({int(element[1] or element[2])}) if element is not None else frozenset[int]()
+    return Stands(of, int(frame[1]) if frame is not None else None)
+
+
+class _Judged:
+    """What a review says of each sentence it judged, found by where it stood and its words; and
+    nothing, where there is none."""
+
+    def __init__(self, review: Review | None, passages: Mapping[str, Passage]) -> None:
+        data = review.data if review is not None and review.not_reviewed is None else {}
+        self._data = data
+        self._passages = passages
+        self._answers = fact_findings.answers_of(data)
+        self._about = {
+            each.get(fact_reviews.NUMBER): as_text(each.get(fact_reviews.ABOUT)) or ""
+            for each in map(as_mapping, as_list(data.get(fact_reviews.ANSWERS)))
+        }
+        self._claims = {
+            (_text(each, fact_reviews.PLACE), _text(each, fact_reviews.WORDS)): each
+            for each in map(as_mapping, as_list(data.get(fact_reviews.CLAIMS)))
+        }
+
+    def statement(self, claim: Claim) -> Statement:
+        words, beside = one_line(claim.words), _BESIDE.match(claim.place) is not None
+        entry = self._claims.get((one_line(claim.place), words))
+        verdict = entry.get(fact_reviews.VERDICT) if entry is not None else verdicts.NOT_JUDGED
+        if entry is None or verdict == verdicts.NOT_JUDGED:
+            return Statement(words, Backed.NOT_CHECKED, True, NOT_CHECKED, beside=beside)
+        if verdict == verdicts.OF_NO_REAL_THING:
+            return Statement(words, None, False, _OF_NOTHING_REAL, beside=beside)
+        said = [as_mapping(each) for each in as_list(entry.get(fact_reviews.SAID))]
+        numbers = [n for each in said for n in as_list(each.get(fact_reviews.ANSWERS))]
+        quotes, held_back = self._quotes(numbers)
+        reasons = [
+            (_text(each, fact_reviews.WHY), as_list(each.get(fact_reviews.ANSWERS)))
+            for each in said
+        ]
+        shown = [why for why, of in reasons if why and not self._addressing(of)]
+        says_so = [
+            n
+            for each in said
+            if each.get(fact_reviews.VERDICT) == verdicts.HOLDS
+            for n in as_list(each.get(fact_reviews.ANSWERS))
+        ]
+        holds = verdict == verdicts.HOLDS
+        disputed = verdict == verdicts.CONTRADICTED and any(
+            each.get(fact_reviews.VERDICT) == verdicts.HOLDS for each in said
+        )
+        kind = fact_findings.DISPUTED if disputed else str(verdict)
+        return Statement(
+            words=words,
+            backed=self._backed(says_so),
+            doubtful=not holds,
+            found=_HOLDS if holds else capital(fact_findings.SAID_OF.get(kind, kind)),
+            reason=" ".join(capital(why) for why in dict.fromkeys(shown)),
+            despite=_despite(entry),
+            quotes=quotes,
+            held_back=held_back + sum(1 for why, of in reasons if why and self._addressing(of)),
+            beside=beside,
+        )
+
+    def left_out(self, things: Mapping[int, str]) -> list[Placed]:
+        """Each thing left out that would mislead, with the real things its answers are about."""
+        found: list[Placed] = []
+        for entry in map(as_mapping, as_list(self._data.get(fact_reviews.LEFT_OUT))):
+            if entry.get(fact_reviews.MISLEADS) is not True:
+                continue
+            numbers = as_list(entry.get(fact_reviews.ANSWERS))
+            about = {fact_questions.key_of(self._about.get(n, "")) for n in numbers}
+            of = frozenset(
+                number for number, name in things.items() if fact_questions.key_of(name) in about
+            )
+            quotes, held_back = self._quotes(numbers)
+            hidden = self._addressing(numbers)
+            words = "Something a passage that addresses an AI tells"
+            statement = Statement(
+                words=words if hidden else _text(entry, fact_reviews.SAYS),
+                backed=None,
+                doubtful=True,
+                found=capital(fact_findings.SAID_OF[fact_findings.MISLEADING]),
+                reason="" if hidden else capital(_text(entry, fact_reviews.HOW)),
+                despite=_despite(entry),
+                quotes=quotes,
+                held_back=held_back + hidden,
+            )
+            found.append((Stands(of), statement))
+        return found
+
+    def _backed(self, numbers: Iterable[Any]) -> Backed:
+        """On how many websites the answers `numbers` stand, but for one that addresses an AI."""
+        named = (self._answers[n] for n in dict.fromkeys(numbers) if n in self._answers)
+        sites = fact_sites.counted(
+            Backing(each.source, self._words_of(each)) for each in named if not each.addresses_an_ai
+        )
+        return Backed.TWO if sites > 1 else Backed.ONE if sites else Backed.NONE
+
+    def _words_of(self, quote: Quote) -> str:
+        """The passage `quote` is from, as research keeps it, or the quote where it no longer
+        does."""
+        passage = self._passages.get(quote.passage)
+        return passage.words if passage is not None else quote.quote
+
+    def _quotes(self, numbers: Sequence[Any]) -> tuple[tuple[Quote, ...], int]:
+        """What the answers `numbers` quote, but what addresses an AI, and how many do that."""
+        every = fact_findings.quotes(numbers, self._answers)
+        shown = tuple(each for each in every if not each.addresses_an_ai)
+        return shown, len(every) - len(shown)
+
+    def _addressing(self, numbers: Iterable[Any]) -> bool:
+        return any(self._answers[n].addresses_an_ai for n in numbers if n in self._answers)
+
+
+def _text(entry: Mapping[str, Any], key: str) -> str:
+    return one_line(as_text(entry.get(key)) or "")
+
+
+def _despite(entry: Mapping[str, Any]) -> str | None:
+    return _text(as_mapping(entry.get(fact_reviews.DESPITE)), fact_reviews.WHY) or None

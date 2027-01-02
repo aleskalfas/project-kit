@@ -19,7 +19,7 @@ from _lib.real_use.cited import Cited
 from _lib.real_use.models import field_models
 from _lib.real_use.models.field_models import Mention, Of
 from _lib.real_use.persons_yes import SetAside, Yes
-from _lib.real_use.places import field_place_review_lines, field_places
+from _lib.real_use.places import field_place_covered, field_place_review_lines, field_places
 from _lib.real_use.places.field_place_kept import NOTHING, Kept
 from _lib.real_use.places.field_place_review_lines import ALONE, Beside
 from _lib.real_use.places.field_place_sureness import Meant, Sureness
@@ -306,20 +306,11 @@ def _statement(part: str, statement: Statement, indent: str, beside: Beside) -> 
     ]
 
 
-#: How prose says whether the passages of a statement mean the used thing it names. Any other
-#: verdict goes against that.
-_MEANT = {
-    fact_verdicts.HOLDS: "yes",
-    fact_verdicts.NO_SOURCE: "no passage of its own says it",
-    fact_verdicts.NOT_JUDGED: "not judged",
-}
-
-
 def named_line(named: Mention, meant: Meant | None) -> str:
     """That a statement says so of the used thing `named`, and whether its passages `meant` that
     one, *not judged* too where None says that no review was asked."""
     judged = meant.judged if meant is not None else fact_verdicts.NOT_JUDGED
-    said = _MEANT.get(judged, "contested, no passage it cites means it")
+    said = field_place_covered.meant_said(judged)
     sure = f", {meant.sure.said}" if meant is not None and judged == fact_verdicts.HOLDS else ""
     return f"says so of: {with_id(named)}  (that one meant: {said}{sure})"
 

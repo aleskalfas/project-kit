@@ -160,12 +160,12 @@ def cafe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reviewer: Viewer) -> W
     world = World(
         pd.project(tmp_path / "repo"), route_pkit(monkeypatch, pd.LIB["backbone"], reviewer)
     )
-    _read(world)
+    with_passages_read(world)
     return world
 
 
 @set_up_once
-def _read(here: World) -> None:
+def with_passages_read(here: World) -> None:
     board.with_the_cafe(here)
     keep(here, PASSAGES)
     reading = (

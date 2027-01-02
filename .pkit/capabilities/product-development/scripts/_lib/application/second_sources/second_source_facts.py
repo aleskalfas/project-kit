@@ -20,7 +20,6 @@ from _lib.real_use.places.field_place_keys import Judgeable
 from _lib.real_use.places.field_place_reviews import Verdict
 from _lib.real_use.places.field_places import FieldPlace
 from _lib.real_use.takes_after.field_said import Field
-from _lib.records.fingerprint import Fingerprint
 from _lib.research.facts import fact_sites
 from _lib.research.facts.fact_passages import Passage
 
@@ -64,7 +63,7 @@ def of_product(
     for place in field.places:
         if place.set_aside is not None:
             continue
-        verdicts = _verdicts(held, place.id)
+        verdicts = field_place_reviews.verdicts(held, place.id)
         named = _named_by_step(place)
         for each in field_place_keys.judgeable(place, field.places, passages):
             things = _things(each, place, named, field, used)
@@ -79,17 +78,6 @@ def of_product(
                 facts.append(((is_piece, each.thing is None, nearest[fact.thing]), fact))
     # A sort keeps what stands alike in the order of the files.
     return Found(tuple(fact for _, fact in sorted(facts, key=lambda each: each[0])), unchecked)
-
-
-def _verdicts(held: Holdings, place_id: str) -> dict[Fingerprint, Verdict]:
-    review = field_place_reviews.of(held, place_id)
-    found = [each.found for each in review.of if each.found is not None] if review else []
-    return {
-        verdict.judged: verdict
-        for each in found
-        for verdict in each.verdicts
-        if verdict.judged is not None
-    }
 
 
 def _named_by_step(place: FieldPlace) -> dict[str, frozenset[str]]:

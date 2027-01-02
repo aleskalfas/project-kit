@@ -83,11 +83,12 @@ def _group(
     said = "".join(
         _under(thing, key, statement_markup.listed(found))
         for thing in things
+        for beside in (thing_markup.beside(thing),)
         for key, part in thing.parts.items()
         if key != field_places.PURPOSE
         and (
             found := [
-                judged_entry(f"{bare(each)}{whose}", each, key, thing_markup.beside(thing))
+                judged_entry(f"{bare(each, beside)}{whose}", each, key, beside)
                 for each, whose in group.statements(part.said)
             ]
         )

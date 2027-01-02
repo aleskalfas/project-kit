@@ -38,11 +38,12 @@ class Beside:
         brackets; empty where nobody asks."""
         if self.sure is None:
             return ""
-        level = self._level(at)
+        level = self.level_said(at)
         return f"  ({self.sure(at).told}{f'; {level}' if level else ''})"
 
-    def _level(self, at: str) -> str | None:
-        """That the statement `at` is said of the wrong level, or that nobody judged that."""
+    def level_said(self, at: str) -> str | None:
+        """That the statement `at` is said of the wrong level, or that nobody judged that; None
+        where neither is so."""
         level = self.level(at) if self.level is not None else None
         if level == fact_verdicts.NOT_JUDGED:
             return field_place_covered.LEVEL_NOT_JUDGED

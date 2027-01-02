@@ -133,7 +133,7 @@ def concerned(held: Holdings, data: Mapping[str, Any], indent: str) -> list[str]
 
 def _tree(held: Holdings, product: str, indent: str) -> list[str]:
     return [
-        f"{indent}{'  ' * each.depth}{listed(held, each.record)}"
+        f"{indent}{'  ' * each.depth}{_listed(held, each.record)}"
         for each in elements.tree(held, product)
     ]
 
@@ -141,16 +141,22 @@ def _tree(held: Holdings, product: str, indent: str) -> list[str]:
 def listed_by_id(held: Holdings, element_id: str) -> str:
     """The line the element `element_id` takes in a list of those a record names."""
     record = held.element(element_id)
-    return listed(held, record) if record is not None else f"{element_id}  (not held)"
+    return _listed(held, record) if record is not None else f"{element_id}  (not held)"
 
 
-def listed(held: Holdings, record: Record) -> str:
+def _listed(held: Holdings, record: Record) -> str:
+    """The line an element takes in a list, with what it is for in its own words or those it takes
+    over."""
+    purpose = taken_over.as_read(held, record.data).get(elements.PURPOSE)
+    return listed(record, as_text(purpose) or "")
+
+
+def listed(record: Record, purpose: str) -> str:
     """The line an element takes in a list: its id, its mark, whether it is retired, and what it is
-    for, in its own words or those it takes over."""
-    data = taken_over.as_read(held, record.data)
+    for, `purpose`, which in a sketch request `sketch_element_words` tells."""
+    data = record.data
     retired = ", retired" if elements.is_retired(data) else ""
-    purpose = _line(as_text(data.get(elements.PURPOSE)) or "")
-    return f"{data.get('id', '')}  {data.get(elements.MARK, '')}{retired}: {purpose}"
+    return f"{data.get('id', '')}  {data.get(elements.MARK, '')}{retired}: {_line(purpose)}"
 
 
 def _marked(data: Mapping[str, Any]) -> str:

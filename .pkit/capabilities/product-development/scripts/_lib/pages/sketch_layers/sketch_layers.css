@@ -1,0 +1,105 @@
+/* The page that shows a sketch with its layers, as `sketch_layers_page.py` writes it
+   (product-development DEC-018). Its scripts set where the frame, the lines and each box stand, in
+   pixels, `data-layer` on the page and `data-form` on a box. What needs a script is unseen until
+   `sketch-layers-works` says that one runs. Shape tells the signs apart, never their colour. */
+.sketch-layers-page{max-width:1000px;margin:0 auto;padding:16px 8px 48px;--sketch-layers-paper:#fafafa;--sketch-layers-edge:#4b5563;--sketch-layers-lit:#1d4ed8}
+.sketch-layers-card{--sketch-layers-edge:#4b5563}
+.sketch-layers-head{display:grid;gap:4px;margin-bottom:12px}
+.sketch-layers-title{display:inline;vertical-align:middle}
+.sketch-layers-line>.sketch-layers-tap{vertical-align:middle}
+
+.sketch-layers-layers,.sketch-layers-steps{display:none}
+.sketch-layers-works .sketch-layers-layers{display:flex;margin-bottom:12px}
+.sketch-layers-layer{flex:1;min-height:44px;margin:0 0 0 -1px;padding:4px;border:1px solid var(--sketch-layers-edge);background:var(--base-paper);color:inherit;font:inherit;font-size:15px;cursor:pointer}
+.sketch-layers-layer[aria-pressed=true]{background:var(--base-ink);color:var(--base-paper)}
+.sketch-layers-works .sketch-layers-steps{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.sketch-layers-press{min-width:44px;min-height:44px;padding:6px 14px;border:1px solid var(--sketch-layers-edge);border-radius:8px;background:var(--base-paper);color:inherit;font:inherit;font-size:15px;cursor:pointer}
+.sketch-layers-press:disabled{opacity:.35}
+.sketch-layers-caption{display:flex;align-items:center;gap:4px;margin-bottom:6px;font-weight:600}
+.sketch-layers-caption[hidden]{display:none}
+.sketch-layers-tap{display:inline-grid;place-items:center;flex:none;min-width:44px;min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+
+/* The drawing in its frame, and over it the lines and the boxes. Without scripts the frame is as
+   high as the whole drawing needs. Only the boxes take a tap: the rest of the drawing keeps its own. */
+.sketch-layers-stage{position:relative;scroll-margin-top:12px}
+.sketch-layers-drawn{display:block;width:100%;aspect-ratio:var(--sketch-layers-whole);border:0;background:var(--sketch-layers-paper)}
+.sketch-layers-works .sketch-layers-drawn{position:absolute;left:0;aspect-ratio:auto}
+.sketch-layers-lines,.sketch-layers-boxes{position:absolute;left:0;pointer-events:none;overflow:visible}
+.sketch-layers-measure{position:absolute;top:0;left:0;width:100%;height:0;overflow:hidden;visibility:hidden}
+.sketch-layers-halo{stroke:var(--sketch-layers-paper);stroke-width:4.5;opacity:.85}
+.sketch-layers-lead{stroke:var(--base-ink);stroke-width:1.5}
+.sketch-layers-end{fill:var(--base-ink);stroke:var(--sketch-layers-paper);stroke-width:1.5}
+.sketch-layers-lit{fill:none;stroke:var(--sketch-layers-lit);stroke-width:2.5}
+.sketch-layers-near{fill:none;stroke:var(--sketch-layers-lit);stroke-width:2.5;stroke-dasharray:6 4}
+
+.sketch-layers-box{position:relative;min-width:44px;min-height:44px;margin:0;padding:5px 8px;border:1.3px solid var(--sketch-layers-edge);border-radius:7px;background:var(--base-paper);color:inherit;font:inherit;font-size:13px;line-height:1.25;text-align:start;pointer-events:auto;touch-action:manipulation;cursor:pointer}
+.sketch-layers-boxes>.sketch-layers-box{position:absolute}
+.sketch-layers-measure>.sketch-layers-box{position:static;display:block;width:max-content}
+.sketch-layers-box[aria-expanded=true]{border-color:var(--sketch-layers-lit);box-shadow:0 0 0 2px var(--sketch-layers-lit)}
+.sketch-layers-box[data-near]{outline:2px dashed var(--sketch-layers-lit);outline-offset:1px}
+.sketch-layers-name{font-size:14px;font-weight:650}
+.sketch-layers-words{display:block;margin-top:1px}
+.sketch-layers-more{display:none;font:italic 700 16px/1 Georgia,serif}
+.sketch-layers-box[data-form=name]{white-space:nowrap}
+.sketch-layers-box[data-form=name] .sketch-layers-words{display:none}
+.sketch-layers-box[data-form=sign]{padding:0;border-radius:22px;text-align:center}
+.sketch-layers-box[data-form=sign] :is(.sketch-layers-name,.sketch-layers-words){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sketch-layers-box[data-form=sign][data-signless] .sketch-layers-more,.sketch-layers-page[data-layer="1"] .sketch-layers-box[data-form=sign] .sketch-layers-more{display:inline}
+
+/* The signs. */
+.sketch-layers-sign{display:inline-flex;align-items:center;gap:2px;margin-inline-start:5px;vertical-align:-2px}
+.sketch-layers-box[data-form=sign] .sketch-layers-sign,.sketch-layers-tap>.sketch-layers-sign{margin:0}
+.sketch-layers-bars{flex:none;width:15px;height:16px}
+.sketch-layers-on{fill:var(--base-ink);stroke:var(--base-ink);stroke-width:1.5}
+.sketch-layers-off{fill:var(--base-paper);stroke:var(--base-ink);stroke-width:1.5}
+.sketch-layers-look,.sketch-layers-ask{font-size:17px;font-style:normal;font-weight:800;line-height:1}
+.sketch-layers-look{color:#b91c1c}
+/* What each thing does says nothing of what it rests on, and the drawing alone nothing at all. Boxes
+   are measured with their signs all the same, so that each stays in its place from layer to layer. */
+.sketch-layers-page[data-layer="1"] :is(.sketch-layers-boxes,.sketch-layers-list) .sketch-layers-sign,.sketch-layers-card[data-layer="1"] .sketch-layers-card-head>.sketch-layers-sign{display:none}
+/* A caption keeps the room of its sign, so that it breaks no other way. */
+.sketch-layers-page:not([data-layer="2"]) .sketch-layers-caption .sketch-layers-tap{visibility:hidden}
+
+/* Under the drawing: that it is gone, what has no room over it, and the key. */
+.sketch-layers-gone{margin-top:8px}
+.sketch-layers-list{display:grid;gap:6px;margin-top:10px}
+.sketch-layers-list[hidden]{display:none}
+.sketch-layers-key{margin-top:14px}
+.sketch-layers-works .sketch-layers-page:not([data-layer="2"]) .sketch-layers-key{display:none}
+.sketch-layers-key-list{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:4px;list-style:none;font-size:14px}
+.sketch-layers-key-entry>.sketch-layers-sign{margin:0 6px 0 0}
+.sketch-layers-quiet{display:block;color:var(--base-soft);font-size:14px}
+
+/* The card, over the foot of the window. */
+.sketch-layers-card{position:fixed;z-index:3;inset:auto 0 0;max-width:1000px;max-height:52vh;overflow:auto;margin:0 auto;padding:12px 16px 16px;border:1px solid var(--sketch-layers-edge);border-width:1px 0 0;border-radius:14px 14px 0 0;background:var(--base-paper);box-shadow:0 -6px 24px #0003}
+.sketch-layers-card[hidden]{display:none}
+.sketch-layers-card-head{display:flex;align-items:center;gap:4px}
+.sketch-layers-card-name{font-size:19px;outline-offset:4px}
+.sketch-layers-shut{flex:none;width:44px;height:44px;margin:-6px -8px 0 auto;border:0;background:none;color:inherit;font:inherit;font-size:26px;cursor:pointer}
+.sketch-layers-does,.sketch-layers-rests{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:6px}
+.sketch-layers-card[data-layer="1"] .sketch-layers-rests,.sketch-layers-card:not([data-layer="1"]) .sketch-layers-does{display:none}
+.sketch-layers-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+
+/* One sentence, in a card and in the section: its sign, then what was found. */
+.sketch-layers-statement{display:flex;gap:8px}
+.sketch-layers-statement-sign{flex:0 0 38px;padding-top:1px}
+.sketch-layers-statement-sign>.sketch-layers-sign{margin:0}
+.sketch-layers-statement-held{display:grid;grid-template-columns:minmax(0,1fr);flex:1;gap:3px;min-width:0}
+.sketch-layers-strong{font-weight:600}
+.sketch-layers-said{font-size:16px}
+
+/* The section. */
+.sketch-layers-evidence{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:32px;scroll-margin-top:12px}
+.sketch-layers-group{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.sketch-layers-group-name{color:inherit;font-size:18px}
+.sketch-layers-picture-fault{display:grid;gap:3px}
+.sketch-layers-quote{margin-top:6px;padding-inline-start:12px;border-inline-start:3px solid var(--sketch-layers-edge);font-size:16px}
+.sketch-layers-way{display:block;width:fit-content;min-width:44px;max-width:100%;padding:11px 0;font-size:15px;line-height:1.45}
+
+/* A picture of the page sent by itself, and the page on paper: nothing to press. */
+.sketch-layers-alone :is(.sketch-layers-layers,.sketch-layers-steps,.sketch-layers-evidence){display:none}
+@media print{
+.sketch-layers-works :is(.sketch-layers-layers,.sketch-layers-steps),.sketch-layers-card,.sketch-layers-way[data-back]{display:none}
+.sketch-layers-stage,.sketch-layers-statement,.sketch-layers-key{break-inside:avoid}
+.sketch-layers-page,.sketch-layers-drawn,.sketch-layers-box{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}

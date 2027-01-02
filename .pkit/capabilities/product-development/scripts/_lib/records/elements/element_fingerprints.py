@@ -9,18 +9,18 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from _lib.common.model import Holdings
 from _lib.records import fingerprint
-from _lib.records.elements import elements, taken_over
+from _lib.records.elements import elements
 from _lib.records.fingerprint import FORM, Fingerprint
 
 #: The key under which the fingerprint of an element's place covers the kinds that gave it up.
 GIVEN_UP_BY = "given-up-by"
 
 
-def of_words(held: Holdings, data: Mapping[str, Any], form: int = FORM) -> Fingerprint:
-    """The fingerprint of the words of the element `data`, its own or taken over."""
-    return fingerprint.of_record(elements.WORDS_OF, taken_over.as_read(held, data), form)
+def of_words(read: Mapping[str, Any], form: int = FORM) -> Fingerprint:
+    """The fingerprint of the words of an element, `read` by their keys as `taken_over` reads them,
+    so its own or taken over."""
+    return fingerprint.of_record(elements.WORDS_OF, read, form)
 
 
 def of_place(

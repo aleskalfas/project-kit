@@ -45,6 +45,11 @@ value:
       - .pkit/capabilities/product-development/scripts/_lib/pages/places/control_section.py
       - .pkit/capabilities/product-development/scripts/_lib/application/explorer/explorer_frames.py
       - .pkit/capabilities/product-development/scripts/_lib/pages/explorer/explorer_page.py
+      - .pkit/capabilities/product-development/scripts/_lib/application/sketch_layers/layer_frame.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/sketch_layers/layer_cards.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/sketch_layers/layer_evidence.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/sketch_layers/layer_signs.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/sketch_layers/sketch_layers_page.py
       - .pkit/capabilities/product-development/scripts/_lib/sketches/kept_views/kept_view_page.py
       - .pkit/capabilities/product-development/scripts/_lib/sketches/saving/page_encoding.py
       - .pkit/capabilities/product-development/scripts/_lib/pages/places/known_at_model.py

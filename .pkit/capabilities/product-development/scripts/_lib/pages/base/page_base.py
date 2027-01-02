@@ -26,6 +26,7 @@ from __future__ import annotations
 import base64
 import hashlib
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from html import escape
 from pathlib import Path
 
@@ -44,7 +45,7 @@ SHOWS = (
 
 #: What a page that finds is held to beside that: it runs the one script the base put there, whose
 #: digest this names, and no other (DEC-010 point 10).
-_FINDS = "{shows}; script-src 'sha256-{digest}'"
+_FINDS = "{shows}; script-src {digest}"
 
 #: What it holds a page that works to, by the capability's own scripts. A sketch plays inside such a
 #: page, so this is the policy of a saved sketch's page (`sketch_page`).
@@ -52,6 +53,12 @@ WORKS = (
     "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; "
     "font-src data:; form-action 'none'; base-uri 'none'"
 )
+
+#: The scripts such a page is held to where it is told which those of its frame are: only those
+#: whose digests are named. One in an attribute needs more than its digest, which is asked for only
+#: where there is one.
+_ANY_SCRIPT = "script-src 'unsafe-inline'"
+_IN_ATTRIBUTES = "'unsafe-hashes'"
 
 #: The looks of a list: a dot before each entry, a line between two, room alone, or a line between
 #: two that bring their own room, as those that answer a finger as a whole do.
@@ -74,17 +81,41 @@ def finds(title: str, header: Sequence[str], main: Sequence[str], script: str, s
     """The page named `title` that finds: laid out as one that only shows, and whole without its
     `script`, the capability's own, which its policy admits by its digest and no other."""
     ran = _alone(script)
-    digest = base64.b64encode(hashlib.sha256(ran.encode("utf-8")).digest()).decode("ascii")
-    policy = _FINDS.format(shows=SHOWS, digest=digest)
+    policy = _FINDS.format(shows=SHOWS, digest=_digest(ran))
     body = f"{_laid_out(header, main)}\n<script>{ran}</script>"
     return _page(title, policy, body, style, ' class="base-shows base-finds"')
 
 
-def works(title: str, body: str, script: str, style: str) -> str:
+@dataclass(frozen=True)
+class FramedScripts:
+    """What a page's closed frame runs: the text of each script, and of each that stands in an
+    attribute."""
+
+    scripts: tuple[str, ...]
+    in_attributes: tuple[str, ...]
+
+
+def works(
+    title: str, body: str, script: str, style: str, framed: FramedScripts | None = None
+) -> str:
     """The page named `title` that works: the markup of its `body`, the `script` of the capability's
-    own that runs over it and finds the templates there, and the `style` that is its own."""
-    ran = f"<script>{_alone(script)}</script>"
-    return _page(title, WORKS, f"{body}\n{_templates()}\n{ran}", style)
+    own that runs over it and finds the templates there, and the `style` that is its own. Given what
+    its closed frame runs, `framed`, its policy admits that, its own script, and no other. The frame
+    is held to it too."""
+    own = _alone(script)
+    policy = WORKS
+    if framed is not None:
+        in_attributes = [*map(_digest, framed.in_attributes)]
+        digests = dict.fromkeys([_digest(own), *map(_digest, framed.scripts), *in_attributes])
+        admitted = " ".join([*([_IN_ATTRIBUTES] if in_attributes else []), *digests])
+        policy = WORKS.replace(_ANY_SCRIPT, f"script-src {admitted}")
+    return _page(title, policy, f"{body}\n{_templates()}\n<script>{own}</script>", style)
+
+
+def _digest(script: str) -> str:
+    """How a policy names the text `script`."""
+    digest = hashlib.sha256(script.encode("utf-8")).digest()
+    return f"'sha256-{base64.b64encode(digest).decode('ascii')}'"
 
 
 def _alone(script: str) -> str:

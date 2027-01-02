@@ -38,6 +38,7 @@ from _lib.sketches import drawn_on, sketch_versions, sketches
 from _lib.sketches.drawn_on import Known
 from _lib.sketches.kept_views import kept_views
 from _lib.sketches.kept_views.kept_views import View
+from _lib.sketches.requests import sketch_element_words
 from _lib.sketches.requests import sketch_requests as requests
 
 #: Takes a fingerprint of something as it now stands, under the form it is given.
@@ -192,6 +193,7 @@ def _of_elements(held: Holdings, data: Mapping[str, Any], worded: set[int]) -> I
     tree = elements.by_number(held, product)
     without = taken_over.given_up(held, product)
     parts = drawn_on.drawing(data).parts
+    request = _drawn_for(held, data)
     shown = as_list(as_mapping(data.get(fingerprint.RESTS_ON)).get(sketches.ELEMENTS))
     for index, entry in enumerate(map(as_mapping, shown)):
         number = entry.get(requests.NUMBER)
@@ -217,9 +219,19 @@ def _of_elements(held: Holdings, data: Mapping[str, Any], worded: set[int]) -> I
             },
         )
         if number in worded:
-            now = functools.partial(element_fingerprints.of_words, held, record.data)
-            yield from stands.reason(requests.WORDS, now, look.WORDS_CHANGED)
+            words = sketch_element_words.of(held, request, record.data)
+            if words.rested_on:
+                yield from stands.reason(requests.WORDS, words.fingerprint, look.WORDS_CHANGED)
         yield from _of_place(stands)
+
+
+def _drawn_for(held: Holdings, data: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """The request the latest version of the sketch `data` was drawn for; None for a kept view, and
+    where the location does not hold it."""
+    if sketches.VERSIONS not in data:
+        return None
+    request = sketches.request_of(held, sketches.latest(data))
+    return request.data if request is not None else None
 
 
 def _of_place(shown: _Shown) -> Iterator[Reason]:

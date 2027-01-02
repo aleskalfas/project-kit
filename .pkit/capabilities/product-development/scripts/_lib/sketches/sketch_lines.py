@@ -193,10 +193,16 @@ def _parts(held: Holdings, sketch_id: str, version: Mapping[str, Any]) -> list[s
     """Each part of `version`, as it is cited, those a view holds under the part that holds it, with
     the element it shows as that now stands."""
     tree = elements.by_number(held, _product_of(sketch_id))
+    made_for = sketches.request_of(held, version)
+    request = made_for.data if made_for is not None else None
     lines = ["  parts, each with the element it shows:"]
     for part in sketches.parts(version):
         element = tree.get(part.element or 0)
-        shown = element_lines.listed(held, element) if element is not None else "(not held)"
+        shown = (
+            sketch_request_lines.listed(held, request, element)
+            if element is not None
+            else "(not held)"
+        )
         lines.append(f"    {'  ' * len(part.within)}{sketch_id}--{part.cited}  {shown}")
     return lines
 
