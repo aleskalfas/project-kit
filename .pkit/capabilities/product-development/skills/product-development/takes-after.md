@@ -3,6 +3,7 @@
 What a product has is often thought up from something real: an old lever, a mend, a village dance. The person may say so. This thing of theirs *takes after* that real one, and this is what to take from it ([product-development:DEC-016-elements-take-after]). It is kept beside what is written of the real thing. So a sketch of theirs is drawn rightly, and you can tell them when what is written changes.
 
 - **Their own thing stays theirs.** It may differ from the real one in anything. Nothing in the product changes by itself.
+- **For a whole part of a product,** go by `two-models.md`: it takes what comes from where, what is new and what is left out in one list, on one yes.
 - **Not for a sketch of how something was.** Such a sketch names the real thing it shows (`sketching.md`, step 4). This says where an idea came from.
 - **Where no person answers here,** draft, write and answer none of it.
 
@@ -25,6 +26,8 @@ What a product has is often thought up from something real: an old lever, a mend
    ```
    pkit product element takes-after new <element> <thing> --take "<what to take>" [--models <model>...] --person-decided
    ```
+
+**Something new in it,** beside what it takes over, is said too: `pkit product element invented new <product> --invented <element> "<what is new>" --person-decided`. A thing that takes after none and is not said to be invented reads *not said yet*. Ask, and never guess.
 
 **To change it later,** or to have a thing take after the other no longer, ask why:
 
@@ -54,7 +57,7 @@ A sketch request that draws such a thing is refused until you say what its sketc
    - **Once, how sure the lines are:** how many of them no agent checked, as the command counts them, or that one checked them all, and how many stand on one site alone.
 5. **They may drop any line,** or all of it and their own words with it, `--brings-nothing-of <element>:<thing>`. The sketcher gets nothing you did not show.
 
-**Where the sketch shows a real thing too,** say what is real and what is theirs in the first lines. What the review left comes before what their own thing takes after. Say each thing once: what no source tells may stand among the answers, and need not come again with the review. The example below shows a whole one. A thing drawn as it really was is given nothing of this, though it takes after something: say so in a line.
+**Where the sketch shows a real thing too,** say what is real and what is theirs in the first lines. What the review left comes before what their own thing takes after. Say each thing once: what no source tells may stand among the answers, and need not come again with the review. The example below shows a whole one. A thing drawn as it really was is given none of their words or of what they said to take, and nothing of its origin. It gets the real thing's own lines (`sketching.md`, step 4).
 
 **Nothing comes of it** where what is written changed, or a check went against a line by now, and they have not answered yet, or where the real thing was set aside. The question says so. Take their answer first (step 3), then propose the sketch.
 
@@ -126,11 +129,11 @@ They say yes:
 pkit product element takes-after new bike-repair--el-007-repair-tag bike-repair--fp-001-menders-table--ut-001 --take "The mend stays in sight" --person-decided
 ```
 
-Later they ask: "Show me how she handed a coat back, and how we hand back a bicycle." The first half is how it was, and the second is theirs. Somebody has to have checked what is written of the thread before the sketch rests on it. They said yes to such checks in this session, so you have the mender's table judged as it stands, and nothing goes against it. Then you pick what the sketcher gets of the thread. The thread is a thing that is neither worked nor runs, and nothing written says how large it was. You have the passages read and your words judged, as `fact-review.md` says. Your draft had left out that she showed the mended sleeve, so you mend it and have the words judged once more. Then you write:
+Later they ask: "Show me how she handed a coat back, and how we hand back a bicycle." The first half is how it was, and the second is theirs. Somebody has to have checked what is written of the thread before the sketch rests on it. They said yes to such checks in this session, so you have the mender's table judged as it stands, and nothing goes against it. The coat itself is not written down there, so you add it, with how she handed one back, and they keep that too. The mender and the owner are only there, so they are scene. Then you pick what the sketcher gets of the thread. The thread is a thing that is neither worked nor runs, and nothing written says how large it was. You have the passages read and your words judged, as `fact-review.md` says. Your draft had left out that she showed the mended sleeve, so you mend it and have the words judged once more. Then you write:
 
-> One storyboard, four frames: how did the mender hand a coat back, and how do we hand back a bicycle? In the first two, the mender, the coat and its owner are real. The last two are your idea.
+> One storyboard, four frames: how did the mender hand a coat back, and how do we hand back a bicycle? In the first two, the coat is real. The last two are your idea.
 >
-> **How she handed it back.** I asked how it ran, step by step:
+> **How she handed it back,** as we wrote it down:
 > - she turned up the mended sleeve, and the owner felt the seam (a tailor's diary)
 > - the owner paid once the seam lay flat (the diary)
 > - how long it took: not found
@@ -156,7 +159,7 @@ Later they ask: "Show me how she handed a coat back, and how we hand back a bicy
 On their yes, you write it, and start its sketcher as `sketching.md` says in its step 5:
 
 ```
-pkit product sketch request new bike-repair --slug handing-back --kind storyboard --serves bike-repair --question "How did the mender hand a coat back, and how do we hand back a bicycle?" --elements bike-repair--el-001-mender bike-repair--el-002-mended-coat bike-repair--el-003-coat-owner bike-repair--el-004-mechanic bike-repair--el-005-bicycle bike-repair--el-006-rider bike-repair--el-007-repair-tag --shows how-it-was --real bike-repair--el-001-mender "mender" --real bike-repair--el-002-mended-coat "mended coat" --real bike-repair--el-003-coat-owner "owner of the coat" --frame 1 "The mender sits at her table and wants to hand the coat back, its owner before her" bike-repair--el-002-mended-coat "its mended sleeve turned up" --frame 2 "The owner feels the seam, and pays" bike-repair--el-002-mended-coat "its mended sleeve turned up" --frame 3 "The mechanic stands by the mended bicycle, the rider before them" bike-repair--el-007-repair-tag "hanging on the wheel" --frame 4 "The rider reads the tag and rides off" bike-repair--el-007-repair-tag "still on the wheel" --brings bike-repair--el-007-repair-tag:bike-repair--fp-001-menders-table--ut-001 how-worked-7f9df8 purpose-a50b6a neither-2 --goes-against bike-repair--el-007-repair-tag:bike-repair--fp-001-menders-table--ut-001 how-worked-9fdbcb --person-decided
+pkit product sketch request new bike-repair --slug handing-back --kind storyboard --serves bike-repair --question "How did the mender hand a coat back, and how do we hand back a bicycle?" --elements bike-repair--el-001-mender bike-repair--el-002-mended-coat bike-repair--el-003-coat-owner bike-repair--el-004-mechanic bike-repair--el-005-bicycle bike-repair--el-006-rider bike-repair--el-007-repair-tag --shows how-it-was --real bike-repair--el-002-mended-coat bike-repair--fp-001-menders-table--ut-002 --frame 1 "The mender sits at her table and wants to hand the coat back, its owner before her" bike-repair--el-002-mended-coat "its mended sleeve turned up" --frame 2 "The owner feels the seam, and pays" bike-repair--el-002-mended-coat "its mended sleeve turned up" --frame 3 "The mechanic stands by the mended bicycle, the rider before them" bike-repair--el-007-repair-tag "hanging on the wheel" --frame 4 "The rider reads the tag and rides off" bike-repair--el-007-repair-tag "still on the wheel" --brings bike-repair--el-007-repair-tag:bike-repair--fp-001-menders-table--ut-001 how-worked-7f9df8 purpose-a50b6a neither-2 --goes-against bike-repair--el-007-repair-tag:bike-repair--fp-001-menders-table--ut-001 how-worked-9fdbcb --person-decided
 ```
 
 Months later a report quotes a guild's rule: the thread went on sleeves alone, never on the front of a coat. The draft fills what was not written of the thread, and the check finds nothing against it. It goes against "the mend stays in sight", so you say so, and on their yes write it with `--goes-against`. They answer at once: "Our tag hangs in front all the same, that is the point." You keep that as why it stays as it is:

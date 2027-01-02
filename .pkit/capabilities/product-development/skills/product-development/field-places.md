@@ -9,6 +9,7 @@ A field place backs nothing, and moves no support (point 4). Where the product c
 - **After a report is read,** as one thing that may follow from it (`research.md`, step 7). Offer it where the reports quote how people worked, such as what a barista did at a lever machine.
 - **Before a sketch of a real thing** that no field place describes (`sketching.md`, "Describe a real thing before you sketch it").
 - **When the person asks,** as in "let us write down how the bar worked", or "what was that lever for?".
+- **When the person wants to build their own after a real one:** begin with `two-models.md`, which takes an outline first and then one part at a time.
 - **From what the reports quote already.** It needs no new search. Where the product has no report yet, explore the field first, as `research.md` says from its step 5.
 
 - **Where the reports tell of several models,** such as two makers' machines, and the person wants to see one beside another or to make one again, begin with `field-models.md`. It lists the models first, then has each statement say which it is of.
@@ -42,7 +43,11 @@ Go through each report's findings, one after another. For each record a finding 
 - **What no passage says is `not-found`,** once you went through every report for it. Give each part a statement or a mark, so that the person sees that you looked. `does-not-apply` is for a part that makes no sense there, as what a gauge acted on.
 - **A guess is never a statement,** yours or the person's. It stands in a question, with its reason. Say the person tells you "the second lever let the steam out, everybody knows that". Look for a passage that says it. Where one does, cite it. Where none does, say so, ask what makes them think it, and keep the question "What was the second lever for?" with their words as the guess.
 
-**The things used.** A row is anything people worked with or went by: a control, a gauge, a tool, a paper, a spoken order. Two things that stood at a place together are two, even where they served one purpose. The same thing in another make or period is one, and its `models`, or `holds-for`, limit the statement. Where you cannot tell, ask the person: which things are one is theirs to say.
+**The things used.** A row is anything people worked with or went by: a control, a gauge, a tool, a paper, a spoken order. It may be a part, a whole, such as the lamp itself, or something done, such as setting its light. Name what each was made of under `pieces`. A piece may have pieces of its own, here or at another place, and may belong to several things, so the whole is a tree. Two things that stood at a place together are two, even where they served one purpose. The same thing in another make or period is one, and its `models`, or `holds-for`, limit the statement. Where you cannot tell, ask the person: which things are one is theirs to say.
+
+**What acted on what.** Under `acted-on` and `showed-effect`, a statement names the things it speaks of by `used-things`, as in "Turning the knob raised the wick", which names the wick. Name only what its passage says was acted on, never what stands near it or must have moved too. The thing named then shows it from its own side: *acted on by* the knob. Nothing else is written there.
+
+**That there was none** is a statement too, under `had-none`, with the models it is of and a source that says so: "The small lamp had no knob." A source that does not mention a knob says no such thing.
 
 **What to look for, and where it goes.** Ask of the work and of each thing what fits it, as `questions-of-a-thing.md` says:
 

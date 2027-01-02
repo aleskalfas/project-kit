@@ -39,6 +39,8 @@ Go through the reports that bear on it, and list each model a source names, in t
 
 **Two of them may belong together,** in one of two ways, each with a source whose passage says it: one *is one of* another, as the museum's machine is a Faema E61, or a part *was built into* one. What is known of the one is then shown at the other, always with whose it is. Where no passage says it, write no tie, however plain it seems. Keep it as a question at the place, once you write that.
 
+**A sort may be one of a wider sort,** so a whole kind can stand at the top: this maker's lever machines are lever machines, and those are espresso machines. Write each sort for which a source says something, and no step between that none speaks of. What a book says of every lever machine is then written once, of those.
+
 **Tell them what you found, and ask which to compare,** in one message: each model in a line, with how much the reports say of it, and which you recommend, such as "I would compare the Gaggia Classica and the Faema E61, since the reports say most of these two. Shall I?" Whether two names mean one machine is theirs to say, so ask that first, alone, where you cannot tell.
 
 Then hand over the draft, on standard input, as `field-places.md` says in its step 3:
@@ -64,17 +66,28 @@ models:
 DRAFT
 ```
 
-Run `pkit product models write <product>` without the flag, and show what it prints: each model with what it is, and, for each tie, the passage beside it. Nobody has checked the list then, so the person's own look at those passages is all there is before their yes. Say so in a line: "The museum's page says 'our E61, a Faema'. Nobody else checked that, so look whether it says so." Take the yes as "Asking a judgement" in `product-development.md` says, from its step 4, and run it again with `--person-decided`. Once the list is written, `pkit product models judge <product>` has the fact reviewer hold each *is one of* tie against its passages, on the person's yes to what that may cost. Nobody checks a *was built into* tie.
+Run `pkit product models write <product>` without the flag, and show what it prints: each model with what it is, and, for each tie, the passage beside it. Take the yes as "Asking a judgement" in `product-development.md` says, from its step 4, and run it again with `--person-decided`.
+
+**Then have the ties checked, before any statement is read down them.** An agent that wrote none of them holds each *is one of* against its passages. It is a run of its own, which costs as much at the most as judging a place (`fact-review.md`, "What it costs"). Where the person said yes to such checks in this session, and the sum is within it, run it with the last word. Else ask:
+
+```
+pkit product models judge <product> --person-decided
+```
+
+- **Contested** is a tie its passages do not say. Tell it in their words: "The museum's page names the E61, but not that theirs is one." Cite a better passage, or set the tie aside, in a new draft of the models. What came down such a tie is shown with that doubt, and no new sketch takes it. No why of theirs keeps a contested tie, so offer none.
+- **Not judged** is a tie nobody looked at. What comes down it says so. Nobody checks a *was built into* tie: say that where something rests on one.
+- **Once a tie, a model's name or a passage changes,** have it judged again: only what changed is.
+- **They want no check:** the ties stay, and read *not judged*.
 
 **What waits is told in a line.** Where a command says that a file waits, or is to be committed only together with another, say so in one sentence, such as "this list goes into a commit only once you have looked through the report's pictures". Commit such files together.
 
 ## 2. The places, each statement with its model
 
-A control is made of pieces, and each piece stands at a place. Where the place is not written yet, write it as `field-places.md` says in its steps 1 to 4. Where it was written before there were models, `pkit product status` says of how much nobody was asked. Go through that first, as a change to the place: each statement stays as it was, and gains its models.
+A control is made of pieces, and each piece stands at a place. Any other thing with pieces, such as a whole machine, has its line in the table too. Where the place is not written yet, write it as `field-places.md` says in its steps 1 to 4. Where it was written before there were models, `pkit product status` says of how much nobody was asked. Go through that first, as a change to the place: each statement stays as it was, and gains its models.
 
-- **A statement names the models its source names,** by their ids, under `models`. No more, and no fewer: what a page says of lever machines is of the group, and what a museum says of its own machine is of that one machine.
+- **A statement names the models its source names,** by their ids, under `models`. No more, and no fewer: what a page says of lever machines is of the group, and what a museum says of its own machine is of that one machine. Never lift what is said of one to all of its sort, nor bring what is said of a sort down to one of them. The check holds each against the level its source speaks of.
 - **`models: not-said`** where the source names none. A finding that names one is no ground, nor is your guess: keep a question. A statement with no `models` at all reads as if nobody had asked.
-- **A mark names its models too,** as `mark: not-found` with the models you looked for, beside the statements of others. *Does not apply* is for a model that had no such thing, and only where a passage or the thing itself makes that plain.
+- **A mark names its models too,** as `mark: not-found` with the models you looked for, beside the statements of others. *Does not apply* is for a part that makes no sense there. That a model had no such thing at all is a statement with a source, under `had-none`, and its other parts need no mark then.
 - **`holds-for`** is then for a period or a circumstance, never for a model.
 - **The check looks at this too.** Say you wrote that the Gaggia switched itself off, and the page says so of the Faema. That is the slip a person cannot see, and the agent that read the passages can. Name the right model, and mend it with the rest (`fact-review.md`, step 6).
 
@@ -157,6 +170,8 @@ Then ask one thing: whether each picture shows what stands beside it. Where one 
 
 ## 6. What is still missing
 
+What is known only of a wider sort reads so, as "known of lever machines in general", and counts apart: nobody can tell from it how this one was. Say it in those words.
+
 `pkit product show <model>` names it, piece by piece, with why. Go by the why:
 
 - **Not written yet** is your work: go through the passages again.
@@ -177,7 +192,7 @@ Once that report is read, begin again at step 1: it may name a model that is new
 
 A person wants to build a small espresso machine like those they remember, and has read two reports with you. They say "let us compare how they pressed the water". You read the passages and answer: "The reports tell of three machines: the Gaggia Classica, the Faema E61, and one Faema that stands in a museum. I would compare the first two, since the reports say most of them. Shall I?" They say yes.
 
-You draft the models, and show them: two types, and "the museum's machine is one of the Faema E61. The museum says: 'Our E61, a Faema of 1961, still leaks at its seal.'" They say yes, and you write it. You add: "The list goes into a commit once you have looked through the pictures."
+You draft the models, and show them: two types, and "the museum's machine is one of the Faema E61. The museum says: 'Our E61, a Faema of 1961, still leaks at its seal.'" They say yes, and you write it. They had said yes to such checks, so you have that tie judged, and it holds. You add: "The list goes into a commit once you have looked through the pictures."
 
 The barista's side is written already, before there were models, so you go through its six statements: four name the Gaggia, two name no machine. They say yes to that. Then you draft pressing the water, with what the barista moved and what pushed the water, and have it judged. You had written that both machines had a pump, and the agent finds that the page says so of the Faema alone. You mend that, and show what is left machine by machine. They say "on the Gaggia it was a spring, surely". You look, and no passage says it. It stays a question, with their guess and why they think so.
 
