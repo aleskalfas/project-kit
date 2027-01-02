@@ -128,7 +128,6 @@ answers:
       - 20270101T020512Z-9bf66d9a.yaml
       - 20270101T021449Z-f7d9b1c2.yaml
       - 20270101T024549Z-a45b5d1c.yaml
-      - 20270101T213344Z-6a180ba4.yaml
     revalidated:
       deferred:
         - anchor:
@@ -318,4 +317,8 @@ answers:
         - anchor:
             kind: record
             value: product-development:DEC-017#5
+          reason: "Deferred until #4449 describes the two linked models, the levels and the layers of a sketch as built: DEC-018, DEC-020 and DEC-021 change what this record decides, none of which is built yet; the README describes the capability as it is built today."
+        - anchor:
+            kind: record
+            value: product-development:DEC-017#7
           reason: "Deferred until #4449 describes the two linked models, the levels and the layers of a sketch as built: DEC-018, DEC-020 and DEC-021 change what this record decides, none of which is built yet; the README describes the capability as it is built today."

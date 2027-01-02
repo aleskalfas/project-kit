@@ -36,7 +36,7 @@ The product keeps what each element takes after, what is new in it and what is i
 
 - **Built each time a sketch is shown by itself or sent,** an older one too, with the latest review.
 - **The saved file** stays as before, without evidence, so it hands no web text to a sketcher.
-- **The drawing plays in a closed frame of its own,** as in the explorer. All else stands outside it. The frame tells only where each thing stands and whether it is shown, as numbers and known names.
+- **The drawing plays in a closed frame of its own,** as in the explorer. All else stands outside it. The frame tells only what placing the boxes needs, such as where each thing stands and whether it is shown, as numbers and known names.
 
 ### 2. Three layers
 
@@ -77,8 +77,8 @@ The product keeps what each element takes after, what is new in it and what is i
 - **On a phone each signal can be read and tapped,** and hides neither another nor its thing. One the page cannot place is listed under its picture.
 - **Only boxes and signs take the tap.** The drawing still works.
 - **Shape carries the meaning,** not colour. A key explains the signs: bars are about words, not the drawing.
-- **Without scripts,** the drawing and the whole section under it still show.
-- **Printed,** the page shows the layer that is on, and the section under the drawing. A picture sent alone shows the third layer and its key. Those the guide judges a drawing by show no layers.
+- **Without scripts,** the whole section under the drawing still shows, and of the drawing what needs none.
+- **Printed,** the page shows the layer that is on, of a storyboard the picture that is open, and the section under the drawing. A picture sent alone shows the third layer and its key. Those the guide judges a drawing by show no layers.
 
 ### 7. Where a thing of the product comes from
 
@@ -98,7 +98,7 @@ The product keeps what each element takes after, what is new in it and what is i
 
 - **Why layers, and not a second sketch.** Two drawings of one thing grow apart once one is changed.
 - **Why a page built to look at.** Written into the saved sketch, the evidence would be as old as the sketch, and a redraw would hand quotes from the web to an agent with a shell. The cost: documents link to the saved file, so people will meet a drawing there that says nothing of its evidence.
-- **Why a closed frame.** In one shared page, a script of the sketch could change a signal or read the quotes. From its frame it can at worst misplace a box, or say that its thing is hidden.
+- **Why a closed frame.** In one shared page, a script of the sketch could change a signal or read the quotes. From its frame it can at worst misplace a box, say that its thing is hidden, or draw a false box inside its own picture, which whoever looks at the pictures has to catch.
 - **Why bars for the box's own words.** Bars for the weakest thing said would stand beside words they are not about: "covers the worn elbow" with empty bars, for a doubt about its thread.
 - **Why one sign for all the rest.** More signs need learning. The card says which it is.
 - **Why bars, when DEC-017 refused a grade.** It refused one because it claims more than was counted. These show the count, and stop at two.
