@@ -89,6 +89,9 @@ def test_a_name_finds_a_file_in_the_folder_the_configuration_gives(tmp_path: Pat
         ("/shared/beacon.glb", "starts with `/`"),
         ("shared\\beacon.glb/x", "holds '"),
         ("shared/*.glb", "'*'"),
+        ("shared/a\tb.glb", "holds '\\t'"),
+        ("shared/a\x85b.glb", "holds '\\x85'"),
+        ("shared/a\ud800b.glb", "holds '\\ud800'"),
         ("ours/beacon.glb", "names no asset folder `ours`"),
         ("shared/beacon/Beacon.glb", "exact case: `visual/assets/beacon/beacon.glb`"),
         ("shared/beacon/gone.glb", "there is no `visual/assets/beacon/gone.glb`"),
@@ -98,6 +101,17 @@ def test_a_name_that_finds_nothing_says_why(tmp_path: Path, name: str, said: str
     held = assets.find(made_project(tmp_path), "visual", name)
     assert isinstance(held, assets.Missing)
     assert said in held.why
+
+
+@pytest.mark.parametrize("space", ["\u202f", "\u00a0", "\u3000"])
+def test_a_name_may_hold_any_space_its_owner_wrote(tmp_path: Path, space: str) -> None:
+    """macOS writes U+202F before the PM of a screenshot's name."""
+    root = made_project(tmp_path)
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    within = f"Screenshot 3.04.05{space}PM.glb"
+    write(root / "visual/assets" / within, "x")
+    held = assets.find(root, "visual", f"shared/{within}")
+    assert held == assets.Found(f"shared/{within}", f"visual/assets/{within}")
 
 
 def test_a_link_is_no_asset(tmp_path: Path) -> None:

@@ -16,6 +16,7 @@ Nothing here knows what kind of file an asset is, so each kind reads its own.
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -47,8 +48,12 @@ LINK = "asset-link"
 UNLISTED = "asset-unlisted"
 NOT_GRANTED = "asset-folder-not-granted"
 
-#: The characters no path in content holds, beside a control character.
+#: The characters no path in content holds, beside those of `_REFUSED_CATEGORIES`.
 _REFUSED = frozenset("\\*?[")
+
+#: The kinds of character no name holds: a control character, and a lone surrogate, which no
+#: output can be written with.
+_REFUSED_CATEGORIES = frozenset({"Cc", "Cs"})
 
 
 @dataclass(frozen=True)
@@ -236,7 +241,13 @@ def name_shape(name: str) -> str | None:
         return "it holds an empty name, such as a doubled or a trailing `/`"
     if any(part in (".", "..") for part in name.split("/")):
         return "it holds `.` or `..`"
-    held = sorted({each for each in name if each in _REFUSED or not each.isprintable()})
+    held = sorted(
+        {
+            each
+            for each in name
+            if each in _REFUSED or unicodedata.category(each) in _REFUSED_CATEGORIES
+        }
+    )
     if held:
         return f"it holds {', '.join(repr(each) for each in held)}"
     return None
